@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { MachineTypeGuide } from "../machine-guide/MachineTypeGuide";
 import type { JobType } from "./types";
 
@@ -37,13 +37,13 @@ export function JobTypeStep({ types, value, onChange, showPrice = true, makerspa
     {types.map(type => {
       const hints = [showPrice ? QUOTE_HINT[type.quotes] : "", showPrice && type.prepay ? t`Paid before the job runs.` : "",
         type.runs_unattended ? t`Runs unattended — it may finish while nobody is at the machine.` : "",
-        type.max_open_jobs ? plural(type.max_open_jobs, { one: "Up to # open job per member.", other: "Up to # open jobs per member." }) : ""].filter(Boolean);
+        type.max_open_jobs ? plural(ph({ maxOpenJobs: type.max_open_jobs }), { one: "Up to # open job per member.", other: "Up to # open jobs per member." }) : ""].filter(Boolean);
       const selected = value === type.queue_id;
       return <label key={type.queue_id} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-control border p-4 ${selected ? "border-accent bg-accent-soft" : "border-line"}`}>
         <input type="radio" name="job-type" className="mt-1 h-5 w-5 shrink-0 accent-brand" checked={selected} onChange={() => onChange(type.queue_id)} />
         <span className="grid min-w-0 gap-1">
           <span className="font-semibold text-ink">{type.name}{type.name !== type.machine_type_name ? <span className="font-normal text-muted"> · {type.machine_type_name}</span> : null}</span>
-          <span className="break-words text-sm text-muted">{extensionList(type).length ? t`Accepts ${extensionList(type).join(", ")}` : t`Ask staff which files this machine takes.`}</span>
+          <span className="break-words text-sm text-muted">{extensionList(type).length ? t`Accepts ${ph({ extensionList: extensionList(type).join(", ") })}` : t`Ask staff which files this machine takes.`}</span>
           {hints.map(hint => <span key={hint} className="text-sm text-ink">{hint}</span>)}
         </span>
       </label>;

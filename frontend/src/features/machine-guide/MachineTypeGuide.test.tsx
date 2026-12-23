@@ -14,7 +14,7 @@ const show = (when?: GuideMoment) => render(<QueryClientProvider client={new Que
 const asked = () => memberRequest.mock.calls.length;
 
 describe("MachineTypeGuide", () => {
-  beforeEach(() => { memberRequest.mockReset(); });
+  beforeEach(() => { memberRequest.mockReset(); vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://signed.test"); });
 
   it("renders nothing while the type has no notes and no documents", async () => {
     memberRequest.mockResolvedValue({ ...guide, training_notes: "  ", documents: [] });

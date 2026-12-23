@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DataTable, type DataTableColumn } from "../../components/ui";
 import { Figure, SpaceCell } from "./OverviewBlockSection";
 import { formatMoney } from "../../lib/money";
@@ -30,7 +30,7 @@ function CurrencyTable({ money, entry, spaces }: { money: OverviewMoney; entry: 
     <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {money.metrics.map(metric => <Figure key={metric.key} label={metric.label} value={value(entry.currency, metric.key, entry.totals)} />)}
     </dl>
-    <DataTable caption={t`Money in ${entry.currency.toUpperCase()} per space, with the ${entry.currency.toUpperCase()} total`} data={rows}
+    <DataTable caption={t`Money in ${ph({ currency: entry.currency.toUpperCase() })} per space, with the ${ph({ currency: entry.currency.toUpperCase() })} total`} data={rows}
       getRowId={row => row.id} columns={columns} />
   </section>;
 }

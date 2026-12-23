@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { uploadPrintFilesBounded } from "../printing/PublicPrintUploads";
 import { jobErrorMessage, stageJobFile } from "./api";
 
@@ -10,7 +10,7 @@ export const fileKey = (file: File) => `${file.name}-${file.size}-${file.lastMod
 /** Thrown when one or more files failed; `errors` maps each failed file to its own message. */
 export class JobUploadError extends Error {
   constructor(readonly errors: FileErrors) {
-    super(plural(Object.keys(errors).length, { one: "# file could not be uploaded. Fix or remove it and try again.", other: "# files could not be uploaded. Fix or remove them and try again." }));
+    super(plural(ph({ objectCount: Object.keys(errors).length }), { one: "# file could not be uploaded. Fix or remove it and try again.", other: "# files could not be uploaded. Fix or remove them and try again." }));
   }
 }
 

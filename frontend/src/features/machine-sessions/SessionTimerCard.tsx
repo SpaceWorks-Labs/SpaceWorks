@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { StatusPill } from "../../components/ui";
@@ -32,7 +32,7 @@ export function SessionTimerCard({ session, maxMinutes, onStop, stopping, error 
       <StatusPill tone="info" icon="Clock" label={t`Session running`} />
     </div>
     <p className="font-display text-4xl tabular-nums text-ink" aria-hidden="true">{clock(elapsed)}</p>
-    <p className="text-sm text-muted">{t`Started ${when(session.started_at)}`}
+    <p className="text-sm text-muted">{t`Started ${ph({ when: when(session.started_at) })}`}
       {maxMinutes ? t` · stops by itself after ${maxMinutes} min, at check-out or at closing time` : ""}.</p>
     {session.rate ? <dl className="grid gap-1 text-sm">
       <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t`Rate`}</dt><dd>{rateLine(session.rate)}</dd></div>

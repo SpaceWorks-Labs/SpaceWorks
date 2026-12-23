@@ -77,6 +77,7 @@ describe("JobRequestPage", () => {
     show();
     await fillToConfirm();
     expect(screen.getByRole("button", { name: "Send request" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send request" })).not.toHaveAttribute("aria-disabled");
     await waitFor(() => expect(fetchPools).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByText("Job page")).toBeInTheDocument();
@@ -100,6 +101,7 @@ describe("JobRequestPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next: confirm" }));
     for (const box of await screen.findAllByRole("checkbox")) fireEvent.click(box);
     expect(screen.getByRole("button", { name: "Send request" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send request" })).not.toHaveAttribute("aria-disabled");
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     await waitFor(() => expect(api.stageJobFile).toHaveBeenCalledTimes(1));
     availability.modules = availability.modules.filter(key => key !== "machine_service");
@@ -117,8 +119,11 @@ describe("JobRequestPage", () => {
     expect(screen.getByText("Accepts .svg, .dxf")).toBeInTheDocument();
     expect(screen.getByText(/you approve a quote before it joins the queue/)).toBeInTheDocument();
     expect(screen.getByText(/Runs unattended/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next: files" })).toBeDisabled();
+    // Blocked with a visible reason: focusable, aria-disabled and described by the reason.
+    expect(screen.getByRole("button", { name: "Next: files" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Next: files" })).toHaveAccessibleDescription("Choose a machine type.");
     fireEvent.click(screen.getByRole("radio", { name: /Laser cutting/ }));
+    expect(screen.getByRole("button", { name: "Next: files" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Next: files" })).toBeEnabled();
     await expectNoA11yViolations(container);
   });
@@ -128,7 +133,11 @@ describe("JobRequestPage", () => {
     const input = await screen.findByLabelText("Design files");
     fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt")] } });
     expect(screen.getByText("This machine doesn't take .txt files.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next: details" })).toBeDisabled();
+    const next = screen.getByRole("button", { name: "Next: details" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveAccessibleDescription("Add at least one design file this machine accepts.");
+    fireEvent.click(next);
+    expect(screen.queryByLabelText("Title")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Remove notes.txt" }));
     await fillToConfirm();
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));

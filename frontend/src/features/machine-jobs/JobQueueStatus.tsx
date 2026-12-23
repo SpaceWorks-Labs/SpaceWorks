@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import { minutesLabel } from "../machine-service/ServiceRequestEta";
 import { etaWhen, type MemberJob } from "./types";
@@ -16,7 +16,7 @@ export function JobQueueStatus({ job, now = new Date() }: { job: Pick<MemberJob,
       {job.position <= 1 ? t`You're next` : <><span className="tabular-nums">#{job.position}</span> {t` in queue`}</>}</p> : null}
     {running ? <p className="title-section text-ink">{t`Your job is running`}</p> : null}
     {known ? <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-      <span>{queued && eta.estimated_start_at ? t`Should start ${when(eta.estimated_start_at)} · ` : ""}ready {when(eta.estimated_finish_at!)}</span>
+      <span>{queued && eta.estimated_start_at ? t`Should start ${ph({ when: when(eta.estimated_start_at) })} · ` : ""}ready {when(eta.estimated_finish_at!)}</span>
       <span className="text-muted">(estimate)</span>
       {eta.confidence === "rough" ? <StatusPill label={t`Rough estimate`} tone="warn" /> : null}
     </p> : <p className="text-sm text-muted">{t`We can't estimate a time yet.`}</p>}

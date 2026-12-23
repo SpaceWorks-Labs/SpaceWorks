@@ -24,7 +24,7 @@ export type MemberJob = {
   machine_type_name: string; machine_name: string; position: number | null; eta: ServiceRequestEta | null;
   timeline: { step: string; at: string }[]; changes_message: string; quote: JobQuote | null;
   quote_expires_at: string | null; awaiting_payment: boolean; reason: string; fail_code: string;
-  failure_outcome: "requeued" | "charged" | "free" | "staff_decide" | ""; pickup_code: string; pickup_location: string;
+  failure_outcome: "requeued" | "charged" | "free" | "staff_decide" | "closed" | ""; pickup_code: string; pickup_location: string;
   copies: number; needed_by: string | null; created_at: string; event?: { id: number; title: string } | null;
   /** Decision 341: consumables the member may report on this job, with what is already recorded. */
   report_consumables?: ReportableConsumable[];
@@ -72,15 +72,16 @@ const FAIL_CODES = (): Record<string, string> => ({
 });
 const OUTCOMES = (): Record<string, string> => ({
   requeued: t`re-queued at the front, no charge`, free: t`no charge`, charged: t`charged as agreed`,
-  staff_decide: t`staff will tell you what happens next`,
+  staff_decide: t`staff will tell you what happens next`, closed: t`closed by staff, no re-run`,
 });
 
 /** "Failed: nozzle jam — re-queued at the front, no charge". */
 export function failureText(job: Pick<MemberJob, "fail_code" | "failure_outcome" | "reason">) {
   const cause = FAIL_CODES()[job.fail_code] ?? job.fail_code.replace(/_/g, " ");
   const outcome = OUTCOMES()[job.failure_outcome] ?? "";
-  const head = cause ? `Failed: ${cause}` : "Failed";
-  return outcome ? `${head} — ${outcome}` : head;
+  if (cause && outcome) return t`Failed: ${cause} — ${outcome}`;
+  if (cause) return t`Failed: ${cause}`;
+  return outcome ? t`Failed — ${outcome}` : t`Failed`;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -92,9 +93,13 @@ function clock(date: Date) {
 export function etaWhen(iso: string, now: Date, minutesLabel: (minutes: number) => string) {
   const date = new Date(iso);
   const ms = date.getTime() - now.getTime();
-  if (ms <= 0) return "now";
-  if (ms <= DAY) return `in ${minutesLabel(Math.round(ms / 60_000))}`;
+  if (ms <= 0) return t`now`;
+  if (ms <= DAY) {
+    const minutes = minutesLabel(Math.round(ms / 60_000));
+    return t`in ${minutes}`;
+  }
   const day = new Intl.DateTimeFormat(formatLocale(), ms > 6 * DAY
     ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "short" }).format(date);
-  return `${day}, about ${clock(date)}`;
+  const time = clock(date);
+  return t`${day}, about ${time}`;
 }

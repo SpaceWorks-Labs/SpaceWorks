@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import type { EtaReason, ServiceRequestEta as Eta } from "./types";
 import { normalizeServiceStatus } from "./types";
@@ -57,12 +57,12 @@ function lineCopy(eta: Eta, status: string): string | null {
     const pending = eta.awaiting_review_ahead;
     return eta.approved_ahead === 0 && pending === 0
       ? t`Awaiting review`
-      : t`Awaiting review · ${eta.approved_ahead} approved ahead · ${pending} awaiting review ahead`;
+      : t`Awaiting review · ${ph({ approvedAhead: eta.approved_ahead })} approved ahead · ${pending} awaiting review ahead`;
   }
   if (status === "accepted") {
     return eta.approved_ahead === 0
       ? t`You're next among approved jobs`
-      : plural(eta.approved_ahead, { one: "# approved job ahead of you", other: "# approved jobs ahead of you" });
+      : plural(ph({ approvedAhead: eta.approved_ahead }), { one: "# approved job ahead of you", other: "# approved jobs ahead of you" });
   }
   return null;
 }

@@ -146,10 +146,13 @@ describe("staff moderation", () => {
       : path.includes("/projects") ? page([{ id: 3, title: "Abusive build", subtitle: "", description: "", tags: [], links: [], public_visible: true, status: "in_progress", started_on: null, finished_on: null, image_url: null, gallery: [], owner: null, teammates: [], hidden: false }])
         : staffSkills);
     wrap(<ShowcaseModeration makerspaceId={4} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("button", { name: "Projects", pressed: false }));
     fireEvent.click(await screen.findByRole("button", { name: "Hide Abusive build" }));
     await waitFor(() => expect(staffRequest.mock.calls.some(([, init]) => init?.method === "POST" && JSON.parse(init.body).project_id === 3)).toBe(true));
-    expect(within(screen.getByRole("region", { name: "Skills and projects moderation" })).getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+    const moderation = within(screen.getByRole("region", { name: "Skills and projects moderation" }));
+    expect(moderation.getByRole("button", { name: "Projects" })).toHaveAttribute("aria-pressed", "true");
+    // aud-a11y F4: a list filter is a pressed toggle, not a tab with no tab keys or panel.
+    expect(moderation.queryAllByRole("tab")).toEqual([]);
   });
 
   it("shows a Hidden marker without a restore button when the row has no hide id", async () => {

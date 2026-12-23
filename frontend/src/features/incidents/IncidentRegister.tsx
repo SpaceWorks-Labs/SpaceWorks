@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { SavedViewsMenu } from "../staff/SavedViewsMenu";
@@ -75,7 +75,7 @@ export function IncidentRegister({ makerspace }: { makerspace: Pick<Makerspace, 
         {select("kind", t`Kind`, t`Incidents and near misses`, options(KIND_LABELS))}
         <div className="col-span-2 lg:col-span-4"><SavedViewsMenu makerspaceId={makerspace.id} entity="incidents" state={list.values} onRestore={list.restore} /></div>
         {subject ? <p className="col-span-2 flex flex-wrap items-center gap-2 text-sm lg:col-span-4">
-          <span>{t`Showing incidents linked to ${SUBJECT_LABELS[subject.key]} #${subject.id}.`}</span>
+          <span>{t`Showing incidents linked to ${ph({ subjectLabel: SUBJECT_LABELS[subject.key] })} #${ph({ subjectId: subject.id })}.`}</span>
           <button type="button" className="desk-button" onClick={clearSubject}>{t`Show all incidents`}</button>
         </p> : null}
       </div> }}

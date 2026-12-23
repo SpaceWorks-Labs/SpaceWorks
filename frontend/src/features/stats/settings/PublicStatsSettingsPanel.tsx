@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { ActionControl, Callout, Field, SettingsRow, StatusPill } from "../../../components/ui";
 import { SectionOrderList } from "./SectionOrderList";
@@ -58,7 +58,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
         {choices.periods.map(period => <option key={period.key} value={period.key}>{period.label}</option>)}
       </select></Field>
     </SettingsRow>
-    <SettingsRow label={t`Headline numbers`} helper={t`Pick up to ${choices.max_headline}; they lead the page and the TV board in the order you tick them.`}>
+    <SettingsRow label={t`Headline numbers`} helper={t`Pick up to ${ph({ maxHeadline: choices.max_headline })}; they lead the page and the TV board in the order you tick them.`}>
       <fieldset className="grid gap-4"><legend className="sr-only">{t`Headline numbers`}</legend>
         {choices.sections.map(section => <div key={section.key} className="grid gap-1">
           <p className="text-sm font-semibold">{section.label}{shownSections.has(section.key) ? "" : t` (section hidden)`}</p>
@@ -76,7 +76,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
       <div className="grid gap-3">
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={value.tv_mode_enabled}
           disabled={!editable("tv_mode_enabled")} onChange={event => set({ tv_mode_enabled: event.target.checked })} />{t`Turn on TV mode`}</label>
-        <Field label={t`Refresh every (seconds, at least ${choices.tv_refresh_min})`}>
+        <Field label={t`Refresh every (seconds, at least ${ph({ tvRefreshMin: choices.tv_refresh_min })})`}>
           <input type="number" className="desk-input max-w-40" min={choices.tv_refresh_min} max={choices.tv_refresh_max}
             value={value.tv_refresh_seconds} disabled={!editable("tv_refresh_seconds")}
             onChange={event => set({ tv_refresh_seconds: Number(event.target.value) })} /></Field>

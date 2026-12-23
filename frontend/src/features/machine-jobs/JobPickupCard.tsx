@@ -1,6 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useUpiQr } from "../members/MemberPaymentOffline";
 import type { MemberJob } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Ready to collect: where to pick it up, and the pickup code as text AND as a QR the desk can
@@ -14,8 +15,8 @@ export function JobPickupCard({ job }: { job: Pick<MemberJob, "label" | "pickup_
     <div><h2 id="job-pickup-title" className="title-panel">{t`Ready to collect`}</h2>
       <p className="mt-1 text-sm text-muted">{job.pickup_location ? <>{t`Pick it up at `}<strong className="text-ink">{job.pickup_location}</strong>.</> : t`Ask at the front desk.`} {t` Collect it within 14 days.`}</p></div>
     {job.pickup_code ? <div className="flex flex-wrap items-center gap-5">
-      {qr ? <img src={qr} className="aspect-square w-40 rounded-md border border-line bg-white p-1" alt={t`QR code of pickup code ${job.pickup_code}`} />
-        : <div className="grid aspect-square w-40 place-items-center rounded-md border border-line text-xs text-muted" role="status">{t`Drawing QR…`}</div>}
+      {qr ? <img src={qr} className="aspect-square w-40 rounded-md border border-line bg-white p-1" alt={t`QR code of pickup code ${ph({ pickupCode: job.pickup_code })}`} />
+        : <LiveStatus as="div" className="grid aspect-square w-40 place-items-center rounded-md border border-line text-xs text-muted">{t`Drawing QR…`}</LiveStatus>}
       <div className="grid gap-1">
         <p className="text-sm text-muted">{t`Pickup code`}</p>
         <p className="font-accent text-3xl font-semibold tracking-widest text-ink tabular-nums">{job.pickup_code}</p>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsRow, SettingsSection } from "../../components/ui";
@@ -30,7 +30,7 @@ export function PresencePrivacySettings({ makerspaceId, slug }: { makerspaceId: 
       onChange={(event) => save.mutate({ [field]: event.target.checked })} />
     <span>{value?.[field] ? t`On` : t`Off`}</span>
   </label>;
-  return <SettingsSection title={t`Presence display`} description={slug ? t`Controls the public “who’s in” screen at ${tenantPath(mode, slug, "now")}. It never shows contact details or history.`
+  return <SettingsSection title={t`Presence display`} description={slug ? t`Controls the public “who’s in” screen at ${ph({ tenantPath: tenantPath(mode, slug, "now") })}. It never shows contact details or history.`
     : t`Controls the public “who’s in” screen. It never shows contact details or history.`}>
     {privacy.isLoading ? <LogoLoader label={t`Loading presence settings…`} size={48} className="min-h-16 py-3" /> : null}
     {privacy.isError ? <p role="alert" className="py-4 text-sm text-danger">{presenceErrorText(privacy.error).text}</p> : null}

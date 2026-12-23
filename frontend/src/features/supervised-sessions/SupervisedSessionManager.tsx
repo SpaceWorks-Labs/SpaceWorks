@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 
 import { ConfirmDialog, StatusPill } from "../../components/ui";
@@ -28,9 +28,9 @@ export function SupervisedSessionManager({ sessionId, picker }: {
   return <section aria-labelledby={`supervised-${session.id}-title`} className="grid min-w-0 gap-4 rounded-xl border border-line bg-panel p-4">
     <header className="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
-        <h3 id={`supervised-${session.id}-title`} className="title-panel break-words">{t`Supervised session on ${session.machine_name}`}</h3>
-        <p className="text-sm text-muted">{[t`Led by ${session.instructor_name}`, t`Opened ${formatDateTime(session.opened_at)}`,
-          session.event ? t`Event #${session.event}` : "", session.closed_at ? t`Closed ${formatDateTime(session.closed_at)}` : ""].filter(Boolean).join(" · ")}</p>
+        <h3 id={`supervised-${session.id}-title`} className="title-panel break-words">{t`Supervised session on ${ph({ machineName: session.machine_name })}`}</h3>
+        <p className="text-sm text-muted">{[t`Led by ${ph({ instructorName: session.instructor_name })}`, t`Opened ${ph({ openedAt: formatDateTime(session.opened_at) })}`,
+          session.event ? t`Event #${ph({ event: session.event })}` : "", session.closed_at ? t`Closed ${ph({ closedAt: formatDateTime(session.closed_at) })}` : ""].filter(Boolean).join(" · ")}</p>
         {session.note ? <p className="mt-1 break-words text-sm">{session.note}</p> : null}
       </div>
       <StatusPill tone={session.is_open ? "success" : "neutral"} label={session.is_open ? t`Open` : t`Closed`} />
@@ -40,11 +40,11 @@ export function SupervisedSessionManager({ sessionId, picker }: {
       {active.length ? <ul className="grid gap-2">{active.map(row => <Supervisee key={row.user} session={session} userId={row.user} name={row.name}
         busy={busy} steps={steps} />)}</ul>
         : <p className="text-sm text-muted">{session.is_open ? t`Nobody yet. Add each person you supervise before they use the machine.` : t`Nobody was supervised.`}</p>}
-      {earlier.length ? <p className="text-xs text-muted">{t`Removed: ${earlier.map(row => row.name).join(", ")}`}</p> : null}
+      {earlier.length ? <p className="text-xs text-muted">{t`Removed: ${ph({ earlier: earlier.map(row => row.name).join(", ") })}`}</p> : null}
     </div>
     {session.is_open ? <SuperviseeAdd sessionId={session.id} pending={steps.add.isPending} picker={picker} onAdd={(userId, done) => steps.add.mutate(userId, { onSuccess: done })} /> : null}
     {error ? <p role="alert" className="text-sm text-danger">{supervisedErrorMessage(error)}</p> : null}
-    <p className="text-xs text-muted">{t`${session.uses.length} uses recorded in this session.`}</p>
+    <p className="text-xs text-muted">{t`${ph({ usesCount: session.uses.length })} uses recorded in this session.`}</p>
     {session.is_open ? <button type="button" className="desk-button-danger-outline justify-self-start" disabled={busy}
       onClick={() => setClosing(true)}>{t`Close session`}</button> : null}
     <ConfirmDialog open={closing} title={t`Close this supervised session?`} tone="danger" confirmLabel={t`Close session`}
@@ -62,7 +62,7 @@ function Supervisee({ session, userId, name, busy, steps }: {
   return <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-line p-3">
     <div className="min-w-0 flex-1 basis-40">
       <p className="break-words text-sm font-semibold">{name} <span className="font-normal text-muted">#{userId}</span></p>
-      <p className="text-xs text-muted">{live ? t`Using the machine since ${formatTime(live.started_at)}` : t`${count} uses so far`}</p>
+      <p className="text-xs text-muted">{live ? t`Using the machine since ${ph({ startedAt: formatTime(live.started_at) })}` : t`${count} uses so far`}</p>
     </div>
     {session.is_open ? <div className="flex flex-wrap gap-2">
       {live ? <button type="button" className="desk-button" disabled={busy} aria-label={t`End use for ${name}`}

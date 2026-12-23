@@ -44,5 +44,7 @@ describe("job copy helpers", () => {
   it("words each failure outcome", () => {
     expect(failureText({ fail_code: "power_cut", failure_outcome: "free", reason: "" })).toBe("Failed: power cut — no charge");
     expect(failureText({ fail_code: "", failure_outcome: "staff_decide", reason: "" })).toBe("Failed — staff will tell you what happens next");
+    // persona-fx-machines r3 F1: staff closing a staff_decide job keeps the decision on the member's page.
+    expect(failureText({ fail_code: "", failure_outcome: "closed", reason: "" })).toBe("Failed — closed by staff, no re-run");
   });
 });

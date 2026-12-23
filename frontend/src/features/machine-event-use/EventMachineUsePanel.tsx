@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
@@ -57,13 +57,13 @@ export function EventMachineUsePanel({ makerspaceId, eventId }: { makerspaceId: 
   return <section className="grid gap-3" aria-labelledby="event-machine-use-title">
     <h3 id="event-machine-use-title" className="title-section">{t`Machine use`}</h3>
     {rows.length === 0 ? <p className="text-sm text-muted">{t`Nothing has been logged for this event yet. Members can pick it when they start a machine session or request a job.`}</p> : <>
-      <p className="text-sm">{plural(totals.sessions, { one: "# session", other: "# sessions" })}, {plural(totals.bookings ?? 0, { one: "# booking", other: "# bookings" })}, {plural(totals.requests, { one: "# job", other: "# jobs" })}, {t`${totals.minutes} machine minutes`}
+      <p className="text-sm">{plural(ph({ sessions: totals.sessions }), { one: "# session", other: "# sessions" })}, {plural(ph({ bookings: totals.bookings ?? 0 }), { one: "# booking", other: "# bookings" })}, {plural(ph({ requests: totals.requests }), { one: "# job", other: "# jobs" })}, {t`${ph({ totalsMinutes: totals.minutes })} machine minutes`}
         {totals.consumables.length ? ` · ${consumed(totals.consumables)}` : ""}
         {` · ${t`Charged`} ${money(totals.charged)} · ${t`Approved to the event`} ${money(totals.approved_to_event)}`}</p>
       <ul className="grid gap-3">{rows.map(row => <li key={row.link_id} className="desk-panel grid gap-2 p-3 text-sm">
         <div className="flex flex-wrap justify-between gap-2"><strong className="min-w-0 break-words">{row.title}</strong>
           <span className="text-muted">{row.kind === "session" ? t`Session` : row.kind === "booking" ? t`Booking` : t`Job`} · {row.machine_type}</span></div>
-        <div className="text-muted">{row.person || "-"} · {t`${row.minutes} min`}{row.consumables.length ? ` · ${consumed(row.consumables)}` : ""}</div>
+        <div className="text-muted">{row.person || "-"} · {t`${ph({ minutes: row.minutes })} min`}{row.consumables.length ? ` · ${consumed(row.consumables)}` : ""}</div>
         <CostCell row={row} canDecide={canDecide} busy={decide.isPending}
           onDecide={decision => recordDecision({ linkId: row.link_id, decision })} />
       </li>)}</ul>

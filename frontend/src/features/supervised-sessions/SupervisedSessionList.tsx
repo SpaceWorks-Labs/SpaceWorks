@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ListRow, Pagination, SegmentedControl, StatusPill } from "../../components/ui";
@@ -29,7 +29,7 @@ export function SupervisedSessionList({ makerspaceId, machineId, selectedId, onO
         const people = row.participants.filter(person => !person.removed_at).length;
         return <ListRow key={row.id} title={row.machine_name} onClick={() => onOpen(row.id)}
           identity={{ kind: "icon", icon: "HardHat", tone: row.is_open ? "accent" : "neutral" }}
-          meta={[t`Led by ${row.instructor_name}`, formatDateTime(row.opened_at), t`${people} supervised`].join(" · ")}
+          meta={[t`Led by ${ph({ instructorName: row.instructor_name })}`, formatDateTime(row.opened_at), t`${people} supervised`].join(" · ")}
           right={selectedId === row.id ? <StatusPill tone="info" label={t`Showing`} />
             : <StatusPill tone={row.is_open ? "success" : "neutral"} label={row.is_open ? t`Open` : t`Closed`} />} />;
       })}</div>

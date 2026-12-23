@@ -11,8 +11,9 @@ import { UseMachinePage } from "./UseMachinePage";
 
 const api = vi.hoisted(() => ({ fetchSessionPreview: vi.fn(), startSession: vi.fn(), stopSession: vi.fn() }));
 vi.mock("./api", async original => ({ ...(await original<object>()), ...api }));
+const shell = vi.hoisted(() => ({ features: [] as string[] }));
 vi.mock("../machine-jobs/MemberJobsShell", () => ({ MemberJobsShell: ({ children }: { children: (context: object) => ReactNode }) => <>{children({
-  slug: "lab", makerspaceId: 1, ready: true, bootstrapError: false, path: (part = "") => `/m/lab/${part}` })}</> }));
+  slug: "lab", makerspaceId: 1, ready: true, bootstrapError: false, features: shell.features, path: (part = "") => `/m/lab/${part}` })}</> }));
 
 const rate = { unit_amount: "120.00", currency: "inr", increment: 15, minimum: 30, discount_name: "" };
 const live: MemberSession = { id: 5, makerspace_id: 1, machine_id: 3, machine_name: "Laser A", machine_type_name: "Laser cutter",
@@ -31,8 +32,20 @@ function show() {
 }
 
 describe("Use this machine", () => {
-  beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); });
+  beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); shell.features = []; });
   afterEach(() => vi.useRealTimers());
+
+  it("offers Lead a supervised session only to a qualifier, and Report this machine broken to any member (F12/F14)", async () => {
+    shell.features = ["machines.supervised_sessions", "machines.issue_reporting"];
+    api.fetchSessionPreview.mockResolvedValue(preview({ may_instruct: false }));
+    const first = show();
+    expect(await screen.findByRole("button", { name: "Report this machine broken" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Lead a supervised session" })).toBeNull();
+    first.unmount();
+    api.fetchSessionPreview.mockResolvedValue(preview({ may_instruct: true }));
+    show();
+    expect(await screen.findByRole("link", { name: "Lead a supervised session" })).toHaveAttribute("href", "/m/lab/machines/3/supervise");
+  });
 
   it("shows the frozen rate and rules, then starts with the digest it showed", async () => {
     api.fetchSessionPreview.mockResolvedValue(preview());

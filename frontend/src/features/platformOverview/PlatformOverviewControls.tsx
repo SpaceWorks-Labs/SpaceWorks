@@ -4,6 +4,7 @@ import { Download, RefreshCw } from "lucide-react";
 import { Field, SegmentedControl } from "../../components/ui";
 import { downloadOverviewCsv, overviewReady, type OverviewPreset, type OverviewQuery } from "./platformOverviewApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Built per render so a language switch relabels the presets. */
 function presets(): { value: OverviewPreset; label: string }[] {
@@ -58,6 +59,6 @@ export function PlatformOverviewControls({ query, onChange, ready, excludedCount
           <Download aria-hidden="true" size={18} />{exporting ? <><BoxArt size={16} mono />{t`Exporting…`}</> : t`Export CSV`}</button>
       </div>
     </div>
-    {notice ? <p role="status" className="text-sm text-muted">{notice}</p> : null}
+    {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
   </div>;
 }

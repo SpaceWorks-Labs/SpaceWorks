@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { DetailLayout } from "../../components/layouts";
 import { KeyValueCard, StatusPill } from "../../components/ui";
@@ -58,7 +58,7 @@ export function IncidentDetail({ id, onBack }: { id: number; onBack: () => void 
       <StatusPill tone={severityTone(incident.severity)} label={SEVERITY_LABELS[incident.severity]} />
     </> : undefined}
     meta={incident ? [KIND_LABELS[incident.kind], AREA_LABELS[incident.area],
-      incident.reporter_name ? t`Reported by ${incident.reporter_name}` : t`Reporter unknown`] : undefined}
+      incident.reporter_name ? t`Reported by ${ph({ reporterName: incident.reporter_name })}` : t`Reporter unknown`] : undefined}
     main={incident ? <div className="grid min-w-0 gap-6">
       <section aria-label={t`Report`} className="grid gap-2">
         <p className="whitespace-pre-wrap break-words">{incident.description || t`No details given.`}</p>
@@ -70,7 +70,7 @@ export function IncidentDetail({ id, onBack }: { id: number; onBack: () => void 
         ...(incident.involved_note && incident.involved_note !== incident.involved_name ? [{ label: t`Involvement note`, value: incident.involved_note }] : []),
         ...LINKS.filter(([key]) => incident[key] != null).map(([key, label]) => {
           const href = subjectHref(incident, key, link);
-          const text = t`${label} #${String(incident[key])}`;
+          const text = t`${label} #${ph({ incident: String(incident[key]) })}`;
           return { label, value: href ? <RouteLink className="font-semibold underline" href={href}>{text}</RouteLink> : `#${String(incident[key])}` };
         }),
         { label: t`Recorded`, value: formatDateTime(incident.created_at) },

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorText } from "../../components/ui";
 import { publicV1Request, StructuredApiError } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const CHAT_CHANNELS = ["whatsapp", "sms"] as const;
 type ChatChannel = typeof CHAT_CHANNELS[number];
@@ -44,22 +45,22 @@ export function TechnicianOptInPage() {
   const [first, second] = data ? CHAT_CHANNELS.filter(channel => data.consent[channel]).map(channel => labels[channel]) : [];
   const agreedList = second ? t`${first} and ${second}` : first;
   return <CenteredCardLayout media={{ icon: "HardHat", tone: "accent" }} eyebrow={data?.makerspace_name}
-    title={data ? t`Repair requests for ${data.technician_name}` : t`Repair requests`}
+    title={data ? t`Repair requests for ${ph({ technicianName: data.technician_name })}` : t`Repair requests`}
     state={query.isLoading ? { status: "loading" } : query.isError ? { status: "error", error: invalidLink ? t`This link is invalid or has expired. Ask the space for a new one.` : query.error.message,
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
-    body={data ? <>{t`${data.makerspace_name} would like to send you repair requests. Email always works. Choose the chat channels you agree to.`}</> : ""}
+    body={data ? <>{t`${ph({ makerspaceName: data.makerspace_name })} would like to send you repair requests. Email always works. Choose the chat channels you agree to.`}</> : ""}
     content={data ? <div className="grid gap-3">
       {data.has_phone ? <fieldset className="grid gap-2" aria-describedby={channelError ? "technician-channel-error" : undefined}><legend className="eyebrow mb-1">{t`On the number the space has for you`}</legend>
         {CHAT_CHANNELS.map(channel => <label key={channel} className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={channels.includes(channel) || data.consent[channel]} disabled={data.consent[channel]}
             onChange={() => setChannels(current => current.includes(channel) ? current.filter(item => item !== channel) : [...current, channel])} />
-          {data.consent[channel] ? t`${labels[channel]} (agreed)` : labels[channel]}</label>)}
+          {data.consent[channel] ? t`${ph({ label: labels[channel] })} (agreed)` : labels[channel]}</label>)}
         {channelError ? <p id="technician-channel-error" role="alert" className="text-sm text-danger">{channelError}</p> : null}
       </fieldset> : <p className="text-sm text-muted">{t`The space has no phone number for you, so only Telegram and email are possible.`}</p>}
       {data.consent.telegram ? <p className="text-sm">{t`You agreed to receive repair requests on Telegram.`}</p> : null}
       {data.telegram_start ? <p className="text-sm">{t`For Telegram, send `}<span className="code-text">{data.telegram_start}</span> {t` to the space's Telegram bot.`}</p> : null}
       {!data.consent.telegram && !data.telegram_start ? <p className="text-sm">{t`Ask the space for a fresh link to opt in to Telegram.`}</p> : null}
-      {agreedList ? <p role="status" className="text-sm text-success-ink">{t`Thanks, you agreed to ${agreedList}.`}</p> : null}
+      {agreedList ? <LiveStatus className="text-sm text-success-ink">{t`Thanks, you agreed to ${agreedList}.`}</LiveStatus> : null}
       {errors.general ? <ErrorText message={errors.general} onRetry={canAgree && isRetryable(accept.error) ? agree : undefined} /> : null}
     </div> : null}
     primary={{ label: t`I agree`, pending: accept.isPending, disabled: !canAgree,

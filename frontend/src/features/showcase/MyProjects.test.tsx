@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MyProjects } from "./MyProjects";
 import type { ShowcaseProject } from "./types";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.test"); });
+
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...(await vi.importActual<typeof import("../../lib/api")>("../../lib/api")), memberRequest }));
 

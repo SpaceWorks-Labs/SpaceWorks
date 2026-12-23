@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { memberRequest, StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { uploadToStorage, type PrintUpload } from "../printing/publicApi";
 import type { JobQuote, JobSubmitBody, JobType, MemberJob } from "./types";
@@ -23,7 +23,7 @@ export async function stageJobFile(slug: string, queueId: number, file: File, ki
   const staged = await tenantPublicRequest<StagedFile>(slug, `${space(slug)}/uploads`, { method: "POST",
     body: JSON.stringify({ queue_id: queueId, filename: file.name, size: file.size, content_type: file.type || "application/octet-stream", kind }) });
   if (staged.max_bytes && file.size > staged.max_bytes) {
-    throw new Error(t`${file.name} is larger than the ${Math.floor(staged.max_bytes / 1_048_576)} MB this machine accepts.`);
+    throw new Error(t`${ph({ fileName: file.name })} is larger than the ${ph({ maxBytes: Math.floor(staged.max_bytes / 1_048_576) })} MB this machine accepts.`);
   }
   await uploadToStorage({ ...staged.upload, fields: staged.upload.fields ?? {} }, file);
   return staged.file_id;

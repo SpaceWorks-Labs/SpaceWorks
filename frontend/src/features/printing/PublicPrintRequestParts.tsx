@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
 
 import { EmptyState, ErrorBlock, Field, ListRow, ProgressBar, RelativeTime, StatusPill } from "../../components/ui";
@@ -90,9 +90,9 @@ export function StatusStepper({ status }: { status: PrintStatus }) {
   const current = normalizeServiceStatus(status.status);
   // A job waiting on the member (changes asked for, quote to approve) is still before "Accepted".
   const currentIndex = steps.findIndex(step => step.key === (current === "changes_requested" || current === "quoted" ? "pending" : current));
-  if (current === "cancelled") return <StatusPill tone="neutral" label={t`${status.title} was cancelled. Nothing was charged.`} />;
-  if (current === "uncollected") return <StatusPill tone="neutral" label={t`${status.title} wasn't collected within 14 days.`} />;
-  if (current === "rejected" || current === "failed") return <StatusPill tone="danger" label={current === "rejected" ? t`${status.title} was not approved.` : t`${status.title} failed.`} />;
+  if (current === "cancelled") return <StatusPill tone="neutral" label={t`${ph({ title: status.title })} was cancelled. Nothing was charged.`} />;
+  if (current === "uncollected") return <StatusPill tone="neutral" label={t`${ph({ title: status.title })} wasn't collected within 14 days.`} />;
+  if (current === "rejected" || current === "failed") return <StatusPill tone="danger" label={current === "rejected" ? t`${ph({ title: status.title })} was not approved.` : t`${ph({ title: status.title })} failed.`} />;
   return <div className="grid gap-4">
     <ProgressBar value={Math.max(0, currentIndex) / (steps.length - 1)} label={t`Print progress`} />
     <ol className="grid gap-2">{steps.map((step, index) => <li key={step.key} aria-current={index === currentIndex ? "step" : undefined}>

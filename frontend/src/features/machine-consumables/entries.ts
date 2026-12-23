@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 /** What the member and staff forms need of one profile row (decision 341). A subset of the staff `ConsumableDefinition`. */
 export type EntryRow = {
@@ -21,8 +21,8 @@ export function quantityProblem(row: EntryRow, quantity: string): string {
   const text = quantity.trim();
   if (!text) return "";
   const value = Number(text);
-  if (!Number.isFinite(value) || value <= 0) return t`Enter an amount above zero for ${row.name}.`;
-  if (isWhole(row.unit) && !Number.isInteger(value)) return t`${row.name} is counted in whole numbers.`;
+  if (!Number.isFinite(value) || value <= 0) return t`Enter an amount above zero for ${ph({ name: row.name })}.`;
+  if (isWhole(row.unit) && !Number.isInteger(value)) return t`${ph({ name: row.name })} is counted in whole numbers.`;
   return "";
 }
 
@@ -30,11 +30,11 @@ export function quantityProblem(row: EntryRow, quantity: string): string {
 export function entriesProblem(rows: EntryRow[], values: EntryValues, requireRequired = true): string {
   for (const row of rows) {
     const quantity = quantityOf(values, row.key);
-    if (!quantity) { if (requireRequired && row.required) return t`Enter how much ${row.name} is needed.`; continue; }
+    if (!quantity) { if (requireRequired && row.required) return t`Enter how much ${ph({ name: row.name })} is needed.`; continue; }
     const bad = quantityProblem(row, quantity);
     if (bad) return bad;
     for (const [attribute, choices] of Object.entries(row.attributes)) {
-      if (choices?.length && !values[row.key]?.attributes[attribute]) return t`Choose the ${attribute} for ${row.name}.`;
+      if (choices?.length && !values[row.key]?.attributes[attribute]) return t`Choose the ${attribute} for ${ph({ name: row.name })}.`;
     }
   }
   return "";

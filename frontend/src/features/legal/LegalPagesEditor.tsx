@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorBlock, ErrorText, SegmentedControl, SettingsRow, StatusPill } from "../../components/ui";
@@ -8,6 +8,7 @@ import { formatDateTime } from "../../lib/format";
 import { LegalMarkdown } from "./LegalMarkdown";
 import { LEGAL_SLUGS, legalTitle, type LegalPageBody, type LegalSlug } from "./legalApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Edit /privacy and /terms (parity A13). `platform`: the operator's text for every space (superadmin);
@@ -56,7 +57,7 @@ function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typ
     <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); if (canSave) submit(); }}>
       {page.data ? <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={SOURCE_LABEL()[page.data.source]} tone={own ? "success" : "neutral"} />
-        {page.data.updated_at && own ? <span className="text-sm text-muted">{t`Saved ${formatDateTime(page.data.updated_at)}`}</span> : null}
+        {page.data.updated_at && own ? <span className="text-sm text-muted">{t`Saved ${ph({ updatedAt: formatDateTime(page.data.updated_at) })}`}</span> : null}
       </div> : null}
       {page.error ? <ErrorBlock error={page.error} onRetry={() => { void page.refetch(); }} /> : null}
       <SegmentedControl label={t`Editor view`} value={preview ? "preview" : "write"} onChange={value => setPreview(value === "preview")}
@@ -69,7 +70,7 @@ function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typ
       {blankPlatform ? <p className="text-sm text-muted">{t`Write the page, or return it to the shipped default.`}</p> : null}
       {errors.on("markdown") ? <p id={`${fieldId}-error`} className="text-sm text-danger">{errors.on("markdown")}</p> : null}
       {errors.general && !confirmReset ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
-      {save.isSuccess && !dirty ? <p role="status" className="text-sm text-muted">{t`Saved. Visitors see the new text now.`}</p> : null}
+      {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Saved. Visitors see the new text now.`}</LiveStatus> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="desk-button-primary" disabled={!canSave}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save page`}</button>
         {dirty ? <button type="button" className="desk-button" onClick={() => { setDraft(initial); save.reset(); }}>{t`Discard`}</button> : null}

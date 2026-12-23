@@ -1,9 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { staffRequest } from "../../lib/api";
 import type { AttentionLink } from "../staff/panels/dashboardAreas/attention";
 import { actionInvalidationScope, invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
+import { toast } from "../../components/ui/toastStore";
+import { decisionLabel, typeLabel } from "./requestsHubLabels";
 
 /** Hand-typed until the integrator regenerates the OpenAPI client (operations/serializers_requests_hub.py). */
 export type HubPerson = { id: number; name: string };
@@ -80,6 +82,11 @@ export function useQuickDecision(makerspaceId: number) {
       if (!route) throw new Error(t`No inline decision for this type.`);
       return staffRequest<{ decided: number; ids: number[] }>(route(makerspaceId, decision),
         { method: "POST", body: JSON.stringify({ ids: [Number(row.id)], reason }) });
+    },
+    // Hook-level, not per call: the decided row leaves the list and unmounts during the refetch, and
+    // TanStack Query never runs a call's own callbacks once its component is gone.
+    onSuccess: (_data, { row, decision }) => {
+      toast(t`${ph({ decisionLabel: decisionLabel(decision) })}: ${ph({ title: row.title || typeLabel(row.type) })}. Done.`, { tone: "success" });
     },
     onSettled: async (_data, _error, { row, decision }) => {
       try {

@@ -75,6 +75,7 @@ describe("recording an incident", () => {
     const listCalls = () => api.staffRequest.mock.calls.filter(([path, init]) => path.endsWith("/incidents?page=1") && !init?.method).length;
     const before = listCalls();
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Short summary" }), { target: { value: "Cut" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Record incident" }));
     await waitFor(() => expect(api.staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
@@ -87,6 +88,7 @@ describe("recording an incident", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record incident" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Short summary" }), { target: { value: "Cut" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Record incident" }));
     expect(await within(dialog).findByText(/Too many reports/)).toBeInTheDocument();
   });

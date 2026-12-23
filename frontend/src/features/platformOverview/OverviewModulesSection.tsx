@@ -1,5 +1,5 @@
 import { formatNumber } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { DataTable, type DataTableColumn } from "../../components/ui";
 import type { OverviewSpace, PlatformOverview } from "./platformOverviewApi";
@@ -26,7 +26,7 @@ export function OverviewModulesSection({ data, spaces }: { data: PlatformOvervie
   return <div className="grid min-w-0 gap-4">
     {data.hidden_blocks.length ? <ul className="grid gap-2" aria-label={t`Sections with their module off in every space`}>
       {data.hidden_blocks.map(block => <li key={block.key} className="rounded-xl border border-dashed border-line px-4 py-3 text-sm">
-        <Trans><span className="font-semibold">{block.label}</span> <Plural value={block.off_in} one="is hidden: its module is off in the only space." other="is hidden: its module is off in all # spaces." /></Trans></li>)}
+        <Trans><span className="font-semibold">{ph({ blockLabel: block.label })}</span> <Plural value={ph({ offIn: block.off_in })} one="is hidden: its module is off in the only space." other="is hidden: its module is off in all # spaces." /></Trans></li>)}
     </ul> : null}
     <DataTable caption={t`Modules switched on per space`} data={data.modules} getRowId={row => row.key} columns={columns} />
   </div>;

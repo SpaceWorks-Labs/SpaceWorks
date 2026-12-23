@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Field, Modal, SegmentedControl } from "../../components/ui";
@@ -15,10 +15,17 @@ import { SearchField } from "../../components/ui/SearchField";
 type MemberOption = { id: number; user: { id: number; username: string; display_name: string } };
 type Person = { id: number; name: string; detail: string; guest: boolean; waiverOnFile: boolean };
 
-/** Live guest-pass holders matching the search (1.0.0). Answers [] when the server refuses (guest
- *  passes off, or no authority), so the dialog stays a member search. */
+/** Live guest-pass holders matching the search (1.0.0). Answers [] only for the documented refusals
+ *  (404 guest passes off, 403 no authority), so the dialog stays a member search. Any other failure
+ *  reaches the query and is shown: "no match" for a pass holder the desk could not look up would turn
+ *  them away. */
 async function liveGuests(makerspaceId: number, search: string) {
-  try { return (await presenceApi.checkInGuests(makerspaceId, search)).results ?? []; } catch { return []; }
+  try {
+    return (await presenceApi.checkInGuests(makerspaceId, search)).results ?? [];
+  } catch (error) {
+    if (error instanceof StructuredApiError && (error.status === 404 || error.status === 403)) return [];
+    throw error;
+  }
 }
 
 /** Staff (or a staffed kiosk) checks a member or guest-pass holder in without location. The server
@@ -47,7 +54,7 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
   const options: Person[] = [
     ...(members.data?.results ?? []).map((option) => ({ id: option.user.id, name: option.user.display_name || option.user.username, detail: `@${option.user.username}`, guest: false, waiverOnFile: true })),
     ...(guests.data ?? []).map((row) => ({ id: row.id, name: row.display_name, guest: true, waiverOnFile: row.waiver_on_file,
-      detail: `${t`Guest pass until ${formatDate(row.pass_valid_until)}`} · ${row.waiver_on_file ? t`waiver on file` : t`no waiver yet`}` })),
+      detail: `${t`Guest pass until ${ph({ passValidUntil: formatDate(row.pass_valid_until) })}`} · ${row.waiver_on_file ? t`waiver on file` : t`no waiver yet`}` })),
   ].filter((option, index, all) => all.findIndex((other) => other.id === option.id) === index);
   const chosen = options.find((option) => option.id === accountId);
   const waiverRefused = checkIn.error instanceof StructuredApiError && checkIn.error.code === "waiver_acceptance_required";
@@ -61,7 +68,7 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
         <SearchField className="desk-input" value={query} onChange={(event) => { setQuery(event.target.value); setAccountId(null); setDeskWaiver(false); }} />
       </Field>
       {members.isFetching || guests.isFetching ? <BoxSpinner label={t`Searching…`} /> : null}
-      {members.isError ? <p role="alert" className="text-sm text-danger">{presenceErrorText(members.error).text}</p> : null}
+      {members.isError || guests.isError ? <p role="alert" className="text-sm text-danger">{presenceErrorText(members.error ?? guests.error).text}</p> : null}
       {search.length >= 2 && members.isSuccess && guests.isSuccess && !options.length ? <p className="text-sm text-muted">{t`No active members or guest-pass holders match.`}</p> : null}
       {options.length ? <fieldset className="grid gap-2"><legend className="text-sm font-semibold text-ink">{t`Person`}</legend>
         {options.map((option) => <label key={option.id} className="flex min-h-11 items-center gap-3 text-sm">

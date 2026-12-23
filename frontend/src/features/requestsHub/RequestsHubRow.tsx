@@ -1,8 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { StructuredApiError } from "../../lib/api/errors";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
-import { toast } from "../../components/ui/toastStore";
 import { formatDate } from "../../lib/format";
 import { attentionHref, type AttentionRouting } from "../staff/panels/dashboardAreas/attention";
 import { bulkErrorText } from "../staff/bulk/BulkDecisionBar";
@@ -26,7 +25,7 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
     if (submitting.current) return;
     submitting.current = true;
     decide.mutate({ row, decision, reason }, {
-      onSuccess: () => { setAsking(null); toast(t`${decisionLabel(decision)}: ${title}. Done.`, { tone: "success" }); },
+      onSuccess: () => { setAsking(null); }, // the success toast is the hook's: this row may unmount first
       onSettled: () => { submitting.current = false; },
     });
   };
@@ -35,16 +34,16 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
     ? () => run(previous.decision, previous.reason) : undefined;
   // The bulk route's 409 names the refused row and why; reuse its plain-words copy.
   const failure = decide.error ? bulkErrorText(decide.error, [{ id: Number(row.id), label: title }]) : "";
-  const due = row.due_at ? (row.overdue ? t`Overdue since ${formatDate(row.due_at)}` : t`Due ${formatDate(row.due_at)}`) : "";
+  const due = row.due_at ? (row.overdue ? t`Overdue since ${ph({ dueAt: formatDate(row.due_at) })}` : t`Due ${ph({ dueAt: formatDate(row.due_at) })}`) : "";
   const meta = <>
     {[row.title ? typeLabel(row.type) : "", row.requester?.name ?? "", row.subtitle].filter(Boolean).join(" · ") || null}
     {row.title || row.requester ? " · " : null}<RelativeTime date={row.created_at} inline />
     {due ? <> · <span className={row.overdue ? "font-semibold text-danger" : undefined}>{due}</span></> : null}
-    {row.assignee ? <> · {t`Assigned to ${row.assignee.name}`}</> : null}
+    {row.assignee ? <> · {t`Assigned to ${ph({ assigneeName: row.assignee.name })}`}</> : null}
   </>;
   const menu = [
     ...(href ? [{ label: t`Open`, href }] : []),
-    ...(row.requester ? [{ label: t`Only requests from ${row.requester.name}`, onClick: () => onOnlyRequester(row.requester!.id, row.requester!.name) }] : []),
+    ...(row.requester ? [{ label: t`Only requests from ${ph({ requesterName: row.requester.name })}`, onClick: () => onOnlyRequester(row.requester!.id, row.requester!.name) }] : []),
   ];
   return <div className="grid gap-1">
     <ListRow title={title} href={href} meta={meta}

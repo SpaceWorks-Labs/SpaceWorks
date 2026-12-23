@@ -4,6 +4,7 @@ import { CenteredCardLayout } from "../components/layouts";
 import { useRef, useState } from "react";
 import { NotFoundPatch } from "../components/delight/NotFoundPatch";
 import { eggsAllowed, useDelight, useReducedMotion } from "../components/delight/DelightProvider";
+import { LiveStatus } from "../components/ui/LiveStatus";
 
 /** The one not-found page. Unknown routes and unpublished profiles render it identically. */
 export function NotFoundPage() {
@@ -27,7 +28,7 @@ export function NotFoundPage() {
           <div><dt className="font-medium">{t`Status`}</dt><dd>{t`Not on the shelf`}</dd></div></dl>
       </div> : <div aria-hidden="true" className={`h-4 rounded-control border-t border-dashed border-line ${reduced ? "" : "sw-delight-pass"}`} />}
       <button type="button" className="desk-button" onClick={() => setTorn(true)} disabled={torn}>{t`Tear off the tag`}</button>
-      <p role="status">{torn ? t`Tag removed. Return to the space to explore what’s available.` : t`Drag the tag or use the button to tear it off.`}</p>
+      <LiveStatus>{torn ? t`Tag removed. Return to the space to explore what’s available.` : t`Drag the tag or use the button to tear it off.`}</LiveStatus>
     </div> : undefined}
     primary={{ label: t`Back to home`, href: home }}
     escape={pathname.startsWith("/admin") ? { label: t`Staff sign-in`, href: "/admin" } : undefined} />

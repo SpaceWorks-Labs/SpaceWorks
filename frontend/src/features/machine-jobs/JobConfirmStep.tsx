@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { EventPurposePicker } from "../machine-event-use/EventPurposePicker";
 import type { JobDraft } from "./jobDraft";
 import type { JobType } from "./types";
@@ -24,7 +24,7 @@ export function JobConfirmStep({ type, draft, fileCount, screenshotCount, onAck,
       ? `${plural(fileCount, { one: "# design file", other: "# design files" })}, ${plural(screenshotCount, { one: "# screenshot", other: "# screenshots" })}`
       : plural(fileCount, { one: "# design file", other: "# design files" })],
     ...(draft.neededBy ? [[t`Needed by`, new Date(`${draft.neededBy}T12:00:00`).toLocaleDateString(formatLocale(), { weekday: "short", day: "numeric", month: "short" })]] : []),
-    [t`Material`, draft.ownMaterial ? (draft.materialNote.trim() ? t`My own: ${draft.materialNote.trim()}` : t`My own`) : [draft.material, draft.color].filter(Boolean).join(", ") || t`Staff choose`],
+    [t`Material`, draft.ownMaterial ? (draft.materialNote.trim() ? t`My own: ${ph({ materialNote: draft.materialNote.trim() })}` : t`My own`) : [draft.material, draft.color].filter(Boolean).join(", ") || t`Staff choose`],
   ];
   return <div className="grid gap-5">
     <dl className="grid gap-2 text-sm">{rows.map(([label, value]) => <div key={label} className="grid grid-cols-[8rem_1fr] gap-3">

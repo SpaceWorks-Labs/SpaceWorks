@@ -53,11 +53,28 @@ describe("IncidentRegister", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record incident" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Short summary" }), { target: { value: "Cut finger" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Area" }), { target: { value: "lending" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Record incident" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/incidents", expect.objectContaining({ method: "POST" })));
     const body = JSON.parse(api.staffRequest.mock.calls.find(([, init]) => init?.method === "POST")![1].body);
     expect(body).toEqual({ kind: "incident", severity: "low", title: "Cut finger", area: "lending" });
+  });
+
+  it("picks the machine by name and blocks a record with no severity (persona-fx-machines F13)", async () => {
+    api.staffRequest.mockImplementation((path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? incident({ id: 8 })
+      : path.includes("/machines") ? page([{ id: 12, name: "Laser A", machine_type: { name: "Laser" } }] as never) : page([])));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Record incident" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Short summary" }), { target: { value: "Burn" } });
+    expect(within(dialog).getByRole("button", { name: "Record incident" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "How serious" }), { target: { value: "high" } });
+    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Machine" }), { target: { value: "12" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Record incident" }));
+    await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/incidents", expect.objectContaining({ method: "POST" })));
+    const body = JSON.parse(api.staffRequest.mock.calls.find(([, init]) => init?.method === "POST")![1].body);
+    expect(body).toEqual({ kind: "incident", severity: "high", title: "Burn", machine_id: 12 });
   });
 
   it("triages with only the changed fields and works the follow-up actions", async () => {

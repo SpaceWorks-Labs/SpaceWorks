@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog } from "../../components/ui";
@@ -6,12 +6,13 @@ import { addTeammate, removeTeammate, usePendingInvites, useProjectMutation, use
 import { StructuredApiError } from "../../lib/api";
 import { errorText } from "./errorText";
 import type { ShowcaseProject } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Owner-side wording for the add refusals: the hourly limit (429), and the generic 400 that also covers a block. */
 function addFailure(error: unknown): string {
   if (error instanceof StructuredApiError && error.status === 429) return t`You are adding people too quickly. You can add up to 20 people an hour, so try again later.`;
   if (error instanceof StructuredApiError && error.status === 400 && error.body.account_id) {
-    return t`${errorText(error)} They may have left one of your projects or declined an invitation, which stops you adding them again, or they may not share a space with you.`;
+    return t`${ph({ errorText: errorText(error) })} They may have left one of your projects or declined an invitation, which stops you adding them again, or they may not share a space with you.`;
   }
   return errorText(error);
 }
@@ -40,17 +41,17 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
     {project.teammates.length ? <ul className="grid gap-2">{project.teammates.map(person => <li key={person.account_id ?? person.display_name} className="flex flex-wrap items-center justify-between gap-2">
       <span className="break-words font-semibold text-ink">{person.display_name}{person.handle ? <span className="font-normal text-muted"> @{person.handle}</span> : null}</span>
       {isOwner && person.account_id !== undefined ? <button type="button" className="desk-button-ghost" disabled={remove.isPending}
-        onClick={() => { remove.reset(); setRemoving({ userId: person.account_id!, name: person.display_name }); }}>{t`Remove ${person.display_name}`}</button> : null}
+        onClick={() => { remove.reset(); setRemoving({ userId: person.account_id!, name: person.display_name }); }}>{t`Remove ${ph({ personDisplayName: person.display_name })}`}</button> : null}
     </li>)}</ul> : <p className="text-sm text-muted">{t`No teammates yet.`}</p>}
     {isOwner ? <div className="grid gap-2">
-      {invites.isLoading ? <p role="status" className="text-sm text-muted">{t`Loading invitations…`}</p> : null}
+      {invites.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading invitations…`}</LiveStatus> : null}
       {invites.error || cancel.error ? <p role="alert" className="text-sm text-danger">{errorText(invites.error ?? cancel.error)}</p> : null}
       {pending.length ? <div className="grid gap-2">
         <span className="text-sm font-semibold text-ink">{t`Pending invitations`}</span>
         <ul className="grid gap-2">{pending.map(invite => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className="break-words">{invite.display_name}</span>
           <button type="button" className="desk-button-ghost" disabled={cancel.isPending}
-            onClick={() => cancel.mutate(invite.id, { onSuccess: () => setInvited(false) })}>{t`Cancel invitation for ${invite.display_name}`}</button>
+            onClick={() => cancel.mutate(invite.id, { onSuccess: () => setInvited(false) })}>{t`Cancel invitation for ${ph({ inviteDisplayName: invite.display_name })}`}</button>
         </li>)}</ul>
       </div> : null}
       <label className="grid gap-1 text-sm">{t`Add a teammate by name or handle`}
@@ -60,18 +61,18 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
       {search.error ? <p role="alert" className="text-sm text-danger">{errorText(search.error)}</p> : null}
       <ul className="grid gap-2">{results.map(person => <li key={person.account_id} className="flex flex-wrap items-center justify-between gap-2">
         <span className="break-words text-ink">{person.display_name}{person.handle ? <span className="text-muted"> @{person.handle}</span> : null}</span>
-        <button type="button" className="desk-button" disabled={add.isPending} onClick={() => person.account_id !== undefined && add.mutate({ id: project.id, accountId: person.account_id }, { onSuccess: saved => { setQuery(""); setInvited(!(saved as ShowcaseProject).teammates.some((mate: { account_id?: number }) => mate.account_id === person.account_id)); void refresh(); } })}>{t`Add ${person.display_name}`}</button>
+        <button type="button" className="desk-button" disabled={add.isPending} onClick={() => person.account_id !== undefined && add.mutate({ id: project.id, accountId: person.account_id }, { onSuccess: saved => { setQuery(""); setInvited(!(saved as ShowcaseProject).teammates.some((mate: { account_id?: number }) => mate.account_id === person.account_id)); void refresh(); } })}>{t`Add ${ph({ personDisplayName: person.display_name })}`}</button>
       </li>)}</ul>
     </div> : selfId !== null ? <div><button type="button" className="desk-button-danger" disabled={remove.isPending}
       onClick={() => { remove.reset(); setLeaving(true); }}>{t`Leave project`}</button></div> : null}
-    {invited ? <p role="status" className="text-sm text-ink">{t`Invitation sent. This person is under 18, so they are not on the project until they and their guardian accept.`}</p> : null}
+    {invited ? <LiveStatus className="text-sm text-ink">{t`Invitation sent. This person is under 18, so they are not on the project until they and their guardian accept.`}</LiveStatus> : null}
     {add.error ? <p role="alert" className="text-sm text-danger">{addFailure(add.error)}</p> : null}
     <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove teammate?`} confirmLabel={t`Remove`}
-      message={removing ? t`Remove ${removing.name} from ${project.title}?` : ""} pending={remove.isPending}
+      message={removing ? t`Remove ${ph({ removingName: removing.name })} from ${ph({ projectTitle: project.title })}?` : ""} pending={remove.isPending}
       error={remove.error ? new Error(errorText(remove.error)) : undefined} onCancel={() => setRemoving(null)}
       onConfirm={() => removing && remove.mutate({ id: project.id, userId: removing.userId }, { onSuccess: () => setRemoving(null) })} />
     <ConfirmDialog open={leaving} tone="danger" title={t`Leave this project?`} confirmLabel={t`Leave project`}
-      message={t`You will be removed from ${project.title} and it leaves your profile. The project owner will not be able to add you to any project again until you unblock them under "Blocked from adding you".`}
+      message={t`You will be removed from ${ph({ projectTitle: project.title })} and it leaves your profile. The project owner will not be able to add you to any project again until you unblock them under "Blocked from adding you".`}
       pending={remove.isPending} error={remove.error ? new Error(errorText(remove.error)) : undefined} onCancel={() => setLeaving(false)}
       onConfirm={() => selfId !== null && remove.mutate({ id: project.id, userId: selfId }, { onSuccess: onLeft })} />
   </div>;

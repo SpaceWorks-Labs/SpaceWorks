@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Link } from "react-router-dom";
 import { BrandFacets } from "../../components/BrandFacets";
 import { MakerspaceBrand } from "../../components/MakerspaceBrand";
@@ -39,7 +39,7 @@ export function SpaceCard({ space }: { space: Makerspace }) {
       <MakerspaceMapLink makerspace={space} className="relative z-10" locationClassName="break-words text-sm text-muted" />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
         <span className="code-text text-sm text-muted">{space.public_code}</span>
-        <Link className="desk-button-ghost after:absolute after:inset-0 after:rounded-2xl after:content-['']" to={`/m/${space.slug}`} aria-label={t`Open makerspace ${space.name}`}>{t`Open makerspace`}<span aria-hidden="true"> →</span></Link>
+        <Link className="desk-button-ghost after:absolute after:inset-0 after:rounded-2xl after:content-['']" to={`/m/${space.slug}`} aria-label={t`Open makerspace ${ph({ spaceName: space.name })}`}>{t`Open makerspace`}<span aria-hidden="true"> →</span></Link>
       </div>
     </div>
   </article>;

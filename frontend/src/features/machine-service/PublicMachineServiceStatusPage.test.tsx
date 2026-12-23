@@ -79,7 +79,9 @@ describe("PublicMachineServiceStatusPage", () => {
 it("offers retry for a tracking outage without saying the job was lost", async () => {
   api.fetchServiceStatus.mockReset().mockRejectedValue(new StructuredApiError(503, { code: "service_unavailable" }));
   show();
-  expect((await screen.findAllByText("Couldn't load this job. Try again.")).length).toBeGreaterThan(0);
+  // An outage is retried twice with the default back-off (about 3 s) before the page says so.
+  expect((await screen.findAllByText("Couldn't load this job. Try again.", {}, { timeout: 6000 })).length).toBeGreaterThan(0);
+  expect(api.fetchServiceStatus).toHaveBeenCalledTimes(3);
   expect(screen.queryByText(/We couldn't find that job/)).toBeNull();
   expect(screen.getAllByRole("button", { name: /retry|try again/i }).length).toBeGreaterThan(0);
-});
+}, 10_000);

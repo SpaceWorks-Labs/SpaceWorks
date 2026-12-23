@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,8 @@ import { SessionTimerCard } from "./SessionTimerCard";
 import { duration, rateLine, when } from "./sessionFormat";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { ReportProblem } from "../repairs/ReportProblem";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** The "Use this machine" sheet: what a session costs and its rules, then Start. */
 function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, onEvent }: {
@@ -37,7 +39,7 @@ function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, 
     </dl>
     <p className="text-sm text-muted">{t`A session you forget to stop ends by itself at the longest length, when you check out or at closing time.`}{preview.billing ? t` The price shown is the price used; staff confirm any charge.` : ""}</p>
     <EventPurposePicker makerspaceId={makerspaceId} value={eventId} onChange={onEvent} disabled={starting} />
-    {preview.can_start ? null : <div role="status"><Callout size="inline" tone="warn" lead={refusalText(preview.refusal)} /></div>}
+    {preview.can_start ? null : <LiveStatus as="div"><Callout size="inline" tone="warn" lead={refusalText(preview.refusal)} /></LiveStatus>}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     <button type="button" className="desk-button-brand min-h-12 justify-self-stretch sm:justify-self-start"
       disabled={!preview.can_start || starting} onClick={onStart}>{starting ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start session`}</button>
@@ -78,9 +80,12 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
         : <StartSheet preview={data} onStart={() => start.mutate(data.digest)} starting={start.isPending}
           makerspaceId={context.makerspaceId} eventId={eventId} onEvent={setEventId}
           error={start.isError ? sessionErrorMessage(start.error) : undefined} />}
-      {stop.isSuccess && !live ? <p role="status" className="text-sm">{t`Session stopped after ${duration(stop.data.minutes)}.`}{stop.data.charge_state === "raised" ? t` Its charge is in your payments.` : ""}</p> : null}
-      {/* Decision 223 (d): a certified instructor leads a workshop on this machine from here. */}
-      {(context.features ?? []).includes("machines.supervised_sessions") ? <RouteLink className="desk-button justify-self-start"
+      {stop.isSuccess && !live ? <LiveStatus className="text-sm">{t`Session stopped after ${ph({ duration: duration(stop.data.minutes) })}.`}{stop.data.charge_state === "raised" ? t` Its charge is in your payments.` : ""}</LiveStatus> : null}
+      {/* Decision 2139 (persona-fx-machines F12): any active member reports this machine broken, used or not. */}
+      {(context.features ?? []).includes("machines.issue_reporting") ? <div className="justify-self-start">
+        <ReportProblem source={{ makerspace_slug: context.slug, machine_id: machineId }} label={t({ id: "machines.use.reportBroken", message: "Report this machine broken" })} /></div> : null}
+      {/* Decision 223 (d) / 2140: a qualified instructor (the server's `may_instruct`) leads a workshop here. */}
+      {(context.features ?? []).includes("machines.supervised_sessions") && data.may_instruct ? <RouteLink className="desk-button justify-self-start"
         href={context.path(`machines/${machineId}/supervise`)}>{t`Lead a supervised session`}</RouteLink> : null}
     </div> : null}
     aside={data ? <KeyValueCard items={[{ label: t`Machine`, value: data.machine_name }, { label: t`Type`, value: data.machine_type_name }]} /> : undefined} />;

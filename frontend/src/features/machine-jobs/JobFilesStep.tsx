@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ChangeEvent } from "react";
 
 import { EmptyState, Field, ListRow } from "../../components/ui";
@@ -12,16 +12,16 @@ export const screenshotFormatError = (file: File) => screenshotExtensions.some(e
 export function formatError(file: File, accepted: string[]) {
   if (!accepted.length) return "";
   const name = file.name.toLowerCase();
-  return accepted.some(ext => name.endsWith(ext)) ? "" : name.includes(".") ? t`This machine doesn't take ${name.slice(name.lastIndexOf("."))} files.` : t`This machine doesn't take this kind of files.`;
+  return accepted.some(ext => name.endsWith(ext)) ? "" : name.includes(".") ? t`This machine doesn't take ${ph({ name: name.slice(name.lastIndexOf(".")) })} files.` : t`This machine doesn't take this kind of files.`;
 }
 
 function FileList({ label, files, errors, onRemove }: { label: string; files: File[]; errors: FileErrors; onRemove: (file: File) => void }) {
   if (!files.length) return null;
-  return <ul className="grid gap-2" aria-label={t`Chosen ${label.toLowerCase()}`}>{files.map(file => {
+  return <ul className="grid gap-2" aria-label={t`Chosen ${ph({ label: label.toLowerCase() })}`}>{files.map(file => {
     const error = errors[fileKey(file)];
     return <li key={fileKey(file)}><ListRow title={file.name}
       meta={error ? <span className="text-danger">{error}</span> : `${Math.max(1, Math.round(file.size / 1024))} KB`}
-      right={<button className="desk-button-ghost text-danger" type="button" aria-label={t`Remove ${file.name}`} onClick={() => onRemove(file)}>{t`Remove`}</button>} /></li>;
+      right={<button className="desk-button-ghost text-danger" type="button" aria-label={t`Remove ${ph({ fileName: file.name })}`} onClick={() => onRemove(file)}>{t`Remove`}</button>} /></li>;
   })}</ul>;
 }
 
@@ -47,7 +47,7 @@ export function JobFilesStep({ accepted, models, screenshots, errors, onChange, 
   return <fieldset className="grid gap-5" disabled={disabled}>
     <legend className="title-section mb-1">{optional ? t`New files (optional)` : t`Your files`}</legend>
     <div className="grid gap-3">
-      <Field label={t`Design files`} hint={accepted.length ? t`${typeName} accepts ${accepted.join(", ")}.` : undefined}>
+      <Field label={t`Design files`} hint={accepted.length ? t`${typeName} accepts ${ph({ accepted: accepted.join(", ") })}.` : undefined}>
         <input className="desk-input w-full" type="file" multiple accept={accepted.join(",") || undefined} onChange={add("models")} />
       </Field>
       <FileList label={t`Design files`} files={models} errors={allErrors} onRemove={file => onChange({ models: models.filter(row => row !== file) })} />

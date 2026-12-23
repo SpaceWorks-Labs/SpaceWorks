@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
@@ -56,7 +56,7 @@ export function JobQuoteCard({ job, paymentsHref, onUpdated }: { job: MemberJob;
     </div>
     {expired ? <p className="text-sm text-muted">{t`This quote has expired. Ask staff for a new one.`}</p> : null}
     <ConfirmDialog open={declining} title={t`Decline this quote?`} tone="danger" pending={decline.isPending}
-      message={t`Declining cancels "${job.title}". Nothing is charged.`} confirmLabel={decline.isPending ? t`Declining…` : t`Decline and cancel`}
+      message={t`Declining cancels "${ph({ jobTitle: job.title })}". Nothing is charged.`} confirmLabel={decline.isPending ? t`Declining…` : t`Decline and cancel`}
       cancelLabel={t`Keep the quote`} onConfirm={() => decline.mutate()} onCancel={() => setDeclining(false)} />
   </section>;
 }

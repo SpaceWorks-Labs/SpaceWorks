@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { RestrictedMarkdown } from "../../components/RestrictedMarkdown";
 import { formatLocale } from "../../lib/format";
@@ -45,7 +45,7 @@ export function ExtraContent({ section, image }: { section: ExtraPublicSection; 
       <div className="min-w-0"><RestrictedMarkdown text={section.payload.markdown} /></div></div>;
     case "downloads": return <ul className="grid gap-3 sm:grid-cols-2">{section.payload.entries.map(entry => <li key={entry.id} className="grid gap-2 rounded-xl border border-line bg-panel p-4">
       <h3 className="title-section">{entry.label}</h3>
-      {entry.kind === "asset" ? image(entry.url, entry.label) : safePublicLink(entry.url) ? <a className="desk-button justify-self-start" href={entry.url} rel="noopener noreferrer nofollow" target="_blank">{t`Open ${entry.label}`}</a> : null}</li>)}</ul>;
+      {entry.kind === "asset" ? image(entry.url, entry.label) : safePublicLink(entry.url) ? <a className="desk-button justify-self-start" href={entry.url} rel="noopener noreferrer nofollow" target="_blank">{t`Open ${ph({ label: entry.label })}`}</a> : null}</li>)}</ul>;
     case "video": {
       const src = safeEmbed(section.payload.embed_url);
       return src ? <div className="aspect-video w-full overflow-hidden rounded-xl border border-line"><iframe src={src} title={section.payload.title || t`Video`} className="h-full w-full" loading="lazy" allowFullScreen

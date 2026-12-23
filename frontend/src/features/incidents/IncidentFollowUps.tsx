@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { EmptyState, Field, StatusPill } from "../../components/ui";
@@ -29,13 +29,13 @@ export function IncidentFollowUps({ incidentId, actions, add, toggle }: {
         return <li key={action.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3">
           <div className="min-w-0 flex-1 basis-48">
             <p className={`break-words text-sm ${done ? "text-muted line-through" : "text-ink"}`}>{action.description}</p>
-            <p className="text-xs text-muted">{[action.assignee_name ? t`With ${action.assignee_name}` : "",
-              action.due_date ? t`Due ${formatCalendarDate(action.due_date)}` : "",
-              action.done_at ? t`Done ${formatDate(action.done_at)}` : ""].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-muted">{[action.assignee_name ? t`With ${ph({ assigneeName: action.assignee_name })}` : "",
+              action.due_date ? t`Due ${ph({ dueDate: formatCalendarDate(action.due_date) })}` : "",
+              action.done_at ? t`Done ${ph({ doneAt: formatDate(action.done_at) })}` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           {overdue ? <StatusPill tone="danger" label={t`Overdue`} /> : null}
           <button type="button" className="desk-button" disabled={toggle.isPending}
-            aria-label={done ? t`Reopen: ${action.description}` : t`Mark done: ${action.description}`}
+            aria-label={done ? t`Reopen: ${ph({ description: action.description })}` : t`Mark done: ${ph({ description: action.description })}`}
             onClick={() => toggle.mutate({ actionId: action.id, done: !done })}>{done ? t`Reopen` : t`Mark done`}</button>
         </li>;
       })}

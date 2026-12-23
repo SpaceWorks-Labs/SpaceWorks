@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { memberRequest, staffRequest } from "../../lib/api";
 import { ownProfileKey } from "../profile/edit/profileEditApi";
 import type { Page, ProjectDraft, ProjectPerson, ShowcaseProject, SkillDirectoryPage } from "./types";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 export const myProjectsKey = ["member", "projects"] as const;
 const ROOT = "/member/projects";
@@ -92,14 +93,14 @@ export async function uploadProjectImage({ id, file, as, caption }: { id: number
     method: "POST", body: json({ content_type: file.type || "application/octet-stream", filename: file.name, size: file.size }),
   });
   if (presigned.method === "PUT") {
-    const res = await fetch(presigned.url, { method: "PUT", body: file, headers: presigned.headers });
-    if (!res.ok) throw new Error(t`Storage upload failed (${res.status})`);
+    const res = await uploadToStorage(presigned.url, { method: "PUT", body: file, headers: presigned.headers });
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   } else {
     const form = new FormData();
     Object.entries(presigned.fields ?? {}).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    const res = await fetch(presigned.url, { method: "POST", body: form });
-    if (!res.ok) throw new Error(t`Storage upload failed (${res.status})`);
+    const res = await uploadToStorage(presigned.url, { method: "POST", body: form });
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   }
   const body = json({ object_key: presigned.object_key, ...(caption ? { caption } : {}) });
   return as === "banner"

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock, StatusPill } from "../../components/ui";
@@ -24,7 +24,7 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
     {current ? <>
       <LockedOutBanner since={current.started_at} />
       <p className="text-sm">{current.reason}</p>
-      <p className="text-sm text-muted">{t`Tagged out by ${current.started_by_name ?? t`unknown`}`}</p>
+      <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: current.started_by_name ?? t`unknown` })}`}</p>
       {canRelease ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
         release.mutate({ note: note.trim() }, { onSuccess: () => setNote("") }); }}>
         <label className="eyebrow grid gap-1">{t`Sign-off note`}
@@ -50,6 +50,6 @@ function TagOutHistory({ rows }: { rows: TagOutRow[] }) {
       <div className="flex flex-wrap items-center gap-2"><StatusPill tone="neutral" label={t`Released`} />
         <span className="text-sm text-muted">{formatDateTime(row.started_at)}{row.ended_at ? ` ${t`to`} ${formatDateTime(row.ended_at)}` : ""}</span></div>
       <p className="text-sm">{row.reason}</p>
-      <p className="text-sm text-muted">{t`Tagged out by ${row.started_by_name ?? t`unknown`}, released by ${row.ended_by_name ?? t`unknown`}`}</p>
+      <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: row.started_by_name ?? t`unknown` })}, released by ${ph({ endedByName: row.ended_by_name ?? t`unknown` })}`}</p>
     </li>)}</ul>;
 }

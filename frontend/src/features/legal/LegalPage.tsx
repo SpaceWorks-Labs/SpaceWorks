@@ -1,5 +1,5 @@
 import { EmptyState } from "../../components/ui";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -33,7 +33,7 @@ export function LegalPage({ slug }: { slug: LegalSlug }) {
     : { makerspace: { name: "Space Works", slug: "", homeHref: "/" }, nav: [{ label: t`Home`, href: "/" }],
       headerAction: { label: t`Sign in`, href: "/member" }, liveStatus: <ThemeToggle variant="icon" />,
       footer: { credit: "Powered by Space Works", links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] } };
-  const updated = page.data?.updated_at ? t`Last updated ${formatDate(page.data.updated_at)}.` : undefined;
+  const updated = page.data?.updated_at ? t`Last updated ${ph({ updatedAt: formatDate(page.data.updated_at) })}.` : undefined;
   return <>
     <PageMetadata title={spaceName ? `${title} · ${spaceName}` : title} description={legalTitle(slug)} path={space ? path(slug) : `/${slug}`} />
     <PublicLayout {...chrome} width="narrow"

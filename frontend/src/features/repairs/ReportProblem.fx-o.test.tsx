@@ -17,7 +17,7 @@ it("requires the loan item before enabling report submission and provides retry 
   </QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
   fireEvent.change(screen.getByLabelText("What's wrong"), { target: { value: "Worn switch" } });
-  fireEvent.change(screen.getByLabelText("Details"), { target: { value: "Intermittent contact" } });
+  fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "Intermittent contact" } });
   const send = screen.getByRole("button", { name: "Send report" });
   expect(send).toBeDisabled();
   await waitFor(() => expect(request).toHaveBeenCalledTimes(1));

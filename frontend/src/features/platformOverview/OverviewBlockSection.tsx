@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { Badge, DataTable, type DataTableColumn } from "../../components/ui";
 import { DRILL_TAB, drillHref, excludedLabel, formatValue, isLiveSpace, offText, type OverviewDrillSpace } from "./overviewFormat";
@@ -20,9 +20,9 @@ export function SpaceCell({ space, tab }: { space?: OverviewDrillSpace; tab: str
   const reports = space.reportsEnabled ? drillHref(space, "reports") : null;
   return <span className="inline-flex flex-wrap items-center gap-2">
     {href ? <a className="font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      href={href} aria-label={t`Open ${space.name} in the console`}>{space.name}</a> : <span>{space.name}</span>}
+      href={href} aria-label={t`Open ${ph({ spaceName: space.name })} in the console`}>{space.name}</a> : <span>{space.name}</span>}
     {reports ? <a className="text-sm text-muted underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      href={reports} aria-label={t`Open ${space.name}'s reports`}>{t`Reports`}</a> : null}
+      href={reports} aria-label={t`Open ${ph({ spaceName: space.name })}'s reports`}>{t`Reports`}</a> : null}
     {!isLiveSpace(space) && space.excluded_reason ? <Badge tone="warn">{excludedLabel(space.excluded_reason)}</Badge> : null}
     {space.directory_hidden ? <Badge tone="neutral">{t`Not in directory`}</Badge> : null}
   </span>;
@@ -46,7 +46,7 @@ export function OverviewBlockSection({ block, spaces }: { block: OverviewBlock; 
       className: "tabular-nums", render: (row: Row) => cell(metric, row) })),
   ];
   return <div className="grid min-w-0 gap-4">
-    {block.switches.length ? <p className="text-sm text-muted">{t`${offText(block.off_in)} · switch: ${block.switches.join(", ")}`}</p> : null}
+    {block.switches.length ? <p className="text-sm text-muted">{t`${ph({ offText: offText(block.off_in) })} · switch: ${ph({ switches: block.switches.join(", ") })}`}</p> : null}
     <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {block.metrics.map(metric => <Figure key={metric.key} label={metric.label} timing={metric.timing}
         value={formatValue(metric.unit, block.totals[metric.key])} />)}
@@ -58,7 +58,7 @@ export function OverviewBlockSection({ block, spaces }: { block: OverviewBlock; 
           value={formatValue(metric.unit, metric.value)} />)}
       </dl>
     </div> : null}
-    <DataTable caption={t`${block.label} per space, with the total across all spaces`} data={rows}
+    <DataTable caption={t`${ph({ blockLabel: block.label })} per space, with the total across all spaces`} data={rows}
       getRowId={row => row.id} columns={columns} emptyTitle={t`No spaces`} />
   </div>;
 }

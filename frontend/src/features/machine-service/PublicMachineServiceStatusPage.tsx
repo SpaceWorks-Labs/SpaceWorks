@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -60,7 +60,7 @@ export function PublicMachineServiceStatusPage() {
       sections={[{ id: "job-status", label: t`Status`, content: job ? <div className="grid gap-4">
         <p className="text-sm text-muted">{t`Requested `}<RelativeTime date={job.created_at} /></p>
         {job.eta ? <ServiceRequestEta eta={job.eta} status={job.status} /> : <EmptyState message={terminalMessage(status)} />}
-        {job.queue_position != null ? <p className="text-sm text-muted">{t`Position ${job.queue_position} in this queue.`}</p> : null}
+        {job.queue_position != null ? <p className="text-sm text-muted">{t`Position ${ph({ queuePosition: job.queue_position })} in this queue.`}</p> : null}
         <OwnerJobLink token={publicToken} path={tenantPath} />
         <OwnerCancel token={publicToken} title={job.title} makerspaceSlug={makerspaceSlug} />
       </div> : null }]}

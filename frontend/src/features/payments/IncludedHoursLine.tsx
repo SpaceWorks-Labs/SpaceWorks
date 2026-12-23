@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Clock } from "lucide-react";
 
 import { formatNumber } from "../../lib/format";
@@ -22,6 +22,6 @@ export function IncludedHoursLine({ info, className = "" }: { info: IncludedHour
     <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
     <span><span className="tabular-nums">{info.applied_minutes > 0 ? t`${used} h included` : t`No included hours used`}</span>
       {" · "}<span className="tabular-nums">{info.source === "organization" ? t`${left} h left in the organization's bank` : t`${left} h left this term`}</span>
-      <span className="text-muted">{t` (${info.plan_name})`}</span></span>
+      <span className="text-muted">{t` (${ph({ planName: info.plan_name })})`}</span></span>
   </p>;
 }

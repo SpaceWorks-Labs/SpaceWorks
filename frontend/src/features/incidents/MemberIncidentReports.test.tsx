@@ -38,7 +38,9 @@ describe("MemberIncidentReports", () => {
     show();
     expect(await screen.findByText("You haven't reported anything here.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Report an incident or near miss" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "What happened" }), { target: { value: "near_miss" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "near_miss" } });
+    expect(screen.getByRole("button", { name: "Send report" })).toBeDisabled();  // F13: no preset severity
+    fireEvent.change(screen.getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Short summary" }), { target: { value: "Loose blade" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Machine number" }), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
@@ -54,6 +56,7 @@ describe("MemberIncidentReports", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Report an incident or near miss" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Short summary" }), { target: { value: "Spill" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "How serious" }), { target: { value: "medium" } });
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The incident register is switched off for this space.");
   });

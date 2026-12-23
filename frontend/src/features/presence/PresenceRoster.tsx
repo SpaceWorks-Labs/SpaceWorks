@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, DataTable, IdentityChip } from "../../components/ui";
@@ -24,14 +24,15 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
   const roster = useQuery({ queryKey: presenceKeys.roster(makerspaceId, page), queryFn: () => presenceApi.roster(makerspaceId, page), refetchInterval: 60_000 });
   const refresh = () => client.invalidateQueries({ queryKey: ["presence", "staff", makerspaceId, "roster"] });
   const checkOut = useMutation({ mutationFn: (accountId: number) => presenceApi.staffCheckOut(makerspaceId, accountId),
-    onSuccess: () => { setLeaving(null); return refresh(); } });
+    // Checking out the last person on a later page steps back a page: that page no longer exists (DRF 404).
+    onSuccess: () => { setLeaving(null); if (page > 1 && rows.length <= 1) setPage(page - 1); return refresh(); } });
   const rows = roster.data?.results ?? [];
   // DEEP-UX-4: a name opens that member's activity (or the member drawer when the Members tab is not this role's).
   const link = useCrossLink();
   const memberLink = (accountId: number) => link("members", { member: accountId });
   return <section aria-label={t`Present now`} className="grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-muted">{roster.data ? plural(roster.data.count, { one: "# person checked in now.", other: "# people checked in now." }) : t`People checked in now.`}</p>
+      <p className="text-sm text-muted">{roster.data ? plural(ph({ count: roster.data.count }), { one: "# person checked in now.", other: "# people checked in now." }) : t`People checked in now.`}</p>
       <button type="button" className="desk-button-brand" onClick={() => setCheckInOpen(true)}>{t`Check someone in`}</button>
     </div>
     {roster.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{presenceErrorText(roster.error).text}</p>
@@ -45,13 +46,13 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
         { key: "started_at", header: t`Since`, render: (row) => <time className="tabular-nums" dateTime={row.started_at}>{clockTime(row.started_at)}</time> },
         { key: "expires_at", header: t`Until`, render: (row) => <time className="tabular-nums" dateTime={row.expires_at}>{clockTime(row.expires_at)}</time> },
         { key: "actions", header: <span className="sr-only">{t`Actions`}</span>, render: (row) => <div className="flex flex-wrap gap-2">
-          <button type="button" className="desk-button" aria-label={t`Related to ${row.display_name}`} onClick={() => setRelated(row)}>{t`Related`}</button>
+          <button type="button" className="desk-button" aria-label={t`Related to ${ph({ displayName: row.display_name })}`} onClick={() => setRelated(row)}>{t`Related`}</button>
           <button type="button" className="desk-button"
-            disabled={checkOut.isPending} aria-label={t`Check out ${row.display_name}`} onClick={() => setLeaving(row)}>{t`Check out`}</button></div> },
+            disabled={checkOut.isPending} aria-label={t`Check out ${ph({ displayName: row.display_name })}`} onClick={() => setLeaving(row)}>{t`Check out`}</button></div> },
       ]} />
     {/* UX-B P2: checking someone out ends their visit, so it is confirmed; a refusal shows inside the dialog. */}
-    <ConfirmDialog open={leaving !== null} tone="danger" title={t`Check out ${leaving?.display_name ?? ""}?`}
-      message={t`${leaving?.display_name ?? ""}'s visit ends now and they leave the present-now list. They can check in again later.`}
+    <ConfirmDialog open={leaving !== null} tone="danger" title={t`Check out ${ph({ leavingDisplayName: leaving?.display_name ?? "" })}?`}
+      message={t`${ph({ leavingDisplayName: leaving?.display_name ?? "" })}'s visit ends now and they leave the present-now list. They can check in again later.`}
       confirmLabel={checkOut.isPending ? t`Checking out…` : t`Check out`} pending={checkOut.isPending}
       error={checkOut.error ? new Error(presenceErrorText(checkOut.error).text) : undefined}
       onCancel={() => { setLeaving(null); checkOut.reset(); }}

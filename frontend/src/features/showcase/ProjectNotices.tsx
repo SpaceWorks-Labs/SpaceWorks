@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog } from "../../components/ui";
@@ -36,10 +36,10 @@ export function ProjectNotices({ selfId, onView }: { selfId: number | null; onVi
       <h4 className="text-sm font-semibold text-ink">{t`Invitations to join a project`}</h4>
       <p className="text-xs text-muted">{t`Because you are under 18, nobody can add you to a project. You choose. Accepting also needs your guardian's consent.`}</p>
       <ul className="grid gap-2">{data.invites.map(row => <li key={row.project_id} className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-ink">{t`${byWho(row.invited_by_name)} invited you to ${row.title}`}</span>
+        <span className="min-w-0 break-words text-ink">{t`${ph({ byWho: byWho(row.invited_by_name) })} invited you to ${ph({ title: row.title })}`}</span>
         <span className="flex flex-wrap gap-2">
-          <button type="button" className="desk-button-primary" disabled={accept.isPending} onClick={() => accept.mutate(row.project_id)}>{t`Accept invitation to ${row.title}`}</button>
-          <button type="button" className="desk-button" disabled={decline.isPending} onClick={() => setDeclining(row)}>{t`Decline invitation to ${row.title}`}</button>
+          <button type="button" className="desk-button-primary" disabled={accept.isPending} onClick={() => accept.mutate(row.project_id)}>{t`Accept invitation to ${ph({ title: row.title })}`}</button>
+          <button type="button" className="desk-button" disabled={decline.isPending} onClick={() => setDeclining(row)}>{t`Decline invitation to ${ph({ title: row.title })}`}</button>
         </span>
       </li>)}</ul>
       {accept.error ? <p role="alert" className="text-sm text-danger">{errorText(accept.error)}</p> : null}
@@ -48,10 +48,10 @@ export function ProjectNotices({ selfId, onView }: { selfId: number | null; onVi
     {data.added.length ? <div className="grid gap-2">
       <h4 className="text-sm font-semibold text-ink">{t`You were added to a project`}</h4>
       <ul className="grid gap-2">{data.added.map(row => <li key={row.project_id} className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-ink">{t`${byWho(row.added_by_name)} added you to ${row.title}`}</span>
+        <span className="min-w-0 break-words text-ink">{t`${ph({ byWho: byWho(row.added_by_name) })} added you to ${ph({ title: row.title })}`}</span>
         <span className="flex flex-wrap gap-2">
-          <button type="button" className="desk-button" onClick={() => onView(row.project_id)}>{t`View ${row.title}`}</button>
-          <button type="button" className="desk-button-danger" disabled={leave.isPending} onClick={() => setLeaving(row)}>{t`Leave ${row.title}`}</button>
+          <button type="button" className="desk-button" onClick={() => onView(row.project_id)}>{t`View ${ph({ title: row.title })}`}</button>
+          <button type="button" className="desk-button-danger" disabled={leave.isPending} onClick={() => setLeaving(row)}>{t`Leave ${ph({ title: row.title })}`}</button>
         </span>
       </li>)}</ul>
       <div><button type="button" className="desk-button-ghost" disabled={seen.isPending} onClick={() => seen.mutate(undefined)}>{t`Dismiss these notices`}</button></div>
@@ -62,17 +62,17 @@ export function ProjectNotices({ selfId, onView }: { selfId: number | null; onVi
       <p className="text-xs text-muted">{t`These people can no longer add you to their projects. Unblock someone to let them add you again.`}</p>
       <ul className="grid gap-2">{data.blocks.map(row => <li key={row.owner_id} className="flex flex-wrap items-center justify-between gap-2">
         <span className="break-words text-ink">{byWho(row.owner_name)}</span>
-        <button type="button" className="desk-button" disabled={unblock.isPending} onClick={() => unblock.mutate(row.owner_id)}>{t`Unblock ${byWho(row.owner_name)}`}</button>
+        <button type="button" className="desk-button" disabled={unblock.isPending} onClick={() => unblock.mutate(row.owner_id)}>{t`Unblock ${ph({ byWho: byWho(row.owner_name) })}`}</button>
       </li>)}</ul>
     </div> : null}
 
     {failure ? <p role="alert" className="text-sm text-danger">{errorText(failure)}</p> : null}
 
     <ConfirmDialog open={leaving !== null} tone="danger" title={t`Leave this project?`} confirmLabel={t`Leave project`} pending={leave.isPending}
-      message={leaving ? t`You will be removed from ${leaving.title} and it leaves your profile. ${byWho(leaving.added_by_name)} will not be able to add you to any project again until you unblock them under "Blocked from adding you".` : ""}
+      message={leaving ? t`You will be removed from ${ph({ leavingTitle: leaving.title })} and it leaves your profile. ${ph({ byWho: byWho(leaving.added_by_name) })} will not be able to add you to any project again until you unblock them under "Blocked from adding you".` : ""}
       onCancel={() => setLeaving(null)} onConfirm={() => leaving && leave.mutate(leaving, { onSettled: () => setLeaving(null) })} />
     <ConfirmDialog open={declining !== null} tone="danger" title={t`Decline this invitation?`} confirmLabel={t`Decline invitation`} pending={decline.isPending}
-      message={declining ? t`${byWho(declining.invited_by_name)} will not be able to invite you to any project again until you unblock them.` : ""}
+      message={declining ? t`${ph({ byWho: byWho(declining.invited_by_name) })} will not be able to invite you to any project again until you unblock them.` : ""}
       onCancel={() => setDeclining(null)} onConfirm={() => declining && decline.mutate(declining.project_id, { onSettled: () => setDeclining(null) })} />
   </section>;
 }

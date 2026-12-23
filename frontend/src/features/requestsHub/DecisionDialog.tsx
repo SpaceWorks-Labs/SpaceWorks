@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorText, Field, Modal } from "../../components/ui";
 import { decisionLabel } from "./requestsHubLabels";
@@ -14,7 +14,7 @@ export function DecisionDialog({ decision, title, pending, error, onRetry, onCan
     setTouched(true);
     if (reason.trim()) onConfirm(reason.trim());
   };
-  return <Modal open onClose={pending ? () => undefined : onCancel} title={t`${decisionLabel(decision)}: ${title}`}
+  return <Modal open onClose={pending ? () => undefined : onCancel} title={t`${ph({ decisionLabel: decisionLabel(decision) })}: ${title}`}
     footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button min-h-11 w-full sm:w-auto" disabled={pending} onClick={onCancel}>{t`Cancel`}</button>
       <button type="button" className="desk-button-danger min-h-11 w-full sm:w-auto" disabled={pending} onClick={submit}>
@@ -22,7 +22,7 @@ export function DecisionDialog({ decision, title, pending, error, onRetry, onCan
       </button>
     </div>}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
-      <Field label={t`Reason`} hint={t`The person who asked sees this.`} error={missing ? t`Write a reason before you ${decisionLabel(decision).toLocaleLowerCase()}.` : undefined}>
+      <Field label={t`Reason`} hint={t`The person who asked sees this.`} error={missing ? t`Write a reason before you ${ph({ decisionLabel: decisionLabel(decision).toLocaleLowerCase() })}.` : undefined}>
         <textarea className="desk-input min-h-24" maxLength={500} value={reason} required autoFocus
           onBlur={() => setTouched(true)} onChange={event => setReason(event.target.value)} />
       </Field>

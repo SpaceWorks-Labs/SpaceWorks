@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { formatDateTime } from "../../lib/format";
 import { formatBytes } from "../platformOverview/overviewFormat";
@@ -55,7 +55,7 @@ export function securitySection(security: InsightsSecurity | undefined) {
   return { title: t`Security posture`, empty: { message: t`No security data for this window.` }, isEmpty: false,
     content: security ? <div className="grid gap-3">
       <Counts label={t`Accounts`} rows={[[t`Unverified email`, security.accounts_unverified], [t`With a passkey`, security.accounts_with_passkey],
-        ...security.login_methods.map(row => [t`Signs in with ${methodLabel(row.method)}`, row.accounts] as [string, ReactNode])]} />
+        ...security.login_methods.map(row => [t`Signs in with ${ph({ methodLabel: methodLabel(row.method) })}`, row.accounts] as [string, ReactNode])]} />
       <Counts label={t`API clients`} rows={[[t`Active API clients`, security.api_clients.active], [t`Revoked API clients`, security.api_clients.revoked],
         [t`Rotating a secret`, security.api_clients.rotating], [t`Unused in this window`, security.api_clients.unused_in_window]]} />
       <Counts label={t`Sensitive actions`} rows={security.sensitive_actions.map(row => [actionLabel(row.action), row.count] as [string, ReactNode])} />

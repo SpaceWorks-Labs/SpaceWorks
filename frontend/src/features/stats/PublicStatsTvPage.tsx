@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -48,7 +48,7 @@ export function PublicStatsTvPage() {
           {stats ? <p className="mt-2 text-2xl text-muted">{stats.period.label}</p> : null}
         </div>
         {query.dataUpdatedAt ? <p className="text-xl tabular-nums text-muted">
-          {t`Updated ${new Date(query.dataUpdatedAt).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" })}`}</p> : null}
+          {t`Updated ${ph({ dataUpdatedAt: new Date(query.dataUpdatedAt).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" }) })}`}</p> : null}
       </header>
       <QueryContent state={query.isLoading ? { status: "loading" } : query.isError
         ? publicErrorState(query.error, { surface: "stats", missing: t`Stats are not available for this makerspace.` }, () => { void query.refetch(); })

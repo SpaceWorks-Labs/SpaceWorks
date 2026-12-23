@@ -44,7 +44,11 @@ it("offers only Telegram and email if the technician has no phone", async () => 
   expect(await screen.findByText("The space has no phone number for you, so only Telegram and email are possible.")).toBeVisible();
   expect(screen.getByText("/start abc")).toBeVisible();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "I agree" })).toBeDisabled();
+  // Blocked with a visible reason: aria-disabled, described, and a click sends nothing.
+  const agree = screen.getByRole("button", { name: "I agree" });
+  expect(agree).toHaveAttribute("aria-disabled", "true");
+  expect(agree).toHaveAccessibleDescription("Choose a channel you have not agreed to yet.");
+  fireEvent.click(agree);
   expect(request).toHaveBeenCalledExactlyOnceWith(path);
 });
 
@@ -96,6 +100,7 @@ it("offers a retry after a 503 read outage", async () => {
   expect(client.getQueryState(key)?.error).toMatchObject({ status: 503, code: "service_unavailable" });
   fireEvent.click(retry);
   expect(await screen.findByRole("button", { name: "I agree" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "I agree" })).not.toHaveAttribute("aria-disabled");
   expect(request.mock.calls).toEqual([[path], [path]]);
 });
 

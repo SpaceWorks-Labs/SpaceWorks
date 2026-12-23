@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { BoxSpinner } from "../../components/BoxSpinner";
@@ -35,7 +35,7 @@ export function PresenceRelatedDialog({ makerspaceId, accountId, name, onClose }
       </Part> : null}
       {data?.booking ? <Part title={t`Booking`}>
         <p className="text-sm">{data.booking.space_name}</p>
-        <p className="text-sm text-muted">{t`Arrived ${clockTime(data.booking.arrived_at)}`} · {clockTime(data.booking.starts_at)}–{clockTime(data.booking.ends_at)}</p>
+        <p className="text-sm text-muted">{t`Arrived ${ph({ clockTime: clockTime(data.booking.arrived_at) })}`} · {clockTime(data.booking.starts_at)}–{clockTime(data.booking.ends_at)}</p>
       </Part> : null}
       {data?.machine_sessions.length ? <Part title={t`Machine sessions`}>
         <ul className="grid gap-1 text-sm">{data.machine_sessions.map((row) => <li key={row.session_id}>

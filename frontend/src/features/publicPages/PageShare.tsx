@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Copy, Download, QrCode } from "lucide-react";
 import writerWasmUrl from "zxing-wasm/writer/zxing_writer.wasm?url";
 import { SocialCardPreview } from "./SocialCardPreview";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function PageShare({ title, description = "", canonicalUrl, image }: {
   title: string; description?: string; canonicalUrl: string; image?: React.ReactNode;
@@ -34,7 +35,7 @@ export function PageShare({ title, description = "", canonicalUrl, image }: {
     <p role="status" className="text-sm text-muted">{message}</p>
     {qrOpen ? <div className="grid justify-items-start gap-2">
       {qr?.value === canonicalUrl ? <><img src={qr.url} alt={t`QR code linking to ${title}`} width={240} height={240} className="max-w-full" />
-        <a className="desk-button" href={qr.url} download="space-works-page-qr.png"><Download size={20} aria-hidden="true" />{t`Download QR PNG`}</a></> : qrError ? <p role="alert" className="text-sm text-danger">{qrError}</p> : <p role="status">{t`Creating QR code…`}</p>}
+        <a className="desk-button" href={qr.url} download="space-works-page-qr.png"><Download size={20} aria-hidden="true" />{t`Download QR PNG`}</a></> : qrError ? <p role="alert" className="text-sm text-danger">{qrError}</p> : <LiveStatus>{t`Creating QR code…`}</LiveStatus>}
       <p className="text-sm text-muted">{t`This QR opens the public page URL.`}</p>
     </div> : null}
   </section>;

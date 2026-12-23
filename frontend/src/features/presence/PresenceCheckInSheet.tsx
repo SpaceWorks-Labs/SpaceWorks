@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -100,7 +100,7 @@ function ProjectPicker({ loading, error, rows, value, onChange }: { loading: boo
   return <Field label={t`Which project?`} hint={t`Private projects are never named on the display.`}>
     <select className="desk-input max-w-full" value={value ?? ""} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}>
       <option value="">{t`Choose a project`}</option>
-      {rows.map((row) => <option key={row.id} value={row.id}>{row.public_visible ? row.title : t`${row.title} (private)`}</option>)}
+      {rows.map((row) => <option key={row.id} value={row.id}>{row.public_visible ? row.title : t`${ph({ title: row.title })} (private)`}</option>)}
     </select>
   </Field>;
 }

@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useId, useState } from "react";
 
 import { ConfirmDialog, Modal } from "../../components/ui";
 import { createProject, deleteProject, updateProject, useMyProjects, useProjectMutation } from "./api";
@@ -8,6 +8,7 @@ import { safeHref } from "./markdown";
 import { ProjectMedia } from "./ProjectMedia";
 import { ProjectTeam } from "./ProjectTeam";
 import { emptyDraft, type ProjectDraft, type ProjectStatus, type ShowcaseProject } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const draftOf = (project: ShowcaseProject): ProjectDraft => ({
   title: project.title, subtitle: project.subtitle, description: project.description, tags: project.tags,
@@ -37,6 +38,10 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
   const linkProblem = draft.links.some(link => (link.url.trim() || link.label.trim()) && (!safeHref(link.url) || !link.label.trim()));
   const dateProblem = Boolean(draft.started_on && draft.finished_on && draft.finished_on < draft.started_on);
   const invalid = !draft.title.trim() || linkProblem || dateProblem;
+  // A disabled Save says why; link and date problems repeat the inline alert's own words.
+  const reasonId = useId();
+  const reason = !draft.title.trim() ? t`Add a project title to save.` : linkProblem ? t`Every link needs a label and an http or https address.`
+    : dateProblem ? t`The end date cannot be before the start.` : "";
   const submit = () => save.mutate({ ...draft, tags: parseTags(tagsText) }, {
     onSuccess: result => {
       setSavedId((result as ShowcaseProject).id ?? null);
@@ -50,8 +55,9 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
   return <Modal open onClose={requestClose} size="xl" title={live ? t`Edit project` : t`New project`} busy={save.isPending}
     footer={<div className="flex flex-wrap justify-between gap-2">
       <div>{live && isOwner ? <button type="button" className="desk-button-danger" onClick={() => setConfirmDelete(true)}>{t`Delete project`}</button> : null}</div>
-      <div className="flex gap-2"><button type="button" className="desk-button" disabled={save.isPending} onClick={requestClose}>{t`Close`}</button>
-        <button type="button" className="desk-button-primary" disabled={invalid || save.isPending} onClick={submit}>{live ? t`Save project` : t`Create project`}</button></div>
+      <div className="flex flex-wrap items-center justify-end gap-2">{reason ? <span id={reasonId} className="text-sm text-muted">{reason}</span> : null}
+        <button type="button" className="desk-button" disabled={save.isPending} onClick={requestClose}>{t`Close`}</button>
+        <button type="button" className="desk-button-primary" disabled={invalid || save.isPending} aria-describedby={reason ? reasonId : undefined} onClick={submit}>{live ? t`Save project` : t`Create project`}</button></div>
     </div>}>
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm">{t`Project title`}<input className="desk-input" maxLength={200} value={draft.title} onChange={event => edit({ title: event.target.value })} /></label>
@@ -74,7 +80,7 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
             onChange={event => edit({ links: draft.links.map((row, at) => at === index ? { ...row, label: event.target.value } : row) })} />
           <input className="desk-input flex-1" aria-label={t`Link URL`} placeholder="https://" value={link.url}
             onChange={event => edit({ links: draft.links.map((row, at) => at === index ? { ...row, url: event.target.value } : row) })} />
-          <button type="button" className="desk-button-ghost" onClick={() => edit({ links: draft.links.filter((_, at) => at !== index) })}>{t`Remove link ${index + 1}`}</button>
+          <button type="button" className="desk-button-ghost" onClick={() => edit({ links: draft.links.filter((_, at) => at !== index) })}>{t`Remove link ${ph({ number: index + 1 })}`}</button>
         </div>)}
         {linkProblem ? <p role="alert" className="text-sm text-danger">{t`Every link needs a label and an http or https address.`}</p> : null}
         {draft.links.length < 10 ? <div><button type="button" className="desk-button-ghost" onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })}>{t`Add link`}</button></div> : null}
@@ -84,7 +90,7 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
       {!isOwner ? <p className="text-xs text-muted">{t`Only the project owner can change whether it is published.`}</p> : null}
       {!published ? <p className="text-xs text-muted">{t`A draft is visible only to you and your teammates.`}</p> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{errorText(save.error)}</p> : null}
-      {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Project saved.`}</p> : null}
+      {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Project saved.`}</LiveStatus> : null}
       {live ? <>
         <ProjectMedia project={live} />
         <ProjectTeam project={live} selfId={selfId} onLeft={onClose} />

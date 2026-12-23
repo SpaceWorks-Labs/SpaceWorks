@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { FlowLayout, type FlowStep } from "../../components/layouts";
@@ -24,6 +24,7 @@ import { useMemberIdentity } from "./useMemberIdentity";
 import { machineIntakeAvailable } from "../inventory/machineIntakeAvailability";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Where to send a member a refusal names; the member area holds check-in, the waiver and joining. */
 function refusalAction(error: unknown, memberPath: string): Action | undefined {
@@ -55,7 +56,7 @@ export function JobRequestPage() {
 
   if (tenant.mode === "central" && bootstrapQuery.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   if (bootstrapQuery.isError) return <ErrorBlock error={bootstrapQuery.error} onRetry={isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined} />;
-  if (!available) return <div role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</div>;
+  if (!available) return <LiveStatus as="div">{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus>;
 
   if (member.signedOut) return <div style={brandStyle}><MemberAuthPanel makerspaceSlug={makerspaceSlug}
     eyebrow={t`Request a job`} tenantBrand={bootstrap ? { name: displayName, logo: bootstrap.branding.logo_url || bootstrap.makerspace.logo_url || undefined } : undefined}
@@ -73,7 +74,7 @@ export function JobRequestPage() {
   const stepLabels: Record<JobStep, string> = { type: t`Machine type`, files: t`Files`, details: t`Details`, confirm: t`Confirm and send` };
   const steps: FlowStep[] = JOB_STEPS.map((key, position) => ({ key, label: stepLabels[key], required: true,
     state: position < index ? "done" : position === index ? "current" : "todo",
-    summary: key === "type" ? type?.name : key === "files" && flow.models.length ? plural(flow.models.length, { one: "# design file", other: "# design files" })
+    summary: key === "type" ? type?.name : key === "files" && flow.models.length ? plural(ph({ modelsCount: flow.models.length }), { one: "# design file", other: "# design files" })
       : key === "details" && position < index ? draft.title.trim() : undefined }));
   const go = (next: JobStep) => { if (!busy) flow.setStep(next); };
   const nextAction: Action = step === "type" ? { label: t`Next: files`, disabled: !type, disabledReason: t`Choose a machine type.`, onClick: () => go("files") }
@@ -100,7 +101,7 @@ export function JobRequestPage() {
             onAck={(key, value) => flow.update({ acks: { ...draft.acks, [key]: value } })} />
           <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "machines", machine_type_id: type.machine_type_id,
             pool_id: printingAvailable && draft.poolId ? Number(draft.poolId) : undefined, quantity: Number(draft.grams) > 0 ? draft.grams.trim() : undefined }} />
-          {flow.progress ? <p className="text-sm text-muted" role="status">{flow.progress}</p> : null}
+          {flow.progress ? <LiveStatus className="text-sm text-muted">{flow.progress}</LiveStatus> : null}
         </div>;
 
   return <div style={brandStyle}>

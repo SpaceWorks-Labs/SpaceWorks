@@ -1,4 +1,4 @@
-﻿import { t } from "@lingui/core/macro";
+﻿import { ph, t } from "@lingui/core/macro";
 
 export type PublicPrintUploadItem = {
   file: File;
@@ -18,15 +18,22 @@ export async function uploadPrintFilesBounded(
   const fileIds: number[] = [];
   let nextIndex = 0;
   let completed = 0;
+  // One failure stops every worker: the request is refused, so the remaining files would only be orphans.
+  let failed = false;
 
   async function worker() {
-    while (nextIndex < items.length) {
+    while (!failed && nextIndex < items.length) {
       const index = nextIndex;
       nextIndex += 1;
-      setProgress(t`Uploading ${completed + 1}/${items.length}`);
-      fileIds[index] = await uploadOne(items[index]);
+      setProgress(t`Uploading ${ph({ completed: completed + 1 })}/${ph({ itemsCount: items.length })}`);
+      try {
+        fileIds[index] = await uploadOne(items[index]);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
       completed += 1;
-      setProgress(t`Uploaded ${completed}/${items.length}`);
+      setProgress(t`Uploaded ${completed}/${ph({ itemsCount: items.length })}`);
     }
   }
 

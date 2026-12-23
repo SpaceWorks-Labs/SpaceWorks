@@ -4,22 +4,31 @@ import type { ReactNode } from "react";
 import { Field } from "../../components/ui";
 import { KIND_LABELS, options, SEVERITY_LABELS, type IncidentKind, type IncidentReport, type IncidentSeverity } from "./api";
 
+/** persona-fx-machines F13: a staff form picks a machine or room by name from its scoped list. */
+export type LinkPicker = { id: number; label: string };
+
 export const LINK_KEYS = ["machine_id", "room_id", "event_id", "loan_id", "booking_id"] as const;
 type LinkKey = (typeof LINK_KEYS)[number];
 const LINK_LABELS: Record<LinkKey, string> = {
   machine_id: t`Machine number`, room_id: t`Room number`, event_id: t`Event number`, loan_id: t`Loan number`, booking_id: t`Booking number`,
 };
 
+const PICKER_LABELS: Partial<Record<LinkKey, string>> = {
+  get machine_id() { return t({ id: "incidents.fields.machine", message: "Machine" }); },
+  get room_id() { return t({ id: "incidents.fields.room", message: "Room" }); },
+};
+
 export type IncidentDraft = {
-  kind: IncidentKind; severity: IncidentSeverity; title: string; description: string; location: string; occurredAt: string;
+  // F13: no preset severity; the reporter must choose one ("" blocks the submit).
+  kind: IncidentKind; severity: IncidentSeverity | ""; title: string; description: string; location: string; occurredAt: string;
   links: Record<LinkKey, string>;
 };
-export const emptyDraft = (): IncidentDraft => ({ kind: "incident", severity: "low", title: "", description: "", location: "",
+export const emptyDraft = (): IncidentDraft => ({ kind: "incident", severity: "", title: "", description: "", location: "",
   occurredAt: "", links: { machine_id: "", room_id: "", event_id: "", loan_id: "", booking_id: "" } });
 
 /** The draft as the API reads it: blanks dropped, the local time as an instant, link numbers as ids. */
 export function draftBody(draft: IncidentDraft): IncidentReport {
-  const body: IncidentReport = { kind: draft.kind, severity: draft.severity, title: draft.title.trim() };
+  const body: IncidentReport = { kind: draft.kind, severity: draft.severity as IncidentSeverity, title: draft.title.trim() };
   if (draft.description.trim()) body.description = draft.description.trim();
   if (draft.location.trim()) body.location = draft.location.trim();
   if (draft.occurredAt) body.occurred_at = new Date(draft.occurredAt).toISOString();
@@ -29,19 +38,21 @@ export function draftBody(draft: IncidentDraft): IncidentReport {
 
 /** The fields a member report and a staff record share; `extra` adds the staff-only ones. `errorOn` (UX-B) is a
  *  placed 400's message for an API field name, shown on that field. */
-export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () => undefined }: {
+export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () => undefined, pickers = {} }: {
   draft: IncidentDraft; onChange: (patch: Partial<IncidentDraft>) => void; extra?: ReactNode; linkHint: string;
-  errorOn?: (name: string) => string | undefined;
+  errorOn?: (name: string) => string | undefined; pickers?: Partial<Record<LinkKey, LinkPicker[]>>;
 }) {
+  const link = (key: LinkKey, value: string) => onChange({ links: { ...draft.links, [key]: value } });
   return <div className="grid gap-4">
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`What happened`} error={errorOn("kind")}>
+      <Field label={t({ id: "incidents.fields.type", message: "Type" })} error={errorOn("kind")}>
         <select className="desk-input" value={draft.kind} onChange={event => onChange({ kind: event.target.value as IncidentKind })}>
           {options(KIND_LABELS).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}
         </select>
       </Field>
       <Field label={t`How serious`} error={errorOn("severity")}>
-        <select className="desk-input" value={draft.severity} onChange={event => onChange({ severity: event.target.value as IncidentSeverity })}>
+        <select className="desk-input" required value={draft.severity} onChange={event => onChange({ severity: event.target.value as IncidentSeverity })}>
+          <option value="" disabled>{t({ id: "incidents.fields.severityChoose", message: "Choose how serious" })}</option>
           {options(SEVERITY_LABELS).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}
         </select>
       </Field>
@@ -67,10 +78,15 @@ export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () 
       <summary className="cursor-pointer text-sm font-semibold">{t`Link it to a record (optional)`}</summary>
       <p className="mt-2 text-xs text-muted">{linkHint}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {LINK_KEYS.map(key => <Field key={key} label={LINK_LABELS[key]} error={errorOn(key)}>
+        {LINK_KEYS.map(key => { const choices = pickers[key]; return choices ? <Field key={key} label={PICKER_LABELS[key] ?? LINK_LABELS[key]} error={errorOn(key)}>
+          <select className="desk-input" value={draft.links[key]} onChange={event => link(key, event.target.value)}>
+            <option value="">{t({ id: "incidents.fields.linkNone", message: "None" })}</option>
+            {choices.map(row => <option key={row.id} value={String(row.id)}>{row.label}</option>)}
+          </select></Field>
+          : <Field key={key} label={LINK_LABELS[key]} error={errorOn(key)}>
           <input className="desk-input" inputMode="numeric" pattern="[0-9]*" value={draft.links[key]}
-            onChange={event => onChange({ links: { ...draft.links, [key]: event.target.value.replace(/\D/g, "") } })} />
-        </Field>)}
+            onChange={event => link(key, event.target.value.replace(/\D/g, ""))} />
+        </Field>; })}
       </div>
     </details>
   </div>;

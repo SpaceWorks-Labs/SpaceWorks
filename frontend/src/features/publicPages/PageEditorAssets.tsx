@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../../components/ui";
 import { pageInput, pageLabel } from "./documentDefaults";
@@ -24,7 +24,7 @@ export function PageEditorAssets({ state, pending, dirty, run }: {
     <p className="text-sm text-muted">{t`Retained revisions pin their images. A new cover leaves the published cover available until you publish again. Save your draft before managing images.`}</p>
     <form className="grid gap-3" onSubmit={e => {
       e.preventDefault(); if (!file || disabled) return;
-      if (file.size > maxBytes) { setError(t`Choose an image smaller than ${maxBytes.toLocaleString(formatLocale())} bytes.`); return; }
+      if (file.size > maxBytes) { setError(t`Choose an image smaller than ${ph({ maxBytes: maxBytes.toLocaleString(formatLocale()) })} bytes.`); return; }
       setError(""); run({ action: "upload", version: state.version, file, alt_text: alt });
     }}>
       <fieldset disabled={disabled} className="grid gap-3">
@@ -39,7 +39,7 @@ export function PageEditorAssets({ state, pending, dirty, run }: {
       <PageImage url={asset.preview_url} alt={asset.alt_text} token={String(state.version)} privatePreview />
       <p className="text-sm">{asset.alt_text}{asset.pinned ? t` · Retained by a revision` : ""}</p>
       <button className="desk-button-danger-outline justify-self-start" type="button" disabled={disabled || asset.pinned}
-        onClick={() => setDeletion({ id: asset.id, version: state.version })}>{t`Delete ${asset.alt_text}`}</button>
+        onClick={() => setDeletion({ id: asset.id, version: state.version })}>{t`Delete ${ph({ altText: asset.alt_text })}`}</button>
     </li>)}</ul>
     <ConfirmDialog open={deletion !== null} title={t`Delete this image?`} tone="danger"
       message={t`This image will be removed from the page's image library. This cannot be undone.`}

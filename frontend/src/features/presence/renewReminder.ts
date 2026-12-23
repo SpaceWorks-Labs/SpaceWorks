@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import type { PresenceSession } from "./api";
 import { clockTime, minutesLeft } from "./presenceCopy";
@@ -38,8 +38,8 @@ export function useRenewNotification(session: PresenceSession | null, phase: Ren
     if (sent.current.has(key)) return;
     sent.current.add(key);
     const body = phase === "soon"
-      ? t`Your check-in ends at ${clockTime(session.expires_at)}. Open Space Works to renew.`
-      : t`Your check-in ended at ${clockTime(session.expires_at)}. Still here? Renew within ${RENEW_WINDOW_MINUTES} minutes.`;
+      ? t`Your check-in ends at ${ph({ clockTime: clockTime(session.expires_at) })}. Open Space Works to renew.`
+      : t`Your check-in ended at ${ph({ clockTime: clockTime(session.expires_at) })}. Still here? Renew within ${RENEW_WINDOW_MINUTES} minutes.`;
     const title = phase === "soon" ? t`${spaceName}: check-in ending` : t`${spaceName}: check-in ended`;
     void showWebNotification(title, body, `presence-${session.expires_at}`);
   }, [session, phase, spaceName]);

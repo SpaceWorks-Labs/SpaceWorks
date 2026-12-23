@@ -23,12 +23,23 @@ describe("ReportProblem", () => {
     fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
     fireEvent.change(await screen.findByLabelText("Which item"), { target: { value: "2:5" } });
     fireEvent.change(screen.getByLabelText("What's wrong"), { target: { value: "No display" } });
-    fireEvent.change(screen.getByLabelText("Details"), { target: { value: "Screen stays dark." } });
+    fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "Screen stays dark." } });
     await expectNoA11yViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByText(/will email you when it is fixed/)).toBeInTheDocument();
     const [, options] = api.memberRequest.mock.calls.find(([path]) => path === "/member/issues")!;
     expect(JSON.parse(options.body)).toMatchObject({ loan_id: 8, asset_id: 5, title: "No display", photos: [] });
+  });
+
+  it("reports a machine the member never used, with no details (persona-fx-machines F12)", async () => {
+    api.memberRequest.mockResolvedValue({ id: 4, state: "reported" });
+    wrap(<ReportProblem source={{ makerspace_id: 4, machine_id: 3 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+    fireEvent.change(screen.getByLabelText("What's wrong"), { target: { value: "Bed will not heat" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(await screen.findByText(/will email you when it is fixed/)).toBeInTheDocument();
+    const [, options] = api.memberRequest.mock.calls.find(([path]) => path === "/member/issues")!;
+    expect(JSON.parse(options.body)).toEqual({ makerspace_id: 4, machine_id: 3, title: "Bed will not heat", description: "", photos: [] });
   });
 });
 

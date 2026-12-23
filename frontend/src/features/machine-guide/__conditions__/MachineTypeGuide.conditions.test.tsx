@@ -22,6 +22,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 
 beforeEach(() => {
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://signed.test");
   fetchMock.mockReset().mockImplementation(async url => {
     if (url === guidePath) return json(guide);
     throw new Error(`Unexpected request: ${url}`);

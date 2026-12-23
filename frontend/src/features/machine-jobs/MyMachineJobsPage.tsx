@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { ListLayout } from "../../components/layouts";
@@ -23,7 +23,7 @@ export function jobSummary(job: MemberJob, now = new Date()) {
   }
   if (job.label === "needs_changes") parts.push(t`Staff need something from you`);
   if (job.label === "quote_sent") parts.push(t`Quote waiting for your answer`);
-  if (job.label === "ready_to_collect" && job.pickup_location) parts.push(t`Pick up at ${job.pickup_location}`);
+  if (job.label === "ready_to_collect" && job.pickup_location) parts.push(t`Pick up at ${ph({ pickupLocation: job.pickup_location })}`);
   return parts.join(" · ");
 }
 

@@ -5,6 +5,7 @@ import { Receipt } from "lucide-react";
 import { useChargesOn } from "../../lib/charges";
 import { QuoteExtras, QuoteLines, QuoteTotals } from "./PricePreviewDetails";
 import { quoteErrorStatus, usePriceQuote, type PricingPublicQuote, type PricingQuoteRequest } from "./usePriceQuote";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const isQuote = (value: unknown): value is PricingPublicQuote =>
   Boolean(value && typeof value === "object" && Array.isArray((value as PricingPublicQuote).quote?.lines));
@@ -38,7 +39,7 @@ export function PricePreview({ makerspaceSlug, request, onDigest, onOwes, classN
   if (!quote.ready) return null;
   if (quote.error) {
     return quoteErrorStatus(quote.error) === 429
-      ? <p role="status" className={`text-sm text-muted ${className}`}>{t`Price preview unavailable right now`}</p> : null;
+      ? <LiveStatus className={`text-sm text-muted ${className}`}>{t`Price preview unavailable right now`}</LiveStatus> : null;
   }
   if (!data) return null;
   const free = Number(data.quote.total) <= 0 && !data.deposit;

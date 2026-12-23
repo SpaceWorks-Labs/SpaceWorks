@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { ListLayout } from "../../components/layouts";
 import { isRetryable } from "../../lib/api/errors";
@@ -9,6 +9,7 @@ import { HubFilterControls, HubSort, hubTabs } from "./RequestsHubFilters";
 import { RequestsHubRow } from "./RequestsHubRow";
 import { NO_HUB_FILTERS, useRequestsHub, type HubFilters } from "./requestsHubApi";
 import { statusLabel, typePlural } from "./requestsHubLabels";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspace: Pick<Makerspace, "id" | "slug">; allowedTabs?: readonly string[]; guestOnly: boolean;
   singleTenantLocked: boolean };
@@ -27,6 +28,9 @@ export function RequestsHub({ makerspace, allowedTabs, guestOnly, singleTenantLo
   const typed = useDebouncedValue(search, 300);
   // Commit the debounced search to the URL once, rather than one history entry per keystroke.
   useEffect(() => { if (typed !== values.q) list.setFilter("q", typed); }, [typed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back/Forward or a link changed the URL's search: the box follows it. Our own commit above leaves
+  // `values.q === typed`, so typing is never overwritten.
+  useEffect(() => { if (values.q !== typed) setSearch(values.q); }, [values.q]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only the API's own keys reach the query (the list state also carries presentation keys).
   const filters = Object.fromEntries(Object.keys(NO_HUB_FILTERS).map(key => [key, values[key as keyof HubFilters] ?? ""])) as HubFilters;
   const hub = useRequestsHub(makerspace.id, filters);
@@ -39,14 +43,14 @@ export function RequestsHub({ makerspace, allowedTabs, guestOnly, singleTenantLo
     ...(values.requester ? [{ key: "requester", label: who ? t`From ${who}` : t`From one person`, onRemove: () => list.update({ requester: "", who: "" }) }] : []),
     ...(values.assigned ? [{ key: "assigned", label: values.assigned === "me" ? t`Assigned to me` : values.assigned === "unassigned" ? t`Unassigned` : t`Assigned`, onRemove: () => list.setFilter("assigned", "") }] : []),
     ...(values.overdue ? [{ key: "overdue", label: t`Overdue only`, onRemove: () => list.setFilter("overdue", "") }] : []),
-    ...(values.created_after ? [{ key: "after", label: t`Asked from ${values.created_after}`, onRemove: () => list.setFilter("created_after", "") }] : []),
-    ...(values.created_before ? [{ key: "before", label: t`Asked until ${values.created_before}`, onRemove: () => list.setFilter("created_before", "") }] : []),
+    ...(values.created_after ? [{ key: "after", label: t`Asked from ${ph({ createdAfter: values.created_after })}`, onRemove: () => list.setFilter("created_after", "") }] : []),
+    ...(values.created_before ? [{ key: "before", label: t`Asked until ${ph({ createdBefore: values.created_before })}`, onRemove: () => list.setFilter("created_before", "") }] : []),
   ];
   const filtered = chips.length > 0 || Boolean(values.q || values.type);
   const failed = data?.errors.length ? data.errors.map(typePlural).join(", ") : "";
   return <ListLayout
     header={{ title: t`Requests`, subtitle: t`Everything waiting for your decision, across the areas you look after.`,
-      meta: data ? <span role="status">{t`${data.total} waiting`}</span> : undefined }}
+      meta: data ? <LiveStatus as="span">{t`${ph({ total: data.total })} waiting`}</LiveStatus> : undefined }}
     callout={failed ? { size: "inline", tone: "warn", lead: t`Some requests couldn't load: ${failed}.`,
       body: t`Everything else is listed. Try again in a moment.`, action: { label: t`Try again`, onClick: () => { void hub.refetch(); } } } : undefined}
     filters={{

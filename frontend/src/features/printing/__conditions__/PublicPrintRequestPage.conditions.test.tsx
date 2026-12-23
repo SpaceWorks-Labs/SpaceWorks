@@ -8,6 +8,9 @@ import { tenantPublicRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { PublicPrintRequestPage } from "../PublicPrintRequestPage";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://signed.test"); });
+
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), tenantPublicRequest: vi.fn(), publicV1Request: vi.fn() }));
 vi.mock("../../../lib/tenant", () => ({ useTenant: () => ({
   mode: "single", slug: "lab", modules: new Set(["machine_service", "membership", "presence"]),
@@ -150,7 +153,7 @@ it("resends the staged upload after a 503 and attaches only the successful file"
   const presignRequest = ["lab", `${base}/uploads`, { method: "POST",
     body: JSON.stringify({ kind: "stl", filename: "bracket.stl", size: file.size, content_type: "model/stl" }) }];
   expect(request.mock.calls.filter(([, path]) => path.endsWith("/uploads"))).toEqual([presignRequest, presignRequest]);
-  expect(fetchUpload).toHaveBeenCalledExactlyOnceWith(uploadUrl, { method: "PUT", body: file, headers: uploadHeaders });
+  expect(fetchUpload).toHaveBeenCalledExactlyOnceWith(uploadUrl, { method: "PUT", body: file, headers: uploadHeaders, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify({ ...payload, file_ids: [13] }) }]]);
 });
 

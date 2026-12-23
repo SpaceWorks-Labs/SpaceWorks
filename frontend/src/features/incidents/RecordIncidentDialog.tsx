@@ -6,6 +6,7 @@ import { placeFieldErrors } from "../../lib/api/errors";
 import { AREA_LABELS, incidentErrorMessage, options, useRecordIncident, type Incident, type IncidentArea } from "./api";
 import { draftBody, emptyDraft, IncidentFields, LINK_KEYS } from "./IncidentFields";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useSubjectOptions } from "../staff/repairs/subjectsApi";
 
 /** Staff record an incident or near miss. The area follows what it links to unless chosen here. */
 export function RecordIncidentDialog({ makerspaceId, onClose, onRecorded }: {
@@ -15,7 +16,10 @@ export function RecordIncidentDialog({ makerspaceId, onClose, onRecorded }: {
   const [draft, setDraft] = useState(emptyDraft);
   const [area, setArea] = useState<IncidentArea | "">("");
   const [involved, setInvolved] = useState("");
-  const ready = Boolean(draft.title.trim());
+  const ready = Boolean(draft.title.trim() && draft.severity);
+  // persona-fx-machines F13: pick by name from the scoped staff lists, not by database number.
+  const machines = useSubjectOptions(makerspaceId, "machine").options;
+  const rooms = useSubjectOptions(makerspaceId, "bookable_space").options;
   // UX-B: a 400 sits on the field it names; anything else (and every other refusal) stays in the alert.
   const placed = placeFieldErrors(record.error, ["kind", "severity", "title", "description", "location", "occurred_at", ...LINK_KEYS, "area", "involved_note"],
     record.error ? incidentErrorMessage(record.error) : "");
@@ -27,7 +31,7 @@ export function RecordIncidentDialog({ makerspaceId, onClose, onRecorded }: {
         { onSuccess: incident => { onRecorded(incident); onClose(); } });
     }}>
       <IncidentFields draft={draft} onChange={patch => setDraft(current => ({ ...current, ...patch }))}
-        errorOn={placed.on} linkHint={t`A linked machine, loan, event, room or booking also decides which area manager sees the incident.`}
+        errorOn={placed.on} pickers={{ machine_id: machines, room_id: rooms }} linkHint={t`A linked machine, loan, event, room or booking also decides which area manager sees the incident.`}
         extra={<div className="grid gap-4 sm:grid-cols-2">
           <Field label={t`Area`} error={placed.on("area")} hint={t`Left on automatic, the area comes from the linked record.`}>
             <select className="desk-input" value={area} onChange={event => setArea(event.target.value as IncidentArea | "")}>

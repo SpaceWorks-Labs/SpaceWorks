@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
@@ -22,7 +22,7 @@ export function MyProjects({ selfId }: { selfId: number | null }) {
     {rows.length === 0 ? <EmptyState message={t`You have no projects yet.`} /> : <ul className="grid gap-4 md:grid-cols-2">{rows.map(project => <li key={project.id} className="min-w-0">
       <ProjectCard project={project}
         badges={<>{!project.public_visible ? <span className="chip">{t`Draft`}</span> : null}{project.is_owner === false ? <span className="chip">{t`Teammate`}</span> : null}</>}
-        actions={<div><button type="button" className="desk-button" onClick={() => setEditing(project)}>{t`Edit ${project.title}`}</button></div>} />
+        actions={<div><button type="button" className="desk-button" onClick={() => setEditing(project)}>{t`Edit ${ph({ projectTitle: project.title })}`}</button></div>} />
     </li>)}</ul>}
     <div><button type="button" className="desk-button-ghost" onClick={() => setEditing("new")}>{t`Add a project`}</button></div>
     {editing ? <ProjectEditorDialog key={editing === "new" ? "new" : editing.id} project={editing === "new" ? null : editing} selfId={selfId} onClose={() => setEditing(null)} /> : null}

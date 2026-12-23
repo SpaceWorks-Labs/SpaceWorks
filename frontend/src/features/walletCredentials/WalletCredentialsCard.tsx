@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { guestErrorText } from "../guestPasses/api";
 import { walletCredentialsApi, walletKeys, type AppleStatus, type GoogleStatus, type Source, type WalletCredentialsInput, type WalletScope } from "./api";
 import { AppleCredentialForm, GoogleCredentialForm } from "./WalletCredentialForms";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const sourceNote = (source: Source | undefined) => source === "platform" ? t`Using the platform's credentials.`
   : source === "deployment" ? t`Using the deployment's credentials.` : source === "space" ? t`Using this space's credentials.`
@@ -44,8 +45,8 @@ export function WalletCredentialsCard({ scope }: { scope: WalletScope }) {
     {query.isLoading ? <LogoLoader label={t`Loading wallet credentials…`} size={48} className="min-h-16 py-3" /> : null}
     {query.isError ? <ErrorBlock error={query.error} onRetry={() => void query.refetch()} /> : null}
     {data ? <div className="grid gap-4 py-3">
-      {reissueNeeded ? <div role="status"><Callout size="inline" tone="warn" lead={t`Your Apple pass type changed.`}
-        body={t`Passes already in members' wallets won't update; ask holders to re-add them from My passes.`} /></div> : null}
+      {reissueNeeded ? <LiveStatus as="div"><Callout size="inline" tone="warn" lead={t`Your Apple pass type changed.`}
+        body={t`Passes already in members' wallets won't update; ask holders to re-add them from My passes.`} /></LiveStatus> : null}
       <Platform name={t`Apple Wallet`} configured={data.apple.configured} note={effective ? sourceNote(effective.apple) : undefined}
         facts={appleFacts(data.apple)} warning={data.apple.expires_soon ? t`The certificate expires soon. Upload a renewed one.` : undefined}
         editing={editing === "apple"} onEdit={() => { save.reset(); setEditing(editing === "apple" ? null : "apple"); }}
@@ -61,13 +62,13 @@ export function WalletCredentialsCard({ scope }: { scope: WalletScope }) {
 }
 
 function appleFacts(apple: AppleStatus): string[] {
-  return [apple.pass_type_id ? t`Pass Type ID ${apple.pass_type_id}` : "", apple.team_id ? t`Team ${apple.team_id}` : "",
-    apple.expires_at ? t`Expires ${formatDate(apple.expires_at)}` : "", apple.fingerprint ? t`Fingerprint ${apple.fingerprint.slice(0, 16)}…` : ""].filter(Boolean);
+  return [apple.pass_type_id ? t`Pass Type ID ${ph({ passTypeId: apple.pass_type_id })}` : "", apple.team_id ? t`Team ${ph({ teamId: apple.team_id })}` : "",
+    apple.expires_at ? t`Expires ${ph({ expiresAt: formatDate(apple.expires_at) })}` : "", apple.fingerprint ? t`Fingerprint ${ph({ fingerprint: apple.fingerprint.slice(0, 16) })}…` : ""].filter(Boolean);
 }
 
 function googleFacts(google: GoogleStatus): string[] {
-  return [google.issuer_id ? t`Issuer ${google.issuer_id}` : "", google.class_prefix ? t`Prefix ${google.class_prefix}` : "",
-    google.fingerprint ? t`Fingerprint ${google.fingerprint.slice(0, 16)}…` : ""].filter(Boolean);
+  return [google.issuer_id ? t`Issuer ${ph({ issuerId: google.issuer_id })}` : "", google.class_prefix ? t`Prefix ${ph({ classPrefix: google.class_prefix })}` : "",
+    google.fingerprint ? t`Fingerprint ${ph({ fingerprint: google.fingerprint.slice(0, 16) })}…` : ""].filter(Boolean);
 }
 
 function Platform({ name, configured, note, facts, warning, editing, onEdit, onClear, pending, form }: {
@@ -83,7 +84,7 @@ function Platform({ name, configured, note, facts, warning, editing, onEdit, onC
     </div>
     {facts.length ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{facts.join(" · ")}</p> : null}
     {note ? <p className="text-sm text-muted">{note}</p> : null}
-    {warning ? <p role="status" className="text-sm text-warn-ink">{warning}</p> : null}
+    {warning ? <LiveStatus className="text-sm text-warn-ink">{warning}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button min-h-11" disabled={pending} aria-expanded={editing} onClick={onEdit}>{configured ? t`Replace credentials` : t`Add credentials`}</button>
       {configured ? <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={() => setConfirming(true)}>{t`Remove…`}</button> : null}

@@ -93,6 +93,8 @@ export function PublicPrintRequestPage() {
   }, onSuccess: (response) => {
     submission.reset();
     staged.current = null;
+    // "Send another request" opens a fresh form: the old title, settings and files would re-send the same job.
+    setForm(initialForm); setModelFiles([]); setScreenshotFiles([]); setWebsite("");
     queryClient.invalidateQueries({ queryKey: ["public-printer-consumable-pools", makerspaceSlug] });
     setUploadProgress(""); setSubmitted(true); setActiveStatusToken(response.public_token);
   }, onError: () => setUploadProgress(""),

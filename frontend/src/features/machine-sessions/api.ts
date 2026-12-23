@@ -29,6 +29,8 @@ export type SessionPreview = {
   machine_type_id?: number; machine_id: number; machine_name: string; machine_type_name: string; machine_status: string; billing: boolean;
   rate: SessionRate | null; digest: string; max_minutes: number; closes_at: string | null; can_start: boolean;
   refusal: SessionRefusal | null; live_session: MemberSession | null;
+  /** Decision 2140: may lead a supervised session here (false while the feature is off). */
+  may_instruct?: boolean;
 };
 
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };

@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { publicWidgetVisible, type PublicStatsCurrentLoan, type PublicStatsHardware, type PublicStatsPrinting, type PublicStatsVisibility } from "./api";
 import { DataTable, EmptyState, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { ImageThumbnail } from "../../components/ui/ImageThumbnail";
@@ -18,7 +18,7 @@ export function PrintingSection({ printing, visibility }: { printing: PublicStat
     <div className="grid gap-5 lg:grid-cols-3">
       {shown("busiest_printer") ? <div><h3 className="title-section mb-3">{t`Busiest printer`}</h3>{printing.busiest_printer ? <ListRow title={printing.busiest_printer.name}
         identity={printing.busiest_printer.image_url ? { kind: "image", src: printing.busiest_printer.image_url } : { kind: "icon", icon: "Printer", tone: "accent" }}
-        meta={<>{printing.busiest_printer.model}<span className="block tabular-nums">{t`${formatNumber(printing.busiest_printer.hours)} hours / ${printing.busiest_printer.completed} completed`}</span></>} />
+        meta={<>{printing.busiest_printer.model}<span className="block tabular-nums">{t`${ph({ busiestPrinterHours: formatNumber(printing.busiest_printer.hours) })} hours / ${ph({ completed: printing.busiest_printer.completed })} completed`}</span></>} />
         : <EmptyState message={t`No printer activity yet. Completed jobs will appear here.`} />}</div> : null}
       {shown("queue") && queue ? <div><h3 className="title-section mb-3">{t`Queue`}</h3><div className="flex flex-wrap gap-2">
         <StatusPill label={`${queue.pending} pending`} tone="warn" /><StatusPill label={`${queue.accepted} accepted`} tone="info" />
@@ -46,7 +46,7 @@ export function HardwareSection({ hardware, visibility }: { hardware: PublicStat
       {shown("available") && hardware.library.available_count !== null ? <StatTile label={t`Available now`} value={hardware.library.available_count} /> : null}
       {shown("currently_out") && hardware.library.currently_out_count !== null ? <StatTile label={t`Currently out`} value={hardware.library.currently_out_count} /> : null}</div>
     <div className="grid gap-6 lg:grid-cols-3">
-      {shown("most_popular") ? <div><h3 className="title-section">{t`Most popular`}</h3><CompactList empty={t`No loan history yet. Loans will appear here as tools are borrowed.`} rows={hardware.most_popular.map(row => ({ label: row.name, value: plural(row.times_lent, { one: `# loan / ${row.total_quantity_lent} total`, other: `# loans / ${row.total_quantity_lent} total` }) }))} /></div> : null}
+      {shown("most_popular") ? <div><h3 className="title-section">{t`Most popular`}</h3><CompactList empty={t`No loan history yet. Loans will appear here as tools are borrowed.`} rows={hardware.most_popular.map(row => ({ label: row.name, value: plural(ph({ timesLent: row.times_lent }), { one: `# loan / ${ph({ totalQuantityLent: row.total_quantity_lent })} total`, other: `# loans / ${ph({ totalQuantityLent: row.total_quantity_lent })} total` }) }))} /></div> : null}
       {shown("tools_out") ? <div><h3 className="title-section">{t`Tools out`}</h3><CompactList empty="No tools are out. Browse inventory to find your next tool." rows={hardware.tools_out.map(row => ({ label: row.name, value: `${row.quantity_out} out` }))} /></div> : null}
       {shown("recently_added") ? <div><h3 className="title-section">{t`Recently added`}</h3><div className="mt-3 grid gap-3">{hardware.recently_added.length ? hardware.recently_added.map((row, index) => <ListRow key={`${row.name}-${index}`} title={row.name} right={<RelativeTime date={row.created_at} />} />) : <EmptyState message={t`No new public gear this month. Check back for new tools.`} />}</div></div> : null}
     </div>
@@ -55,7 +55,7 @@ export function HardwareSection({ hardware, visibility }: { hardware: PublicStat
 
 export function CurrentLoansSection({ loans }: { loans: PublicStatsCurrentLoan[] }) {
   return <Section title={t`Out right now`}>{loans.length ? <div className="grid gap-3">{loans.map((loan, index) => <ListRow key={`${loan.item_name}-${index}`}
-    title={loan.item_name} meta={<>{t`With ${loan.holder_name}`}{loan.since ? <span className="block">{t`Borrowed `}<RelativeTime date={loan.since} /></span> : null}</>}
-    right={<StatusPill label={loan.due ? t`Due ${formatDate(loan.due)}` : t`No due date`} tone="accent" />} />)}</div>
+    title={loan.item_name} meta={<>{t`With ${ph({ holderName: loan.holder_name })}`}{loan.since ? <span className="block">{t`Borrowed `}<RelativeTime date={loan.since} /></span> : null}</>}
+    right={<StatusPill label={loan.due ? t`Due ${ph({ due: formatDate(loan.due) })}` : t`No due date`} tone="accent" />} />)}</div>
     : <EmptyState message={t`No public tools are currently out. Browse inventory to borrow something.`} />}</Section>;
 }

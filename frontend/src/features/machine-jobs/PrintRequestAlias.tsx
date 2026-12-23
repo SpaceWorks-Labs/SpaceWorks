@@ -6,6 +6,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { PublicPrintRequestPage } from "../printing/PublicPrintRequestPage";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * The old `/print` link. A tracking link (`?token=`) opens the job's status page; otherwise, where
@@ -26,8 +27,8 @@ export function PrintRequestAlias() {
     state={{ status: "error", error: t`Could not open the print form.`,
       onRetry: isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined }}
     primary={{ label: t`Go to Space Works`, href: "/" }} />;
-  if (!bootstrap) return <div role="status"><CenteredCardLayout state={{ status: "loading" }} title={t`Opening the print form…`} body=""
-    primary={{ label: t`Loading…`, disabled: true, disabledReason: t`The page is opening.` }} /></div>;
+  if (!bootstrap) return <LiveStatus as="div"><CenteredCardLayout state={{ status: "loading" }} title={t`Opening the print form…`} body=""
+    primary={{ label: t`Loading…`, disabled: true, disabledReason: t`The page is opening.` }} /></LiveStatus>;
   if (bootstrap?.features.includes("machines.job_requests")) return <Navigate replace to={path("machine-jobs/new?type=printer")} />;
   return <PublicPrintRequestPage />;
 }

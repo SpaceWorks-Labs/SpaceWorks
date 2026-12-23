@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
@@ -8,6 +8,6 @@ export function LockedOutBanner({ since }: { since?: string | null }) {
   return <div role="status" className="grid gap-1 rounded-xl border border-line bg-surface p-3">
     <StatusPill tone="danger" label={t`Locked out`} />
     <p className="text-sm">{t`This machine is locked out for safety. It cannot be booked or used until staff release it.`}</p>
-    {since ? <p className="text-sm text-muted">{t`Since ${formatDateTime(since)}`}</p> : null}
+    {since ? <p className="text-sm text-muted">{t`Since ${ph({ since: formatDateTime(since) })}`}</p> : null}
   </div>;
 }

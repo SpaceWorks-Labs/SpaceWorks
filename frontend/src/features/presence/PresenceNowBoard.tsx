@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KioskLayout } from "../../components/layouts";
@@ -42,7 +42,7 @@ export function PresenceNowBoard({ slug, spaceName, enabled }: PresenceNowBoardP
   return <KioskLayout mode="work" state={state}
     isEmpty={missing || (tv.isSuccess && rows.length === 0)}
     empty={{ message: missing ? t`This display isn't available for this makerspace.` : t`No one is checked in right now.` }}
-    context={{ title: t`Who's in at ${spaceName}`, subtitle: tv.dataUpdatedAt ? t`Updated ${clockTime(new Date(tv.dataUpdatedAt).toISOString())}` : t`Live presence` }}
+    context={{ title: t`Who's in at ${spaceName}`, subtitle: tv.dataUpdatedAt ? t`Updated ${ph({ clockTime: clockTime(new Date(tv.dataUpdatedAt).toISOString()) })}` : t`Live presence` }}
     connection={{ online: online && !(tv.isError && tv.data) }}
     headerActions={canFullscreen ? [{ label: t`Full screen`, onClick: () => void document.documentElement.requestFullscreen().catch(() => undefined) }] : []}
     work={{ capture: <ul aria-label={t`People here now`} className="grid gap-3">{rows.map((row, index) => <PresenceTVItem key={`${row.since}-${index}`} row={row} />)}</ul>,

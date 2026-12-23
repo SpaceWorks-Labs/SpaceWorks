@@ -6,6 +6,7 @@ import { StatusResult } from "./PublicPrintRequestParts";
 import type { PrintStatus } from "./publicApi";
 import { OwnerCancel } from "../machine-service/OwnerCancel";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type StatusProps = { submitted: boolean; tokenStatus?: PrintStatus; tokenStatusPending: boolean; tokenStatusError: Error | null; trackingHref?: string; onRetry?: () => void;
   /** With a token, the signed-in owner (only) gets a Cancel control for a live job. */
@@ -17,12 +18,12 @@ export function PrintStatusPanel({ submitted, tokenStatus, tokenStatusPending, t
     catch { setCopyState(t`Couldn't copy the link. You can copy it from your browser's address bar.`); }
   }
   return <div className="grid gap-4">
-    {submitted ? <p className="text-sm" role="status">{t`Request submitted. This browser keeps its private token; do not share the link.`}</p> : null}
+    {submitted ? <LiveStatus className="text-sm">{t`Request submitted. This browser keeps its private token; do not share the link.`}</LiveStatus> : null}
     <StatusResult error={tokenStatusError} isPending={tokenStatusPending} status={tokenStatus} onRetry={onRetry} />
     {publicToken && tokenStatus ? <OwnerCancel token={publicToken} title={tokenStatus.title} makerspaceSlug={makerspaceSlug}
       extraKeys={[["public-printer-status", publicToken]]} /> : null}
     {trackingHref ? <button className="desk-button w-full" type="button" onClick={() => { void copyLink(); }}>{t`Copy tracking link`}</button> : null}
-    {copyState ? <p role="status" className="text-sm text-muted">{copyState}</p> : null}
+    {copyState ? <LiveStatus className="text-sm text-muted">{copyState}</LiveStatus> : null}
   </div>;
 }
 export function PrintAccessLoadingPanel() { return <section className="mx-auto max-w-screen-sm px-5 py-6"><Card><LogoLoader label={t`Loading printer service...`} size={48} className="min-h-16 py-3" /></Card></section>; }

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { ErrorText, Field, SegmentedControl } from "../../components/ui";
 import { fileToBase64, type WalletCredentialsInput } from "./api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Submit = (input: WalletCredentialsInput) => void;
 function useCredentialFile(read: (file: File) => Promise<string>) {
@@ -54,7 +55,7 @@ export function AppleCredentialForm({ pending, onSubmit }: { pending: boolean; o
       <Field label={t`Key passphrase (if any)`}><input className="desk-input" type="password" autoComplete="new-password" value={pem.apple_key_passphrase} onChange={(event) => setPem({ ...pem, apple_key_passphrase: event.target.value })} /></Field>
       {area("apple_wwdr_pem", t`Apple WWDR intermediate certificate (PEM)`)}
     </div>}
-    {method === "p12" && certificate.loading ? <p role="status" className="text-sm text-muted">{t`Reading the credential file…`}</p> : null}
+    {method === "p12" && certificate.loading ? <LiveStatus className="text-sm text-muted">{t`Reading the credential file…`}</LiveStatus> : null}
     {method === "p12" ? <ErrorText message={certificate.error} /> : null}
     <div><button type="submit" className="desk-button-primary min-h-11" disabled={!ready || pending}>{pending ? t`Saving…` : t`Save Apple credentials`}</button></div>
   </form>;
@@ -72,7 +73,7 @@ export function GoogleCredentialForm({ pending, onSubmit }: { pending: boolean; 
     </div>
     <Field label={t`Service-account key file (JSON)`}><input className="desk-input" type="file" accept=".json,application/json"
       disabled={pending} onChange={(event) => void key.pick(event.target.files?.[0])} /></Field>
-    {key.loading ? <p role="status" className="text-sm text-muted">{t`Reading the credential file…`}</p> : null}
+    {key.loading ? <LiveStatus className="text-sm text-muted">{t`Reading the credential file…`}</LiveStatus> : null}
     <ErrorText message={key.error} />
     {key.value ? <p className="text-sm text-muted">{t`Key file loaded. It is sent once and never shown again.`}</p> : null}
     <div><button type="submit" className="desk-button-primary min-h-11" disabled={!ready || pending}>{pending ? t`Saving…` : t`Save Google credentials`}</button></div>

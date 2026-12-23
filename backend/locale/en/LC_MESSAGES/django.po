@@ -31645,3 +31645,19 @@ msgstr ""
 
 msgid "Restart phone sign-in with a new code and attestation challenge."
 msgstr ""
+
+#, python-format
+msgid "Authenticator codes are paused until %(until)s after too many wrong codes. Use a recovery code or a passkey instead. If those attempts were not yours, change your password."
+msgstr ""
+
+msgid "Sign-in to your Space Works account was paused"
+msgstr ""
+
+msgid "Sign-in to your account was paused"
+msgstr ""
+
+msgid "We paused sign-in to your Space Works account for a while after too many failed attempts."
+msgstr ""
+
+msgid "If these attempts were not yours, someone may know or be guessing your password, so change it. Recovery codes and passkeys still work."
+msgstr ""

@@ -37,7 +37,7 @@ SUBJECTS = {
     ALERT_NEW_DEVICE: gettext_noop("New sign-in to your Space Works account"),
     ALERT_PASSWORD_CHANGED: gettext_noop("Your Space Works password was changed"),
     ALERT_MFA_CHANGED: gettext_noop("How you sign in to your account changed"),
-    ALERT_LOCKOUT: gettext_noop("Your Space Works account was locked"),
+    ALERT_LOCKOUT: gettext_noop("Sign-in to your Space Works account was paused"),
 }
 EVENTS = {
     ALERT_NEW_DEVICE: "security_login_new_device", ALERT_PASSWORD_CHANGED: "security_password_changed",
@@ -83,11 +83,12 @@ def password_changed(user):
 
 
 @transaction.atomic
-def account_locked(user):
+def account_locked(user, *, hold=False):
+    """``hold`` (a second-factor hold starting) is never silenced by an earlier lockout alert."""
     from apps.accounts.models import SecurityAlert, User
     if not User.objects.select_for_update(no_key=True).filter(pk=user.pk).exists():
         return None
-    if SecurityAlert.objects.filter(user_id=user.pk, kind=ALERT_LOCKOUT,
+    if not hold and SecurityAlert.objects.filter(user_id=user.pk, kind=ALERT_LOCKOUT,
                                     sent_at__gte=timezone.now() - LOCKOUT_EVERY).exists():
         return None
     return create(user, ALERT_LOCKOUT)

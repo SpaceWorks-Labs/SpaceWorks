@@ -90,7 +90,7 @@ def confirm_factor(request, *, token, code):
     from apps.accounts.reauthentication_intents import _checked
     from apps.accounts.reauthentication import stamp, WINDOW
 
-    failed = False
+    failed, held = False, None
     with transaction.atomic():
         row = _checked(request, token, "social_reauth_factor")
         context = row.context
@@ -101,6 +101,9 @@ def confirm_factor(request, *, token, code):
             from apps.accounts.mfa_challenge_factors import step_up
             credential = UserMFA.objects.select_for_update().filter(user=request.user, enabled_at__isnull=False).first()
             valid = bool(credential and step_up(credential, code))
+            if credential and not valid:
+                from apps.accounts import mfa_hold
+                held = mfa_hold.refusal(credential, None, code)
         elif valid and context["method"] == "phone":
             from apps.accounts.services_phone import _confirm
             from apps.accounts.models_phone import PhoneVerificationChallenge, PhoneChallengePurpose
@@ -131,5 +134,5 @@ def confirm_factor(request, *, token, code):
     if failed:
         from apps.accounts.secret_guess import step_up_failed
         step_up_failed(request, request.user)
-        raise AuthenticationFailed(gettext("Invalid or expired verification code."))
+        raise held or AuthenticationFailed(gettext("Invalid or expired verification code."))
     return {"verified": True, "mfa_required": False, "expires_in": int(WINDOW.total_seconds())}

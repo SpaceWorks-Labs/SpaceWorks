@@ -96,7 +96,9 @@ def control_mfa(request):
             return attach(redirect("/control/"), request)
         if enrolling:
             data.update(mfa_challenges.enroll(challenge, request))
-    except APIException:
+    except APIException as exc:
         # Restart requires a fresh password login; do not endlessly reset the attempt cap.
-        data["error"] = "Verification failed. If this challenge expired, sign out and sign in again."
+        held = isinstance(exc.detail, dict) and str(exc.detail.get("code")) == "mfa_held"
+        data["error"] = (exc.detail["detail"] if held
+                         else "Verification failed. If this challenge expired, sign out and sign in again.")
     return render(request, "accounts/control_mfa.html", data)

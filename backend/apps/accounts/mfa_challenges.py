@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
-from apps.accounts import audit_events
+from apps.accounts import audit_events, mfa_hold
 from apps.accounts.login_security_contract import (
     FACTOR_EMAIL_CODE, FACTOR_PASSKEY, LOGIN_CODE_INVALID, PASSKEY_FAILED, PURPOSE_LOGIN, PURPOSE_RISK,
 )
@@ -220,7 +220,8 @@ def _finish(raw, code, request, *, enrolling, factor=None, webauthn=None):
             challenge.attempts += 1
             challenge.save(update_fields=["attempts"])
             audit_events.record_auth_event(user, "auth.login_code_failed" if risk else "auth.mfa_failed", target=user)
-            refusal = _refusal(challenge, factor)
+            refusal = (not risk and not enrolling and mfa_hold.refusal(row, factor, code)
+                       or _refusal(challenge, factor))
         else:
             if risk:
                 user._mfa_source = EMAIL_CODE  # proves the mailbox, never a second factor

@@ -14,7 +14,7 @@ def effects(monkeypatch):
     seen = {"audits": [], "alerts": []}
     monkeypatch.setattr(mfa_hold.audit_events, "record_auth_event",
                         lambda actor, action, **kwargs: seen["audits"].append((action, kwargs.get("meta"))))
-    monkeypatch.setattr(security_alerts, "account_locked", seen["alerts"].append)
+    monkeypatch.setattr(security_alerts, "account_locked", lambda user, **_: seen["alerts"].append(user))
     return seen
 
 

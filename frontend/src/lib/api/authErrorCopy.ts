@@ -50,6 +50,10 @@ export function authErrorMessage(error: unknown, fallback?: string) {
     const wait = error instanceof StructuredApiError ? error.retryAfterSeconds : undefined;
     return wait ? ipBlockedMessage(wait) : t`Too many failed sign-ins from your network. Try again later.`;
   }
+  if (code === "mfa_held" && error instanceof StructuredApiError && typeof error.body.held_until === "string") {
+    const until = new Date(error.body.held_until).toLocaleString(formatLocale());
+    return t`Authenticator codes are paused until ${until} after too many wrong codes. Use a recovery code or a passkey instead. If those attempts were not yours, change your password.`;
+  }
   const copy = COPY();
   if (code && copy[code]) return copy[code];
   if (error instanceof Error && error.message && !/^Request failed \(\d+\)$/.test(error.message)) return error.message;

@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
-from apps.accounts import audit_events, mfa_policy
+from apps.accounts import audit_events, mfa_hold, mfa_policy
 from apps.accounts.models import User
 from apps.accounts.models_mfa import UserMFA
 from apps.accounts.models_reauthentication import ReauthenticationSession
@@ -142,7 +142,7 @@ def stamp(request, *, field="auth_time"):
 
 
 def verify(request, *, password="", code=""):
-    refusal = False
+    refusal, held = False, None
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=request.user.pk)
         active(user)
@@ -168,6 +168,8 @@ def verify(request, *, password="", code=""):
             # proof is TOTP-only, so one printed code is never the whole step-up (line-web-03-r3 F5).
             from apps.accounts.mfa_challenge_factors import step_up
             valid = step_up(row, code, recovery=user.has_usable_password() or social)
+            # The first factor is proved here, so this person may be told about a hold.
+            held = None if valid else mfa_hold.refusal(row, None, code)
         if not valid:
             audit_events.record_auth_event(user, "auth.reauthentication_failed", target=user)
             refusal = True
@@ -176,7 +178,7 @@ def verify(request, *, password="", code=""):
     if refusal:
         from apps.accounts.secret_guess import step_up_failed
         step_up_failed(request, user)
-        raise AuthenticationFailed(gettext("Identity verification failed."))
+        raise held or AuthenticationFailed(gettext("Identity verification failed."))
     return {"verified": True, "expires_in": int(WINDOW.total_seconds())}
 
 

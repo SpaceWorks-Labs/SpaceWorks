@@ -48,6 +48,23 @@ def record_service_cost(request, actor):
         return None
     from .models_service_consumables import MachineConsumablePool
     pool = MachineConsumablePool.objects.select_for_update().get(pk=request.run_consumable_pool_id)
+    quantity = request.actual_consumed_quantity
+    if quantity is not None:
+        quantity = max(quantity - _costed_before_run(request, pool), 0)
     return record_cost(makerspace=request.makerspace, source_kind="pooled_service", source_id=request.pk,
-                       quantity=request.actual_consumed_quantity, measurement_unit=pool.unit,
+                       quantity=quantity, measurement_unit=pool.unit,
                        price_source=pool, actor=actor)
+
+
+def _costed_before_run(request, pool):
+    """Material recorded by hand before the start was costed then and counts inside the run's figure."""
+    from django.db.models import Sum
+
+    from .models import MachineConsumableAdjustment
+    from .models_tracking import ConsumableCostRecord
+    drawn = MachineConsumableAdjustment.objects.filter(
+        service_request=request, consumable_pool=pool, usage_entry__isnull=True,
+        kind=MachineConsumableAdjustment.Kind.MANUAL, quantity_delta__lt=0).values_list("pk", flat=True)
+    return ConsumableCostRecord.objects.filter(
+        makerspace=request.makerspace, source_kind="manual_adjustment", source_id__in=list(drawn),
+    ).aggregate(total=Sum("quantity"))["total"] or 0

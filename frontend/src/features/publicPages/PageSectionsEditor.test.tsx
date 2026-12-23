@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { emptyDocument, newSection } from "./documentDefaults";
 import { PageSectionsEditor } from "./PageSectionsEditor";
+import { PageMemberChoices } from "./TeamMemberPicker";
 import type { PageAsset, PageDocument, PageOwner, PageSection, SectionType } from "./pageTypes";
 
 const assets = [{ id: 4, alt_text: "Workshop photo" }, { id: 5, alt_text: "Team photo" }] as unknown as PageAsset[];
@@ -14,8 +15,8 @@ let latest: PageDocument;
 function Harness({ initial, ...props }: { initial: PageSection[]; allowed?: SectionType[]; required?: SectionType[]; maxSections?: number; kind?: PageOwner["kind"] | "event"; disabled?: boolean; assets?: PageAsset[] }) {
   const [document, setDocument] = useState<PageDocument>({ ...emptyDocument(), sections: initial });
   latest = document;
-  return <MemoryRouter><PageSectionsEditor document={document} assets={props.assets ?? assets} allowed={props.allowed ?? ALL} required={props.required ?? []}
-    maxSections={props.maxSections} kind={props.kind ?? "makerspace"} disabled={props.disabled ?? false} onChange={setDocument} /></MemoryRouter>;
+  return <MemoryRouter><PageMemberChoices.Provider value={[{ profile_id: 12, name: "Asha Rao", handle: "asha" }, { profile_id: 13, name: "Ben Okoro", handle: "ben" }]}><PageSectionsEditor document={document} assets={props.assets ?? assets} allowed={props.allowed ?? ALL} required={props.required ?? []}
+    maxSections={props.maxSections} kind={props.kind ?? "makerspace"} disabled={props.disabled ?? false} onChange={setDocument} /></PageMemberChoices.Provider></MemoryRouter>;
 }
 const section = <K extends SectionType>(type: K, payload: Partial<Extract<PageSection, { type: K }>["payload"]> = {}): PageSection => {
   const base = newSection(type);
@@ -191,7 +192,13 @@ describe("entry forms", () => {
     expect(latest.sections[0].payload).toMatchObject({ entries: [{ kind: "explicit", display_name: "Ravi", url: "https://r.test", role: "Lead" }] });
     fireEvent.change(screen.getByLabelText("Person 1"), { target: { value: "member" } });
     expect(latest.sections[0].payload).toMatchObject({ entries: [{ kind: "member", profile_id: 0, role: "Lead" }] });
-    fireEvent.change(screen.getByLabelText("Member profile ID"), { target: { value: "12" } });
+    // screens-07 F19: a search by name, never a profile number.
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    const search = screen.getByRole("combobox", { name: "Member" });
+    fireEvent.focus(search);
+    expect(screen.getAllByRole("option", { name: /@/ }).map(row => row.textContent)).toEqual(["Asha Rao@asha", "Ben Okoro@ben"]);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Asha Rao/ }));
+    expect(screen.getByRole("button", { name: "Remove Asha Rao" })).toBeVisible();
     expect(latest.sections[0].payload).toMatchObject({ entries: [{ kind: "member", profile_id: 12 }] });
     fireEvent.change(screen.getByLabelText("Person 1"), { target: { value: "explicit" } });
     expect(latest.sections[0].payload).toMatchObject({ entries: [{ kind: "explicit", display_name: "" }] });

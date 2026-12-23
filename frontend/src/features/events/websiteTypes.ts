@@ -77,6 +77,8 @@ export type EventWebsite = Omit<Api.Website, "sections" | "sessions" | "editoria
   section_enabled?: Partial<Api.WebsiteGroupVisibility>;
   /** The event's (or a series') zone (line-web-02-r4 F2); optional until the generated client is regenerated. */
   timezone_name?: string;
+  /** People a team section may link (screens-07 F19). */
+  member_choices?: import("../publicPages/TeamMemberPicker").MemberChoice[];
 };
 export type WebsiteTarget = { kind: "events" | "event-series"; id: number; makerspaceId: number };
 

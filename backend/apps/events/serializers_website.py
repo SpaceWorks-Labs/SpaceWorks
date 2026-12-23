@@ -8,6 +8,7 @@ from .serializers_website_content import HttpLinkField, WebsitePageFields
 from .website_content import SPONSOR_TIERS
 from .serializers_website_state import WebsiteCapabilities, WebsiteDelayTarget, WebsiteGroupVisibility
 from .serializers_website_state import PublicEventEditorialDocument
+from apps.makerspaces.public_page_member_choices import MemberChoice
 from apps.makerspaces.public_page_serializers import Cover
 from apps.makerspaces.public_page_presentation_serializers import Presentation
 
@@ -110,6 +111,7 @@ class WebsiteSerializer(WebsitePageFields):
     cover = Cover(allow_null=True, required=False)
     presentation = Presentation(required=False)
     capabilities = WebsiteCapabilities(required=False)
+    member_choices = MemberChoice(many=True, required=False)
     section_enabled = WebsiteGroupVisibility(required=False)
     draft_revision_id = serializers.UUIDField(allow_null=True, required=False)
     published_revision_id = serializers.UUIDField(allow_null=True, required=False)
@@ -128,6 +130,7 @@ class WebsiteSerializer(WebsitePageFields):
 class PublicWebsiteSerializer(WebsiteSerializer):
     editorial_document = PublicEventEditorialDocument(allow_null=True, required=False)
     capabilities = None
+    member_choices = None
     draft_revision_id = None
     published_revision_id = None
     delay_targets = None

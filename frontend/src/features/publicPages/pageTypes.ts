@@ -33,7 +33,7 @@ export type PageSection = { [K in SectionType]: { id: string; type: K; enabled: 
 export type PageDocument = Omit<Api.Document, "sections"> & { sections: PageSection[] };
 // Authored documents use a discriminated local form model above; HTTP reads use generated contracts.
 export type PageCapabilities = Api.EditorCapabilities;
-export type EditorState = Omit<Api.EditorState, "document"> & { document: PageDocument };
+export type EditorState = Omit<Api.EditorState, "document" | "member_choices"> & { document: PageDocument; member_choices?: import("./TeamMemberPicker").MemberChoice[] };
 export type Collection<T> = Pick<Api.OrganizationSpaceList, "count" | "next" | "previous"> & { results: T[] };
 export type SpaceCard = Api.SpaceCard;
 export type PublicEventCard = Api.EventCard | Api.ArchiveCard | Api.PublicOrganizationEvent | Api.OrganizationArchiveEvent;

@@ -48,6 +48,9 @@ def payload(request, target):
     from .event_permissions import PUBLISH_SCHEDULE
     result["capabilities"] = {"can_edit_details": event_authority.can(request.user, target, EDIT_DETAILS),
                               "can_publish_schedule": event_authority.can(request.user, target, PUBLISH_SCHEDULE)}
+    from apps.makerspaces.public_page_member_choices import member_choices
+    result["member_choices"] = (member_choices([target.makerspace])
+                                if target.makerspace_id and result["capabilities"]["can_edit_details"] else [])
     return WebsiteSerializer(result).data
 
 

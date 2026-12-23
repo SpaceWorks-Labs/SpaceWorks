@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { pageInput, pageLabel } from "./documentDefaults";
+import { TeamMemberPicker } from "./TeamMemberPicker";
 import type { PageAsset, PageSection, SectionPayloads } from "./pageTypes";
 
 type EntrySection = Extract<PageSection, { type: "team" | "testimonials" | "links" | "gallery" }>;
@@ -37,10 +38,10 @@ export function SectionEntryForms({ section, assets, onChange }: { section: Entr
   const entries = section.payload.entries;
   const change = (index: number, entry: typeof entries[number]) => onChange({ ...section, payload: { ...section.payload, entries: entries.map((row, n) => n === index ? entry : row) } });
   return <div className="grid gap-3">
-    <p className="text-sm text-muted">{t`Linked members appear only while their public profile remains eligible. Use the stable profile ID from the member's profile, never a staff account.`}</p>
+    <p className="text-sm text-muted">{t`Linked members appear only while their public profile remains eligible.`}</p>
     {entries.map((entry, index) => <div key={entry.id} className="grid gap-2 rounded-xl border border-line p-3">
       <label className={pageLabel}>{t`Person ${ph({ number: index + 1 })}`}<select className={pageInput} value={entry.kind} onChange={e => change(index, e.target.value === "member" ? { id: entry.id, kind: "member", profile_id: 0, role: entry.role } : { id: entry.id, kind: "explicit", display_name: "", url: "", role: entry.role })}><option value="explicit">{t`Entered public name`}</option><option value="member">{t`Linked public member`}</option></select></label>
-      {entry.kind === "member" ? <label className={pageLabel}>{t`Member profile ID`}<input className={pageInput} type="number" required min={1} step={1} value={entry.profile_id || ""} onChange={e => change(index, { ...entry, profile_id: Number(e.target.value) })} /></label>
+      {entry.kind === "member" ? <TeamMemberPicker profileId={entry.profile_id} onChange={profile_id => change(index, { ...entry, profile_id })} />
         : <><label className={pageLabel}>{t`Display name`}<input className={pageInput} required maxLength={200} value={entry.display_name} onChange={e => change(index, { ...entry, display_name: e.target.value })} /></label>
           <label className={pageLabel}>{t`HTTPS profile link`}<input className={pageInput} type="url" pattern="https://.*" maxLength={500} value={entry.url ?? ""} onChange={e => change(index, { ...entry, url: e.target.value })} /></label></>}
       <label className={pageLabel}>{t`Role`}<input className={pageInput} maxLength={120} value={entry.role} onChange={e => change(index, { ...entry, role: e.target.value })} /></label>

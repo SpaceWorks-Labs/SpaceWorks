@@ -119,6 +119,7 @@ def change_handle(kind, owner_id, *, actor, version, handle=None, release=False)
 def editor_state(typed, owner, page):
     from .public_page_contract import PALETTES, REQUIRED, SECTION_TYPES
     from .public_page_handles import suggestion
+    from .public_page_member_choices import owner_member_choices
     claim = PublicHandle.objects.filter(**owner_filter(typed.kind, owner)).first()
     pinned = pinned_assets(page) if page else set()
     if typed.kind == "organization":
@@ -139,6 +140,7 @@ def editor_state(typed, owner, page):
             "assets": [{"id": row.pk, "alt_text": row.alt_text, "size_bytes": row.size_bytes,
                         "preview_url": f"{base}assets/{row.pk}/", "pinned": row.pk in pinned}
                        for row in page.assets.all()] if page else [],
+            "member_choices": owner_member_choices(typed.kind, owner),
             "capabilities": {"allowed_section_types": SECTION_TYPES[typed.kind], "required_groups": REQUIRED[typed.kind],
                              "palette_choices": {"inherit": None, **PALETTES}, "can_edit_details": True,
                              "can_publish": True, "suggested_handle": suggestion(typed.kind, owner)},

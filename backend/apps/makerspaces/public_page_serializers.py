@@ -3,6 +3,7 @@
 from rest_framework import serializers as s
 from .public_page_sections import StrictSerializer
 from .public_page_contract import Document
+from .public_page_member_choices import MemberChoice
 from .public_page_projected_serializers import ProjectedSection, ProjectedSections
 from .public_page_presentation_serializers import EditorCapabilities, PageLimits, Presentation, RevisionSummary
 
@@ -62,6 +63,7 @@ class EditorState(s.Serializer):
     published_revision_id = s.UUIDField(allow_null=True)
     document = Document()
     assets = Asset(many=True)
+    member_choices = MemberChoice(many=True, help_text="People with a public profile a team section may link, up to 500.")
     capabilities = EditorCapabilities()
     limits = PageLimits()
 

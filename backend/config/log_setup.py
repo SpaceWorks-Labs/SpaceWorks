@@ -28,6 +28,15 @@ _STANDARD_RECORD_ATTRS = frozenset(
 )
 
 
+def redact(text: str) -> str:
+    """Strip calendar, display-screen, confirmation and media capabilities out of any logged text."""
+    from apps.events.middleware import redact_bearer_uri
+    from apps.makerspaces.confirmation_secrets import redact_confirmation_credentials
+    from apps.integrations.notification_media_secrets import redact_media_uri
+
+    return redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(text)))
+
+
 class RequestIdFilter(logging.Filter):
     """Attach request identity and redact calendar and display-screen capabilities before formatting."""
 
@@ -39,12 +48,9 @@ class RequestIdFilter(logging.Filter):
             record.task_id, record.task_name = task.request.id, task.name
         # Django logs 4xx responses inside the handler, before middleware unwinds
         # and replaces request.path for Gunicorn. Cover those earlier records too.
-        from apps.events.middleware import redact_bearer_uri
-        from apps.makerspaces.confirmation_secrets import redact_confirmation_credentials
-        from apps.integrations.notification_media_secrets import redact_media_uri
         try:
             message = record.getMessage()
-            redacted = redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(message)))
+            redacted = redact(message)
             if redacted != message:
                 record.msg, record.args = redacted, ()
         except Exception:  # noqa: BLE001 - the handler owns formatting failures
@@ -52,13 +58,23 @@ class RequestIdFilter(logging.Filter):
         request = getattr(record, 'request', None)
         if request is not None:
             rendered = str(request)
-            redacted_request = redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(rendered)))
+            redacted_request = redact(rendered)
             if redacted_request != rendered:
                 record.request = redacted_request
         return True
 
 
-class JsonFormatter(logging.Formatter):
+class RedactingFormatter(logging.Formatter):
+    """Tracebacks are formatted after the filter ran, so they are redacted here."""
+
+    def formatException(self, ei):
+        return redact(super().formatException(ei))
+
+    def formatStack(self, stack_info):
+        return redact(super().formatStack(stack_info))
+
+
+class JsonFormatter(RedactingFormatter):
     def format(self, record):
         payload = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
@@ -69,12 +85,12 @@ class JsonFormatter(logging.Formatter):
         }
         for key, value in record.__dict__.items():
             if key not in _STANDARD_RECORD_ATTRS and not key.startswith("_"):
-                payload[key] = value
+                payload[key] = redact(value) if isinstance(value, str) else value
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         if record.stack_info:
             payload["stack"] = self.formatStack(record.stack_info)
-        return json.dumps(payload, default=str, ensure_ascii=False)
+        return json.dumps(payload, default=lambda value: redact(str(value)), ensure_ascii=False)
 
 
 def build_logging(level: str, *, json_output: bool) -> dict:
@@ -88,6 +104,7 @@ def build_logging(level: str, *, json_output: bool) -> dict:
         "formatters": {
             "json": {"()": "config.log_setup.JsonFormatter"},
             "plain": {
+                "class": "config.log_setup.RedactingFormatter",
                 "format": "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s",
             },
         },

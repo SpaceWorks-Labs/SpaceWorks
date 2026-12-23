@@ -58,3 +58,22 @@ def test_settings_wire_the_logging_config():
     # The recovery gate stays first and the calendar-feed redactor second; correlation
     # binds immediately after them so every later layer logs with an id.
     assert settings.MIDDLEWARE.index("config.request_id.RequestIdMiddleware") == 2
+
+
+def test_tracebacks_and_extra_fields_are_redacted_in_both_formats():
+    import sys
+
+    from config.log_setup import RedactingFormatter
+
+    path = "/api/v1/integrations/notification-media/s3cr3t-t0ken.pdf"
+    try:
+        raise ValueError(f"bad {path}")
+    except ValueError:
+        exc_info = sys.exc_info()
+    for formatter in (JsonFormatter(), RedactingFormatter("%(message)s")):
+        record = logging.LogRecord("apps.x", logging.ERROR, __file__, 1, "failed", (), exc_info)
+        record.target = path
+        output = formatter.format(record)
+        assert "ValueError" in output and "s3cr3t-t0ken" not in output
+    plain = build_logging("INFO", json_output=False)["formatters"]["plain"]
+    assert plain["class"] == "config.log_setup.RedactingFormatter"

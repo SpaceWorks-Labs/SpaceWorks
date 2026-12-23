@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -43,15 +44,17 @@ class SpacePlanUsageView(APIView):
         return Response(s.HostingPlanUsageSerializer(plan_usage(_space(request, makerspace_id, plans_required=False))).data)
 
 
-class SpaceInvoiceListView(APIView):
+class SpaceInvoiceListView(GenericAPIView):
     permission_classes = [IsActiveStaff]
+    serializer_class = s.SpaceHostingInvoiceSerializer
 
     @extend_schema(tags=TAGS, summary="List this space's hosting invoices",
                    responses={200: s.SpaceHostingInvoiceSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = _space(request, makerspace_id)
         rows = HostingInvoice.objects.filter(makerspace=space).prefetch_related("receipts").exclude(status="void")
-        return Response(s.SpaceHostingInvoiceSerializer(rows, many=True).data)
+        page = self.paginate_queryset(rows)
+        return self.get_paginated_response(s.SpaceHostingInvoiceSerializer(page, many=True).data)
 
 
     @extend_schema(tags=TAGS, summary="Choose this invoice's authorized billing contacts",

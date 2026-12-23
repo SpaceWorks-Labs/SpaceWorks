@@ -33,7 +33,8 @@ function setup(config: Record<string, unknown>) {
     if (init?.method === "POST") return { url: "https://pay.example.com/session/1" };
     if (path.endsWith("/hosting-plan")) return PLAN;
     if (path.endsWith("/limits")) return LIMITS;
-    if (path.endsWith("/hosting-invoices")) return [INVOICE];
+    if (path.endsWith("/hosting-invoices?page=1")) return { count: 25, next: "x", previous: null, results: [INVOICE] };
+    if (path.endsWith("/hosting-invoices?page=2")) return { count: 25, next: null, previous: "x", results: [{ ...INVOICE, id: 6, number: "INV-0001" }] };
     return { makerspace_id: 7, managed: true, resources: [] };
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -75,6 +76,14 @@ describe("Space Manager plan usage", () => {
   it("keeps the visible payment action in its accessible name and names the invoice", async () => {
     setup({ managed_plans: { enabled: true, online_billing: true } });
     expect(await screen.findByText("Pay online", { selector: "button", exact: true })).toHaveAccessibleName(/^Pay online INV-0005$/);
+  });
+
+  it("reaches the invoices past the first page", async () => {
+    setup({ managed_plans: { enabled: true, online_billing: true } });
+    await screen.findByText(/INV-0005 ·/);
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(await screen.findByText(/INV-0001 ·/)).toBeInTheDocument();
+    expect(screen.queryByText(/INV-0005 ·/)).not.toBeInTheDocument();
   });
 
   it("keeps the visible opening action named while payment starts", async () => {

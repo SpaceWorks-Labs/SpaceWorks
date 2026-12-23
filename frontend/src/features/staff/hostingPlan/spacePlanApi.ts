@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { CurrencyUsage } from "../platformSpaces/limitsApi";
 import type { HostingInvoice } from "../platformSpaces/plansApi";
+import type { Page } from "../platformSpaces/spacesApi";
 import { requireUrl, safeExternalUrl } from "../../../lib/urlSafety";
 
 export type PlanLevel = "ok" | "warning" | "limit";
@@ -42,9 +43,9 @@ export function useSpaceLimitsUsage(makerspaceId: number) {
     queryFn: () => staffRequest<SpaceLimitsUsageData>(`/admin/makerspace/${makerspaceId}/limits`), refetchInterval: 5 * 60_000 });
 }
 
-export function useSpaceInvoices(makerspaceId: number, enabled: boolean) {
-  return useQuery({ queryKey: ["space-hosting-invoices", makerspaceId], enabled,
-    queryFn: () => staffRequest<HostingInvoice[]>(`/admin/makerspace/${makerspaceId}/hosting-invoices`) });
+export function useSpaceInvoices(makerspaceId: number, page: number) {
+  return useQuery({ queryKey: ["space-hosting-invoices", makerspaceId, page], placeholderData: keepPreviousData,
+    queryFn: () => staffRequest<Page<HostingInvoice>>(`/admin/makerspace/${makerspaceId}/hosting-invoices?page=${page}`) });
 }
 
 /** Online payment hands the browser to the provider's hosted checkout. */

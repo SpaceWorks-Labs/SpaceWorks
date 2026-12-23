@@ -27,7 +27,7 @@ from apps.operations.ledger_query_constants import (
     _CEILING,
     _FLOOR,
 )
-from apps.operations.ledger_visibility import visible_holder_q
+from apps.operations.ledger_visibility import in_unit_rows, visible_holder_q
 from apps.operations.ledger_query_filters import (
     _filter_container_rows,
     _filter_item_rows,
@@ -47,17 +47,19 @@ def normalize_sort(value):
 
 def ordered_queryset(makerspace_id, *, filters=None, viewer=None):
     filters = filters or {}
-    return _ledger_queryset(makerspace_id, filters, visible_holder_q(viewer)).order_by(
+    return _ledger_queryset(makerspace_id, filters, visible_holder_q(viewer), viewer).order_by(
         *_order_by(filters.get("sort"))
     )
 
-def _ledger_queryset(makerspace_id, filters, visible=None):
+def _ledger_queryset(makerspace_id, filters, visible=None, viewer=None):
     item_rows = _filter_item_rows(
         _annotated_item_queryset(makerspace_id, visible), filters, makerspace_id, visible
     )
     container_rows = _filter_container_rows(
         _annotated_container_queryset(makerspace_id, visible), filters, makerspace_id, visible
     )
+    item_rows = in_unit_rows(item_rows, viewer, makerspace_id)
+    container_rows = in_unit_rows(container_rows, viewer, makerspace_id)
     return item_rows.values(*LEDGER_COLUMNS).union(
         container_rows.values(*LEDGER_COLUMNS),
         all=True,

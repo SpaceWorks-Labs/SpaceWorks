@@ -1,7 +1,9 @@
 from django.db.models import Count, Sum
 
+from apps.accounts import rbac
 from apps.boxes.models import QrScanEvent
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.hardware_requests.display import label_from_candidates, requester_label
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.inventory.models import InventoryAsset, InventoryProduct
@@ -20,12 +22,12 @@ def build_taken_items(makerspace_id, *, limit=None, date_range=None):
     return _taken_items(makerspace_id, makerspace_id is None, limit, date_range)
 
 
-def build_active_loans(makerspace_id, *, limit=None, date_range=None):
-    return _active_loans(makerspace_id, makerspace_id is None, limit, date_range)
+def build_active_loans(makerspace_id, *, limit=None, date_range=None, actor=None):
+    return _active_loans(makerspace_id, makerspace_id is None, limit, date_range, actor)
 
 
-def build_returns(makerspace_id, *, limit=None, date_range=None):
-    return _returns(makerspace_id, makerspace_id is None, limit, date_range)
+def build_returns(makerspace_id, *, limit=None, date_range=None, actor=None):
+    return _returns(makerspace_id, makerspace_id is None, limit, date_range, actor)
 
 
 def build_damaged_missing(makerspace_id, *, limit=None, date_range=None):
@@ -44,8 +46,8 @@ def build_most_lent(makerspace_id, *, limit=None, date_range=None):
     return _most_lent(makerspace_id, makerspace_id is None, limit, date_range)
 
 
-def build_top_borrowers(makerspace_id, *, limit=None, date_range=None):
-    return _top_borrowers(makerspace_id, makerspace_id is None, limit, date_range)
+def build_top_borrowers(makerspace_id, *, limit=None, date_range=None, actor=None):
+    return _top_borrowers(makerspace_id, makerspace_id is None, limit, date_range, actor)
 
 
 def build_recently_added(makerspace_id, *, limit=None, date_range=None):
@@ -90,25 +92,32 @@ def _taken_items(makerspace_id, aggregate, limit=None, date_range=None):
     return [header, *[[_value(row, key) for key in display] + [row["quantity"] or 0] for row in qs]]
 
 
-def _active_loans(makerspace_id, aggregate, limit=None, date_range=None):
+def _in_unit(qs, actor, makerspace_id, lookup):
+    """Decision 2204: borrowers are narrowed before grouping and before the limit."""
+    if makerspace_id is None:
+        return qs
+    return narrow_user_queryset(qs, actor, makerspace_id, lookup, rbac.Action.VIEW_AUDIT)
+
+
+def _active_loans(makerspace_id, aggregate, limit=None, date_range=None, actor=None):
     header = ["id", "requester", "status", "issued_at", "count"]
     if aggregate:
         header = ["makerspace_id", *header]
     qs = _apply_date_range(_requests(makerspace_id), "issued_at", date_range).select_related("requester").filter(
         status__in=list(ACTIVE_LOAN_STATUSES)
     ).order_by("-issued_at")
-    qs = _limit_queryset(qs, limit)
+    qs = _limit_queryset(_in_unit(qs, actor, makerspace_id, "requester_id"), limit)
     return [header, *[_request_row(request, aggregate, request.issued_at) for request in qs]]
 
 
-def _returns(makerspace_id, aggregate, limit=None, date_range=None):
+def _returns(makerspace_id, aggregate, limit=None, date_range=None, actor=None):
     header = ["id", "requester", "status", "closed_at", "count"]
     if aggregate:
         header = ["makerspace_id", *header]
     qs = _apply_date_range(_requests(makerspace_id), "closed_at", date_range).select_related("requester").filter(
         status__in=[HardwareRequest.Status.RETURNED, HardwareRequest.Status.CLOSED_WITH_ISSUE]
     ).order_by("-closed_at")
-    qs = _limit_queryset(qs, limit)
+    qs = _limit_queryset(_in_unit(qs, actor, makerspace_id, "requester_id"), limit)
     return [header, *[_request_row(request, aggregate, request.closed_at) for request in qs]]
 
 
@@ -172,7 +181,7 @@ def _most_lent(makerspace_id, aggregate, limit=None, date_range=None):
     ]
 
 
-def _top_borrowers(makerspace_id, aggregate, limit=None, date_range=None):
+def _top_borrowers(makerspace_id, aggregate, limit=None, date_range=None, actor=None):
     # Group by stable requester id only; request-level display fields can vary over
     # time and must not fragment a single borrower's totals.
     values = ["request__requester_id"]
@@ -199,7 +208,7 @@ def _top_borrowers(makerspace_id, aggregate, limit=None, date_range=None):
             "request__requester_id",
         )
     )
-    ranked = list(_limit_queryset(qs, limit))
+    ranked = list(_limit_queryset(_in_unit(qs, actor, makerspace_id, "request__requester_id"), limit))
     keys = {(row.get("request__makerspace_id"), row["request__requester_id"]) for row in ranked}
     group = ("makerspace_id", "requester_id") if aggregate else ("requester_id",)
     source = _requests(makerspace_id).filter(requester_id__in={requester for _, requester in keys}).order_by(

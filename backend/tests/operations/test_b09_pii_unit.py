@@ -42,7 +42,8 @@ class LedgerHolderTests(SimpleTestCase):
         with patch.object(ledger_visibility, "active_grants") as grants:
             grants.return_value.values_list.return_value = [(77, None), (None, 88)]
             limited = str(ordered_queryset(SPACE, filters=filters, viewer=_superadmin()).query)
-        staff = str(ordered_queryset(SPACE, filters=filters, viewer=User(pk=2)).query)
+        with patch.object(ledger_visibility, "narrow_user_queryset", side_effect=lambda rows, *a: rows):
+            staff = str(ordered_queryset(SPACE, filters=filters, viewer=User(pk=2)).query)
         for text in ('"requester_id" IN (88)', '"makerspace_id" IN (77)'):
             self.assertIn(text, limited)
             self.assertNotIn(text, staff)

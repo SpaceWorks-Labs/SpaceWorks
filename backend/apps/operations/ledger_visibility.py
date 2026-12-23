@@ -3,6 +3,18 @@ from django.db.models import Q
 
 from apps.accounts.pii_access import active_grants
 from apps.accounts.platform_authority import is_platform_superadmin
+from apps.accounts.rbac import Action
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
+
+
+def in_unit_rows(queryset, viewer, makerspace_id):
+    """Decision 2204: a unit-limited reader's ledger holds only their members' loans.
+
+    The all-spaces ledger is superadmin-only, and a superadmin is never unit-limited.
+    """
+    if viewer is None or makerspace_id is None:
+        return queryset
+    return narrow_user_queryset(queryset, viewer, makerspace_id, "request__requester_id", Action.VIEW_INVENTORY)
 
 
 def visible_holder_q(viewer):

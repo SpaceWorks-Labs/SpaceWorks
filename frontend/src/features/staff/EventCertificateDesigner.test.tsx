@@ -3,12 +3,19 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { StudioAssets } from "../../components/card-designer/studioAssets";
 
 const seen = vi.hoisted(() => ({ assets: null as StudioAssets | null, setKind: null as null | ((value: string) => void), studioChange: null as null | ((doc: unknown) => void) }));
-vi.mock("./eventCredentials/api", () => ({ useDesign: () => ({
-  query: { data: { id: 4, artwork_id: null, own_designs: [], uses_default: false, revisions: [], event_version: 1 }, isLoading: false, isError: false, error: null },
-  save: { mutate: vi.fn(), isPending: false, error: null, isSuccess: false }, preview: { mutate: vi.fn(), isPending: false, error: null } }) }));
-vi.mock("./eventCredentials/certificateStudioApi", () => ({ studioDocumentOf: () => ({ layers: [] }) }));
-vi.mock("./eventCredentials/certificateLayout", () => ({ certificateStudioValues: () => ({}), compileCertificateV2: (doc: unknown) => doc, LEGACY_ARTWORK: "legacy" }));
-vi.mock("./eventsCertificateDesignerApi", () => ({ certificateArtworkByResource: async () => new Blob(["a"]), useUploadCertificateArtwork: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }) }));
+// Every mock returns the SAME objects on each render: fresh ones would re-fire the designer's effects forever.
+const stable = vi.hoisted(() => {
+  const idle = { mutate: () => undefined, isPending: false, error: null, isSuccess: false };
+  return {
+    design: { query: { data: { id: 4, artwork_id: null, own_designs: [], uses_default: false, revisions: [], event_version: 1 }, isLoading: false, isError: false, error: null },
+      save: idle, preview: idle },
+    doc: { layers: [] }, values: {}, upload: { mutateAsync: async () => undefined, isPending: false, error: null }, signatories: { query: { data: undefined } },
+  };
+});
+vi.mock("./eventCredentials/api", () => ({ useDesign: () => stable.design }));
+vi.mock("./eventCredentials/certificateStudioApi", () => ({ studioDocumentOf: () => stable.doc }));
+vi.mock("./eventCredentials/certificateLayout", () => ({ certificateStudioValues: () => stable.values, compileCertificateV2: (doc: unknown) => doc, LEGACY_ARTWORK: "legacy" }));
+vi.mock("./eventsCertificateDesignerApi", () => ({ certificateArtworkByResource: async () => new Blob(["a"]), useUploadCertificateArtwork: () => stable.upload }));
 vi.mock("../../lib/api", () => ({ staffRequestBlob: async () => new Blob(["b"]) }));
 vi.mock("./eventCredentials/CertificateStudio", () => ({ CertificateStudio: (props: { assets: StudioAssets; onChange: (doc: unknown) => void }) => {
   seen.assets = props.assets; seen.studioChange = props.onChange; return null; } }));
@@ -16,11 +23,14 @@ vi.mock("./eventCredentials/CertificateLibrary", () => ({ CertificateLibrary: ()
 vi.mock("./eventCredentials/SeedPicker", () => ({ SeedPicker: () => null }));
 vi.mock("./eventCredentials/BulkCertificates", () => ({ BulkCertificates: () => null }));
 vi.mock("./eventCredentials/SignatoriesPanel", () => ({ SignatoriesPanel: () => null }));
-vi.mock("./eventCredentials/signatoryApi", () => ({ useSignatories: () => ({ query: { data: undefined } }) }));
+vi.mock("./eventCredentials/signatoryApi", () => ({ useSignatories: () => stable.signatories }));
 vi.mock("./eventCredentials/designer/PageAndSample", () => ({
   KindPicker: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => { seen.setKind = onChange; return <p>Kind: {value || "default"}</p>; },
   SampleName: () => null }));
-vi.mock("@tanstack/react-query", async (original) => ({ ...(await original<typeof import("@tanstack/react-query")>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("@tanstack/react-query", async (original) => {
+  const client = { invalidateQueries: () => Promise.resolve() };
+  return { ...(await original<typeof import("@tanstack/react-query")>()), useQueryClient: () => client };
+});
 
 import { EventCertificateDesigner } from "./EventCertificateDesigner";
 afterEach(() => { vi.restoreAllMocks(); });

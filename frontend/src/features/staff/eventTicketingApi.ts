@@ -14,6 +14,7 @@ export type StaffTicket = {
   is_active?: boolean;
   /** Registrations that used this type; once any exist, price and audience are fixed. */
   registration_count?: number;
+  has_registrations?: boolean;
 };
 /** Release 2 L6 (G29): order options on a ticket type. */
 export type TicketOrderFields = { tier_group: string; tier_rank: number; pricing_mode: "fixed" | "pwyw"; min_amount: string;

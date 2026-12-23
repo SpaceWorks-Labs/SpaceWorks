@@ -28,7 +28,7 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
   const [draft, setDraft] = useState(() => ({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity,
     start: local(row.sales_start_at), end: local(row.sales_end_at), active: row.is_active ?? true }));
   const active = row.is_active ?? true;
-  const used = (row.registration_count ?? 0) > 0;
+  const used = row.has_registrations ?? (row.registration_count ?? 0) > 0;
   // Lane L24 (#163A): with price-drop refunds on, a sold fixed-price ticket may only get cheaper.
   const drop = usePriceDropCheck();
   const dropOn = usePriceDropOn();

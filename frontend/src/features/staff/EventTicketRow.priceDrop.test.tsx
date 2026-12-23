@@ -15,11 +15,11 @@ const report = { count: 1, truncated: false, totals: [{ currency: "usd", differe
   area: "events", item_type: "registration", item_id: 9, label: "Paid workshop", starts_at: null, payment_id: 3,
   currency: "usd", paid: "20.00", before: "20.00", after: "15.00", difference: "5.00", case_id: null }] };
 
-function show(features: string[]) {
+function show(features: string[], row: Parameters<typeof EventTicketRow>[0]["row"] = sold) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   // #184 G5 (0acf6df0): a ticket shows a price only where event charges are tracked.
   client.setQueryData(["staff", "makerspaces"], [{ id: 1, enabled_modules: ["events"], enabled_features: ["charges.enabled", "charges.events", ...features] }]);
-  render(<QueryClientProvider client={client}><ul><EventTicketRow row={sold} eventId={4} disabled={false} /></ul></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ul><EventTicketRow row={row} eventId={4} disabled={false} /></ul></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Edit Standard" }));
   return screen.getByRole("form", { name: "Edit Standard" });
 }
@@ -34,6 +34,11 @@ beforeEach(() => {
 });
 
 describe("lowering a sold ticket (#163A)", () => {
+  it("stays locked when only cancelled registrations are left, though no place is taken", () => {
+    const form = show([], { ...sold, registration_count: 0, has_registrations: true });
+    expect(within(form).getByLabelText("Price")).toBeDisabled();
+  });
+
   it("keeps a sold ticket's price frozen while price-drop refunds are off", () => {
     const form = show([]);
     expect(within(form).getByLabelText("Price")).toBeDisabled();

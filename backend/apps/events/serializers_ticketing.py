@@ -54,14 +54,22 @@ class TicketInputSerializer(serializers.ModelSerializer):
 
 class TicketSerializer(TicketInputSerializer):
     registration_count = serializers.SerializerMethodField()
+    has_registrations = serializers.SerializerMethodField()
 
     class Meta(TicketInputSerializer.Meta):
-        fields = ("id", *TicketInputSerializer.Meta.fields, "is_active", "registration_count")
+        fields = ("id", *TicketInputSerializer.Meta.fields, "is_active", "registration_count", "has_registrations")
         read_only_fields = fields
 
     def get_registration_count(self, obj) -> int:
+        """Places taken, counted as capacity counts them: confirmed and not crew."""
+        from apps.events.capacity import CONFIRMED_STATUSES
         from apps.events.models import EventRegistration
-        return EventRegistration.objects.filter(ticket_type=obj).count()
+        return EventRegistration.objects.filter(ticket_type=obj, status__in=CONFIRMED_STATUSES, is_crew=False).count()
+
+    def get_has_registrations(self, obj) -> bool:
+        """Any row, cancelled included: it keeps the price and audience locked."""
+        from apps.events.models import EventRegistration
+        return EventRegistration.objects.filter(ticket_type=obj).exists()
 
 
 class CategoryInputSerializer(serializers.ModelSerializer):

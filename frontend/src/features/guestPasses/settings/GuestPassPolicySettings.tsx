@@ -1,9 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { guestErrorText, guestKeys, guestStaffApi, type GuestPassPolicy } from "../api";
 import { BORROW_MODES, MACHINE_MODES, borrowModeLabel, machineModeLabel } from "../labels";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -19,11 +19,11 @@ export function GuestPassPolicySettings({ makerspaceId }: { makerspaceId: number
   const client = useQueryClient();
   const key = guestKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => guestStaffApi.policy(makerspaceId) });
-  const [draft, setDraft] = useState<GuestPassPolicy | null>(null);
-  useEffect(() => { if (policy.data) setDraft(policy.data); }, [policy.data]);
+  // Shares its policy row with the visitor waiver form below: a save there must not replace what is typed here (screens-07 F6).
+  const { value: draft, set: setDraft, reset } = useServerDraft<GuestPassPolicy | null>(policy.data ?? null);
   const save = useMutation({
     mutationFn: (next: GuestPassPolicy) => guestStaffApi.savePolicy(makerspaceId, withoutWaiver(next)),
-    onSuccess: (data) => { client.setQueryData(key, data); setDraft(data); },
+    onSuccess: (data) => { client.setQueryData(key, data); reset(); },
   });
   const dirty = Boolean(draft && policy.data && JSON.stringify(withoutWaiver(draft)) !== JSON.stringify(withoutWaiver(policy.data)));
   const submit = () => { if (draft && dirty && !save.isPending) save.mutate(draft); };
@@ -74,7 +74,7 @@ export function GuestPassPolicySettings({ makerspaceId }: { makerspaceId: number
       </SettingsRow>
       {errors.general ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
-      {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); setDraft(policy.data ?? null); }} /> : null}
+      {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); reset(); }} /> : null}
     </form> : null}
   </SettingsSection>;
 }

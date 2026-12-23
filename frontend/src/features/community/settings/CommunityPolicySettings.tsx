@@ -1,11 +1,11 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, SettingsActions, SettingsRow } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type CommunityPolicy } from "../api";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { normalizeDecimalAmount } from "../../../lib/decimalAmount";
 import { LogoLoader } from "../../../components/LogoLoader";
 
@@ -21,11 +21,10 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const client = useQueryClient();
   const key = communityKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => communityStaffApi.policy(makerspaceId) });
-  const [draft, setDraft] = useState<CommunityPolicy | null>(null);
-  useEffect(() => { if (policy.data) setDraft(policy.data); }, [policy.data]);
+  const { value: draft, set: setDraft, reset } = useServerDraft<CommunityPolicy | null>(policy.data ?? null);
   const save = useMutation({
     mutationFn: (next: Partial<CommunityPolicy>) => communityStaffApi.savePolicy(makerspaceId, next),
-    onSuccess: (data) => { client.setQueryData(key, data); setDraft(data); },
+    onSuccess: (data) => { client.setQueryData(key, data); reset(); },
   });
   const changed = draft && policy.data
     ? (Object.keys(draft) as (keyof CommunityPolicy)[]).filter((field) => draft[field] !== policy.data[field]) : [];
@@ -89,7 +88,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
       </SettingsRow> : null}
       {errors.general ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
-      {changed.length ? <SettingsActions disabled={Boolean(amountError)} pending={save.isPending} onDiscard={() => { save.reset(); setDraft(policy.data ?? null); }} /> : null}
+      {changed.length ? <SettingsActions disabled={Boolean(amountError)} pending={save.isPending} onDiscard={() => { save.reset(); reset(); }} /> : null}
     </form> : null}
   </>;
 }

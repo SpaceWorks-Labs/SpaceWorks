@@ -55,10 +55,12 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
     void client.invalidateQueries({ queryKey: sessionKeys.preview(machineId) });
     void client.invalidateQueries({ queryKey: sessionKeys.allMine });
   };
+  // A refusal means this page is out of date: the session closed elsewhere, someone else started, the price moved.
+  const refreshIfRefused = (error: unknown) => { if (error instanceof StructuredApiError && error.status >= 400 && error.status < 500) refresh(); };
   const [eventId, setEventId] = useState("");
   const start = useMutation({ mutationFn: (digest: string) => startSession(machineId, digest, ...(eventId ? [Number(eventId)] as const : [])), onSuccess: refresh,
-    onError: error => { if (error instanceof StructuredApiError && error.code === "price_changed") refresh(); } });
-  const stop = useMutation({ mutationFn: (id: number) => stopSession(id), onSuccess: refresh });
+    onError: refreshIfRefused });
+  const stop = useMutation({ mutationFn: (id: number) => stopSession(id), onSuccess: refresh, onError: refreshIfRefused });
   const data = preview.data;
   const missing = preview.error instanceof StructuredApiError && [403, 404].includes(preview.error.status);
   const live = data?.live_session ?? null;
@@ -80,6 +82,7 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
         : <StartSheet preview={data} onStart={() => start.mutate(data.digest)} starting={start.isPending}
           makerspaceId={context.makerspaceId} eventId={eventId} onEvent={setEventId}
           error={start.isError ? sessionErrorMessage(start.error) : undefined} />}
+      {stop.isError && !live ? <p role="alert" className="text-sm text-danger">{sessionErrorMessage(stop.error)}</p> : null}
       {stop.isSuccess && !live ? <LiveStatus className="text-sm">{t`Session stopped after ${ph({ duration: duration(stop.data.minutes) })}.`}{stop.data.charge_state === "raised" ? t` Its charge is in your payments.` : ""}</LiveStatus> : null}
       {/* Decision 2139 (persona-fx-machines F12): any active member reports this machine broken, used or not. */}
       {(context.features ?? []).includes("machines.issue_reporting") ? <div className="justify-self-start">

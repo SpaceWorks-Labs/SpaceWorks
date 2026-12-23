@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations } from "../../test/axe";
+import { StructuredApiError } from "../../lib/api";
 import type { MemberSession, SessionPreview } from "./api";
 import { SessionTimerCard } from "./SessionTimerCard";
 import { UseMachinePage } from "./UseMachinePage";
@@ -73,6 +74,27 @@ describe("Use this machine", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stop session" }));
     await waitFor(() => expect(api.stopSession).toHaveBeenCalledWith(5));
     expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
+  });
+});
+
+describe("a refused stop or start (screens-09 F15)", () => {
+  beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); shell.features = []; });
+  it("reads the machine again when the session had already closed, and keeps the reason on screen", async () => {
+    api.fetchSessionPreview.mockResolvedValueOnce(preview({ can_start: false, live_session: live })).mockResolvedValue(preview());
+    api.stopSession.mockRejectedValue(new StructuredApiError(409, { detail: "This session has closed.", code: "session_closed" }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop session" }));
+    expect(await screen.findByRole("button", { name: "Start session" })).toBeEnabled();
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Stop session" })).toBeNull();
+  });
+  it("reads the machine again when someone else started first", async () => {
+    api.fetchSessionPreview.mockResolvedValueOnce(preview()).mockResolvedValue(preview({ can_start: false, refusal: { code: "machine_in_use", detail: "" } }));
+    api.startSession.mockRejectedValue(new StructuredApiError(409, { detail: "In use.", code: "machine_in_use" }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Start session" }));
+    await waitFor(() => expect(api.fetchSessionPreview).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start session" })).toBeDisabled());
   });
 });
 

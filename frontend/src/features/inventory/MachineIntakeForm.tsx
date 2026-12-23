@@ -67,6 +67,11 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
   });
   if (!available) return <LiveStatus>{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus>;
   if (schema.data && !schema.data.intake_schema.version) return null;
+  // A sent job is finished: the next opening starts a new one instead of showing "submitted" again (screens-09 F8).
+  const close = () => {
+    setOpen(false);
+    if (submit.isSuccess) { submit.reset(); setTitle(""); setValues({}); }
+  };
   const form = <form className="mt-3 grid gap-2" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>
     <label className="grid gap-1 text-sm">{t`Job title`}<input className="desk-input" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></label>
     <IntakeFields intake={schema.data} values={values} setValues={setValues} />
@@ -78,5 +83,5 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
       <p className="text-xs text-muted">{t`Keep the tracking link private.`}</p></LiveStatus> : <button className="desk-button-brand" disabled={submit.isPending || !schema.data}>{t`Request work`}</button>}
   </form>;
   return dialog ? <><button className="desk-button mt-3" type="button" onClick={() => setOpen(true)}>{t`Request a job`}</button>
-    <Modal open={open} onClose={() => setOpen(false)} title={t`Request a job`}>{form}</Modal></> : form;
+    <Modal open={open} onClose={close} title={t`Request a job`}>{form}</Modal></> : form;
 }

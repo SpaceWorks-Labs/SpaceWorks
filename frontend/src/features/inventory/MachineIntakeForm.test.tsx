@@ -56,4 +56,17 @@ describe("structured machine intake", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Request work" })).not.toBeInTheDocument());
     expect(screen.queryByLabelText("Job title")).not.toBeInTheDocument();
   });
+  it("opens empty again after a sent job (screens-09 F8)", async () => {
+    request.mockImplementation(async (_slug, _path, init) => init?.method === "POST" ? { status: "pending" } : { materials: [], intake_schema: { version: 1, fields: [] } });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MachineIntakeForm available dialog slug="lab" machineId={7} typeId={4} /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Request a job" }));
+    fireEvent.change(await screen.findByLabelText("Job title"), { target: { value: "Cut panel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Request work" }));
+    await screen.findByText("Request submitted for review.");
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Request a job" }));
+    expect(await screen.findByLabelText("Job title")).toHaveValue("");
+    expect(screen.queryByText("Request submitted for review.")).toBeNull();
+  });
 });

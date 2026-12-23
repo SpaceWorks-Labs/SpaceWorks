@@ -115,10 +115,14 @@ class AuthUserPayload(serializers.Serializer):
 
     handle = serializers.CharField(allow_null=True, help_text="The account's public username (decision 308); null until chosen.")
     handle_required = serializers.BooleanField(
-        help_text="True when the account still has no handle: show the blocking 'Choose your username' step. "
+        help_text="True when the account has no handle and is not waiting after releasing one: show the blocking 'Choose your username' step. "
                   "State-changing member routes return 403 `handle_required` until one is chosen.")
     handle_suggestion = serializers.CharField(
         allow_null=True, help_text="A valid, free handle to pre-fill the step; null when none fits.")
+    released_handle = serializers.CharField(
+        allow_null=True, help_text="The handle this account released and may take back during the 30-day wait; null otherwise.")
+    handle_wait_until = serializers.DateTimeField(
+        allow_null=True, help_text="When the account may choose a different handle; null when it is not waiting.")
 
     preferred_locale = serializers.CharField(
         allow_null=True, help_text="The account's own language; null follows the makerspace default.")

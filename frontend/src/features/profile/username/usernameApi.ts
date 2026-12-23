@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { publicV1Request } from "../../../lib/api";
+import { memberRequest, publicV1Request } from "../../../lib/api";
 import { HANDLE_PATTERN } from "../publicProfileApi";
 
 /**
  * Decision 308 contract (PROFILE-CONTRACT-0.12.0, "Username required"):
  *   GET /handles/check?handle=&username=&display_name= -> { handle, available: boolean|null, reason: ""|"invalid"|"reserved"|"taken", suggestion: string|null }
  *   The check is advisory (the claim re-checks under a lock) and throttled, so typing is debounced.
- *   Auth payload `user`: { handle, handle_required, handle_suggestion }.
+ *   Auth payload `user`: { handle, handle_required, handle_suggestion, released_handle, handle_wait_until }.
  */
 export type UsernameStatus = "idle" | "invalid" | "checking" | "available" | "taken" | "reserved" | "error";
 export type HandleCheck = { handle?: string; available: boolean | null; reason: "" | "invalid" | "reserved" | "taken"; suggestion: string | null };
@@ -24,6 +24,20 @@ export const usernameKeys = {
   availability: (value: string) => ["handles", "availability", value] as const,
   required: ["auth", "handle-required"] as const,
 };
+
+export type UsernameAccount = {
+  handle?: string | null; handle_required?: boolean; handle_suggestion?: string | null; display_name?: string; email?: string; username?: string;
+  /** During the 30-day wait after a release: the person's own old name, and when another one may be chosen. */
+  released_handle?: string | null; handle_wait_until?: string | null;
+};
+
+/** The signed-in person's username state, shared by the blocking step and the profile editor. */
+export function useUsernameAccount(enabled: boolean) {
+  return useQuery({
+    queryKey: usernameKeys.required, enabled, retry: false, staleTime: 30_000,
+    queryFn: async () => { const body = await memberRequest<UsernameAccount & { user?: UsernameAccount }>("/auth/me"); return { ...body, ...(body.user ?? {}) } as UsernameAccount; },
+  });
+}
 
 const check = (params: Record<string, string>) => publicV1Request<HandleCheck>(`/handles/check?${new URLSearchParams(params)}`);
 

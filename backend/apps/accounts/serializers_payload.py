@@ -26,13 +26,20 @@ payload_kind = token_kind
 def handle_state(user, person):
     """Decision 308: the account's handle, and the blocking-step flag + suggestion when it has none."""
     if not person or getattr(user, "account_kind", "") != "member" or user.is_walk_in:
-        return {"handle": None, "handle_required": False, "handle_suggestion": None}
+        return {"handle": None, "handle_required": False, "handle_suggestion": None,
+                "released_handle": None, "handle_wait_until": None}
+    from apps.makerspaces.handle_gate import needs_handle, released_handle
     from apps.makerspaces.public_profile_handles import suggestion_for
     from apps.makerspaces.models_profiles import PublicHandle
 
     handle = PublicHandle.objects.filter(user_id=user.pk).values_list("handle", flat=True).first()
-    return {"handle": handle, "handle_required": handle is None,
-            "handle_suggestion": None if handle else suggestion_for(user)}
+    required = handle is None and needs_handle(user)
+    # During the 30-day wait after a release only the released name can be claimed, so nothing is suggested.
+    released = None if handle or required else released_handle(user)
+    return {"handle": handle, "handle_required": required,
+            "handle_suggestion": suggestion_for(user) if required else None,
+            "released_handle": released["handle"] if released else None,
+            "handle_wait_until": released["expires_at"] if released else None}
 
 
 def user_payload(user, request=None, *, session_authority=None):

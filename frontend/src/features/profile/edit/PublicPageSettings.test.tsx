@@ -69,7 +69,7 @@ describe("handle claim and release", () => {
     const launch = await screen.findByRole("button", { name: "Release handle" });
     fireEvent.click(launch);
     const dialog = () => within(screen.getByRole("dialog", { name: "Release your handle?" }));
-    expect(dialog().getByText("Your public profile page will go away. After 30 days, someone else may take this handle.")).toBeVisible();
+    expect(dialog().getByText(/^Your public profile page will go away\. For 30 days you can take @.+ back/)).toBeVisible();
     fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
     expect(mutations()).toEqual([]);
     fireEvent.click(launch);

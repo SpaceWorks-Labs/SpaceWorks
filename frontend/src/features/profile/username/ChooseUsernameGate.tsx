@@ -1,17 +1,15 @@
 import { ph, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { logout, memberRequest } from "../../../lib/api";
 import { trapDialogFocus } from "../../../components/ui/dialogFocus";
 import { hasSessionIdentity } from "../../../lib/api/sessionTokens";
 import { fieldError } from "../edit/profileEditApi";
 import { UsernameField, usernameUsable } from "./UsernameField";
-import { clearUsernameReview, takeUsernameReview, usernameKeys, type UsernameStatus } from "./usernameApi";
+import { clearUsernameReview, takeUsernameReview, useUsernameAccount, usernameKeys, type UsernameAccount, type UsernameStatus } from "./usernameApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { PatchHero } from "../../../components/delight/PatchHero";
-
-type Me = { handle?: string | null; handle_required?: boolean; handle_suggestion?: string | null; display_name?: string; email?: string; username?: string };
 
 /** Re-checks whether a person session exists; sign-in happens without a navigation, so a short poll beats wiring every sign-in path. */
 function usePersonSession() {
@@ -31,10 +29,7 @@ function usePersonSession() {
  */
 export function ChooseUsernameGate() {
   const signedIn = usePersonSession();
-  const me = useQuery({
-    queryKey: usernameKeys.required, enabled: signedIn, retry: false, staleTime: 30_000,
-    queryFn: async () => { const body = await memberRequest<Me & { user?: Me }>("/auth/me"); return { ...body, ...(body.user ?? {}) } as Me; },
-  });
+  const me = useUsernameAccount(signedIn);
   const [review, setReview] = useState(takeUsernameReview);
   useEffect(() => { if (signedIn) setReview(takeUsernameReview()); }, [signedIn]);
   if (!signedIn || !me.data || me.error) return null;
@@ -43,7 +38,7 @@ export function ChooseUsernameGate() {
   return null;
 }
 
-function Step({ me, blocking, onDone }: { me: Me; blocking: boolean; onDone?: () => void }) {
+function Step({ me, blocking, onDone }: { me: UsernameAccount; blocking: boolean; onDone?: () => void }) {
   const client = useQueryClient();
   const [value, setValue] = useState(blocking ? "" : me.handle ?? "");
   const [changing, setChanging] = useState(blocking);

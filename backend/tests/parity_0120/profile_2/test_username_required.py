@@ -207,6 +207,27 @@ def test_auth_payload_flags_a_missing_handle_with_a_suggestion():
     assert body["handle"]
 
 
+def test_a_released_handle_never_locks_the_person_out_and_can_be_taken_back():
+    """screens-08 F1: the payload flag and the write gate give the same answer during the 30-day wait."""
+    from apps.makerspaces.public_profile_handles import release_handle
+
+    user = handleless("released-one", display_name="Released One")
+    claim_for_signup(user, "old-name")
+    release_handle(user)
+    api = jwt_client(user)
+    body = api.get(ME).data
+    assert (body["handle"], body["handle_required"], body["handle_suggestion"]) == (None, False, None)
+    assert body["released_handle"] == "old-name" and body["handle_wait_until"]
+    assert api.put("/api/v1/member/profile", {"headline": "still working"}, format="json").status_code == 200
+    # Nobody else learns whose name it is: the public check says "taken", like any claimed name.
+    assert APIClient().get(CHECK, {"handle": "old-name"}).data["reason"] == "taken"
+    other = api.post("/api/v1/member/profile/handle", {"handle": "new-name"}, format="json")
+    assert other.status_code == 400
+    assert api.post("/api/v1/member/profile/handle", {"handle": "old-name"}, format="json").status_code == 200
+    body = api.get(ME).data
+    assert (body["handle"], body["released_handle"], body["handle_wait_until"]) == ("old-name", None, None)
+
+
 def test_state_changing_member_routes_return_typed_handle_required_until_chosen():
     user = handleless("blocked")
     api = jwt_client(user)

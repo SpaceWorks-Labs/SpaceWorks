@@ -36,10 +36,10 @@ function show(path = "/", gate = false) {
 }
 beforeEach(() => { state.enabled = true; state.owner = ""; state.count = 0; state.accountId = 1; });
 
-it.each([0, 1, 3])("keeps the hub destinations reachable from / with %s spaces", async count => {
+it.each([0, 3])("keeps the hub destinations reachable from / with %s spaces", async count => {
   state.count = count; show("/", true);
-  await screen.findByRole("heading", { level: 1, name: count === 0 ? "Product landing" : count === 1 ? "Lab" : "Find a makerspace near you" });
-  const navigation = screen.getByRole("navigation", { name: count === 1 ? "Space Works" : "Main" });
+  await screen.findByRole("heading", { level: 1, name: count === 0 ? "Product landing" : "Find a makerspace near you" });
+  const navigation = screen.getByRole("navigation", { name: "Main" });
   for (const [label, href] of [["Docs", "/docs"], ["Features", "/features"], ["Spaces", "/spaces"], ["About", "/about"]]) {
     expect(within(navigation).getByRole("link", { name: label })).toHaveAttribute("href", href);
   }
@@ -49,7 +49,18 @@ it.each([0, 1, 3])("keeps the hub destinations reachable from / with %s spaces",
     expect(within(footer).getAllByRole("link").some(link => link.getAttribute("href") === href)).toBe(true);
   }
 });
-it.each(["/", "/m/lab"])("omits About when disabled on %s while keeping the other hub destinations", async path => {
+// persona-fx-public F8: a space's own home (also the root of a one-space site) carries no product links; one credit stays.
+it.each([["/", true], ["/m/lab", false]] as const)("keeps product links off a space's home (%s)", async (path, gate) => {
+  state.count = 1; show(path, gate);
+  await screen.findByRole("heading", { level: 1, name: "Lab" });
+  expect(screen.queryByRole("navigation", { name: "Space Works" })).toBeNull();
+  for (const href of ["/docs", "/features", "/spaces", "/about", GITHUB_URL]) {
+    expect(screen.queryAllByRole("link").some(link => link.getAttribute("href") === href)).toBe(false);
+  }
+  expect(screen.getByText("Powered by Space Works")).toBeInTheDocument();
+});
+it("omits About when disabled on / while keeping the other hub destinations", async () => {
+  const path = "/";
   state.enabled = false; show(path);
   expect(screen.queryByRole("link", { name: "About" })).toBeNull();
   for (const href of ["/docs", "/features", "/spaces", GITHUB_URL]) {

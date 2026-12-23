@@ -13,7 +13,7 @@ it("sends the accessibility notes with the location and limits them to 1000 char
   const space = { id: 3, name: "Lab", slug: "lab", location: "Main St", map_url: "", accessibility_notes: "" } as unknown as Makerspace;
   staffRequest.mockImplementation(async (_path: string, init: RequestInit) => ({ ...space, ...JSON.parse(String(init.body)) }));
   const view = render(<QueryClientProvider client={new QueryClient()}><MakerspaceLocationSettings makerspace={space} loading={false} /></QueryClientProvider>);
-  const notes = screen.getByLabelText("Accessibility notes (optional)");
+  const notes = screen.getByLabelText(/^Accessibility notes \(optional\)/);
   expect(notes).toHaveAttribute("maxLength", "1000");
   fireEvent.change(notes, { target: { value: " Step-free side door. " } });
   fireEvent.submit(view.container.querySelector("form")!);

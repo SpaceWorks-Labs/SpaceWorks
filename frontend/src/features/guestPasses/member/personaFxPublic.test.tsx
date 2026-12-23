@@ -40,7 +40,7 @@ describe("bring a guest", () => {
   it("stays quiet when the new pass is listed", async () => {
     let count = 0;
     api.sponsored.mockImplementation(async () => count ? { count, next: null, previous: null,
-      results: [{ id: 1, status: "issued", holder_name: "Friend", holder_email: "friend@example.test", valid_from: "2026-12-23T00:00:00Z", valid_until: "2026-12-23T23:00:00Z" }] } : empty);
+      results: [{ id: 1, status: "issued", guest_name: "Friend", pass_date: "2026-12-23", items_outstanding: false }] } : empty);
     api.sponsor.mockImplementation(async () => { count = 1; return { detail: "If this person can be your guest, their pass appears below." }; });
     await invite();
     await screen.findByText("Friend");

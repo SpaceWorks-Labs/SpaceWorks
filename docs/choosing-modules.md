@@ -161,7 +161,7 @@ while superadmins install modules.
 | `payments.loans` | `payments` | | Online collection of loan deposits and late fees |
 | `mobile.push` | `mobile` | ● | Native push notifications |
 | `events.offline_checkin` | `events` | | Expiring on-device roster and event-scoped PIN check-in stations |
-| `machines.certifications` | `machines` | | Members need an unexpired certification per machine type to book a linked space or request work; overrides need machine-type authority and are audited |
+| `machines.certifications` | `machines` | | Retired: always off since 1.0.0, replaced by [machine access](how-to/machine-access.md). It used to mean: members need an unexpired certification per machine type to book a linked space or request work; overrides need machine-type authority and are audited |
 | `notifications.delegated_recipients` | `notifications` | | Machine-scoped maintainers manage maintenance recipients for their own machines (also needs `maintenance` and `machines`) |
 | `inventory.self_checkout` | — | ● | Member self-checkout and staff direct handouts |
 | `presence.geofence` | — | ● | Required location check for self check-in; staff alternative |

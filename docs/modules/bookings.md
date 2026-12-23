@@ -24,7 +24,7 @@ Switch the `bookings` module per space. Off removes the booking pages, availabil
 
 ## Key settings
 
-- Per resource: opening hours, rules, prices (per booking, per hour or per day with a cap), approval required, public availability display, cut-off and cancellation rules, a link to machine types and required certifications.
+- Per resource: opening hours, rules, prices (per booking, per hour or per day with a cap), approval required, public availability display, cut-off and cancellation rules, a link to a machine type, which then needs [machine access](machines.md#machine-access-replaces-certifications).
 - Space defaults for pricing, plus a refund policy: staff-cancelled bookings refund in full; a member cancellation follows the space's refund policy.
 - Public resource pages with rules, amenities, FAQs and a gallery (up to twelve public photos) through `bookings.website`; embedding from exact approved origins only.
 - A **house booking** lets staff reserve a room for a space-run event with no member booker, no charge and no plan hours used.
@@ -37,7 +37,7 @@ sequenceDiagram
   participant B as Booking service
   participant S as Booking Manager
   M->>B: Choose resource and time
-  B->>B: Check availability, rules, certification, plan hours
+  B->>B: Check availability, rules, machine access, plan hours
   alt approval needed
     B-->>S: Request in queue
     S->>B: Approve or reject with reason

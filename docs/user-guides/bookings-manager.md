@@ -43,7 +43,7 @@ Where staff reservation tools are on, use **Edit note and answers**, **Edit book
 
 ## How do I book for someone?
 
-- **For a member:** open the space, **New booking**, **Book for a member**; choose the member, start and end; tick the repeat option for weekly repeats (2 to 52); add a staff note and, if needed, a certification override reason; **Create booking**. The member needs an active membership and a current waiver; each repeat is checked on its own.
+- **For a member:** open the space, **New booking**, **Book for a member**; choose the member, start and end; tick the repeat option for weekly repeats (2 to 52); add a staff note; **Create booking**. If the space is linked to a machine type, the member also needs [machine access](../how-to/machine-access.md). The member needs an active membership and a current waiver; each repeat is checked on its own.
 - **For an organization:** **New booking**, **Who is this booking for?**, **Organization**. Choose the organization and a contact who is a member of both. The booking is recorded against the organization and draws from its **hours bank** first; only the rest is charged and cancelling returns the hours. See [Take room bookings](../tutorials/room-bookings.md).
 
 ## How do I handle money on bookings?

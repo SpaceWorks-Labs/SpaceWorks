@@ -14,10 +14,10 @@
   colour can be shared across every printer of a type instead of being re-entered per machine. Each pool
   also carries a hex swatch for the staff console and its own public/private flag. A public pool appears
   in the public printing form as material and colour name only — never the hex value, the lot code or
-  the remaining grams — and only while it is active with stock left. With the `machines.certifications`
-  feature switched on, a makerspace defines certification types per machine type and issues grants to
-  memberships; an uncertified member is refused when booking a linked space or requesting work, and an
-  override needs machine-type authority plus a recorded, audited reason. Certifications are retired
+  the remaining grams — and only while it is active with stock left. Who may use a machine is decided by
+  [machine access](how-to/machine-access.md): staff give access to a machine or a machine type, or open a machine to
+  all members. Without access a member is refused when starting a session, booking the machine or asking for work.
+  Certifications are retired
   (decision 319): the `certification-coverage` and `certification-holders` reports are now
   "Certification coverage (retired)" and "Certification history (retired)" (decision 329), listed only
   for a space that has certification records, never offered for a new schedule (an existing schedule
@@ -41,8 +41,8 @@
   library runs exactly like this — see the `lending` profile.
 - **Data** — **not separately purgeable**, and the command says why: machine rows host warranty records,
   inventory-backed consumables and service history, so deleting them piecemeal would orphan other
-  modules. Purge `machine_service` first, then archive and purge the makerspace. Certification grants
-  are training evidence: a type is deactivated, never deleted, and a grant is revoked, never edited.
+  modules. Purge `machine_service` first, then archive and purge the makerspace. Old certification records
+  are kept as read-only history. Machine access grants are renewed or revoked, never edited away.
 
 ### machine_service
 
@@ -152,8 +152,8 @@ An account without membership can book in advance without a presence session.
 - **Without it** — nothing in the system reserves a resource for a time slot; `charges.bookings` and
   `payments.bookings` become inert.
 - **Combined with other modules** — a priced space records the debt only once a booking is CONFIRMED
-  (instantly, or on approval); a space linked to a machine type is gated by `machines.certifications`
-  while `machines` is installed, and books ungated once it is not.
+  (instantly, or on approval); a space linked to a machine type needs
+  [machine access](how-to/machine-access.md) while `machines` is installed, and does not once it is off.
 - **Data** — purgeable: bookable spaces and their bookings (bookings hold PII).
 
 ---

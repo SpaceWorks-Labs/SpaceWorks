@@ -77,9 +77,9 @@ Where applications are on, collect applications, review them in stages with a pa
 
 **More**, **Team**, **Staff access**: invite a helper by email with exactly the permissions they need. They accept the invitation, then work from **Assigned resources**. Invitations expire after seven days and what they can do can change at any time.
 
-## Guest passes and inductions
+## Guest passes and machine use
 
-Issue a pass for a non-member from **Members**, **Guests**. To certify attendees on a machine type, mark the event as an **induction** on its **Overview**; see [Machines and inductions](../tutorials/machines-and-inductions.md).
+Issue a pass for a non-member from **Members**, **Guests**. If people will use machines at your event, ask a Space Manager or Machine Manager to give them [machine access](../how-to/machine-access.md), or run a supervised session. See also [Machine use for events](../how-to/machine-use-for-events.md).
 
 ## What can I not do?
 

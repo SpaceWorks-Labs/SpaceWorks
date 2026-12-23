@@ -9,7 +9,7 @@ summary: Decide who may use each machine by granting access to members, with an 
 
 From 1.0.0 SpaceWorks has **no certifications or inductions**. Who may use a machine is decided by the people who run
 it: the Space Manager (and a Machine Manager for the machines they look after) grants access to whoever they choose.
-There is no course, test or training record behind it.
+No course or training record is needed.
 
 ## How access works
 
@@ -17,6 +17,9 @@ There is no course, test or training record behind it.
   and a note. It is never edited away: it can be renewed or revoked, and every grant, renewal and revoke is audited.
 - A machine can also be marked **Open to all members**. Any active member may then use it with no grant. It is off by
   default for new machines. Guests do not benefit from this setting; a guest needs their own grant.
+- A machine can also ask members to **pass a test** first. Choose it under **Required test** on the machine's
+  **Access** tab. It is there only when the space uses tests (`membership.quizzes`, off by default). Passing gives no
+  access by itself: the member still needs a grant or an open machine.
 - The access rule is only the first question. Standing, check-in, bookings, maintenance lockouts and supervision
   are still checked, as before.
 - A supervised session still works for someone with no access: the instructor takes them onto the machine inside the
@@ -53,6 +56,7 @@ pass that unlocks machines, and a device adapter's access decision all use the s
 |---|---|
 | `no_machine_access` | The member has no grant for the machine or its type, and the machine is not open to all members. |
 | `machine_access_expired` | They had a grant and its end date has passed. |
+| `machine_quiz_required` | They have access, but have not passed the machine's required test yet. |
 
 Device adapters receive these as the `reason` of a denied `access.authorize`; see [Device Adapter API](../device-adapters/api.md).
 

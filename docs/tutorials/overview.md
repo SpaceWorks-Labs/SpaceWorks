@@ -19,7 +19,7 @@ Each tutorial follows one outcome from start to finish. Every step says what to 
 | 3 | [Run your first event](first-event.md) | A published event with tickets, registrations, a guest pass and check-in |
 | 4 | [Take room bookings](room-bookings.md) | A bookable room, plan-included hours, and an organization booking drawing from an hours bank |
 | 5 | [Take payments](take-payments.md) | Charges tracked, an offline receipt recorded, an online provider connected, a refund decided |
-| 6 | [Machines and inductions](machines-and-inductions.md) | A machine type, a certification, a session and a maintenance schedule |
+| 6 | [Machines and machine access](machines-and-inductions.md) | A machine type, a member with access, a session and a maintenance schedule |
 | 7 | [Connect analytics](connect-analytics.md) | Metabase or Grafana dashboards for one space inside the staff console |
 
 ## Before you start

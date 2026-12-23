@@ -2,7 +2,7 @@
 title: Machine Manager and Technician
 group: User guides
 order: 40
-summary: Run machine types, jobs, sessions, certifications and maintenance; work repair jobs as a technician.
+summary: Run machine types, jobs, sessions, machine access and maintenance; work repair jobs as a technician.
 updated: 2026-11-11
 ---
 
@@ -10,7 +10,7 @@ updated: 2026-11-11
 
 Two roles share this guide because they share the maintenance and repair screens.
 
-- A **Machine Manager** runs the machine lifecycle for the machine types and individual machines the Space Manager assigned: types, machines, the job queue, sessions, certifications and maintenance. A Machine Manager with no types picked sees no machines.
+- A **Machine Manager** runs the machine lifecycle for the machine types and individual machines the Space Manager assigned: types, machines, the job queue, sessions, machine access and maintenance. A Machine Manager with no types picked sees no machines.
 - A **Technician** works the repair jobs assigned to them, runs scheduled maintenance and sets service state, only within the coverage the Space Manager gave (certain machine types, all items, or named rooms). With no coverage, a technician sees only the repair jobs assigned to them. Technicians have no inventory, money or settings access.
 
 ## Your daily loop
@@ -30,13 +30,13 @@ flowchart TD
 
 ## The screens you see
 
-**Machines** (type pages with **Machines**, **Service queue**, **Queue board**, **Consumables**, **Certifications**, **Settings**), **Devices**, **Repairs** (**Queue**, **My jobs**, **Maintenance**, **Technicians**), and where granted **Warranties** and **To buy**.
+**Machines** (type pages with **Machines**, **Service queue**, **Queue board**, **Consumables**, **Machine access**, **Settings**), **Devices**, **Repairs** (**Queue**, **My jobs**, **Maintenance**, **Technicians**), and where granted **Warranties** and **To buy**.
 
 ## How do I set up machines?
 
 1. **Machines**, **Add machine type**: name, icon, and how use is measured (weight, volume, length, a count or minutes). **Create type**.
 2. Open the type, **Add machine**, fill in the form, **Add**. Optionally a photo and warranty.
-3. Click a machine for its drawer: **Overview**, **Operators**, **Consumables**, **Usage**, **Maintenance**, **Documents**, **Errors**, **Warranty**, **Sessions**. **Mark running** or **Mark idle** sets its state.
+3. Click a machine for its drawer: **Overview**, **Operators**, **Consumables**, **Usage**, **Maintenance**, **Documents**, **Errors**, **Warranty**, **Sessions**, **Access**. **Mark running** or **Mark idle** sets its state.
 
 Creating and editing types needs type-configuration rights; otherwise types are read-only for you.
 
@@ -53,14 +53,14 @@ Members can request machine work such as 3D prints and laser cuts. Printing is a
 
 Finished jobs are handed over at **Job pickups**; see the [handover desk guide](handover-desk.md).
 
-## How do I train and certify people?
+## How do I decide who may use a machine?
 
-1. Open the type, **Certifications**, **New certification type**. Name it, set validity in days (blank means never expires), tick **Required for service requests** and **Required for bookings**, **Save certification**.
-2. **View grants**, choose the member, **Grant certification**. Later **Renew** or **Revoke** with a reason.
-3. To certify a group at once, open an event's **Overview**, use the **Induction** panel to **Mark as induction**, then **Grant certification to N selected** for checked-in attendees.
-4. Set **Reminder policy** under the type's **Settings** to remind members before expiry.
+1. Open the type, **Machine access**. Search for the member, add an end date if you want one, **Give access**. Every machine of the type is covered. To cover one machine only, use the machine's own **Access** tab.
+2. **Revoke access** takes it away. Giving access again renews it.
+3. For a machine anyone may use, tick **Open to all members** on its **Access** tab.
+4. A machine can also ask members to pass a test first. Choose it under **Required test** on the same tab, where the space uses tests.
 
-Without a certification a job request or booking on that type is refused. A staff booking can override with a reason, and overrides are audited.
+Without access, a member cannot start a session, ask for a job on that type or book the machine. Members are told when access is given, removed or about to end. There are no certifications or inductions any more; see [Give members machine access](../how-to/machine-access.md).
 
 ## How do I run machine sessions?
 
@@ -68,14 +68,14 @@ Without a certification a job request or booking on that type is refused. A staf
 2. Machine drawer, **Session QR**, **Show QR**; print it onto the machine.
 3. **Sessions** view: lists **Live**, **To check** and **Closed**. **Start for a member**; on a session **Stop session**, **Confirm**, **Correct time** (minutes and reason) or **Assign member**.
 
-A session stops itself at the longest length, at check-out or at closing time, then waits in **To check**. Sessions bill the type's hourly rate only while machine charges are on. Members must be checked in and certified.
+A session stops itself at the longest length, at check-out or at closing time, then waits in **To check**. Sessions bill the type's hourly rate only while machine charges are on. Members must be checked in and have machine access.
 
 ## How do I schedule maintenance?
 
 1. Machine drawer, **Maintenance**, **New schedule**: trigger by days, or by hours or jobs where meters are on; count from completion or a fixed calendar; **Create schedule**.
 2. **Log maintenance** (or **Complete maintenance** on a due item) with what was done, parts and notes.
 3. One-off work: **Work orders**, **New work order**, **Start work**, **Close work order** with cost and parts.
-4. **Maintenance calendar**, **Create or rotate calendar link** gives a personal calendar feed.
+4. **Maintenance calendar**, **Create calendar link** gives a personal calendar feed. **Rotate calendar link** replaces it if it leaks.
 
 Overdue maintenance **locks out** the machine until it is logged.
 
@@ -106,4 +106,4 @@ Only the Space Manager sets a technician's coverage.
 
 ## Related
 
-[Tutorial: Machines and inductions](../tutorials/machines-and-inductions.md) · [Machine training and maintenance](../machine-training-maintenance.md) · [Device protocol](../device-protocol.md)
+[Tutorial: Machines and machine access](../tutorials/machines-and-inductions.md) · [Maintenance reminders](../machine-training-maintenance.md) · [Device protocol](../device-protocol.md)

@@ -18,7 +18,7 @@ flowchart TD
   H --> B["Borrow, book, register, request a job"]
   B --> P["Payments: pay what you owe"]
   P --> I["Inbox: notices"]
-  H --> A["Account: card, certifications, privacy"]
+  H --> A["Account: card, machine access, privacy"]
 ```
 
 ## How do I get started?
@@ -70,8 +70,8 @@ Included hours from your membership plan, or an organization's hours bank, are u
 ## How do I use machines?
 
 - **Request a job** (`/machine-jobs/new`): choose a type, add files, fill in details, tick the confirmations, **Send request**. Follow it under **My machine jobs**: **Approve quote** or **Decline**, **Pay now** on prepaid types, then show your **Pickup code** at the desk. Collect within 14 days.
-- **Use a machine yourself:** scan the machine's QR (page **Use this machine**), check the rate and longest session, **Start session**, **Stop session**. You must be checked in and certified.
-- **Certifications:** **Account**, **Certifications** shows each training as **Valid**, **Expired** or **Revoked** with an end date.
+- **Use a machine yourself:** scan the machine's QR (page **Use this machine**), check the rate and longest session, **Start session**, **Stop session**. You must be checked in, and staff must have given you access unless the machine is open to all members.
+- **My machine access:** **Profile & card**, **My machine access** lists the machines you may use and when each access ends. A machine may also ask you to pass a test first; it is listed under **Required tests**.
 
 ## How do I pay?
 

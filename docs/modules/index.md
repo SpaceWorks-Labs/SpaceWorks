@@ -38,7 +38,7 @@ flowchart TD
 | Page | Area or module | What it gives you | Default for a new space |
 | --- | --- | --- | --- |
 | [Inventory](inventory.md) | Inventory (six core modules plus optional ones) | Loans, QR and boxes, evidence photos, returns, accountability, direct handouts, self-checkout, repairs, To-Buy | On. The area switch can turn it off; the safety records stay |
-| [Machines](machines.md) | `machines`, `machine_service` | Machine registry, job requests and queue, certifications, sessions, maintenance and repairs | Off (setup suggests yes) |
+| [Machines](machines.md) | `machines`, `machine_service` | Machine registry, job requests and queue, machine access, sessions, maintenance and repairs | Off (setup suggests yes) |
 | [Events](events.md) | `events`, `event_reimbursements` | Events, tickets, guest passes, hackathons, volunteers, venue bookings, certificates, QR check-in | Off |
 | [Bookings](bookings.md) | `bookings` | Rooms and spaces, availability, included hours, organization bookings | Off |
 | [Shop](shop.md) | `shop` | Catalogue, stock, front-desk sales, online pickup orders | Off |

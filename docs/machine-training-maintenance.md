@@ -1,4 +1,4 @@
-> **Retired (decision 319).** Machine certifications, trainings and inductions no longer gate machine use and their screens, switches and notices are removed; machine access is given by the space manager (see `docs/modules/machines.md`, "Machine access replaces certifications"). This page is kept as the record of the retired behaviour; the maintenance reminder parts below still apply.
+> **Retired (decision 319).** Machine certifications, trainings and inductions no longer gate machine use and their screens, switches and notices are removed; machine access is given by staff (see [Give members machine access](how-to/machine-access.md)). This page is kept as the record of the retired behaviour; the maintenance reminder parts below still apply.
 
 # Machine training and maintenance reminders
 

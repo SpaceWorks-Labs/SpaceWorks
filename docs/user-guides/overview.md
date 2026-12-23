@@ -19,7 +19,7 @@ A person can hold several staff roles at once; together they decide what the con
 | Platform administrator (superadmin) | Everything on the platform | [Superadmin](superadmin.md) |
 | Space Manager | The whole space: settings, staff, money settings | [Space Manager](space-manager.md) |
 | Inventory Manager | Requests, handovers, items, QR codes, stocktakes | [Inventory Manager](inventory-manager.md) |
-| Machine Manager, Technician | Machines, jobs, sessions, certifications, repairs | [Machine Manager and Technician](machine-manager-and-technician.md) |
+| Machine Manager, Technician | Machines, jobs, sessions, machine access, repairs | [Machine Manager and Technician](machine-manager-and-technician.md) |
 | Event Manager | Events, tickets, check-in, programmes | [Event Manager](event-manager.md) |
 | Booking Manager | Rooms and resources, booking requests | [Bookings Manager](bookings-manager.md) |
 | Shop Manager | The pickup shop: products, stock, orders, front desk | [Shop Manager](shop-manager.md) |

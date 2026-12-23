@@ -22,6 +22,22 @@ def _stripe_module():
     return import_module("stripe")
 
 
+#: One bound for every Stripe call: the SDK's own default waits 80 seconds and retries twice.
+STRIPE_TIMEOUT_SECONDS = 20
+STRIPE_NETWORK_RETRIES = 1
+
+
+def new_client(api_key):
+    """The only place a Stripe client is built, so no call is left without a timeout."""
+    stripe = _stripe_module()
+    options = {}
+    requests_client = getattr(stripe, "RequestsClient", None)
+    if requests_client is not None:  # absent only on a test double
+        options = {"http_client": requests_client(timeout=STRIPE_TIMEOUT_SECONDS),
+                   "max_network_retries": STRIPE_NETWORK_RETRIES}
+    return stripe.StripeClient(api_key=api_key, **options)
+
+
 def _source(makerspace_or_settings):
     if isinstance(makerspace_or_settings, PaymentSource):
         return makerspace_or_settings
@@ -46,7 +62,7 @@ def build_client(makerspace_or_settings):
     source = _source(makerspace_or_settings)
     if source is None or not source.secret_key:
         raise PaymentsUnavailable("Stripe is not configured for this makerspace.")
-    return _stripe_module().StripeClient(api_key=source.secret_key)
+    return new_client(source.secret_key)
 
 
 def create_checkout_session(

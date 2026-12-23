@@ -28,6 +28,38 @@ Every change prepared for the 0.11.0 candidate arrives in this update. Read [Upg
 
 The account split carries the fixed-role conversion's staff roles and machine-type assignments onto staff memberships on the same accounts. The migration logs each missing, out-of-scope or incompatible grant by ID. The fixed-role preview and its required corrections still apply before upgrading.
 
+### Find applications that 0.9.x closed by mistake
+
+In 0.9.0 to 0.9.3, making one person a member could also mark another person's open application as joined. This happened when the other application had no email address (walk-in people often have none), or still carried an address that now belongs to the new member. No membership was created for the wrongly closed applicant, and no access was given to anyone.
+
+To find these applications, run this query in `psql` as the database owner. It only reads.
+
+```sql
+SELECT a.makerspace_id, a.created_at, r.id AS request_id, r.user_id AS applicant_id,
+       m.user_id AS person_actually_activated, r.admission_payment_id, own.status AS applicant_membership_now
+FROM audit_auditlog a
+JOIN makerspaces_membershiprequest r
+  ON a.target_type = 'makerspaces.membershiprequest' AND a.target_id = r.id::text
+JOIN makerspaces_makerspacemembership m ON m.id = (a.meta->>'membership_id')::bigint
+LEFT JOIN makerspaces_makerspacemembership own
+  ON own.makerspace_id = r.makerspace_id AND own.user_id = r.user_id
+WHERE a.action = 'membership.request_activated'
+  AND r.user_id IS DISTINCT FROM m.user_id
+  AND NOT (r.user_id IS NULL AND r.invite_email <> '')
+ORDER BY a.makerspace_id, a.created_at;
+```
+
+If you run it after the upgrade, add `AND own.track = 'member'` to the `LEFT JOIN ... own` condition, directly after `own.user_id = r.user_id`. Without it, a person who is also staff appears twice and can show their staff status. The column does not exist before the upgrade.
+
+What to do with each line:
+
+- `applicant_membership_now` is `active`: the person has joined since. Nothing to do.
+- It is empty or anything else: the person asked to join and never did. Check their status, then contact them. They can apply again, or your desk can add them again (this makes a new walk-in record). The old application does not block a new one, and it keeps their earlier answers.
+- `admission_payment_id` is filled: check that charge in the space's payment records, because it may still be waiting to be paid.
+- `person_actually_activated` is the member who was added. Their membership is correct and needs no change.
+
+Leave the old applications and audit entries as they are; do not edit the database. If two accounts of one person were merged, a line can be a false alarm.
+
 ## From a 0.11.0 candidate build
 
 A candidate build was never a published tag, so the updater cannot select it as the installed release. Treat it as a source build: back up, then update to the published 1.0.0 tag. Only the migrations listed below are new relative to the candidate tree.

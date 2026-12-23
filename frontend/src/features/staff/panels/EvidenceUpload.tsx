@@ -46,6 +46,9 @@ export function EvidenceUpload({
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
+  // screens-02a F8: a failed photo is kept, so it can be sent again without choosing or taking it a second time.
+  const [failedFile, setFailedFile] = useState<File | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraSupported] = useState(
     () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia,
@@ -64,6 +67,7 @@ export function EvidenceUpload({
     setStatus("uploading");
     setError("");
     setFileName(file.name);
+    setFailedFile(null);
     onUploaded(null); // invalidate any prior upload until this one completes
     try {
       const body = { evidence_type: evidenceType, content_type: imageUploadMime(file), size: file.size, size_bytes: file.size };
@@ -95,6 +99,9 @@ export function EvidenceUpload({
       setStatus("error");
       setError(err instanceof Error ? err.message : t`Upload failed.`);
       onUploaded(null);
+      setFailedFile(file);
+      // Without this, picking the same file again fires no change event.
+      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -110,6 +117,7 @@ export function EvidenceUpload({
       {/* In a narrow column the camera button takes the full row, so the photo is a thumb tap away. */}
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <input
+          ref={inputRef}
           id={inputId}
           aria-label={label ? undefined : photoLabel}
           type="file"
@@ -143,6 +151,7 @@ export function EvidenceUpload({
               ? error
               : ""}
       </p>
+      {failedFile ? <button className="desk-button min-h-11 w-fit" type="button" disabled={disabled} onClick={() => { void handleFile(failedFile); }}>{t`Try again`}</button> : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { EvidenceUpload } from "./EvidenceUpload";
 import { uploadToStorage } from "../../../lib/storageUpload";
@@ -19,4 +19,18 @@ it("uploads a handed-over in-memory photo through the presign path exactly once"
   rerender(<EvidenceUpload makerspaceId={1} evidenceType="return" presign={presign} onUploaded={onUploaded} initialFile={photo} />);
   expect(presign).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Photo uploaded")).toBeTruthy();
+});
+
+// screens-02a F8: the browser fires no change event for the same file twice, so a failure offers its own retry.
+it("sends the same photo again after a failed upload", async () => {
+  vi.mocked(uploadToStorage).mockReset().mockRejectedValueOnce(new Error("Network lost")).mockResolvedValue(new Response(null, { status: 204 }));
+  const presign = vi.fn().mockResolvedValue({ evidence_id: 11, upload_url: "https://storage/staging", fields: {}, object_key: "k" });
+  const onUploaded = vi.fn();
+  const { container } = render(<EvidenceUpload makerspaceId={1} evidenceType="return" presign={presign} onUploaded={onUploaded} />);
+  const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  fireEvent.change(input, { target: { files: [new File(["bytes"], "drill.png", { type: "image/png" })] } });
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(onUploaded).toHaveBeenLastCalledWith(11));
+  expect(uploadToStorage).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });

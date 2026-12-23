@@ -38,9 +38,9 @@ export function BookingDecisionDialog({ action, bookerName, open, pending, onCan
         <label htmlFor={`${id}-reason`} className="grid gap-1 text-sm">
           <span>{required ? t`Reason (required) — shown to the requester` : t`Reason (optional) — shown to the requester`}</span>
           <textarea id={`${id}-reason`} className="desk-input min-h-24" maxLength={1000} value={reason}
-            aria-invalid={touched && missing} onChange={event => setReason(event.target.value)} />
+            aria-invalid={touched && missing} aria-describedby={touched && missing ? `${id}-error` : undefined} onChange={event => setReason(event.target.value)} />
         </label>
-        {touched && missing ? <p className="text-sm text-danger">{t`Add a reason so the requester knows what to do next.`}</p> : null}
+        {touched && missing ? <p id={`${id}-error`} role="alert" className="text-sm text-danger">{t`Add a reason so the requester knows what to do next.`}</p> : null}
         {error ? <ErrorBlock error={bookingRefusalError(error) ?? error} /> : null}
       </form>
     </Modal>

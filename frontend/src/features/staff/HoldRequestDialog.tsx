@@ -5,7 +5,15 @@ import { useMutation } from "@tanstack/react-query";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ErrorBlock, ErrorText, Field, Modal } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { useStaffSpaceZone } from "./EventSeriesForm";
 import { holdJoinRequest } from "../members/membershipAdmissionApi";
+
+/** 23:59 on that date in the space's own zone, whatever zone the browser is in. */
+export function endOfDayIn(date: string, timeZone: string) {
+  const guess = new Date(`${date}T23:59:00Z`);
+  const shown = new Date(`${guess.toLocaleString("sv-SE", { timeZone }).replace(" ", "T")}Z`);
+  return new Date(2 * guess.getTime() - shown.getTime()).toISOString();
+}
 
 /** Decision 975: park a pending application with a note (shown to the applicant) and an optional resume date. */
 export function HoldRequestDialog({ makerspaceId, requestId, applicant, onClose, onDone }: {
@@ -13,12 +21,15 @@ export function HoldRequestDialog({ makerspaceId, requestId, applicant, onClose,
 }) {
   const [note, setNote] = useState("");
   const [until, setUntil] = useState("");
+  const zone = useStaffSpaceZone(makerspaceId);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: zone });
+  const past = Boolean(until) && until < today;
   const send = useMutation({
-    mutationFn: () => holdJoinRequest(makerspaceId, requestId, { note: note.trim(), until: until ? new Date(`${until}T23:59:00`).toISOString() : null }),
+    mutationFn: () => holdJoinRequest(makerspaceId, requestId, { note: note.trim(), until: until ? endOfDayIn(until, zone) : null }),
     onSuccess: () => { onDone(); onClose(); },
   });
   const close = () => { if (!send.isPending) onClose(); };
-  const canSubmit = !send.isPending && Boolean(note.trim());
+  const canSubmit = !send.isPending && Boolean(note.trim()) && !past;
   const submit = () => { if (canSubmit) send.mutate(); };
   const errors = placeFieldErrors(send.error, ["note", "until"]);
   return <Modal open onClose={close} title={t`Put ${applicant} on hold`}
@@ -32,8 +43,8 @@ export function HoldRequestDialog({ makerspaceId, requestId, applicant, onClose,
       <Field label={t`Why is it on hold?`} hint={t`Shown to the applicant exactly as written. Up to 1000 characters.`} error={errors.on("note")}>
         <textarea className="desk-input min-h-24" maxLength={1000} value={note} autoFocus onChange={(event) => { setNote(event.target.value); send.reset(); }} />
       </Field>
-      <Field label={t`Resume on (optional)`} error={errors.on("until")}>
-        <input className="desk-input" type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
+      <Field label={t`Resume on (optional)`} error={past ? t`Choose today or a later date.` : errors.on("until")}>
+        <input className="desk-input" type="date" min={today} value={until} onChange={(event) => setUntil(event.target.value)} />
       </Field>
       {errors.general ? isRetryable(send.error) ? <ErrorBlock error={send.error} onRetry={submit} /> : <ErrorText message={errors.general} /> : null}
     </div>

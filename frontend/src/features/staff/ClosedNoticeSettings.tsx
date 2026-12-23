@@ -2,6 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
+import { ErrorBlock } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
+import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 
 type ClosedNotice = { public_closed_notice: string; public_reopens_on: string | null };
@@ -24,7 +27,8 @@ export function ClosedNoticeSettings({ makerspaceId }: { makerspaceId: number })
     },
   });
   const value = draft ?? query.data;
-  if (!value) return query.error ? <p role="alert" className="text-sm text-danger">{query.error.message}</p> : null;
+  if (!value) return query.error ? <ErrorBlock error={query.error} resource={t`the closed notice`} onRetry={() => { void query.refetch(); }} />
+    : <LogoLoader label={t`Loading the closed notice…`} size={48} className="min-h-16 py-3" />;
   const id = `closed-notice-${makerspaceId}`;
   return <fieldset className="grid gap-3 rounded-xl border border-line p-4">
     <legend className="px-1 text-sm font-semibold">{t`Closed-for-now banner`}</legend>
@@ -39,6 +43,7 @@ export function ClosedNoticeSettings({ makerspaceId }: { makerspaceId: number })
       <button type="button" className="desk-button-primary" disabled={!draft || save.isPending} onClick={() => draft && save.mutate(draft)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save banner`}</button>
       {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
     </div>
+    {save.isSuccess && !draft ? <LiveStatus className="text-sm text-success-ink">{t`Banner saved.`}</LiveStatus> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </fieldset>;
 }

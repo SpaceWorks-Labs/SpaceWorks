@@ -107,8 +107,8 @@ def test_staff_queue_invites_declines_and_is_scoped():
 
     assert stranger.get(list_url).status_code == 404
     listed = client.get(list_url, {"status": "pending"})
-    assert listed.status_code == 200 and {row["id"] for row in listed.data} == {first.pk, second.pk}
-    assert listed.data[0]["email"] in {"ada@example.test", "second@example.test"}
+    assert listed.status_code == 200 and {row["id"] for row in listed.data["results"]} == {first.pk, second.pk}
+    assert listed.data["results"][0]["email"] in {"ada@example.test", "second@example.test"}
 
     invite_url = reverse("admin-invitation-request-invite", args=[first.pk])
     assert stranger.post(invite_url, {"role_id": role.pk}, format="json").status_code == 404

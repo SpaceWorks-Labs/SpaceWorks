@@ -111,8 +111,8 @@ def commands_for(world, name, method, feature, audit):
                 assert data["id"] == membership.pk
                 assert (membership.verified_at is None) is expected
             elif name == "admin-invitation-requests":
-                assert {row["id"] for row in data} == set(model("InvitationRequest").objects.values_list("pk", flat=True))
-                assert len(data) == 2
+                assert {row["id"] for row in data["results"]} == set(model("InvitationRequest").objects.values_list("pk", flat=True))
+                assert data["count"] == 2
             elif name in {"admin-invitation-request-invite", "admin-invitation-request-decline"}:
                 lead.refresh_from_db()
                 state = "invited" if name.endswith("invite") else "declined"

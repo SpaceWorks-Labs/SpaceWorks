@@ -8,6 +8,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.loan_depth_views import _staff_space
+from apps.hardware_requests.manual_reminder_outcome import REASONS
 from apps.hardware_requests.manual_reminders import send_manual_reminders
 from apps.hardware_requests.models import HardwareRequest
 
@@ -20,6 +21,8 @@ class SendRemindersSerializer(serializers.Serializer):
 
 class SendRemindersResultSerializer(serializers.Serializer):
     sent = serializers.ListField(child=serializers.IntegerField())
+    waiting = serializers.ListField(child=serializers.IntegerField())
+    reasons = serializers.DictField(child=serializers.ChoiceField(choices=REASONS))
     not_sent = serializers.ListField(child=serializers.IntegerField())
 
 
@@ -38,8 +41,10 @@ class SendRemindersView(APIView):
     @extend_schema(
         tags=["Loans"], summary="Send a return reminder now for one or more active loans",
         description=("Queues the borrower's return reminder through the same notification path as the scheduled "
-                     "ladder. Every id must be an active loan in this space (else 404); a loan reminded by staff "
-                     "in the last 24 hours refuses the whole call with 409 `reminder_recent`. Needs return_request."),
+                     "ladder. Every id must be an active loan in this space (else 404). Each id comes back in `sent`, "
+                     "`waiting` (queued) or `not_sent` (nobody could be reached; `reasons` says why). A loan a staff "
+                     "reminder reached, or is waiting to reach, in the last 24 hours refuses the whole call with 409 "
+                     "`reminder_recent`. Needs return_request."),
         request=SendRemindersSerializer,
         responses={200: SendRemindersResultSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404, 409)}},
     )

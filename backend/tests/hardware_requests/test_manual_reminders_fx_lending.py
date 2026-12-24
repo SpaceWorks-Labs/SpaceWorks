@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.hardware_requests import manual_reminders
+from apps.hardware_requests import manual_reminder_outcome, manual_reminders
 from apps.hardware_requests.loan_reminders import reminder_line
 from apps.hardware_requests.notifications import notify_return_due
 from apps.integrations.models_contract import NotificationEnvelope
@@ -34,7 +34,8 @@ def test_staff_remind_three_loans_once_per_day():
     client = authenticated_client(staff)
     response = client.post(url, {"request_ids": [loan.pk for loan in loans]}, format="json")
     assert response.status_code == 200, response.data
-    assert sorted(response.data["sent"] + response.data["not_sent"]) == sorted(loan.pk for loan in loans)
+    assert sorted(response.data["sent"] + response.data["waiting"] + response.data["not_sent"]) == sorted(
+        loan.pk for loan in loans)
     assert AuditLog.objects.filter(action="request.return_reminder_attempted", actor=staff).count() == 3
     again = client.post(url, {"request_ids": [loans[0].pk]}, format="json")
     assert again.status_code == 409
@@ -75,7 +76,7 @@ def test_a_later_staff_reminder_is_a_new_send_even_though_the_loan_has_not_chang
     mine = NotificationEnvelope.objects.filter(
         source_kind="hardware.request", source_id=str(loan.pk), event="return_reminder", audience="requester")
 
-    assert client.post(url, {"request_ids": [loan.pk]}, format="json").data["sent"] == [loan.pk]
+    assert client.post(url, {"request_ids": [loan.pk]}, format="json").data["waiting"] == [loan.pk]
     first = mine.count()
     assert first == 1
     # The scheduled path keeps its own keys: running it after a staff send adds exactly its one intent, once.
@@ -84,7 +85,7 @@ def test_a_later_staff_reminder_is_a_new_send_even_though_the_loan_has_not_chang
     assert mine.count() == first + 1
 
     monkeypatch.setattr(manual_reminders, "MANUAL_WINDOW", timedelta(0))  # the cooldown has passed
-    assert client.post(url, {"request_ids": [loan.pk]}, format="json").data["sent"] == [loan.pk]
+    assert client.post(url, {"request_ids": [loan.pk]}, format="json").data["waiting"] == [loan.pk]
     assert mine.count() == first + 2
 
 
@@ -99,5 +100,27 @@ def test_a_reminder_that_only_reaches_staff_is_not_reported_as_queued():
     response = authenticated_client(staff).post(
         f"/api/v1/admin/makerspace/{space.pk}/requests/send-reminders", {"request_ids": [loan.pk]}, format="json")
 
-    assert response.data == {"sent": [], "not_sent": [loan.pk]}
+    assert response.data == {"sent": [], "waiting": [], "not_sent": [loan.pk],
+                             "reasons": {str(loan.pk): "no_contact"}}
     assert AuditLog.objects.get(action="request.return_reminder_attempted", actor=staff).meta["queued"] is False
+
+
+def test_an_account_borrower_who_cannot_receive_anything_is_not_reported_as_reminded(monkeypatch):
+    """B19-r2 F2 and F3: an attempt that reaches nobody says so, and does not start the 24-hour wait."""
+    space = make_space("remind-mute")
+    staff = make_member("remind-mute-manager", space)
+    loan = _overdue_loans(space, staff, 1)[0]
+    url = f"/api/v1/admin/makerspace/{space.pk}/requests/send-reminders"
+    client = authenticated_client(staff)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(manual_reminder_outcome, "resolve", lambda envelope: [])
+        first = client.post(url, {"request_ids": [loan.pk]}, format="json")
+
+    assert (first.data["sent"], first.data["waiting"], first.data["not_sent"]) == ([], [], [loan.pk])
+    assert AuditLog.objects.get(action="request.return_reminder_attempted", actor=staff).meta["queued"] is False
+
+    again = client.post(url, {"request_ids": [loan.pk]}, format="json")  # the channel is back
+
+    assert again.status_code == 200, again.data
+    assert again.data["waiting"] == [loan.pk]

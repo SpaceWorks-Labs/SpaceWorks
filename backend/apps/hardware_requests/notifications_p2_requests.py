@@ -88,10 +88,8 @@ def notify_request(row, event, room_text=None, provenance=None, send_id=""):
     mailed = bool(contact and contact.status != "skipped")
     if send_id:
         # A staff reminder is queued only if it reaches the borrower; a staff-only copy is not a reminder.
-        from apps.accounts.principal_guards import is_anonymous_requester
-        personal = not (row.anonymous_idempotency_key_fingerprint or row.requester.is_tenant_dump_stub
-                        or is_anonymous_requester(row.requester))
-        return NotificationResult(mailed or bool(personal and result and result.scheduled))
+        from .manual_reminder_outcome import UNREACHABLE, send_state
+        return NotificationResult(send_state(row.makerspace_id, send_id) != UNREACHABLE)
     return NotificationResult(result.scheduled or mailed)
 
 

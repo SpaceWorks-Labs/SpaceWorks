@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.integrations.delivery_serializers import (
@@ -31,6 +32,13 @@ FIELDS = ("id", "kind", "channel", "feature", "event", "destination_id", "destin
 def staff_space(user, makerspace_id):
     return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403; no standing keeps 404
         user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=makerspace_id)
+
+
+def whole_space(user, makerspace_id):
+    """Delivery logs, resends and blocked addresses reach every person of the space (decision 2251)."""
+    space = staff_space(user, makerspace_id)
+    require_space_wide(user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
+    return space
 
 
 def channel_rows(user, space):
@@ -58,7 +66,7 @@ class DeliveryLogListView(APIView):
         OpenApiParameter("event", str), OpenApiParameter("destination", int),
     ], responses={200: DeliveryPageSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
-        space = staff_space(request.user, makerspace_id)
+        space = whole_space(request.user, makerspace_id)
         filters = DeliveryFilters(data=request.query_params)
         filters.is_valid(raise_exception=True)
         data = filters.validated_data
@@ -96,7 +104,7 @@ class DeliveryLogRetryView(APIView):
     def post(self, request, makerspace_id, kind, pk):
         if not sending_allowed():
             raise CutoverClosed()
-        space = staff_space(request.user, makerspace_id)
+        space = whole_space(request.user, makerspace_id)
         if kind not in ("email", "channel"):
             raise ValidationError({"kind": gettext("Expected email or channel.")})
         rows = email_rows(request.user, space) if kind == "email" else channel_rows(request.user, space)

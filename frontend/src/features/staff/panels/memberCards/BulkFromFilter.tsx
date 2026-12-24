@@ -11,6 +11,7 @@ import { useStartCardJob, type CardJobKind } from "../../../cards/cardJobs";
 import { lifecycleApi, lifecycleKeys } from "../../membershipLifecycleApi";
 import { listPlans } from "../../membershipPlansApi";
 import { memberCardJobsPath } from "./apiCards";
+import { isRetryable } from "../../../../lib/api/errors";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { SearchField } from "../../../../components/ui/SearchField";
 
@@ -41,6 +42,8 @@ export function BulkFromFilter({ makerspaceId }: { makerspaceId: number }) {
       <Field label={t`Title`}><select className="desk-input min-h-11" value={title} onChange={(event) => setTitle(event.target.value)}>
         <option value="">{t`Any title`}</option>{(titles.data ?? []).filter((row) => !row.archived_at).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
     </div>
+    {plans.isError ? <ErrorBlock error={plans.error} resource={t`membership plans`} onRetry={isRetryable(plans.error) ? () => void plans.refetch() : undefined} /> : null}
+    {titles.isError ? <ErrorBlock error={titles.error} resource={t`titles`} onRetry={isRetryable(titles.error) ? () => void titles.refetch() : undefined} /> : null}
     <div className="flex flex-wrap items-end gap-3">
       <Field label={t`Output`}><select className="desk-input min-h-11" value={kind} onChange={(event) => setKind(event.target.value as CardJobKind)}>
         {KINDS().map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>

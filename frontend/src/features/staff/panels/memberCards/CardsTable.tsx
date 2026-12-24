@@ -1,8 +1,13 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import type { Key } from "react";
 
 import { Badge, DataTable, OverflowMenu, RelativeTime, type DataTableColumn } from "../../../../components/ui";
+import { formatDate } from "../../../../lib/format";
+import { revokeReasonLabel } from "./cardReasons";
 import type { CardStatus, MemberCard } from "./types";
+
+/** The two words the server sends in place of a date. */
+const validUntilWords = (): Record<string, string> => ({ "No end date": t`No end date`, Expired: t`Expired` });
 
 export function CardsTable({
   cards,
@@ -39,7 +44,7 @@ export function CardsTable({
     {
       key: "valid_until",
       header: t`Valid until`,
-      render: (card) => <span className="text-xs text-muted">{card.valid_until || "—"}</span>,
+      render: (card) => <span className="text-xs text-muted">{/^\d{4}-\d{2}-\d{2}$/.test(card.valid_until) ? formatDate(card.valid_until) : validUntilWords()[card.valid_until] ?? (card.valid_until || "—")}</span>,
     },
     {
       key: "is_active",
@@ -51,7 +56,7 @@ export function CardsTable({
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="danger">{t`Revoked`}</Badge>
             {card.revoked_reason ? (
-              <span className="text-xs text-muted">{card.revoked_reason}</span>
+              <span className="text-xs text-muted">{revokeReasonLabel(card.revoked_reason)}</span>
             ) : null}
           </span>
         ),
@@ -62,8 +67,8 @@ export function CardsTable({
       sortable: true,
       render: (card) => (
         <span className="text-xs text-muted">
-          <span className="tabular-nums text-ink">{card.print_count}</span> {t` · last${ph({ space: " " })}`}
-          {card.last_printed_at ? <RelativeTime date={card.last_printed_at} /> : "never"}
+          {card.print_count || card.last_printed_at ? plural(ph({ prints: card.print_count }), { one: "# print", other: "# prints" }) : t`Never printed`}
+          {card.last_printed_at ? <>{" · "}<RelativeTime date={card.last_printed_at} /></> : null}
         </span>
       ),
     },
@@ -74,7 +79,7 @@ export function CardsTable({
         {card.photo_review_state === "pending" ? <Badge tone="warn">{t`awaiting approval`}</Badge>
           : card.photo_review_state === "rejected" ? <Badge tone="danger">{t`photo rejected`}</Badge>
           : card.photo_request_open ? <Badge tone="warn">{t`update asked`}</Badge>
-          : card.photo_set ? <Badge tone="neutral">{t`on file`}</Badge> : <span className="text-xs text-muted">none</span>}
+          : card.photo_set ? <Badge tone="neutral">{t`on file`}</Badge> : <span className="text-xs text-muted">{t`No photo`}</span>}
         {card.photo_reprint_needed ? <Badge tone="warn">{t`reprint needed`}</Badge> : null}
       </span>,
     },

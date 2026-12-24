@@ -46,7 +46,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
     }) }] : []),
     ...(card.photo_review_state === "pending" ? [{ label: t`Review photo`, onClick: () => setReviewTarget(card) }] : []),
     { label: t`Take or upload photo`, confirms: true, onClick: () => setUploadTarget(card) },
-    { label: t`Request new photo`, confirms: true, onClick: () => { setPhotoReason(""); setPhotoTarget(card); } },
+    { label: t`Request new photo`, confirms: true, onClick: () => { photo.reset(); setPhotoReason(""); setPhotoTarget(card); } },
   ];
 
   const dialogs = <>
@@ -70,7 +70,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
         toast(decision === "approve" ? t`Photo approved.` : t`Photo rejected.`, { tone: "success" });
         setReviewTarget(null);
       }} />
-    <StaffPhotoDialog holderName={uploadTarget?.printed_name ?? null} photoPath={`/admin/member-cards/${uploadTarget?.id}/photo`}
+    <StaffPhotoDialog holderName={uploadTarget?.printed_name ?? null} photoPath={`/admin/member-cards/${uploadTarget?.id}/photo`} photoSet={uploadTarget?.photo_set}
       onClose={() => setUploadTarget(null)} onSaved={() => {
         toast(t`Photo saved for ${ph({ printedName: String(uploadTarget?.printed_name) })}.`, { tone: "success" });
         setUploadTarget(null);
@@ -84,7 +84,8 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
     printSelected: (cards: MemberCard[]) => setPrinting({ id: `member-batch:${cards.map((card) => card.id).join(",")}`,
       label: plural(ph({ cardsCount: cards.length }), { one: "# member card", other: "# member cards" }),
       facePaths: cards.map((card) => `/admin/member-cards/${card.id}/print-face`) }),
-    onReissue: (card: MemberCard) => { setReissueReason("lost"); setReissueTarget(card); },
-    onRevoke: (card: MemberCard) => { setRevokeNote(""); setRevokeTarget(card); },
+    // A dialog starts clean for each card: the last card's refusal must not greet the next one (screens-02b F10).
+    onReissue: (card: MemberCard) => { reissue.reset(); setReissueReason("lost"); setReissueTarget(card); },
+    onRevoke: (card: MemberCard) => { revoke.reset(); setRevokeNote(""); setRevokeTarget(card); },
   };
 }

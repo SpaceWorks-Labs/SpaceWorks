@@ -1,5 +1,6 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field, Modal } from "../../../../components/ui";
+import { reissueReasonLabels } from "./cardReasons";
 import { REISSUE_REASONS, type MemberCard, type ReissueReason } from "./types";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
@@ -36,8 +37,7 @@ export function ReissueCardDialog({
       }
     >
       <p className="text-sm text-muted">
-        {t`Replaces `}<span className="tabular-nums">{card?.card_number}</span> for {card?.printed_name}. The
-        old card stops resolving as soon as the new one is issued.
+        {t`Replaces card ${ph({ number: card?.number_display || card?.card_number || "" })} for ${ph({ name: card?.printed_name ?? "" })}. The old card stops working as soon as the new one is issued.`}
       </p>
       <Field label={t`Reason`} className="mt-3">
         <select
@@ -47,7 +47,7 @@ export function ReissueCardDialog({
         >
           {REISSUE_REASONS.map((value) => (
             <option key={value} value={value}>
-              {value}
+              {reissueReasonLabels()[value]}
             </option>
           ))}
         </select>
@@ -96,7 +96,7 @@ export function RevokeCardDialog({
       }
     >
       <p className="text-sm text-muted">
-        <span className="tabular-nums">{card?.number_display || card?.card_number}</span> for {card?.printed_name} {t` stops working at the door and on the check page, and its photo is deleted.`}</p>
+        {t`Card ${ph({ number: card?.number_display || card?.card_number || "" })} for ${ph({ name: card?.printed_name ?? "" })} stops working at the door and on the check page, and its photo is deleted.`}</p>
       <Field label={t`Why is it revoked?`} hint={t`Seen by staff only.`} className="mt-3">
         <input className="desk-input" value={note} maxLength={500} onChange={(event) => onNoteChange(event.target.value)} />
       </Field>
@@ -120,7 +120,7 @@ export function PhotoRequestDialog({ card, reason, pending, error, onReasonChang
         <button className="desk-button-primary" type="button" disabled={pending} onClick={onSubmit}>
           {pending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Ask for a new photo`}</button>
       </div>}>
-      <p className="text-sm text-muted">{card?.printed_name} {t` is asked to upload a new photo, with one reminder a week later. The card stays valid meanwhile.`}</p>
+      <p className="text-sm text-muted">{t`${ph({ name: card?.printed_name ?? "" })} is asked to upload a new photo, with one reminder a week later. The card stays valid meanwhile.`}</p>
       <Field label={t`What is wrong with the current one? (optional)`} className="mt-3">
         <input className="desk-input" value={reason} maxLength={300} onChange={(event) => onReasonChange(event.target.value)} />
       </Field>

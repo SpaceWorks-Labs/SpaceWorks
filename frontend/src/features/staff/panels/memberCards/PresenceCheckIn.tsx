@@ -17,7 +17,7 @@ export function PresenceCheckIn({ makerspaceId, payload }: { makerspaceId: numbe
     mutationFn: () => staffRequest<{ session_id: number }>(`/admin/makerspaces/${makerspaceId}/member-cards/presence-check-in`,
       { method: "POST", body: JSON.stringify({ payload, duration_minutes: minutes }) }),
   });
-  if (checkIn.isSuccess) return <LiveStatus className="text-sm text-success-ink">{t`Checked in for ${ph({ hours: minutes / 60 })} hours.`}</LiveStatus>;
+  if (checkIn.isSuccess) return <LiveStatus className="text-sm text-success-ink">{plural(ph({ hours: minutes / 60 }), { one: "Checked in for # hour.", other: "Checked in for # hours." })}</LiveStatus>;
   const error = checkIn.error;
   const fields = placeFieldErrors(error, ["duration_minutes"]);
   const invalidPreset = error instanceof StructuredApiError && error.status === 400 && error.code === "invalid_preset";

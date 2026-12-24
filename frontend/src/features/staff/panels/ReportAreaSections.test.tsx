@@ -37,7 +37,7 @@ describe("reports area sections", () => {
     mockAnalyticsFetch(url => url.pathname.endsWith("catalog") ? { results: [reportItem("booking-occupancy", { grains: ["day", "month"] })] } : reportData());
     renderAnalytics(<OperationsReports makerspace={space} makerspaces={[space]} isSuperadmin={false} canViewAudit={false} canManageMachines={false} />);
     await screen.findByRole("region", { name: "Bookings" });
-    const grain = screen.getByLabelText("Grain");
+    const grain = screen.getByLabelText("Group by");
     expect(within(grain).queryByRole("option", { name: "week" })).not.toBeInTheDocument();
     fireEvent.change(grain, { target: { value: "month" } });
     await screen.findByRole("button", { name: "Show report data" });

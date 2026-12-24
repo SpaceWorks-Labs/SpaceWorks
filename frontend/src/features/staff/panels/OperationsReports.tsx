@@ -152,7 +152,7 @@ export function OperationsReports({
               <input className="desk-input" type="date" value={endDate} onChange={(event) => { setRangePreset("custom"); setEndDate(event.target.value); }} />
             </label>
             {selected?.grains.length ? <label className="eyebrow grid gap-1">
-              <span>{t`Grain`}</span>
+              <span>{t`Group by`}</span>
               <select className="desk-input max-w-full" value={effectiveGrain} onChange={(event) => setGrain(event.target.value)}>
                 {(selected?.grains ?? ["day"]).map((value) => <option key={value} value={value}>{grainLabels[value]}</option>)}
               </select>

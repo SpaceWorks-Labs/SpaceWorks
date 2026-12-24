@@ -67,6 +67,10 @@ def decode_rs256_token(raw_token, *, provider, jwks_url, issuer, audience, algor
     raise SocialTokenError("Invalid social identity token.") from last_error
 
 
+# A rotated key is picked up at once, then at most this often per key set.
+JWKS_REFETCH_SECONDS = 30
+
+
 def _key_for_kid(provider, url, kid, alg, *, refresh, pinned=False):
     kty, curve = ASYMMETRIC_KEY_TYPES[alg]
     jwks = _fetch_jwks(provider, url, refresh=refresh, **({"pinned": True} if pinned else {}))
@@ -85,12 +89,21 @@ def _key_for_kid(provider, url, kid, alg, *, refresh, pinned=False):
     return None
 
 
+def _may_refetch(cache_key):
+    try:
+        return bool(cache.add(f"{cache_key}:refetch", 1, JWKS_REFETCH_SECONDS))
+    except Exception:
+        logger.warning("social_jwks_cache_read_failed")
+        return True
+
+
 def _fetch_jwks(provider, url, *, refresh, pinned=False):
     # Keyed by the URL too: re-pointing a provider must not keep serving the old project's keys.
     cache_key = f"social-jwks:{provider}:{hashlib.sha256(url.encode()).hexdigest()[:16]}"
     response = None
     try:
-        if not refresh:
+        # An unknown `kid` asks for a refetch; without an interval any token could make the server call out.
+        if not refresh or not _may_refetch(cache_key):
             try:
                 cached = cache.get(cache_key)
             except Exception:

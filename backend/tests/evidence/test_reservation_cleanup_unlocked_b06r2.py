@@ -3,8 +3,9 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.evidence import storage
@@ -66,8 +67,15 @@ def test_a_failed_deletion_keeps_the_claim_and_the_sweep_retries(monkeypatch):
         cleanup(row.pk)
     row.refresh_from_db()
     assert (row.released, row.cleaning) == (False, True)
-    with pytest.raises(Exception):  # bytes may be half gone, so it can no longer be attached
+    with pytest.raises(ValidationError), transaction.atomic():  # bytes may be half gone: no attach
         convert(space, row.object_key, 10, row.kind)
+    free_key = f"items/{space.pk}/unclaimed.png"
+    free = reserve(space.pk, free_key, 10, bucket="private-stage", final_bucket="public-images",
+                   staging_key="staging/public-images/" + free_key, ttl=3600)
+    with transaction.atomic():  # the same call attaches an upload nobody claimed
+        convert(space, free_key, 10, free.kind)
+    free.refresh_from_db()
+    assert free.converted
 
     provider(monkeypatch, lambda client, **kwargs: CONFIRMED)
     assert sweep() == 1

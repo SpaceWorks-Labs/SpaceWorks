@@ -801,7 +801,8 @@ flowchart TD
 Each space brings its own Stripe or Razorpay account, SMTP/email, Slack/Discord/Telegram and
 other integration credentials; these are stored encrypted per space and are never visible to
 another space. A space's own Slack app needs **PKCE** turned on (**OAuth & Permissions**) before it is
-installed; Slack does not let it be turned off again. The platform's own SMS, push, WhatsApp, app-attestation and Stripe Connect credentials
+installed; Slack does not let it be turned off again. Its **token rotation** must be off (a rotating app is
+refused at install). The platform's own SMS, push, WhatsApp, app-attestation and Stripe Connect credentials
 (the platform provider settings in the console) are used only where a space has none, on every install, whatever the Hosting other makerspaces switch says
 (a space's own credentials always win). The one hosting-only piece is Stripe Connect: new Connect
 onboarding and new Connect charges need the switch, but a configured Connect platform keeps settling, refunding and
@@ -1054,13 +1055,13 @@ on the optional "archive ready" email: a link to the archive's control-plane pag
 
 ### Move a space to this server (self-host move)
 
-A Space Manager asks the platform operator to move their space (Backup and restore, "Move to your own
-server"). On the source, the superadmin approves the request in `/control/` (Self-host move requests) and runs
-the export with **this server's** `TENANT_MIGRATION_AGE_RECIPIENT` as the one-shot key. Copy the encrypted file
-and its SHA-256 here, then import it as this server's superadmin:
+[Move a space to another server](how-to/move-a-space.md) has every step, from the request to the clean-up. On this
+server you run two commands: one shows the key the old server needs, the other checks the downloaded file and
+imports it.
 
 ```bash
-scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management   python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> --actor-id <superadmin id>   [--slug <new-slug>] [--decisions decisions.json] [--no-activate]
+bash scripts/move-space.sh key
+bash scripts/move-space.sh import ~/move.tar.age --sha256 <code shown on the old server>
 ```
 
 It runs the ordinary import (admission, staging, identity decisions, materialization) and activates the

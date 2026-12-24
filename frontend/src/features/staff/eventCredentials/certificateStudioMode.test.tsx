@@ -144,3 +144,29 @@ describe("studioDocumentOf", () => {
     expect(studioDocumentOf({ id: 1, parameters: document, artwork_id: null, event_version: 1 })).toBe(document);
   });
 });
+
+describe("screens-06: typed values and checks in the certificate studio", () => {
+  it("F1: a typed rotation stays with the layer it was typed for", () => {
+    const onChange = vi.fn();
+    const base = draft();
+    mount({ document: { ...base, front: { ...base.front, layers: [text({ name: "First" }), text({ id: "t2", name: "Second", y_mm: 120 })] } }, onChange });
+    const page = within(screen.getByLabelText(/Certificate page, 297 by 210 mm/));
+    const choose = (name: RegExp) => { const node = page.getByRole("button", { name }); fireEvent.pointerDown(node); fireEvent.pointerUp(node); };
+    choose(/First/);
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Rotation/ }), { target: { value: "45" } });
+    choose(/Second/);
+    fireEvent.blur(screen.getByRole("spinbutton", { name: /Rotation/ }));
+    const saved = onChange.mock.calls.at(-1)?.[0] as CardDocument;
+    expect(saved.front.layers.map((item) => item.rotation)).toEqual([45, 0]);
+  });
+
+  it("F11: the status line counts every problem the Checks panel lists", () => {
+    const base = draft();
+    mount({ document: { ...base, front: { ...base.front, layers: [text(), text({ id: "l1", kind: "logo", name: "Mark", text: "", source: "space", w_mm: 30, h_mm: 30 })] } } });
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Tools" })).getByRole("button", { name: /Checks/ }));
+    const rows = within(screen.getByRole("list", { name: "Issues" })).getAllByRole("listitem")
+      .filter((item) => !/^Note: /.test(item.textContent ?? "")); // notes are listed, not counted
+    expect(rows.some((item) => /no alt text/.test(item.textContent ?? ""))).toBe(true);
+    expect(screen.getByText(/check\(s\) to look at/)).toHaveTextContent(new RegExp(`^${rows.length} `));
+  });
+});

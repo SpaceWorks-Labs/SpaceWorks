@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 
 import type { CardDocument, Layer, Side, SideName } from "./cardTypes";
 import { round1 } from "./cardGeometry";
+import type { RecordMode } from "./undoHistory";
 import { alignLayers, distributeLayers, type AlignEdge, type DistributeAxis } from "./alignment";
 import { minimumSize, moveSelection } from "./canvasMath";
 import { copyLayers, duplicateLayers, pasteLayers } from "./clipboard";
@@ -16,7 +17,7 @@ import { copySideLayout, mirrorDecoration, otherSide } from "./sideCopy";
 import { groupLayers, moveUnits, patchLayers, removeLayers, selectAll, selectedLayers, ungroupLayers,
   type Patches } from "./selection";
 
-type Update = (change: (current: CardDocument) => CardDocument, record?: boolean) => void;
+type Update = (change: (current: CardDocument) => CardDocument, record?: RecordMode) => void;
 
 export function useDesignerEditing({ update, sideName, side, stock, selection, setSelection, canEdit, safeMm }: {
   update: Update; sideName: SideName; side: Side; stock: string; selection: string[];
@@ -25,14 +26,15 @@ export function useDesignerEditing({ update, sideName, side, stock, selection, s
   const clipboard = useRef<Layer[]>([]);
   /** The copied style (format painter): editor-only, kept across front and back. `sticky` paints every layer you select next. */
   const [painter, setPainter] = useState<{ style: CopiedStyle; sticky: boolean; from: string } | null>(null);
-  const patch = useCallback((patches: Patches, record = true) =>
+  const patch = useCallback((patches: Patches, record: RecordMode = true) =>
     update((current) => patchLayers(current, sideName, patches), record), [update, sideName]);
   const movable = () => moveUnits(selectedLayers(side, selection).filter((layer) => !layer.hidden))
     .filter((unit) => unit.every((layer) => !layer.locked)).flat();
 
   return {
     patch,
-    patchOne: (id: string, change: Partial<Layer>) => patch({ [id]: change }),
+    /** One setting of one layer. Typing a line or dragging a colour is one undo step, not one per letter. */
+    patchOne: (id: string, change: Partial<Layer>) => patch({ [id]: change }, "join"),
     selectAll: () => setSelection(selectAll(side)),
     clear: () => setSelection([]),
     add: (layer: Layer) => {

@@ -27,7 +27,7 @@ export const CanvasLayerItem = memo(function CanvasLayerItem({ layer, px, values
 }) {
   return <div role="button" tabIndex={readOnly ? -1 : 0} aria-describedby={hintId} aria-label={label(layer, group)}
     aria-pressed={selected}
-    className={`absolute touch-none focus-visible:outline-2 focus-visible:outline-focus ${selected ? "outline outline-2 outline-accent-ink" : ""} ${layer.locked ? "cursor-not-allowed" : "cursor-grab"}`}
+    className={`absolute ${readOnly || layer.locked ? "" : "touch-none"} focus-visible:outline-2 focus-visible:outline-focus ${selected ? "outline outline-2 outline-accent-ink" : ""} ${layer.locked ? "cursor-not-allowed" : "cursor-grab"}`}
     style={{ left: layer.x_mm * px, top: layer.y_mm * px, width: layer.w_mm * px, height: layer.h_mm * px,
       transform: `rotate(${layer.rotation}deg)`, opacity: (layer.opacity ?? 100) / 100 }}
     onPointerDown={(event) => onBegin(event, layer, "move")} onFocus={() => onFocus(layer)}>

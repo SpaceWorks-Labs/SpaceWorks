@@ -35,7 +35,8 @@ function cacheFor(assets: StudioAssets | null) {
   return cache;
 }
 
-function useAssetResult(designId: number, assetId: string | undefined | null) {
+/** The picture's address, or `failed` once loading it did not work. */
+export function useAssetResult(designId: number, assetId: string | undefined | null) {
   const assets = useStudioAssets();
   const key = assetId ? `${designId}:${assetId}` : null;
   const [result, setResult] = useState<{ key: string; assets: StudioAssets | null; url: string | null; failed: boolean } | null>(null);

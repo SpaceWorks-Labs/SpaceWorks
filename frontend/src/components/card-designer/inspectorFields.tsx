@@ -2,7 +2,7 @@
 import { t } from "@lingui/core/macro";
 import { BrandSwatchRow } from "./brandKit";
 import { DocumentColourRow, EyedropperButton } from "./EyedropperButton";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { HEX } from "./documentColours";
 
@@ -11,18 +11,26 @@ export function NumberInput({ label, value, min, max, step = 0.5, unit, onChange
   onChange: (value: number) => void; disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
+  /** What was typed and not saved yet. */
+  const typed = useRef<string | null>(null);
+  useEffect(() => { typed.current = null; setDraft(String(value)); }, [value]);
   function commit(text: string) {
+    typed.current = null;
     const parsed = Number(text);
     if (text.trim() === "" || !Number.isFinite(parsed)) { setDraft(String(value)); return; }
     const clamped = Math.min(max, Math.max(min, parsed));
     setDraft(String(clamped));
     if (clamped !== value) onChange(clamped);
   }
+  // Choosing another layer on the canvas removes this field before its blur fires. What was typed still belongs to the
+  // layer it was typed for, so it is saved with that layer's own `onChange` on the way out (screens-06 F1).
+  const leave = useRef(() => undefined as void);
+  leave.current = () => { if (typed.current !== null && !disabled) commit(typed.current); };
+  useLayoutEffect(() => () => leave.current(), []);
   return <label className="grid gap-1 text-xs font-semibold text-muted">
     <span>{label}{unit ? <span className="font-normal"> ({unit})</span> : null}</span>
     <input className="desk-input min-h-11 tabular-nums" type="number" inputMode="decimal" min={min} max={max} step={step}
-      value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)}
+      value={draft} disabled={disabled} onChange={(event) => { typed.current = event.target.value; setDraft(event.target.value); }}
       onBlur={(event) => commit(event.target.value)}
       onKeyDown={(event) => { if (event.key === "Enter") commit((event.target as HTMLInputElement).value); }} />
   </label>;

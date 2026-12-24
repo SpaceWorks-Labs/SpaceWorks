@@ -7,7 +7,7 @@ import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { AssetLibrary } from "../AssetLibrary";
 import type { Side } from "../cardTypes";
 
-vi.mock("../CardLayerView", () => ({ useAssetUrl: () => null }));
+vi.mock("../CardLayerView", () => ({ useAssetUrl: () => null, useAssetResult: () => ({ url: null, failed: false }) }));
 
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), staffRequest: vi.fn() }));
 const request = vi.mocked(staffRequest);

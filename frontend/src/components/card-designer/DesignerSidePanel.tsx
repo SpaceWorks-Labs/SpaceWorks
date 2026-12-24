@@ -13,7 +13,7 @@ import { LayerList, type PickModifiers } from "./LayerList";
 import type { Issue } from "./preflight";
 import { PreflightPanel } from "./PreflightPanel";
 import { panels } from "./studioRegistry/panels";
-import { preflightChecks } from "./studioRegistry/inspector";
+import type { RecordMode } from "./undoHistory";
 import type { DesignerEditing } from "./useDesignerEditing";
 
 export type BuiltinPanel = "add" | "layers" | "background" | "library" | "guides" | "checks" | "history";
@@ -24,15 +24,13 @@ const titles = (): Record<BuiltinPanel, string> => ({ add: t`Add`, layers: t`Lay
   guides: t`Page and guides`, checks: t`Checks`, history: t`History` });
 
 export function DesignerSidePanel({ panel, design, document, sideName, selection, editing, onPick, onAssetColour,
-  update, issues, onIssue, values, history, fieldOptions, assetColours, historyPanel }: {
+  update, issues, onIssue, values, history, fieldOptions, historyPanel }: {
   /** A host-supplied History panel (a certificate's revisions); used when `history` (card revisions) is absent. */
   historyPanel?: ReactNode;
-  /** Mean colour per uploaded asset, for the lanes' preflight checks (optional; checks that need it skip when absent). */
-  assetColours?: Record<string, string>;
   panel: Panel; design: StudioSubject; fieldOptions?: { key: string; label: string }[]; document: CardDocument; sideName: SideName;
   selection: string[]; editing: DesignerEditing; onPick: (id: string, modifiers: PickModifiers) => void;
   onAssetColour: (assetId: string, colour: string) => void;
-  update: (change: (current: CardDocument) => CardDocument) => void; issues: Issue[];
+  update: (change: (current: CardDocument) => CardDocument, record?: RecordMode) => void; /** From `designIssues`: the same list the menu and the badge count. */ issues: Issue[];
   onIssue: (side: SideName, layerId: string | null) => void; values: Record<string, string>;
   /** Absent for a certificate draft, which keeps no revision history here (its revisions are the template revisions). */
   history?: { currentRevision: number; prepare: () => Promise<number>; onRestored: (design: CardDesign) => void; onReload: () => void };
@@ -40,7 +38,6 @@ export function DesignerSidePanel({ panel, design, document, sideName, selection
   const side = document[sideName];
   const readOnly = !editing.canEdit;
   const extra = panels().find((item) => item.id === panel);
-  const allIssues = [...issues, ...preflightChecks().flatMap((check) => check(document, { assetColours: assetColours ?? {} }))];
   return <aside className="grid min-w-0 grid-cols-1 content-start gap-3" aria-label={t`Design tools`}>
     <h2 className="text-sm font-bold text-ink">{extra ? extra.label() : titles()[panel as BuiltinPanel]}</h2>
     {panel === "add" ? <AddLayerMenu side={side} stock={document.stock} domain={design.domain} designId={design.id}
@@ -55,20 +52,20 @@ export function DesignerSidePanel({ panel, design, document, sideName, selection
         onChange={(change) => update((current) => withSide(current, sideName, (value) => {
           const background = typeof change === "function" ? change(value.background) : change;
           return background === value.background ? value : { ...value, background };
-        }))} />
+        }), "join")} />
       <OverlayPicker overlay={side.overlay} readOnly={readOnly}
-        onChange={(overlay) => update((current) => withSide(current, sideName, (value) => ({ ...value, overlay })))} />
+        onChange={(overlay) => update((current) => withSide(current, sideName, (value) => ({ ...value, overlay })), "join")} />
       <WatermarkPicker designId={design.id} watermark={document.watermark} readOnly={readOnly} onAssetColour={onAssetColour}
         onChange={(change) => update((current) => {
           const watermark = typeof change === "function" ? change(current.watermark) : change;
           return watermark === current.watermark ? current : { ...current, watermark };
-        })} />
+        }, "join")} />
     </div> : null}
     {panel === "library" && design.id > 0 ? <AssetLibrary designId={design.id} side={side} stock={document.stock} readOnly={readOnly}
       onAssetColour={onAssetColour} onAdd={editing.add}
       onBackground={(background) => update((current) => withSide(current, sideName, (value) => ({ ...value, background })))} /> : null}
     {panel === "guides" ? <GuidesPanel document={document} sideName={sideName} update={update} readOnly={readOnly} /> : null}
-    {panel === "checks" ? <PreflightPanel issues={allIssues} onPick={onIssue} /> : null}
+    {panel === "checks" ? <PreflightPanel issues={issues} onPick={onIssue} /> : null}
     {panel === "history" && !history ? historyPanel : null}
     {panel === "history" && history ? <HistoryPanel key={design.id} designId={design.id} currentRevision={history.currentRevision} canEdit={editing.canEdit} values={values}
       prepare={history.prepare} onRestored={history.onRestored} onReload={history.onReload} /> : null}

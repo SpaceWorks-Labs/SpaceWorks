@@ -1,7 +1,7 @@
 // The side's layers, top of the stack first: select (Shift/Ctrl/Cmd adds, Alt picks one in a
 // group), reorder, hide, lock, duplicate, delete. Grouped layers carry their group letter.
 import { ph, t } from "@lingui/core/macro";
-import { Fragment, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
 
 import type { Layer } from "./cardTypes";
@@ -20,6 +20,15 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  // Enter and Escape close the name field, so focus goes back to that layer's button instead of the page body.
+  const returnTo = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (renaming !== null || returnTo.current === null) return;
+    const id = returnTo.current;
+    returnTo.current = null;
+    [...list.current?.querySelectorAll<HTMLElement>("[data-layer-button]") ?? []].find((button) => button.dataset.layerButton === id)?.focus();
+  }, [renaming]);
   if (!layers.length) return <p className="text-sm text-muted">{t`No layers on this side yet. Add one above.`}</p>;
   const ordered = [...layers].reverse();
   const labels = groupLabels(layers);
@@ -39,7 +48,7 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
     onPick(id, { additive: event.shiftKey || event.ctrlKey || event.metaKey, single: event.altKey });
   return <div className="grid gap-2">
     <p className="text-xs text-muted">{t`Shift-click to select several. Grouped layers share a letter. Drag a row, or press Alt with the arrow keys, to reorder.`}</p>
-    <ol className="@container grid gap-1" aria-label={t`Layers, top first`}>
+    <ol ref={list} className="@container grid gap-1" aria-label={t`Layers, top first`}>
       {ordered.map((layer, position) => {
         const name = layerName(layer);
         const selected = selection.includes(layer.id);
@@ -71,8 +80,10 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
           {renaming === layer.id ? <input autoFocus className="desk-input m-1 min-h-11 min-w-0 flex-1" maxLength={40} aria-label={t`Layer name`}
             defaultValue={layer.name} placeholder={name}
             onBlur={(event) => { onPatch(layer.id, { name: event.target.value }); setRenaming(null); }}
-            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(null); }} />
-          : <button type="button" aria-pressed={selected} onClick={(event) => pick(layer.id, event)} onKeyDown={(event) => keyMove(event, layer.id)}
+            onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== "Escape") return;
+              returnTo.current = layer.id;
+              if (event.key === "Enter") event.currentTarget.blur(); else setRenaming(null); }} />
+          : <button type="button" data-layer-button={layer.id} aria-pressed={selected} onClick={(event) => pick(layer.id, event)} onKeyDown={(event) => keyMove(event, layer.id)}
             aria-label={layer.locked ? t`${visibleName}, locked` : visibleName}
             className={`flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 px-2 text-left text-sm @md:basis-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${layer.hidden ? "text-muted line-through" : "text-ink"}`}>
             {group ? <span aria-hidden="true" title={t`Group ${group}`}

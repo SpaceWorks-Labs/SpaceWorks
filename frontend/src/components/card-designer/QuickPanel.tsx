@@ -12,12 +12,13 @@ import { relayoutStock } from "./relayout";
 import { stocksFor } from "./cardGeometry";
 import { ColourInput, SelectInput, Toggle } from "./inspectorFields";
 import { brandSwatches, quickItems, setAccentColour, setBackgroundColour, setTextColour, turnPaper, turnPaperStretch } from "./quickEdits";
+import type { RecordMode } from "./undoHistory";
 import type { DesignerEditing } from "./useDesignerEditing";
 import { LiveStatus } from "../ui/LiveStatus";
 
-type Update = (change: (current: CardDocument) => CardDocument) => void;
+type Update = (change: (current: CardDocument) => CardDocument, record?: RecordMode) => void;
 
-function Swatches({ label, value, onPick, disabled }: { label: string; value?: string | null; onPick: (hex: string) => void; disabled: boolean }) {
+function Swatches({ label, customLabel, value, onPick, disabled }: { label: string; customLabel: string; value?: string | null; onPick: (hex: string) => void; disabled: boolean }) {
   return <fieldset className="grid gap-1" disabled={disabled}>
     <legend className="text-xs font-semibold text-muted">{label}</legend>
     <div className="flex flex-wrap gap-1.5">
@@ -26,7 +27,7 @@ function Swatches({ label, value, onPick, disabled }: { label: string; value?: s
         className={`h-11 w-11 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${value?.toUpperCase() === swatch.hex ? "border-accent-ink" : "border-line"}`}
         style={{ background: swatch.hex }} />)}
     </div>
-    <ColourInput label={t`Custom ${label}`} value={value ?? "#FFFFFF"} disabled={disabled} onChange={(hex) => hex && onPick(hex)} />
+    <ColourInput label={customLabel} value={value ?? "#FFFFFF"} disabled={disabled} onChange={(hex) => hex && onPick(hex)} />
   </fieldset>;
 }
 
@@ -38,7 +39,7 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
   const readOnly = !editing.canEdit;
   const [field, setField] = useState("name");
   const [note, setNote] = useState("");
-  const change = (apply: (current: CardDocument) => CardDocument) => { update(apply); setNote(t`The layout was adjusted for the new shape on both sides. Look at the Checks panel for anything to fix.`); };
+  const change = (apply: (current: CardDocument) => CardDocument) => { update(apply); setNote(t`The layout was adjusted for the new shape on both sides. Open Checks in the File menu for anything to fix.`); };
   const background = side.background.kind === "colour" ? side.background.colour : null;
   const textColour = side.layers.find((layer) => layer.kind === "text" || layer.kind === "data_field")?.colour;
   const accent = side.layers.find((layer) => layer.kind === "band" || layer.kind === "shape")?.fill;
@@ -48,12 +49,12 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
     <section className="grid gap-2"><h3 className="text-sm font-semibold text-ink">{t`Style`}</h3>
       <p className="text-xs text-muted">{t`Start from a ready-made look, then adjust the rest here.`}</p>{templates}</section>
     <section className="grid gap-3"><h3 className="text-sm font-semibold text-ink">{t`Colours`}</h3>
-      <Swatches label={t`Background`} value={background} disabled={readOnly}
-        onPick={(hex) => update((current) => setBackgroundColour(current, sideName, hex))} />
-      <Swatches label={t`Text`} value={textColour} disabled={readOnly}
-        onPick={(hex) => update((current) => setTextColour(current, sideName, hex))} />
-      <Swatches label={t`Accent bands and shapes`} value={accent} disabled={readOnly}
-        onPick={(hex) => update((current) => setAccentColour(current, sideName, hex))} />
+      <Swatches label={t`Background`} customLabel={t`Custom background colour`} value={background} disabled={readOnly}
+        onPick={(hex) => update((current) => setBackgroundColour(current, sideName, hex), "join")} />
+      <Swatches label={t`Text`} customLabel={t`Custom text colour`} value={textColour} disabled={readOnly}
+        onPick={(hex) => update((current) => setTextColour(current, sideName, hex), "join")} />
+      <Swatches label={t`Accent bands and shapes`} customLabel={t`Custom accent colour`} value={accent} disabled={readOnly}
+        onPick={(hex) => update((current) => setAccentColour(current, sideName, hex), "join")} />
     </section>
     <section className="grid gap-2"><h3 className="text-sm font-semibold text-ink">{t`Paper and orientation`}</h3>
       <SelectInput label={t`Size`} value={document.stock} disabled={readOnly}

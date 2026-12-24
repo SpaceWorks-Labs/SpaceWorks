@@ -23,7 +23,8 @@ import type { Ruler } from "./useGuideDrag";
 import { LayerInspector } from "./LayerInspector";
 import type { PickModifiers } from "./LayerList";
 import { holderPhotoState, SAMPLE_PHOTO } from "./photoVariant";
-import { issueCount, preflight } from "./preflight";
+import { designIssues } from "./designIssues";
+import { issueCount } from "./preflight";
 import { previewLabel, previewValues, type PreviewPerson } from "./previewPerson";
 import { clickSelection, pruneSelection } from "./selection";
 import { SelectionInspector } from "./SelectionInspector";
@@ -31,6 +32,8 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useCardDesign } from "./useCardDesign";
 import { useCardFonts } from "./useCardFonts";
 import { ModeSwitch, useStudioMode } from "./ModeSwitch";
+import { Modal } from "../ui/Modal";
+import { PreflightPanel } from "./PreflightPanel";
 import { QuickPanel } from "./QuickPanel";
 import { StudioTemplates } from "./StudioTemplates";
 import { useDesignerEditing } from "./useDesignerEditing";
@@ -87,7 +90,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
   const documentColours = useMemo(() => collectColours(document), [document]);
   const proof = useCallback(() => exactPreview(design.id, document, view.side, { format: "png", longNames: false, dpi: 150 }),
     [design.id, document, view.side]);
-  const issues = useMemo(() => preflight(document, design.domain, assetColours), [document, design.domain, assetColours]);
+  const issues = useMemo(() => designIssues(document, design.domain, assetColours), [document, design.domain, assetColours]);
   useCardFonts(design.id, useMemo(() => [document], [document]), values);
   const editing = useDesignerEditing({ update, sideName: view.side, side, stock: document.stock, selection, setSelection, canEdit,
     safeMm: document.guides?.safe_mm });
@@ -116,6 +119,8 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
 
   const advanced = mode === "advanced";
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  // Quick mode (always used on a phone) has no Checks panel, so the same list opens in a dialog (screens-06 F12).
+  const [checksOpen, setChecksOpen] = useState(false);
   const flushForTools = async () => {
     if (!await working.flush()) throw new Error(t`Save your draft before continuing.`);
   };
@@ -145,7 +150,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
         <DesignToolbar design={design} document={document} view={view} onAdopt={adopt} canEdit={canEdit} flush={flushForTools}
           person={person} onPerson={setPerson} zoom={zoom} onZoom={setZoom}
           checks={{ count: issueCount(issues), errors: issues.filter((issue) => issue.severity === "error").length }}
-          onShowChecks={() => { changeMode("advanced"); setPanel("checks"); }} onShortcuts={() => setShortcuts(true)}
+          onShowChecks={() => { if (advanced) setPanel("checks"); else setChecksOpen(true); }} onShortcuts={() => setShortcuts(true)}
           history={{ undo: working.undo, redo: working.redo, canUndo: working.canUndo, canRedo: working.canRedo }} />
       </div>
     </header>
@@ -160,7 +165,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
       <div className={panelBox}>
         {advanced ? <DesignerSidePanel panel={panel} design={design} document={document} sideName={view.side}
           selection={selection} editing={editing} onPick={pick} onAssetColour={rememberColour} update={update}
-          issues={issues} onIssue={showIssue} values={values} assetColours={assetColours}
+          issues={issues} onIssue={showIssue} values={values}
           history={{ currentRevision: design.revision, prepare: async () => {
             if (working.status === "pending" || working.status === "saving") await working.flush();
             return working.currentRevision();
@@ -202,13 +207,16 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
       {advanced ? <aside className={panelBox} aria-label={t`Layer settings`}>
         {primary ? <>
           <h3 className="mb-1 truncate text-sm font-bold text-ink">{layerName(primary)}</h3>
-          <LayerInspector side={side} layer={primary} designId={design.id} stock={document.stock} assetColours={assetColours}
+          <LayerInspector key={primary.id} side={side} layer={primary} designId={design.id} stock={document.stock} assetColours={assetColours}
             answerFields={design.answer_fields} onAssetColour={rememberColour}
             readOnly={!canEdit} onChange={(change) => editing.patchOne(primary.id, change)} />
         </> : selection.length > 1 ? <SelectionInspector side={side} selection={selection} editing={editing} />
           : <p className="text-sm text-muted">{t`Select a layer on the card or in the Layers list to change it. Shift-click to select several.`}</p>}
       </aside> : null}
     </div>
+    <Modal open={checksOpen} title={t`Checks`} onClose={() => setChecksOpen(false)}>
+      <PreflightPanel issues={issues} onPick={(sideName, layerId) => { setChecksOpen(false); showIssue(sideName, layerId); }} />
+    </Modal>
     <ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} />
     {!advanced ? null : templates}
   </section></GuideLockContext.Provider></ColourToolsProvider></BrandKitProvider>;

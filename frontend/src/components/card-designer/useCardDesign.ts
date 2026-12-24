@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { StructuredApiError } from "../../lib/api";
 import type { CardDesign, CardDocument } from "./cardTypes";
 import { designKey, saveDesign } from "./designerApi";
+import { useJoinedEdits, type RecordMode } from "./undoHistory";
 import { clearDeviceDraft, readDeviceDraft, writeDeviceDraft, type DeviceDraft } from "./deviceDraft";
 
 export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
@@ -24,6 +25,7 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
   const [undoStack, setUndo] = useState<CardDocument[]>([]);
   const [redoStack, setRedo] = useState<CardDocument[]>([]);
   const [storedDraft, setDeviceDraft] = useState<DeviceDraft | null>(() => canEdit ? readDeviceDraft(design.id, design.revision) : null);
+  const edits = useJoinedEdits();
   const revision = useRef(design.revision);
   const latest = useRef(design.document);
   const persisted = useRef(design.document);
@@ -138,50 +140,55 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
     setDeviceDraft(null);
   }, [design.id, design.revision]);
 
-  const update = useCallback((change: (current: CardDocument) => CardDocument, record = true) => {
+  const update = useCallback((change: (current: CardDocument) => CardDocument, record: RecordMode = true) => {
     if (!mounted.current || !canEdit) return;
     const previous = latest.current;
     const next = change(previous);
     if (next === previous) return;
-    if (record) {
+    if (record !== "join") edits.reset();
+    if (record && !(record === "join" && edits.joins(previous, next))) {
       setUndo((stack) => [...stack.slice(-(HISTORY - 1)), previous]);
       setRedo([]);
     }
     latest.current = next;
     setDocument(next);
     schedule();
-  }, [canEdit, schedule]);
+  }, [canEdit, edits, schedule]);
 
   const checkpoint = useCallback(() => {
+    edits.reset();
     setUndo((stack) => [...stack.slice(-(HISTORY - 1)), latest.current]);
     setRedo([]);
-  }, []);
+  }, [edits]);
 
   // Stacks are read from state but changed outside the setState updaters, so React's
   // StrictMode double-invocation cannot push a snapshot twice.
   const undo = useCallback(() => {
     const previous = undoStack[undoStack.length - 1];
     if (!previous) return;
+    edits.reset();
     setUndo(undoStack.slice(0, -1));
     setRedo([...redoStack, latest.current]);
     latest.current = previous;
     setDocument(previous);
     schedule();
-  }, [undoStack, redoStack, schedule]);
+  }, [edits, undoStack, redoStack, schedule]);
 
   const redo = useCallback(() => {
     const next = redoStack[redoStack.length - 1];
     if (!next) return;
+    edits.reset();
     setRedo(redoStack.slice(0, -1));
     setUndo([...undoStack, latest.current]);
     latest.current = next;
     setDocument(next);
     schedule();
-  }, [undoStack, redoStack, schedule]);
+  }, [edits, undoStack, redoStack, schedule]);
 
   /** Take a server copy as the working copy (after a reset, an import or a reload): local edits are dropped. */
   const adopt = useCallback((fresh: CardDesign) => {
     clearTimer();
+    edits.reset();
     adoption.current += 1;
     conflicted.current = false;
     revision.current = fresh.revision;
@@ -193,7 +200,7 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
     setDeviceDraft(null);
     setStatus("saved");
     setError(null);
-  }, [clearTimer]);
+  }, [clearTimer, edits]);
 
   useEffect(() => {
     // A newer server copy can replace the working copy once every local edit has been saved.

@@ -13,7 +13,7 @@ import { BoxSpinner } from "../BoxSpinner";
 import { ErrorText } from "../ui/ErrorText";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Background, Layer, Side } from "./cardTypes";
-import { useAssetUrl } from "./CardLayerView";
+import { useAssetResult } from "./CardLayerView";
 import { MAX_LAYERS, newLayer } from "./designDocument";
 import { UploadButton } from "./BackgroundPicker";
 import { usePagedList } from "./pagedList";
@@ -35,10 +35,12 @@ export function useAssetLibrary(designId: number) {
 }
 
 function Thumb({ designId, asset }: { designId: number; asset: LibraryAsset }) {
-  const url = useAssetUrl(designId, asset.asset_id);
+  const { url, failed } = useAssetResult(designId, asset.asset_id);
   return <div className="grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-control border border-line"
     style={{ background: /^#[0-9A-F]{6}$/i.test(asset.mean_colour) ? asset.mean_colour : undefined }}>
-    {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <BoxSpinner size={20} mono />}
+    {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : failed
+      ? <span className="m-1 rounded-control bg-panel px-2 py-1 text-center text-xs text-muted">{t`This picture could not be loaded.`}</span>
+      : <BoxSpinner size={20} mono />}
   </div>;
 }
 

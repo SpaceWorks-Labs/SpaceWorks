@@ -24,6 +24,7 @@ import * as certificateInspectors from "./CertificateInspectors";
 import { CROP_ASPECTS, type ImageCropDialogProps } from "./cropTypes";
 import { newLayer } from "./designDocument";
 import { doc, layer, side } from "./designerFixtures.test";
+import { designIssues } from "./designIssues";
 import { DesignerSidePanel } from "./DesignerSidePanel";
 import * as imageInspectors from "./ImageInspectors";
 import * as layerImage from "./layerViewsImage";
@@ -127,8 +128,7 @@ describe("the rail and the side panel", () => {
     lanes.brand.preflightChecks = [(_document: CardDocument, context: { assetColours: Record<string, string> }) =>
       [{ id: "alt:front:l1", severity: "warn", side: "front", layerId: "l1", message: `No alt text (${Object.keys(context.assetColours).length})` }]];
     render(<DesignerSidePanel panel="checks" design={subject} document={document} sideName="front" selection={[]} editing={editing}
-      onPick={() => undefined} onAssetColour={() => undefined} update={() => undefined} issues={[]} onIssue={() => undefined} values={{}}
-      assetColours={{ a: "#000000" }} />);
+      onPick={() => undefined} onAssetColour={() => undefined} update={() => undefined} issues={designIssues(document, "member_cards", { a: "#000000" })} onIssue={() => undefined} values={{}} />);
     expect(screen.getByText("No alt text (1)")).toBeTruthy();
   });
 

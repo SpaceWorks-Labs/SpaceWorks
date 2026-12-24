@@ -11,6 +11,7 @@ from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.notifications.preferences import mandatory_email
 from .dispatch_policy import never_deferred
 from .models_contract import NotificationEnvelope
+from .notification_written_for import written_for
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +146,7 @@ def emit(*, makerspace, recipient, feature, stream, event, audience, dedup_key,
         envelope, created = NotificationEnvelope.objects.get_or_create(dedup_key=dedup_key, defaults={
             "makerspace": makerspace, "recipient": recipient, "feature": feature,
             "stream": stream, "event": event, "audience": audience,
+            "written_for": written_for(audience, source_kind),
             "source_kind": source_kind, "source_id": str(source_id), "revision": str(revision),
             "subject_type": subject_type, "subject_id": str(subject.pk) if subject else "",
             "scope": scope.as_dict() if hasattr(scope, "as_dict") else scope or {},

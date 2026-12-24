@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 def envelope(space, user, body="Personal content"):
     return NotificationEnvelope.objects.create(
         makerspace=space, recipient=user, feature="bookings", stream="bookings", event="confirmed",
-        audience="requester", message_body=body, source_kind="bookings.booking", source_id="1",
+        audience="requester", written_for="recipient", message_body=body, source_kind="bookings.booking", source_id="1",
         dedup_key=uuid4().hex,
     )
 

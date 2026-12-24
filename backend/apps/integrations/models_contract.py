@@ -5,6 +5,7 @@ from django.db import models
 
 from apps.encryption.mappers import ScopedPiiModelMixin
 from .notification_enums import NotificationChannel
+from .notification_written_for import CHOICES as WRITTEN_FOR
 
 
 class NotificationEnvelope(ScopedPiiModelMixin, models.Model):
@@ -13,6 +14,8 @@ class NotificationEnvelope(ScopedPiiModelMixin, models.Model):
     stream = models.CharField(max_length=32, blank=True)
     event = models.CharField(max_length=64)
     audience = models.CharField(max_length=16, choices=[(v, v) for v in ("staff", "requester", "member")])
+    # Who the text was written for; blank on rows from before this column.
+    written_for = models.CharField(max_length=9, choices=WRITTEN_FOR, blank=True, default="", db_default="")
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE)
     subject_type = models.ForeignKey("contenttypes.ContentType", null=True, on_delete=models.SET_NULL)
     subject_id = models.CharField(max_length=64, blank=True)

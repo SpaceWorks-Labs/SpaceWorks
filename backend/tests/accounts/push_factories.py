@@ -12,7 +12,7 @@ def push_parent(space, recipient, *, feature="hardware_requests", audience="memb
     envelope = NotificationEnvelope.objects.create(
         makerspace=space, recipient=recipient, feature=feature, event="accepted", audience=audience,
         source_kind="hardware_requests.lifecycle", source_id="1", dedup_key=uuid4().hex,
-        message_body="Your request was accepted",
+        message_body="Your request was accepted", written_for="recipient" if audience != "staff" else "staff",
     )
     return NotificationDelivery.objects.create(
         makerspace=space, envelope=envelope, channel="native_push", target_key=uuid4().hex,

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.encryption.mappers import ScopedPiiModelMixin
+from apps.integrations.notification_written_for import CHOICES as WRITTEN_FOR
 from .inbox_scope import validate_notification_scope
 
 
@@ -19,6 +20,8 @@ class NotificationInboxRow(ScopedPiiModelMixin, models.Model):
     # One lifecycle fan-out has one identity, even when a user has several roles.
     event_key = models.UUIDField()
     audience = models.CharField(max_length=8, choices=Audience.choices, default=Audience.STAFF)
+    # Who the text was written for; blank on rows from before this column.
+    written_for = models.CharField(max_length=9, choices=WRITTEN_FOR, blank=True, default="", db_default="")
     scope = models.JSONField(default=dict, blank=True, validators=[validate_notification_scope])
     title = models.TextField()
     summary = models.TextField(blank=True)

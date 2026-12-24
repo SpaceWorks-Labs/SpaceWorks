@@ -6,6 +6,8 @@ export repeats the list to the person (``subject_left_out.left_out_report``).
 
 from django.utils.translation import gettext_noop
 
+from apps.integrations.notification_written_for import own_envelope_text
+
 STAFF_NOTE = gettext_noop("Staff can write notes or reasons here. This file does not show their text. The space's privacy "
                           "contact handles requests for it.")
 KEY = gettext_noop("A secret, a storage address or an internal check value. Copying it could let someone act as you.")
@@ -15,6 +17,8 @@ GUARDIAN = gettext_noop("Your guardian's own details. This file only says that a
 OWN_WORDS_ONLY = gettext_noop("In this file only when you are the person who wrote it or whom it names.")
 TAX_OR_BANK = gettext_noop("A tax or bank number. It is stored encrypted and never written to a readable file; ask the space.")
 
+STAFF_TEXT = gettext_noop("In this file only when the text was written for you. Text written for staff can name other people. "
+                          "For some older messages it is not recorded who the text was written for, so it is left out.")
 NOT_SENT = gettext_noop("A decision that has not been sent yet. It is in this file once it is sent.")
 
 _FILE_KEYS = "object_key staging_key final_version_id sha256"
@@ -122,7 +126,6 @@ AUTHORED = {
 }
 # A staff member's messages describe the people they work for, so the file names the message, not its text.
 MESSAGE = "integrations.NotificationEnvelope"
-OWN_AUDIENCES = frozenset({"requester", "member", "owner", "user", "applicant"})
 _UNSENT = frozenset({"outcome", "reason_code", "stage", "sent_revision", "expected_subject_version", "batch"})
 
 
@@ -132,7 +135,7 @@ def hidden_columns(label, row, subject_ids):
     for whose, (_reason, names) in AUTHORED.get(label, {}).items():
         if getattr(row, f"{whose}_id") not in subject_ids:
             hidden.update(names.split())
-    if label == MESSAGE and row.audience not in OWN_AUDIENCES:
+    if label == MESSAGE and not own_envelope_text(row):
         hidden.add("message_body")
     if label == "events.ApplicationDecision" and row.sent_at is None:
         hidden |= _UNSENT  # nobody has been told yet
@@ -145,5 +148,5 @@ def withheld():
         yield from ((label, reason, names.split()) for reason, names in groups.items())
     for label, groups in AUTHORED.items():
         yield from ((label, reason, names.split()) for reason, names in groups.values())
-    yield MESSAGE, MIXED_TEXT, ["message_body"]
+    yield MESSAGE, STAFF_TEXT, ["message_body"]
     yield "events.ApplicationDecision", NOT_SENT, sorted(_UNSENT)

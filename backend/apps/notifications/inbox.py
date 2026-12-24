@@ -14,6 +14,7 @@ from apps.notifications.inbox_scope import scope_snapshot
 from apps.notifications.preferences import personal_enabled
 from apps.integrations.recipients_addressed import addressed_recipients
 from apps.integrations.recipients_owners import eligible_owner
+from apps.integrations.notification_written_for import RECIPIENT, STAFF, written_for
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,7 @@ def write_envelope_inbox(envelope, rendered):
         ).get_or_create(makerspace_id=envelope.makerspace_id, user_id=envelope.recipient_id,
             event_key=uuid5(NAMESPACE_URL, envelope.dedup_key), defaults={
                 "feature": envelope.feature, "event": envelope.event, "audience": audience,
+                "written_for": written_for(envelope.audience, envelope.source_kind),
                 "scope": scope, "title": rendered.get("subject", "Space Works")[:200],
                 "summary": rendered.get("text", "")[:2000], "link": safe_link(rendered.get("link", "")),
             })
@@ -103,7 +105,8 @@ def _write_matrix_inbox(makerspace, feature, event, payload, event_key):
             ).get_or_create(
                 makerspace=makerspace, user_id=user_id, event_key=event_key,
                 defaults={"feature": feature, "event": event, "title": delivery.title[:200],
-                          "audience": "member" if user_id in member_ids else "staff", "scope": stored_scope,
+                          "audience": "member" if user_id in member_ids else "staff",
+                          "written_for": RECIPIENT if user_id in member_ids else STAFF, "scope": stored_scope,
                           "summary": delivery.summary[:12000], "link": safe_link(delivery.link)},
             )
             if created:

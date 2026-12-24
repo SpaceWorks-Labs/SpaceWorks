@@ -9,7 +9,7 @@ RUNTIME_FIELDS = {
     # authority never travel in a tenant dump. Only the owning principal can read
     # this explicit projection; credentials, routing snapshots and provider IDs
     # have no personal-export column.
-    "integrations.NotificationEnvelope": ("id", "makerspace_id", "feature", "stream", "event", "audience", "scope", "message_body", "source_kind", "source_id", "revision", "timing_policy", "available_at", "processed_at", "created_at"),
+    "integrations.NotificationEnvelope": ("id", "makerspace_id", "feature", "stream", "event", "audience", "written_for", "scope", "message_body", "source_kind", "source_id", "revision", "timing_policy", "available_at", "processed_at", "created_at"),
     "integrations.NotificationDelivery": ("id", "makerspace_id", "envelope_id", "channel", "provider", "state", "attempt_count", "ambiguous_count", "next_attempt_at", "last_error", "created_at", "updated_at"),
     "integrations.NotificationEndpoint": ("id", "makerspace_id", "channel", "provider", "destination", "provider_subject", "verification_state", "verified_at", "consented_at", "consent_version", "revoked_at", "last_inbound_at", "created_at"),
     "integrations.MessagingDelivery": ("id", "makerspace_id", "channel", "audience", "feature", "event", "status", "progress_rank", "skip_reason", "error_code", "attempts", "estimated_segments", "billed_segments", "created_at", "accepted_at", "sent_at", "delivered_at", "read_at", "failed_at"),

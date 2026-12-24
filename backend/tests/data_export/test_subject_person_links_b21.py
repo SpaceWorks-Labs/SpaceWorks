@@ -183,11 +183,18 @@ def test_a_job_collected_by_somebody_else_does_not_name_them(collector, sees_nam
     assert "Casey Collector" in part.values() and not {"Bracket", OTHER} & set(part.values())
 
 
-@pytest.mark.parametrize(("audience", "copied"), [("requester", True), ("member", True), ("staff", False), ("new", False)])
-def test_a_staff_members_file_names_the_message_but_not_its_text(audience, copied):
+@pytest.mark.parametrize(("audience", "source", "stored", "copied"), [
+    ("requester", "bookings.lifecycle", "", True), ("staff", "bookings.lifecycle", "", False),
+    ("new", "bookings.lifecycle", "", False), ("member", "membership.lifecycle", "", True),
+    ("member", "events.grant_staff", "", False), ("member", "bookings.grant_alert", "", False),
+    ("member", "bookings.outcome", "", False), ("requester", "bookings.outcome", "", True),
+    ("member", "retired.source", "", False),  # an older row nobody can tell: the text stays out
+    ("requester", "retired.source", "recipient", True), ("member", "membership.lifecycle", "staff", False)])
+def test_a_staff_members_file_names_the_message_but_not_its_text(audience, source, stored, copied):
     label = "integrations.NotificationEnvelope"
     row = NotificationEnvelope(pk=1, makerspace_id=4, recipient_id=ME, feature="bookings", event="requested",
-                               audience=audience, message_body="Bea Booker asked for the wood shop")
+                               audience=audience, source_kind=source, written_for=stored,
+                               message_body="Bea Booker asked for the wood shop")
     data = runtime_record(label, row, {ME})
     assert data["event"] == "requested" and ("message_body" in data) is copied
 

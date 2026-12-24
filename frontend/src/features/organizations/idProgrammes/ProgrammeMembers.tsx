@@ -13,12 +13,14 @@ import { SheetPreviewDialog } from "../../cards/SheetPreviewDialog";
 import { StaffPhotoDialog } from "../../cards/StaffPhotoDialog";
 import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecide, useDeleteProgrammeCard, useEraseProgrammeCard, useProgrammeCards,
   type Programme, type ProgrammeCard, type ProgrammeCardStatus } from "./api";
+import { RenewAllCards } from "./RenewAllCards";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const STATUS: Record<ProgrammeCardStatus, { label: string; tone: "warn" | "success" | "danger" | "neutral" }> = {
   pending: { label: t`Waiting for approval`, tone: "warn" }, approved: { label: t`Approved`, tone: "success" },
@@ -86,8 +88,9 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
         placeholder={t`ID number or exact email`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); clearSelection(); }} />
     </div>
     {manage ? <AddPerson programmeId={programme.id} /> : null}
-    {manage && !selected.length && programme.counts.approved ? <div>
+    {manage && !selected.length && programme.counts.approved ? <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button min-h-11" onClick={() => setSheetFor([])}>{t`Print sheet of all approved cards…`}</button>
+      <RenewAllCards programmeId={programme.id} approved={programme.counts.approved} />
     </div> : null}
     {manage && selected.length ? <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-2 text-sm" role="region" aria-label={t`Selected cards`}>
       <span className="font-semibold text-ink">{plural(ph({ count: selected.length }), { one: "# selected on this page", other: "# selected on this page" })}</span>
@@ -189,6 +192,7 @@ function AddPerson({ programmeId }: { programmeId: number }) {
   const add = useAddProgrammeCard(programmeId);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  useUnsavedWork([name, email].some(Boolean));
   const submitting = useRef(false);
   const ready = Boolean(name.trim()) && email.includes("@");
   return <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {

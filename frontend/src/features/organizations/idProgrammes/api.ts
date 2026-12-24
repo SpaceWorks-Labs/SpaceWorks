@@ -126,6 +126,25 @@ export function useDecide(id: number) {
     staffRequest<{ changed: number }>(`/admin/id-programmes/${id}/cards/decide`, json("POST", input)), onSuccess: refresh });
 }
 
+/** Renews batch by batch until nothing is left; `onBatch` gets the running total, also before a later batch fails. */
+export function useRenewAll(id: number) {
+  const refresh = useInvalidateCards(id);
+  return useMutation({
+    mutationFn: async ({ onBatch, wanted }: { onBatch: (total: number) => void; wanted: () => boolean }) => {
+      let total = 0;
+      while (wanted()) {
+        const { changed, remaining } = await staffRequest<{ changed: number; remaining?: number }>(
+          `/admin/id-programmes/${id}/cards/decide`, json("POST", { action: "renew", all: true }));
+        total += changed;
+        onBatch(total);
+        if (!changed || !remaining) break;
+      }
+      return total;
+    },
+    onSettled: refresh,
+  });
+}
+
 export function useImportPreview(id: number) {
   return useMutation({ mutationFn: (input: ImportInput) =>
     staffRequest<ImportPreview>(`/admin/id-programmes/${id}/imports/preview`, json("POST", input)) });

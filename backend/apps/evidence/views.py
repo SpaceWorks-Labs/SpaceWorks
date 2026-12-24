@@ -26,6 +26,7 @@ from apps.evidence.serializers import (
     EvidenceUrlRequestSerializer,
     EvidenceUrlResponseSerializer,
 )
+from apps.evidence.receipt_recovery import staging_may_be_shown
 from apps.evidence.responses import storage_unavailable_response, unusable_response
 from apps.evidence.services_upload import issue_upload
 from apps.evidence.storage import (
@@ -187,6 +188,8 @@ class EvidenceDetailView(generics.RetrieveAPIView):
             if object_exists(photo.object_key):
                 readable_key = photo.object_key
             elif object_exists(staging_key(photo.object_key)):
+                if not staging_may_be_shown(photo):
+                    return unusable_response("not_accepted")
                 readable_key = staging_key(photo.object_key)
         except StorageUnavailable:
             logger.warning(

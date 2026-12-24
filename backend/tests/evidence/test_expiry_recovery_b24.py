@@ -1,5 +1,5 @@
 """backend-B24-r3 F1 F2 (decision 2284): an expiry that did not finish is settled everywhere, and never by deleting."""
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -14,11 +14,20 @@ FINAL = "evidence/1/issue/abc"
 STAGED = "staging/" + FINAL
 
 
+ACCEPTED = datetime(2026, 12, 20, tzinfo=UTC)
+
+
+def _head(size=7, day=1):
+    return {"ContentLength": size, "LastModified": datetime(2026, 12, day, tzinfo=UTC)}
+
+
 class Bucket:
     """Only reads and writes exist: any delete call is an AttributeError."""
 
     def __init__(self, current=(), versions=(), listing=True):
-        self.current, self.versions, self.listing, self.copies = set(current), list(versions), listing, []
+        # A plain key is the accepted file: the recorded size, stored before the acceptance.
+        self.current = current if isinstance(current, dict) else dict.fromkeys(current, _head())
+        self.versions, self.listing, self.copies = list(versions), listing, []
 
     def list_object_versions(self, *, Prefix, **_):
         if not self.listing:
@@ -31,16 +40,18 @@ def _use(monkeypatch, bucket):
     monkeypatch.setattr(storage, "_client", lambda: bucket)
     monkeypatch.setattr(storage, "deletion_contract", lambda client, name: False)
     monkeypatch.setattr(storage, "object_exists", lambda key: key in bucket.current)
+    monkeypatch.setattr(storage, "object_head", lambda key: bucket.current.get(key))
     monkeypatch.setattr(storage, "copy_object",
                         lambda source, dest, version_id=None, exact_bytes=None: bucket.copies.append((source, dest, version_id)))
 
 
-def _version(key, version, day):
-    return {"Key": key, "VersionId": version, "LastModified": datetime(2026, 12, day)}
+def _version(key, version, day, size=7):
+    return {"Key": key, "VersionId": version, "LastModified": datetime(2026, 12, day, tzinfo=UTC), "Size": size}
 
 
-def _photo(state="consumed"):
-    return SimpleNamespace(object_key=FINAL, consumption_state=state)
+def _photo(state="consumed", **record):
+    record = {"status": "finalized", "size_bytes": 7, "updated_at": ACCEPTED, **record}
+    return SimpleNamespace(object_key=FINAL, consumption_state=state, upload_finalization=SimpleNamespace(**record))
 
 
 @pytest.mark.parametrize("bucket,state,kept,copies", [
@@ -52,11 +63,67 @@ def _photo(state="consumed"):
     (Bucket(versions=[_version(STAGED, "s", 1)]), "consumed", True, [(STAGED, FINAL, "s")]),
     (Bucket(versions=[_version(STAGED, "s", 1)]), "unconsumed", True, [(STAGED, STAGED, "s")]),
     (Bucket(), "consumed", False, []),
+    # The accepted file wins over a second upload that was left on the staging key.
+    (Bucket({STAGED}, [_version(FINAL, "old", 1)]), "consumed", True, [(FINAL, FINAL, "old")]),
+    (Bucket({STAGED: _head(day=25)}, [_version(STAGED, "late", 25), _version(STAGED, "first", 1)]),
+     "consumed", True, [(STAGED, FINAL, "first")]),
 ])
 def test_any_file_left_is_kept_or_copied_back(monkeypatch, bucket, state, kept, copies):
     _use(monkeypatch, bucket)
     assert receipt_recovery._file_is_there(_photo(state)) is kept
     assert bucket.copies == copies
+
+
+@pytest.mark.parametrize("current,versions,record", [
+    ({STAGED: _head(size=8)}, [], {}),
+    ({STAGED: _head(day=25)}, [], {}),
+    ({STAGED: _head()}, [], {"status": "pending"}),
+    ({STAGED: _head()}, [], {"size_bytes": None}),
+    ({}, [_version(STAGED, "late", 25)], {}),
+])
+@pytest.mark.parametrize("state", ["consumed", "legacy_unknown"])
+def test_a_staging_file_that_is_not_proven_never_becomes_the_photo(monkeypatch, current, versions, record, state):
+    bucket = Bucket(current, versions)
+    _use(monkeypatch, bucket)
+    with pytest.raises(storage.EvidenceObjectValidationError) as caught:
+        receipt_recovery._file_is_there(_photo(state, **record))
+    assert receipt_recovery._refusal(caught.value) == "not_accepted"
+    assert bucket.copies == []
+
+
+def test_a_photo_without_an_acceptance_record_proves_nothing(monkeypatch):
+    bucket = Bucket({STAGED})
+    _use(monkeypatch, bucket)
+    photo = SimpleNamespace(object_key=FINAL, consumption_state="legacy_unknown")
+    with pytest.raises(storage.EvidenceObjectValidationError):
+        receipt_recovery._file_is_there(photo)
+
+
+@pytest.mark.parametrize("status,state,head,shown", [
+    ("expiring", "consumed", _head(), True),
+    ("expiring", "consumed", _head(day=25), False),
+    ("expiring", "legacy_unknown", _head(size=8), False),
+    ("expiring", "unconsumed", _head(day=25), True),  # nobody accepted it yet, and nobody claims so
+    ("unusable", "consumed", _head(day=25), True),  # answered before the storage is asked
+    (None, "consumed", _head(day=25), True),
+])
+def test_readers_ask_for_the_same_proof(monkeypatch, status, state, head, shown):
+    _use(monkeypatch, Bucket({STAGED: head}))
+    photo = _photo(state)
+    if status:
+        photo.object_retention_state = SimpleNamespace(status=status)
+    assert receipt_recovery.staging_may_be_shown(photo) is shown
+
+
+@pytest.mark.django_db
+def test_the_evidence_link_never_serves_an_unproven_staging_file(lab, monkeypatch):
+    from tests.test_evidence import authenticated_client, detail_url
+    photo = _stuck(lab, "unproven")
+    _use(monkeypatch, Bucket({storage.staging_key(photo.object_key)}))
+    monkeypatch.setattr("apps.evidence.views.object_exists", lambda key: key == storage.staging_key(photo.object_key))
+    monkeypatch.setattr("apps.evidence.views.presigned_get_url", lambda *_: pytest.fail("no link may be signed"))
+    answer = authenticated_client(lab[1]).get(detail_url(photo))
+    assert (answer.status_code, answer.json()["code"]) == (409, "evidence_unusable")
 
 
 def test_an_unreadable_history_is_never_taken_for_an_empty_one(monkeypatch):
@@ -295,7 +362,7 @@ def test_a_refused_file_ends_unusable_after_three_tries_and_blocks_nothing(lab, 
     receipt_recovery.recover_interrupted_expiries(now=timezone.now())
     state = EvidenceObjectRetentionState.objects.get(evidence=photo)
     assert (state.status, state.last_error, state.claim_token) == ("unusable", "invalid_image", None)
-    assert bucket.current == {storage.staging_key(photo.object_key)}
+    assert set(bucket.current) == {storage.staging_key(photo.object_key)}
     assert AuditLog.objects.get(action="evidence.file_unusable").meta["reason"] == "invalid_image"
     _collect(lab[0])
     modes = {"private": "versioned", "public_image": "versioned"}

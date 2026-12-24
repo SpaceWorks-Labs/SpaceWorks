@@ -6,7 +6,9 @@ spaces. A file that is still there goes back to normal; one hidden behind a dele
 back; only when no version of it is left does the row end as `expired`. Nothing here deletes a file:
 that is the sweep's own work, so a photo a running sweep may still expire is left to that sweep.
 
-A file that fails the upload checks (not an image, wrong size) would fail them at every run. After
+A leftover staging file replaces the accepted photo only when it is proven to be that very file.
+
+A file that fails these checks (not an image, wrong size, not the accepted one) fails at every run. After
 `TRIES` refusals the row ends as `unusable`: staff see the reason on the record, the stored file stays
 where it is, and backups and moves go on without it. A storage error is not a refusal: it is retried.
 """
@@ -127,19 +129,57 @@ def _file_is_there(photo):
     staged = storage.staging_key(final)
     if storage.object_exists(final):
         return True
-    # An upload nobody attached yet keeps its staging place: attaching it is what promotes it.
-    unattached = photo.consumption_state == EvidencePhoto.ConsumptionState.UNCONSUMED
-    if storage.object_exists(staged):
-        if not unattached:
-            storage.copy_object(staged, final, exact_bytes=_accepted_size(photo))
-        return True
-    for key in (final, staged):
-        version = storage.newest_version(key)
-        if version is not None:
-            storage.copy_object(key, key if unattached else final, version_id=version,
-                                exact_bytes=_accepted_size(photo))
+    if photo.consumption_state == EvidencePhoto.ConsumptionState.UNCONSUMED:
+        # An upload nobody attached yet keeps its staging place: attaching it is what promotes it.
+        if storage.object_exists(staged):
             return True
-    return False
+        for key in (final, staged):
+            version = storage.newest_version(key)
+            if version is not None:
+                storage.copy_object(key, key, version_id=version, exact_bytes=_accepted_size(photo))
+                return True
+        return False
+    # Uploads never write the final key, so every version of it is the accepted file.
+    version = storage.newest_version(final)
+    if version is not None:
+        storage.copy_object(final, final, version_id=version, exact_bytes=_accepted_size(photo))
+        return True
+    found, version = _accepted_staging(photo, staged)
+    if found:
+        storage.copy_object(staged, final, version_id=version, exact_bytes=_accepted_size(photo))
+    return found
+
+
+def _accepted_staging(photo, staged):
+    """(found, version): the staging key stays writable while its upload link lives, so its file has to prove itself."""
+    accepted = _accepted_test(photo)
+    head = storage.object_head(staged)
+    if head is not None and accepted(head["ContentLength"], head.get("LastModified")):
+        return True, None
+    version = storage.newest_version(staged, accept=lambda row: accepted(row["Size"], row["LastModified"]))
+    if version is not None:
+        return True, version
+    if head is not None or storage.newest_version(staged) is not None:
+        raise storage.EvidenceObjectValidationError("not_accepted", "The staged file is not proven to be the accepted one.")
+    return False, None
+
+
+def staging_may_be_shown(photo):
+    """Readers: while a row is still `expiring`, a staging file needs the proof the recovery asks for."""
+    state = getattr(photo, "object_retention_state", None)
+    if (state is None or state.status != State.Status.EXPIRING
+            or photo.consumption_state == EvidencePhoto.ConsumptionState.UNCONSUMED):
+        return True
+    head = storage.object_head(storage.staging_key(photo.object_key))
+    return head is not None and _accepted_test(photo)(head["ContentLength"], head.get("LastModified"))
+
+
+def _accepted_test(photo):
+    """The accepted file has the recorded size and was there before its acceptance was recorded."""
+    record = getattr(photo, "upload_finalization", None)
+    if record is None or record.status != "finalized" or not record.size_bytes:
+        return lambda size, written: False
+    return lambda size, written: size == record.size_bytes and written is not None and written <= record.updated_at
 
 
 def _accepted_size(photo):

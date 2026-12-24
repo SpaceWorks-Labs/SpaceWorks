@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto, EvidenceUploadFinalization
 from apps.evidence.retention_policy import eligible_objects
 from apps.evidence.serializers import EvidenceUrlRequestSerializer
 from apps.evidence.views import EvidenceDetailView
@@ -81,14 +81,17 @@ def test_a_receipt_that_already_expired_answers_410(monkeypatch):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("where,status", [("", 200), ("staging/", 200), (None, 410)])
-def test_a_receipt_left_expiring_is_served_from_wherever_it_is(monkeypatch, where, status):
-    """backend-B24-r3 F2: the first upload still counts as the file until the next sweep copies it back."""
+@pytest.mark.parametrize("where,size,status", [("", 4, 200), ("staging/", 4, 200), ("staging/", 5, 409), (None, 4, 410)])
+def test_a_receipt_left_expiring_is_served_from_wherever_it_is(monkeypatch, where, size, status):
+    """backend-B24-r3 F2, r4 L2: a staging file is served only when it is proven to be the accepted receipt."""
     space, manager, _ = setup("b24-receipt-stuck")
     photo = _receipt(space, manager)
     entry = _entry(monkeypatch, space, manager, photo)
     EvidenceObjectRetentionState.objects.create(evidence=photo, status="expiring")
     there = None if where is None else where + photo.object_key
+    EvidenceUploadFinalization.objects.update_or_create(evidence=photo, defaults={"status": "finalized", "size_bytes": 4})
+    monkeypatch.setattr("apps.evidence.storage.object_head", lambda key: {
+        "ContentLength": size, "LastModified": timezone.now() - timedelta(hours=1)} if key == there else None)
     monkeypatch.setattr("apps.evidence.storage.object_exists", lambda key: key == there)
     monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda key, **_: f"https://files.example.test/{key}")
     reply = client(manager).get(f"/api/v1/admin/makerspace/{space.pk}/finance/entries/{entry.pk}/receipt-url")

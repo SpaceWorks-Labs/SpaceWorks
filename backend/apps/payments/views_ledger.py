@@ -168,6 +168,7 @@ class ReceiptUrlView(APIView):
                               503: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id, entry_id):
         from apps.evidence.models import EvidenceObjectRetentionState
+        from apps.evidence.receipt_recovery import staging_may_be_shown
         from apps.evidence.responses import unusable_response
         from apps.evidence.storage import StorageUnavailable, object_exists, presigned_get_url, staging_key
 
@@ -186,6 +187,8 @@ class ReceiptUrlView(APIView):
             key = entry.receipt.object_key
             if state is not None and state.status == S.EXPIRING and not object_exists(key):
                 key = staging_key(key) if object_exists(staging_key(key)) else None
+                if key is not None and not staging_may_be_shown(entry.receipt):
+                    return unusable_response("not_accepted")
             if key is None or (state is not None and state.status == S.EXPIRED):
                 return Response(EvidenceExpiredResponseSerializer({
                     "code": "evidence_expired", "object_expired_at": state.object_expired_at or state.updated_at,

@@ -3,6 +3,7 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+from apps.evidence.receipt_recovery import staging_may_be_shown
 from apps.evidence.storage import object_exists, presigned_get_url, staging_key
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext_lazy
@@ -66,7 +67,7 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             key = obj.object_key
             if not object_exists(key):
                 key = staging_key(key)
-                if not object_exists(key):
+                if not object_exists(key) or not staging_may_be_shown(obj):
                     return "(image unavailable)"
             url = presigned_get_url(key)
         except Exception:

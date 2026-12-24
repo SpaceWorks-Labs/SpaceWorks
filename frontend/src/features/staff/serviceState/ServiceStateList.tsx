@@ -4,9 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
+import { AffectedBookings } from "../repairs/AffectedBookings";
 import { useServiceState, type SubjectType } from "../repairs/repairsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
+
+/** The server lists at most this many machines, by name. */
+const LIST_LIMIT = 200;
 
 /** One machine (or other subject) the viewer may switch, hand-typed from `GET service-state` (decision 242, MC6). */
 export type ServiceStateRow = {
@@ -23,6 +28,7 @@ export function ServiceStateList({ makerspaceId }: { makerspaceId: number }) {
   const change = useServiceState(makerspaceId);
   const [taking, setTaking] = useState<ServiceStateRow | null>(null);
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(taking) && reason !== "");
   const status = rows.error instanceof StructuredApiError ? rows.error.status : undefined;
   if (status === 403 || status === 404) return null;
   const key = (row: ServiceStateRow) => `${row.subject_type}:${row.subject_id}`;
@@ -41,7 +47,7 @@ export function ServiceStateList({ makerspaceId }: { makerspaceId: number }) {
         right={<span className="flex flex-wrap items-center gap-2">
           <StatusPill tone={row.in_service ? "success" : "danger"} label={row.in_service ? t`In service` : t`Out of service`} />
           {row.in_service
-            ? <button type="button" className="desk-button min-h-11" disabled={change.isPending} onClick={() => { setTaking(row); setReason(""); }}>{t`Take out of service`}</button>
+            ? <button type="button" className="desk-button min-h-11" disabled={change.isPending} onClick={() => { change.reset(); setTaking(row); setReason(""); }}>{t`Take out of service`}</button>
             : <button type="button" className="desk-button min-h-11" disabled={change.isPending} onClick={() => submit(row, true)}>{t`Back in service`}</button>}
         </span>} />
       {taking && key(taking) === key(row) ? <form className="grid gap-2 rounded-control border border-line p-3" onSubmit={event => { event.preventDefault(); if (reason.trim()) submit(row, false, reason.trim()); }}>
@@ -52,7 +58,10 @@ export function ServiceStateList({ makerspaceId }: { makerspaceId: number }) {
           <button type="button" className="desk-button min-h-11" onClick={() => setTaking(null)}>{t`Cancel`}</button>
         </div>
       </form> : null}
+      <div role="status">{change.data && change.variables.subject_id === row.subject_id && change.variables.subject_type === row.subject_type
+        ? <AffectedBookings bookings={change.data.affected_bookings} /> : null}</div>
     </div>)}</div>
+    {list.length >= LIST_LIMIT ? <p className="text-sm text-muted">{t`Only the first ${LIST_LIMIT} machines are listed. Open the others in Machines to switch them.`}</p> : null}
     {change.error ? <ErrorBlock error={change.error} /> : null}
   </section>;
 }

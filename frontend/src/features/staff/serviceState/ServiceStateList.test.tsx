@@ -45,6 +45,36 @@ describe("service state (MC6)", () => {
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/service-state",
       expect.objectContaining({ body: JSON.stringify({ subject_type: "machine", subject_id: 13, in_service: true }) })));
   });
+
+  it("lists the bookings an outage hits, and an old refusal ends when another row opens (screens-04-r2 F5)", async () => {
+    const both = rows.map(row => ({ ...row, in_service: true }));
+    let answer = () => Promise.reject(new Error("The machine is running a job."));
+    api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST" ? answer() : Promise.resolve(both));
+    wrap(<ServiceStateList makerspaceId={4} />);
+    const take = async (name: string, index: number) => {
+      fireEvent.click((await screen.findAllByRole("button", { name: "Take out of service" }))[index]);
+      fireEvent.change(screen.getByRole("textbox", { name: `Why is ${name} out of service?` }), { target: { value: "Broken" } });
+    };
+    await take("Laser A", 0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Take out of service" })[1]);
+    expect(await screen.findByText("The machine is running a job.")).toBeVisible();
+    await take("Lathe", 2);
+    await waitFor(() => expect(screen.queryByText("The machine is running a job.")).toBeNull());
+    answer = (() => Promise.resolve({ state: "maintenance", outage_id: null, affected_bookings: [
+      { id: 81, starts_at: "2026-12-24T10:00:00Z", ends_at: "2026-12-24T11:00:00Z", status: "confirmed" },
+      { id: 82, starts_at: "2026-12-24T12:00:00Z", ends_at: "2026-12-24T13:00:00Z", status: "pending" }] })) as never;
+    fireEvent.click(screen.getAllByRole("button", { name: "Take out of service" })[2]);
+    expect(await screen.findByText(/#81 · .*\(Confirmed\)/)).toBeVisible();
+    expect(screen.getByText(/#82 · .*\(Pending\)/)).toBeVisible();
+    expect(screen.getByText(/Their bookers were emailed/)).toBeVisible();
+    expect(screen.queryByText(/Only the first/)).toBeNull();
+  });
+
+  it("says when the list is cut (screens-04-r2 F5)", async () => {
+    api.staffRequest.mockResolvedValue(Array.from({ length: 200 }, (_, index) => ({ ...rows[0], subject_id: index + 1, name: `M${index}` })));
+    wrap(<ServiceStateList makerspaceId={4} />);
+    expect(await screen.findByText(/Only the first 200 machines are listed/)).toBeVisible();
+  });
 });
 
 describe("accountability for the Inventory Manager (IN8)", () => {

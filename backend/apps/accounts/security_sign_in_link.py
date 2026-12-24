@@ -57,8 +57,12 @@ def create(user, alert_id=None, *, ttl=TTL, host=False):
     return raw
 
 
-def send(user, raw):
-    """True when the mail was accepted. The link is never persisted in the mail log."""
+def send(user, raw, *, to=None):
+    """True when the mail was accepted. The link is never persisted in the mail log.
+
+    ``to`` is the earlier address its reader has just proved, for an account that has none now (decision 2307).
+    Never for a platform account.
+    """
     from apps.integrations.dispatch import dispatch_email
     from apps.integrations.transient_mail import accepted
     from config.locale_resolution import override_for
@@ -72,7 +76,7 @@ def send(user, raw):
             text_body = render_to_string("email/security_sign_in_link.txt", context)
             html_body = render_to_string("email/security_sign_in_link.html", context)
         log = dispatch_email(
-            to_email=user.email, subject=subject, text_body=text_body, html_body=html_body,
+            to_email=to or user.email, subject=subject, text_body=text_body, html_body=html_body,
             makerspace=None, stream="account", event=EVENT, audience="user",
             connection="platform", persist_body=False, sync=True, recipient_id=user.pk)
         sent = accepted(log)

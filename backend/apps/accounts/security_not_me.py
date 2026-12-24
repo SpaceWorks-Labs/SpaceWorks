@@ -12,7 +12,8 @@ one transaction:
   recovery codes added since the earliest alert still unused (decision 2244);
 - turns the password off (``set_unusable_password``) and requests a reset code to the
   account email through the ordinary recovery queue; where password sign-in is off and
-  nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``);
+  nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``); the same link
+  goes to the old address when that one cannot come back, since the account then has no address (2307);
 - when the address was changed after this alert, or by the change the alert is about, first brings the old
   address back, so the code goes there (2263d, 2307; ``email_change_undo.undo_link``);
 - marks this alert used and expires every other outstanding alert of the person, except the
@@ -69,6 +70,7 @@ def _spent(alert_id, nonce):
 
 def resend_link(token):
     """Mail the one-time sign-in link of a used alert again (decision 2244)."""
+    from apps.accounts.email_change_undo import mailbox
     from apps.accounts.models import User
 
     row = _spent(*_payload(token))
@@ -79,7 +81,7 @@ def resend_link(token):
             raise SecurityAlertUsed()
         raw = security_sign_in_link.replace(user, row.pk)
         more = security_sign_in_link.renewable(user, row.pk)
-        transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(user, raw)))
+        transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(user, raw, to=mailbox(user, row))))
     return {"sign_in_link": "sent" if any(link_sent) else "failed", "can_resend": more}
 
 
@@ -146,11 +148,13 @@ def preview(token):
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
-    from apps.accounts.email_change_undo import undo_link
+    from apps.accounts import email_change, email_change_undo
     found = plan(user, row)
+    undo = email_change_undo.undo_link(row)
+    returns = email_change.can_return(user, undo) if undo else None
     return {"preview": True, "removed": summary(found),
-            "sign_in_link": security_sign_in_link.needed(user, found),
-            "email_restored": undo_link(row) is not None}
+            "sign_in_link": returns is False or security_sign_in_link.needed(user, found),
+            "email_restored": returns}
 
 
 def use(token, request):
@@ -176,7 +180,7 @@ def use(token, request):
         email_restored = email_change.restore(locked, undo) if undo else None
         found = remove_added_methods(locked, row)
         removed = summary(found)
-        link_needed = security_sign_in_link.needed(locked, found)
+        link_needed = email_restored is False or security_sign_in_link.needed(locked, found)
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
         expire_outstanding(locked, now=now, used=undo or row)
@@ -185,10 +189,11 @@ def use(token, request):
         email = (locked.email or "").strip()
         platform = bool(locked.is_superuser or locked.role == User.Role.SUPERADMIN)
         link_sent = []
-        if link_needed and email:
-            # A reset password would be refused here, so the link is what gets them back in.
+        mailbox = email or (undo.previous_email if email_restored is False else "")
+        if link_needed and mailbox:
+            # A reset password would be refused here (or has no address to go to), so the link gets them back in.
             raw = security_sign_in_link.create(locked, row.pk)
-            transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw)))
+            transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw, to=mailbox)))
         else:
             transaction.on_commit(lambda: _request_reset(email, platform, request))
     return {"signed_out": True, "email_restored": email_restored,

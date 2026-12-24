@@ -104,6 +104,7 @@ AUDIT_ACTIONS = {
     "auth.email_change_requested": "E-mail change requested",
     "auth.email_changed": "E-mail address changed",
     "auth.email_change_undone": "E-mail change undone from the old address",
+    "auth.email_given_up": "Unconfirmed e-mail address given up to the person who confirmed it",
     "auth.ip_auto_blocked": "Address blocked automatically",
     "auth.ip_unblocked": "Address unblocked",
     "auth.captcha_failed": "CAPTCHA failed",

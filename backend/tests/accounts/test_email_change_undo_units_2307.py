@@ -98,8 +98,10 @@ def test_the_admin_form_reports_only_a_real_change(monkeypatch, address, told):
 def test_an_older_alert_stands_for_the_first_undo_link_after_it():
     from apps.accounts.models import SecurityAlert
 
-    own = SecurityAlert(pk=4, user_id=7, previous_email="old@example.test")
+    own = SecurityAlert(pk=4, user=User(pk=7), previous_email="old@example.test")
     assert email_change_undo.undo_link(own) is own
+    platform = SecurityAlert(pk=4, user=User(pk=7, account_kind="platform"), previous_email="old@example.test")
+    assert email_change_undo.undo_link(platform) is None
 
 
 def test_only_an_open_undo_link_made_after_the_alert_counts(monkeypatch):
@@ -140,3 +142,29 @@ def test_a_changed_address_reaches_the_other_media_as_a_changed_way_in():
     assert security_purpose.alert_event(ALERT_EMAIL_CHANGED) in security_purpose.ALERT_EVENTS
     assert security_purpose.alert_event(ALERT_PASSWORD_CHANGED) == "security_password_changed"
     assert security_purpose.alert_event(ALERT_LOCKOUT) not in security_purpose.ALERT_EVENTS
+
+
+@pytest.mark.parametrize("confirmed, staff, blocks", [(True, False, True), (False, True, True), (False, False, False)])
+def test_only_a_confirmed_or_staff_holder_keeps_an_address(monkeypatch, confirmed, staff, blocks):
+    from django.utils import timezone
+
+    from apps.accounts import email_change
+
+    monkeypatch.setattr(email_change, "_abandoned", lambda holder, now: False)
+    monkeypatch.setattr(email_change, "has_elevated_authority", lambda holder: staff)
+    holder = User(pk=9, email="old@example.test", email_verified_at=timezone.now() if confirmed else None)
+    monkeypatch.setattr(email_change, "_holder", lambda user, address: holder)
+    assert email_change._blocks(holder, timezone.now()) is blocks
+    user = User(pk=7, username="u", email="new@example.test")
+    assert email_change.can_return(user, SimpleNamespace(previous_email="old@example.test")) is not blocks
+
+
+def test_a_sign_in_link_can_go_to_the_address_just_proved(mails, monkeypatch):
+    from apps.accounts import security_sign_in_link
+
+    monkeypatch.setattr("apps.integrations.transient_mail.accepted", lambda log: True)
+    monkeypatch.setattr(security_sign_in_link.audit_events, "record_auth_event", lambda *a, **kw: None)
+    user = User(pk=7, username="u", email="")
+    assert security_sign_in_link.send(user, "raw", to="old@example.test") is True
+    assert security_sign_in_link.send(User(pk=7, username="u", email="mine@example.test"), "raw") is True
+    assert [mail["to_email"] for mail in mails] == ["old@example.test", "mine@example.test"]

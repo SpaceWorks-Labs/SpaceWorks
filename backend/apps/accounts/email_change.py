@@ -28,7 +28,7 @@ from apps.accounts.principal_guards import is_anonymous_requester
 from apps.accounts.services_registration_release import (
     SELF_REGISTRATION_HOLD_TTL, _normalize_email, _release_self_registration, _self_registration_is_releasable,
 )
-from apps.accounts.staff_identity import is_person, person_q
+from apps.accounts.staff_identity import person_q, has_elevated_authority, is_person
 from apps.makerspaces.limits import reserve_platform_otp_quota
 
 LINK_TTL = timedelta(hours=1)
@@ -69,9 +69,31 @@ def _holder(user, address):
     return User.objects.filter(person_q(), email__iexact=address).exclude(pk=user.pk).first()
 
 
+def _abandoned(holder, now):
+    return _self_registration_is_releasable(holder, now + SELF_REGISTRATION_HOLD_TTL)
+
+
 def _blocks(holder, now):
-    """An abandoned sign-up that never proved this address does not keep it from whoever does prove it."""
-    return holder is not None and not _self_registration_is_releasable(holder, now + SELF_REGISTRATION_HOLD_TTL)
+    """An account that never confirmed this address does not keep it from whoever does (decision 2307).
+
+    A confirmed holder keeps it. So does one with staff authority: its address is where its way back goes, and
+    a member's proof must never take that away.
+    """
+    if holder is None or _abandoned(holder, now):
+        return False
+    return holder.email_verified_at is not None or has_elevated_authority(holder)
+
+
+def _give_up_address(holder, now):
+    """Clear an address the locked holder never confirmed. The account stays as it is otherwise."""
+    from apps.accounts.models import EmailVerificationChallenge
+
+    address = holder.email
+    EmailVerificationChallenge.objects.filter(user=holder, consumed_at__isnull=True).update(consumed_at=now)
+    holder.email = ""
+    holder.save(update_fields=["email"])
+    audit_events.record_auth_event(None, "auth.email_given_up", target=holder,
+                                   meta={"email_hash": audit_events.fingerprint(address)})
 
 
 def request_change(user, address):
@@ -112,7 +134,10 @@ def _take(user, address, now):
         holder = User.objects.select_for_update().get(pk=holder.pk)
         if _blocks(holder, now):
             return False
-        _release_self_registration(holder, now)
+        if _abandoned(holder, now):
+            _release_self_registration(holder, now)
+        else:
+            _give_up_address(holder, now)
     before = user.email
     try:
         with transaction.atomic():
@@ -162,11 +187,18 @@ def confirm(user, token, request):
     return address
 
 
+def can_return(user, alert):
+    """Whether using ``alert``'s undo link now would bring its address back: the check ``restore`` makes."""
+    return is_person(user) and (_normalize_email(user.email) == alert.previous_email
+                                or not _blocks(_holder(user, alert.previous_email), timezone.now()))
+
+
 def restore(user, alert):
     """"This wasn't me" from the old address: bring it back on a locked account. True when it is back.
 
     If another account proved that address meanwhile, this one keeps no address at all: the address an
-    intruder chose must never receive the reset code.
+    intruder chose must never receive the reset code. ``security_not_me`` then mails the one-time sign-in link to
+    the old address, which its reader has just proved.
     """
     if not alert.previous_email or not is_person(user):
         return False
@@ -177,7 +209,10 @@ def restore(user, alert):
     restored = _take(user, alert.previous_email, timezone.now())
     if not restored:
         user.email = ""
-        user.save(update_fields=["email"])
+        # The account did prove an address once. Without this it would count as an unconfirmed sign-up, which may
+        # not even open the page where the person sets a new address.
+        user.self_registered_at = None
+        user.save(update_fields=["email", "self_registered_at"])
     audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={"restored": restored})
     security_alerts.email_moved(user)
     return restored

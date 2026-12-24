@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts import audit_events, email_change_mail
+from apps.accounts.staff_identity import is_person
 
 
 def _open(user):
@@ -22,13 +23,28 @@ def undo_link(alert, *, lock=False):
 
     An ordinary alert went to the address the account had then. If that address was changed later, the first
     undo link after the alert belongs to the same mailbox, so the address comes back before any link or reset
-    code is sent. An alert made after the change was sent to the new address and brings nothing back.
+    code is sent. An alert made after the change was sent to the new address and brings nothing back. Platform
+    accounts and merged records have no undo.
     """
+    if not is_person(alert.user):
+        return None
     if alert.previous_email:
         return alert
     rows = (_open(alert.user).filter(pk__gt=alert.pk, expires_at__gt=timezone.now())
             .exclude(previous_email="").order_by("pk"))
     return (rows.select_for_update(of=("self",)) if lock else rows).first()
+
+
+def mailbox(user, alert):
+    """Where a sign-in link of a used ``alert`` goes: the account's address, else the one that could not come back.
+
+    Every alert ended by one use carries the same ``used_at``, so the undo link found is the one used with it.
+    """
+    from apps.accounts.models import SecurityAlert
+
+    return user.email or (SecurityAlert.objects.filter(
+        user_id=user.pk, pk__gte=alert.pk, used_at=alert.used_at).exclude(previous_email="")
+        .order_by("pk").values_list("previous_email", flat=True).first() or "")
 
 
 def returned_to(user, address, *, now):

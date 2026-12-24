@@ -55,15 +55,17 @@ class NotMeRemovedSerializer(serializers.Serializer):
 class NotMeResultSerializer(serializers.Serializer):
     signed_out = serializers.BooleanField()
     email_restored = serializers.BooleanField(
-        allow_null=True, help_text="Set for an alert about a changed address: true when the old address is back, "
-                                   "false when another account uses it by now (this account then has no address).")
+        allow_null=True, help_text="Set when the address was changed after this alert or by the change it is about: true when "
+                                   "the old address is back, false when another account confirmed it by now (this "
+                                   "account then has no address, and the one-time sign-in link goes to the old one).")
     password_reset_requested = serializers.BooleanField(
         help_text="A reset code was requested for the account email (sent unless recovery mail is off).")
     mfa_reset = MfaResetContactsSerializer()
     removed = NotMeRemovedSerializer(help_text="The sign-in methods this use removed from the account.")
     sign_in_link = serializers.ChoiceField(
         choices=["sent", "failed"], allow_null=True,
-        help_text="Set where password sign-in is off and nothing else was left: a one-time link was e-mailed.")
+        help_text="Set where password sign-in is off and nothing else was left, or where the old address could not come "
+                  "back: a one-time link was e-mailed.")
 
 
 class PreviewThrottle(ScopedRateThrottle):

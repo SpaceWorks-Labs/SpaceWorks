@@ -39,9 +39,11 @@ flowchart TD
     L[Old mailbox: This wasn't me] --> S[End all sessions, forget devices, turn the password off]
     S --> Q{Does another account hold the old address now?}
     Q -- no --> R[Bring the old address back] --> C[Reset code to the old address]
-    Q -- only an unproven sign-up --> X[Release that sign-up] --> R
-    Q -- yes, and it proved it --> E[Leave this account without an address] --> H[The page says to ask the platform administrator]
+    Q -- yes, but it never confirmed it --> X[It gives the address up: an abandoned sign-up ends, any other account stays active without it] --> R
+    Q -- yes, and it confirmed it or has staff authority --> E[Leave this account without an address] --> H[One-time sign-in link to the old address, so the person signs in and sets a new one]
 ```
+
+The page asks the server before the button whether the address can come back, and says what will be left if it cannot. The one-time link goes to the old address only, never to the one being removed; a second factor is still asked for when it is used.
 
 The reset code or sign-in link is sent only after the address moved back. An address set after the alert never receives it.
 
@@ -68,7 +70,7 @@ This holds for every security alert, not only the one about the address. An aler
 | Using a link twice, or an old link | The link is bound to the password, the current address and the credential generation. The change itself, a new password and "sign out everywhere" end it. |
 | An intruder changes the address, then resets the password to kill the owner's alert | A password reset and other alerts do not end an `email_changed` link. Only that link, or the link of an even earlier address, does. |
 | A chain of changes (A to B to C) | Each proven address gets its own link. Using the link of A ends the later ones; using the link of B leaves A's alive. |
-| Holding the old address with a new sign-up | A sign-up that never proved the address is released when the owner uses the link. |
+| Holding an address without confirming it | An account that never confirmed an address gives it up to the person who does, in a change and in an undo. A confirmed holder and an account with staff authority keep it. |
 | Undoing from an address the account never proved | An unproven old address gets no link. |
 | A personal access token, app token or guest session | Refused: only the person's own browser session may do this. |
 | A manager changes somebody's address | There is no such route; only a superadmin can, in `/control/`. Platform, walk-in and anonymous accounts are refused. |
@@ -76,5 +78,5 @@ This holds for every security alert, not only the one about the address. An aler
 ## Accepted trade-offs
 
 - Whoever controls the old mailbox can undo the change for 14 days (`SECURITY_ALERT_LINK_TTL_DAYS`). The undo also removes the phone number, the linked providers and the second factors added since the change. A person whose old mailbox was taken over should secure that mailbox first; both screens say so before the change, with the number of days from the server (`email_undo_days` in `/auth/me`). Without this window, a stolen session could take the account for good.
-- If someone else proved the old address in the meantime, that person keeps it. The first account then has no address, and the platform administrator helps.
+- If someone else confirmed the old address in the meantime, that person keeps it. The first account then has no address until its owner signs in with the one-time link and sets a new one.
 - Changing the address signs the person out everywhere, this browser included. The remembered device stays, so the next sign-in is not treated as unusual.

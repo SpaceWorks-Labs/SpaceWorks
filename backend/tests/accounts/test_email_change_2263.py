@@ -165,6 +165,8 @@ def test_someone_else_on_the_old_address(mail, django_capture_on_commit_callback
     squatter.refresh_from_db()
     if proved:  # that person proved the address: it stays theirs, and the intruder's one is dropped too
         assert used.data["email_restored"] is False and user.email == "" and resets == []
+        assert used.data["sign_in_link"] == "sent" and used.data["password_reset_requested"] is False
+        assert [m["to_email"] for m in mail if m["event"] == "security_sign_in_link"] == [old]
         assert squatter.email == old
     else:  # an unproven sign-up cannot hold the address against its owner
         assert used.data["email_restored"] is True and user.email == old and resets == [old]

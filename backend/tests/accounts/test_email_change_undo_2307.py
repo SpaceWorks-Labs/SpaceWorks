@@ -180,3 +180,57 @@ def test_an_account_without_a_confirmed_address_gets_one_alert(mail, django_capt
     _change(user, mail, django_capture_on_commit_callbacks)
     assert list(SecurityAlert.objects.filter(user=user).exclude(kind="new_device").values_list("kind", flat=True)) == ["mfa_changed"]
     assert len([m for m in mail if m["event"] == "security_mfa_changed"]) == 1
+
+
+def _undo_preview(token):
+    return APIClient().post("/api/v1/auth/security-alerts/not-me", {"token": token, "preview": True}, format="json").data
+
+
+@pytest.mark.parametrize("walk_in", [True, False])
+def test_a_record_that_never_confirmed_the_address_does_not_stop_the_undo(
+        mail, django_capture_on_commit_callbacks, monkeypatch, walk_in):  # noqa: F811
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
+    user = person("undo-unproven")
+    old = user.email
+    _change(user, mail, django_capture_on_commit_callbacks)
+    holder = User.objects.create_user(username="undo-desk", email=old, is_walk_in=walk_in)
+    token = _token(mail, "security_email_changed")
+    assert _undo_preview(token)["email_restored"] is True
+    assert _not_me(token, django_capture_on_commit_callbacks).data["email_restored"] is True
+    user.refresh_from_db()
+    holder.refresh_from_db()
+    assert user.email == old and holder.is_active
+    # The address on a walk-in is a contact and stays; any other account gives it up, audited without the address.
+    assert holder.email == (old if walk_in else "")
+    rows = AuditLog.objects.filter(action="auth.email_given_up", target_id=str(holder.pk))
+    assert rows.count() == (0 if walk_in else 1) and old not in str(list(rows.values_list("meta", flat=True)))
+
+
+def test_a_confirmed_holder_keeps_it_and_the_old_mailbox_gets_the_way_in(
+        mail, django_capture_on_commit_callbacks):  # noqa: F811
+    from django.utils import timezone
+
+    user = person("undo-taken")
+    old = user.email
+    User.objects.filter(pk=user.pk).update(self_registered_at=timezone.now())
+    _change(user, mail, django_capture_on_commit_callbacks)
+    User.objects.create_user(username="undo-owner", email=old, email_verified_at=timezone.now())
+    token = _token(mail, "security_email_changed")
+    planned = _undo_preview(token)
+    assert planned["email_restored"] is False and planned["sign_in_link"] is True
+    used = _not_me(token, django_capture_on_commit_callbacks)
+    assert used.data["email_restored"] is False and used.data["sign_in_link"] == "sent"
+    with django_capture_on_commit_callbacks(execute=True):
+        again = APIClient().post("/api/v1/auth/security-alerts/not-me", {"token": token, "resend_link": True}, format="json")
+    assert again.data["sign_in_link"] == "sent"
+    links = [m for m in mail if m["event"] == "security_sign_in_link"]
+    assert [m["to_email"] for m in links] == [old, old]
+    browser = APIClient(HTTP_ORIGIN="http://localhost:5173")
+    raw = links[-1]["text_body"].split("#signin=", 1)[1].split()[0]
+    signed_in = browser.post("/api/v1/auth/security-alerts/sign-in", {"sign_in_token": raw}, format="json")
+    assert signed_in.status_code == 200, signed_in.data
+    browser.credentials(HTTP_AUTHORIZATION=f"Bearer {signed_in.data['access']}")
+    me = browser.get("/api/v1/auth/me")
+    assert me.status_code == 200 and me.data["session_authority"] == "member"
+    # The mailbox was just proved, so the person can ask for a new address at once.
+    assert browser.post("/api/v1/auth/email-change", {"email": "fresh@example.test"}, format="json").status_code == 200

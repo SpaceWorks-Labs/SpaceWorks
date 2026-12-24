@@ -54,7 +54,7 @@ def test_the_link_goes_to_the_new_address_only_and_names_nobody(asked):
 
 def test_a_taken_address_gets_a_note_and_the_caller_cannot_tell(asked):
     free = email_change.request_change(_user(), NEW)
-    asked.holder = SimpleNamespace(stale=False)
+    asked.holder = SimpleNamespace(stale=False, email_verified_at=timezone.now())
     taken = email_change.request_change(_user(), NEW)
     link, note = asked.mails
     assert free == taken and asked.audits[0] == asked.audits[1]

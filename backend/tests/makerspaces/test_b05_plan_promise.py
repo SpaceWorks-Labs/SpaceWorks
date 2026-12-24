@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.makerspaces.membership_admission import approve_request, request_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
@@ -57,3 +58,22 @@ def test_a_lapsed_charge_is_not_payable_until_the_plan_reopens():
 def test_a_charge_inside_the_promise_stays_payable():
     _, _, row = _charged_then_closed()
     require_payable_subject(Payment.objects.get(pk=row.admission_payment_id))
+
+
+def test_staff_see_who_has_not_paid_and_may_cancel_those_charges(monkeypatch):
+    _, _, row = _charged_then_closed()
+    plan = row.selected_plan
+    sent = []
+    monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
+                        lambda target, event: sent.append((target.pk, event)))
+    manager = MakerspaceMembership.objects.get(makerspace=row.makerspace, user__username="manager").user
+    client = APIClient()
+    client.force_authenticate(manager)
+    url = f"/api/v1/admin/membership-plans/{plan.pk}"
+    assert client.patch(url, {"name": plan.name}, format="json").data["unpaid_admissions"] == 1
+    response = client.patch(url, {"cancel_unpaid_admissions": True}, format="json")
+    assert response.status_code == 200 and response.data["unpaid_admissions"] == 0
+    row.refresh_from_db()
+    assert row.state == "canceled"
+    assert Payment.objects.get(pk=row.admission_payment_id).status == Payment.Status.CANCELED
+    assert (row.pk, "plan_closed") in sent

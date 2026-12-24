@@ -8,13 +8,18 @@ from apps.integrations.notification_links import local_link
 from apps.makerspaces.local_time import to_local
 from apps.operations.notifications_p2 import body, staff_link
 
-OWNER_ONLY_EVENTS = frozenset({"accepted_awaiting_form", "form_reminder", "held", "refund_due"})
+OWNER_ONLY_EVENTS = frozenset({"accepted_awaiting_form", "form_reminder", "held", "plan_closed", "refund_due"})
 STAFF_ONLY_EVENTS = frozenset({"form_completed"})
 
 
 def join_body(row, event):
     name = {"name": row.makerspace.name}
     link = local_link(row.makerspace, "member")
+    if event == "plan_closed":
+        return body(gettext("Your membership application was cancelled"), gettext(
+            "The plan you applied for at %(name)s closed to new members before you paid, so the application "
+            "and its charge were cancelled. Do not pay it. You can choose another plan, or ask the space to "
+            "reopen this one.") % name, link)
     if event == "refund_due":
         return body(gettext("Your payment will be refunded"), gettext(
             "Your membership at %(name)s could not be started. %(name)s is to refund your payment. If it does "

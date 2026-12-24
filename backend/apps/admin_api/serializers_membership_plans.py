@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
 from apps.payments.money import exponent_ok
-from apps.payments.money_fields import MoneyField
+from apps.payments.money_fields import CurrencyAmountsMixin, MoneyField
 
 from apps.admin_api.serializers_membership_plan_rules import validate_plan_rules
 from apps.forms_schema.serializers import CustomFormSchemaField
@@ -18,9 +18,23 @@ from apps.makerspaces.membership_renewal_credit import may_resolve_review, revie
 _CURRENCY = re.compile(r"^[A-Za-z]{3}$")
 
 
-class MembershipPlanSerializer(serializers.ModelSerializer):
+class MembershipPlanSerializer(CurrencyAmountsMixin, serializers.ModelSerializer):
+    currency_amounts = ("amount", "renewal_amount", "renewal_price", "joining_fee")
     application_schema = CustomFormSchemaField(required=False, allow_null=True, schema_context="application")
     renewal_price = MoneyField(max_digits=13, decimal_places=3, read_only=True)
+    unpaid_admissions = serializers.SerializerMethodField(
+        help_text="Approved applicants of this closed plan who have not paid yet; 0 while it is open.")
+    cancel_unpaid_admissions = serializers.BooleanField(
+        write_only=True, required=False,
+        help_text="On an update that leaves the plan closed: cancel those charges and tell each applicant.")
+
+    def get_unpaid_admissions(self, plan) -> int:
+        from apps.makerspaces.membership_plan_promise import unpaid_admissions
+        return unpaid_admissions(plan).count()
+
+    def create(self, validated_data):
+        validated_data.pop("cancel_unpaid_admissions", None)  # a new plan has no applicants
+        return super().create(validated_data)
 
     class Meta:
         model = MembershipPlan
@@ -42,6 +56,7 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
             # FEAT-RENEWAL: payment mode + hand-payment instructions, renewal conditions.
             "payment_mode", "payment_instructions", "renewal_requires_approval", "renewal_reask_answers",
             "renewal_reask_photo", "renewal_extra_grace_days", "renew_into", "renewal_smart_group",
+            "unpaid_admissions", "cancel_unpaid_admissions",
         ]
         # `makerspace` comes from the URL, never the body: accepting it would let a
         # manager in one space price memberships in another.
@@ -59,6 +74,9 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
         queryset = SmartGroup.objects.none() if space_id is None else SmartGroup.objects.filter(makerspace_id=space_id)
         self.fields["renewal_smart_group"] = ConcealedPrimaryKeyRelatedField(
             queryset=queryset, required=False, allow_null=True)
+
+    def amounts_currency(self, plan):
+        return plan.currency
 
     def validate_sac_code(self, value):
         from apps.makerspaces.platform import feature_enabled
@@ -105,6 +123,8 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
             if field not in attrs and currency == current_currency:
                 continue
             amount = attrs.get(field, getattr(self.instance, field, None))
+            if currency == current_currency and self.instance is not None and amount == getattr(self.instance, field, None):
+                continue  # sent back as it is stored, from before this rule
             if amount is not None and not exponent_ok(amount, currency):
                 raise serializers.ValidationError(
                     {"detail": gettext("This amount has more decimals than the currency allows."), "field": field},

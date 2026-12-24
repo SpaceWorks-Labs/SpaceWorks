@@ -37,7 +37,9 @@ import { PlanSacField, planSacOn, validatePlanSac } from "../finance/PlanSacFiel
 import { EMPTY_JOIN_FIELDS, JoinFieldsSection, joinPlanFields, joinPlanInput, type JoinPlanFields } from "./JoinFieldsSection";
 import { LogoLoader } from "../../components/LogoLoader";
 import { amountProblem, typedAmount } from "../../lib/decimalAmount";
+import { currencyExponent } from "../../lib/money";
 import { BoxArt } from "../../components/BoxSpinner";
+import { UnpaidAdmissionsNotice } from "./UnpaidAdmissionsNotice";
 
 type PlanForm = {
   name: string;
@@ -53,23 +55,23 @@ type PlanForm = {
 const EMPTY: PlanForm = { name: "", interval: "monthly", custom_days: "", amount: "0.00", currency: "usd", is_active: true, sac_code: "", join: EMPTY_JOIN_FIELDS };
 
 /** Mirrors `MembershipPlanSerializer.validate`: custom days only with the custom interval. */
-export function validatePlanForm(form: PlanForm): string | null {
+export function validatePlanForm(form: PlanForm, plan?: MembershipPlan | null): string | null {
   if (!form.name.trim()) return t`Give the plan a name.`;
   if (!/^[A-Za-z]{3}$/.test(form.currency.trim())) return t`Use a three-letter ISO 4217 currency code.`;
-  if (planAmount(form.amount, form.currency) === null) return amountProblem(form.currency.trim());
+  if (planAmount(form.amount, form.currency, plan) === null) return amountProblem(form.currency.trim());
   if (form.interval === "custom_days" && !/^[1-9]\d*$/.test(form.custom_days.trim())) {
     return t`A custom interval needs a whole number of days (1 or more).`;
   }
   return null;
 }
 
-function toInput(form: PlanForm): MembershipPlanInput {
+function toInput(form: PlanForm, plan?: MembershipPlan | null): MembershipPlanInput {
   return {
     name: form.name.trim(),
     interval: form.interval,
     // The serializer refuses a day count on a non-custom interval, so send null there.
     custom_days: form.interval === "custom_days" ? Number(form.custom_days.trim()) : null,
-    amount: planAmount(form.amount, form.currency) ?? form.amount.trim(),
+    amount: planAmount(form.amount, form.currency, plan) ?? form.amount.trim(),
     currency: form.currency.trim().toLowerCase(),
     is_active: form.is_active,
   };
@@ -80,7 +82,7 @@ function toForm(plan: MembershipPlan): PlanForm {
     name: plan.name,
     interval: plan.interval,
     custom_days: plan.custom_days == null ? "" : String(plan.custom_days),
-    amount: typedAmount(plan.amount),
+    amount: typedAmount(plan.amount, currencyExponent(plan.currency)),
     currency: plan.currency,
     is_active: plan.is_active,
     sac_code: plan.sac_code ?? "",
@@ -113,7 +115,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   const unsaved = JSON.stringify([form, renewal, rules, paymentRenewal, hours]) !== pristine;
   const [replacing, setReplacing] = useState<MembershipPlan | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: membershipPlanKeys.plans(makerspaceId) });
-  const planInput = () => ({ ...toInput(form), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn, form.currency), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
+  const planInput = () => ({ ...toInput(form, editing), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn, form.currency, editing), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
   const save = useMutation({
     mutationFn: () => {
       const input = planInput();
@@ -138,7 +140,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   // #184: with membership charges off no price is asked for or shown (stored values stay as they are).
   const chargesOn = useStaffChargesOn("membership", makerspaceId);
   const submit = async () => {
-    const next = validatePlanForm(form) ?? validateRenewal(renewal) ?? validateRules(rules, form.currency) ?? (planRulesOn ? validatePaymentRenewal(paymentRenewal) : null) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
+    const next = validatePlanForm(form, editing) ?? validateRenewal(renewal) ?? validateRules(rules, form.currency, editing) ?? (planRulesOn ? validatePaymentRenewal(paymentRenewal) : null) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
     setProblem(next);
     if (next) return;
     if (editing && !(await drop.check(`/admin/membership-plans/${editing.id}`, "PATCH", planInput()))) return;
@@ -236,6 +238,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
             </button>
           </div>} />
       ))}
+      {plans.data?.map((plan) => <UnpaidAdmissionsNotice key={`unpaid-${plan.id}`} plan={plan} onChanged={refresh} />)}
       {listError ? <p className="mt-2 text-sm text-danger" role="alert">{listError}</p> : null}
       {editing ? <DetailLayout presentation="drawer" open onClose={cancelEdit} title={t`Edit plan ${ph({ editingName: editing.name })}`} state={{ status: "ready" }}
         leaveGuard={unsaved ? t`You have unsaved changes to this plan. They will be lost.` : undefined}

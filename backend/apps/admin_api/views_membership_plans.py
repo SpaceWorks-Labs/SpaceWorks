@@ -124,7 +124,11 @@ class MembershipPlanDetailView(APIView):
                 serializer.is_valid(raise_exception=True)
                 sac_before = row.sac_code
                 prices_before = (row.amount, row.renewal_price)
+                cancel_unpaid = serializer.validated_data.pop("cancel_unpaid_admissions", False)
                 row = serializer.save()
+                if cancel_unpaid:  # decision 2298: staff's choice once the plan is closed
+                    from apps.makerspaces.membership_plan_promise import cancel_unpaid_admissions
+                    cancel_unpaid_admissions(request.user, row)
                 if "currency" in serializer.validated_data:
                     from apps.makerspaces.membership_admission_settings import validate_plan_currency_change
                     validate_plan_currency_change(makerspace, row)  # decision 1128

@@ -41,6 +41,9 @@ export type MembershipPlan = {
   payment_timing?: "after_activation" | "before_activation" | null;
   join_mode?: "open" | "approval" | "invite_only" | "vouch" | "closed" | null;
   late_renewal?: "backdate" | "payment_day";
+  /** Decision 2298: approved applicants of a closed plan who have not paid; write `cancel_unpaid_admissions`. */
+  unpaid_admissions?: number;
+  cancel_unpaid_admissions?: boolean;
   slug?: string;
   description?: string;
   sort_order?: number;

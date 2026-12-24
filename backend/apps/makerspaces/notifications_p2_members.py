@@ -25,8 +25,8 @@ REQUEST_EVENTS = {"request_pending": {"requested", "awaiting_vouches"},
                   # Decision 975: request-first form owed, its reminder, a staff hold, and the form handed back.
                   "accepted_awaiting_form": {"accepted_awaiting_form"}, "form_reminder": {"accepted_awaiting_form"},
                   "held": {"held"}, "form_completed": {"requested", "awaiting_vouches", "active"},
-                  # Decision 2298: money that is to come back.
-                  "refund_due": {"canceled", "expired", "revoked"}}
+                  # Decision 2298: what happens to a charge, or to money, after a plan closed.
+                  "plan_closed": {"canceled"}, "refund_due": {"canceled", "expired", "revoked"}}
 
 
 def account_notice(row, event):
@@ -164,7 +164,7 @@ def request_eligible(envelope):
         return False
     if envelope.audience != "staff" and row.user_id != envelope.recipient_id:
         return False
-    if (row.expires_at and envelope.event not in {"declined", "refund_due"}
+    if (row.expires_at and envelope.event not in {"declined", "plan_closed", "refund_due"}
             and row.expires_at <= timezone.now()):
         return False
     if envelope.event == "declined":

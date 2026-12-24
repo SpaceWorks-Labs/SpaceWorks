@@ -24,15 +24,32 @@ def linked_subject(link):
     return link.session or link.service_request or link.booking
 
 
+def current_charges(makerspace_id, links):
+    """{link id: the charge each linked item carries now}, the one rule every screen and report judges by.
+    A moved booking replaces its charge (decision 2186): a cancelled one never counts, the newest wins."""
+    from apps.payments.models import Payment
+    wanted = {}
+    for link in links:
+        kind = (Payment.SubjectType.MACHINE_SESSION if link.session_id else Payment.SubjectType.BOOKING
+                if link.booking_id else Payment.SubjectType.MACHINE_SERVICE_REQUEST)
+        wanted.setdefault(kind, {})[link.session_id or link.service_request_id or link.booking_id] = link.pk
+    found = {}
+    for kind, subjects in wanted.items():
+        for pay in Payment.objects.filter(makerspace_id=makerspace_id, subject_type=kind, subject_id__in=subjects
+                                          ).exclude(status="canceled").order_by("programme_generation", "pk"):
+            found[subjects[pay.subject_id]] = pay
+    return found
+
+
 def charge_for(link):
     """The member's charge for the linked item, or None when it carries none."""
-    from apps.payments.models import Payment
-    subject = linked_subject(link)
-    kind = (Payment.SubjectType.MACHINE_SESSION if link.session_id else Payment.SubjectType.BOOKING if link.booking_id
-            else Payment.SubjectType.MACHINE_SERVICE_REQUEST)
-    # A moved booking replaces its charge (decision 2186): the cancelled one is not what it costs.
-    return Payment.objects.filter(makerspace_id=link.makerspace_id, subject_type=kind, subject_id=subject.pk
-                                  ).exclude(status="canceled").order_by("-programme_generation", "-pk").first()
+    return current_charges(link.makerspace_id, [link]).get(link.pk)
+
+
+def approval_stands(decision, charge):
+    """An approval counts only for the charge it named (or while the item still carries none)."""
+    return (decision is not None and decision.decision == Approval.Decision.APPROVED
+            and decision.payment_id == (charge.pk if charge else None))
 
 
 def latest_decision(link):

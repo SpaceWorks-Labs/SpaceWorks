@@ -8,32 +8,12 @@ currency (never across currencies).
 from collections import defaultdict
 from decimal import Decimal
 
-from .machine_use_costs import latest_decision
+from .machine_use_costs import approval_stands, current_charges, latest_decision
 from .models_machine_use import MachineEventCostApproval, MachineEventLink
 
 
 def _consumed(entry):
     return entry.consumed_quantity or entry.consumed_grams or Decimal("0")
-
-
-PAYMENT_KIND = {"session": "machine_session", "request": "machine_service_request", "booking": "booking"}
-
-
-def _kind(link):
-    return "session" if link.session_id else "booking" if link.booking_id else "request"
-
-
-def _charges(event, links):
-    from apps.payments.models import Payment
-    wanted = defaultdict(set)
-    for link in links:
-        wanted[PAYMENT_KIND[_kind(link)]].add(link.session_id or link.service_request_id or link.booking_id)
-    found = {}
-    for kind, ids in wanted.items():
-        for pay in Payment.objects.filter(makerspace_id=event.makerspace_id, subject_type=kind,
-                                          subject_id__in=ids).exclude(status__in=("canceled", "waived")):
-            found[(kind, pay.subject_id)] = pay
-    return found
 
 
 def rows_for(event):
@@ -45,7 +25,7 @@ def rows_for(event):
         "service_request__requester", "booking__space", "booking__member").prefetch_related("cost_approvals").order_by("-created_at", "-id"))
     links = [link for link in links if not link.booking_id
              or link.booking.status not in (Booking.Status.CANCELLED, Booking.Status.NO_SHOW)]
-    charges = _charges(event, links)
+    charges = current_charges(event.makerspace_id, links)
     usage = defaultdict(list)
     request_ids = [link.service_request_id for link in links if link.service_request_id]
     for entry in MachineUsageEntry.objects.filter(service_request_id__in=request_ids).select_related("consumable_pool"):
@@ -73,10 +53,11 @@ def rows_for(event):
             consumables = [{"label": entry.consumable_pool.material if entry.consumable_pool_id else "",
                             "unit": entry.metering_unit, "quantity": str(_consumed(entry))}
                            for entry in entries if _consumed(entry) > 0] + profile.get(item.pk, [])
-        pay = charges.get((PAYMENT_KIND[kind], item.pk))
+        charge = charges.get(link.pk)
+        pay = charge if charge and charge.status != "waived" else None
         decision = latest_decision(link)
-        if (pay and decision and decision.decision == MachineEventCostApproval.Decision.APPROVED
-                and decision.payment_id != pay.pk):
+        if (decision and decision.decision == MachineEventCostApproval.Decision.APPROVED
+                and not approval_stands(decision, charge)):
             decision = None  # approved for a charge that has since been replaced: ask again
         rows.append({
             "link_id": link.pk, "kind": kind, "subject_id": item.pk, "title": title,

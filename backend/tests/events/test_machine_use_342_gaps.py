@@ -187,3 +187,28 @@ def test_an_approval_of_a_replaced_charge_is_not_counted_and_can_be_given_again(
     again = machine_use_costs.decide(staff, event, link.pk, "approved")
     assert again.amount == Decimal("40.00")
     assert rows_for(event)[0]["approved_cost"]["amount"] == Decimal("40.00")
+
+
+def test_the_summary_and_the_approval_judge_the_newest_of_two_live_charges():
+    """Audit backend-B20-r3 F2: a paid old charge beside its replacement must not hide the replacement."""
+    from decimal import Decimal
+
+    from apps.events import machine_use_costs
+    from apps.events.machine_use_summary import rows_for
+    from apps.payments.models import Payment
+    from apps.payments.services import create_payment
+
+    maker, staff, member, event, _kinds, times = booking_world("mb-two-charges")
+    maker.enabled_features = sorted(set(maker.enabled_features) | {"charges.enabled", "charges.events"})
+    maker.save(update_fields=["enabled_features"])
+    booking = book(times[0], member, event)
+    services.manage(staff, booking, event.pk)
+    subject = {"makerspace": maker, "subject_type": Payment.SubjectType.BOOKING, "subject_id": booking.pk}
+    Payment.objects.filter(**subject).update(status=Payment.Status.PAID_OFFLINE)
+    new = create_payment(amount=Decimal("40.00"), programme_generation=1, member=member, currency="INR",
+                         created_by=staff, **subject)
+    approval = machine_use_costs.decide(staff, event, MachineEventLink.objects.get().pk, "approved")
+    row, = rows_for(event)
+    assert approval.payment_id == new.pk
+    assert row["cost_decision"] == "approved" and row["approved_cost"]["amount"] == Decimal("40.00")
+    assert Decimal(row["charge"]["amount"]) == Decimal("40.00")

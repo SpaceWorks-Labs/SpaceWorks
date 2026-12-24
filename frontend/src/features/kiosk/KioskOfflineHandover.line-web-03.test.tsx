@@ -92,6 +92,13 @@ it("refuses offline what the server would refuse at sync", () => {
   expect(offlineRefusal("reviewed_issue", of({ box: null }), [queued("assign_box", "failed")], 2)).toMatch(/Assign a box/);
   expect(offlineRefusal("reviewed_issue", of({ box: null }), [queued("assign_box")], 2)).toBeUndefined();
   expect(offlineRefusal("reviewed_issue", of({}), [queued("reviewed_issue")], 2)).toMatch(/already issued/);
+  // The borrower's own refusals come first, as at the server; assigning a box is still possible (screens-09-r3 F4).
+  expect(offlineRefusal("reviewed_issue", of({ box: null, issue_blocked_reason: "deposit_due" }), [], 2)).toBe("The deposit is not paid yet. Reconnect to check it again.");
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "overdue" }), [], 2)).toMatch(/overdue loan/);
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "guest_pass" }), [], 2)).toMatch(/guest pass/);
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "something_new" }), [], 2)).toMatch(/can't be issued right now/);
+  expect(offlineRefusal("reviewed_issue", of({ issue_blocked_reason: "" }), [], 2)).toBeUndefined();
+  expect(offlineRefusal("assign_box", of({ issue_blocked_reason: "deposit_due" }), [], 0)).toBeUndefined();
   expect(offlineRefusal("assign_box", of({ status: "issued" }), [], 0)).toMatch(/already issued/);
   expect(offlineRefusal("reviewed_return", of({}), [], 0)).toMatch(/Issue these items first/);
   expect(offlineRefusal("reviewed_return", of({}), [queued("reviewed_issue")], 0)).toBeUndefined();

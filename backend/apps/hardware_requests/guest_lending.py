@@ -136,6 +136,14 @@ def require_guest_deposit(request, actor, guest_pass):
 
 def guest_issue_gate(request, actor):
     """Reviewed issue to a non-member: live pass, borrowing, waiver, and the mandatory deposit."""
+    guest_pass = guest_issue_pass(request)
+    if guest_pass is not None and pass_entitlements(guest_pass).borrow == "full_with_deposit":
+        require_guest_deposit(request, actor, guest_pass)
+    return guest_pass
+
+
+def guest_issue_pass(request):
+    """The pass a non-member borrows on, refused when it does not allow this. Reads only; the deposit is the gate's."""
     makerspace, requester = request.makerspace, request.requester
     if (requester is None or not is_person(requester) or not guest_passes_on(makerspace)
             or _is_member(makerspace, requester)):
@@ -144,8 +152,6 @@ def guest_issue_gate(request, actor):
     if guest_pass is None:
         raise GuestPassError("guest_pass_required", gettext("This person is not a member and holds no active guest pass."),
                              status_code=403)
-    ent = require_borrowing(guest_pass)
+    require_borrowing(guest_pass)
     require_guest_waiver(requester, makerspace, guest_pass)
-    if ent.borrow == "full_with_deposit":
-        require_guest_deposit(request, actor, guest_pass)
     return guest_pass

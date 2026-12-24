@@ -12,6 +12,14 @@ export function offlineBlankText(operation: ReplayEnvelope["kind"], box: string,
   return returning && !remark.trim() ? t`Add a return remark to continue.` : undefined;
 }
 
+/** What stops this borrower, as the server said when the request was loaded; only a new load can change it (screens-09-r3 F4). */
+function borrowerRefusal(reason: string) {
+  if (reason === "deposit_due") return t`The deposit is not paid yet. Reconnect to check it again.`;
+  if (reason === "overdue") return t`The borrower has an overdue loan, so nothing more can be handed out. Reconnect to check it again.`;
+  if (reason === "guest_pass") return t`The borrower's guest pass does not allow this. Reconnect to check it again.`;
+  return t`This request can't be issued right now. Reconnect to check it again.`;
+}
+
 /** Why the server would refuse this handover when it syncs, told while the borrower is still at the desk (screens-09-r2 F4).
  *  `queued` are this handover's commands on the device: the server runs them first, in order. Same order of checks as
  *  `handover_workflow.py`: the request's state, then its box, then one label for each tracked tool. */
@@ -22,6 +30,7 @@ export function offlineRefusal(operation: ReplayEnvelope["kind"], work: KioskWor
   if (operation === "reviewed_return") return issued ? undefined : t`Issue these items first. Nothing on this handover is out yet.`;
   if (issued) return t`These items are already issued.`;
   if (operation === "assign_box") return undefined;
+  if (work.issue_blocked_reason) return borrowerRefusal(work.issue_blocked_reason);
   if (!work.box && !done("assign_box")) return t`Assign a box to this handover first.`;
   // Saved by an older version, which did not say which tools need their own label.
   if (work.lines.some(line => line.requires_asset_qr === undefined)) return t`Reconnect and load this handover again to see which tool labels it needs.`;

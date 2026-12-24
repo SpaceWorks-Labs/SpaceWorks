@@ -33,6 +33,8 @@ export type KioskWorkPackage = {
   display_label: string;
   person_display: string;
   box: string | null;
+  /** Why the borrower cannot be handed this request now; "" when nothing stops it, absent in a package saved by an older version. */
+  issue_blocked_reason?: string;
   /** `requires_asset_qr` is absent in a package saved on the device by an older version. */
   lines: { item_id: number; label: string; quantity: number; returned: number; requires_asset_qr?: boolean }[];
   kit_components?: KitExpectation[];

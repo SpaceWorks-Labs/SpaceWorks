@@ -20,6 +20,7 @@ from apps.boxes.qr_lookup import scanned_or_404
 from apps.boxes.serializers import QrCodeSerializer, qr_target_payload
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
+from apps.hardware_requests.issue_blocks import issue_blocked_reason
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.serializers import AdminRequestSerializer
@@ -189,6 +190,7 @@ def work_package(*, station, lease, user, kind, pk):
             "display_label": f"Request #{hardware_request.pk}",
             "person_display": hardware_request.requester_name or "",
             "box": box.label if box else None,
+            "issue_blocked_reason": issue_blocked_reason(hardware_request),
             "lines": [
                 {"item_id": item.pk, "label": item.product.name,
                  "quantity": item.accepted_quantity if hardware_request.status == "accepted" else item.issued_quantity,
@@ -230,7 +232,7 @@ def work_package(*, station, lease, user, kind, pk):
         meta=channel_meta(lease, kind, **refs),
     )
     return {
-        "kind": kind, "id": pk, **data,
+        "kind": kind, "id": pk, "issue_blocked_reason": "", **data,
         "kit_components": components,
         "return_resolutions": RESOLUTIONS,
         "expires_at": min(lease.expires_at, timezone.now() + timedelta(hours=1)),

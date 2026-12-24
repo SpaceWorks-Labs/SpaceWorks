@@ -20,6 +20,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.hardware_requests import notifications
 from apps.hardware_requests.loan_charges_common import (
+    _existing,
     _get_or_create,
     _schedule_checkout,
     fee_exempt,
@@ -43,6 +44,32 @@ def deposit_amount(request, settings_row=None):
     return deposit_quote(request).total
 
 
+def _blocking_quote(request):
+    """The deposit that must be paid before this request is issued, or None when none blocks it."""
+    settings_row = MakerspacePaymentSettings.for_makerspace(request.makerspace)
+    if (not settings_row.loan_deposit_blocks_issue or not loans_enabled(request.makerspace)
+            or fee_exempt(request)):
+        return None
+    priced = deposit_quote(request)
+    return priced if priced.total > 0 else None
+
+
+def deposit_unpaid(request):
+    """Whether the deposit is still to be paid. Reads only: a deposit that was never raised counts as unpaid."""
+    payment = _existing(request, Payment.SubjectType.LOAN_DEPOSIT)
+    return payment is None or payment.status == Payment.Status.PENDING
+
+
+def blocking_deposit_unpaid(request):
+    """What `require_deposit_settled` would refuse, asked without raising the charge."""
+    try:
+        with transaction.atomic():
+            return _blocking_quote(request) is not None and deposit_unpaid(request)
+    except Exception:
+        logger.exception("loan_deposit_gate_failed", extra={"request_id": request.pk})
+        return False
+
+
 def require_deposit_settled(request, actor):
     """Refuse an issue only while a blocking deposit is unpaid. Failing open on any
     payment-system error is deliberate: a Stripe outage is not a reason to keep tools
@@ -50,12 +77,8 @@ def require_deposit_settled(request, actor):
     try:
         if request.status != HardwareRequest.Status.ACCEPTED:
             return None
-        settings_row = MakerspacePaymentSettings.for_makerspace(request.makerspace)
-        if (not settings_row.loan_deposit_blocks_issue or not loans_enabled(request.makerspace)
-                or fee_exempt(request)):
-            return None
-        priced = deposit_quote(request)
-        if priced.total <= 0:
+        priced = _blocking_quote(request)
+        if priced is None:
             return None
         payment = _deposit(request, actor, priced)
     except Exception:

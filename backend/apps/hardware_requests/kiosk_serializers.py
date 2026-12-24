@@ -6,6 +6,7 @@ versions fail closed.
 """
 
 from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.boxes.serializers import QrResolveSerializer
@@ -15,6 +16,7 @@ from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanReturnSerializer,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.issue_blocks import ISSUE_BLOCKS
 from apps.hardware_requests.kiosk_command_policy import OPERATIONS
 from apps.inventory.kit_serializers import KitExpectationSerializer
 from apps.hardware_requests.serializers import (
@@ -77,6 +79,7 @@ class KioskOnlineCommandResultSerializer(serializers.Serializer):
     result = serializers.DictField()
 
 
+@extend_schema_serializer(component_name="KioskCommandError")  # or it inherits the name of ErrorSerializer
 class KioskCommandErrorSerializer(ErrorSerializer):
     reason = serializers.CharField(
         required=False, help_text="What the workflow refused, e.g. qr_mismatch, qr_revoked or evidence_invalid.")
@@ -111,6 +114,9 @@ class KioskWorkPackageSerializer(serializers.Serializer):
     display_label = serializers.CharField()
     person_display = serializers.CharField(allow_blank=True)
     box = serializers.CharField(allow_null=True)
+    issue_blocked_reason = serializers.ChoiceField(
+        choices=ISSUE_BLOCKS, allow_blank=True,
+        help_text="Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.")
     lines = KioskWorkLineSerializer(many=True)
     kit_components = KioskKitExpectationSerializer(many=True)
     return_resolutions = serializers.ListField(child=serializers.CharField())

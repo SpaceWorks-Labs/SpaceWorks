@@ -9,6 +9,7 @@ import { adminQueryState } from "./adminPresentation";
 import { DeploymentModules, type ModulesResponse } from "./ModuleSettingsRows";
 import { ModulesBody } from "./modules/ModulesBody";
 import { buildAreas } from "./modules/moduleModel";
+import { useUnitLimited } from "./units/unitLimit";
 import { useModuleSwitches } from "./modules/useModuleSwitches";
 import { listSpaceRoles } from "./panels/staffRoles/staffRolesApi";
 import { CapabilityPurgeDrawer } from "./platformSpaceKeys/CapabilityPurgeDrawer";
@@ -19,6 +20,7 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
   const settings = useQuery({ queryKey: ["makerspace-settings", makerspaceId], queryFn: () => staffRequest<Makerspace>(`/admin/makerspaces/${makerspaceId}`) });
   const roles = useQuery({ queryKey: ["staff", "roles", makerspaceId], queryFn: () => listSpaceRoles(makerspaceId), retry: false });
   const switches = useModuleSwitches(makerspaceId);
+  const unitLimited = useUnitLimited(makerspaceId);
   const [purgeSpaceId, setPurgeSpaceId] = useState<number | null>(null);
   const [modulePurgeSpaceId, setModulePurgeSpaceId] = useState<number | null>(null);
   const canPurge = Boolean(modules.data?.deployment);
@@ -29,7 +31,7 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
   const areas = useMemo(() => buildAreas(groups ?? [], settings.data?.enabled_features ?? [], locks ?? {}, requirements ?? {}),
     [groups, settings.data?.enabled_features, locks, requirements]);
   const sections: SettingsLayoutSection[] = [
-    { id: "modules", rows: <ModulesBody areas={areas} roles={roles.data ?? []} switches={switches} limitedStaff={modules.data?.limited_staff} /> },
+    { id: "modules", rows: <ModulesBody areas={areas} roles={roles.data ?? []} switches={switches} limitedStaff={modules.data?.limited_staff} unitLimited={unitLimited} /> },
     { id: "data-kept", title: t`When you switch something off`, rows: <div className="grid gap-2 text-sm text-muted">
       <p>{t`Switching an area off keeps its data. When you switch it back on, you may need to turn its sub-settings back on. Deleting an area's data is a separate, explicit step that only the platform administrator can take.`}</p>
       {canPurge && space ? <button type="button" className="w-fit font-semibold text-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

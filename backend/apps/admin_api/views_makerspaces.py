@@ -25,6 +25,7 @@ from apps.constants import PRIVATE_NO_STORE
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.capability_audit import record_features_changed
 from apps.makerspaces.domain_audit import record_domain_change
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -219,6 +220,7 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
         # Other writers and feature-gated services serialize on this row as well.
         current = self.get_object()
         locked = lock_makerspace(current.pk, role="write", no_key=True)
+        require_space_wide(request.user, locked.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         serializer = self.get_serializer(locked, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)

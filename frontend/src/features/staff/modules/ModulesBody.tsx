@@ -9,11 +9,12 @@ import { planArea, planFeature, planModule, type Plan } from "./modulePlans";
 import { ModulesToolbar, type ViewMode } from "./ModulesToolbar";
 import type { useModuleSwitches } from "./useModuleSwitches";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnitLimitNote } from "../units/unitLimit";
 import type { LimitedStaff } from "../units/limitRelease";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
-export function ModulesBody({ areas, roles, switches, limitedStaff }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; limitedStaff?: LimitedStaff }) {
+export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff }) {
   const [view, setView] = useState<ViewMode>("area");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StateFilter>("all");
@@ -30,7 +31,7 @@ export function ModulesBody({ areas, roles, switches, limitedStaff }: { areas: A
 
   const submit = async (plan: Plan) => { if (plan.confirm) setPending(plan); else await switches.apply(plan); };
   const actions = {
-    busy: switches.busy,
+    busy: switches.busy, unitLimited,
     onToggle: (card: CardModel, on: boolean) => { if (cardState(card) !== "locked") void submit(planModule(areas, card, on, limitedStaff)); },
     onFeature: (_card: CardModel, feature: FeatureModel, on: boolean) => void submit(planFeature(areas, feature, on, limitedStaff)),
   };
@@ -57,6 +58,7 @@ export function ModulesBody({ areas, roles, switches, limitedStaff }: { areas: A
         : t`${ph({ roleName: role.name })} uses ${ph({ usageUsed: usage.used })} of ${ph({ usageTotal: usage.total })} areas, worked out from what the role is allowed to do.`}</p> : null}
     </div> : null}
     {view === "role" && !roles.length ? <LiveStatus className="text-sm text-muted">{t`Roles could not be loaded, so switches are shown by area.`}</LiveStatus> : null}
+    {unitLimited ? <UnitLimitNote /> : null}
     {switches.error ? <p role="alert" className="text-sm text-danger">{switches.error}</p> : null}
     <p role="status" aria-live="polite" className="sr-only">{plural(ph({ count: shownCount }), { one: "# area shown", other: "# areas shown" })}</p>
     {visible.length === 0 ? <p className="rounded-control border border-line bg-panel p-4 text-sm text-muted">{searching ? t`Nothing matches this search and filter.` : t`Nothing here yet.`}</p> : null}

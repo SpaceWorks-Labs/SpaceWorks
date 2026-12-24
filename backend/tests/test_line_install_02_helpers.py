@@ -245,8 +245,8 @@ class CallersUseTheWalk(Workspace):
             archive.addfile(member, io.BytesIO(b"abc"))
         admit = self.capacity(self.work / "restore-x/archive.tar")
         admit.assert_called_once()
-        # extracted = 3 bytes + 4096 overhead; the work allocation counts it twice.
-        self.assertEqual(admit.call_args.args[0][-1][1], (3 + 4096) * 2)
+        # extracted = 3 bytes + 4096 overhead: the tar, the bundle and root's own checked dump.
+        self.assertEqual(admit.call_args.args[0][-1][1], (3 + 4096) * 3)
         (self.work / "restore-y").symlink_to(self.outside)
         with tarfile.open(self.outside / "archive.tar", "w"):
             pass
@@ -254,6 +254,54 @@ class CallersUseTheWalk(Workspace):
             self.capacity(self.work / "restore-y/archive.tar")
         with self.assertRaises(ValueError):
             self.capacity(self.root / "elsewhere/archive.tar")
+
+    def test_a_verified_copy_keeps_only_the_expected_bytes(self):
+        import hashlib
+        (self.work / "restore-x").mkdir()
+        (self.work / "restore-x/database.dump").write_bytes(b"GOOD DUMP")
+        digest = hashlib.sha256(b"GOOD DUMP").hexdigest()
+        target = self.root / "private.dump"
+        good = self.work_path("copy", "restore-x/database.dump", str(target), digest, "9")
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual((target.read_bytes(), stat.S_IMODE(target.stat().st_mode)), (b"GOOD DUMP", 0o600))
+        target.unlink()
+        for bytes_now, size in ((b"EVIL DUMP", "9"), (b"GOOD DUMP and more", "9"), (b"GOOD", "9"), (b"GOOD DUMP", "8")):
+            with self.subTest(bytes_now=bytes_now, size=size):
+                (self.work / "restore-x/database.dump").write_bytes(bytes_now)
+                self.assertNotEqual(self.work_path("copy", "restore-x/database.dump", str(target), digest, size).returncode, 0)
+                self.assertFalse(target.exists())
+        target.symlink_to(self.outside / "planted")
+        (self.work / "restore-x/database.dump").write_bytes(b"GOOD DUMP")
+        self.assertNotEqual(self.work_path("copy", "restore-x/database.dump", str(target), digest, "9").returncode, 0)
+        self.assertFalse((self.outside / "planted").exists())
+
+    def test_root_reads_and_writes_the_install_directory_without_following_links(self):
+        tool = [sys.executable, "-I", str(INSTALLER / "root-files.py")]
+        install = self.root / "install"
+        install.mkdir()
+
+        def call(root, *args, data=b""):
+            return subprocess.run([*tool, str(root), *args], input=data, capture_output=True, timeout=10)
+
+        self.assertEqual(call(install, "create", ".env", data=b"A=1\n").returncode, 0)
+        self.assertEqual(stat.S_IMODE((install / ".env").stat().st_mode), 0o600)
+        self.assertNotEqual(call(install, "create", ".env", data=b"B=1\n").returncode, 0)
+        self.assertEqual(call(install, "read", ".env").stdout, b"A=1\n")
+        victim = self.outside / "victim"
+        victim.write_bytes(b"host file")
+        (install / ".env").unlink()
+        (install / ".env").symlink_to(victim)
+        self.assertNotEqual(call(install, "read", ".env").returncode, 0)
+        self.assertEqual(call(install, "replace", ".env", data=b"C=1\n").returncode, 0)
+        self.assertEqual((victim.read_bytes(), (install / ".env").read_bytes()), (b"host file", b"C=1\n"))
+        self.assertFalse((install / ".env").is_symlink())
+        os.link(install / ".env", self.root / "second-name")
+        self.assertNotEqual(call(install, "read", ".env").returncode, 0)
+        for name in ("../escape", "a/b", "", ".."):
+            self.assertNotEqual(call(install, "create", name, data=b"x").returncode, 0)
+        (self.root / "linked").symlink_to(install)
+        self.assertNotEqual(call(self.root / "linked", "create", "new", data=b"x").returncode, 0)
+        self.assertEqual(sorted(entry.name for entry in install.iterdir()), [".env"])
 
     def test_import_journal_begin_refuses_a_swapped_snapshot(self):
         journal = load("import-journal.py")
@@ -365,7 +413,8 @@ class Toolchain(unittest.TestCase):
             "scripts/installer/recovery-toolchain.py", "scripts/install-host-bundle.sh",
             "scripts/installer/restore-owner.sh", "scripts/import-backup.sh",
             "backend/apps/backup/privileged_script_inventory.py")}
-        for helper in ("work-path.py", "merge-continuity.py"):
+        for helper in ("work-path.py", "merge-continuity.py", "env-file.sh", "retention-run.sh", "restore-private.sh",
+                       "verify-archive-dump.py", "root-files.py"):
             with self.subTest(helper=helper):
                 self.assertIn(f'"{helper}"', sources["scripts/installer/recovery-toolchain.py"])
                 self.assertIn(f"scripts/installer/{helper}", sources["scripts/install-host-bundle.sh"])

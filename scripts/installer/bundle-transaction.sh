@@ -40,7 +40,7 @@ snapshot_host_configuration() {
     [[ "$HOST_RECORD_SNAPSHOT_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
     docker run --rm --user 0:0 --network none --entrypoint python \
       -v "$OPS_DIR:/ops" -v "$HOST_CONFIG_BACKUP_DIR:/snapshot" "$HOST_RECORD_SNAPSHOT_IMAGE" \
-      -c "$(cat "$UPDATE_SCRIPT_DIR/installer/record-snapshot.py")" snapshot /ops /snapshot/records.json || return
+      -c "$(cat "$UPDATE_SCRIPT_DIR/installer/record-snapshot.py")" snapshot /ops /snapshot/records.json >/dev/null || return
   fi
   HOST_CONFIG_SNAPSHOT_READY=1
 }

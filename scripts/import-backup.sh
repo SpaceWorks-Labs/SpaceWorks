@@ -36,7 +36,7 @@ source "$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
 require_restore_root "$RESTORE_SCRIPT_DIR/import-backup.sh" "$@"
 require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" import-backup.sh installer/import-environment.sh \
   setup-host-orchestration.sh installer/setup-lock.sh installer/import-journal.py \
-  installer/record-snapshot.py installer/merge-continuity.py configure-compose-wrapper.py restore.sh
+  installer/record-snapshot.py installer/merge-continuity.py installer/root-files.py configure-compose-wrapper.py restore.sh
 COMPOSE=("$RESTORE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
 source "$RESTORE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
@@ -76,20 +76,24 @@ CONTAINER_WORK="${WORK/$OPS_WORK_DIR/\/var\/lib\/spaceworks\/ops\/work}"
 # A key inside ops/work is uid 10001's file: root never opens it, age reads it in the container.
 IMPORT_IDENTITY="$CONTAINER_WORK/import-identity"
 [[ "$IDENTITY_FILE" != "$OPS_WORK_DIR/"* ]] || IMPORT_IDENTITY="/var/lib/spaceworks/ops/work/${IDENTITY_FILE#"$OPS_WORK_DIR/"}"
-CONTINUITY_JSON=""
+IMPORT_PRIVATE=""; registration_output=""
 cleanup() {
   local status=$?
   trap - EXIT
   work_path remove "${WORK##*/}/import-identity" || true
-  [[ -z "$CONTINUITY_JSON" ]] || rm -f -- "$CONTINUITY_JSON" "$CONTINUITY_JSON.merged"
   if ! rollback_import_environment; then
+    # A failed registration keeps its private diagnostic file.
+    [[ -n "$registration_output" ]] || remove_import_private
     echo "Import recovery requires the private state in $WORK; writers remain stopped." >&2
     exit 1
   fi
+  remove_import_private
   rm -rf -- "$WORK"
   exit "$status"
 }
 trap cleanup EXIT
+rm -rf -- "$OPS_DIR"/import-private.*  # left by an import that was killed; the lock is held
+prepare_import_private || die 'Could not prepare the private import directory.'
 # Every file the container needs (archive, and a key copy only for a key outside ops/work)
 # is written now, while $WORK is still the caller's 0700 directory, then handed to uid 10001
 # once; root never writes into it again. ops/work itself belongs to uid 10001, which
@@ -152,8 +156,9 @@ fi
 
 # The container only validates the archive's keys and prints them; it never sees or writes
 # the .env. Root merges exactly the pinned continuity names into a root-made copy.
-CONTINUITY_JSON="$(umask 077 && mktemp "$ROOT/.env.import.XXXXXX")"
-CONTINUITY_ENV="$CONTINUITY_JSON.merged"
+CONTINUITY_JSON="$IMPORT_PRIVATE/continuity.json"
+CONTINUITY_ENV="$IMPORT_PRIVATE/merged.env"
+root_file read .env > "$IMPORT_PRIVATE/current.env" || die 'The deployment settings file is not a private regular file; import refused.'
 "${COMPOSE[@]}" exec -T backend python - "$CONTAINER_WORK/keys-env.json" > "$CONTINUITY_JSON" <<'PY'
 import json
 from pathlib import Path
@@ -170,7 +175,7 @@ except (ValueError, TypeError):
     raise SystemExit("Archive continuity is incompatible. Recover the original station pepper and matching keys; never generate replacement archive keys.") from None
 print(json.dumps(values))
 PY
-python3 -I "$RESTORE_SCRIPT_DIR/installer/merge-continuity.py" .env "$CONTINUITY_JSON" "$CONTINUITY_ENV" \
+python3 -I "$RESTORE_SCRIPT_DIR/installer/merge-continuity.py" "$IMPORT_PRIVATE/current.env" "$CONTINUITY_JSON" "$CONTINUITY_ENV" \
   || die 'A continuity secret cannot be represented safely in the Compose environment; import refused.'
 install_import_environment || die 'Continuity installation failed; restoring the previous environment and topology.'
 rm -f -- "$CONTINUITY_JSON" "$CONTINUITY_ENV"
@@ -190,7 +195,7 @@ fi
 "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"
 python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" seal "$ROOT" "$OPS_DIR"
 import_env_ambiguous=1
-registration_output="$(mktemp "$ROOT/.spaceworks-import-result.XXXXXX")"
+registration_output="$IMPORT_PRIVATE/registration.log"
 if ! "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python manage.py import_backup_archive \
   "${import_args[@]}" > "$registration_output" 2>&1; then
   die "Restore registration failed. Private diagnostic file: $registration_output. Keep writers stopped and inspect the retained recovery journals."
@@ -198,7 +203,7 @@ fi
 restore_id="$(tail -n 1 "$registration_output" | tr -d '\r')"
 [[ "$restore_id" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || die "The app did not record a restore intent."
 python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" registered "$ROOT" "$OPS_DIR" "$restore_id"
-rm -f -- "$registration_output"
+rm -f -- "$registration_output"; registration_output=""
 flock -u 9
 exec 9>&-
 bash "$RESTORE_SCRIPT_DIR/restore.sh" "$restore_id"
@@ -214,4 +219,5 @@ seal_recovery_batch "$RESTORE_SCRIPT_DIR" "$ROOT" restored "$ROOT/$env_backup" \
   || echo 'Environment backup retained without automatic expiry: terminal receipt could not be sealed.' >&2
 expire_recovery_batches "$RESTORE_SCRIPT_DIR" "$ROOT" "$ROOT/$env_backup"
 trap - EXIT
+remove_import_private
 rm -rf -- "$WORK"

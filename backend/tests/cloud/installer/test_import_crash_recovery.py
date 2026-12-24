@@ -36,7 +36,7 @@ class ImportCrashRecovery(unittest.TestCase):
             self.module.main()
 
     def begin(self):
-        self.action("begin", self.work, self.backup.name, "sha256:" + "a" * 64)
+        self.action("begin", self.work, self.backup.name, "sha256:" + "a" * 64, "b" * 64)
 
     def test_failure_at_each_begin_fsync_never_changes_environment_or_records(self):
         real = os.fsync
@@ -59,6 +59,33 @@ class ImportCrashRecovery(unittest.TestCase):
             self.assertEqual((self.work / "records.json").read_text(), "{}")
             if self.journal.exists():
                 self.assertEqual(json.loads(self.journal.read_text())["phase"], "configuration")
+
+    def test_the_journal_carries_the_digest_of_the_saved_topology(self):
+        import contextlib
+        import io
+        self.begin()
+        self.assertEqual(json.loads(self.journal.read_text())["records_sha256"], "b" * 64)
+        value = json.loads(self.journal.read_text())
+        for digest, last in (("b" * 64, "b" * 64), (None, "")):  # None: begun by an older release
+            value.pop("records_sha256", None)
+            if digest:
+                value["records_sha256"] = digest
+            self.journal.write_text(json.dumps(value))
+            output = io.TextIOWrapper(io.BytesIO())
+            with contextlib.redirect_stdout(output):
+                self.action("read")
+            self.assertEqual(output.buffer.getvalue().split(b"\0")[3], last.encode())
+        self.journal.write_text(json.dumps({**value, "records_sha256": "x"}))
+        with self.assertRaises(ValueError):
+            self.action("read")
+
+    def test_a_linked_journal_is_refused(self):
+        self.begin()
+        real = self.root / "elsewhere.json"
+        self.journal.rename(real)
+        self.journal.symlink_to(real)
+        with self.assertRaises(OSError):
+            self.action("read")
 
     def test_seal_crash_after_atomic_replace_keeps_registration_ambiguous(self):
         self.begin()

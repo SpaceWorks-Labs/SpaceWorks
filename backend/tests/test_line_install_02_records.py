@@ -79,6 +79,35 @@ class InstallerRecordTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(topology.stat().st_mode), 0o640)
         self.assertEqual(sorted(p.name for p in ops.iterdir()), ["compose-topology.json", "compose-topology.restore-new"])
 
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0, "requires root on Linux")
+    def test_topology_restore_accepts_only_the_recorded_bytes(self):
+        import contextlib
+        import io
+        snapshots = self.load("record-snapshot.py")
+        ops = self.root / "ops"
+        ops.mkdir()
+        topology = ops / "compose-topology.json"
+
+        def call(*args):
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["record-snapshot.py", *map(str, args)]), contextlib.redirect_stdout(output):
+                snapshots.main()
+            return output.getvalue().strip()
+
+        topology.write_bytes(b"older")
+        call("snapshot", ops, self.root / "older.json")
+        topology.write_bytes(b"current")
+        digest = call("snapshot", ops, self.root / "records.json")
+        os.replace(self.root / "older.json", self.root / "records.json")  # the replay
+        with self.assertRaises(ValueError):
+            call("restore", ops, self.root / "records.json", digest)
+        self.assertEqual(topology.read_bytes(), b"current")
+        (self.root / "records.json").unlink()
+        self.assertEqual(call("snapshot", ops, self.root / "records.json"), digest)
+        topology.write_bytes(b"changed")
+        call("restore", ops, self.root / "records.json", digest)
+        self.assertEqual(topology.read_bytes(), b"current")
+
     @unittest.skipUnless(os.name == "posix", "requires POSIX ownership, file modes and directory fsync")
     def test_rollback_metadata_is_group_readable_without_leaking_backup_secrets(self):
         shutil.copyfile(INSTALLER / "retention-receipts.py", self.root / "retention-receipts.py")

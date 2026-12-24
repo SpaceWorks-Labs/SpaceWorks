@@ -21,7 +21,7 @@ from .serializers_staff_grants import (
     StaffGrantInviteCreatedSerializer, StaffGrantInviteInputSerializer,
     StaffGrantInviteListSerializer, StaffGrantInviteSerializer,
     StaffGrantListSerializer,
-    StaffGrantRedeemSerializer, StaffGrantSerializer, StaffGrantUpdateSerializer,
+    StaffGrantRedeemSerializer, StaffGrantSerializer, StaffGrantUpdateSerializer, live_sources_prefetch,
 )
 from .views_invites import PAGE_PARAMETERS, paginated
 from apps.constants import PRIVATE_NO_STORE
@@ -72,7 +72,7 @@ class EventStaffGrantListView(RecentReauthenticationMixin, APIView):
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantListSerializer, **ERRORS})
     def get(self, request, pk):
         rows = self.rows(EventStaffGrant, self.target(request, pk), request.user).select_related("user")
-        return paginated(request, rows, StaffGrantSerializer)
+        return paginated(request, rows.prefetch_related(live_sources_prefetch()), StaffGrantSerializer)
 
 
 class EventStaffInviteListView(EventStaffGrantListView):

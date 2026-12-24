@@ -36,11 +36,6 @@ def speaker_check_in(grant):
         grant=grant, source_kind="speaker", revoked_at__isnull=True).exists()
 
 
-def manual_check_in(grant):
-    return EventGrantEntitlement.objects.filter(
-        grant=grant, source_kind="manual", revoked_at__isnull=True, permissions__contains=["check_in"]).exists()
-
-
 def _without_speaker_check_in(grant, desired, existing):
     """An edit saves every ticked box; the box the speaker role ticked is not a hand grant."""
     wanted = _separate_check_in.get()

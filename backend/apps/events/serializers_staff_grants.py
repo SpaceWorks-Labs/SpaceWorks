@@ -1,7 +1,8 @@
+from django.db.models import Prefetch
 from django.utils.translation import gettext
 from rest_framework import serializers
 
-from .contributions.grant_sources import manual_check_in, speaker_check_in
+from .contributions.models_roles import EventGrantEntitlement
 from .event_permissions import PERMISSIONS
 from .models import EventStaffGrant, EventStaffGrantInvite
 from .models_staff_grants import RoleLabel
@@ -46,6 +47,20 @@ class StaffGrantInviteInputSerializer(StaffGrantPermissionsSerializer):
     valid_until = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
 
+def live_sources_prefetch():
+    """The grant list reads every row's live sources in one query."""
+    return Prefetch("entitlements", queryset=EventGrantEntitlement.objects.filter(revoked_at__isnull=True),
+                    to_attr="live_sources")
+
+
+def _live_sources(grant):
+    sources = getattr(grant, "live_sources", None)
+    if sources is None:
+        sources = [] if grant._state.adding else list(grant.entitlements.filter(revoked_at__isnull=True))
+        grant.live_sources = sources
+    return sources
+
+
 class StaffGrantSerializer(serializers.ModelSerializer):
     # screens-01a F7: only people who may manage this row read it, and a bare id makes them revoke by guesswork.
     user_name = serializers.SerializerMethodField(help_text="The person's display name, for the grant's managers.")
@@ -60,10 +75,10 @@ class StaffGrantSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_speaker_check_in(self, obj) -> bool:
-        return speaker_check_in(obj)
+        return any(source.source_kind == "speaker" for source in _live_sources(obj))
 
     def get_check_in_separately(self, obj) -> bool:
-        return manual_check_in(obj)
+        return any(source.source_kind == "manual" and "check_in" in source.permissions for source in _live_sources(obj))
 
     def get_user_name(self, obj) -> str:
         return obj.user.display_name or obj.user.get_full_name() or obj.user.username

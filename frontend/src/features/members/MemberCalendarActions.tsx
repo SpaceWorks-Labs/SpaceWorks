@@ -1,9 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { memberRequest, memberRequestBlob } from "../../lib/api";
+import { useCopyText } from "../../lib/useCopyText";
 import { OwnerScoped, type FeedScope } from "./calendarFeeds/ownerScope";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -33,7 +35,7 @@ export function MemberCalendarActions(props: Props) {
 function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { scope: FeedScope }) {
   const queryClient = useQueryClient();
   const [issuedUrl, setIssuedUrl] = useState<string | null>(null);
-  const [failedCopy, setFailedCopy] = useState<string | null>(null);
+  const copier = useCopyText(t`Couldn't copy the link. Select it and copy it manually.`);
   const [asking, setAsking] = useState<"issue" | "revoke" | null>(null);
   const path = `/member/makerspaces/${makerspaceId}/event-calendar-feed/`;
   const key = ["member", makerspaceSlug, "event-calendar-feed", ...scope.key] as const;
@@ -53,7 +55,6 @@ function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { sc
       // mutation cache from retaining the credential after this one-time reveal.
       // A response landing after an owner switch belongs to the previous account: drop it.
       if (scope.admitted()) {
-        setFailedCopy(null);
         setIssuedUrl(result.feed_url);
       }
     },
@@ -88,17 +89,13 @@ function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { sc
       >{t`Revoke link`}</button> : null}
     </div>
     {feed.data?.enabled && !issuedUrl ? <p className="mt-2 text-xs text-muted">
-      {t`Active private link ending in `}<span className="code-text">{feed.data.token_hint}</span>. The full link is not persisted and cannot be revealed again.
+      <Trans>Active private link ending in <span className="code-text">{ph({ linkEnding: feed.data.token_hint ?? "" })}</span>. We do not keep the full link, so we cannot show it again.</Trans>
     </p> : null}
     {issuedUrl ? <div className="mt-3 border-l-2 border-warn pl-3">
       <p className="font-semibold text-ink">{t`Copy this link now. It will not be shown again.`}</p>
       <input className="desk-input mt-2 w-full code-text" readOnly value={issuedUrl} aria-label={t`Private calendar subscription link`} onFocus={(event) => event.currentTarget.select()} />
-      <button className="desk-button mt-2" type="button" onClick={async () => {
-        setFailedCopy(null);
-        try { await navigator.clipboard.writeText(issuedUrl); }
-        catch { if (scope.admitted()) setFailedCopy(issuedUrl); }
-      }}>{t`Copy link`}</button>
-      {failedCopy === issuedUrl ? <p role="alert" className="mt-2 text-danger">{t`Couldn't copy the link. Select it and copy it manually.`}</p> : null}
+      <button className="desk-button mt-2" type="button" onClick={() => void copier.copy(issuedUrl)}>{t`Copy link`}</button>
+      <p role={copier.status === "failed" ? "alert" : copier.role} className={copier.status === "failed" ? "mt-2 text-danger" : copier.message ? "mt-2 text-sm text-ink" : "sr-only"}>{copier.message}</p>
       <p className="mt-2 text-xs text-danger">{t`Treat this URL like a password. Rotate it if it is shared accidentally.`}</p>
     </div> : null}
     <ConfirmDialog open={asking === "issue"} title={replacing ? t`Replace private link?` : t`Create private link?`} message={question}

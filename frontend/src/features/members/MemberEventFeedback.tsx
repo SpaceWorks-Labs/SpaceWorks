@@ -1,8 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, ErrorText, Field } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { memberRequest } from "../../lib/api";
 import { EventFeedbackFields } from "../events/programme/EventFeedbackFields";
@@ -65,14 +66,15 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
     setErrors(next);
     if (!Object.keys(next).length) submit.mutate();
   };
-  const noun = certificate?.kind_title ? certificate.kind_title.toLowerCase() : "certificate";
+  // The space names its certificate kinds: its title is used as written, never re-cased into a sentence (screens-05 F25).
+  const kindTitle = certificate?.kind_title;
   return <div className="mt-2 grid gap-2">
     <div className="flex flex-wrap gap-2">
       {feedbackPath ? <button className="desk-button-ghost" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? t`Close feedback` : t`Leave feedback`}</button> : null}
-      {certificate?.status === "active" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{t`Download ${noun}`}</button> : null}
-      {certificate?.status === "pending" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{t`Prepare ${noun}`}</button> : null}
-      {certificate?.status === "failed" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{t`Retry ${noun}`}</button> : null}
-      {certificate?.status === "revoked" ? <span className="text-xs text-danger">{t`This ${noun} was withdrawn.`}</span> : null}
+      {certificate?.status === "active" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{kindTitle ? t`Download: ${ph({ kindTitle })}` : t`Download certificate`}</button> : null}
+      {certificate?.status === "pending" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{kindTitle ? t`Prepare: ${ph({ kindTitle })}` : t`Prepare certificate`}</button> : null}
+      {certificate?.status === "failed" ? <button className="desk-button-ghost" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id)}>{kindTitle ? t`Retry: ${ph({ kindTitle })}` : t`Retry certificate`}</button> : null}
+      {certificate?.status === "revoked" ? <span className="text-xs text-danger">{kindTitle ? t`${ph({ kindTitle })}: withdrawn.` : t`This certificate was withdrawn.`}</span> : null}
     </div>
     {open && form.isLoading ? <LogoLoader label={t`Loading feedback form…`} size={48} className="min-h-16 py-3" /> : null}
     {open && !form.error && form.data ? <form className="mt-2 grid gap-4 rounded-lg border border-line p-3" onSubmit={(event) => { event.preventDefault(); submitFeedback(); }}>
@@ -80,7 +82,7 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
       <EventFeedbackFields schema={form.data.survey.questions} answers={answers} onChange={setAnswers} errors={{ ...errors, ...answerErrors }} />
       {form.data.requires_auth ? <Field label={t`Registration email`} error={fields.on("email")}><input className="desk-input" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field> : null}
       <button className="desk-button-primary" type="submit" disabled={submit.isPending}>{submit.isPending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit feedback`}</button>
-      {submit.isSuccess ? <p className="text-sm text-success-ink">{t`Feedback recorded.`}</p> : null}
+      {submit.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Feedback recorded.`}</LiveStatus> : null}
     </form> : null}
     {open ? <ErrorBlock error={form.error}
       onRetry={form.error instanceof StructuredApiError && form.error.status === 429 ? undefined : () => void form.refetch()} /> : null}

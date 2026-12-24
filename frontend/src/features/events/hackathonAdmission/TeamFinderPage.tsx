@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListLayout } from '../../../components/layouts'
 import { Card, ErrorText } from '../../../components/ui'
+import { LiveStatus } from '../../../components/ui/LiveStatus'
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { memberRequest } from '../../../lib/api'
 import { AdmissionArtwork } from './AdmissionArtwork'
@@ -18,6 +19,7 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
   const [intro, setIntro] = useState(''), [profileSkills, setProfileSkills] = useState('')
   const commands = useRef(new CommandSession()), client = useQueryClient()
   const base = context.routes.member_base, key = ['team-finder', accountId, context.makerspace.id, context.event.id, ...sessionScope()] as const
+  const [requested, setRequested] = useState<readonly number[]>([])
   const filter = useDebouncedValue(skills.trim(), 300);
   const cards = useQuery({ queryKey: [...key, page, filter], queryFn: () => memberRequest<Page<FinderCard>>(
     base.slice('/api/v1'.length) + '/team-finder/?page=' + page + '&skills=' + encodeURIComponent(filter)),
@@ -53,8 +55,9 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
             <p className="whitespace-pre-wrap break-words text-sm text-ink">{card.intro}</p>
             <p className="text-sm text-muted">{card.skills.join(' · ')}{card.slots !== undefined ? ' · ' + plural(ph({ slots: card.slots }), { one: '# open place', other: '# open places' }) : ''}</p>
             {card.profile?.url ? <a className="min-h-11 py-3 text-sm text-brand-ink underline" href={card.profile.url}>{t`Public profile`}</a> : null}
-            {card.kind === 'team' ? <button className="desk-button justify-self-start" type="button" disabled={action.isPending || card.slots === 0}
-              onClick={() => action.mutate({ suffix: '/teams/' + card.id + '/join-request/', body: { expected_version: card.version } })}>{t`Request to join`}</button> : null}
+            {card.kind === 'team' && requested.includes(card.id) ? <LiveStatus className="text-sm font-semibold text-ink">{t`Requested. The team leader decides.`}</LiveStatus>
+              : card.kind === 'team' ? <button className="desk-button justify-self-start" type="button" disabled={action.isPending || card.slots === 0}
+              onClick={() => action.mutate({ suffix: '/teams/' + card.id + '/join-request/', body: { expected_version: card.version } }, { onSuccess: () => setRequested(ids => [...ids, card.id]) })}>{t`Request to join`}</button> : null}
           </div></Card>)}
       </>}
     </> }} />}</>

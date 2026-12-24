@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { Card, Field } from '../../../components/ui'
+import { LiveStatus } from '../../../components/ui/LiveStatus'
 import type { EventScope } from './types'
 import { errorText, useProgrammeCommand, type Surface } from './api'
 import { BoxArt } from '../../../components/BoxSpinner'
@@ -28,6 +29,7 @@ export function HelpComposer({ scope, surface, teams, categories }: {
       <option value="" disabled>{t`Select category`}</option>{categories.map(row => <option key={row.key} value={row.key}>{row.label}</option>)}</select></Field>
     <Field label={t`What do you need help with?`}><textarea className="desk-input min-h-28" maxLength={2000} value={summary} onChange={event => setSummary(event.target.value)} required /></Field>
     <Field label={t`Table or bench`} hint={t`Optional. Use your event's table label.`}><input className="desk-input" maxLength={40} value={table} onChange={event => setTable(event.target.value)} /></Field>
+    {command.isSuccess ? <LiveStatus className="text-sm text-success-ink">{surface === 'admin' ? t`Help request raised.` : t`Request sent. A mentor will come to you.`}</LiveStatus> : null}
     {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
     <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending || (!dropIn && !team) || !category}>{command.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Request help`}</button>
   </form></Card>

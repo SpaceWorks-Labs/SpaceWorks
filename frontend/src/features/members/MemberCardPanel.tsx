@@ -4,6 +4,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { ErrorBlock, Callout, EmptyState, StatusPill, TicketCard, Icon } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { StructuredApiError } from "../../lib/api";
 import { CardPhotoStatus } from "./memberCard/CardPhotoStatus";
 import { CardPhotoUpload } from "./memberCard/CardPhotoUpload";
@@ -111,6 +112,7 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
           {preview.isPending ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Preview card (PDF)`}
         </button>
       </div>
+      {rename.isSuccess && !dirty ? <LiveStatus className="mt-2 text-sm text-success-ink">{t`Name saved. The next card we print will use it.`}</LiveStatus> : null}
       {rename.error ? (
         <p className="mt-2 text-sm text-danger" role="alert">
           {rename.error instanceof Error ? rename.error.message : t`Could not save that name.`}

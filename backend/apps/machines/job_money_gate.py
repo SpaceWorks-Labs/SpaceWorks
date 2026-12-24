@@ -12,7 +12,6 @@ from apps.audit.services import record
 from .service_errors import ServiceInvalidTransition
 from .service_reprint_money import money_still_held, ran_free
 
-RUN_FREE = "machine_service.run_free"
 NOT_RUNNABLE = gettext_noop(
     "This job's payment was refunded, so it cannot queue or run. Run it free with a reason, or cancel it.")
 SEND_AGAIN = gettext_noop("This job's payment was refunded. Cancel the job and ask the member to send it again.")
@@ -46,7 +45,7 @@ def run_free(job, actor, reason):
     if payers is not None and payment.member_id not in payers:
         raise NotFound(gettext("Payment not found."))
     _require_subject_authority(actor, [payment])
-    record(actor, RUN_FREE, makerspace=job.makerspace, target=job.reprint_of or job,
+    record(actor, "machine_service.run_free", makerspace=job.makerspace, target=job.reprint_of or job,
            meta={"reason": reason[:500], "payment_id": payment.pk})
 
 

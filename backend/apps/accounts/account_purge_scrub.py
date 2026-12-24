@@ -29,7 +29,7 @@ def _scrub(rows, values):
         row.save(update_fields=list(fields))
 
 
-def _only_theirs(user, address):
+def only_theirs(user, address):
     """The recorded address belongs to this account and to no other one."""
     from apps.accounts.models import User
     return bool(address and not User.objects.exclude(pk=user.pk).filter(email__iexact=address).exists())
@@ -53,7 +53,7 @@ def _minor_records(user, makerspace_id):
 
 def _invitation_requests(user, makerspace_id, address):
     """Public "invite me" forms name no account; match the deleted address as the e-mail logs do."""
-    if not _only_theirs(user, address):
+    if not only_theirs(user, address):
         return
     rows = _rows("makerspaces.InvitationRequest", makerspace_id=makerspace_id)
     _scrub([row for row in rows if row.email.strip().lower() == address.lower()],
@@ -61,7 +61,7 @@ def _invitation_requests(user, makerspace_id, address):
 
 
 def scrub_email_logs(user, makerspace_id, address):
-    address_is_exclusive = _only_theirs(user, address)
+    address_is_exclusive = only_theirs(user, address)
     rows = _rows("integrations.EmailLog", makerspace_id=makerspace_id)
     values = {"to_email": "", "subject": "", "text_body": "", "html_body": "",
               "provider_message_id": ""}

@@ -148,6 +148,10 @@ def _attempt(request):
             raise DeletionBlocked(blockers)
         writable = {space.pk for space in spaces if space.archived_at is None}
         list(lock_makerspace_rows(writable, role="write"))
+        from apps.accounts.account_purge_scrub import only_theirs
+        from apps.accounts.repeating_ends import end_repeating
+        from apps.accounts.staff_identity import actor_ids_for
+        end_repeating(actor_ids_for(user), ids, actor=user, address=user.email if only_theirs(user, user.email) else "")
         _depart(user, spaces, organizations, now)
         user.is_active = False
         user.set_unusable_password()
@@ -160,7 +164,6 @@ def _attempt(request):
         user.save(update_fields=["is_active", "password", "deletion_requested_at", "deletion_purge_after",
                                  "deletion_email_ciphertext", "deletion_username"])
         schedule_revocations(user)
-        from apps.accounts.staff_identity import actor_ids_for
         audit.record(user, "account.deletion_requested", target=user,
                      meta={"purge_after": user.deletion_purge_after.isoformat(),
                            "aliases": len(actor_ids_for(user)) - 1})

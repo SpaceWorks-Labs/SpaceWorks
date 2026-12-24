@@ -14,9 +14,10 @@ from django.utils import timezone
 
 from apps.accounts.account_deletion_discovery import _model, alias_tenant_ids
 from apps.accounts.account_purge_aliases import purge_alias_globals, shred_account_keys
-from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
+from apps.accounts.account_purge_scrub import only_theirs, scrub_email_logs, scrub_tenant
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
+from apps.accounts.repeating_ends import end_for_deleted_accounts, end_repeating
 from apps.audit import services as audit
 from apps.backup.capture_managers import every_row
 from apps.core.lock_order import lock_makerspace_rows
@@ -89,7 +90,9 @@ def _scrub(user_id, tenant):
             raise RuntimeError("Account purge scope changed.")
         lock_account_deliveries(aliases, tenant, purge_push=True)
         clear_presentations(None)
-        scrub_tenant(user, tenant, username=deleted_username(user), address=recorded_address(user))
+        address = recorded_address(user)
+        end_repeating(aliases, (tenant,), actor=None, address=address if only_theirs(user, address) else "")
+        scrub_tenant(user, tenant, username=deleted_username(user), address=address)
         progress.get_or_create(user=user, makerspace=space)
         audit.record(None, "account.tenant_identity_scrubbed", makerspace=space, target=user)
 
@@ -197,6 +200,11 @@ def purge_deleted_accounts():
     from apps.accounts.apple_revocation import sweep_revocations
     sweep_revocations()
     counts = {"purged": 0, "skipped": 0, "failed": 0}
+    try:
+        end_for_deleted_accounts(counts)
+    except Exception as exc:
+        counts["failed"] += 1
+        logger.warning("account_repeating_end_failed", extra={"error_type": type(exc).__name__})
     ids = User.objects.filter(account_kind="member", deletion_requested_at__isnull=False, deletion_purge_after__lte=timezone.now(),
                               account_purged_at__isnull=True).values_list("pk", flat=True)
     for pk in ids.iterator():

@@ -55,6 +55,14 @@ def create_pledge(space, donor, *, amount, interval, starts_on=None, campaign=No
     return pledge
 
 
+def cancel_locked(pledge, *, actor):
+    """Cancel a pledge row the caller has locked. Account deletion uses it with the switch off as well."""
+    pledge.status, pledge.cancelled_at = DonationPledge.Status.CANCELLED, timezone.now()
+    pledge.save(update_fields=["status", "cancelled_at", "updated_at"])
+    audit.record(actor, "pledge.cancelled", makerspace=pledge.makerspace, target=pledge,
+                 meta={"pledge_id": pledge.pk, "status": pledge.status})
+
+
 @transaction.atomic
 def change_pledge(pledge, *, actor, action, amount=None, interval=None):
     """pause / resume / cancel / update (amount, interval) -- audited `pledge.<action>`."""
@@ -66,9 +74,9 @@ def change_pledge(pledge, *, actor, action, amount=None, interval=None):
     if (action, locked.status) in (("resume", DonationPledge.Status.ACTIVE), ("pause", DonationPledge.Status.PAUSED)):
         return locked  # FLOW-MONEY: already there; a "resume" of a live pledge must not skip its due period
     if action == "cancel":
-        locked.status, locked.cancelled_at = DonationPledge.Status.CANCELLED, timezone.now()
-        fields += ["status", "cancelled_at"]
-    elif action == "pause":
+        cancel_locked(locked, actor=actor)
+        return locked
+    if action == "pause":
         locked.status = DonationPledge.Status.PAUSED
         fields.append("status")
     elif action == "resume":
@@ -90,10 +98,7 @@ def change_pledge(pledge, *, actor, action, amount=None, interval=None):
     else:
         raise DonationRefused(gettext("Unknown pledge action."), "pledge_action_invalid", "action")
     locked.save(update_fields=fields)
-    if action == "cancel":
-        audit.record(actor, "pledge.cancelled", makerspace=locked.makerspace, target=locked,
-                     meta={"pledge_id": locked.pk, "status": locked.status})
-    elif action == "pause":
+    if action == "pause":
         audit.record(actor, "pledge.paused", makerspace=locked.makerspace, target=locked,
                      meta={"pledge_id": locked.pk, "status": locked.status})
     elif action == "resume":
@@ -117,7 +122,8 @@ def raise_period(pledge, today):
             .filter(pk=pledge.pk, makerspace_id=pledge.makerspace_id), role="write", no_key=True,
         ).select_for_update(of=('self',)).get()
         if (locked.status != DonationPledge.Status.ACTIVE or locked.next_due_on > today
-                or (locked.ends_on and locked.next_due_on > locked.ends_on)):
+                or (locked.ends_on and locked.next_due_on > locked.ends_on)
+                or (locked.donor and locked.donor.deletion_requested_at)):  # decision 2264: nobody left to pay
             return None
         period = locked.next_due_on
         # Missed periods (the switch was off, the job did not run) are skipped, never back-charged.
@@ -152,6 +158,7 @@ def due_pledge_ids(limit, today, *, makerspace_ids=None):
     scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
     return list(DonationPledge.objects.filter(status=DonationPledge.Status.ACTIVE, next_due_on__lte=today,
                                               makerspace_id__in=scope)
+                .exclude(donor__deletion_requested_at__isnull=False)
                 .order_by("next_due_on", "pk").values_list("pk", flat=True)[:limit])
 
 

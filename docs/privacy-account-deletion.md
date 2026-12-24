@@ -21,6 +21,13 @@ fresh identity check and typing `DELETE`. All outstanding obligations must be se
 first; the account page lists blockers and links to the relevant screens. Accounts with
 no usable verification method must contact their makerspace.
 
+What repeats in your name ends at the same moment: gift pledges are cancelled, membership renewals stop, and
+report schedules you made are switched off and your address is taken off the others (decision 2264, code:
+`apps/accounts/repeating_ends.py`). Gifts and payments already made stay. For accounts deleted before this rule,
+the daily purge job does the same after the update. A pledge given as a guest, without the account, is ended from
+its own link. When one space erases your records, your pledges in that space are cancelled too; leaving the space
+does not cancel them.
+
 The account becomes inactive immediately. All sessions end, memberships are revoked,
 open membership applications are closed, and sign-in credentials are disabled. Mutable
 identity copies are archived for 90 days by default, then removed by the daily purge.

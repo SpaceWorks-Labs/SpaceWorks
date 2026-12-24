@@ -42,6 +42,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   const [scanner, setScanner] = useState(false);
   const [assetInput, setAssetInput] = useState("");
   const [scanError, setScanError] = useState("");
+  const [repeated, setRepeated] = useState(false);
   const [boxAssigned, setBoxAssigned] = useState(false);
   const [receiptAt, setReceiptAt] = useState("");
   // persona-fx-lending-r2 F8: a tool that is not coming back has no container to scan; offer declare-lost from here.
@@ -74,7 +75,9 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     onError: () => { void client.invalidateQueries(); },
   });
   async function scanAsset(payload: string) {
-    const clean = payload.trim(); if (!clean || assets.includes(clean)) return;
+    const clean = payload.trim(); if (!clean) return;
+    setRepeated(assets.includes(clean));
+    if (assets.includes(clean)) { setScanError(""); return; }
     try {
       const result = await staffRequest<{ qr: { makerspace: number }; target: QrResolveResponse["target"] }>("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload: clean }) });
       if (result.qr?.makerspace !== makerspace.id) throw new Error(t`Scan an asset from this makerspace.`);
@@ -132,7 +135,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" }) : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`}</p>;
       })}{remark ? <p>{remark}</p> : null}</LiveStatus> : null}
     </fieldset>
-    {scanner ? <QrScanner feedback={<><LiveStatus>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
+    {scanner ? <QrScanner feedback={<><LiveStatus>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}{repeated ? ` ${t`This tool is already in the list.`}` : ""}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
     </>} />
     {mode === "return" ? <DeclareLostDialog row={row} open={declaring} makerspaceId={makerspace.id} onClose={() => setDeclaring(false)}
       onDone={() => { setDeclaring(false); onClose(); }} /> : null}</>;

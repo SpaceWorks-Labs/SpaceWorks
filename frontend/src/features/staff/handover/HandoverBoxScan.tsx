@@ -27,6 +27,6 @@ export function HandoverBoxScan({ code, onCode, makerspaceId }: { code: string; 
     <button className="desk-button" type="button" disabled={busy || !input.trim()} onClick={() => void scan(input, "manual")}>{t`Check box QR`}</button>
     {code ? <LiveStatus className="[overflow-wrap:anywhere]">{t`Verified box: ${code}`}</LiveStatus> : null}
     {error ? <p role="alert" className="text-danger">{error}</p> : null}
-    {scanner ? <QrScanner feedback={error ? <p role="alert">{error}</p> : busy ? <LogoLoader label={t`Checking container…`} size={48} className="min-h-16 py-3" /> : null} onScan={payload => { if (!busy) void scan(payload, "camera"); }} onClose={() => setScanner(false)} /> : null}
+    {scanner ? <QrScanner feedback={error ? <p role="alert">{error}</p> : busy ? <LogoLoader label={t`Checking container…`} size={48} className="min-h-16 py-3" /> : null} onScan={payload => { if (busy) return false; void scan(payload, "camera"); }} onClose={() => setScanner(false)} /> : null}
   </div>;
 }

@@ -29,7 +29,9 @@ const VIEW_KEY = "sw.direct-handout.view";
 function storedCompact() { try { return localStorage.getItem(VIEW_KEY) === "compact"; } catch { return false; } }
 function storeCompact(compact: boolean) { try { localStorage.setItem(VIEW_KEY, compact ? "compact" : "guided"); } catch { /* per-browser convenience only */ } }
 
-export function DirectHandoverWizard({ makerspace, onClose, compactWork, compactAction }: { makerspace: Makerspace; onClose: () => void; compactWork?: ReactNode; compactAction?: Action }) {
+export function DirectHandoverWizard({ makerspace, onClose, compactWork, compactAction, compactGuard }: { makerspace: Makerspace; onClose: () => void;
+  /** Asked before closing while the compact form holds an entry: its state lives in the page, not here. */
+  compactGuard?: string; compactWork?: ReactNode; compactAction?: Action }) {
   const [compact, setCompact] = useState(() => Boolean(compactWork) && storedCompact());
   const client = useQueryClient();
   const authority = useContext(StaffListContext);
@@ -46,6 +48,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const [evidence, setEvidence] = useState<number | null>(null);
   const [remark, setRemark] = useState("");
   const [scanError, setScanError] = useState("");
+  const [repeated, setRepeated] = useState(false);
   const [receipt, setReceipt] = useState<{ id: number; at: string; borrower: string; labels: string[] } | null>(null);
   // Tools are found by a server search (UX-PRO R1); the ones picked here carry their quantity steppers.
   const [productRows, setProductRows] = useState<ProductOption[]>([]);
@@ -84,6 +87,8 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   }
   async function scanItem(payload: string) {
     const value = payload.trim(); if (!value) return;
+    setRepeated(payloads.includes(value));
+    if (payloads.includes(value)) { setScanError(""); return; }
     try {
       const result = await staffRequest<QrResolveResponse & { qr: { makerspace: number }; allowed_actions: string[] }>("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload: value }) });
       if (result.qr?.makerspace !== makerspace.id) throw new Error(t`Scan a tool from this makerspace.`);
@@ -100,7 +105,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
     steps={[t`Borrower card`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={stepKeys[step]} compact={compact}
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
-    leaveGuard={lost ? lostAnswerLeaveText() : evidence && !receipt ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
+    leaveGuard={lost ? lostAnswerLeaveText() : evidence && !receipt ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : receipt ? undefined : compactGuard}
     footer={{ back: step > 0 && !compact ? { label: t`Back`, disabled: issue.isPending, onClick: () => setStep(step - 1) } : undefined,
       next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: (!ready && !lost) || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate({ check: lost }) } }}
     error={lost ? lostAnswerCallout(() => issue.mutate({ check: true })) : undefined}
@@ -117,7 +122,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       </> : null}
       {step === 1 ? <>
         <DirectLoanContainerField {...container.field} />
-        <button className="desk-button" onClick={() => setScanning("items")}>{t`Scan tools continuously`}</button><label className="grid gap-1">{t`Tool QR payload`}<input className="desk-input w-full" autoComplete="off" value={qrInput} onChange={event => setQrInput(event.target.value)} /></label><button className="desk-button" disabled={!qrInput.trim()} onClick={() => void scanItem(qrInput)}>{t`Check tool QR`}</button>
+        <button className="desk-button" onClick={() => { setRepeated(false); setScanning("items"); }}>{t`Scan tools continuously`}</button><label className="grid gap-1">{t`Tool QR payload`}<input className="desk-input w-full" autoComplete="off" value={qrInput} onChange={event => setQrInput(event.target.value)} /></label><button className="desk-button" disabled={!qrInput.trim()} onClick={() => void scanItem(qrInput)}>{t`Check tool QR`}</button>
         <ul>{payloads.map(value => <li key={value} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{scanned[value] ?? value}<button className="desk-button-ghost" aria-label={t`Remove ${ph({ name: scanned[value] ?? value })}`} onClick={() => setPayloads(payloads.filter(payload => payload !== value))}>{t`Remove`}</button></li>)}</ul>
         <ProductSearchPicker makerspaceId={makerspace.id} label={t`Add a tool by name`} value={null}
           eligible={row => row.tracking_mode !== "individual" && row.available_quantity > 0 && !productRows.some(picked => picked.id === row.id)}
@@ -130,7 +135,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       </>}
       {!lost && (issue.error || scanError) ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
     {container.scanning ? <QrScanner feedback={null} onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
-    {scanning ? <QrScanner feedback={<><LiveStatus>{scanning === "items" ? plural(ph({ payloadsCount: payloads.length }), { one: "# tool scanned", other: "# tools scanned" }) : t`Check borrower card`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning === "card") { if (!card.isPending) void scanCard(payload); } else void scanItem(payload); }} onClose={() => setScanning(null)} /> : null}
+    {scanning ? <QrScanner feedback={<><LiveStatus>{scanning === "items" ? <>{plural(ph({ payloadsCount: payloads.length }), { one: "# tool scanned", other: "# tools scanned" })}{repeated ? ` ${t`This tool is already in the list.`}` : ""}</> : t`Check borrower card`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning !== "card") void scanItem(payload); else if (card.isPending) return false; else void scanCard(payload); }} onClose={() => setScanning(null)} /> : null}
     </>}
   />;
 }

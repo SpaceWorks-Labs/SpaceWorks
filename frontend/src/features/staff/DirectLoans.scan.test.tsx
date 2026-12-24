@@ -33,3 +33,16 @@ it("a scan reports in the scanner, and a code that cannot be checked is never ad
   expect(feedback).not.toHaveTextContent("not known");
   expect(screen.getByLabelText("Tools")).toHaveTextContent("Item: Drill");
 });
+
+it("says so when a scanned tool is already in the list (screens-06-r2 F3)", async () => {
+  staffRequest.mockImplementation(async (path: string) => (path === "/admin/qr/resolve"
+    ? { target: { type: "product", id: 1, name: "Drill" } } : { count: 0, next: null, previous: null, results: [] }));
+  renderStaffPanel(<DirectLoans makerspace={{ id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} />);
+  fireEvent.click((await screen.findAllByRole("button", { name: "New handout" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Open scanner" }));
+  const feedback = await screen.findByTestId("scanner-feedback");
+  fireEvent.click(screen.getByRole("button", { name: "Scan good" }));
+  await waitFor(() => expect(feedback).toHaveTextContent(/^1 tool scanned$/));
+  fireEvent.click(screen.getByRole("button", { name: "Scan good" }));
+  expect(feedback).toHaveTextContent("1 tool scanned This tool is already in the list.");
+});

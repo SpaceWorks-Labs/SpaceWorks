@@ -36,3 +36,17 @@ it("sends a code held in view once, and again only after it left the picture (sc
   await wait(500);
   expect(onScan.mock.calls.map(([code]) => code)).toEqual(["WRONG-1", "GOOD-2", "WRONG-1"]);
 });
+
+it("reads a held code as soon as the screen is free, but only once (screens-06-r2 F3)", async () => {
+  let busy = true;
+  const taken: string[] = [];
+  const onScan = vi.fn((code: string) => { if (busy) return false; taken.push(code); });
+  inView = "BOX-1";
+  render(<QrScanner onScan={onScan} onClose={vi.fn()} feedback={null} />);
+  await wait(3000);
+  expect(onScan).toHaveBeenCalledWith("BOX-1");
+  expect(taken).toEqual([]);
+  busy = false;
+  await wait(5000);
+  expect(taken).toEqual(["BOX-1"]);
+});

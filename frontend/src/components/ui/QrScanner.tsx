@@ -17,9 +17,11 @@ import {
 // silently fail on browsers without a native BarcodeDetector (e.g. desktop Windows).
 import zxingWasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { CameraTorch } from "./CameraTorch";
+import { LiveAnnouncer } from "./EmptyState";
 
 type QrScannerProps = {
-  onScan: (payload: string) => void;
+  /** Return `false` for "not taken" (still busy with the last code): the code is offered again while it stays in view. */
+  onScan: (payload: string) => unknown;
   onClose: () => void;
   /** The scanner covers the whole screen, so what the last scan did must be shown inside it. Pass null only when a scan closes the scanner. */
   feedback: ReactNode;
@@ -30,10 +32,17 @@ type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<{ rawValu
 type BarcodeDetectorConstructor = new (options: { formats: string[] }) => BarcodeDetectorLike;
 
 let zxingReaderPromise: Promise<typeof import("zxing-wasm/reader")> | null = null;
+/** How often the reader failed to load in this page; a second failure asks for a reload (line-web-04b r2 F10). */
+let zxingReaderFailures = 0;
 const loadZxingReader = () => {
   zxingReaderPromise ??= import("zxing-wasm/reader").then((mod) => {
     mod.setZXingModuleOverrides({ locateFile: () => zxingWasmUrl });
     return mod;
+  }).catch((error: unknown) => {
+    // A failed download is not kept: the next open tries again once the network is back.
+    zxingReaderPromise = null;
+    zxingReaderFailures += 1;
+    throw error;
   });
   return zxingReaderPromise;
 };
@@ -79,8 +88,8 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
     const seen = seenRef.current.get(payload);
     seenRef.current.set(payload, now);
     if (seen !== undefined && now - seen < RESCAN_AFTER_MS) return;
+    if (onScanRef.current(payload) === false) { seenRef.current.delete(payload); return; }
     try { navigator.vibrate?.(35); } catch { /* Haptics are optional. */ }
-    onScanRef.current(payload);
   };
 
   useEffect(() => {
@@ -161,7 +170,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       } catch (err) {
         if (cancelled) return;
         console.warn("QR scanner failed to read a frame", err);
-        setError(t`QR scanner could not start.`);
+        setError(zxingReaderFailures > 1 ? t`QR scanner could not start. Reload the page and try again.` : t`QR scanner could not start.`);
         stopScanner();
       } finally {
         isDetectingRef.current = false;
@@ -233,7 +242,8 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
     <div data-replay-block ref={layerRef} inert={!amTop} className="sw-camera-layer fixed inset-0 z-[100] flex items-stretch justify-center bg-scrim/70 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div ref={panelRef} role="dialog" aria-modal={amTop ? "true" : undefined} aria-labelledby={titleId} tabIndex={-1} className="sw-camera-panel flex h-dvh w-full flex-col gap-3 overflow-y-auto overscroll-contain bg-panel pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] shadow-overlay outline-none sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-lg sm:border sm:border-line sm:p-4">
         <h2 id={titleId} className="sr-only">{t`QR scanner`}</h2>
-        {error ? (
+        {/* Its own region inside the aria-modal layer: the layer below is inert, so a scan count sent there is never read. */}
+        <LiveAnnouncer independent>{error ? (
           <div className="my-auto grid gap-3 sm:my-0">
             <p className="text-sm text-danger">{error}</p>
             <button className="desk-button w-full" type="button" onClick={close}>
@@ -260,7 +270,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
             <button className="desk-button-primary w-full" type="button" onClick={close}>
               {t`Done`}</button>
           </div>
-        )}
+        )}</LiveAnnouncer>
       </div>
     </div>,
     document.body

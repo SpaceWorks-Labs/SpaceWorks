@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 
+from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
 
 from . import checkin_lists, event_authority
@@ -76,6 +77,7 @@ class CheckInListLookupView(ListView):
         except ValueError:
             registration_id = 0
         registration = get_object_or_404(EventRegistration, pk=registration_id, event=event)
+        unit_scope.require(request.user, event.makerspace_id, registration.member_id)  # a search, not a scan
         allowed, used, reason = checkin_lists.eligibility(row, registration)
         return Response(masked(request, event, {"registration_id": registration.pk, "name": registration.name,
                                                 "allowed": allowed, "used": used, "reason": reason}))

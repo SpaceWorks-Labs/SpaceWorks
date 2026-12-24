@@ -69,7 +69,7 @@ def issue_roster(
         session_id=session_id,
         station_version=station_version,
     )
-    rows = minimum_roster(locked)
+    rows = minimum_roster(locked, actor)  # a station (no actor) is the door itself
     services._audit(
         locked,
         actor,

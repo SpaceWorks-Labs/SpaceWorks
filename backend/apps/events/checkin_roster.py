@@ -1,6 +1,7 @@
 from django.conf import settings
 from rest_framework.exceptions import APIException
 
+from apps.events import unit_scope
 from apps.events.models import EventRegistration
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.waiver_state import acceptance_on_file_q
@@ -28,7 +29,7 @@ def host_waiver_state(registration):
     return "missing"
 
 
-def minimum_roster(event):
+def minimum_roster(event, actor=None):
     """The offline roster: confirmed registrants with a scannable code. While `events.badge_desk_print` is on it
     also carries v2-credential registrants (their live code travels inside the encrypted, lease-scoped blob, the
     same protection legacy tokens have) and each person's badge row, so a desk can print with the network down."""
@@ -41,16 +42,20 @@ def minimum_roster(event):
         : settings.EVENT_CHECKIN_ROSTER_MAX + 1])
     if len(rows) > settings.EVENT_CHECKIN_ROSTER_MAX:
         raise RosterTooLarge()
+    # Decision 2237: outside a unit-limited downloader's unit a row holds what the scan needs and no name.
+    allowed = None if actor is None else unit_scope.allowed_ids(actor, event.makerspace_id)
+    named = lambda row: allowed is None or row.member_id in allowed
     if not badges:
-        return [{"registration_id": row.pk, "checkin_token": str(row.checkin_token), "name": row.name,
-                 "host_waiver_state": host_waiver_state(row)} for row in rows]
+        return [{"registration_id": row.pk, "checkin_token": str(row.checkin_token),
+                 "name": row.name if named(row) else "", "host_waiver_state": host_waiver_state(row)}
+                for row in rows]
     from . import badge_desk
     from .badge_credentials import current_checkin_payload
     badge_rows = {item["registration_id"]: item for item in badge_desk.rows(event, rows, with_payload=False)}
     result = []
     for row in rows:
         payload = current_checkin_payload(row)
-        result.append({"registration_id": row.pk, "checkin_token": payload, "name": row.name,
+        result.append({"registration_id": row.pk, "checkin_token": payload, "name": row.name if named(row) else "",
                        "host_waiver_state": host_waiver_state(row), "checkin_payload": payload,
-                       "badge": badge_rows[row.pk]})
+                       **({"badge": badge_rows[row.pk]} if named(row) else {})})
     return result

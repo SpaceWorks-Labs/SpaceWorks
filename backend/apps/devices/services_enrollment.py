@@ -61,8 +61,8 @@ def serves_every_unit(device):
         device.status != Device.Status.PENDING or AdapterBinding.objects.filter(device=device).exists())
 
 
-def _require_key_authority(actor, device):
-    """Decision 2296: a new key for a working adapter needs whole-space authority."""
+def require_key_authority(actor, device):
+    """Decisions 2296 and 2311: a new key for a working adapter, or revoking its key, needs whole-space authority."""
     if actor is not None and serves_every_unit(device):
         require_space_wide(actor, device.makerspace_id, rbac.Action.MANAGE_DEVICES)
 
@@ -93,7 +93,7 @@ def start_enrollment(actor, device_id):
         makerspace = lock_tenant(makerspace_id)
         require_staff_device_management(actor, makerspace.pk)
         device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
-        _require_key_authority(actor, device)
+        require_key_authority(actor, device)
         if device.status == Device.Status.REVOKED:
             _check_reactivation_quota(makerspace, device)
         return open_enrollment(actor, makerspace, device)
@@ -126,7 +126,7 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
     with transaction.atomic():
         makerspace, device, enrollment = _locked(enrollment_id, token)
         try:
-            _require_key_authority(enrollment.created_by, device)
+            require_key_authority(enrollment.created_by, device)
         except PermissionDenied as exc:  # opened before its staff member was limited to one unit
             raise EnrollmentRejected() from exc
         if (

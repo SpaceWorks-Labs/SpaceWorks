@@ -60,6 +60,8 @@ class AdapterBindingCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Bind a target (machine, door, location...) to an adapter",
+                   description="A role limited to one unit may bind only a machine its unit added that no working adapter "
+                               "serves; otherwise 403 `unit_scope_forbids`.",
                    request=BindingCreateSerializer, responses={201: BindingSerializer, **ERRORS})
     def post(self, request, pk):
         device = scoped_adapter(request.user, pk)
@@ -81,6 +83,7 @@ class AdapterBindingDetailView(APIView):
         return Response(data)
 
     @extend_schema(tags=[TAG], summary="Unbind a target (queued commands expire)", request=None,
+                   description="Whole-space staff only: 403 `unit_scope_forbids` for a role limited to one unit.",
                    responses={204: None, **ERRORS})
     def delete(self, request, pk):
         admin.unbind(request.user, scoped_binding(request.user, pk))

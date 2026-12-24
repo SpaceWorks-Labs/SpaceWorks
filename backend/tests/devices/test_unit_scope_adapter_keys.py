@@ -33,12 +33,12 @@ def test_only_a_new_unbound_adapter_may_get_a_key_from_a_limited_manager(kind, s
     monkeypatch.setattr(keys.AdapterBinding, "objects", NS(filter=lambda **_k: NS(exists=lambda: bound)))
     device = Device(kind=kind, status=status, makerspace_id=SPACE.pk)
     assert keys.serves_every_unit(device) is shared
-    keys._require_key_authority(ACTOR, device)
+    keys.require_key_authority(ACTOR, device)
     limits.narrow = {DEVICES}
     if shared:
-        assert refused(keys._require_key_authority, ACTOR, device)
+        assert refused(keys.require_key_authority, ACTOR, device)
     else:
-        keys._require_key_authority(ACTOR, device)
+        keys.require_key_authority(ACTOR, device)
 
 
 def test_scanned_text_is_left_out_and_the_stored_event_is_untouched():

@@ -17,7 +17,7 @@ function mount(stored: DomainSettingValues["event_default_registration_audience"
       onSave={vi.fn()} />
   </QueryClientProvider>);
   const select = screen.getByRole("combobox", { name: "Default registration audience" });
-  return within(select).queryByRole("option", { name: "Members" });
+  return within(select).queryByRole("option", { name: "Our members" });
 }
 
 // persona-fx-events-r2 F5 (decision 2150): "Members" as the space default needs the membership module.

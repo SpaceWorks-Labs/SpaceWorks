@@ -20,13 +20,13 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspaceId: number; domain: SettingsDomain };
 
-const READ_ONLY_NOTE: Record<SettingsDomain, string> = {
+const readOnlyNote = (): Record<SettingsDomain, string> => ({
   shop: t`Shop Managers can change shop settings unless the Space Manager locks them.`,
   events: t`You can see these settings. The Space Manager decides who can change them.`,
   bookings: t`You can see these settings. The Space Manager decides who can change them.`,
   machines: t`You can see these settings. Changing them needs the Space Manager's go-ahead, and your machine types must cover every machine here, because they apply to all of them.`,
   inventory: t`You can change loan length and renewals. The Space Manager decides who can change the rest.`,
-};
+});
 
 /**
  * One domain's feature switches and settings, saved through the domain-settings endpoint so
@@ -92,7 +92,7 @@ function DomainSettingsEditor({ makerspaceId, domain }: Props) {
   const settingErrors = domainFieldErrors(save.error, "settings", settingNames);
   const featureWire = wireFieldErrors(featureErrors.on, fieldIds);
   return <div className="grid min-w-0 gap-2">
-    {!editable ? <p role="note" className="text-sm text-muted">{READ_ONLY_NOTE[domain]}</p> : null}
+    {!editable ? <p role="note" className="text-sm text-muted">{readOnlyNote()[domain]}</p> : null}
     {features.length ? <SettingsRow label={t`Features`}
       helper={t`Optional features for this area. Each has its own switch; turning one off keeps its data.`}>
       <fieldset className="grid min-w-0 gap-2">
@@ -125,7 +125,7 @@ function DomainSettingsEditor({ makerspaceId, domain }: Props) {
     {settingNames.length ? <DomainSettingsFields key={JSON.stringify(settings)} values={settings}
       disabled={busy || settingNames.every(field => lockedFields.has(field))}
       lockedFields={lockedFields}
-      renderLock={field => <SettingLock makerspaceId={makerspaceId} settingKey={field} label={field}
+      renderLock={(field, label) => <SettingLock makerspaceId={makerspaceId} settingKey={field} label={label}
         locked={permissions[field]?.locked ?? false} canLock={canLock} />}
       pending={save.isPending} error={settingErrors.general} errorOn={settingErrors.on}
       onRetry={!busy && failedSettings && canRetryWrite(save.error) && canSave(failedSettings)

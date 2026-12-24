@@ -115,3 +115,15 @@ it("lets the Space Manager lock a switch for managers", async () => {
     method: "PUT", body: JSON.stringify({ setting_key: "events.website", locked: true }),
   }));
 });
+
+it("screens-01a F16: each lock is named by the setting's label, not its key", async () => {
+  mount(events, true);
+  expect(await screen.findByRole("button", { name: "Lock for managers Event reminder lead hours" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /event_reminder_lead_hours/ })).toBeNull();
+});
+
+it("screens-01a F22: the default audience uses the event form's own words", async () => {
+  mount();
+  expect(await screen.findByRole("option", { name: "Anyone with an account" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Invite only" })).toBeInTheDocument();
+});

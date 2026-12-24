@@ -325,7 +325,8 @@ export async function withJoining(staff: StaffApi, settings: Record<string, unkn
 export async function expectOff(api: StaffApi, path: string, code: "module_disabled" | "capability_disabled" | "not_found" = "module_disabled") {
   const refused = await api.call<{ code?: string }>("GET", path, undefined, false);
   expect(refused.status, `${path} while switched off`).toBe(404);
-  expect(refused.body.code).toBe(code);
+  // The server's word for a capability (a switch inside a module) that is off is `feature_disabled` (makerspaces/guards.py).
+  expect(refused.body.code).toBe(code === "capability_disabled" ? "feature_disabled" : code);
 }
 
 /** The console section is not offered and its old address explains itself instead of breaking. */

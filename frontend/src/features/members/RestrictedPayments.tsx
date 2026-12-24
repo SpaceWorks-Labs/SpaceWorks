@@ -54,7 +54,7 @@ export function RestrictedPayments({ makerspaceId, name, slug, accessError }: {
       : payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} />
       : payments.error ? <div role="alert"><p>{payments.error instanceof StructuredApiError && payments.error.status === 404 && (payments.error.code === "not_found" || payments.error.body.detail === "Not found.") ? payments.error.message : memberPaymentErrorText(payments.error)}</p>
         {isRetryable(payments.error) ? <button className="desk-button mt-3" onClick={() => void payments.refetch()}>{t`Retry`}</button> : null}</div>
-      : payments.data?.results.length ? <><MemberPaymentRows makerspaceId={makerspaceId} payments={payments.data.results} refunds
+      : payments.data?.results.length ? <><MemberPaymentRows makerspaceId={makerspaceId} payments={payments.data.results} refunds morePages={Boolean(payments.data?.next || payments.data?.previous)}
         checkoutPaymentId={checkout.isPending ? checkout.variables : undefined} onCheckout={id => checkout.mutate(id)} /><PagePager {...payments.pager} /></>
       : <EmptyState message={t`Nothing to pay. You are all settled.`} />}
     {checkout.error ? <ErrorText message={isSurfaceOff(checkout.error) || (checkout.error instanceof StructuredApiError && checkout.error.status === 404 && (checkout.error.code === "not_found" || !checkout.error.code)) ? checkout.error.message : memberPaymentErrorText(checkout.error)}

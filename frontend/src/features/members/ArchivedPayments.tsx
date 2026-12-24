@@ -61,6 +61,7 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
           makerspaceId={summary.makerspace.id}
           payments={payments.data.results}
           offlineClaims
+          morePages={Boolean(payments.data?.next || payments.data?.previous)}
           checkoutPaymentId={checkout.isPending ? checkout.variables : undefined}
           onCheckout={(paymentId) => checkout.mutate(paymentId)}
         /><PagePager {...payments.pager} />

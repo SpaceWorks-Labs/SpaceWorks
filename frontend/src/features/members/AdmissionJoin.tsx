@@ -9,14 +9,17 @@ import type { InviteCheck, JoinExtras, PublicPlan } from "./joinPlansApi";
 import { JoinFormExtras } from "./joinFields/JoinFormExtras";
 import { EMPTY_EXTRAS, NO_EXTRAS, serverExtrasErrors, validateExtras, type JoinExtrasErrors } from "./joinFields/joinFieldsModel";
 import { joinFieldsInput } from "./joinFields/uploadJoinPhoto";
+import { ErrorText } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
-export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, makerspaceId }: {
+export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, checkSlot, makerspaceId }: {
   settings: PublicAdmission;
   signedIn: boolean;
   pending: boolean;
   error?: unknown;
+  /** Sends the same request again; given only when the failure was an outage. */
+  onRetry?: () => void;
   onJoin: (answers: CustomAnswers, join: JoinExtras) => void;
   onSignIn: () => void;
   /** X8: listed plans the applicant may choose (empty when `membership.public_plans` is off). */
@@ -28,6 +31,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
   showPrice?: boolean;
   /** Parity O-B1: the unit picker, shown above the plan choice while joining is open. */
   unitSlot?: ReactNode;
+  /** Checks the slot's own questions and shows their errors; false stops the join before anything uploads. */
+  checkSlot?: () => boolean;
   /** Parity O-B2: needed to upload a join-form photo; without it a plan's photo is not asked for. */
   makerspaceId?: number;
 }) {
@@ -39,13 +44,16 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const chosen = invite?.plan_id ? null : plans.find((plan) => plan.id === planId) ?? null;
-  const mode = chosen?.join_mode ?? settings.join_mode;
+  // The named plan's rule (chosen or the invite's), else the default plan's; a closed space closes every plan.
+  const named = chosen ?? plans.find((item) => item.id === invite?.plan_id);
+  const mode = settings.join_mode === "closed" ? "closed" : named?.join_mode ?? settings.default_plan?.join_mode ?? settings.join_mode;
   const schema = chosen?.application_schema ?? settings.application_schema;
   // Decision 975: request-first asks only for a short request now; the form comes after staff accept it.
   const order = chosen?.join_order ?? settings.join_order ?? "form_first";
   const requestFirst = order === "request_first" && Boolean(Array.isArray(schema) ? schema.length : schema && (schema as { questions?: unknown[] }).questions?.length);
   const direct = order === "direct";
   const invited = Boolean(invite?.valid);
+  const inviteEnded = Boolean(inviteCode) && invite?.valid === false;
   const blocked = mode === "closed" || (mode === "invite_only" && !invited);
   const plan = chosen ? { name: chosen.name, amount: chosen.amount, currency: chosen.currency } : settings.default_plan;
   const paid = showPrice && (Number(plan?.amount ?? 0) > 0 || Number(chosen?.joining_fee ?? settings.joining_fee) > 0);
@@ -61,7 +69,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
     const nextExtras = validateExtras(modes, extras);
     setErrors(next);
     setExtrasErrors(nextExtras);
-    if (Object.keys(next).length || Object.keys(nextExtras).length) return;
+    const slotReady = checkSlot?.() ?? true;
+    if (!slotReady || Object.keys(next).length || Object.keys(nextExtras).length) return;
     setUploading(true);
     setUploadError("");
     try {
@@ -74,10 +83,11 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
       setUploading(false);
     }
   };
-  return <section className="desk-panel p-5">
+  return <section id="join-form" className="desk-panel p-5">
     <h2 className="title-panel">{mode === "closed" ? t`Membership applications are closed` : blocked ? t`Invite-only makerspace` : t`Join this makerspace`}</h2>
-    <p className="mt-1 text-sm text-muted">{mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
+    <p className="mt-1 text-sm text-muted">{mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? inviteEnded ? t`This invite link has expired or was already used. Ask for a new one.` : t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
     {invited ? <LiveStatus className="mt-2 text-sm text-ink">{t`You are joining with an invite link`}{invite?.plan_name ? t` for the ${ph({ planName: invite.plan_name })} plan` : ""}.</LiveStatus> : null}
+    {inviteEnded && !blocked ? <p className="mt-2 text-sm text-ink">{t`This invite link has expired or was already used. You can still join without it.`}</p> : null}
     {!blocked ? unitSlot : null}
     {!invited && plans.length ? <fieldset className="mt-3 grid gap-2">
       <legend className="text-sm font-semibold text-ink">{t`Choose a plan`}</legend>
@@ -100,6 +110,6 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
       {uploadError ? <p role="alert" className="text-sm text-danger">{uploadError}</p> : null}
       <button className="desk-button-brand w-full sm:w-fit" disabled={busy} type="submit">{uploading ? <><BoxArt size={16} mono />{t`Uploading your photo…`}</> : pending ? t`Sending…` : label}</button>
     </form> : !blocked ? <button className="desk-button-brand mt-4 w-full sm:w-fit" onClick={onSignIn} type="button">{t`Sign in to join`}</button> : null}
-    {error ? <p role="alert" className="mt-3 text-sm text-danger">{error instanceof Error ? error.message : t`Unable to submit your application.`}</p> : null}
+    {error ? <div className="mt-3"><ErrorText onRetry={onRetry} message={error instanceof StructuredApiError && error.body.grouping_values ? t`Check the marked answers above.` : error instanceof Error ? error.message : t`Unable to submit your application.`} /></div> : null}
   </section>;
 }

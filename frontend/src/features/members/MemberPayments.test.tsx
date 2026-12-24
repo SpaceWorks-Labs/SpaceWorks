@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { MemberPaymentRows, type MemberPayment } from "./MemberPayments";
@@ -22,6 +22,12 @@ const base: MemberPayment = {
 };
 
 describe("MemberPaymentRows", () => {
+  it.each([[true, "Nothing to pay on this page. Check your other pages too."], [false, "Nothing to pay. You are all settled."]] as const)(
+    "with more pages %s, an empty To pay view says so (screens-05 F16)", (morePages, text) => {
+      render(<MemberPaymentRows onCheckout={vi.fn()} payments={[base]} morePages={morePages} />);
+      fireEvent.click(screen.getByRole("radio", { name: "To pay (0)" }));
+      expect(screen.getByText(text)).toBeVisible();
+    });
   it("P4-7 shows native payment guidance without a web payment action", () => {
     render(<MemberPaymentRows onCheckout={vi.fn()} payments={[{
       ...base, status: "pending", continue_in_app: true, online_payment_available: false,

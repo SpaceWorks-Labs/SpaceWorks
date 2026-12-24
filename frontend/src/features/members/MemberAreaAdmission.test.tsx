@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bootstrapTenant, memberRequest, tenantPublicRequest } from "../../lib/api";
+import { StructuredApiError, bootstrapTenant, memberRequest, tenantPublicRequest } from "../../lib/api";
 import { MemberArea } from "./MemberArea";
 import { TenantProvider } from "../../lib/tenant";
 
@@ -47,6 +47,18 @@ describe("applicant member dashboard", () => {
     expect(screen.queryByRole("button", { name: "Request to join" })).toBeNull();
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/admission"));
     expect(memberRequest).not.toHaveBeenCalledWith("/member/makerspaces/7/activity");
+  });
+  it("shows a failed join once, next to its button, and offers Join as the main action (screens-05 F24)", async () => {
+    vi.mocked(memberRequest).mockImplementation((path, init) => init?.method === "POST" ? Promise.reject(new StructuredApiError(400, { detail: "Joining is paused today." }))
+      : Promise.resolve(path === "/memberships/me" ? { memberships: [], requests: [] } : path === "/memberships/invitations" ? { invitations: [] } : path === "/auth/me" ? { email_verified: true } : []) as ReturnType<typeof memberRequest>);
+    const admissionTerms = { join_mode: "approval", vouches_required: 0, payment_timing: "after_activation", application_schema: null, joining_fee: "0.00", default_plan: null };
+    vi.mocked(tenantPublicRequest).mockImplementation(async (_slug, path) => (path.endsWith("/membership-admission") ? admissionTerms
+      : path.endsWith("/membership-plans") ? [] : { levels: [], units: [], selected: null, plan_ids: null }) as never);
+    show();
+    const join = await screen.findByRole("button", { name: "Request to join" });
+    expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute("href", "#join-form");
+    fireEvent.click(join);
+    expect(await screen.findAllByText("Joining is paused today.")).toHaveLength(1);
   });
   it("does not call admission endpoints when the membership module is off", async () => {
     vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7, slug: "workshop", name: "Workshop", membership_policy: "request" }, modules: [] } as unknown as Awaited<ReturnType<typeof bootstrapTenant>>);

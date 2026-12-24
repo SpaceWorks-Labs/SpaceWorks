@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { openEncryptedDatabase, transactionDone, encryptBytes, requestValue } from "../../lib/encryptedIndexedDb";
-import { UnsentCheckInsError, countUnsentOfOtherAccounts, refuseOfflineState, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
+import { UnsentCheckInsError, countUnsentOfOtherAccounts, noteConflicts, refuseOfflineState, removeOfflineNames, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
 import type { OfflineRoster } from "./eventCheckInOfflineApi";
 
 const roster: OfflineRoster = {
@@ -90,7 +90,7 @@ describe("unsent check-ins (screens-01b F2)", () => {
     // Read again from storage, as a reloaded page does.
     expect(await loadOfflineState(scope)).toMatchObject({ roster: { lease_token: "legacy-lease" }, operations: [op("a")] });
     await applySyncResults(scope, [{ operation_id: "a", outcome: "applied" }], "2026-10-10T02:00:00Z");
-    expect((await saveOfflineRoster(scope, newer)).roster.lease_token).toBe("new-lease");
+    expect((await saveOfflineRoster(scope, newer))?.roster.lease_token).toBe("new-lease");
   });
 
   it("unsent badge prints block a refresh too", async () => {
@@ -160,5 +160,174 @@ describe("unsent work outlives the roster and the session (screens-01b-r2 F1, de
     expect(await loadOfflineState("session:person:5%3Athree%3Aweb:staff:8")).toBeNull();
     expect(await countUnsentOfOtherAccounts(other)).toBe(1);
     expect(await loadOfflineState(scope)).toMatchObject({ operations: [op] });
+  });
+});
+
+describe("names always leave, unsent work never does (screens-01b-r3)", () => {
+  const session = (id: string, event = 7) => `session:person:5%3A${id}%3Aweb:staff:${event}`;
+  const op = (id: string) => ({ operation_id: id, checkin_token: "private-qr", reported_occurred_at: "2026-10-10T01:00:00Z" });
+  const ids = async (scope: string) => ((await loadOfflineState(scope))?.operations ?? []).map(item => item.operation_id);
+  const open = () => openEncryptedDatabase("spaceworks-event-checkin-v1", 1, [{ name: "keys" }, { name: "blobs", keyPath: "scope" }]);
+  /** Every stored record as text, read past the store. */
+  async function everything() {
+    const db = await open();
+    const blobs = await requestValue(db.transaction("blobs").objectStore("blobs").getAll()) as Array<{ scope: string; iv: ArrayBuffer; ciphertext: ArrayBuffer }>;
+    const texts = await Promise.all(blobs.map(async blob => {
+      const key = await requestValue(db.transaction("keys").objectStore("keys").get(blob.scope)) as CryptoKey;
+      return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(blob.iv) }, key, blob.ciphertext));
+    }));
+    db.close();
+    return texts;
+  }
+  /** From now on every write fails, as on a device without room; deletes still work. */
+  function fillStorage() {
+    const real = indexedDB;
+    vi.stubGlobal("indexedDB", { open(name: string, version: number) {
+      const request = real.open(name, version);
+      let opened: (() => void) | undefined;
+      Object.defineProperty(request, "onsuccess", { get: () => () => {
+        const db = request.result, begin = db.transaction.bind(db);
+        db.transaction = ((...args: Parameters<typeof begin>) => {
+          const transaction = begin(...args), pick = transaction.objectStore.bind(transaction);
+          transaction.objectStore = (store: string) => ({ ...pick(store), put() { throw new DOMException("full", "QuotaExceededError"); } }) as unknown as IDBObjectStore;
+          return transaction;
+        }) as typeof db.transaction;
+        opened?.();
+      }, set: (value: () => void) => { opened = value; } });
+      return request;
+    } });
+    return () => { vi.stubGlobal("indexedDB", real); };
+  }
+
+  it("signing out with full storage removes the names of every event and keeps both queues (F2)", async () => {
+    for (const event of [7, 8]) {
+      await saveOfflineRoster(session("one", event), roster);
+      await queueOfflineCheckIn(session("one", event), op(`op-${event}`));
+    }
+    const restore = fillStorage();
+    await wipeOfflineScopes("session:person:");
+    restore();
+    const left = await everything();
+    expect(left.join()).not.toContain("Person");
+    expect(await ids(session("one", 7))).toEqual(["op-7"]);
+    expect(await ids(session("one", 8))).toEqual(["op-8"]);
+  });
+
+  /** One record with names and queue, as the version before wrote it. */
+  async function storeOneRecord(scope: string) {
+    const db = await open();
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const state = { roster, operations: [op("old")], conflicts: [], lastSyncedAt: null };
+    const encrypted = await encryptBytes(key, new TextEncoder().encode(JSON.stringify(state)).buffer);
+    const tx = db.transaction(["keys", "blobs"], "readwrite"), done = transactionDone(tx);
+    tx.objectStore("keys").put(key, scope);
+    tx.objectStore("blobs").put({ scope, expiresAt: roster.expires_at, ...encrypted });
+    await done; db.close();
+  }
+  it("a record from the version before loses its names and keeps its queue; one that cannot does not stop the next (F2)", async () => {
+    await storeOneRecord(session("one", 7));
+    await saveOfflineRoster(session("one", 8), roster);
+    const restore = fillStorage();
+    await expect(wipeOfflineScopes("session:person:")).rejects.toThrow();
+    restore();
+    expect(await loadOfflineState(session("one", 8))).toBeNull();
+    await wipeOfflineScopes("session:person:");
+    expect((await everything()).join()).not.toContain("Person");
+    expect(await ids(session("one", 7))).toEqual(["old"]);
+  });
+  it("the app start splits a record from the version before, so a later sign-out needs no room (F2)", async () => {
+    await storeOneRecord(session("one"));
+    await pruneExpiredOfflineStates();
+    expect(await loadOfflineState(session("one"))).toMatchObject({ operations: [op("old")], roster: { registrations: [{ name: "Person" }] } });
+    fillStorage();
+    await wipeOfflineScopes("session:person:");
+    expect((await everything()).join()).not.toContain("Person");
+  });
+
+  // A second tab may write at any moment between a read and the delete that follows it, so each moment is tried.
+  const moments = Array.from({ length: 24 }, (_, ticks) => ticks);
+  const wait = async (ticks: number) => { for (let tick = 0; tick < ticks; tick += 1) await new Promise(resolve => { setTimeout(resolve, 0); }); };
+  /** The stored steps wait for timers, 15 ms each on Windows; hundreds of them need the immediate queue. */
+  const fastTicks = () => { vi.stubGlobal("setTimeout", (run: () => void) => setImmediate(run)); vi.stubGlobal("clearTimeout", clearImmediate); };
+  it("a check-in queued while the names are removed is still there, whenever it lands (F3)", async () => {
+    fastTicks();
+    for (const ticks of moments) {
+      const scope = session("one", 100 + ticks);
+      await saveOfflineRoster(scope, roster);
+      const removal = wipeOfflineScopes(scope);
+      await wait(ticks);
+      const queued = await queueOfflineCheckIn(scope, op("b")).then(() => true, () => false);
+      await removal;
+      expect(await ids(scope), `after ${ticks} ticks`).toEqual(queued ? ["b"] : []);
+    }
+  });
+  it("a check-in queued between reading an event and removing it is still there (F3)", async () => {
+    const scope = session("one");
+    await saveOfflineRoster(scope, roster);
+    const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const spy = vi.spyOn(crypto.subtle, "decrypt").mockImplementationOnce(async (...args) => { await held; return decrypt(...args); });
+    try {
+      const removal = wipeOfflineScopes(scope);
+      await wait(20);
+      // Removing names no longer reads them at all; then nothing is held and the check-in is refused, not lost.
+      spy.mockRestore();
+      const queued = await queueOfflineCheckIn(scope, op("b")).then(() => true, () => false);
+      release();
+      await removal;
+      expect(await ids(scope)).toEqual(queued ? ["b"] : []);
+    } finally { spy.mockRestore(); }
+  });
+  it("a check-in queued while a new session takes the queue over is still there, whenever it lands (F3)", async () => {
+    fastTicks();
+    for (const ticks of moments) {
+      const old = session("one", 200 + ticks), next = session("two", 200 + ticks);
+      await saveOfflineRoster(old, roster);
+      await queueOfflineCheckIn(old, op("a"));
+      const takeover = loadOfflineState(next);
+      await wait(ticks);
+      const queued = await queueOfflineCheckIn(old, op("b")).then(() => true, () => false);
+      await takeover;
+      const found = new Set([...await ids(next), ...await ids(old)]);
+      expect([...found].sort(), `after ${ticks} ticks`).toEqual(queued ? ["a", "b"] : ["a"]);
+    }
+  });
+
+  it("a refused check-in is kept without names until it is noted (F4)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-10T01:00:00Z") });
+    try {
+      const scope = session("one");
+      const refused = { operation_id: "a", outcome: "registration_changed" as const };
+      await saveOfflineRoster(scope, { ...roster, expires_at: "2026-10-10T08:00:00Z" });
+      await queueOfflineCheckIn(scope, op("a"));
+      vi.setSystemTime(new Date("2026-10-10T09:00:00Z"));
+      await applySyncResults(scope, [refused], "2026-10-10T09:00:00Z");
+      expect((await loadOfflineState(scope))?.conflicts).toEqual([refused]);
+      expect((await loadOfflineState(scope))?.conflicts).toEqual([refused]);
+      expect((await everything()).join()).not.toContain("Person");
+      await noteConflicts(scope, [refused]);
+      expect(await loadOfflineState(scope)).toBeNull();
+      expect(await everything()).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("switching offline check-in off removes the names and keeps what is unsent (F5)", async () => {
+    await saveOfflineRoster(session("one", 7), roster);
+    await queueOfflineCheckIn(session("one", 7), op("a"));
+    await saveOfflineRoster(session("one", 8), roster);
+    await removeOfflineNames(session("one", 7));
+    await removeOfflineNames(session("one", 8));
+    expect((await everything()).join()).not.toContain("Person");
+    expect(await ids(session("one", 7))).toEqual(["a"]);
+    expect(await loadOfflineState(session("one", 8))).toBeNull();
+  });
+
+  it("stores nothing for a session that ended while the roster was on its way (F8)", async () => {
+    let live = true;
+    const saving = saveOfflineRoster(session("one"), roster, () => live);
+    live = false;
+    expect(await saving).toBeNull();
+    expect(await everything()).toEqual([]);
   });
 });

@@ -1,8 +1,11 @@
 import { t } from "@lingui/core/macro";
+import { onSessionCleared } from '../../../lib/api/sessionContext'
 import { decryptBytes, deleteScopes, encryptBytes, expired, keyFor, openEncryptedDatabase, readKey, requestValue, transactionDone, type Ciphertext } from '../../../lib/encryptedIndexedDb'
 
 const DB = 'spaceworks-mentor-round-drafts-v1'
 type RecordValue = { id: string; scope: string; closesAt: string; encrypted: Ciphertext }
+/** Drafts outlive the tab, so signing out is what removes them all from a shared phone. */
+onSessionCleared(() => { if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase(DB) })
 async function database() { return openEncryptedDatabase(DB, 1, [{ name: 'keys' }, { name: 'drafts', keyPath: 'id' }]) }
 export async function saveRoundDraft(scope: string, teamId: number, closesAt: string, answers: Record<string, unknown>) {
   if (expired(closesAt)) throw new Error(t`This round has closed. The draft cannot be saved.`)
@@ -16,6 +19,20 @@ export async function saveRoundDraft(scope: string, teamId: number, closesAt: st
     const tx = db.transaction('drafts', 'readwrite')
     const done = transactionDone(tx)
     tx.objectStore('drafts').put({ id, scope, closesAt, encrypted } satisfies RecordValue)
+    await done
+    const rows = await requestValue<RecordValue[]>(db.transaction('drafts').objectStore('drafts').getAll())
+    const old = rows.filter(row => expired(row.closesAt)).map(row => row.scope)
+    if (old.length) await deleteScopes(db, ['drafts'], old)
+  } finally { db.close() }
+}
+
+/** Removes one team's draft once its visit is submitted; drafts for other teams in the round stay. */
+export async function clearTeamDraft(scope: string, teamId: number) {
+  const db = await database()
+  try {
+    const tx = db.transaction('drafts', 'readwrite')
+    const done = transactionDone(tx)
+    tx.objectStore('drafts').delete(`${scope}:${teamId}`)
     await done
   } finally { db.close() }
 }

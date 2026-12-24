@@ -80,5 +80,11 @@ class Command(BaseCommand):
                 raise CommandError(message)
             self.stdout.write(message)
             return
+        if counts[UNREADABLE]:
+            # Only retired keys: the spaces run without them, but a kept backup may still name one.
+            self.stdout.write("Only retired keys open with neither master key. The spaces work without them, but a "
+                              "kept backup of a space may still need one. Set the master key that wrapped them as "
+                              "PII_MASTER_KEY_PREVIOUS and run this again.")
+            return
         self.stdout.write("No stored key needs the previous master key. PII_MASTER_KEY_PREVIOUS can be removed; "
                           "keep the old key in your vault until backups made before this rotation have expired.")

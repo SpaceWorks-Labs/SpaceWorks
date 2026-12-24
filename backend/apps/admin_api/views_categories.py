@@ -33,6 +33,11 @@ class CategoryListCreateView(generics.ListCreateAPIView):
         context["makerspace_id"] = self.kwargs["makerspace_id"]
         return context
 
+    def create(self, request, *args, **kwargs):
+        # Before validation: the duplicate-slug check reads the space named in the URL.
+        gate_local_space(request.user, rbac.Action.EDIT_INVENTORY, self.kwargs["makerspace_id"], "public_inventory")
+        return super().create(request, *args, **kwargs)
+
     @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]

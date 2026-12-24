@@ -60,9 +60,8 @@ def _credited(makerspace, payment):
 
 
 def _affected(plan, payment, before, after, starts_at, term_id):
-    entered = _entered(payment)
-    ratio = payment.amount / entered if entered > 0 else Decimal(1)
-    result = by_total(payment, f"membership_charge:{payment.pk}", before=before, after=after, ratio=ratio)
+    result = by_total(payment, f"membership_charge:{payment.pk}", before=before, after=after,
+                      charged_for=_entered(payment))
     if result is None:
         return None
     baseline, owed = result

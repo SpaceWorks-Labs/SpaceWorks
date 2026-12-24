@@ -82,19 +82,19 @@ def capped(payment, amount):
     return round_down(max(min(Decimal(amount), refundable_balance(payment)), ZERO), payment.currency)
 
 
-def by_total(payment, item, *, before, after, ratio=None):
+def by_total(payment, item, *, before, after, charged_for=None):
     """A whole quote re-priced (bookings, jobs, memberships): `(baseline, owed)` or None.
 
-    `ratio` maps quote money onto the charge (the charge may carry tax on top); by default
-    the charge amount over the frozen total.
+    `charged_for` is the quote money the charge amount stands for (the charge may carry tax on
+    top); by default the frozen total. Multiply before dividing: a rounded ratio loses a minor unit.
     """
     baseline, _ = standing(before, prior_shares(payment, item))
     after = Decimal(after)
     if after >= baseline:
         return None
-    if ratio is None:
-        ratio = payment.amount / Decimal(before) if Decimal(before) > 0 else Decimal(1)
-    owed = capped(payment, (baseline - after) * ratio)
+    charged_for = Decimal(before if charged_for is None else charged_for)
+    drop = baseline - after
+    owed = capped(payment, drop * payment.amount / charged_for if charged_for > 0 else drop)
     return (baseline, owed) if owed > 0 else None
 
 

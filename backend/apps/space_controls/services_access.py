@@ -59,6 +59,7 @@ def suspend(actor, makerspace_id, reason):
         state.save(update_fields=["suspended_at", "suspension_reason", "suspended_by", "updated_at"])
         audit.record(actor, "space_control.suspended", makerspace=space, target=space,
                      meta={"read_only": state.read_only_at is not None})
+        _move_shared_design(actor, space)
         notifications.notify(space, "suspended")
     return space
 
@@ -73,10 +74,17 @@ def unsuspend(actor, makerspace_id):
         _clear_suspension(space, state)
         audit.record(actor, "space_control.unsuspended", makerspace=space, target=space,
                      meta={"read_only": state.read_only_at is not None})
+        _move_shared_design(actor, space)
         notifications.notify(space, "unsuspended")
         from .held_mail import release_held_mail
         release_held_mail(space.pk)
     return space
+
+
+def _move_shared_design(actor, space):
+    """An organisation's default card follows its spaces in use (decision 2310)."""
+    from apps.card_designs.org_default_home import follow_space_use
+    follow_space_use(actor, space.pk)
 
 
 def _clear_suspension(space, state):

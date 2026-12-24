@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { StepDialog } from "./StepDialog";
+import { StepDialog, type StepField } from "./StepDialog";
 
 const { upload } = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock("./repairsApi", () => ({ uploadIssuePhoto: upload }));
@@ -19,4 +19,15 @@ it("lets a technician retry after a failed photo upload instead of locking the f
   expect(submit).toBeEnabled();
   fireEvent.click(submit);
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ remark: "Replaced the fuse", photos: [{ object_key: "k" }] }));
+});
+
+it("keeps what was typed when the list to choose from arrives late, and sends the choice it shows (screens-04 L4)", async () => {
+  const onSubmit = vi.fn();
+  const amount: StepField = { name: "quantity", label: "How many", kind: "number", required: true, initial: "1" };
+  const step = (item: StepField) => <StepDialog title="Part used" submitLabel="Take from stock" fields={[item, amount]} makerspaceId={4} pending={false} onSubmit={onSubmit} onClose={vi.fn()} />;
+  const view = render(step({ name: "product_id", label: "Item", kind: "number", required: true }));
+  fireEvent.change(screen.getByLabelText("How many"), { target: { value: "5" } });
+  view.rerender(step({ name: "product_id", label: "Item", kind: "select", required: true, options: [{ value: "3", label: "Bolt" }] }));
+  fireEvent.click(screen.getByRole("button", { name: "Take from stock" }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ product_id: "3", quantity: 5 }));
 });

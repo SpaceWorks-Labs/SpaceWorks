@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { DetailLayout } from "../../../components/layouts";
-import { StatusPill, type Action } from "../../../components/ui";
+import { ErrorBlock, StatusPill, type Action } from "../../../components/ui";
 import { opsQueryState } from "../opsPresentation";
 import { useTechnicians } from "../technicians/techniciansApi";
 import { DispatchDialog } from "./DispatchDialog";
@@ -20,12 +20,12 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
   const issue = query.data;
   const manager = issue?.viewer_role === "manager";
   const technicians = useTechnicians(makerspaceId, manager).data ?? [];
-  const items = useSubjectOptions(makerspaceId, "inventory_product", manager).options;
+  const items = useSubjectOptions(makerspaceId, "inventory_product", manager);
   const step = useIssueStep(id, makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
   // Every step shares one mutation: an error belongs to the step that failed, never to the next dialog.
   const show = (key: string | null) => { step.reset(); setOpen(key); };
-  const specs = issue ? stepSpecs(issue, technicians, manager ? items : [], timeZone) : {};
+  const specs = issue ? stepSpecs(issue, technicians, manager ? items.options : [], timeZone) : {};
   const spec = open ? specs[open] : undefined;
   const actions = issue ? nextSteps(issue, manager, show, () => step.mutate({ step: "start" }),
     () => step.mutate({ step: "assign", body: { myself: true } }), step.isPending) : { primary: undefined, overflow: [] };
@@ -39,7 +39,8 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
     main={issue ? <div className="grid gap-6">
       {step.error && !spec ? <p role="alert" className="text-sm text-danger">{step.error.message}</p> : null}
       <IssueRecord issue={issue} />
-      {spec ? <StepDialog title={spec.title} submitLabel={spec.submit} fields={spec.fields} note={spec.note} makerspaceId={makerspaceId}
+      {spec ? <StepDialog key={open} title={spec.title} submitLabel={spec.submit} fields={spec.fields} note={spec.note}
+        notice={open === "used" ? <ErrorBlock error={items.error} resource={t`the list to choose from`} onRetry={items.retry} /> : null} makerspaceId={makerspaceId}
         pending={step.isPending} error={step.error?.message} onClose={() => show(null)}
         onSubmit={body => step.mutate({ step: spec.step, body: spec.map ? spec.map(body) : body }, { onSuccess: () => setOpen(null) })} /> : null}
       {open === "dispatch" ? <DispatchDialog issue={issue} technicians={technicians} onClose={() => setOpen(null)} /> : null}

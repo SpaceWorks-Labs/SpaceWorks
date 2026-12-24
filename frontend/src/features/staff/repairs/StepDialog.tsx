@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Modal } from "../../../components/ui";
 import { uploadIssuePhoto } from "./repairsApi";
@@ -20,19 +20,24 @@ const REUSE_MS = 50 * 60 * 1000;
  * uploads photos to their staging presigns first, and hands a plain body to `onSubmit`.
  * It replaces a dozen near-identical modal forms with one tested shape.
  */
-export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, error, onSubmit, onClose, note }: {
+export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, error, onSubmit, onClose, note, notice }: {
   title: string; submitLabel: string; fields: StepField[]; makerspaceId: number; pending: boolean; error?: string;
-  onSubmit: (body: Record<string, unknown>) => void; onClose: () => void; note?: string;
+  onSubmit: (body: Record<string, unknown>) => void; onClose: () => void; note?: string; notice?: ReactNode;
 }) {
   const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(fields.map(field => [field.name, field.initial ?? (field.kind === "select" ? field.options?.[0]?.value ?? "" : "")])));
+    Object.fromEntries(fields.map(field => [field.name, field.initial ?? ""])));
+  // The list may arrive after the form opened: a select holds the choice it shows, and nothing typed is lost.
+  const held = (field: StepField) => {
+    const value = values[field.name] ?? "";
+    return field.kind !== "select" || field.options?.some(option => option.value === value) ? value : field.options?.[0]?.value ?? "";
+  };
   const [files, setFiles] = useState<File[]>([]);
   // UX-B: a failed upload is an error to retry, never a state that keeps the submit disabled forever.
   // A photo already stored is sent again by its key when the save is retried, never uploaded twice.
   const stored = useRef(new Map<File, { token: string; at: number }>());
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
-  const missing = fields.some(field => field.required && field.kind !== "photos" && !String(values[field.name] ?? "").trim());
+  const missing = fields.some(field => field.required && field.kind !== "photos" && !held(field).trim());
   const set = (name: string, value: string) => setValues(current => ({ ...current, [name]: value }));
   const busy = pending || uploading;
   async function upload(file: File) {
@@ -45,7 +50,7 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
   async function submit() {
     const body: Record<string, unknown> = {};
     for (const field of fields) {
-      const value = values[field.name];
+      const value = held(field);
       if (field.kind === "photos") continue;
       if (field.kind === "checkbox") body[field.name] = value === "true";
       else if (field.kind === "number") body[field.name] = value === "" ? null : Number(value);
@@ -67,9 +72,10 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
   }
   return <Modal open title={title} onClose={onClose} busy={busy}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!missing && !busy) void submit(); }}>
-      {fields.map(field => <FieldInput key={field.name} field={field} value={values[field.name] ?? ""} set={set} onFiles={next => { setFiles(next); setUploadError(""); }} />)}
+      {fields.map(field => <FieldInput key={field.name} field={field} value={held(field)} set={set} onFiles={next => { setFiles(next); setUploadError(""); }} />)}
       {files.length > MAX_PHOTOS ? <p role="alert" className="text-sm text-danger">{t`You chose ${ph({ chosen: files.length })} photos. Only the first ${ph({ limit: MAX_PHOTOS })} are attached; add the rest in another step.`}</p> : null}
       {note ? <p className="text-sm text-muted">{note}</p> : null}
+      {notice}
       {uploading ? <LiveStatus className="text-sm text-muted">{t`Uploading photos…`}</LiveStatus> : null}
       {uploadError ? <p role="alert" className="text-sm text-danger">{uploadError}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

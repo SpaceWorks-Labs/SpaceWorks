@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ConfirmDialog, Modal } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock, Modal } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { placeFieldErrors } from "../../../lib/api/errors";
 import { wireFieldErrors } from "../fieldErrorWiring";
@@ -39,7 +39,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
     queryFn: () => staffRequest<Candidate[]>(`/admin/makerspaces/${makerspaceId}/technicians/candidates`) });
   const types = useQuery({ queryKey: ["machine-types", makerspaceId, "technicians"],
     queryFn: () => staffRequest<{ id: number; name: string }[]>(`/admin/makerspace/${makerspaceId}/machine-types`).catch(() => []) });
-  const rooms = useSubjectOptions(makerspaceId, "bookable_space").options;
+  const rooms = useSubjectOptions(makerspaceId, "bookable_space");
   const coverageEditable = (technician?.kind ?? kind) === "external" || canSetCoverage;
   const has = (row: CoverageRow) => coverage.some(item => item.kind === row.kind && (item.id ?? null) === (row.id ?? null));
   const flip = (row: CoverageRow) => setCoverage(current => has(row)
@@ -91,8 +91,9 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
           onChange={() => flip({ kind: "inventory", id: null })} />{t`All inventory items`}</label>
         {(types.data ?? []).map(row => <label key={`t${row.id}`} className="flex min-h-11 items-center gap-2"><input type="checkbox"
           checked={has({ kind: "machine_type", id: row.id })} onChange={() => flip({ kind: "machine_type", id: row.id })} />{row.name}</label>)}
-        {rooms.map(row => <label key={`r${row.id}`} className="flex min-h-11 items-center gap-2"><input type="checkbox"
+        {rooms.options.map(row => <label key={`r${row.id}`} className="flex min-h-11 items-center gap-2"><input type="checkbox"
           checked={has({ kind: "room", id: row.id })} onChange={() => flip({ kind: "room", id: row.id })} />{row.label}</label>)}
+        <ErrorBlock error={rooms.error} resource={t`rooms`} onRetry={rooms.retry} />
       </fieldset> : <p className="text-sm text-muted">{t`Only the Space Manager sets what an in-house technician covers.`}</p>}
       <label className="eyebrow grid gap-1">{t`Notes`}<textarea className="desk-input min-h-20" value={form.notes}
         onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} {...wire("notes").control} />{wire("notes").message}</label>

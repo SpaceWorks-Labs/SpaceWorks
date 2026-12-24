@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ListLayout } from "../../../components/layouts";
-import { ListRow, StatusPill } from "../../../components/ui";
+import { ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { capabilityOn } from "../../../lib/features";
 import type { Makerspace } from "../panels/shared";
@@ -110,11 +110,12 @@ function machinePill(row: MachineDue, day: string) {
 function NewSchedule({ kind, makerspaceId, timeZone, onClose, onSaved }: {
   kind: "inventory_product" | "bookable_space"; makerspaceId: number; timeZone?: string; onClose: () => void; onSaved: () => void;
 }) {
-  const options = useSubjectOptions(makerspaceId, kind).options;
+  const { options, error: loadError, retry } = useSubjectOptions(makerspaceId, kind);
   const save = useMutation({ mutationFn: (body: Record<string, unknown>) => staffRequest(`/admin/makerspaces/${makerspaceId}/subject-maintenance`,
     { method: "POST", body: JSON.stringify(body) }), onSuccess: onSaved });
-  return <StepDialog key={options.length} title={kind === "bookable_space" ? t`New room schedule` : t`New item schedule`}
+  return <StepDialog title={kind === "bookable_space" ? t`New room schedule` : t`New item schedule`}
     submitLabel={t`Add schedule`} makerspaceId={makerspaceId} pending={save.isPending} error={save.error?.message} onClose={onClose}
+    notice={<ErrorBlock error={loadError} resource={t`the list to choose from`} onRetry={retry} />}
     fields={[
       { name: "subject_id", label: kind === "bookable_space" ? t`Room` : t`Item`, kind: "select", required: true,
         options: [{ value: "", label: t`Choose` }, ...options.map(row => ({ value: String(row.id), label: row.label }))] },

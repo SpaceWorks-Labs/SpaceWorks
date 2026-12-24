@@ -60,6 +60,7 @@ describe("400 field errors on the incident record", () => {
     mount(<RecordIncidentDialog makerspaceId={7} onClose={vi.fn()} onRecorded={vi.fn()} />);
     const title = screen.getByRole("textbox", { name: "Short summary" });
     fireEvent.change(title, { target: { value: "Guard left open" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "How serious" }), { target: { value: "low" } });
     fireEvent.click(screen.getByRole("button", { name: "Record incident" }));
     await expectPlaced(title, "Ensure this field has no more than 200 characters.", "Guard left open");
   });

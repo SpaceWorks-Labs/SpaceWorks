@@ -71,6 +71,14 @@ describe("ServiceCancelButton", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ["service", "owner"] });
   });
 
+  // Staff cancel jobs from the console, which has its own dialog; this button speaks to the member only (screens-09-r2 F12).
+  it("tells staff the requester is notified, in the staff wording", () => {
+    setup(vi.fn().mockResolvedValue({}));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job" }));
+    expect(screen.getByText(/If you have already paid, the space will review your refund/)).toBeVisible();
+    expect(screen.queryByText(/the requester is told/)).toBeNull();
+  });
+
   it("shows the refusal and leaves the job cancellable", async () => {
     setup(vi.fn().mockRejectedValue(new Error("Already collected")));
     fireEvent.click(screen.getByRole("button", { name: "Cancel job" }));

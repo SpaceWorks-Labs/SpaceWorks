@@ -28,8 +28,18 @@ def staged(row):
     return view
 
 
-def draft_value(value):
-    return value.isoformat() if hasattr(value, "isoformat") else value
+def editor_view(row):
+    """Where a save writes: the row itself while it is a draft, else a copy that is never saved."""
+    view = staged(row)
+    return copy(view) if view is row and row.state == "published" else view
+
+
+def waiting_settings(row, view, saved):
+    """The settings that differ from the published ones; saving a published value back drops it."""
+    changed = {name: getattr(view, name) for name in {*(row.draft_settings or {}), *saved}
+               if getattr(view, name) != getattr(row, name)}
+    return {name: value.isoformat() if hasattr(value, "isoformat") else value
+            for name, value in sorted(changed.items())} or None
 
 
 def has_unpublished_changes(row):

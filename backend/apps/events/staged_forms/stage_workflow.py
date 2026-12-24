@@ -9,7 +9,7 @@ from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse
 from .policy import require_stage_schema, validate_audience, validate_blocking
 from .activation_runs import process_activation_locked
-from .publication import draft_value, live_revision, staged
+from .publication import editor_view, live_revision, staged, waiting_settings
 from .trigger_service import LATE_COMPLETION_WINDOW, participation_resumed, schedule, trigger_at
 
 
@@ -66,7 +66,7 @@ def configure(*, event_id, actor, data, stage_form_id=None):
         require(data["expected_version"] == (row.version if stage_form_id else 0), "stale_version")
         settings = data["settings"]
         require(not set(settings) - CONFIG_FIELDS, "invalid_stage_settings", status=400)
-        view = staged(row)
+        view = editor_view(row)  # never the published row itself (B03 r4 F1)
         if "block" in (row.missed_action, view.missed_action):  # also to switch the block off (B03 r3 F4)
             require_admissions_manager(ctx.actor, ctx.event)
         original = {key: getattr(view, key) for key in settings}
@@ -76,8 +76,7 @@ def configure(*, event_id, actor, data, stage_form_id=None):
         validate_definition(view, ctx.event, ctx.actor)
         require(row.state != "retired", "stage_retired")
         if row.state == "published" and settings:  # waits for Publish
-            row.draft_settings = {**(row.draft_settings or {}),
-                                  **{key: draft_value(getattr(view, key)) for key in settings}}
+            row.draft_settings = waiting_settings(row, view, settings)
         if stage_form_id:
             row.version += 1
         row.save()

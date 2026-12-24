@@ -35,9 +35,9 @@ class EventBadgeTemplateView(APIView):
     )
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, EDIT_DETAILS)
-        from apps.events.badge_templates import normalize_badge_template
+        from apps.events.badge_templates import normalize_badge_template, stored_badge_template
 
-        return Response(normalize_badge_template(event.badge_template, event))
+        return Response(normalize_badge_template(stored_badge_template(event), event))
 
     @extend_schema(summary="Save the event badge template",
         tags=["Admin events"], request=BadgeTemplateSerializer,

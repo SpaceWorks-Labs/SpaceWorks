@@ -12,6 +12,7 @@ from apps.events.models import Event, EventRegistration
 from .serializers_organization_audience import OrganizationAudienceFields
 from .serializers_ticketing_public import EventTicketingPublicSerializer
 from .serializers_registration_form import RegistrationFormInput
+from apps.forms_schema.serializers import StoredFormField
 from apps.inventory import public_image_storage
 from .serializers_website import PublicWebsiteSerializer
 from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
@@ -114,7 +115,7 @@ class PublicEventSerializer(OrganizationAudienceFields, EventTicketingPublicSeri
         choices=Event.LocationKind.choices,
         read_only=True,
     )
-    custom_form = serializers.JSONField(allow_null=True, read_only=True)
+    custom_form = StoredFormField()
     capacity = serializers.IntegerField(min_value=0, read_only=True)
     show_registration_count = serializers.BooleanField(read_only=True)
     registration_count = serializers.SerializerMethodField()

@@ -29,6 +29,14 @@ class CustomFormSchemaField(serializers.JSONField):
                                                 "detail": exc.messages}) from exc
 
 
+@extend_schema_field(VERSIONED_FORM_SCHEMA)
+class StoredFormField(serializers.JSONField):
+    """A stored form in an answer: the version 1 list or the version 2 document, so clients see both shapes."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**{"read_only": True, "allow_null": True, **kwargs})
+
+
 @extend_schema_field(EDITOR_FORM_SCHEMA)
 class FormEditorDocumentField(serializers.JSONField):
     """Editor commands validate in the service to preserve typed schema errors."""

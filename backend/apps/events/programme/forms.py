@@ -10,6 +10,7 @@ from apps.events import event_authority, services
 from apps.events.event_permissions import EDIT_DETAILS
 from apps.audit.services import record
 from apps.forms_schema.profile_fields import PROFILE_FIELDS
+from apps.forms_schema.questions import form_questions
 from apps.forms_schema.submission import validate_submission
 from apps.forms_schema.validation import validate_form_schema
 
@@ -139,8 +140,7 @@ def validate_form_preview(event, *, actor, key, schema, sample_answers, **select
     # Builder previews evaluate supplied values and conditional visibility, without
     # requiring a completed member submission or reading an account's private DOB.
     preview = deepcopy(schema)
-    questions = preview.get("questions", []) if isinstance(preview, dict) else (preview or [])
-    for question in questions:
+    for question in form_questions(preview):
         question["required"] = False
     try:
         result = validate_submission(schema=preview, payload={

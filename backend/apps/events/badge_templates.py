@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.forms_schema.questions import badge_questions
 from apps.operations.printable_layout import normalize_elements, page_layout, number
 
 
@@ -34,7 +35,23 @@ MAX_TEXT_LENGTH = 500
 
 
 def _custom_ids(event):
-    return {str(question["id"]) for question in (event.custom_form or [])}
+    return {str(question["id"]) for question in badge_questions(event.custom_form)}
+
+
+def stored_badge_template(event):
+    """The saved layout without questions that can no longer print, so a changed form never blocks badges."""
+    value, allowed = event.badge_template, _custom_ids(event)
+    if not isinstance(value, dict) or not isinstance(value.get("fields"), list):
+        return value
+    stale = {field for field in value["fields"]
+             if isinstance(field, str) and field.startswith("custom:") and field[7:] not in allowed}
+    if not stale:
+        return value
+    kept = [field for field in value["fields"] if field not in stale]
+    result = {**value, "fields": kept or ["name"]}
+    if value.get("elements"):
+        result["elements"] = [item for item in value["elements"] if item.get("field") not in stale]
+    return result
 
 
 def normalize_badge_template(value, event):

@@ -13,6 +13,7 @@ import json
 from django.utils.translation import gettext
 from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX
 from apps.events.constants import BADGE_FIELD_VALUE_MAX_LENGTH
+from apps.forms_schema.questions import form_questions
 
 
 def printed_tags(document):
@@ -40,12 +41,12 @@ def _load_allowed_keys(event):
     if schema is None:
         row = EventFormRevision.objects.filter(event=event, form_key="registration").order_by("-revision").first()
         schema = row.schema if row else None
-    questions = (schema.get("questions") or schema.get("fields")) if isinstance(schema, dict) else schema
+    questions = form_questions(schema)
     if not questions:
         return set(), False
     keys = set()
     for item in questions:
-        if isinstance(item, dict) and not item.get("sensitive") and item.get("type") != "file":
+        if not item.get("sensitive") and item.get("type") != "file":
             key = item.get("key") or item.get("id")
             if key:
                 keys.add(str(key))

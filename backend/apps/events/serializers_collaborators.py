@@ -14,6 +14,7 @@ from apps.events.serializers_public import (
     PublicEventRegistrationInputSerializer,
     PublicEventSerializer,
 )
+from apps.forms_schema.openapi import versioned_form_schema
 from apps.inventory import public_image_storage
 from apps.makerspaces.models import MakerspaceWaiver
 
@@ -117,7 +118,7 @@ class CollaborativeEventSerializer(OrganizationAudienceFields, EventTicketingPub
         choices=Event.LocationKind.choices,
         read_only=True,
     )
-    custom_form = serializers.JSONField(allow_null=True, read_only=True)
+    custom_form = serializers.SerializerMethodField()
     capacity = serializers.IntegerField(min_value=0, read_only=True)
     availability = serializers.SerializerMethodField()
     registration_requires_approval = serializers.BooleanField(read_only=True)
@@ -135,6 +136,12 @@ class CollaborativeEventSerializer(OrganizationAudienceFields, EventTicketingPub
     @extend_schema_field(serializers.ChoiceField(choices=EventRegistration.Status.choices, allow_null=True))
     def get_my_registration_status(self, obj):
         return self.context.get("my_registration_statuses", {}).get(obj.pk)
+
+    @extend_schema_field(versioned_form_schema())
+    def get_custom_form(self, obj):
+        # A version 2 form also names the event date, which its age question needs.
+        from .hackathons.api_context import form_descriptor
+        return form_descriptor(obj, obj.custom_form)
 
     @extend_schema_field(serializers.BooleanField())
     def get_consent_repair_required(self, obj):

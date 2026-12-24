@@ -16,6 +16,7 @@ from apps.events.badge_templates import (
     SAFE_FIELDS,
     normalize_badge_template,
     page_layout,
+    stored_badge_template,
 )
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models import Event, EventRegistration
@@ -23,6 +24,7 @@ from apps.events import event_authority
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN, EDIT_DETAILS
 from rest_framework.exceptions import PermissionDenied
 from apps.events.services_core import lock_event_parent
+from apps.forms_schema.questions import badge_questions
 from apps.makerspaces.guards import require_module_locked
 from apps.events.certificates.print_snapshot import BadgeSnapshot
 
@@ -31,9 +33,10 @@ def _answer_values(registration):
     snapshot = registration.custom_answers or {}
     answers = snapshot.get("answers", []) if isinstance(snapshot, dict) else []
     return {
-        str(answer.get("id")): answer.get("value")
+        # A version 2 choice stores option ids; its readable labels were saved beside them.
+        str(answer.get("id")): answer.get("display_labels", answer.get("value"))
         for answer in answers
-        if isinstance(answer, dict) and answer.get("id") is not None
+        if isinstance(answer, dict) and answer.get("id") is not None and not answer.get("sensitive")
     }
 
 
@@ -53,7 +56,7 @@ def _text(value):
 
 
 def _field_values(event, registration, selectors, crew=None):
-    labels = {str(row["id"]): row["label"] for row in (event.custom_form or [])}
+    labels = {str(row["id"]): row["label"] for row in badge_questions(event.custom_form)}
     answers = _answer_values(registration)
     date_time = timezone.localtime(event.starts_at, timezone=ZoneInfo(event.timezone_name))
     values = {
@@ -118,7 +121,7 @@ def prepare_badges(event, registration_ids, *, actor, template_override=None,
     if locked.status not in (Event.Status.PUBLISHED, Event.Status.COMPLETED):
         raise EventInvalidTransition("Badges require a published or completed event.")
     normalized = normalize_badge_template(
-        template_override if template_override is not None else locked.badge_template,
+        template_override if template_override is not None else stored_badge_template(locked),
         locked,
     )
     # Check the effective, locked template before reading any registration PII.

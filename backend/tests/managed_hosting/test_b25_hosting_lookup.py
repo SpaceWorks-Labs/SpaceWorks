@@ -81,3 +81,28 @@ def test_a_space_is_not_made_read_only_while_the_result_is_unknown(world, answer
     later = invoice.due_on + timedelta(days=cfg.grace_days + 1)
     assert later > timezone.localdate()
     assert billing.enforce_overdue(later) == enforced
+
+
+@pytest.mark.parametrize(("intent_status", "state"), [
+    ("requires_payment_method", "failed"), ("canceled", "failed"), ("processing", "pending"),
+    ("requires_action", "pending"), ("succeeded", "paid"),
+])
+def test_a_completed_unpaid_session_is_read_from_its_intent(monkeypatch, intent_status, state):
+    session = sdk_session({**PAID, "payment_status": "unpaid"})
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=session))
+    intent = stripe.PaymentIntent.construct_from({"id": "pi_1", "status": intent_status}, "sk_test_unused")
+    monkeypatch.setattr(stripe.PaymentIntent, "retrieve", Mock(return_value=intent))
+    assert online_lookup.read_page(_settings(), "stripe", "cs_1", INVOICE).state == state
+
+
+@pytest.mark.django_db
+def test_a_failed_debit_found_by_the_sweep_releases_the_page(world, monkeypatch):
+    space, invoice, create, retrieve = world
+    online.start_checkout(space.pk, invoice.pk)
+    retrieve.return_value = sdk_session({**PAID, "payment_status": "unpaid"})
+    intent = stripe.PaymentIntent.construct_from({"status": "requires_payment_method"}, "sk_test_unused")
+    monkeypatch.setattr(stripe.PaymentIntent, "retrieve", Mock(return_value=intent))
+    sweep()
+    assert HostingInvoice.objects.get(pk=invoice.pk).provider_session_id == ""
+    create.return_value = {"id": "cs_2", "url": "https://pay.invalid/2"}
+    assert online.start_checkout(space.pk, invoice.pk) == "https://pay.invalid/2"

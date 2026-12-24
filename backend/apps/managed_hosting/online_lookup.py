@@ -12,11 +12,12 @@ from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.write_policy import BOTH, permitted
 
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
+from .online_release import release_failed_checkout
 from .online_verify import _PaidEvent
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 15
-PAID, PENDING, OPEN_PAGE, DEAD = "paid", "pending", "open", "dead"
+PAID, PENDING, OPEN_PAGE, DEAD, FAILED = "paid", "pending", "open", "dead", "failed"
 
 
 class InvoicePaid(SpaceControlConflict):
@@ -49,11 +50,26 @@ def _stripe_page(settings_row, handle, invoice):
     amount, currency = session.get("amount_total"), session.get("currency")
     if state == "complete":
         if session.get("payment_status") != "paid":
-            return Page(PENDING)  # a delayed debit is still on its way
+            return _delayed(settings_row, handle, invoice, session.get("payment_intent"), amount, currency)
         return _paid(invoice, amount, currency, session.get("payment_intent") or handle,
                      HostingInvoiceReceipt.Method.ONLINE_STRIPE, handle)
     return Page(OPEN_PAGE if state == "open" else DEAD, url if isinstance(url, str) else "",
                 amount, currency or "")
+
+
+def _delayed(settings_row, handle, invoice, intent_id, amount, currency):
+    """A completed, unpaid page: its PaymentIntent says whether the delayed debit is still coming."""
+    import stripe
+
+    if not intent_id:
+        return Page(PENDING)
+    intent = provider_dict(stripe.PaymentIntent.retrieve(intent_id, api_key=settings_row.secret("stripe_secret_key")))
+    status = intent.get("status")
+    if status in ("requires_payment_method", "canceled"):
+        return Page(FAILED)  # this page can never be paid
+    if status == "succeeded":
+        return _paid(invoice, amount, currency, intent_id, HostingInvoiceReceipt.Method.ONLINE_STRIPE, handle)
+    return Page(PENDING)
 
 
 def _razorpay_page(settings_row, handle, invoice):
@@ -112,6 +128,8 @@ def unpaid_pages():
                 page = read_page(settings_row, invoice.provider, handle, invoice)
                 if page.state == PAID:
                     settle(page.event)
+                elif page.state == FAILED:
+                    release_failed_checkout(invoice.pk, handle)  # only while it is still the stored page
                 elif page.state in (OPEN_PAGE, DEAD):
                     unpaid.add(handle)
         except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others

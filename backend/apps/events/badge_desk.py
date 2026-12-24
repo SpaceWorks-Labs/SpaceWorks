@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.card_designs.layout import normalize_document
 from apps.card_designs.resolution_roles import ROLES, resolve_event_card
 
-from . import badge_snapshot
+from . import badge_snapshot, unit_scope
 from .badge_credentials import current_checkin_payload
 from .id_cards_holder import _organisers, team_for
 from .models import EventIdCard, EventRegistration
@@ -144,9 +144,11 @@ def rows(event, registrations, *, with_payload=True, cards=None, bundle=None, wi
 STATUS_SETS = ("confirmed", "attendees_without_crew", "crew", "checked_in", "not_checked_in", "all")
 
 
-def status_set_rows(event, status_set, limit=500):
-    """Registrations a status set prints: `all` adds the waitlisted and pending (provisional badges)."""
-    queryset = EventRegistration.objects.filter(event=event)
+def status_set_rows(event, status_set, limit=500, *, actor=None):
+    """Registrations a status set prints: `all` adds the waitlisted and pending (provisional badges).
+
+    Staff limited to one unit get their own unit's people only (decision 2303)."""
+    queryset = unit_scope.narrow(EventRegistration.objects.filter(event=event), actor, event.makerspace_id, "member_id")
     confirmed = queryset.filter(status__in=("registered", "attended"))
     if status_set == "all":
         queryset = queryset.filter(status__in=("registered", "attended", *PROVISIONAL))
@@ -162,13 +164,25 @@ def status_set_rows(event, status_set, limit=500):
     return list(queryset.select_related("event__makerspace").order_by("created_at", "pk")[:limit])
 
 
-def desk_payload(event, *, registration=None, status_set=None):
+def only_printed(row, tags):
+    """A badge row cut down to what its design prints, plus what choosing and drawing that design needs."""
+    kept = {key: row[key] for key in ("registration_id", "role", "team", "answers", "provisional", "checkin_payload",
+                                      "email", "photo") if key in row}
+    return {**kept, "card_id": None, "photo_card_id": None,
+            "name": row["name"] if tags & {"name", "first_name", "last_name"} else "",
+            "role_label": row["role_label"] if "role" in tags else "",
+            "crew_kind": row["crew_kind"] if "crew_kind" in tags else ""}
+
+
+def desk_payload(event, *, registration=None, status_set=None, actor=None, scanned=False):
+    """`actor` limits a status set to their unit; `scanned` cuts the one badge down to what is printed."""
     bundle = role_designs(event)
-    designs, by_role, _tags = bundle
+    designs, by_role, tags = bundle
     payload = {"event": {"id": event.pk, "title": event.title}, "server_time": timezone.now(),
                "designs": designs, "roles": by_role, "logos": logos(event)}
     if registration is not None:
-        payload["badge"] = rows(event, [registration], bundle=bundle, with_photo=True)[0]
+        row = rows(event, [registration], bundle=bundle, with_photo=True)[0]
+        payload["badge"] = only_printed(row, tags.get(row["role"]) or tags[ATTENDEE]) if scanned else row
     if status_set:
-        payload["badges"] = rows(event, status_set_rows(event, status_set), bundle=bundle, with_photo=True)
+        payload["badges"] = rows(event, status_set_rows(event, status_set, actor=actor), bundle=bundle, with_photo=True)
     return payload

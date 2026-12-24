@@ -45,7 +45,7 @@ class BadgeRowSerializer(serializers.Serializer):
     photo = serializers.CharField(required=False, allow_null=True, help_text="Consented photo as a data URL (<= 200 KB), "
                                                                             "only on desk reads and only when the design shows a photo.")
     provisional = serializers.BooleanField(help_text="Waitlisted or pending: print without a verify QR.")
-    status = serializers.CharField()
+    status = serializers.CharField(required=False, help_text="Absent after a scan (POST): only what is printed.")
     checkin_payload = serializers.CharField(allow_null=True, help_text="Text for the check-in QR; null prints "
                                                                         "'Print at the desk'. Never rotated by a read.")
 

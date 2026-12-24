@@ -6,18 +6,20 @@ print that already happened and are never refused.
 """
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.openapi_errors import errors
 
-from . import badge_desk, badge_prints
+from . import badge_desk, badge_prints, unit_scope
 from .event_permissions import CHECK_IN
 from .id_cards_views import organiser_event
 from .models import EventRegistration
 from .serializers_badge_prints import BadgeDeskSerializer, BadgeReceiptBatchSerializer, BadgeReceiptResultSerializer
+from .serializers_checkin import EventCheckInResolveRequestSerializer
+from .throttles import EventCheckInResolveThrottle
 from django.utils.translation import gettext
 from apps.constants import PRIVATE_NO_STORE
 
@@ -30,15 +32,33 @@ def desk_event(actor, pk):
     return event
 
 
+def scanned_registration(event, data, actor):
+    """The confirmed registration whose own check-in code was scanned; any other value is the same 404."""
+    serializer = EventCheckInResolveRequestSerializer(data=data)
+    if not serializer.is_valid():
+        if set(serializer.errors) == {"checkin_token"}:
+            raise NotFound()
+        serializer.is_valid(raise_exception=True)
+    rows = EventRegistration.objects.select_related("event__makerspace").filter(
+        event=event, status__in=("registered", "attended"))
+    credential = serializer.validated_data.get("credential")
+    if credential is not None:
+        from .credentials.resolution import resolve
+        return get_object_or_404(rows, pk=resolve(event, credential, actor=actor)["registration_id"])
+    return get_object_or_404(rows, checkin_token=serializer.validated_data["checkin_token"], credential_mode="legacy")
+
+
 class EventBadgeDeskView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [EventCheckInResolveThrottle]  # counts the POST only: it takes a check-in code
 
     @extend_schema(
         tags=TAGS, summary="The published badge designs, logos and (optionally) badge rows for an online desk",
         description="Per role, the published design (compiled layers + badge settings) the desk renders locally, "
                     "the logos as small data URLs, and with `registration_id` that person's badge row or with "
                     "`status_set` up to 500 rows (`all` adds waitlisted and pending people as provisional badges). "
-                    "A single-person request is a print start and counts against `event_badge_prints_monthly`.",
+                    "A single-person request is a print start and counts against `event_badge_prints_monthly`. Staff "
+                    "limited to a unit get their own unit's people; for anyone else they POST the scanned code.",
         parameters=[OpenApiParameter("registration_id", int), OpenApiParameter(
             "status_set", str, enum=list(badge_desk.STATUS_SETS))],
         request=None, responses={200: BadgeDeskSerializer, **errors(400, 401, 403, 404, 409)})
@@ -57,8 +77,28 @@ class EventBadgeDeskView(APIView):
                 raise ValidationError({"registration_id": gettext("Use a registration id.")}) from None
             registration = get_object_or_404(EventRegistration.objects.select_related("event__makerspace"),
                                              pk=registration_id, event=event)
+            unit_scope.require(request.user, event.makerspace_id, registration.member_id)
             badge_prints.check_print_start(event)
-        response = Response(badge_desk.desk_payload(event, registration=registration, status_set=status_set))
+        response = Response(badge_desk.desk_payload(event, registration=registration, status_set=status_set,
+                                                    actor=request.user))
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
+
+    @extend_schema(
+        tags=TAGS, summary="The badge of the person whose check-in code was scanned at the desk",
+        description="Takes the code in the body, never an id, so it needs the person's own ticket at the desk. It "
+                    "works for every confirmed attendee, also outside a limited staff member's unit, and the badge "
+                    "row holds only what the design prints. A print start: it counts against "
+                    "`event_badge_prints_monthly`.",
+        request=EventCheckInResolveRequestSerializer,
+        responses={200: BadgeDeskSerializer, **errors(400, 401, 403, 404, 409, 429)})
+    def post(self, request, pk):
+        from .id_cards import require_live_output
+        event = desk_event(request.user, pk)
+        require_live_output(event)
+        registration = scanned_registration(event, request.data, request.user)
+        badge_prints.check_print_start(event)
+        response = Response(badge_desk.desk_payload(event, registration=registration, scanned=True))
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 

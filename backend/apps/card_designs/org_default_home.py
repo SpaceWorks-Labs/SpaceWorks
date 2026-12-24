@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_domain_parent, lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -69,6 +69,14 @@ def _rewrite(document, moved):
     return json.loads(text)
 
 
+def _lock_organization(organization_id):
+    """The same lock link changes take, before the design or the spaces are read: the changed space's root,
+    the organisation, the roots of the holder and the new home, then the design. Two space changes then cannot
+    each decide on the other's old state."""
+    from apps.organizations.models import Organization
+    Organization.objects.select_for_update().filter(pk=organization_id).first()
+
+
 @transaction.atomic
 def rehome(actor, organization_id, *, leaving=None):
     """Keep the default card in an owned space that is in use. `leaving` is a space about to be purged."""
@@ -77,19 +85,22 @@ def rehome(actor, organization_id, *, leaving=None):
 
     from .org_default import is_in_use, owned_space_ids
     with bind(None):
-        design = CardDesign.objects.select_for_update().filter(
-            organization_id=organization_id, domain="member_cards", event__isnull=True).first()
-        if design is None:
+        _lock_organization(organization_id)
+        rows = CardDesign.objects.filter(organization_id=organization_id, domain="member_cards", event__isnull=True)
+        holder = rows.values_list("makerspace_id", flat=True).first()
+        if holder is None:
             return None
-        source = design.makerspace
         ids = [space_id for space_id in owned_space_ids(organization_id) if space_id != leaving]
         spaces = Makerspace.objects.in_bulk(ids)
         owned = [spaces[i] for i in ids if i in spaces]
         target = next((space for space in owned if is_in_use(space)), None)
-        if target is None and leaving == source.pk:  # a purge deletes it otherwise: any owned space still here
+        if target is None and leaving == holder:  # a purge deletes it otherwise: any owned space still here
             target = next((space for space in owned if not has_active_migrated_out_handoff(space.pk)), None)
-        if target is None or target.pk == source.pk:
+        # Both space roots, then the design. `lock_only`: the holder may be closed.
+        design = lock_domain_parent({holder, target.pk if target else holder}, rows, role="lock_only").first()
+        if design is None or target is None or target.pk == holder:
             return design
+        source = design.makerspace
         purging = leaving == source.pk
         writes_source = not purging and is_in_use(source)
         # No file moves while a space is being exported or moved.
@@ -123,6 +134,7 @@ def rehome(actor, organization_id, *, leaving=None):
     return design
 
 
+@transaction.atomic
 def follow_space_use(actor, makerspace_id):
     """A space stopped or started being in use: its organisation's default follows, in the same transaction."""
     from apps.tenant_rls.context import bind
@@ -130,7 +142,10 @@ def follow_space_use(actor, makerspace_id):
     from .org_default import in_use_space_ids, owner_organization_id
     with bind(None):
         organization_id = owner_organization_id(makerspace_id)
-        holder = organization_id and CardDesign.objects.filter(
+        if organization_id is None:
+            return
+        _lock_organization(organization_id)
+        holder = CardDesign.objects.filter(
             organization_id=organization_id, domain="member_cards", event__isnull=True,
         ).values_list("makerspace_id", flat=True).first()
     # A holder still in use keeps it: a space coming back does not pull the design back.

@@ -17,6 +17,7 @@ from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_roles import ERRORS
 from apps.groupings import eligibility_services as services
 from apps.groupings.eligibility_schema import EligibilityError
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 TAG = "Admin eligibility"
 
@@ -79,6 +80,7 @@ class EligibilityAreaView(APIView):
                    request=WriteSerializer, responses={200: SnapshotSerializer, **ERRORS})
     def put(self, request, makerspace_id, area):
         space = _makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         data = request.data
         if not isinstance(data, dict) or "rule" not in data:
             raise EligibilityError(gettext("Use an object."))

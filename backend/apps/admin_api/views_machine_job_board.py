@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.core.ascii_int import ascii_int
 from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_service import MachineServiceRequestSerializer
@@ -166,6 +167,7 @@ class JobSettingsView(APIView):
         from apps.audit import services as audit
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
         space, machine_type, policy = self.resolve(request, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2252: every unit's jobs
         before = JobSettingsSerializer(policy).data
         payload = JobSettingsSerializer(policy, data=request.data, partial=True)
         payload.is_valid(raise_exception=True)

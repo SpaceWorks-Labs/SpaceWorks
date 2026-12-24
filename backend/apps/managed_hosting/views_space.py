@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -63,6 +64,7 @@ class SpaceInvoiceListView(GenericAPIView):
         responses={200: s.SpaceHostingInvoiceSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def patch(self, request, makerspace_id):
         space = _space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         from apps.accounts.reauthentication import require_recent_reauth
         from .billing_contacts import replace
         require_recent_reauth(request)
@@ -82,6 +84,7 @@ class SpaceInvoiceCheckoutView(APIView):
                    responses={200: s.HostingCheckoutSerializer, **errors(401, 403, 404, 409)})
     def post(self, request, makerspace_id, invoice_id):
         space = _space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # it spends the space's money
         require_online_billing()
         get_object_or_404(HostingInvoice, pk=invoice_id, makerspace=space)
         return Response(s.HostingCheckoutSerializer({"url": online.start_checkout(space.pk, invoice_id, actor=request.user)}).data)

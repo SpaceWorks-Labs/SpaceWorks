@@ -22,6 +22,7 @@ from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import public_image_storage
 from apps.makerspaces.limits import charge_upload
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 
 
@@ -50,6 +51,7 @@ class MakerspaceImageView(APIView):
             pk=makerspace_id,
         )
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
+        require_space_wide(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         return makerspace
 
     @extend_schema(

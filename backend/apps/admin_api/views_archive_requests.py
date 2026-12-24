@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_space
 from apps.makerspaces import archive_requests
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceArchiveRequest
 from apps.makerspaces.servability import servable_queryset
 
@@ -137,8 +138,10 @@ class MakerspaceArchiveRequestListCreateView(generics.ListCreateAPIView):
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        makerspace = self._makerspace()
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         created = archive_requests.create(
-            self._makerspace(),
+            makerspace,
             request.user,
             serializer.validated_data["reason"],
         )
@@ -166,6 +169,7 @@ class MakerspaceArchiveRequestWithdrawView(APIView):
         # Same action-based gate as the list/create view above.
         makerspace = gate_local_space(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id, None,
                                       queryset=servable_queryset())
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         archive_request = get_object_or_404(
             MakerspaceArchiveRequest,
             pk=pk,

@@ -15,6 +15,7 @@ from apps.admin_api.serializers_machine_type_pricing import (
 from apps.audit import services as audit
 from apps.machines.models import MachineType, MakerspaceMachineTypePricing
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.price_drop.preview import PREVIEW_PARAMETER, previewable
@@ -50,6 +51,7 @@ class MachineTypePricingDetailView(APIView):
     @previewable
     def put(self, request, makerspace_id, machine_type_id):
         _authorize(request.user, makerspace_id)
+        require_space_wide(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252: a price
         machine_type = get_object_or_404(_types(makerspace_id), pk=machine_type_id)
         serializer = MachineTypePricingSetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

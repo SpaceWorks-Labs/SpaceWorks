@@ -8,6 +8,7 @@ from apps.admin_api import settings_audit
 from apps.admin_api.api_client_serializers import ApiIntegrationSettingsSerializer
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 
 _NOT_FOUND = OpenApiResponse(
@@ -53,6 +54,8 @@ class ApiIntegrationSettingsView(RecentReauthenticationMixin, generics.RetrieveU
             pk=self.kwargs["makerspace_id"],
         )
         require_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
+        if self.request.method == "PATCH":
+            require_space_wide(self.request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         return makerspace
 
     def perform_update(self, serializer):

@@ -10,6 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
 from apps.makerspaces.domain_verification import expected_record, verify_domain
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 
 
@@ -53,6 +54,7 @@ class MakerspaceVerifyDomainView(APIView):
             pk=makerspace_id,
         )
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
+        require_space_wide(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         status, verified_at, detail = verify_domain(makerspace, actor=request.user)
         audit.record(
             request.user,

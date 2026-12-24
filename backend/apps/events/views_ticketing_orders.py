@@ -7,6 +7,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -185,7 +186,20 @@ class MemberOrderCancelView(MemberOrderView):
         return Response(project_order(order, request=request))
 
 
+class SeatRequirementsSerializer(serializers.Serializer):
+    custom_form = serializers.JSONField(allow_null=True, help_text="The event's questions.")
+    host_waiver = serializers.DictField(allow_null=True, help_text="{id, version, body} still to accept.")
+
+
 class MemberOrderSeatClaimView(MemberOrderView):
+    @extend_schema(tags=["Member events"], summary="What taking my own seat asks of me", request=None,
+                   responses={200: SeatRequirementsSerializer, **ERRORS})
+    def get(self, request, makerspace_id, order_id, seat_id):
+        from .transfer_recipient import claim_requirements
+        order = self.order(request, makerspace_id, order_id, seat_id=seat_id)
+        seat = order.seats.select_related("event__makerspace").get(pk=seat_id)
+        return Response(claim_requirements(seat.event, request.user))
+
     @extend_schema(tags=["Member events"], summary="Take my own seat in a paid order (forms and waivers apply)",
                    request=TicketClaimInputSerializer, responses={201: ClaimResultSerializer, **ERRORS})
     def post(self, request, makerspace_id, order_id, seat_id):

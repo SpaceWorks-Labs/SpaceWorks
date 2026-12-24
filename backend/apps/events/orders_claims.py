@@ -19,6 +19,7 @@ from .orders_attendees import token_digest
 from .orders_context import filling_seat
 from .orders_errors import OrderRefused
 from .services_write_boundary import event_write
+from .transfer_recipient import prepared_answers
 
 REGISTRATION_KEYS = ("custom_answers", "form_payload", "host_waiver_id", "host_waiver_version",
                      "host_waiver_accepted", "inline_forms")
@@ -76,8 +77,9 @@ def require_claimant(seat, user):
 
 def claim(token, *, user, values=None):
     seat = find_claim(token)
-    return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
-                  claim_token_digest=token_digest(token))
+    with prepared_answers(seat.event, user, values or {}):
+        return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
+                      claim_token_digest=token_digest(token))
 
 
 @event_write
@@ -99,4 +101,5 @@ def claim_own_seat(order, seat_id, *, member, values=None):
     if seat is None:
         from rest_framework.exceptions import NotFound
         raise NotFound()
-    return _claim(seat.event, member=member, actor=member, seat_id=seat.pk, values=values or {}, buyer_owned=True)
+    with prepared_answers(seat.event, member, values or {}):
+        return _claim(seat.event, member=member, actor=member, seat_id=seat.pk, values=values or {}, buyer_owned=True)

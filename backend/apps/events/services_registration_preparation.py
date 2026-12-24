@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from .contracts.subjects import AnswerSubject, SubjectKind
 from .models import EventRegistration
+from .orders_context import current_seat
 
 _prepared = ContextVar("ordinary_registration_form", default=None)
 
@@ -47,6 +48,8 @@ def ordinary_form(function):
                 command="services_registration_preparation.wrapped",
                 capability_context=values, revalidate=revalidate, prepare_private=False):
                 return lookup(function, values, target)
+        if current_seat() is not None and _prepared.get() is not None:
+            return function(*args, **kwargs)  # the seat claim prepared its answers before its transaction
         schema = target.custom_form
         if not isinstance(schema, dict) or schema.get("schema_version") != 2:
             if values.get("form_payload"):

@@ -19,6 +19,7 @@ from apps.evidence.serializers import (
     EvidenceRetentionPreviewResponseSerializer,
 )
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 
 
@@ -68,6 +69,7 @@ class EvidenceRetentionPolicyView(APIView):
     )
     def patch(self, request, makerspace_id):
         makerspace = _manageable_makerspace(request.user, makerspace_id)
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2301: every unit's photos
         serializer = EvidenceRetentionPatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         payload = update_policy(

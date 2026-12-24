@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.integrations.mail_providers.probe_space import probe_space_smtp
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -36,6 +37,8 @@ class MakerspaceEmailTestView(APIView):
     )
     def post(self, request, makerspace_id):
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
+        # Decision 2301: a passed test turns the server on for the whole space.
+        require_space_wide(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         recipient = (request.user.email or "").strip()
         if not recipient:

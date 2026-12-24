@@ -35,6 +35,7 @@ from apps.apiclients.services import sync_makerspace_origins
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import limits
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.constants import PRIVATE_NO_STORE
@@ -101,6 +102,7 @@ class ApiClientListCreateView(RecentReauthenticationMixin, generics.ListCreateAP
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         makerspace = _visible_makerspace(request.user, self.kwargs["makerspace_id"])
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2301
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         makerspace = get_object_or_404(lock_makerspace_rows((makerspace.pk,), role="write", no_key=True))
@@ -161,12 +163,10 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
 
     def get_object(self):
         instance = super().get_object()
-        if not rbac.can(
-            self.request.user,
-            rbac.Action.MANAGE_MAKERSPACE,
-            instance.makerspace_id,
-        ):
+        if not rbac.can(self.request.user, rbac.Action.MANAGE_MAKERSPACE, instance.makerspace_id):
             raise PermissionDenied()
+        if self.request.method in ("PATCH", "DELETE") and instance.makerspace_id is not None:
+            require_space_wide(self.request.user, instance.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         return instance
 
     def perform_update(self, serializer):
@@ -255,6 +255,8 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
             client = get_object_or_404(lock_audited_rows(rows, role="write", of=("self",)))
             if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, client.makerspace_id):
                 raise PermissionDenied()
+            if client.makerspace_id is not None:
+                require_space_wide(request.user, client.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
             client.makerspace = _related_makerspace(client.makerspace_id)
             self.check_object_permissions(request, client)
             # Replacing a credential grants access to its existing scopes. Check

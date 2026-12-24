@@ -14,19 +14,19 @@ Entry points for other apps: `services_bought.mark_bought`.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/procurement/makerspace/{makerspace_id}/to-buy` | 4 | staff with `EDIT_INVENTORY`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING`; some routes check deeper, see the view |
-| `/api/v1/procurement/makerspace/{makerspace_id}/vendors` | 2 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/receipts` | 2 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/{pk}/receipts` | 2 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/{pk}` | 1 | staff with `EDIT_INVENTORY`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING` |
-| `/api/v1/procurement/to-buy/{pk}/mark-bought` | 1 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/{pk}/move-to-inventory` | 1 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/{pk}/move-to-printing` | 1 | staff action, per route: see the view |
-| `/api/v1/procurement/to-buy/{pk}/refill-consumable` | 1 | staff with `MANAGE_MACHINES` |
+| `/api/v1/procurement/makerspace/{makerspace_id}/to-buy` | 4 | decided in the view, by space, record or role: see [views_counts.py](views_counts.py), [views_items.py](views_items.py), [views_items_export.py](views_items_export.py) and 1 more |
+| `/api/v1/procurement/makerspace/{makerspace_id}/vendors` | 2 | decided in the view, by space, record or role: see [views_vendors.py](views_vendors.py) |
+| `/api/v1/procurement/to-buy/receipts` | 2 | decided in the view, by space, record or role: see [views_receipts.py](views_receipts.py) |
+| `/api/v1/procurement/to-buy/{pk}/receipts` | 2 | decided in the view, by space, record or role: see [views_receipts.py](views_receipts.py) |
+| `/api/v1/procurement/to-buy/{pk}` | 1 | decided in the view, by space, record or role: see [views_items.py](views_items.py) |
+| `/api/v1/procurement/to-buy/{pk}/mark-bought` | 1 | decided in the view, by space, record or role: see [views_vendors.py](views_vendors.py) |
+| `/api/v1/procurement/to-buy/{pk}/move-to-inventory` | 1 | decided in the view, by space, record or role: see [views_move.py](views_move.py) |
+| `/api/v1/procurement/to-buy/{pk}/move-to-printing` | 1 | decided in the view, by space, record or role: see [views_move.py](views_move.py) |
+| `/api/v1/procurement/to-buy/{pk}/refill-consumable` | 1 | decided in the view, by space, record or role: see [views_move.py](views_move.py) |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

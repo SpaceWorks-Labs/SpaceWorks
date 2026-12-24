@@ -17,6 +17,35 @@ APP_HEADINGS = ["Owns", "Main models", "API routes and permission actions", "Bac
 FEATURE_HEADINGS = ["Screens", "Routes", "API and query keys", "Who can see it"]
 
 
+ROW = re.compile(r"^\| `(/[^`]+)` \| (\d+) \| (.*) \|$", re.M)
+DECIDED = "decided in the view, by space, record or role: see ["
+# Read by hand in the code (r4 F1), so the reader is not its own judge. Update a line only after reading the view.
+FACTS = {
+    # r4: the view picks the scope, action or person, so no single permission may be named.
+    ("analytics", "/api/v1/admin/makerspaces/{makerspace_id}/grafana"): DECIDED,
+    ("analytics", "/api/v1/admin/makerspaces/{makerspace_id}/metabase"): DECIDED,
+    ("analytics", "/api/v1/admin/makerspaces/{makerspace_id}/telemetry"): DECIDED,
+    ("operations", "/api/v1/admin/makerspaces/{makerspace_id}/saved-report-views"): DECIDED,
+    ("operations", "/api/v1/admin/makerspace/{makerspace_id}/analytics"): DECIDED,
+    ("event_reimbursements", "/api/v1/admin/events/{pk}/reimbursements"): DECIDED,
+    ("admin_api", "/api/v1/admin/machine-service/requests"): DECIDED,
+    # Always the same literal check.
+    ("warranty", "/api/v1/admin/assets/{pk}/warranty"): "staff with `EDIT_INVENTORY`",
+    ("audit", "/api/v1/admin/makerspace/{makerspace_id}/audit-verifications"): "staff with `VIEW_AUDIT`",
+    ("data_export", "/api/v1/admin/makerspace/{makerspace_id}/data-exports"): "staff with `MANAGE_MAKERSPACE`",
+    ("evidence", "/api/v1/admin/makerspaces/{makerspace_id}/evidence-retention"): "staff with `MANAGE_MAKERSPACE`",
+    ("machines", "/api/v1/admin/makerspace/{makerspace_id}/machine-service-report"): "staff with `MANAGE_MACHINES`",
+    ("managed_hosting", "/api/v1/admin/makerspace/{makerspace_id}/hosting-invoices"): "staff with `MANAGE_MAKERSPACE`",
+    ("notifications", "/api/v1/notifications/broadcasts/{makerspace_id}"): "staff with `MANAGE_MEMBERS`",
+    ("backup", "/api/v1/admin/makerspace/{makerspace_id}/backup-status"): "staff with `MANAGE_MAKERSPACE`",
+    ("tenant_migration", "/api/v1/admin/makerspace/{makerspace_id}/selfhost-move-request"):
+        "staff with `MANAGE_MAKERSPACE`",
+    ("integrations", "/api/v1/admin/makerspace/{makerspace_id}/chat-templates"): "staff with `MANAGE_MAKERSPACE`",
+    # A public callback beside a Space Manager's button.
+    ("integrations", "/api/v1/integrations/makerspace/{makerspace_id}/slack"): "differs per route: see [",
+}
+
+
 def app_folders():
     return sorted(p.name for p in APPS.iterdir() if (p / "__init__.py").is_file())
 
@@ -54,23 +83,15 @@ def section(text, heading):
 
 
 def route_problems(app, text):
-    """Rows of the route table that name no mounted route, too many routes, an action no such view asks for, or
-    an audience that differs either way from what the views check."""
+    """Rows that name no mounted route, too many routes, or anything but what the reader finds in the views."""
     wrong = []
-    own = {p: v for p, v in all_routes().items() if v.__module__.startswith(f"apps.{app}.")}
-    rows = route_facts.group(own)
-    for prefix, count, who in re.findall(r"^\| `(/[^`]+)` \| (\d+) \| (.*) \|$", text, re.M):
+    rows = route_facts.group({p: v for p, v in all_routes().items() if v.__module__.startswith(f"apps.{app}.")})
+    for prefix, count, who in ROW.findall(text):
         paths = rows.get(prefix) or [p for p in all_routes() if p.rstrip("/") == prefix]
-        asked = set().union(*(route_facts.actions(p, all_routes()[p]) for p in paths))
-        audiences = set().union(*(route_facts.audience(p, all_routes()[p]) for p in paths))
-        claimed = {"staff" if part.startswith("staff") else part for part in who.split("; ")}
-        claimed.discard("some routes check deeper, see the view")
         if not paths or len(paths) < int(count):
             wrong.append(f"{prefix}: {len(paths)} routes, not {count}")
-        if extra := set(re.findall(r"`([A-Z_]+)`", who)) - asked:
-            wrong.append(f"{prefix}: no view asks for {sorted(extra)}")
-        if claimed != audiences:
-            wrong.append(f"{prefix}: open to {sorted(audiences)}, not {sorted(claimed)}")
+        elif who != (right := route_facts.cell(app, paths, all_routes())):
+            wrong.append(f"{prefix}: write `{right}`, not `{who}`")
     return wrong
 
 
@@ -155,6 +176,13 @@ def test_feature_readme(feature):
     assert screen_route_problems(text) == []
 
 
+@pytest.mark.parametrize("app,prefix", FACTS)
+def test_the_readme_agrees_with_what_was_read_by_hand(app, prefix):
+    rows = {path: who for path, _, who in ROW.findall((APPS / app / "README.md").read_text(encoding="utf-8"))}
+    want = FACTS[app, prefix]
+    assert rows[prefix].startswith(want) if want.endswith("[") else rows[prefix] == want
+
+
 def test_the_public_tool_routes_say_when_an_account_is_needed():
     text = (APPS / "hardware_requests/README.md").read_text(encoding="utf-8")
     assert "signed-in person; account-less only where the space has no member accounts" in text
@@ -169,17 +197,17 @@ def test_every_provider_callback_is_in_a_readme():
 
 def test_made_up_names_are_refused():
     row = "| `{}` | {} | {} |".format
-    assert route_problems("accounts", row("/api/v1/auth/social", 1, "staff with `MANAGE_MACHINES`"))
-    assert route_problems("hardware_requests", row("/api/v1/public/{makerspace_slug}/tools", 1, "public"))
-    assert route_problems("hardware_requests", row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
-    assert route_problems("accounts", row("/api/v1/auth/social", 999, "public; signed-in person"))
-    # r3 F1: the role the view asks for, not only sign-in; and nobody it serves may be left out.
+    tools, exports = "/api/v1/public/{makerspace_slug}/tools", "/api/v1/admin/makerspace/{makerspace_id}/data-exports"
+    grafana = "/api/v1/admin/makerspaces/{makerspace_id}/grafana"
     slack = "/api/v1/integrations/makerspace/{makerspace_id}/slack/install/start"
+    assert route_problems("hardware_requests", row(tools, 1, "public"))
+    assert route_problems("hardware_requests", row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
+    assert route_problems("data_export", row(exports, 999, "staff with `MANAGE_MAKERSPACE`"))
+    assert route_problems("data_export", row(exports, 1, "staff with `MANAGE_MACHINES`"))
+    assert not route_problems("data_export", row(exports, 1, "staff with `MANAGE_MAKERSPACE`"))
+    assert route_problems("analytics", row(grafana, 1, "superadmin"))
     assert route_problems("integrations", row(slack, 1, "signed-in person"))
     assert not route_problems("integrations", row(slack, 1, "Space Manager"))
-    reviews = "/api/v1/admin/organizations/{pk}/review"
-    assert route_problems("organizations", row(reviews, 1, "staff action, per route: see the view"))
-    assert not route_problems("organizations", row(reviews, 1, "superadmin; staff action, per route: see the view"))
     assert "delete" in task_problems("payments", "## Background tasks and schedules\n\n| `delete` | daily |\n")
     assert entry_point_problems("payments", "Entry points for other apps: `services.refunds`.\n\n") == ["services.refunds"]
     assert screen_problems(FEATURES / "finance", "## Screens\n\n`MadeUpPage`.\n") == ["MadeUpPage"]

@@ -17,22 +17,22 @@ Entry points for other apps: the design, rendering and job services.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/cards` | 13 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/card-photo-batches` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/card-designs/{pk}/assets` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/card-designs/{pk}/fonts` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/card-designs/{pk}/revisions` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/card-templates` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-cards` | 3 | staff action, per route: see the view |
+| `/api/v1/member/cards` | 13 | decided in the view, by space, record or role: see [views_cutout.py](views_cutout.py), [views_holder.py](views_holder.py), [views_holder_face.py](views_holder_face.py) and 1 more |
+| `/api/v1/admin/makerspaces/{makerspace_id}/card-photo-batches` | 5 | decided in the view, by space, record or role: see [views_photo_batch.py](views_photo_batch.py) |
+| `/api/v1/admin/card-designs/{pk}/assets` | 3 | decided in the view, by space, record or role: see [views_assets.py](views_assets.py) |
+| `/api/v1/admin/card-designs/{pk}/fonts` | 3 | decided in the view, by space, record or role: see [views_assets.py](views_assets.py) |
+| `/api/v1/admin/card-designs/{pk}/revisions` | 3 | decided in the view, by space, record or role: see [views_history.py](views_history.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/card-templates` | 3 | decided in the view, by space, record or role: see [views_templates.py](views_templates.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-cards` | 3 | decided in the view, by space, record or role: see [views_staff_card_output.py](views_staff_card_output.py), [views_staff_cards.py](views_staff_cards.py) |
 | `/api/v1/admin/platform` | 3 | superadmin |
-| `/api/v1/admin/card-designs/{pk}/asset-library` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/card-designs/{pk}/holders` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/events/{pk}/badge-designs` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/card-designs` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/card-designs/{pk}/asset-library` | 2 | decided in the view, by space, record or role: see [views_library.py](views_library.py) |
+| `/api/v1/admin/card-designs/{pk}/holders` | 2 | decided in the view, by space, record or role: see [views_history.py](views_history.py) |
+| `/api/v1/admin/events/{pk}/badge-designs` | 2 | decided in the view, by space, record or role: see [views_badges.py](views_badges.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/card-designs` | 2 | decided in the view, by space, record or role: see [views_designs.py](views_designs.py), [views_title_cards.py](views_title_cards.py) |
 
 62 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

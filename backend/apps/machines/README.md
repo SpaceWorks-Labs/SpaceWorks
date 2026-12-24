@@ -17,22 +17,22 @@ Entry points for other apps: `service_workflow`, `status_tracking.change_status`
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-types` | 9 | staff with `MANAGE_MAKERSPACE`, `VIEW_INVENTORY`; some routes check deeper, see the view |
-| `/api/v1/public/{makerspace_slug}/machine-service` | 4 | public; signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-type-templates` | 3 | staff with `MANAGE_MACHINES` |
-| `/api/v1/member/machines` | 3 | signed-in person |
-| `/api/v1/public/{makerspace_slug}/machine-jobs` | 3 | signed-in person; public |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-types` | 9 | decided in the view, by space, record or role: see [views_consumable_profiles.py](views_consumable_profiles.py), [views_consumable_stock.py](views_consumable_stock.py), [views_intake.py](views_intake.py) and 1 more |
+| `/api/v1/public/{makerspace_slug}/machine-service` | 4 | decided in the view, by space, record or role: see [views_public_printer_service.py](views_public_printer_service.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-type-templates` | 3 | decided in the view, by space, record or role: see [views_consumable_profiles.py](views_consumable_profiles.py) |
+| `/api/v1/member/machines` | 3 | decided in the view, by space, record or role: see [views_sessions_member.py](views_sessions_member.py), [views_supervised.py](views_supervised.py) |
+| `/api/v1/public/{makerspace_slug}/machine-jobs` | 3 | decided in the view, by space, record or role: see [views_jobs.py](views_jobs.py) |
 | `/api/v1/public/{makerspace_slug}/machines` | 3 | public |
-| `/api/v1/admin/machines/{pk}/tagout` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-materials` | 2 | staff with `MANAGE_MAKERSPACE` |
-| `/api/v1/member/supervised-sessions/{pk}/supervisees` | 2 | signed-in person |
+| `/api/v1/admin/machines/{pk}/tagout` | 2 | decided in the view, by space, record or role: see [views_tagout.py](views_tagout.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-materials` | 2 | decided in the view, by space, record or role: see [views_materials.py](views_materials.py) |
+| `/api/v1/member/supervised-sessions/{pk}/supervisees` | 2 | decided in the view, by space, record or role: see [views_supervised.py](views_supervised.py) |
 | `/api/v1/admin/machine-service-report` | 1 | superadmin |
 | `/api/v1/admin/makerspace/{makerspace_id}/machine-service-report` | 1 | staff with `MANAGE_MACHINES` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-jobs` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-jobs` | 1 | decided in the view, by space, record or role: see [views_job_consumables.py](views_job_consumables.py) |
 
 25 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

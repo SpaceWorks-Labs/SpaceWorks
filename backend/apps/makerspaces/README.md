@@ -18,22 +18,22 @@ models in all; these are the ones other tables refer to most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/makerspaces/{makerspace_id}/admission` | 10 | signed-in person |
-| `/api/v1/admin/makerspaces/{pk}/public-page` | 9 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/public-page` | 9 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/admission` | 10 | decided in the view, by space, record or role: see [views_admission.py](views_admission.py), [views_admission_changes.py](views_admission_changes.py), [views_admission_form.py](views_admission_form.py) and 1 more |
+| `/api/v1/admin/makerspaces/{pk}/public-page` | 9 | decided in the view, by space, record or role: see [public_page_asset_views.py](public_page_asset_views.py), [public_page_editor_views.py](public_page_editor_views.py) |
+| `/api/v1/admin/organizations/{pk}/public-page` | 9 | decided in the view, by space, record or role: see [public_page_asset_views.py](public_page_asset_views.py), [public_page_editor_views.py](public_page_editor_views.py) |
 | `/api/v1/member/makerspaces/{makerspace_id}/profile` | 8 | signed-in person |
 | `/api/v1/member/profile` | 6 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/lost-found` | 5 | staff with `MANAGE_MEMBERS` |
-| `/api/v1/member/makerspaces/{makerspace_id}/account` | 5 | signed-in person |
-| `/api/v1/public/profiles` | 5 | public |
-| `/api/v1/admin/makerspaces/{makerspace_id}/member-cards` | 4 | staff with `MANAGE_MEMBER_CARDS`, `SCAN_MEMBER_CARDS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/showcase` | 4 | staff action, per route: see the view |
-| `/api/v1/member/makerspaces/{makerspace_id}/guest-passes` | 4 | signed-in person |
-| `/api/v1/member/makerspaces/{makerspace_id}/member-card` | 4 | signed-in person |
+| `/api/v1/admin/makerspaces/{makerspace_id}/lost-found` | 5 | decided in the view, by space, record or role: see [lost_found_views.py](lost_found_views.py) |
+| `/api/v1/member/makerspaces/{makerspace_id}/account` | 5 | decided in the view, by space, record or role: see [views_renewal_self_service.py](views_renewal_self_service.py), [views_self_service.py](views_self_service.py) |
+| `/api/v1/public/profiles` | 5 | decided in the view, by space, record or role: see [profile_github_views.py](profile_github_views.py), [public_profile_views.py](public_profile_views.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/member-cards` | 4 | decided in the view, by space, record or role: see [member_card_admin_views.py](member_card_admin_views.py), [member_card_admin_views_l3.py](member_card_admin_views_l3.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/showcase` | 4 | decided in the view, by space, record or role: see [showcase_views_space.py](showcase_views_space.py) |
+| `/api/v1/member/makerspaces/{makerspace_id}/guest-passes` | 4 | decided in the view, by space, record or role: see [views_guest_invitations.py](views_guest_invitations.py), [views_guest_passes.py](views_guest_passes.py) |
+| `/api/v1/member/makerspaces/{makerspace_id}/member-card` | 4 | decided in the view, by space, record or role: see [member_card_photo_review_views.py](member_card_photo_review_views.py), [member_card_views.py](member_card_views.py) |
 
 104 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

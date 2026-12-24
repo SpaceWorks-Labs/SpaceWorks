@@ -18,21 +18,21 @@ Entry points for other apps: `availability.reserve_for_request`, `availability.i
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/equipment-kits` | 5 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY` |
-| `/api/public/{makerspace_slug}/inventory` | 4 | public; signed-in person |
-| `/api/v1/public/{makerspace_slug}/inventory` | 4 | public; signed-in person |
-| `/api/v1/admin/makerspace/{makerspace_id}/consumables` | 3 | staff with `EDIT_INVENTORY`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 2 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY` |
-| `/api/v1/public/{makerspace_slug}/equipment-kits` | 2 | signed-in person |
+| `/api/v1/admin/makerspace/{makerspace_id}/equipment-kits` | 5 | decided in the view, by space, record or role: see [equipment_kit_views.py](equipment_kit_views.py) |
+| `/api/public/{makerspace_slug}/inventory` | 4 | decided in the view, by space, record or role: see [views.py](views.py), [views_watch.py](views_watch.py) |
+| `/api/v1/public/{makerspace_slug}/inventory` | 4 | decided in the view, by space, record or role: see [views.py](views.py), [views_watch.py](views_watch.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/consumables` | 3 | decided in the view, by space, record or role: see [views_consumable_sources.py](views_consumable_sources.py), [views_consumables.py](views_consumables.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 2 | decided in the view, by space, record or role: see [reorder_views.py](reorder_views.py) |
+| `/api/v1/public/{makerspace_slug}/equipment-kits` | 2 | decided in the view, by space, record or role: see [equipment_public_kit_views.py](equipment_public_kit_views.py) |
 | `/api/public/makerspaces` | 1 | public |
 | `/api/public/{makerspace_slug}/stats` | 1 | public |
 | `/api/v1/public/makerspaces` | 1 | public |
 | `/api/v1/public/{makerspace_slug}/stats` | 1 | public |
 | `/control/inventory/inventoryproduct/bulk-import` | 1 | superadmin, in the Django admin |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

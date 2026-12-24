@@ -19,22 +19,22 @@ all; these are the ones other tables refer to most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/payments` | 18 | staff with `ISSUE_REQUEST`, `MANAGE_MEMBERS`, `RECORD_PAYMENT`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/sponsors` | 15 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/event-payouts` | 15 | staff with `VIEW_FINANCE`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/donations` | 14 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/finance` | 12 | staff with `VIEW_FINANCE`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/pricing` | 8 | staff with `MANAGE_MAKERSPACE`, `VIEW_FINANCE`; some routes check deeper, see the view |
-| `/api/v1/member/event-payouts` | 7 | signed-in person |
-| `/api/v1/admin/makerspace/{makerspace_id}/billing` | 6 | staff with `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/refund-cases` | 4 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 4 | staff with `RETURN_REQUEST`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/payments` | 18 | decided in the view, by space, record or role: see [views_area_queue.py](views_area_queue.py), [views_pay_links.py](views_pay_links.py), [views_reconciliation.py](views_reconciliation.py) and 2 more |
+| `/api/v1/admin/makerspace/{makerspace_id}/sponsors` | 15 | decided in the view, by space, record or role: see [views_sponsor_logo.py](donations/views_sponsor_logo.py), [views_sponsors.py](donations/views_sponsors.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/event-payouts` | 15 | decided in the view, by space, record or role: see [views_files.py](event_payouts/views_files.py), [views_finance.py](event_payouts/views_finance.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/donations` | 14 | decided in the view, by space, record or role: see [views_staff.py](donations/views_staff.py), [views_staff_area.py](donations/views_staff_area.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/finance` | 12 | decided in the view, by space, record or role: see [views_accounting_export.py](views_accounting_export.py), [views_event_linked_finance.py](views_event_linked_finance.py), [views_finance.py](views_finance.py) and 1 more |
+| `/api/v1/admin/makerspace/{makerspace_id}/pricing` | 8 | decided in the view, by space, record or role: see [views_pricing.py](views_pricing.py), [views_pricing_discounts.py](views_pricing_discounts.py), [views_pricing_items.py](views_pricing_items.py) |
+| `/api/v1/member/event-payouts` | 7 | decided in the view, by space, record or role: see [views_files.py](event_payouts/views_files.py), [views_member.py](event_payouts/views_member.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/billing` | 6 | decided in the view, by space, record or role: see [views_collection_sheet.py](views_collection_sheet.py), [views_tax.py](views_tax.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/refund-cases` | 4 | decided in the view, by space, record or role: see [views_refund_cases.py](views_refund_cases.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 4 | decided in the view, by space, record or role: see [views_loan_charges.py](views_loan_charges.py) |
 | `/api/v1/public/donation-links` | 4 | public |
-| `/api/v1/public/{makerspace_slug}/donations` | 4 | public |
+| `/api/v1/public/{makerspace_slug}/donations` | 4 | decided in the view, by space, record or role: see [views_public.py](donations/views_public.py) |
 
 37 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -19,21 +19,21 @@ Entry points for other apps: the governance and membership services.
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/admin/organizations/{pk}/makerspaces` | 2 | superadmin |
-| `/api/v1/admin/organizations/{pk}/memberships` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/organization-invitations/{pk}` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organization-reviews` | 1 | superadmin |
-| `/api/v1/admin/organizations` | 1 | staff action, per route: see the view; superadmin |
-| `/api/v1/admin/organizations/{pk}` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/invitations` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/member-rollup` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/resubmit` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/review` | 1 | staff action, per route: see the view; superadmin |
-| `/api/v1/auth/organization-invitations` | 1 | signed-in person |
-| `/api/v1/auth/organizations` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/memberships` | 2 | decided in the view, by space, record or role: see [views_admin.py](views_admin.py), [views_governance.py](views_governance.py) |
+| `/api/v1/admin/organization-invitations/{pk}` | 1 | decided in the view, by space, record or role: see [views_admin.py](views_admin.py) |
+| `/api/v1/admin/organization-reviews` | 1 | decided in the view, by space, record or role: see [views_review.py](views_review.py) |
+| `/api/v1/admin/organizations` | 1 | decided in the view, by space, record or role: see [views_admin.py](views_admin.py) |
+| `/api/v1/admin/organizations/{pk}` | 1 | decided in the view, by space, record or role: see [views_admin.py](views_admin.py) |
+| `/api/v1/admin/organizations/{pk}/invitations` | 1 | decided in the view, by space, record or role: see [views_admin.py](views_admin.py) |
+| `/api/v1/admin/organizations/{pk}/member-rollup` | 1 | decided in the view, by space, record or role: see [views_review.py](views_review.py) |
+| `/api/v1/admin/organizations/{pk}/resubmit` | 1 | decided in the view, by space, record or role: see [views_review.py](views_review.py) |
+| `/api/v1/admin/organizations/{pk}/review` | 1 | decided in the view, by space, record or role: see [views_review.py](views_review.py) |
+| `/api/v1/auth/organization-invitations` | 1 | decided in the view, by space, record or role: see [views_redeem.py](views_redeem.py) |
+| `/api/v1/auth/organizations` | 1 | decided in the view, by space, record or role: see [views_self_service.py](views_self_service.py) |
 
 6 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

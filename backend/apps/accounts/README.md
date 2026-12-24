@@ -20,22 +20,22 @@ most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/auth/social` | 11 | public; signed-in person |
-| `/api/v1/auth/reauth` | 10 | signed-in person |
-| `/api/v1/auth/device` | 9 | public; signed-in person in the native app; signed-in person |
-| `/api/v1/auth/account-merge` | 7 | signed-in person |
-| `/api/v1/auth/mfa` | 7 | signed-in person; public |
+| `/api/v1/auth/social` | 11 | decided in the view, by space, record or role: see [views_github.py](views_github.py), [views_github_native.py](views_github_native.py), [views_oidc_browser.py](views_oidc_browser.py) and 3 more |
+| `/api/v1/auth/reauth` | 10 | decided in the view, by space, record or role: see [views.py](passkeys/views.py), [views_reauthentication.py](views_reauthentication.py) |
+| `/api/v1/auth/device` | 9 | decided in the view, by space, record or role: see [views_device.py](views_device.py), [views_device_event.py](views_device_event.py), [views_device_passkey.py](views_device_passkey.py) and 1 more |
+| `/api/v1/auth/account-merge` | 7 | decided in the view, by space, record or role: see [views_account_merge.py](views_account_merge.py) |
+| `/api/v1/auth/mfa` | 7 | decided in the view, by space, record or role: see [views.py](passkeys/views.py), [views_mfa.py](views_mfa.py) |
 | `/api/v1/admin/platform` | 6 | superadmin |
-| `/api/v1/auth/passkeys` | 6 | signed-in person; public |
-| `/api/v1/auth/account` | 5 | signed-in person; public |
-| `/api/v1/auth/phone` | 5 | signed-in person; public |
+| `/api/v1/auth/passkeys` | 6 | decided in the view, by space, record or role: see [views.py](passkeys/views.py) |
+| `/api/v1/auth/account` | 5 | decided in the view, by space, record or role: see [views_account_deletion.py](views_account_deletion.py), [views_account_restore.py](views_account_restore.py) |
+| `/api/v1/auth/phone` | 5 | decided in the view, by space, record or role: see [views_phone.py](views_phone.py) |
 | `/api/v1/member/saved-details` | 5 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-invitations` | 3 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-invitations` | 3 | decided in the view, by space, record or role: see [views_staff_invitations.py](views_staff_invitations.py) |
 | `/api/v1/admin/platform/accounts` | 3 | superadmin |
 
 84 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

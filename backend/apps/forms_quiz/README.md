@@ -15,13 +15,13 @@ Entry points for other apps: `services_quiz.create_quiz`, `services_attempts.sub
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/quizzes` | 9 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/quizzes` | 9 | decided in the view, by space, record or role: see [views_results.py](views_results.py), [views_staff.py](views_staff.py) |
 | `/api/v1/member/makerspaces/{makerspace_id}/quizzes` | 3 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/quiz-attempts` | 2 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/quiz-attempts` | 2 | decided in the view, by space, record or role: see [views_results.py](views_results.py) |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

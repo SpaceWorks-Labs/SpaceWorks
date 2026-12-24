@@ -16,22 +16,22 @@ Entry points for other apps: none; other apps reuse its permission classes `IsAc
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/machine-service/requests` | 19 | staff with `COLLECT_SERVICE_REQUEST`; some routes check deeper, see the view |
+| `/api/v1/admin/machine-service/requests` | 19 | decided in the view, by space, record or role: see [views_machine_jobs.py](views_machine_jobs.py), [views_machine_service_actions.py](views_machine_service_actions.py), [views_machine_service_files.py](views_machine_service_files.py) and 1 more |
 | `/api/v1/admin/platform` | 13 | superadmin |
-| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY` |
-| `/api/v1/admin/makerspace/{makerspace_id}/email-templates` | 6 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | staff with `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES`, `MANAGE_PRINTING` |
-| `/api/v1/admin/users` | 6 | staff with `MANAGE_MAKERSPACE`, `MANAGE_STAFF` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/member-units` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | staff with `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 4 | staff with `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `SCAN_MEMBER_CARDS`, `VIEW_FINANCE`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | decided in the view, by space, record or role: see [views_bulk.py](views_bulk.py), [views_bulk_sheet.py](views_bulk_sheet.py), [views_inventory_export.py](views_inventory_export.py) and 1 more |
+| `/api/v1/admin/makerspace/{makerspace_id}/email-templates` | 6 | decided in the view, by space, record or role: see [views_email_templates_space.py](views_email_templates_space.py), [views_email_templates_types.py](views_email_templates_types.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | decided in the view, by space, record or role: see [views_machine_job_board.py](views_machine_job_board.py), [views_machine_jobs.py](views_machine_jobs.py), [views_machine_public_queue.py](views_machine_public_queue.py) and 2 more |
+| `/api/v1/admin/users` | 6 | decided in the view, by space, record or role: see [views_users.py](views_users.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/member-units` | 5 | decided in the view, by space, record or role: see [views_member_units.py](views_member_units.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | decided in the view, by space, record or role: see [views_staff_bulk.py](views_staff_bulk.py), [views_staff_roles.py](views_staff_roles.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | decided in the view, by space, record or role: see [views_guest_invitations.py](views_guest_invitations.py), [views_guest_passes.py](views_guest_passes.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | decided in the view, by space, record or role: see [views_join_hold.py](views_join_hold.py), [views_member_register_bulk.py](views_member_register_bulk.py), [views_membership_desk.py](views_membership_desk.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | decided in the view, by space, record or role: see [views_member_activity.py](views_member_activity.py), [views_membership_erasure_import.py](views_membership_erasure_import.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 4 | decided in the view, by space, record or role: see [views_member_scope.py](views_member_scope.py), [views_member_unit_links.py](views_member_unit_links.py), [views_memberships.py](views_memberships.py) |
 
 201 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

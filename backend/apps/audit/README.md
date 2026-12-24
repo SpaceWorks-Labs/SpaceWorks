@@ -17,11 +17,11 @@ Entry points for other apps: `services.record`, which every state change must ca
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/admin/makerspace/{makerspace_id}/audit-verifications` | 2 | staff with `VIEW_AUDIT` |
-| `/api/v1/admin/makerspace/{makerspace_id}/activity` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/activity` | 2 | decided in the view, by space, record or role: see [views_activity.py](views_activity.py) |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

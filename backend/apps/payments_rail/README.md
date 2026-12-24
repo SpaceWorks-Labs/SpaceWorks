@@ -15,11 +15,11 @@ None.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/checkout` | 1 | signed-in person |
+| `/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/checkout` | 1 | decided in the view, by space, record or role: see [views_member_checkout.py](views_member_checkout.py) |
 | `/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/mobile-intent` | 1 | signed-in person in the native app |
 | `/api/v1/public/pay/{token}/checkout` | 1 | public |
-| `/api/v1/admin/makerspace/{makerspace_id}/payments/{payment_id}/refund` | 1 | staff action, per route: see the view |
-| `/api/v1/payments/connect/callback` | 1 | public |
+| `/api/v1/admin/makerspace/{makerspace_id}/payments/{payment_id}/refund` | 1 | decided in the view, by space, record or role: see [views_refunds.py](../payments/views_refunds.py) |
+| `/api/v1/payments/connect/callback` | 1 | decided in the view, by space, record or role: see [views_connect.py](views_connect.py) |
 | `/api/v1/webhooks/stripe/connect` | 1 | the provider |
 | `/api/v1/webhooks/stripe/{public_code}` | 1 | the provider |
 | `/api/v1/webhooks/razorpay/{public_code}` | 1 | the provider |

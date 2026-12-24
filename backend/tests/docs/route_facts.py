@@ -2,11 +2,9 @@
 
 Also every registered background task.
 """
-import ast
 import inspect
+import os
 import re
-import sys
-import textwrap
 from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -14,15 +12,16 @@ from pathlib import Path
 from celery import current_app
 from django.urls import get_resolver
 
-from .view_guards import ACTIONS, guards
+from . import view_guards
 
-OWN_PAGES = ("/api/v1/auth/", "/api/v1/member/", "/api/v1/public/", "/api/public/", "/api/v1/webhooks/",
-             "/api/v1/device/")
-ACCOUNT_LESS = "account-less only where the space has no member accounts"
-AUDIENCES = {"IsAuthenticated": "signed-in person", "IsActiveStaff": "staff",
-             "HasMakerspaceAction": "staff", "IsActiveSuperAdmin": "superadmin", "IsActiveRequester": "signed-in person",
-             "DeviceRoutePermission": "a device's key", "SignedServerReadPermission": "a signed API client",
-             "IsDeviceAccessToken": "signed-in person in the native app", "IsBrowserSession": "signed-in person"}
+APPS = Path(__file__).resolve().parents[2] / "apps"
+ACCOUNT_LESS = "signed-in person; account-less only where the space has no member accounts"
+SIGNED_IN = {"IsAuthenticated", "IsBrowserSession", "IsActiveRequester", "MemberPersonOnly", "ActiveAccount",
+             "ActiveAuthenticatedPermission"}
+OTHERS = {frozenset({"DeviceRoutePermission"}): "a device's key",
+          frozenset({"SignedServerReadPermission"}): "a signed API client",
+          frozenset({"IsDeviceAccessToken"}): "signed-in person in the native app",
+          frozenset({"IsAuthenticated", "IsDeviceAccessToken"}): "signed-in person in the native app"}
 
 
 def _path(pattern):
@@ -45,71 +44,43 @@ def routes():
     return {path: view for path, view in _walk(get_resolver().url_patterns) if path.startswith(("/api/", "/control/"))}
 
 
-def _source_actions(thing, seen):
-    """Actions named in a class or function, and in what it uses from its own module."""
-    if thing in seen or not getattr(thing, "__module__", "").startswith("apps."):
-        return set()
-    seen.add(thing)
-    try:
-        tree = ast.parse(textwrap.dedent(inspect.getsource(thing)))
-    except (OSError, TypeError, SyntaxError):
-        return set()
-    space, found = vars(sys.modules[thing.__module__]), set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and node.attr in ACTIONS and ast.unparse(node.value).endswith("Action"):
-            found.add(node.attr)
-        elif isinstance(node, ast.Name):
-            used = space.get(node.id)
-            if (inspect.isfunction(used) or inspect.isclass(used)) and used.__module__ == thing.__module__:
-                found |= _source_actions(used, seen)
-    return found
-
-
-def actions(path, view):
-    """The staff actions this route's own view asks for. A person's own page or a public route asks for none."""
-    if path.startswith(OWN_PAGES) or "AllowAny" in _permissions(view):
-        return set()
-    seen = set()
-    named = (_source_actions(base, seen) for base in (view.__mro__ if inspect.isclass(view) else [view]))
-    return set().union(*named, *(found & ACTIONS for found in guards(view).values()))
-
-
-def _permissions(view):
-    return [getattr(p, "__name__", "") for p in getattr(view, "permission_classes", [])]
-
-
-def _by_permission(path, view):
-    """The audience the permission classes alone give."""
-    names = _permissions(view)
+def check(path, view):
+    """The one check this route always makes, in the README's words, or None when only the view can say."""
     if path.startswith("/api/v1/webhooks/"):
         return "the provider"
     if path.startswith("/control/"):
         return "superadmin, in the Django admin"
-    if not names or "AllowAny" in names:
-        return "public"
+    if not inspect.isclass(view) or not hasattr(view, "permission_classes") or "get_permissions" in view_guards.words(view):
+        return None
+    names = {getattr(p, "__name__", "") for p in view.permission_classes}
     if "IsActiveSuperAdmin" in names:
         return "superadmin"
+    if names <= {"AllowAny"}:
+        if "uses_contact_path" in view_guards.words(view):
+            return ACCOUNT_LESS
+        return None if view_guards.asks_for_sign_in(view) else "public"
+    if frozenset(names) in OTHERS:
+        return OTHERS[frozenset(names)]
+    always = view_guards.always(view)
+    if always in ("superadmin", "Space Manager"):
+        return always
+    if always and view_guards.named_actions(view) <= {always}:
+        return f"staff with `{always}`"
     if path.startswith("/api/v1/admin/"):
-        return "staff"
-    known = [AUDIENCES[name] for name in names if name in AUDIENCES]
-    return known[-1] if known else "its own check, see the view"
+        return None  # a staff page: sign-in alone is never the whole answer
+    return "signed-in person" if names <= SIGNED_IN and not view_guards.names_a_role(view) else None
 
 
-def audience(path, view):
-    """Everyone this route serves, by the check each of its methods really makes, not only by sign-in."""
-    base, found = _by_permission(path, view), set()
-    for checks in guards(view).values() or [set()]:
-        if base in ("the provider", "superadmin", "superadmin, in the Django admin"):
-            found.add(base)
-        elif base == "public":
-            found |= {"signed-in person", ACCOUNT_LESS} if "account-less" in checks else {base}
-        elif checks & {"superadmin", "Space Manager"}:
-            found |= {"superadmin"} if "superadmin" in checks else {"Space Manager"}
-        elif base == "signed-in person" and actions(path, view):
-            found.add("staff")
-        else:
-            found.add(base)
-    return found
+def cell(app, paths, mounted):
+    """The README's "Who may call it": one check only if every route of the row makes it, else the files to read."""
+    found = {check(path, mounted[path]) for path in paths}
+    if len(found) == 1 and None not in found:
+        return found.pop()
+    files = sorted({Path(*mounted[path].__module__.split(".")[1:]).with_suffix(".py") for path in paths})
+    links = [f"[{f.name}]({os.path.relpath(APPS / f, APPS / app).replace(os.sep, '/')})" for f in files]
+    more = f" and {len(links) - 3} more" if len(links) > 3 else ""
+    why = "decided in the view, by space, record or role" if None in found else "differs per route"
+    return f"{why}: see {', '.join(links[:3])}{more}"
 
 
 def group(paths):
@@ -129,9 +100,8 @@ def group(paths):
 @lru_cache
 def registered_tasks():
     """Celery's task names, once every module that declares one is imported (the worker's own loader needs a database)."""
-    apps = Path(__file__).resolve().parents[2] / "apps"
-    for path in sorted(apps.rglob("*.py")):
-        name = ".".join(path.relative_to(apps.parent).with_suffix("").parts)
+    for path in sorted(APPS.rglob("*.py")):
+        name = ".".join(path.relative_to(APPS.parent).with_suffix("").parts)
         if "@shared_task" in path.read_text(encoding="utf-8"):
             import_module(name)
     return set(current_app.tasks)

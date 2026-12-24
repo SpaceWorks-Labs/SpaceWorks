@@ -17,22 +17,22 @@ Entry points for other apps: `repairs.service_state.set_state`, `repairs.room_ou
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/maintenance/schedules` | 3 | staff with `RUN_MAINTENANCE`; some routes check deeper, see the view |
-| `/api/v1/member/issues` | 3 | signed-in person |
-| `/api/v1/admin/maintenance/log-documents` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/maintenance/logs` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/issues` | 2 | staff with `WORK_REPAIRS`; some routes check deeper, see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machines` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/maintenance` | 2 | staff action, per route: see the view; public |
-| `/api/v1/admin/makerspaces/{makerspace_id}/room-outages` | 2 | staff with `MANAGE_BOOKINGS`, `SET_SERVICE_STATE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/technicians` | 2 | staff with `WORK_REPAIRS`; some routes check deeper, see the view |
+| `/api/v1/admin/maintenance/schedules` | 3 | decided in the view, by space, record or role: see [views_maintenance.py](repairs/views_maintenance.py), [views_schedules.py](views_schedules.py) |
+| `/api/v1/member/issues` | 3 | decided in the view, by space, record or role: see [views_member.py](repairs/views_member.py) |
+| `/api/v1/admin/maintenance/log-documents` | 2 | decided in the view, by space, record or role: see [views_documents.py](views_documents.py) |
+| `/api/v1/admin/maintenance/logs` | 2 | decided in the view, by space, record or role: see [views_documents.py](views_documents.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/issues` | 2 | decided in the view, by space, record or role: see [views_issues.py](repairs/views_issues.py), [views_staff.py](repairs/views_staff.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machines` | 2 | decided in the view, by space, record or role: see [views_logs.py](views_logs.py), [views_schedules.py](views_schedules.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/maintenance` | 2 | decided in the view, by space, record or role: see [views_feed.py](views_feed.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/room-outages` | 2 | decided in the view, by space, record or role: see [views_maintenance.py](repairs/views_maintenance.py), [views_outage_impact.py](repairs/views_outage_impact.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/technicians` | 2 | decided in the view, by space, record or role: see [views_contacts.py](repairs/views_contacts.py) |
 | `/api/v1/public/{makerspace_slug}/issues` | 2 | public |
-| `/api/v1/admin/incident-actions/{pk}` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/incidents/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/incident-actions/{pk}` | 1 | decided in the view, by space, record or role: see [views.py](incidents/views.py) |
+| `/api/v1/admin/incidents/{pk}` | 1 | decided in the view, by space, record or role: see [views.py](incidents/views.py) |
 
 34 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -20,12 +20,12 @@ Entry points for other apps: `notification_outbox.emit`, `notification_sources.r
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/admin/platform` | 9 | superadmin |
-| `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | signed-in person |
-| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | public; Space Manager |
-| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | staff with `MANAGE_MAKERSPACE`; some routes check deeper, see the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | public; Space Manager |
-| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | public; Space Manager |
-| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | public; Space Manager |
+| `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | decided in the view, by space, record or role: see [notification_api_delivery.py](notification_api_delivery.py), [notification_api_personal.py](notification_api_personal.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | differs per route: see [notification_wa_meta_views.py](notification_wa_meta_views.py), [notification_wa_twilio_views.py](notification_wa_twilio_views.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | decided in the view, by space, record or role: see [views_templates.py](messaging/views_templates.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | decided in the view, by space, record or role: see [notification_discord_urls.py](notification_discord_urls.py), [notification_slack_views.py](notification_slack_views.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | decided in the view, by space, record or role: see [notification_mattermost_urls.py](notification_mattermost_urls.py), [notification_slack_views.py](notification_slack_views.py) |
+| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | differs per route: see [notification_slack_views.py](notification_slack_views.py) |
 | `/api/v1/integrations/messaging` | 3 | public |
 | `/api/v1/admin/makerspace/{makerspace_id}/chat-templates` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | staff with `MANAGE_MAKERSPACE` |
@@ -33,8 +33,8 @@ Entry points for other apps: `notification_outbox.emit`, `notification_sources.r
 | `/api/v1/admin/platform/spaces/{makerspace_id}/chat-templates` | 2 | superadmin |
 
 21 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

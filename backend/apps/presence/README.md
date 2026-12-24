@@ -16,20 +16,20 @@ Entry points for other apps: `guard.require_active_member_presence`, `services.s
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-sessions` | 7 | staff with `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`; some routes check deeper, see the view |
-| `/api/v1/public/{makerspace_slug}/presence-sessions` | 6 | signed-in person |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-displays` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/anthias-players` | 4 | staff action, per route: see the view |
-| `/api/v1/public/makerspaces/{makerspace_slug}/presence` | 3 | public |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-now-config` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-sessions` | 7 | decided in the view, by space, record or role: see [views_screen_privacy.py](views_screen_privacy.py), [views_staff.py](views_staff.py), [views_staff_guests.py](views_staff_guests.py) and 1 more |
+| `/api/v1/public/{makerspace_slug}/presence-sessions` | 6 | decided in the view, by space, record or role: see [views.py](views.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-displays` | 5 | decided in the view, by space, record or role: see [views_anthias.py](views_anthias.py), [views_display_admin.py](views_display_admin.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/anthias-players` | 4 | decided in the view, by space, record or role: see [views_anthias.py](views_anthias.py) |
+| `/api/v1/public/makerspaces/{makerspace_slug}/presence` | 3 | decided in the view, by space, record or role: see [views_display.py](views_display.py), [views_now_config.py](views_now_config.py), [views_public.py](views_public.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-now-config` | 1 | decided in the view, by space, record or role: see [views_now_config.py](views_now_config.py) |
 | `/api/v1/public/makerspaces/{makerspace_slug}/machines` | 1 | public |
 | `/api/v1/space-displays` | 1 | public |
 | `/api/v1/space-displays/register` | 1 | public |
 | `/api/v1/space-displays/state` | 1 | public |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -29,11 +29,11 @@ refer to most.
 | `/api/v1/admin/makerspace/{makerspace_id}/restores` | 1 | superadmin |
 | `/api/v1/admin/platform/backups` | 1 | superadmin |
 | `/api/v1/backups/download` | 1 | public |
-| `/api/v1/recovery` | 1 | its own check, see the view |
+| `/api/v1/recovery` | 1 | decided in the view, by space, record or role: see [views_recovery.py](views_recovery.py) |
 
 4 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

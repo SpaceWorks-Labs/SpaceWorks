@@ -17,22 +17,22 @@ has 220 models in all; these are the ones other tables refer to most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/makerspaces/{makerspace_id}/events` | 90 | signed-in person |
-| `/api/v1/admin/events/{pk}/certificates` | 15 | staff action, per route: see the view |
-| `/api/v1/admin/events/{pk}/judging-rounds` | 14 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/events` | 14 | staff with `ISSUE_REQUEST`, `VIEW_INVENTORY`; some routes check deeper, see the view |
-| `/api/v1/public/{makerspace_slug}/events` | 14 | public; signed-in person |
-| `/api/v1/admin/events/{pk}/roles` | 11 | staff action, per route: see the view |
-| `/api/v1/admin/events/{pk}/mentor-rounds` | 10 | staff action, per route: see the view |
-| `/api/v1/member/makerspaces/{makerspace_id}/event-registrations` | 10 | signed-in person |
-| `/api/v1/public/event-programmes` | 10 | signed-in person; public |
-| `/api/v1/admin/events/{pk}/broadcasts` | 9 | staff action, per route: see the view |
-| `/api/v1/admin/events/{pk}/help` | 9 | staff action, per route: see the view |
-| `/api/v1/admin/events/{pk}/application-stages` | 8 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/events` | 90 | decided in the view, by space, record or role: see [views_completion.py](contributions/views_completion.py), [views_member.py](contributions/views_member.py), [views_application.py](hackathons/views_application.py) and 18 more |
+| `/api/v1/admin/events/{pk}/certificates` | 15 | decided in the view, by space, record or role: see [issue_views.py](certificates/issue_views.py), [publication_views.py](certificates/publication_views.py), [signatory_views.py](certificates/signatory_views.py) and 1 more |
+| `/api/v1/admin/events/{pk}/judging-rounds` | 14 | decided in the view, by space, record or role: see [views_definitions.py](judging/views_definitions.py), [views_l21b.py](judging/views_l21b.py), [views_pairwise.py](judging/views_pairwise.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/events` | 14 | decided in the view, by space, record or role: see [views_booking_decision.py](views_booking_decision.py), [views_booking_decision_replacement.py](views_booking_decision_replacement.py), [views_equipment_desk.py](views_equipment_desk.py) and 6 more |
+| `/api/v1/public/{makerspace_slug}/events` | 14 | decided in the view, by space, record or role: see [views_calendar.py](views_calendar.py), [views_event_share.py](views_event_share.py), [views_feedback_public.py](views_feedback_public.py) and 5 more |
+| `/api/v1/admin/events/{pk}/roles` | 11 | decided in the view, by space, record or role: see [views_admin.py](contributions/views_admin.py), [views_completion.py](contributions/views_completion.py) |
+| `/api/v1/admin/events/{pk}/mentor-rounds` | 10 | decided in the view, by space, record or role: see [views_configuration.py](mentoring/views_configuration.py), [views_operations.py](mentoring/views_operations.py) |
+| `/api/v1/member/makerspaces/{makerspace_id}/event-registrations` | 10 | decided in the view, by space, record or role: see [views_calendar.py](views_calendar.py), [views_checkin.py](views_checkin.py), [views_equipment_desk.py](views_equipment_desk.py) and 6 more |
+| `/api/v1/public/event-programmes` | 10 | decided in the view, by space, record or role: see [views_crew.py](contributions/views_crew.py), [views_public.py](contributions/views_public.py), [views_application.py](hackathons/views_application.py) and 5 more |
+| `/api/v1/admin/events/{pk}/broadcasts` | 9 | decided in the view, by space, record or role: see [broadcast_views.py](programme/broadcast_views.py), [broadcast_views_extra.py](programme/broadcast_views_extra.py), [views_broadcasts.py](views_broadcasts.py) |
+| `/api/v1/admin/events/{pk}/help` | 9 | decided in the view, by space, record or role: see [views_configuration.py](mentoring/views_configuration.py), [views_help.py](mentoring/views_help.py) |
+| `/api/v1/admin/events/{pk}/application-stages` | 8 | decided in the view, by space, record or role: see [views_stage_reviews.py](hackathons/views_stage_reviews.py), [views_stages.py](hackathons/views_stages.py) |
 
 369 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -17,22 +17,22 @@ Entry points for other apps: `emit.emit_notification`.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/notifications/inbox/{makerspace_id}/{pk}` | 4 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/notifications/inbox/{makerspace_id}/{pk}` | 4 | decided in the view, by space, record or role: see [views_inbox.py](views_inbox.py), [views_inbox_snooze.py](views_inbox_snooze.py) |
+| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | decided in the view, by space, record or role: see [views_notices.py](views_notices.py) |
 | `/api/v1/member/makerspaces/{makerspace_id}/space-notices` | 3 | signed-in person |
 | `/api/v1/public/{makerspace_slug}/notices` | 2 | public |
-| `/api/v1/notifications/announcements/{makerspace_id}` | 1 | signed-in person |
+| `/api/v1/notifications/announcements/{makerspace_id}` | 1 | decided in the view, by space, record or role: see [views_broadcasts.py](views_broadcasts.py) |
 | `/api/v1/notifications/broadcasts/{makerspace_id}` | 1 | staff with `MANAGE_MEMBERS` |
 | `/api/v1/notifications/broadcasts/{makerspace_id}/history` | 1 | staff with `MANAGE_MEMBERS` |
 | `/api/v1/notifications/broadcasts/{makerspace_id}/recipient-preview` | 1 | staff with `MANAGE_MEMBERS` |
 | `/api/v1/notifications/browser-alerts` | 1 | signed-in person |
-| `/api/v1/notifications/browser-alerts/{makerspace_id}` | 1 | signed-in person |
-| `/api/v1/notifications/browser-firebase` | 1 | signed-in person |
-| `/api/v1/notifications/browser-firebase/{makerspace_id}/challenge` | 1 | signed-in person |
+| `/api/v1/notifications/browser-alerts/{makerspace_id}` | 1 | decided in the view, by space, record or role: see [views_browser_alerts.py](views_browser_alerts.py) |
+| `/api/v1/notifications/browser-firebase` | 1 | decided in the view, by space, record or role: see [views_browser_firebase_global_resume.py](views_browser_firebase_global_resume.py) |
+| `/api/v1/notifications/browser-firebase/{makerspace_id}/challenge` | 1 | decided in the view, by space, record or role: see [views_browser_firebase.py](views_browser_firebase.py) |
 
 13 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -19,18 +19,18 @@ Entry points for other apps: `scope_registry.lookup`, `scope_registry.resolve_ta
 | `/api/v1/auth/connected-apps` | 2 | signed-in person |
 | `/api/v1/admin/makerspace/{makerspace_id}/oauth-apps` | 1 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/oauth-apps/{pk}` | 1 | staff with `MANAGE_MAKERSPACE` |
-| `/api/v1/auth/access-token-scopes` | 1 | signed-in person |
-| `/api/v1/auth/access-tokens` | 1 | signed-in person |
-| `/api/v1/auth/access-tokens/{pk}` | 1 | signed-in person |
-| `/api/v1/auth/oauth` | 1 | signed-in person |
-| `/api/v1/oauth/authorize` | 1 | public |
-| `/api/v1/oauth/introspect` | 1 | public |
-| `/api/v1/oauth/revoke` | 1 | public |
-| `/api/v1/oauth/token` | 1 | public |
+| `/api/v1/auth/access-token-scopes` | 1 | decided in the view, by space, record or role: see [views_tokens.py](views_tokens.py) |
+| `/api/v1/auth/access-tokens` | 1 | decided in the view, by space, record or role: see [views_tokens.py](views_tokens.py) |
+| `/api/v1/auth/access-tokens/{pk}` | 1 | decided in the view, by space, record or role: see [views_tokens.py](views_tokens.py) |
+| `/api/v1/auth/oauth` | 1 | decided in the view, by space, record or role: see [views_oauth.py](views_oauth.py) |
+| `/api/v1/oauth/authorize` | 1 | decided in the view, by space, record or role: see [urls_tokens.py](urls_tokens.py) |
+| `/api/v1/oauth/introspect` | 1 | decided in the view, by space, record or role: see [urls_tokens.py](urls_tokens.py) |
+| `/api/v1/oauth/revoke` | 1 | decided in the view, by space, record or role: see [urls_tokens.py](urls_tokens.py) |
+| `/api/v1/oauth/token` | 1 | decided in the view, by space, record or role: see [urls_tokens.py](urls_tokens.py) |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

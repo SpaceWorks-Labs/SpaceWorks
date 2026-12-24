@@ -16,18 +16,18 @@ Entry points for other apps: the order and till services.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/shop` | 11 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
-| `/api/v1/public/m/{makerspace_slug}/shop` | 9 | public |
-| `/api/v1/admin/shop/orders` | 8 | staff action, per route: see the view |
-| `/api/v1/admin/shop/cash-sessions` | 2 | staff with `MANAGE_SHOP`, `RECORD_PAYMENT`; some routes check deeper, see the view |
-| `/api/v1/admin/shop/products` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/shop/variants` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/shop` | 11 | decided in the view, by space, record or role: see [views_event_offers.py](views_event_offers.py), [views_staff_catalogue.py](views_staff_catalogue.py), [views_staff_orders.py](views_staff_orders.py) and 1 more |
+| `/api/v1/public/m/{makerspace_slug}/shop` | 9 | decided in the view, by space, record or role: see [views_event_offers.py](views_event_offers.py), [views_public.py](views_public.py) |
+| `/api/v1/admin/shop/orders` | 8 | decided in the view, by space, record or role: see [views_staff_orders.py](views_staff_orders.py) |
+| `/api/v1/admin/shop/cash-sessions` | 2 | decided in the view, by space, record or role: see [views_staff_pos.py](views_staff_pos.py) |
+| `/api/v1/admin/shop/products` | 2 | decided in the view, by space, record or role: see [views_staff_catalogue.py](views_staff_catalogue.py), [views_staff_images.py](views_staff_images.py) |
+| `/api/v1/admin/shop/variants` | 2 | decided in the view, by space, record or role: see [views_staff_catalogue.py](views_staff_catalogue.py) |
 | `/api/v1/member/shop/orders` | 2 | signed-in person |
 | `/api/v1/member/shop` | 1 | signed-in person |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

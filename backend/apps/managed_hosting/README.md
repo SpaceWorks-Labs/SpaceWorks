@@ -20,7 +20,7 @@ Entry points for other apps: `availability.require_plans_enabled`.
 | `/api/v1/admin/makerspace/{makerspace_id}/hosting-invoices` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/platform/hosting-invoices` | 2 | superadmin |
 | `/api/v1/managed-hosting/webhooks` | 2 | public |
-| `/api/v1/admin/makerspace/{makerspace_id}/allowances` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/allowances` | 1 | decided in the view, by space, record or role: see [views_allowances.py](views_allowances.py) |
 | `/api/v1/admin/makerspace/{makerspace_id}/hosting-plan` | 1 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspace/{makerspace_id}/limits` | 1 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/platform/hosting-plans` | 1 | superadmin |
@@ -30,8 +30,8 @@ Entry points for other apps: `availability.require_plans_enabled`.
 | `/api/v1/admin/platform/spaces/{makerspace_id}/plan` | 1 | superadmin |
 
 1 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

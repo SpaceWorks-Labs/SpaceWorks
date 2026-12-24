@@ -14,14 +14,14 @@ Entry points for other apps: `services_scans.record_scan`.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/qr` | 6 | staff with `EDIT_INVENTORY`, `MANAGE_QR`, `VIEW_INVENTORY` |
-| `/api/v1/admin/qr/{pk}/print` | 1 | staff with `MANAGE_QR` |
-| `/api/v1/admin/qr/{pk}/rebind-target` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/qr/{pk}/revoke` | 1 | staff with `MANAGE_QR` |
+| `/api/v1/admin/qr` | 6 | decided in the view, by space, record or role: see [api_views_external.py](api_views_external.py), [api_views_qr.py](api_views_qr.py) |
+| `/api/v1/admin/qr/{pk}/print` | 1 | decided in the view, by space, record or role: see [api_views_qr.py](api_views_qr.py) |
+| `/api/v1/admin/qr/{pk}/rebind-target` | 1 | decided in the view, by space, record or role: see [api_views_qr.py](api_views_qr.py) |
+| `/api/v1/admin/qr/{pk}/revoke` | 1 | decided in the view, by space, record or role: see [api_views_qr.py](api_views_qr.py) |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
-view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
-code or a key.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A permission is named only when
+every route in the row always asks for it; for the rest, the linked view decides. "Public" means no sign-in; such a
+route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -19,22 +19,22 @@ ones other tables refer to most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/public/{makerspace_slug}/my-bookings` | 10 | signed-in person |
-| `/api/v1/public/{makerspace_slug}/spaces` | 6 | public; signed-in person |
-| `/api/v1/admin/spaces/{pk}/arrival` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/spaces/{pk}/bookings` | 4 | staff with `MANAGE_BOOKINGS`; some routes check deeper, see the view |
-| `/api/v1/admin/spaces/{pk}/photos` | 4 | staff action, per route: see the view |
-| `/api/v1/admin/spaces/{pk}/website` | 4 | staff action, per route: see the view |
-| `/api/v1/admin/spaces/{pk}/broadcasts` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/spaces/{pk}/image` | 3 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/organizations` | 2 | staff with `MANAGE_BOOKINGS`, `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/spaces` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/hours-bank` | 2 | staff action, per route: see the view |
-| `/api/v1/admin/spaces/{pk}/organization-bookings` | 2 | staff with `MANAGE_BOOKINGS`; some routes check deeper, see the view |
+| `/api/v1/public/{makerspace_slug}/my-bookings` | 10 | decided in the view, by space, record or role: see [views_confirmation.py](views_confirmation.py), [views_feed.py](views_feed.py), [views_member.py](views_member.py) and 2 more |
+| `/api/v1/public/{makerspace_slug}/spaces` | 6 | decided in the view, by space, record or role: see [views_public.py](views_public.py), [views_website_public.py](views_website_public.py) |
+| `/api/v1/admin/spaces/{pk}/arrival` | 5 | decided in the view, by space, record or role: see [views_arrival.py](views_arrival.py), [views_passes.py](views_passes.py), [views_queue.py](views_queue.py) |
+| `/api/v1/admin/spaces/{pk}/bookings` | 4 | decided in the view, by space, record or role: see [views_admin_booking_availability.py](views_admin_booking_availability.py), [views_admin_booking_list.py](views_admin_booking_list.py), [views_admin_booking_quote.py](views_admin_booking_quote.py) and 1 more |
+| `/api/v1/admin/spaces/{pk}/photos` | 4 | decided in the view, by space, record or role: see [views_gallery.py](views_gallery.py) |
+| `/api/v1/admin/spaces/{pk}/website` | 4 | decided in the view, by space, record or role: see [views_website_admin.py](views_website_admin.py) |
+| `/api/v1/admin/spaces/{pk}/broadcasts` | 3 | decided in the view, by space, record or role: see [views_broadcasts.py](views_broadcasts.py) |
+| `/api/v1/admin/spaces/{pk}/image` | 3 | decided in the view, by space, record or role: see [views_admin_space_detail.py](views_admin_space_detail.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/organizations` | 2 | decided in the view, by space, record or role: see [views_organization_hours.py](views_organization_hours.py) |
+| `/api/v1/admin/makerspace/{makerspace_id}/spaces` | 2 | decided in the view, by space, record or role: see [views_equipment_picker.py](views_equipment_picker.py) |
+| `/api/v1/admin/organizations/{pk}/hours-bank` | 2 | decided in the view, by space, record or role: see [views_organization_hours_org.py](views_organization_hours_org.py) |
+| `/api/v1/admin/spaces/{pk}/organization-bookings` | 2 | decided in the view, by space, record or role: see [views_organization_booking.py](views_organization_booking.py) |
 
 40 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key.
+`/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view
+decides. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

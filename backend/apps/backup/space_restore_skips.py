@@ -21,6 +21,7 @@ from django.db import models
 from django.utils.translation import gettext
 
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset
+from .space_restore_stale import StaleRows, stale_rows
 
 CLEAR, SKIP, REFUSE = "clear", "skip", "refuse"
 MISSING_TARGET = {
@@ -94,8 +95,9 @@ def _staying(makerspace_id, label, pks, *, replaced):
 class ArchiveSkips:
     """``refused`` given (the read-only walk): collects what an insert would raise."""
 
-    def __init__(self, missing=None, refused=None):
+    def __init__(self, missing=None, refused=None, stale=None):
         self.missing = missing or {}
+        self.stale = stale or StaleRows()
         self.refused = refused
         self.skipped = defaultdict(set)
         self.cleared = defaultdict(int)
@@ -106,6 +108,9 @@ class ArchiveSkips:
         label = model._meta.label
         if label == "makerspaces.MakerspaceMembership" and int(record["fields"]["user"]) in self._users():
             return self._skip(label, model, record)
+        change = self.stale.changes.get(label, {}).get(model._meta.pk.to_python(record["pk"]))
+        if change:
+            record = {**record, "fields": {**record["fields"], **change}}
         fields = None
         for field in _relations(model):
             rule = self._rule(label, field, record["fields"].get(field.name))
@@ -164,7 +169,8 @@ def planned_skips(makerspace, archive, ordered):
     from .space_restore_users import UserRemap
 
     users = UserRemap(makerspace, archive, read_only=True)
-    skips = ArchiveSkips(missing_targets(makerspace.pk, archive, ordered), refused=[])
+    skips = ArchiveSkips(missing_targets(makerspace.pk, archive, ordered), refused=[],
+                         stale=stale_rows(makerspace, archive))
     for model in ordered:
         for record in returning_rows(model, archive):
             skips.admit(model, users.remap(model, record))

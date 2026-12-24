@@ -74,7 +74,7 @@ def apply_space_restore(makerspace, archive):
     for label in labels:
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
-    skips, pointers = ArchiveSkips(planned.missing), PointerDeferral()
+    skips, pointers = ArchiveSkips(planned.missing, stale=planned.stale), PointerDeferral()
     with restoring_space(makerspace.pk):
         for model in models:
             report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers)
@@ -85,6 +85,7 @@ def apply_space_restore(makerspace, archive):
     _relink_external(archive)
     report.update(outcome.summary())
     report["payments_without_subject"] = subjects
+    report.update(planned.stale.report())
     report["variants_unlinked"] = unlinked
     report["shop_counts_to_check"] = unclear
     report["shop_sales_reapplied"] = reapply(sales)

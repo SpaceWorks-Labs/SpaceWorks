@@ -46,6 +46,7 @@ export function OrganizationProfileForm({ organization }: { organization: Organi
         </SettingsRow>
         <SettingsRow label={t`Public slug`} htmlFor="organization-slug" helper={t`Public page: /o/${ph({ slug: values.slug })}`}>
           <input id="organization-slug" className="desk-input w-full" disabled={!allowed} value={values.slug} onChange={(event) => setValues({ ...values, slug: event.target.value })} />
+          {values.slug !== organization.slug ? <p className="mt-1 text-sm text-warn-ink">{t`Links to /o/${ph({ savedSlug: organization.slug })} stop working when you save. Printed codes and shared links need the new address.`}</p> : null}
         </SettingsRow>
         <SettingsRow label={t`Website`} htmlFor="organization-website">
           <input id="organization-website" className="desk-input w-full" type="url" disabled={!allowed} value={values.website} onChange={(event) => setValues({ ...values, website: event.target.value })} />

@@ -42,3 +42,18 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
 
     assert opened == [3]
     assert (counts["opened"], counts["skipped"], counts["failed"]) == (1, 2, 0)
+
+
+def test_a_refunded_admission_does_not_use_up_the_limit(monkeypatch):
+    """B14 r2 F8: the admissions query is cut to the limit only after dropping what owes nothing."""
+    from apps.makerspaces.models import MembershipRequest
+
+    refunded, owed = (SimpleNamespace(pk=pk, currency="inr") for pk in (1, 2))
+    payments = MagicMock()
+    payments.objects.filter.return_value.exclude.return_value.order_by.return_value.iterator.return_value = iter(
+        [refunded, owed])
+    monkeypatch.setattr(sweeper, "Payment", payments)
+    monkeypatch.setattr(MembershipRequest, "objects", MagicMock())
+    monkeypatch.setattr(sweeper, "refundable_balance", lambda row: 500 if row is owed else 0)
+
+    assert sweeper.missed_admission_cases(SimpleNamespace(pk=1), since=None, limit=1) == [owed]

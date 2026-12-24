@@ -16,7 +16,7 @@ from apps.makerspaces.models import Makerspace
 from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
-from apps.payments.refund_policy import assess
+from apps.payments.refund_policy import assess, refundable_balance, round_down
 from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.payments.constants import PAID_PAYMENT_STATUSES
@@ -103,13 +103,22 @@ def missed_admission_cases(space, *, since, limit):
     admissions = MembershipRequest.objects.filter(
         makerspace=space, admission_managed=True, state__in=CLOSED_UNFULFILLED,
     )
-    return Payment.objects.filter(
+    rows = Payment.objects.filter(
         Q(updated_at__gte=since) | Q(pk__in=admissions.filter(updated_at__gte=since).values("admission_payment_id")),
         makerspace=space, pk__in=admissions.values("admission_payment_id"),
         subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, status__in=PAID_PAYMENT_STATUSES,
     ).exclude(refund_cases__policy_snapshot__shares__contains=[
         {"reason_code": "membership_cancelled", "unfulfilled_admission": True},
-    ]).order_by("pk")[:limit]
+    ]).order_by("pk")
+    # A charge with nothing left to refund gets no case and no marker, so it is found again every
+    # run and must not use up the run's limit.
+    found = []
+    for payment in rows.iterator():
+        if len(found) >= limit:
+            break
+        if round_down(refundable_balance(payment), payment.currency) > 0:
+            found.append(payment)
+    return found
 
 
 def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):

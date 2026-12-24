@@ -1,6 +1,7 @@
 """The signals an operator alerts on are exported; a dead broker is a 0, not a missing series."""
 import logging
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
@@ -31,7 +32,7 @@ def test_worker_and_backup_series(monkeypatch):
     seen = timezone.now() - timedelta(minutes=10)
     monkeypatch.setattr(worker_liveness, "worker_liveness", lambda: {"state": "stale", "last_seen_at": seen})
     monkeypatch.setattr(platform_signals, "backup_snapshot",
-                        lambda: {"last_success_at": seen, "has_error": False, "status": "failed"})
+                        lambda: {"last_success_at": seen, "has_error": False, "status": "failed", "automatic_enabled": True})
     out = _Exposition()
     metrics_ops._worker(out)
     metrics_ops._deployment_backup(out)
@@ -40,6 +41,32 @@ def test_worker_and_backup_series(monkeypatch):
     assert "spaceworks_worker_heartbeat_age_seconds 6" in body
     assert f'spaceworks_backup_last_success_timestamp_seconds{{scope="deployment"}} {int(seen.timestamp())}' in body
     assert 'spaceworks_backup_failed{scope="deployment"} 1' in body
+
+
+def test_a_backup_that_never_ran_is_a_zero_and_managed_mode_has_no_series(settings, monkeypatch):
+    monkeypatch.setattr(platform_signals, "backup_snapshot",
+                        lambda: {"last_success_at": None, "has_error": False, "status": "never", "automatic_enabled": True})
+    settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
+    out = _Exposition()
+    metrics_ops._deployment_backup(out)
+    assert 'spaceworks_backup_last_success_timestamp_seconds{scope="deployment"} 0' in out.render()
+    assert 'spaceworks_backup_automatic_enabled{scope="deployment"} 1' in out.render()
+    settings.SPACEWORKS_DEPLOYMENT_MODE = "managed"
+    out = _Exposition()
+    metrics_ops._deployment_backup(out)
+    assert out.render().strip() == ""
+
+
+def test_every_scheduled_task_has_a_series_before_it_first_runs(monkeypatch):
+    from apps.operations import models_scheduling
+
+    monkeypatch.setattr(models_scheduling, "PeriodicTaskRun",
+                        SimpleNamespace(objects=SimpleNamespace(order_by=lambda *a: [])))
+    out = _Exposition()
+    metrics_ops._scheduled_tasks(out)
+    body = out.render()
+    assert 'spaceworks_scheduled_task_last_run_timestamp_seconds{task="reminder-sweep"} 0' in body
+    assert 'spaceworks_scheduled_task_interval_seconds{task="reminder-sweep"} 300' in body
 
 
 @pytest.mark.django_db

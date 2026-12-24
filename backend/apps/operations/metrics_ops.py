@@ -41,15 +41,21 @@ def add_operational_gauges(out):
 
 
 def _scheduled_tasks(out):
-    from apps.operations.cloud_jobs.catalog import periodic_catalog
+    from apps.operations.management.commands.run_scheduled_tasks import SCHEDULED_TASKS
     from apps.operations.models_scheduling import PeriodicTaskRun
 
-    known = {task.key for task in periodic_catalog()}
-    rows = [row for row in PeriodicTaskRun.objects.order_by("name") if row.name in known]
+    intervals = {name: minutes * 60 for name, _path, minutes in SCHEDULED_TASKS}
+    rows = [row for row in PeriodicTaskRun.objects.order_by("name") if row.name in intervals]
+    last_run = {row.name: int(row.last_run_at.timestamp()) for row in rows}
     out.gauge(
         "spaceworks_scheduled_task_last_run_timestamp_seconds",
-        "Unix time each scheduled task was last run.",
-        [({"task": row.name}, int(row.last_run_at.timestamp())) for row in rows],
+        "Unix time each scheduled task was last run (0 when never).",
+        [({"task": name}, last_run.get(name, 0)) for name in sorted(intervals)],
+    )
+    out.gauge(
+        "spaceworks_scheduled_task_interval_seconds",
+        "How often each scheduled task is meant to run.",
+        [({"task": name}, intervals[name]) for name in sorted(intervals)],
     )
     out.gauge(
         "spaceworks_scheduled_task_failing",
@@ -78,12 +84,20 @@ def _worker(out):
 def _deployment_backup(out):
     from apps.operations.platform_signals import backup_snapshot
 
+    # A managed deployment's backups are taken and watched by its provider; a series here would be constant.
+    if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
+        return
     backup = backup_snapshot()
     scope = {"scope": "deployment"}
     out.gauge(
+        "spaceworks_backup_automatic_enabled",
+        "1 when automatic deployment backups are switched on.",
+        [(scope, int(backup["automatic_enabled"]))],
+    )
+    out.gauge(
         "spaceworks_backup_last_success_timestamp_seconds",
-        "Unix time of the last successful deployment backup.",
-        [(scope, int(backup["last_success_at"].timestamp()))] if backup["last_success_at"] else [],
+        "Unix time of the last successful deployment backup (0 when never).",
+        [(scope, int(backup["last_success_at"].timestamp()) if backup["last_success_at"] else 0)],
     )
     out.gauge(
         "spaceworks_backup_failed",

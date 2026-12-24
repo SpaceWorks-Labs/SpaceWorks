@@ -83,14 +83,15 @@ The Platform dashboard runs the problem checks named in the last column. With Pr
 
 | Metric and condition | What it means | What to do | Check |
 | --- | --- | --- | --- |
+| `up` is 0 for 5 minutes (Prometheus's own series for the scrape) | The backend does not answer the scrape, so none of the metrics below arrive. | Check that the backend is running, its logs and the scrape's `METRICS_TOKEN`. | none |
 | `spaceworks_celery_broker_up` is 0 | Redis does not answer. Nothing is queued or delivered. | `bash scripts/spaceworks-compose.sh bundled ps redis`, then the Redis logs. | none |
 | `spaceworks_worker_up` is 0 for 5 minutes | No worker heartbeat. Messages wait in the queue. | `bash scripts/spaceworks-compose.sh bundled ps worker` and `bash scripts/spaceworks-compose.sh bundled logs worker`; restart it. | `email` |
 | `spaceworks_worker_heartbeat_age_seconds` keeps rising | The same, with how long it has been. | As above. | `email` |
 | `spaceworks_celery_queue_length` keeps growing for 10 minutes | The worker is down or slower than the work arriving. | Check the worker, then the outbound providers. | `email` |
 | `spaceworks_scheduled_task_failing` is 1 | The latest run of that task failed. | Search the logs for `scheduled_task_failed` or the task name. | `scheduler` |
-| `spaceworks_scheduled_task_last_run_timestamp_seconds` older than three times the task's cadence | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
+| `time() - spaceworks_scheduled_task_last_run_timestamp_seconds` above three times `spaceworks_scheduled_task_interval_seconds` for 15 minutes (a task never run reads 0) | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
 | `spaceworks_backup_failed` is 1 | The latest deployment backup failed. | Read the error on the Platform dashboard, then [verify a backup](backups.md#verify-a-backup). | `backup` |
-| `spaceworks_backup_last_success_timestamp_seconds` older than 36 hours on a daily schedule | The backup is overdue. | Check the scheduler and storage, then run a backup. | `backup` |
+| `spaceworks_backup_automatic_enabled` is 1 and `spaceworks_backup_last_success_timestamp_seconds` is older than 36 hours on a daily schedule (0 when there has never been one) | The backup is overdue. Managed hosting exports no backup series: the provider takes them. | Check the scheduler and storage, then run a backup. | `backup` |
 | Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Sign in as staff and read the `detail` field, then the backend logs. | none |
 
 Alert on these log events:

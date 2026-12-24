@@ -34,7 +34,8 @@ it("announces when the invitation link is copied", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   await createInvitation({ writeText });
   expect(writeText).toHaveBeenCalledWith(LINK);
-  expect(await screen.findByText("Copied")).toHaveAttribute("aria-live", "polite");
+  // aud-a11y-r2 F4: a LiveStatus, so the page announcer reads it once.
+  expect(await screen.findByText("Copied")).toHaveAttribute("role", "status");
 });
 
 it.each(["unavailable", "denied"])("selects the link for manual copying when the clipboard is %s", async condition => {

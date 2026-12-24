@@ -9,6 +9,7 @@ import { StructuredApiError, memberRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { formatMoney } from "../../lib/money";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Payment = { id: number; refund_case?: MemberRefundCase | null; refund_requestable?: boolean };
 
@@ -26,7 +27,7 @@ function RefundSuggestion({ makerspaceId, paymentId }: { makerspaceId: number; p
   const suggestion = useQuery({ queryKey: ["member", "refund-suggestion", makerspaceId, paymentId],
     queryFn: () => memberRequest<Suggestion>(`/member/makerspaces/${makerspaceId}/payments/${paymentId}/refund-suggestion`), retry: false });
   if (!suggestion.data?.applies || suggestion.data.suggested_amount == null) return null;
-  return <p className="text-sm text-ink" role="status"><Trans>The space's refund policy suggests about{" "}
+  return <p className="text-sm text-ink"><Trans>The space's refund policy suggests about{" "}
     <strong>{ph({ suggestedAmount: formatMoney(suggestion.data.suggested_amount, suggestion.data.currency) })}</strong> if you cancel today. Staff decide the final amount.</Trans></p>;
 }
 
@@ -43,6 +44,7 @@ export function MemberRefundControl({ makerspaceId, payment }: { makerspaceId: n
   const [asking, setAsking] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState("");
+  useUnsavedWork(asking && reason !== "");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["member"] });
   const request = useMutation({
     mutationFn: () => memberRequest<MemberRefundCase>(`/member/makerspaces/${makerspaceId}/payments/${payment.id}/refund-request`, {

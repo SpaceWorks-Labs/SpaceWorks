@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -16,6 +17,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const PAGE_SIZE = 24;
 const EMPTY = { invitee_email: "", space_name: "", note: "" };
@@ -57,7 +59,7 @@ function CreatedInvitation({ invitation, onDone }: { invitation: HostingInvitati
   }
 
   return <div className="mt-4 rounded-xl border border-success bg-success-soft p-4 text-success-ink">
-    <p className="font-semibold" role="status">{t`Copy this link now. It won't be shown again.`}</p>
+    <LiveStatus className="font-semibold">{t`Copy this link now. It won't be shown again.`}</LiveStatus>
     {copyStatus === "manual" ? <Field label={t`Invitation link`}>
       <input ref={linkInput} className="desk-input" readOnly value={invitation.invite_url} onFocus={event => event.currentTarget.select()} />
     </Field> : <p className="mt-1 break-all code-text text-xs">{invitation.invite_url}</p>}
@@ -67,7 +69,7 @@ function CreatedInvitation({ invitation, onDone }: { invitation: HostingInvitati
     </ul>
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {copyStatus !== "manual" ? <button className="desk-button" type="button" onClick={() => { void copyLink(); }}>{t`Copy link`}</button> : null}
-      <span className="text-sm" aria-live="polite">{copyStatus === "copied" ? t`Copied` : null}</span>
+      {copyStatus === "copied" ? <LiveStatus as="span" className="text-sm">{t`Copied`}</LiveStatus> : null}
       <button className="desk-button" type="button" onClick={onDone}>{t`Done`}</button>
     </div>
   </div>;
@@ -82,6 +84,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
   const [alreadyInvited, setAlreadyInvited] = useState(false);
   const submitting = useRef(false);
   const invitations = useHostingInvitations(scope, page, available);
+  useStepBackPage(invitations, page, setPage);
   const create = useCreateHostingInvitation(scope);
   const cancel = useCancelHostingInvitation(scope);
   if (!available) return null;
@@ -137,7 +140,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
         const status = statuses[invitation.display_status] ?? { label: t`Unknown`, tone: "neutral" as const };
         return <ListRow key={invitation.id} title={invitation.space_name || t`Makerspace invitation`}
           identity={{ kind: "icon", icon: "Building2", tone: "accent" }}
-          meta={<>{t`Sent `}<RelativeTime date={invitation.created_at} />{invitation.invite_expires_at ? <> {t` · Link expires `}<RelativeTime date={invitation.invite_expires_at} /></> : null}</>}
+          meta={<><Trans>Sent <RelativeTime date={invitation.created_at} inline /></Trans>{invitation.invite_expires_at ? <>{" · "}<Trans>Link expires <RelativeTime date={invitation.invite_expires_at} inline /></Trans></> : null}</>}
           right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={status.label} tone={status.tone} />
             {cancellable(invitation) ? <ActionControl action={{ label: t`Cancel invitation`, tone: "danger", disabled: cancel.isPending, disabledReason: t`Wait for the current cancellation.`,
               confirm: { title: t`Cancel this invitation?`, message: t`The link stops working. Send a new invitation if they still want to host here.`, confirmLabel: t`Cancel invitation` },

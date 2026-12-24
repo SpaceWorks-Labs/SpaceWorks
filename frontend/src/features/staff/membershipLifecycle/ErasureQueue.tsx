@@ -9,6 +9,8 @@ import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi, lifecycleKeys, type ErasureBlocker, type ErasureRow } from "../membershipLifecycleApi";
 import { Panel } from "../panels/shared";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function erasureStatusLabel(status: string) {
   return status === "approved" ? t`Approved` : status === "rejected" ? t`Rejected` : status === "requested" ? t`Requested` : t`Closed`;
@@ -30,6 +32,7 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const rows = useQuery({ queryKey: [...lifecycleKeys.erasure(makerspaceId), page], queryFn: () => lifecycleApi.erasure(makerspaceId, page) });
+  useStepBackPage(rows, page, setPage);
   const count = rows.data?.count ?? 0;
   const [deciding, setDeciding] = useState<{ row: ErasureRow; decision: "approve" | "reject" } | null>(null);
   const [note, setNote] = useState("");
@@ -71,11 +74,11 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
           {decide.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : rejecting ? t`Reject` : t`Approve and erase`}</button>
       </div>}>
       <div className="grid gap-3">
-        {blockers.length ? <div className="grid gap-2 rounded-control border border-warn p-3 text-sm" role="status">
+        {blockers.length ? <LiveStatus as="div" className="grid gap-2 rounded-control border border-warn p-3 text-sm">
           <p className="font-semibold text-ink">{t`You can't erase these records yet. This person still has open business here:`}</p>
           <ul className="list-disc ps-5 text-ink">{blockers.map((row) => <li key={row.code}>{t`${ph({ blocker: blockerLabel(row.code) })}: ${ph({ count: row.count })}`}</li>)}</ul>
           <p className="text-muted">{t`Finish these first, then approve the request.`}</p>
-        </div> : null}
+        </LiveStatus> : null}
         {!rejecting ? <p className="text-sm text-ink">{t`The membership ends now. Their record, titles, profile and application answers here are erased. This cannot be undone.`}</p> : null}
         <Field label={rejecting ? t`Note for the member (required)` : t`Note for the member (optional)`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />

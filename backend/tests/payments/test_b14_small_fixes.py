@@ -32,9 +32,17 @@ def test_a_mismatched_capture_is_refundable_up_to_what_was_captured(monkeypatch,
     assert refund_policy.refundable_balance(_charge("100.00", captured)) == Decimal(balance)
 
 
-def test_an_acknowledged_difference_leaves_the_charge_amount():
+@pytest.mark.parametrize("refunded_here, principal", [
+    (None, "100.00"),  # the excess was returned in the provider's dashboard
+    ("50.00", "150.00"),  # it was refunded here first, so it must not be taken off twice
+    ("70.00", "150.00"),
+])
+def test_an_acknowledged_difference_is_not_taken_off_twice(monkeypatch, refunded_here, principal):
+    rows = Mock()
+    rows.filter.return_value.aggregate.return_value = {"total": refunded_here and Decimal(refunded_here)}
+    monkeypatch.setattr(Refund, "objects", rows)
     charge = _charge("100.00", "150.00", Flag.Resolution.ACKNOWLEDGED)
-    assert refund_policy.refund_principal(charge) == Decimal("100.00")
+    assert refund_policy.refund_principal(charge) == Decimal(principal)
 
 
 @pytest.mark.parametrize("captured, counted, due, already", [

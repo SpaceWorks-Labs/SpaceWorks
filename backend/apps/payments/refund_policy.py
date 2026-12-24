@@ -19,7 +19,7 @@ whether a refund rounds down to whole units, hundredths or thousandths.
 from decimal import ROUND_DOWN, Decimal
 
 from hashlib import sha256
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.payments.availability import SUBJECT_DOMAINS
@@ -97,10 +97,23 @@ def refund_principal(payment, capture=None):
     # The provider captured another amount: what is held is what can go back (B14-F9). An
     # acknowledged difference was put right outside the ledger, so the charge stands again.
     for flag in payment.capture_flags.all():
-        if (flag.kind == flag.Kind.MISMATCH and flag.captured_amount is not None
-                and flag.resolution != flag.Resolution.ACKNOWLEDGED):
-            return flag.captured_amount
+        if flag.kind == flag.Kind.MISMATCH and flag.captured_amount is not None:
+            if flag.resolution != flag.Resolution.ACKNOWLEDGED:
+                return flag.captured_amount
+            return payment.amount + _excess_already_refunded(payment, flag)
     return payment.amount
+
+
+def _excess_already_refunded(payment, flag):
+    """Refunds made here before an over-payment was acknowledged came out of the excess first."""
+    excess = flag.captured_amount - payment.amount
+    if excess <= 0:
+        return ZERO
+    earlier = Refund.objects.filter(
+        payment=payment, status__in=Refund.COUNTED_STATUSES, amended_by__isnull=True, capture_payment_key="",
+        created_at__lte=flag.resolved_at,
+    ).aggregate(total=Sum("amount"))["total"] or ZERO
+    return min(excess, earlier)
 
 
 def refundable_balance(payment, *, capture=None):

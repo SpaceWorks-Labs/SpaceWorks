@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from rest_framework.exceptions import Throttled
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 
 
@@ -99,8 +100,18 @@ class PhoneOtpRequestThrottle(SimpleRateThrottle):
         }
 
 
+class PhoneLinkIPThrottle(PhoneOtpRequestThrottle):
+    """Per-IP cap on the signed-in link route. Higher than the anonymous one, since each account is
+    capped too: a class behind one school address links its phones without queueing."""
+
+    scope = "phone_link_ip"
+
+
 class PhoneLinkAccountThrottle(SimpleRateThrottle):
-    """Per-account cap on link codes: a member choosing new numbers escapes the per-number cap."""
+    """Per-account cap on link codes: a member choosing new numbers escapes the per-number cap.
+
+    Not a view throttle: ``reserve_link_budget`` asks it just before a text is sent, so a refused
+    request spends nothing."""
 
     scope = "phone_link_account"
 
@@ -109,8 +120,39 @@ class PhoneLinkAccountThrottle(SimpleRateThrottle):
         return None if pk is None else self.cache_format % {"scope": self.scope, "ident": pk}
 
 
+    def give_back(self):
+        """Take back the slot ``allow_request`` recorded."""
+        key, at = getattr(self, "key", None), getattr(self, "now", None)
+        history = self.cache.get(key, []) if key else []
+        if at in history:
+            history.remove(at)
+            self.cache.set(key, history, self.duration)
+
+
 class PhoneLinkAccountDailyThrottle(PhoneLinkAccountThrottle):
     scope = "phone_link_account_day"
+
+
+def reserve_link_budget(request):
+    """Hold one text in the daily and hourly account budgets, or raise ``Throttled``."""
+    held = []
+    for throttle in (PhoneLinkAccountDailyThrottle(), PhoneLinkAccountThrottle()):
+        if not throttle.allow_request(request, None):
+            for other in held:
+                other.give_back()
+            raise Throttled(throttle.wait())
+        held.append(throttle)
+    return held
+
+
+def settle_link_budget(held, challenge):
+    """Count only real texts. One the provider refused still cost a send from the platform's daily
+    SMS allowance, so it stays in the daily count and frees only the hourly one."""
+    daily, hourly = held
+    if not getattr(challenge, "sms_sent", False):
+        hourly.give_back()
+    if not getattr(challenge, "sms_attempted", False):
+        daily.give_back()
 
 
 class PhoneLoginConfirmThrottle(SimpleRateThrottle):

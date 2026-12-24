@@ -61,6 +61,7 @@ REST_FRAMEWORK = {
         "phone_otp_request": env("THROTTLE_PHONE_OTP_REQUEST", default="5/min"),
         "phone_otp_number": env("THROTTLE_PHONE_OTP_NUMBER", default="5/hour"),
         # Per signed-in account: linking sends a paid text to any number the member types.
+        "phone_link_ip": env("THROTTLE_PHONE_LINK_IP", default="30/min"),
         "phone_link_account": env("THROTTLE_PHONE_LINK_ACCOUNT", default="5/hour"),
         "phone_link_account_day": env("THROTTLE_PHONE_LINK_ACCOUNT_DAY", default="10/day"),
         "phone_login_confirm": env("THROTTLE_PHONE_LOGIN_CONFIRM", default="10/min"),

@@ -129,6 +129,7 @@ def _issue(user, phone_e164, purpose, *, attestation_challenge=None, later=None)
         else:
             later(lambda: send_sms(to=phone_e164, body=body))
             sent = True
+    challenge.sms_attempted, challenge.sms_sent = quota_reserved, sent
     return challenge, sent
 
 

@@ -141,6 +141,7 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_PHONE_CONFIRM_NUMBER` | `'15/hour'` | Phone code checks per number. |
 | `THROTTLE_PHONE_LINK_ACCOUNT` | `'5/hour'` | Phone link codes sent per account. |
 | `THROTTLE_PHONE_LINK_ACCOUNT_DAY` | `'10/day'` | Phone link codes sent per account per day. |
+| `THROTTLE_PHONE_LINK_IP` | `'30/min'` | Phone link code requests per IP (signed in). |
 | `THROTTLE_PHONE_LOGIN_CONFIRM` | `'10/min'` | Phone sign-in code checks per IP. |
 | `THROTTLE_PHONE_OTP_NUMBER` | `'5/hour'` | SMS codes sent per number. |
 | `THROTTLE_PHONE_OTP_REQUEST` | `'5/min'` | SMS code requests per IP. |

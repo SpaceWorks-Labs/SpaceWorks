@@ -45,11 +45,8 @@ from apps.accounts.services_phone import (
 )
 from apps.accounts.throttles import (
     PhoneConfirmNumberThrottle,
-    PhoneLinkAccountDailyThrottle,
-    PhoneLinkAccountThrottle,
-    PhoneLoginConfirmThrottle,
-    PhoneOtpNumberThrottle,
-    PhoneOtpRequestThrottle,
+    PhoneLinkIPThrottle, PhoneLoginConfirmThrottle, PhoneOtpNumberThrottle, PhoneOtpRequestThrottle,
+    reserve_link_budget, settle_link_budget,
 )
 
 # A view's own list replaces the deployment baselines, so the link routes name them again.
@@ -199,8 +196,7 @@ class PhoneLoginConfirmView(APIView):
 class PhoneLinkStartView(APIView):
     """Send a code to a number the caller wants to attach to their own account."""
     permission_classes = [IsAuthenticated]
-    throttle_classes = [*BASELINES, PhoneLinkAccountThrottle, PhoneLinkAccountDailyThrottle,
-                        PhoneOtpRequestThrottle, PhoneOtpNumberThrottle]
+    throttle_classes = [*BASELINES, PhoneLinkIPThrottle, PhoneOtpNumberThrottle]
 
     @extend_schema(
         tags=["Auth"],
@@ -217,15 +213,16 @@ class PhoneLinkStartView(APIView):
         serializer = PhoneStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         require_phone_step_up(request)
+        budget, challenge = reserve_link_budget(request), None  # after every other refusal
         try:
-            start_link(request.user, serializer.validated_data["phone"])
+            challenge = start_link(request.user, serializer.validated_data["phone"])
         except SmsUnavailable:
             return Response(SMS_UNAVAILABLE, status=status.HTTP_404_NOT_FOUND)
         except ChallengeCooldown:
-            return Response(
-                {"detail": gettext("A code was just sent. Try again in a minute.")},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
+            return Response({"detail": gettext("A code was just sent. Try again in a minute.")},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+        finally:
+            settle_link_budget(budget, challenge)
         return Response({"detail": gettext("Verification code sent.")})
 
 

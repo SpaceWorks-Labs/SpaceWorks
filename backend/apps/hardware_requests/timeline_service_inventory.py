@@ -4,6 +4,7 @@ from django.db.models import CharField, Exists, F, OuterRef, Q
 from django.db.models.fields.json import DataContains
 from django.db.models.functions import Cast, Coalesce, JSONArray
 
+from apps.accounts import rbac
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.models import HardwareRequestItem, HardwareRequestItemAsset, PublicToolLoan
@@ -17,6 +18,7 @@ from apps.hardware_requests.timeline_service_requests import (
     _return_events,
 )
 from apps.inventory.models import InventoryAsset, TrackingMode
+from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset
 
 
 def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None):
@@ -24,6 +26,7 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
         HardwareRequestItem.objects.filter(product=product, request__makerspace_id=product.makerspace_id).filter(Q(request__accepted_at__isnull=False) | Q(issued_quantity__gt=0))
         .select_related("request", "request__requester", "request__accepted_by", "request__issued_by", "request__issue_evidence", "request__public_tool_loan", "product")
     )
+    lines = _in_unit(lines, actor, product, "request__requester_id")
     # A line never issued has no issue date: it goes last, so it cannot push a real handover off the page.
     items = list(lines.order_by(F("request__issued_at").desc(nulls_last=True), "-request__created_at", "-pk")[:limit])
     # Whoever holds it now is named however long ago they took it.
@@ -31,7 +34,7 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
     shown = {item.pk for item in items}
     items += [item for item in held if item.pk not in shown]
     requests = {item.request_id: item.request for item in items}
-    loans = _product_public_loans(product, requests, limit)
+    loans = _product_public_loans(product, requests, limit, actor)
     requests.update({loan.request_id: loan.request for loan in loans})
     request_ids = list(requests)
     events = []
@@ -56,7 +59,7 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
             request_ids, limit=limit + 1, newest=True,
             matching=Q(request_item__product=product, makerspace_id=product.makerspace_id),
         ))
-    events.extend(_product_qr_scan_events(product, limit=limit + 1))
+    events.extend(_product_qr_scan_events(product, actor, limit=limit + 1))
     events.extend(_evidence_events_for_requests(requests.values()))
     # Custody asks who has it now: a long history keeps its newest events, still oldest first.
     on_loan = {item.request_id for item in held}
@@ -101,7 +104,12 @@ def _direct_loan_events(loan, actor=None):
     ]
 
 
-def _product_public_loans(product, requests, limit):
+def _in_unit(rows, actor, product, borrower):
+    """Staff limited to one unit read the loans of its people only, as in the lending history (2204, 2301)."""
+    return narrow_user_queryset(rows, actor, product.makerspace_id, borrower, rbac.Action.VIEW_AUDIT)
+
+
+def _product_public_loans(product, requests, limit, actor=None):
     matching_item = HardwareRequestItem.objects.filter(request_id=OuterRef("request_id"), product=product)
     assets = product.assets.filter(makerspace_id=product.makerspace_id)
     matching_asset = assets.filter(
@@ -114,18 +122,21 @@ def _product_public_loans(product, requests, limit):
         Q(request_id__in=requests) | Q(Exists(matching_item)) | Q(Exists(matching_asset))
         | Q(target_type="product", target_id=product.pk) | Q(target_type="asset", target_id__in=assets.values("pk")),
     ).select_related("request", "request__issued_by", "request__issue_evidence", "request__requester")
+    loans = _in_unit(loans, actor, product, "requester_id")
     newest = list(loans.order_by("-checked_out_at", "-pk")[:limit])
     still_out = loans.filter(status=PublicToolLoan.Status.CHECKED_OUT).exclude(pk__in=[loan.pk for loan in newest])
     return newest + list(still_out)
 
 
-def _product_qr_scan_events(product, *, limit=None):
+def _product_qr_scan_events(product, actor=None, *, limit=None):
     asset_ids = product.assets.filter(makerspace_id=product.makerspace_id).values("pk")
     qrs = QrCode.objects.filter(makerspace_id=product.makerspace_id).filter(
         Q(target_type=QrCode.TargetType.PRODUCT, target_id=product.pk)
         | Q(target_type=QrCode.TargetType.ASSET, target_id__in=asset_ids),
     )
     scans = QrScanEvent.objects.filter(makerspace_id=product.makerspace_id, qr_code__in=qrs)
+    if is_narrowed(actor, product.makerspace_id, rbac.Action.VIEW_AUDIT):  # a scan outside any loan names no borrower
+        scans = scans.filter(request__isnull=True) | _in_unit(scans, actor, product, "request__requester_id")
     return _qr_scan_events(scans, limit=limit, newest=True)
 
 

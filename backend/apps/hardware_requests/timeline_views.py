@@ -13,6 +13,7 @@ from apps.hardware_requests.serializers_timeline import (
     InventoryChainOfCustodyResponseSerializer,
     RequestTimelineResponseSerializer,
 )
+from apps.hardware_requests.loan_scope import require_loan_in_scope
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.timeline_service import (
     DEFAULT_LIMIT,
@@ -44,7 +45,8 @@ class RequestTimelineView(APIView):
             "ordered by (at, kind, source id). Events with an `evidence_id` carry "
             "`evidence_retention` (`null` = no retention-state row, not proof the bytes "
             "exist). No object key or signed URL is ever returned; photo bytes stay behind "
-            "the UPLOAD_EVIDENCE-gated evidence endpoint."
+            "the UPLOAD_EVIDENCE-gated evidence endpoint. Staff limited to one unit get 404 for "
+            "a direct loan of somebody outside it."
         ),
         parameters=[LIMIT_PARAMETER],
         responses={200: RequestTimelineResponseSerializer, **ACTION_ERROR_RESPONSES},
@@ -62,6 +64,7 @@ class RequestTimelineView(APIView):
             ),
         )
         hardware_request = get_object_or_404(scoped, pk=pk)
+        require_loan_in_scope(request.user, hardware_request, rbac.Action.VIEW_AUDIT)
         data = build_request_timeline(hardware_request, limit=_limit(request), actor=request.user)
         return Response(RequestTimelineResponseSerializer(data).data)
 
@@ -72,6 +75,7 @@ class InventoryChainOfCustodyView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="Read-only chain of custody for one inventory item",
+        description="Staff limited to one unit read the loans of people in that unit only.",
         parameters=[LIMIT_PARAMETER],
         responses={200: InventoryChainOfCustodyResponseSerializer, **ACTION_ERROR_RESPONSES},
     )

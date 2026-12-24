@@ -16,7 +16,7 @@ export function StageResponseDetail({ scope, responseId, finance = false, revisi
   return <DetailLayout title={finance ? t`Finance stage answers` : t`Disclosed stage answers`}
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: t`These answers are unavailable for your access.`, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-4">
       <Field label={t`Submitted revision`}><select className="desk-input" value={revision ?? "current"} onChange={event => setRevision(event.target.value === "current" ? undefined : Number(event.target.value))}>
-        <option value="current">{t`Current submitted revision`}</option>{revisions.map(item => <option key={item} value={item}>{t`Revision ${item}`}</option>)}</select></Field>
+        <option value="current">{t`Current submitted revision`}</option>{revisions.map(item => <option key={item} value={item}>{t`Revision ${ph({ revision: item })}`}</option>)}</select></Field>
       <p className="text-sm text-muted">{finance ? t`This separate finance view contains only authorized sensitive answers.` : t`Only answers disclosed to organizers are included. Sensitive answers are omitted.`}</p>
       {row ? <><p>{t`Submitted revision ${ph({ responseRevision: row.response_revision })}`}</p>
         <fieldset disabled className="min-w-0"><legend className="sr-only">{t`Submitted answers`}</legend><FormV2Fields schema={{ ...row.form, questions: row.form.questions.filter(question => question.type !== "file").map(question => ({ ...question, profile_field_key: undefined })) }}

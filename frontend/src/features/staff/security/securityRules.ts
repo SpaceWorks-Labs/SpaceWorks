@@ -52,7 +52,7 @@ export function describeValue(setting: SecuritySetting, value: unknown) {
 export function describeFloor(setting: SecuritySetting, floor: unknown) {
   if (setting.kind === "bool") return describeValue(setting, floor);
   if (setting.kind === "choice") return t`${ph({ choiceLabel: choiceLabel(floor) })} or stricter`;
-  if (setting.kind === "list") return asList(floor).length ? t`only networks within ${ph({ asList: asList(floor).join(", ") })}` : t`any network`;
+  if (setting.kind === "list") return asList(floor).length ? t`only networks within ${ph({ networks: asList(floor).join(", ") })}` : t`any network`;
   const rule = INT_RULES[setting.key];
   if (rule?.zeroOff && Number(floor) === 0) return t`any value`;
   return t`at most ${ph({ describeValue: describeValue(setting, floor) })}`;

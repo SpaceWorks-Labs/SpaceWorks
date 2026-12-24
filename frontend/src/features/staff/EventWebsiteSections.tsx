@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import type { EventWebsite, WebsiteSection, WebsiteTarget } from "../events/websiteTypes";
 import { firstUnusedSlug, sectionKindLabel, sponsorTierLabel, sponsorTiers, websiteAssetUrl } from "../events/websiteTypes";
 import { websiteCard, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 const kinds: WebsiteSection["kind"][] = ["intro", "logo", "highlight", "speaker", "track", "room", "sponsor", "faq", "resource", "prizes", "judges", "mentors", "project_gallery", "results"];
 
@@ -39,7 +40,7 @@ export function EventWebsiteSections({ page, target, onChange, disabled }: {
         </select></label>
         {["prizes", "judges", "mentors", "project_gallery", "results"].includes(row.kind) ? <>
           <label className={websiteLabel}>{t`Layout`}<select className={websiteInput} value={row.options?.layout ?? "grid"} onChange={(e) => update(index, { options: { ...row.options, layout: e.target.value as "grid" | "list" } })}><option value="grid">{t`Grid`}</option><option value="list">{t`List`}</option></select></label>
-          <label className={websiteLabel}>{t`Maximum items`}<input className={websiteInput} type="number" min={1} max={100} value={row.options?.limit ?? 12} onChange={(e) => update(index, { options: { ...row.options, limit: Number(e.target.value) } })} /></label>
+          <label className={websiteLabel}>{t`Maximum items`}<NumberInput className={websiteInput} min={1} max={100} value={row.options?.limit ?? 12} onChange={next => update(index, { options: { ...row.options, limit: next } })} /></label>
         </> : null}
         <label className={websiteLabel}>{t`Visibility`}<select className={websiteInput} value={row.visibility} onChange={(e) => update(index, { visibility: e.target.value as WebsiteSection["visibility"] })}><option value="draft">{t`Draft`}</option><option value="published">{t`Published`}</option></select></label>
       </div>

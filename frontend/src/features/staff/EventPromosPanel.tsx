@@ -9,6 +9,8 @@ import { EventPanelPager } from "./EventPanelPager";
 import { panelEmpty, panelField, panelInput, panelReveal, panelRow } from "./eventPanelStyles";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { EventTimeInput } from "../events/EventTimeInput";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 type Promo = EventPromo & { kind?: "discount" | "access" };
 
@@ -48,7 +50,7 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
       create.mutate({
         ...(access ? { kind: "access" } : { ...discount, ...(ordersOn && appliesPer === "order" ? { applies_per: "order" } : {}) }),
         ...(typesOn && selectedType ? { ticket_type_id: selectedType.id } : {}),
-        ...(customCode ? { code: customCode } : {}), max_uses: limit, expires_at: expiry ? new Date(expiry).toISOString() : null,
+        ...(customCode ? { code: customCode } : {}), max_uses: limit, expires_at: expiry || null,
       }, { onSuccess: row => setCode(row.code ?? "") });
     }}>
       <fieldset className="grid gap-4" disabled={formDisabled}>
@@ -62,8 +64,8 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
           {ordersOn ? <label className={panelField}>{t`Apply discount per`}<select className={panelInput} value={appliesPer} onChange={e => setAppliesPer(e.target.value)}>
             <option value="ticket">{t`Ticket`}</option><option value="order">{t`Order`}</option>
           </select></label> : null}
-          {mode === "percent" ? <label className={panelField}>{t`Percent discount`}<input className={panelInput} type="number" required min="1" max="100"
-            value={percent} onChange={e => setPercent(Number(e.target.value))} /></label>
+          {mode === "percent" ? <label className={panelField}>{t`Percent discount`}<NumberInput className={panelInput} required min="1" max="100"
+            value={percent} onChange={next => setPercent(next)} /></label>
             : <label className={panelField}>{t`Amount discount`}<input className={panelInput} type="number" required min={step} step={step}
               value={amount} onChange={e => setAmount(e.target.value)} /></label>}
         </> : null}
@@ -76,8 +78,8 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
         {typesOn && types.error ? <ErrorBlock error={types.error} onRetry={() => { void types.refetch(); }} /> : null}
         {access && types.isSuccess && !ticketTypes.length ? <p className="text-sm text-muted">{t`Add a hidden ticket type before creating an access code.`}</p> : null}
         <label className={panelField}>{t`Code (optional)`}<input className={panelInput} minLength={8} maxLength={128} value={customCode} onChange={e => setCustomCode(e.target.value)} /></label>
-        <label className={panelField}>{t`Maximum redemptions`}<input className={panelInput} type="number" required min="1" value={limit} onChange={e => setLimit(Number(e.target.value))} /></label>
-        <label className={panelField}>{t`Promo expiry`}<input className={panelInput} type="datetime-local" value={expiry} onChange={e => setExpiry(e.target.value)} /></label>
+        <label className={panelField}>{t`Maximum redemptions`}<NumberInput className={panelInput} required min="1" value={limit} onChange={next => setLimit(next)} /></label>
+        <EventTimeInput label={t`Promo expiry`} value={expiry} onChange={iso => setExpiry(iso ?? "")} />
         <button className="desk-button-primary justify-self-start" type="submit" disabled={formDisabled || (access && !selectedType)}>{t`Create promo code`}</button>
       </fieldset>
     </form></Card>

@@ -7,6 +7,8 @@ import { EventPanelPager } from "./EventPanelPager";
 import { panelEmpty, panelField, panelInput, panelReveal, panelRow } from "./eventPanelStyles";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { EventTimeInput } from "../events/EventTimeInput";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 export function EventInvitesPanel({ visible = true,  eventId, disabled = false }: { visible?: boolean;  eventId: number; disabled?: boolean }) {
   const [page, setPage] = useState(1);
@@ -20,10 +22,10 @@ export function EventInvitesPanel({ visible = true,  eventId, disabled = false }
   return <section className="grid gap-4" aria-label={t`Event invitations`}>
     <h3 className="title-section">{t`Invitations`}</h3>
     <Card><EventBulkInvites eventId={eventId} disabled={disabled} /></Card>
-    <Card><form className="grid gap-4" aria-label={t`Invitation code`} onSubmit={(e) => { e.preventDefault(); create.mutate({ email, max_uses: limit, expires_at: expires ? new Date(expires).toISOString() : null }, { onSuccess: (row) => setCode(row.code ?? "") }); }}>
+    <Card><form className="grid gap-4" aria-label={t`Invitation code`} onSubmit={(e) => { e.preventDefault(); create.mutate({ email, max_uses: limit, expires_at: expires || null }, { onSuccess: (row) => setCode(row.code ?? "") }); }}>
       <label className={panelField}>{t`Recipient email (optional)`}<input className={panelInput} type="email" autoComplete="email" value={email} disabled={disabled} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className={panelField}>{t`Maximum uses`}<input className={panelInput} type="number" min="1" required value={limit} disabled={disabled} onChange={(e) => setLimit(Number(e.target.value))} /></label>
-      <label className={panelField}>{t`Expires`}<input className={panelInput} type="datetime-local" value={expires} disabled={disabled} onChange={(e) => setExpires(e.target.value)} /></label>
+      <label className={panelField}>{t`Maximum uses`}<NumberInput className={panelInput} min="1" required value={limit} disabled={disabled} onChange={next => setLimit(next)} /></label>
+      <EventTimeInput label={t`Expires`} value={expires} disabled={disabled} onChange={iso => setExpires(iso ?? "")} />
       <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || create.isPending}>{t`Create invitation`}</button>
     </form></Card>
     {code ? <LiveStatus as="div" className={panelReveal}><p>{t`Copy this code now. It is shown once.`}</p><output className="break-all code-text">{code}</output><button className="desk-button" type="button" onClick={() => setCode("")}>{t`Hide code`}</button></LiveStatus> : null}

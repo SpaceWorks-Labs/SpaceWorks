@@ -5,6 +5,7 @@ import type { Layer } from "./layout";
 import { brandFamily, CERTIFICATE_MERGE_TAGS, MERGE_TAGS } from "./layout";
 import { ColourField } from "./designer/ColourField";
 import type { Alignment } from "./designer/geometry";
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 
 const ALIGN: { how: Alignment; label: () => string; Icon: typeof AlignHorizontalJustifyStart }[] = [
   { how: "left", label: () => t`Align to page left`, Icon: AlignHorizontalJustifyStart },
@@ -17,8 +18,8 @@ const ALIGN: { how: Alignment; label: () => string; Icon: typeof AlignHorizontal
 
 function NumberField({ label, value, min, max, step = 0.5, onChange }: { label: string; value: number; min: number; max: number;
   step?: number; onChange: (value: number) => void }) {
-  return <label className="grid gap-1 text-sm">{label}<input className="desk-input" type="number" min={min} max={max} step={step}
-    value={Math.round(value * 100) / 100} onChange={(event) => { const next = Number(event.target.value); if (Number.isFinite(next)) onChange(next); }} /></label>;
+  return <label className="grid gap-1 text-sm">{label}<CommitNumberBox live className="desk-input" min={min} max={max} step={step}
+    value={Math.round(value * 100) / 100} onCommit={onChange} /></label>;
 }
 
 export function LayerInspector({ layer, onChange, onAlign, kind = "certificate", paperMeasurable = true }: {

@@ -4,6 +4,7 @@ import { Card, ErrorBlock, ErrorText, StatusBadge } from "../../../components/ui
 import { StagePlanner } from "./StagePlanner";
 import { useStaffCommand, useStaffQuery, type Stage } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 const stageStateLabel = (state: Stage["state"]) => ({ draft: t`Draft`, open: t`Open`, closed: t`Closed` })[state];
 
@@ -69,7 +70,7 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
     <Card><form className="grid gap-3" onSubmit={event => { event.preventDefault(); create(); }}>
       <p className="font-semibold text-ink">{t`Add a stage`}</p>
       <label className="grid gap-1 text-sm text-ink">{t`Name`}<input className="desk-input" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
-      <label className="grid gap-1 text-sm text-ink">{t`Reviews per application (1 to 20)`}<input className="desk-input" type="number" min={1} max={20} value={target} onChange={e => setTarget(Number(e.target.value))} /></label>
+      <label className="grid gap-1 text-sm text-ink">{t`Reviews per application (1 to 20)`}<NumberInput className="desk-input" min={1} max={20} value={target} onChange={next => setTarget(next)} /></label>
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="checkbox" checked={blind} onChange={e => setBlind(e.target.checked)} />{t`Blind review (hide names and identifying answers)`}</label>
       <label className="grid gap-1 text-sm text-ink">{t`Criteria, one per line (at most ten, each scored 1 to 5)`}<textarea className="desk-input min-h-24" value={criteria} onChange={e => setCriteria(e.target.value)} /></label>

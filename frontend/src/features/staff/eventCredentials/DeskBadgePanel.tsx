@@ -11,6 +11,7 @@ import { badgeDesignFile, blankBadge, CUSTOM_RANGE_MM, DESIGN_STOCKS, isSeedable
 import { SeedPicker } from "./SeedPicker";
 import { eventErrorText } from "../eventUi";
 import { LayerEditor } from "./LayerEditor";
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 
 type Seed = { seed_id: string; document: LayerDocument };
 function saveBlob(blob: Blob, filename: string) {
@@ -59,9 +60,9 @@ export function DeskBadgePanel({ eventId, eventVersion, registrationIds, canEdit
     {canEdit ? <div className="grid gap-3">
       <label className="grid gap-1 text-sm">{t`Card stock`}<select className="desk-input" value={stock} onChange={(event) => { const next = event.target.value as DesignStock; if (document) setNextStock(next); else changeStock(next); }}>{Object.entries(DESIGN_STOCKS).map(([key, size]) => <option key={key} value={key}>{key} ({size.join(" × ")} mm)</option>)}<option value="custom">{t`Custom size`}</option></select></label>
       {stock === "custom" ? <div className="grid gap-2 sm:grid-cols-2">{(["width", "height"] as const).map((side) => <label key={side} className="grid gap-1 text-sm">
-        {side === "width" ? t`Width (mm)` : t`Height (mm)`}<input className="desk-input" type="number" min={CUSTOM_RANGE_MM[0]} max={CUSTOM_RANGE_MM[1]} step={0.1}
-          value={custom[side]} onChange={(event) => { const next = { ...custom, [side]: Number(event.target.value) }; setCustom(next); setRevision(null);
-            if (document) setDocument({ ...document, page_width_mm: next.width, page_height_mm: next.height }); }} /></label>)}
+        {side === "width" ? t`Width (mm)` : t`Height (mm)`}<CommitNumberBox live className="desk-input" min={CUSTOM_RANGE_MM[0]} max={CUSTOM_RANGE_MM[1]} step={0.1}
+          value={custom[side]} onCommit={next => { const size = { ...custom, [side]: next }; setCustom(size); setRevision(null);
+            if (document) setDocument({ ...document, page_width_mm: size.width, page_height_mm: size.height }); }} /></label>)}
         {!customValid ? <p role="alert" className="text-sm text-danger sm:col-span-2">{t`Use ${ph({ customRangeMm: CUSTOM_RANGE_MM[0] })}–${ph({ number: CUSTOM_RANGE_MM[1] })} mm on each side, in 0.1 mm steps.`}</p> : null}</div> : null}
       <label className="grid gap-1 text-sm">{t`Design theme`}<select className="desk-input" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="light">{t`Light`}</option><option value="dark">{t`Dark`}</option></select></label>
       {isSeedable(stock) ? <SeedPicker eventId={eventId} version={version} kind="badge" stock={stock} unsaved={Boolean(document) && revision === null} onInstall={(value) => {

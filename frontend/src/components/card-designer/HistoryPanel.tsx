@@ -19,6 +19,7 @@ import { restoreRevision, REVISIONS_PAGE_SIZE, revisionsKey, useRevision, useRev
 import { LogoLoader } from "../LogoLoader";
 import { VersionCompare } from "./VersionCompare";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { LiveStatus } from "../ui/LiveStatus";
 
 const REVIEW: Record<Exclude<CardRevision["review"], "">, { label: string; tone: "warn" | "success" | "danger" | "neutral" }> = {
@@ -38,6 +39,7 @@ export function HistoryPanel({ designId, currentRevision, canEdit, values, prepa
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: "info" | "error" | "conflict"; text: string } | null>(null);
   const list = useRevisions(designId, page);
+  useStepBackPage(list, page, setPage);
   const detail = useRevision(designId, chosen);
   const rows = list.data?.results ?? [];
   const row = rows.find((item) => item.revision === chosen) ?? detail.data ?? null;

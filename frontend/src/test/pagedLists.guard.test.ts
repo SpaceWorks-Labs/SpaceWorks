@@ -9,7 +9,6 @@ import { expect, it } from "vitest";
  * the person is left on an error without a pager. The files below did not do so when this guard landed; the list may only shrink.
  */
 const NOT_YET: string[] = [
-  "components/card-designer/HistoryPanel.tsx",
   "features/staff/BookableSpaceForm.tsx",
   "features/staff/OrganizationHoursBankEditor.tsx",
 ];

@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -45,6 +45,9 @@ export function WalletCredentialsCard({ scope }: { scope: WalletScope }) {
     {query.isLoading ? <LogoLoader label={t`Loading wallet credentials…`} size={48} className="min-h-16 py-3" /> : null}
     {query.isError ? <ErrorBlock error={query.error} onRetry={() => void query.refetch()} /> : null}
     {data ? <div className="grid gap-4 py-3">
+      {data.revocations_open ? <Callout size="inline" tone="warn"
+        lead={plural(data.revocations_open, { one: "# revoked pass is not confirmed removed yet.", other: "# revoked passes are not confirmed removed yet." })}
+        body={t`They may still look valid in a wallet. SpaceWorks tries again every day; check that the credentials below still work.`} /> : null}
       {reissueNeeded ? <LiveStatus as="div"><Callout size="inline" tone="warn" lead={t`Your Apple pass type changed.`}
         body={t`Passes already in members' wallets won't update; ask holders to re-add them from My passes.`} /></LiveStatus> : null}
       <Platform name={t`Apple Wallet`} configured={data.apple.configured} note={effective ? sourceNote(effective.apple) : undefined}

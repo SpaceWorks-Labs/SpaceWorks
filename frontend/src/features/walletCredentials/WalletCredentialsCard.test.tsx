@@ -26,6 +26,12 @@ describe("WalletCredentialsCard", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/wallet-credentials");
   });
 
+  it("tells staff when a revoked pass is still not confirmed", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ apple: { configured: false }, google: { configured: true }, revocations_open: 2 });
+    show({ kind: "space", makerspaceId: 3 });
+    expect(await screen.findByText("2 revoked passes are not confirmed removed yet.")).toBeVisible();
+  });
+
   it("saves Google credentials from the key file and removes a platform group", async () => {
     vi.mocked(staffRequest).mockResolvedValue({ apple: { configured: true, pass_type_id: "pass.org.x", team_id: "T1", expires_soon: true }, google: { configured: false } });
     show({ kind: "platform" });

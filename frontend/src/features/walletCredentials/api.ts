@@ -7,6 +7,8 @@ export type AppleStatus = { configured: boolean; pass_type_id?: string; team_id?
 export type GoogleStatus = { configured: boolean; issuer_id?: string; class_prefix?: string; fingerprint?: string };
 export type WalletCredentials = { apple: AppleStatus; google: GoogleStatus; effective?: { apple: Source; google: Source };
   use_platform_credentials?: boolean;
+  /** Space scope: revoked passes the provider has not confirmed yet (retried daily). */
+  revocations_open?: number;
   /** PATCH only: the Apple Pass Type ID changed, so passes already in wallets no longer update. */
   reissue_needed?: boolean };
 export type WalletCredentialsInput = Partial<{

@@ -50,7 +50,7 @@ export function PublicOrganizationPage({ profileSlug, profileOnly = false }: { p
     } catch { return <NotFoundPage />; }
   }
   return <>{directoryQuery.error && !isDirectoryOff(directoryQuery.error) ? <QueryErrors queries={[directoryQuery]} /> : null}{<div style={style}><PublicLayout makerspace={{ name, logo: legacy?.logo_url || undefined, slug: "", homeHref: "/" }}
-    nav={[{ label: t`Directory`, href: "/" }, ...(directory ? [{ label: t`Organizations`, href: "/organizations" }] : [])]} headerAction={{ label: t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />}
+    nav={[{ label: t`Directory`, href: "/" }, ...(directory ? [{ label: t`Organizations`, href: "/organizations" }] : [])]} headerAction={{ label: t`Your account`, href: "/member" }} liveStatus={<ThemeToggle />}
     hero={page ? <PublicPageHero page={page} /> : <header className="mb-6"><p className="eyebrow">{t`Organization`}</p><h1 className="title-page">{name}</h1>{ready ? <><p className="mt-3 text-muted">{legacy?.description}</p>{legacy?.website ? <a className="desk-button mt-3" href={legacy.website} rel="noopener noreferrer">{t`Visit website`}</a> : null}</> : null}</header>}
     state={error ? { status: "error", error: error instanceof Error ? error.message : t`Couldn't load organization.`, onRetry: [projection.error, organization.error].filter(Boolean).some(isRetryable) ? () => { for (const query of [projection, organization]) if (query.error && isRetryable(query.error)) void query.refetch(); } : undefined } : ready ? { status: "ready" } : { status: "loading" }}
     footer={{ credit: t`Powered by Space Works`, links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }, { label: t`Staff sign-in`, href: "/admin" }] }}>

@@ -8,14 +8,10 @@ import { ProfileFrame } from "./PublicProfilePage";
 const show = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ProfileFrame state={{ status: "ready" }}><p>Profile</p></ProfileFrame></MemoryRouter></QueryClientProvider>);
 afterEach(() => clearAccessToken("person"));
 
-it("offers a signed-in person their account, not Sign in (screens-08 F23)", () => {
-  setAccessToken(`header.${btoa(JSON.stringify({ user_id: 7, sid: "s", surface: "person" }))}.signature`, "person");
+// A fresh tab does not know whether the person is signed in, so the label must be true for both (r2 F6).
+it.each([["signed in", true], ["unknown or signed out", false]])("offers Your account, never Sign in: %s (screens-08 F23)", (_name, signedIn) => {
+  if (signedIn) setAccessToken(`header.${btoa(JSON.stringify({ user_id: 7, sid: "s", surface: "person" }))}.signature`, "person");
   show();
-  expect(screen.getAllByRole("link", { name: "My account" })[0]).toHaveAttribute("href", "/member");
+  expect(screen.getAllByRole("link", { name: "Your account" })[0]).toHaveAttribute("href", "/member");
   expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
-});
-
-it("still offers Sign in to a visitor", () => {
-  show();
-  expect(screen.getAllByRole("link", { name: "Sign in" })[0]).toHaveAttribute("href", "/member");
 });

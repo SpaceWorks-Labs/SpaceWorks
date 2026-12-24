@@ -57,3 +57,9 @@ describe("organization P5 public collections", () => {
     expect(spaceCalls).not.toHaveBeenCalledWith("builders", 2);
   });
 });
+
+it("offers the account, not a sign-in the visitor may not need (screens-08-r2 F6)", () => {
+  show();
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/member");
+});

@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { EmptyState, StatusBadge } from "../../components/ui";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatZonedDateTime } from "../../lib/format";
 import type { OwnBorrowing } from "./borrowingHistoryApi";
 import { MemberRequestWithdraw, WITHDRAWABLE } from "./MemberRequestWithdraw";
 import { MemberLoanRenew } from "./MemberLoanRenew";
@@ -12,7 +12,9 @@ const sourceLabel = (source: OwnBorrowing["source"]) => source === "admin_direct
 
 /** Own workflow facts only: stock calculations, evidence and staff-only fields stay in their owners.
  * `withdraw` is set when `loans.withdrawals` is on: a reviewed request not yet handed over can be withdrawn. */
-export function BorrowingHistoryList({ rows, withdraw, space }: { rows: OwnBorrowing[]; withdraw?: { makerspaceId: number; makerspaceSlug: string };
+export function BorrowingHistoryList({ rows, withdraw, space, timeZone }: { rows: OwnBorrowing[]; withdraw?: { makerspaceId: number; makerspaceSlug: string };
+  /** The space's zone: the due time is the space's (decision 2306); what already happened stays on the reader's clock. */
+  timeZone?: string;
   /** The space, for Renew on a loan the server says the borrower may renew (decision 221a). */
   space?: { makerspaceId: number; makerspaceSlug: string } }) {
   if (!rows.length) return <EmptyState message={t`No borrowing records match this view. Your requests, handovers and returns will appear here.`} />;
@@ -34,7 +36,7 @@ export function BorrowingHistoryList({ rows, withdraw, space }: { rows: OwnBorro
       <dl className="grid gap-2 text-sm text-muted sm:grid-cols-2">
         <div><dt className="font-semibold text-ink">{t`Requested`}</dt><dd>{date(row.created_at)}</dd></div>
         {row.issued_at || row.checked_out_at ? <div><dt className="font-semibold text-ink">{t`Handed over`}</dt><dd>{date((row.issued_at || row.checked_out_at)!)}</dd></div> : null}
-        {row.return_due_at ? <div><dt className="font-semibold text-ink">{t`Due back`}</dt><dd>{date(row.return_due_at)}</dd></div> : null}
+        {row.return_due_at ? <div><dt className="font-semibold text-ink">{t`Due back`}</dt><dd>{formatZonedDateTime(row.return_due_at, timeZone)}</dd></div> : null}
         {row.closed_at ? <div><dt className="font-semibold text-ink">{t`Closed`}</dt><dd>{date(row.closed_at)}</dd></div> : null}
         {row.returns.map((event, index) => <div key={`${event.returned_at}-${index}`}><dt className="font-semibold text-ink">{t`Return recorded`}</dt><dd>{date(event.returned_at)}</dd></div>)}
         {!row.returns.length && row.returned_at ? <div><dt className="font-semibold text-ink">{t`Returned`}</dt><dd>{date(row.returned_at)}</dd></div> : null}

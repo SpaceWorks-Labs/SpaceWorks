@@ -1,7 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
-import { formatLocale } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
 import type { MemberActivity } from "./MemberActivity";
 import { registrationStatusLabel } from "./registrationLabels";
@@ -19,8 +19,10 @@ const GOING = new Set(["registered", "waitlisted", "pending_approval"]);
  * them by date from the activity payload Home already loads (no extra request). Each kind appears only
  * when its module is on; the kind filter is kept in the URL (`?coming=`) so a refresh or back keeps it.
  */
-export function MemberComingUp({ activity, modules, features = [], memberBase, now = Date.now() }: {
+export function MemberComingUp({ activity, modules, features = [], memberBase, now = Date.now(), timeZone }: {
   activity: MemberActivity; modules: string[]; features?: readonly string[]; memberBase: string; now?: number;
+  /** The space's zone: due times, bookings and events read on its clock, named when it is not the reader's (decision 2306). */
+  timeZone?: string;
 }) {
   const [params, setParams] = useSearchParams();
   const entries = comingUp(activity, modules, features, now);
@@ -41,8 +43,8 @@ export function MemberComingUp({ activity, modules, features = [], memberBase, n
         options={[{ value: "all", label: t`All` }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))]} /> : null}
     </div>
     {shown.length ? <ul className="grid gap-2">{shown.slice(0, SHOWN).map(entry => <li key={entry.key}>
-      <ListRow title={entry.title} identity={{ kind: "date", date: entry.at }} href={`${memberBase}/${entry.kind}`}
-        meta={`${labels[entry.kind]} · ${new Date(entry.at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })}`}
+      <ListRow title={entry.title} identity={{ kind: "date", date: entry.at, timeZone }} href={`${memberBase}/${entry.kind}`}
+        meta={`${labels[entry.kind]} · ${formatZonedDateTime(entry.at, timeZone)}`}
         right={<StatusPill label={entry.status.label} tone={entry.status.tone} />} />
     </li>)}</ul> : <EmptyState message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
     {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(ph({ shownCount: shown.length - SHOWN }), {

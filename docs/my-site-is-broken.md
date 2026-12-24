@@ -135,7 +135,7 @@ use exactly that command.
 
 | The message | Do this |
 | --- | --- |
-| `The app did not become ready in time` | Read `bash scripts/spaceworks-compose.sh bundled logs --tail 100 backend`, fix the cause, then run the installer again with `--resume`. |
+| `The app did not become ready in time` | Read `bash scripts/spaceworks-compose.sh bundled logs --tail 100 backend`, fix the cause, then run `curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh \| sh -s -- --resume`. |
 | `Another update owns ... (PID ...)` | Another update may still run. Put the number from the message in place of `1234`: `ps -p 1234`. If it lists a program, wait. Only if it lists nothing, run `bash scripts/update.sh --override-lock`. |
 | `Another backup, restore, verification, or update is running.` | Wait until it ends, then try again. |
 | `A release rollback is incomplete.` | Finish it first: `bash scripts/update.sh --rollback`. |

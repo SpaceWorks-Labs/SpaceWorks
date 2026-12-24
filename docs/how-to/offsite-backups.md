@@ -50,6 +50,8 @@ A disaster restore ends in **quarantine**: nobody can sign in until you run `rec
 
 ## Bring a copy back to a new server
 
+First install SpaceWorks on the new server, with **the exact release that made the backup**: step 1 of [Restore](../runbooks/restore.md#prepare-a-new-server). A newer release refuses the backup.
+
 A new server does not know your bucket yet, so you give it the bucket's address and key in a file. Run everything on the new server, from the install folder.
 
 1. Make the file. Fill in your own values. Leave `endpoint_url` as `""` for Amazon S3, and `prefix` as `""` if you did not set a folder:

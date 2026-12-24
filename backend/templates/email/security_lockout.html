@@ -9,5 +9,5 @@
   <p style="margin:0;">{% translate "If these attempts were not yours, someone may know or be guessing your password, so change it. Recovery codes and passkeys still work." %}</p>
   <p style="margin:24px 0 8px;">{% translate "Wasn't you?" %}</p>
   <p style="margin:0 0 16px;"><a href="{{ link }}" style="display:inline-block;background:#16161c;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:700;">{% translate "This wasn't me" %}</a></p>
-  <p style="margin:0;color:#555555;font-size:14px;">{% blocktranslate trimmed with expires_days=expires_days %}It signs you out everywhere, turns off your current password and emails you a reset code. The link works once, for {{ expires_days }} days.{% endblocktranslate %}</p>
+  <p style="margin:0;color:#555555;font-size:14px;">{% blocktranslate trimmed with expires_days=expires_days %}It signs you out everywhere, turns off your current password and emails you a reset code. The link works once, for {{ expires_days }} days.{% endblocktranslate %} {% translate "It also unlinks your phone number and sign-in providers, and removes passkeys and authenticator apps added recently." %}</p>
 {% endblock %}

@@ -111,7 +111,7 @@ Every account has one **username**, also your profile address. It is chosen when
 - **Ask a space to erase your data:** **Account**, **Privacy**, **Erase my data here**, **Ask to erase my data**; **Withdraw** cancels. If staff approve, your membership at that space ends and your record, profile and answers there are erased. Payment records and the audit trail stay as the law requires, and your account itself stays.
 - **Delete your account:** **Account**, **Delete account**, type `DELETE`, **Delete account permanently**. It covers every space you belong to. For a while afterwards (90 days unless the site says otherwise) you can restore it through a password recovery and the **Restore your account** page, though memberships and sessions do not come back. Some things block deletion, such as money you owe. See [Account deletion and privacy](../privacy-account-deletion.md).
 - **Personal API tokens and connected apps:** account menu, **API access & connected apps**; revoke a token when you finish.
-- **Security:** **Account**, **Security** has two-step sign-in and passkeys; security emails include "This wasn't me".
+- **Security:** **Account**, **Security** has two-step sign-in and passkeys; security emails include "This wasn't me", which also unlinks your phone number and sign-in providers so that you can link them again.
 
 ## How do I report something broken?
 

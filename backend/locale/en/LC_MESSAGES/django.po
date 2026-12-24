@@ -31683,3 +31683,6 @@ msgstr ""
 
 msgid "Too many sign-in codes were sent for this account. Wait an hour, or reset your password."
 msgstr ""
+
+msgid "It also unlinks your phone number and sign-in providers, and removes passkeys and authenticator apps added recently."
+msgstr ""

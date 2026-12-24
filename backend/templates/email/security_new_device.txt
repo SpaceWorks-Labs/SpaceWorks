@@ -10,4 +10,6 @@
 
 {% blocktranslate trimmed with expires_days=expires_days %}Wasn't you? Open this link to sign out everywhere, turn off your current password and get a reset code by email (it works once, for {{ expires_days }} days):{% endblocktranslate %}
 {{ link }}
+
+{% translate "It also unlinks your phone number and sign-in providers, and removes passkeys and authenticator apps added recently." %}
 {% endautoescape %}

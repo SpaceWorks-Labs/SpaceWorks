@@ -5,6 +5,13 @@ import type { LocalCommand } from "./offlineQueueTypes";
 import { labelsNeededFor } from "./kioskReturns";
 import { toolLabelsReason } from "./KioskToolLabels";
 
+/** The server trims the box code and a return's remark and refuses them blank; `required` alone lets spaces through (screens-09-r3 F3). */
+export function offlineBlankText(operation: ReplayEnvelope["kind"], box: string, remark: string) {
+  const returning = operation.endsWith("return");
+  if ((returning || operation === "assign_box") && !box.trim()) return t`Scan the box or return QR to continue.`;
+  return returning && !remark.trim() ? t`Add a return remark to continue.` : undefined;
+}
+
 /** Why the server would refuse this handover when it syncs, told while the borrower is still at the desk (screens-09-r2 F4).
  *  `queued` are this handover's commands on the device: the server runs them first, in order. Same order of checks as
  *  `handover_workflow.py`: the request's state, then its box, then one label for each tracked tool. */

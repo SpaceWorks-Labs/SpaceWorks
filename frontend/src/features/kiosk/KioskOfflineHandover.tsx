@@ -14,7 +14,7 @@ import { KitChecklistCapture, useSuppliedKitChecklist } from "../inventory/KitCh
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
 import { KioskToolLabels } from "./KioskToolLabels";
-import { offlineRefusal } from "./offlineHandoverRules";
+import { offlineBlankText, offlineRefusal } from "./offlineHandoverRules";
 import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, type ReturnCounts } from "./kioskReturns";
 
 export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
@@ -90,7 +90,8 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
     : returning && !nothingToCount && !counted ? t`Enter how many of each item came back to continue.`
     : !kitParts ? t`Kit parts for a part return can only be counted online. Record everything as returned, or reconnect first.`
     : !kits.ready ? t`Check every kit part to continue.`
-    : operation !== "assign_box" && !photo ? t`Add the evidence photo to continue.` : undefined;
+    : operation !== "assign_box" && !photo ? t`Add the evidence photo to continue.`
+    : offlineBlankText(operation, box, remark);
   return <div className="grid gap-4">
     {closed ? <Callout size="panel" tone="danger" lead={t`Offline capture has stopped.`}
       body={t`This shift's offline time is almost over. Queued handovers stay on this device. Reconnect to record new handovers online.`} /> : null}
@@ -109,7 +110,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
       <label className="grid gap-1 text-sm">{t`Operation`}<select className="desk-input" value={operation} disabled={busy} onChange={(event) => { setKind(event.target.value as ReplayEnvelope["kind"]); setPhoto(null); setCounts({}); }}>
         {choices.map((choice) => <option key={choice} disabled={!allowed.includes(choice)} value={choice}>{kioskOperationLabel(choice)}</option>)}
       </select></label>
-      {operation === "assign_box" || returning ? <label className="grid gap-1 text-sm">{t`Scan box or return QR`}<input className="desk-input code-text" required maxLength={operation === "direct_return" ? undefined : 32} value={box} disabled={busy} onChange={(event) => setBox(event.target.value)} /></label> : null}
+      {operation === "assign_box" || returning ? <label className="grid gap-1 text-sm">{t`Scan box or return QR`}<input className="desk-input code-text" required maxLength={operation === "direct_return" ? 64 : 32} value={box} disabled={busy} onChange={(event) => setBox(event.target.value)} /></label> : null}
       {returning ? <KioskReturnLines lines={stillOut} counts={counts} onChange={setCounts} disabled={busy} /> : null}
       {operation !== "assign_box" ? <>
         {labelsNeeded ? <KioskToolLabels key={selected} required={labelsNeeded} labels={toolLabels} onChange={setToolLabels} disabled={busy} /> : null}
@@ -120,7 +121,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
         <KitChecklistCapture checklist={kits} />
       </> : null}
       {/* A blocked Queue button carries its own reason; this line only guides the steps it does not cover. */}
-      {blockedReason ? null : <p className="text-sm text-muted">{returning && !remark.trim() ? t`Add a return remark to continue.` : t`Review the handover before queuing it.`}</p>}
+      {blockedReason ? null : <p className="text-sm text-muted">{t`Review the handover before queuing it.`}</p>}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={busy || Boolean(blockedReason)} />
     </form>} />
     <CameraCapture open={camera} onClose={() => setCamera(false)} onCapture={(file) => { setPhoto(file); setCamera(false); }} label={t`Handover evidence`} />

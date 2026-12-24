@@ -59,6 +59,29 @@ it("needs exactly one different label for each tracked tool before the borrower 
   expect(vi.mocked(enqueueCommand).mock.calls[0][2].payload).toMatchObject({ asset_qr_payloads: ["METER-1", "METER-2"] });
 });
 
+it("does not queue a return whose remark or box is only spaces (screens-09-r3 F3)", async () => {
+  const queue: OfflineQueue = { version: 1, scope: "station", token: "token", apiBase: "/api/v1", session, lease, commands: [],
+    works: [{ id: "one", aggregateId: "a", work: { ...work, status: "issued", box: "Box" } }] };
+  vi.mocked(enqueueCommand).mockResolvedValue(queue);
+  render(<KioskOfflineHandover queue={queue} onChange={vi.fn()} retry={vi.fn()} acknowledge={vi.fn()} />);
+  const box = () => screen.getByLabelText("Scan box or return QR"), remark = () => screen.getByLabelText("Remark");
+  fireEvent.change(screen.getByLabelText("Operation"), { target: { value: "reviewed_return" } });
+  fireEvent.change(screen.getByLabelText("Evidence photo"), { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
+  const submit = () => screen.getByRole("button", { name: "Queue return" });
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
+  fireEvent.change(remark(), { target: { value: "   " } });
+  fireEvent.change(box(), { target: { value: "   " } });
+  expect(submit()).toHaveAccessibleDescription("Scan the box or return QR to continue.");
+  fireEvent.change(box(), { target: { value: "BX01" } });
+  expect(submit()).toHaveAccessibleDescription("Add a return remark to continue.");
+  fireEvent.submit(remark().closest("form")!);
+  expect(enqueueCommand).not.toHaveBeenCalled();
+  fireEvent.change(remark(), { target: { value: " Fine " } });
+  fireEvent.click(submit());
+  await waitFor(() => expect(enqueueCommand).toHaveBeenCalled());
+  expect(vi.mocked(enqueueCommand).mock.calls[0][2].payload).toMatchObject({ box_code: "BX01", remark: "Fine" });
+});
+
 it("refuses offline what the server would refuse at sync", () => {
   const line = { ...work.lines[0], quantity: 2, requires_asset_qr: true };
   const of = (over: Partial<KioskWorkPackage>) => ({ ...work, box: "Box", lines: [line], ...over });

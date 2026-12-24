@@ -88,6 +88,8 @@ class HostingInvoice(models.Model):
     void_reason = models.CharField(max_length=300, blank=True)
     provider = models.CharField(max_length=16, blank=True)
     provider_session_id = models.CharField(max_length=200, blank=True)
+    # [provider, page id] of every page whose close is not confirmed; looked up until its result is known.
+    unclosed_pages = models.JSONField(default=list, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                    on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

@@ -4,7 +4,7 @@ every view answers 404 while MANAGED_PLANS_ENABLED is off."""
 from django.urls import path
 
 from .views_platform import (
-    BillingSettingsView, InvoiceListCreateView, InvoicePaymentView, InvoiceVoidView, PlanDetailView,
+    BillingSettingsView, InvoiceListCreateView, InvoiceExtraRefundView, InvoicePaymentView, InvoiceVoidView, PlanDetailView,
     PlanListCreateView, SpacePlanView, BulkPlanAssignView,
 )
 from .views_allowances import StaffAllowancesView
@@ -37,6 +37,8 @@ admin_urlpatterns = [
          name="admin-platform-hosting-invoice-payment"),
     path("platform/hosting-invoices/<int:pk>/void", InvoiceVoidView.as_view(),
          name="admin-platform-hosting-invoice-void"),
+    path("platform/hosting-invoices/<int:pk>/refund-extra-payment", InvoiceExtraRefundView.as_view(),
+         name="admin-platform-hosting-invoice-extra-refund"),
     path("platform/hosting-billing-settings", BillingSettingsView.as_view(),
          name="admin-platform-hosting-billing-settings"),
     # #234 addendum 3(a): not switch-gated -- with hosting off it answers 200 with no rows.

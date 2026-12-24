@@ -67,6 +67,7 @@ ENTRIES = (
     P("loan.charge_failed", gettext_noop("Loan charge failed")),
     P("loan.close_charges_failed", gettext_noop("Loan charge closure failed")),
     P("machine_service.quote_checkout_close_failed", gettext_noop("Machine-service quote checkout closure failed")),
+    P("managed_hosting.invoice_extra_payment_refunded", gettext_noop("Hosting payment refunded")),
     P("managed_hosting.invoice_checkout_close_failed", gettext_noop("Hosting invoice checkout closure failed")),
     P("membership.answers_copy_failed", gettext_noop("Membership answers could not be copied")),
     P("membership.paid_admission_refused", gettext_noop("Paid membership admission refused")),

@@ -106,3 +106,24 @@ def test_a_failed_debit_found_by_the_sweep_releases_the_page(world, monkeypatch)
     assert HostingInvoice.objects.get(pk=invoice.pk).provider_session_id == ""
     create.return_value = {"id": "cs_2", "url": "https://pay.invalid/2"}
     assert online.start_checkout(space.pk, invoice.pk) == "https://pay.invalid/2"
+
+
+def test_every_razorpay_page_has_its_own_reference(monkeypatch):
+    post = Mock()
+    post.return_value.json.return_value = {"id": "plink_1", "short_url": "https://pay.invalid"}
+    monkeypatch.setattr(online.requests, "post", post)
+    for marker in ("pending:1766000000.001", "pending:1766000900.002"):
+        invoice = SimpleNamespace(pk=5, number="H" * 24, amount_minor=100, currency="INR", checkout_marker=marker)
+        online._razorpay_link(_settings(razorpay_key_secret="s"), invoice, "https://back.invalid")
+    first, second = (call.kwargs["json"] for call in post.call_args_list)
+    assert first["reference_id"] != second["reference_id"] and len(first["reference_id"]) <= 40
+    assert first["notes"] == second["notes"] == {"hosting_invoice_id": "5"}
+
+
+@pytest.mark.parametrize(("state", "released"), [("dead", True), ("open", False), ("pending", False)])
+def test_only_a_dead_page_is_forgotten(monkeypatch, state, released):
+    monkeypatch.setattr(online_lookup, "read_page", lambda *_: online_lookup.Page(state))
+    release = Mock()
+    monkeypatch.setattr(online_lookup, "release_failed_checkout", release)
+    online_lookup._apply_page(None, SimpleNamespace(pk=5, provider="razorpay"), "plink_1", set())
+    assert release.call_args_list == ([((5, "plink_1", "razorpay"),)] if released else [])

@@ -106,7 +106,7 @@ def _settle(invoice, *, method, reference, received_on, amount_minor, note, acto
         transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id), robust=True)
 
 
-def record_payment(actor, invoice_id, *, method, reference, received_on, note=""):
+def record_payment(actor, invoice_id, *, method, reference, received_on, note="", close_open_page=False):
     require_platform_superadmin(actor)
     require_plans_enabled()
     if method.startswith("online_"):
@@ -117,6 +117,10 @@ def record_payment(actor, invoice_id, *, method, reference, received_on, note=""
             raise NotFound()
         if invoice.status != HostingInvoice.Status.OPEN:
             raise SpaceControlConflict("invoice_not_open", gettext("Only an open invoice can be marked paid."))
+        if _has_page(invoice) and not close_open_page:
+            raise SpaceControlConflict("checkout_open", gettext(
+                "An online payment page is open for this invoice, so money may still arrive through it. "
+                "Confirm to close the page and record this payment."))
         _settle(invoice, method=method, reference=reference, received_on=received_on,
                 amount_minor=invoice.amount_minor, note=note, actor=actor)
         _clear_checkout(invoice, actor)
@@ -159,24 +163,31 @@ def restore_checkout_marker(invoice, marker, handle=""):
         return False  # The marker expires if the tenant becomes unavailable.
 
 
+def _has_page(invoice):
+    from .online import PENDING
+
+    return bool(invoice.provider_session_id) and not invoice.provider_session_id.startswith(PENDING)
+
+
 def _clear_checkout(invoice, actor):
     if not invoice.provider_session_id:
         return
-    from .online import PENDING
-
-    handle = invoice.provider_session_id
+    handle, has_page = invoice.provider_session_id, _has_page(invoice)
     invoice.provider_session_id = ""
-    invoice.save(update_fields=["provider_session_id"])
-    if not handle.startswith(PENDING):
+    if has_page:  # kept until the provider confirms the close
+        invoice.unclosed_pages = [*invoice.unclosed_pages, [invoice.provider, handle]]
+    invoice.save(update_fields=["provider_session_id", "unclosed_pages"])
+    if has_page:
         transaction.on_commit(lambda: close_checkout(invoice, invoice.provider, handle, actor), robust=True)
 
 
 def close_checkout(invoice, provider, handle, actor, *, settings_row=None):
-    from .online import _stripe_close, _razorpay_close
+    from .unclosed_pages import close_page, forget, remember
 
-    closer = {"stripe": _stripe_close, "razorpay": _razorpay_close}.get(provider)
-    if closer and closer(settings_row or PlatformHostingBillingSettings.load(), handle):
+    if close_page(settings_row or PlatformHostingBillingSettings.load(), provider, handle):
+        forget(invoice.pk, provider, handle)
         return
+    remember(invoice.pk, provider, handle)
     audit.record(actor, "managed_hosting.invoice_checkout_close_failed", makerspace=invoice.makerspace,
                  target=invoice, meta={"provider": provider})
 
@@ -210,7 +221,8 @@ def _reconcile_overdue(makerspace_id, today, *, allow_enforce, unpaid=()):
         overdue = HostingInvoice.objects.filter(makerspace=space, **overdue_q(today, settings_row.grace_days))
         if settings_row.auto_enforce_enabled and is_hosted(space) and overdue.exists():
             # Decision 2274: never while a payment page's result is unknown.
-            if allow_enforce and not overdue.exclude(provider_session_id="").exclude(provider_session_id__in=unpaid).exists():
+            if (allow_enforce and not overdue.exclude(provider_session_id="").exclude(provider_session_id__in=unpaid).exists()
+                    and all(page[1] in unpaid for row in overdue for page in row.unclosed_pages)):
                 return set_read_only(None, space.pk, OVERDUE_REASON, source=source)
         elif SpaceControlState.objects.filter(makerspace=space, read_only_at__isnull=False,
                                               read_only_source=source).exists():

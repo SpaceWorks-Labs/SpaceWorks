@@ -23,6 +23,7 @@ from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, read_page, settle_found
 from .online_lookup import PENDING as PENDING_PAGE
 from .online_release import release_failed_checkout
 from .online_unapplied import flag_unapplied
+from .unclosed_pages import close_or_keep
 from .online_verify import verify_razorpay, verify_stripe  # noqa: F401  (re-exported)
 
 logger = logging.getLogger(__name__)
@@ -89,13 +90,13 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
             logger.warning("hosting_checkout_switch_refused", extra={
                 "invoice_id": invoice.pk, "provider": stale[0], "error_class": type(exc).__name__})
             raise
-        (_stripe_close if stale[0] == "stripe" else _razorpay_close)(settings_row, stale[1])
+        close_or_keep(settings_row, invoice, stale[0], stale[1])
     if handle:
         url = live(settings_row, handle, invoice)
         if url:
             return url
         invoice, _, marker, _stale = _claim(makerspace_id, invoice_id, provider, replacing=handle)
-        (_stripe_close if provider == "stripe" else _razorpay_close)(settings_row, handle)
+        close_or_keep(settings_row, invoice, provider, handle)
     invoice.checkout_marker = marker  # names this one attempt to the provider
     try:
         back = f"{public_base_url()}/m/{invoice.makerspace.slug}/admin/usage?invoice={invoice.pk}"
@@ -198,11 +199,13 @@ def _stripe_session(settings_row, invoice, back):
 
 
 def _razorpay_link(settings_row, invoice, back):
+    # Razorpay refuses a reused reference_id, so every page of one invoice has its own.
+    reference = f"{invoice.number}-{invoice.checkout_marker.removeprefix(PENDING).replace('.', '')}"[-40:]
     try:
         response = requests.post(
             "https://api.razorpay.com/v1/payment_links", timeout=TIMEOUT,
             auth=(settings_row.razorpay_key_id, settings_row.secret("razorpay_key_secret")),
-            json={"amount": invoice.amount_minor, "currency": invoice.currency, "reference_id": invoice.number,
+            json={"amount": invoice.amount_minor, "currency": invoice.currency, "reference_id": reference,
                   "description": f"Space Works hosting {invoice.number}", "callback_url": back,
                   "callback_method": "get", "notes": {"hosting_invoice_id": str(invoice.pk)}})
         response.raise_for_status()

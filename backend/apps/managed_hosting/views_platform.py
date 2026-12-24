@@ -17,6 +17,7 @@ from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
 
+from .extra_payments import refund_extra_payment
 from . import billing, plans, serializers as s
 from .availability import require_plans_enabled
 from .plan_overlimit import over_limit_summary
@@ -167,6 +168,17 @@ class InvoiceVoidView(_Platform):
         body = s.HostingInvoiceVoidSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return Response(s.HostingInvoiceSerializer(billing.void(request.user, pk, body.validated_data["reason"])).data)
+
+
+class InvoiceExtraRefundView(_Platform):
+    @extend_schema(tags=TAGS, summary="Refund a payment that arrived for a settled or void invoice",
+                   request=s.HostingExtraRefundSerializer,
+                   responses={200: s.HostingInvoiceSerializer, **errors(400, 401, 403, 404, 409)})
+    def post(self, request, pk):
+        body = s.HostingExtraRefundSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        row = refund_extra_payment(request.user, pk, body.validated_data["reference"])
+        return Response(s.HostingInvoiceSerializer(row).data)
 
 
 class BillingSettingsView(_Platform):

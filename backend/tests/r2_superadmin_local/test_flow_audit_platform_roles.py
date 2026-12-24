@@ -41,7 +41,8 @@ PLATFORM_ONLY = [
     ("tenant-migration-target-activate", "post"),
     ("admin-platform-space-archive-key", "post"), ("admin-platform-space-key-rotate", "post"),
     ("admin-platform-hosting-billing-settings", "patch"), ("admin-platform-hosting-invoice-payment", "post"),
-    ("admin-platform-hosting-invoice-void", "post"), ("admin-platform-hosting-invoices", "post"),
+    ("admin-platform-hosting-invoice-void", "post"), ("admin-platform-hosting-invoice-extra-refund", "post"),
+    ("admin-platform-hosting-invoices", "post"),
     ("admin-platform-hosting-plans", "post"), ("admin-platform-hosting-plan", "patch"),
     ("admin-platform-hosting-switch", "put"), ("admin-platform-limit-defaults", "put"),
     ("admin-platform-request-limit", "put"), ("admin-platform-request-limit", "delete"),
@@ -89,6 +90,7 @@ MODULE_HIDDEN = {
     "admin-platform-hosting-invoices": "plans switch off: the module hides itself before auth",
     "admin-platform-hosting-invoice-payment": "plans switch off: the module hides itself before auth",
     "admin-platform-hosting-invoice-void": "plans switch off: the module hides itself before auth",
+    "admin-platform-hosting-invoice-extra-refund": "plans switch off: the module hides itself before auth",
     "admin-platform-hosting-billing-settings": "plans switch off: the module hides itself before auth",
 }
 

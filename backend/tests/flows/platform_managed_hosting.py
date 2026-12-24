@@ -15,6 +15,7 @@ _S = "tests/r2_superadmin_local/test_flow_audit_platform_1132.py::"
 _SW = "tests/r2_superadmin_local/test_hosting_switch_and_limits.py::"
 _HT = "tests/r2_superadmin_local/test_hosting_type_236.py::"
 _PD = "tests/limits_0120/test_platform_defaults.py::"
+_EX = "tests/r2_superadmin_local/test_flow_hosting_extra_refund.py::"
 _LS = "tests/limits_0120/test_limit_services_and_last_known.py::"
 _ROLES = "tests/r2_superadmin_local/test_flow_audit_platform_roles.py::"
 _GATE = "tests/backup/test_flow_audit_platform_control_gate.py::"
@@ -60,6 +61,10 @@ MANAGED_HOSTING_EVIDENCE = {
     ("admin-platform-hosting-invoice-void", "POST"): E(
         "HostingInvoice", states=_all("HostingInvoice", _PL + "test_an_invoice_is_voided_only_while_open_and_with_a_reason"),
         na=NO_TENANT, roles=PLAT),
+    ("admin-platform-hosting-invoice-extra-refund", "POST"): E(
+        "HostingInvoice",
+        states=_all("HostingInvoice", _EX + "test_only_a_payment_for_a_closed_invoice_can_be_refunded_once"),
+        na=NO_TENANT, roles=[*PLAT[:3]]),
     ("admin-platform-hosting-invoices", "POST"): E(
         "generic",
         states=_lc([_PL + "test_an_invoice_is_raised_only_for_a_hosted_space",

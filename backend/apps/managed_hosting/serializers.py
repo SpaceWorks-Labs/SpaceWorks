@@ -85,6 +85,18 @@ class HostingInvoiceReceiptSerializer(serializers.ModelSerializer):
         return (obj.recorded_by.display_name or obj.recorded_by.username) if obj.recorded_by else None
 
 
+class HostingExtraPaymentSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=200)
+    method = serializers.CharField(read_only=True)
+    amount_minor = serializers.IntegerField(read_only=True, allow_null=True)
+    currency = serializers.CharField(read_only=True)
+    refunded = serializers.BooleanField(read_only=True)
+
+
+class HostingExtraRefundSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=200)
+
+
 class HostingInvoiceSerializer(serializers.ModelSerializer):
     billing_contact_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=50, read_only=True,
         help_text="Empty uses current Space Managers; explicit IDs only select current authorized billing contacts.")
@@ -92,13 +104,28 @@ class HostingInvoiceSerializer(serializers.ModelSerializer):
     overdue = serializers.SerializerMethodField()
     online_payable = serializers.SerializerMethodField()
     receipts = HostingInvoiceReceiptSerializer(many=True, read_only=True)
+    page_open = serializers.SerializerMethodField(help_text="A payment page is open; recording by hand closes it.")
+    extra_payments = serializers.SerializerMethodField()
 
     class Meta:
         model = HostingInvoice
         fields = ("id", "number", "makerspace", "makerspace_name", "description", "amount_minor", "currency",
                   "due_on", "billing_contact_ids", "period_start", "period_end", "status", "overdue", "paid_at", "voided_at",
-                  "void_reason", "receipts", "online_payable", "created_at")
+                  "void_reason", "receipts", "online_payable", "created_at", "page_open", "extra_payments")
         read_only_fields = fields
+
+    def get_page_open(self, obj) -> bool:
+        from .billing import _has_page
+
+        return obj.status == HostingInvoice.Status.OPEN and _has_page(obj)
+
+    @extend_schema_field(HostingExtraPaymentSerializer(many=True))
+    def get_extra_payments(self, obj):
+        from .extra_payments import extra_payments_for
+
+        if not hasattr(self, "_extra"):
+            self._extra = extra_payments_for(self.parent.instance if self.parent else [obj])
+        return self._extra.get(obj.pk, [])
 
     def get_makerspace(self, obj) -> dict | None:
         return {"id": obj.makerspace_id, "name": obj.makerspace.name} if obj.makerspace_id else None
@@ -130,7 +157,8 @@ class SpaceHostingInvoiceSerializer(HostingInvoiceSerializer):
     billing_contact_options = serializers.SerializerMethodField()
 
     class Meta(HostingInvoiceSerializer.Meta):
-        fields = (*HostingInvoiceSerializer.Meta.fields, "billing_contact_options")
+        fields = (*(name for name in HostingInvoiceSerializer.Meta.fields
+                    if name not in ("page_open", "extra_payments")), "billing_contact_options")
 
     @extend_schema_field(BillingContactChoiceSerializer(many=True))
     def get_billing_contact_options(self, obj):
@@ -163,6 +191,7 @@ class HostingInvoicePaymentSerializer(serializers.Serializer):
     reference = serializers.CharField(max_length=200)
     received_on = serializers.DateField()
     note = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+    close_open_page = serializers.BooleanField(required=False, default=False)
 
 
 class HostingInvoiceVoidSerializer(serializers.Serializer):

@@ -11,18 +11,19 @@ pytestmark = pytest.mark.django_db
 
 
 def test_event_booking_and_certificate_emitters_use_route_mode(routes, monkeypatch):
-    from apps.events import broadcast_channels, notification_envelopes as events, reminders as event_reminders
+    from apps.events import broadcast_channels, reminders as event_reminders
+    from apps.events.certificates import notifications as certificates
 
     calls = []
     message = {"subject": "Update", "text_body": "Body", "html_body": ""}
     monkeypatch.setattr("apps.integrations.notification_outbox.emit", lambda **kwargs: calls.append(kwargs) or Bag())
     monkeypatch.setattr("apps.integrations.models_contract.NotificationDelivery.objects.get_or_create", lambda **_: None)
     monkeypatch.setattr("apps.events.broadcasts.render_recipient", lambda *_: message)
-    monkeypatch.setattr(events, "emit", lambda **kwargs: calls.append(kwargs) or Bag())
+    monkeypatch.setattr(certificates, "emit", lambda **kwargs: calls.append(kwargs) or Bag())
     home = routes.home
     row = Bag(pk=4, status="registered", member=routes.owner, member_id=routes.owner.pk,
               registered_via_makerspace=home, event_id=1)
-    event = Bag(pk=1, title="Workshop", makerspace=home, starts_at=timezone.now())
+    event = Bag(pk=1, title="Workshop", makerspace=home, makerspace_id=home.pk, starts_at=timezone.now())
     row.event = event
     monkeypatch.setattr(event_reminders, "_eligible", lambda *_: row)
     monkeypatch.setattr(event_reminders, "_recipient", lambda *_: routes.owner)
@@ -31,7 +32,9 @@ def test_event_booking_and_certificate_emitters_use_route_mode(routes, monkeypat
     monkeypatch.setattr(event_reminders, "emit", lambda **kwargs: calls.append(kwargs))
     event_reminders.dispatch_event_reminder(home, Bag(pk=2, subject="4:starts", offset_seconds=-3600), None, timezone.now(), ZoneInfo("UTC"))
     assert len(calls) == 1
-    events.certificate_envelope(Bag(pk=3, revision=1, registration=row), "certificate_ready")
+    certificates.certificate_envelope(
+        Bag(pk=3, revision=1, registration=row, registration_id=row.pk, event=event,
+            recipient_member=routes.owner, recipient_member_id=routes.owner.pk), "certificate_ready")
     # A legacy (schema 1) campaign: delivery_revision reads render_schema_version (the model default).
     # Decisions 583/1242: campaign_revision takes a read admission for campaign.event (a real row in production, covered by
     # test_notice_workers_admission_evn). This test is about the rendered links, so the admission is a pass-through here.

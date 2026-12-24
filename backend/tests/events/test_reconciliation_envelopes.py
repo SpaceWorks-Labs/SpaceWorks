@@ -2,6 +2,7 @@
 import pytest
 
 from apps.events import notification_envelopes as notices
+from apps.events.certificates import notifications as certificates
 from apps.events.models import EventRegistration
 from apps.events.notification_sources import lifecycle_eligible, reminder_eligible
 from apps.integrations.models_contract import NotificationEnvelope
@@ -104,7 +105,7 @@ def test_certificate_notice_is_bound_to_event_owner_route_and_revision(monkeypat
         revision=1, recipient_name="Owner", event_title=event.title, event_starts_at=event.starts_at,
         event_ends_at=event.ends_at, issuer_name=space.name, object_key="certificates/recon.pdf", status="active")
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)
-    envelope = notices.certificate_envelope(certificate, "certificate_ready")
+    envelope = certificates.certificate_envelope(certificate, "certificate_ready")
     assert certificate_eligible(envelope)
     envelope.revision = "2"
     assert not certificate_eligible(envelope)

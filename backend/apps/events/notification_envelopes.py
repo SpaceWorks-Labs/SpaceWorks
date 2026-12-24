@@ -26,7 +26,6 @@ from apps.integrations.email_templates_fablab import events_context
 from apps.integrations.email_templates_registry_fablab_defaults import EVENTS_REQUESTER_BODIES
 from apps.integrations.notification_outbox import emit
 from apps.hardware_requests.notification_projection import addressed_context
-from apps.integrations.fanout_jobs import deferred_fanout
 from apps.integrations.fanout_attempt import recipient_outcomes
 
 LIFECYCLE_SOURCE = "events.lifecycle"
@@ -238,25 +237,3 @@ def certificate_copy(certificate, event_name, title):
     subject, text = CERTIFICATE_COPY[event_name]
     noun = kind_noun(getattr(certificate, "kind", "attendance"))
     return subject.format(noun=noun), text.format(noun=noun, title=title)
-
-
-@deferred_fanout()
-def certificate_envelope(certificate, event_name):
-    """Navigation notice only: never the document, a bearer or another person's details."""
-    from apps.integrations.recipients_owners import eligible_owner
-    registration = certificate.registration
-    event = registration.event
-    space = registration.registered_via_makerspace or event.makerspace
-    if not registration.member_id or not eligible_owner(space, registration.member_id):
-        return None
-    subject, text = certificate_copy(certificate, event_name, event.title)
-    with transaction.atomic():
-        return emit(
-            makerspace=space, recipient=registration.member, feature="events", stream="events",
-            event=event_name, audience="requester",
-            dedup_key=f"ev:certificate:{certificate.pk}:{certificate.revision}:{event_name}",
-            source_kind="events.certificate", source_id=str(certificate.pk), revision=str(certificate.revision),
-            subject=certificate, context={"event_id": event.pk, "certificate_id": certificate.pk},
-            rendered={"subject": subject, "text": text, "html": "",
-                      "link": local_link(space, "member")},
-        )

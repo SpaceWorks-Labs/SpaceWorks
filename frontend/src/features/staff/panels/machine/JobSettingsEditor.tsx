@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
 import { fileGroups } from "./jobLabels";
 import { errorCode, useJobSettings, useSaveJobSettings, type JobSettings } from "./machineJobsApi";
+import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
+import { useServerDraft } from "../../../../lib/useServerDraft";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
 import { useReportUnsaved } from "./typeWizard/unsavedStep";
 import { ErrorBlock } from "../../../../components/ui/ErrorBlock";
@@ -21,13 +23,13 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
   const id = useId();
   const query = useJobSettings(makerspaceId, machineTypeId, visible);
   const save = useSaveJobSettings(makerspaceId, machineTypeId);
-  const [draft, setDraft] = useState<JobSettings | null>(null);
+  const { value: draft, set: setDraft, reset, saved } = useServerDraft<JobSettings | undefined>(query.data);
   const chargesOn = useStaffChargesOn("machines", makerspaceId); // #184: free machine jobs have no money settings
-  useEffect(() => { if (query.data) setDraft(query.data); }, [query.data]);
   useReportUnsaved(Boolean(draft && query.data) && JSON.stringify(draft) !== JSON.stringify(query.data));
+  const unitLimited = useUnitLimited(makerspaceId, visible);
   if (!visible) return null;
   const lockCode = [errorCode(save.error), errorCode(query.error)].find(code => code && READ_ONLY()[code]);
-  const readOnly = !!lockCode;
+  const readOnly = !!lockCode || unitLimited;
   const set = (patch: Partial<JobSettings>) => { save.reset(); setDraft(current => current ? { ...current, ...patch } : current); };
   // The hint sits outside the label so the control's accessible name stays the short label.
   const field = (label: string, control: React.ReactNode, hint?: string) => <div className="grid content-start gap-1">
@@ -37,10 +39,11 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
     <h3 id={`${id}-title`} className="title-panel">{t`Job requests`}</h3>
     <p className="my-2 text-sm text-muted">{t`How members send jobs to this machine type, how they are priced, and what a failed job costs.`}</p>
     {lockCode ? <LiveStatus className="mb-2 rounded-md border border-line bg-surface p-3 text-sm">{READ_ONLY()[lockCode]}</LiveStatus> : null}
+    {unitLimited ? <UnitLimitNote /> : null}
     {query.isLoading ? <LogoLoader label={t`Loading job settings…`} size={48} className="min-h-16 py-3" /> : null}
     {draft ? <form className="grid gap-3" onSubmit={event => { event.preventDefault();
       // A refused save shows the stored values read-only, never the edit the server would not take.
-      save.mutate(draft, { onError: error => { if (READ_ONLY()[errorCode(error) ?? ""] && query.data) setDraft(query.data); } }); }}>
+      save.mutate(draft, { onSuccess: answer => saved(draft, answer), onError: error => { if (READ_ONLY()[errorCode(error) ?? ""]) reset(); } }); }}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={readOnly || save.isPending}>
         <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.accepts_job_requests}
           onChange={event => set({ accepts_job_requests: event.target.checked })} />{t`Members can send job requests for this type`}</label>

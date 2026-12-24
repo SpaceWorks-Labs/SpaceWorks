@@ -19,9 +19,11 @@ import {
 } from "../machinesApi";
 import { CapabilityPresetListEditor } from "./machine/CapabilityPresetListEditor";
 import { usePriceDropCheck } from "../priceDrop/usePriceDropCheck";
+import { WholeSpaceFieldset } from "../units/unitLimit";
 import { useStaffChargesOn } from "../useStaffChargesOn";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const meteringUnits = (): Array<{ value: MeteringUnit; label: string }> => [
   { value: "weight", label: t`Weight (grams)` },
@@ -111,7 +113,7 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
   // UX-B: until the stored rate card has loaded, the inputs would show 0.00 and Save would overwrite the real prices.
   if (pricing.isLoading) return <LogoLoader label={t`Loading pricing...`} size={48} className="min-h-16 py-3" />;
   if (!pricing.isSuccess) return <ErrorBlock error={pricing.error} resource={t`pricing`} onRetry={() => { void pricing.refetch(); }} />;
-  return <div className="grid gap-2 rounded-lg bg-bg p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
+  return <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-2 rounded-lg bg-bg p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
     <label className="eyebrow grid gap-1">{t`Rate per unit (${currency})`}<input className="desk-input" type="number" min="0" step="any" value={shownRate} onChange={(event) => setRate(event.target.value)} />
     </label>
     <label className="eyebrow grid gap-1">{t`Flat fee (${currency})`}<input className="desk-input" type="number" min="0" step="any" value={shownFlatFee} onChange={(event) => setFlatFee(event.target.value)} />
@@ -121,7 +123,7 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
     {mutation.isSuccess ? <p className="text-xs text-success-ink md:col-span-4">{t`Pricing saved.`}</p> : null}
     {mutation.error instanceof Error ? <div className="md:col-span-4"><ErrorText message={mutation.error.message} /></div> : null}
     {drop.dialog}
-  </div>;
+  </div></WholeSpaceFieldset>;
 }
 
 function CustomTypeRow({ makerspaceId, machineType, canConfigure, currency, draft, onDraftChange, pricingDraft, onPricingChange }: {
@@ -160,6 +162,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("");
+  useUnsavedWork([slug, name, icon].some(Boolean));
   const [config, setConfig] = useState(defaultConfig);
   const machineTypes = useQuery({ queryKey: machineKeys.types(makerspaceId), queryFn: () => getMachineTypes(makerspaceId) });
   const pricing = useQuery({ queryKey: machineKeys.pricing(makerspaceId), queryFn: () => getMachineTypePricing(makerspaceId), enabled: canConfigureMachineTypes });

@@ -20,11 +20,12 @@ export function RefillConsumableDialog({ item, onClose, onDone }: { item: ToBuyI
       { method: "POST", body: JSON.stringify({ amount: amount.trim() }) }),
     onSuccess: () => { onDone(); onClose(); },
   });
-  const ready = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0;
+  const valid = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim());
+  const ready = valid && Number(amount) > 0;
   return <Modal open onClose={onClose} title={t`Refill consumable from ${ph({ name: item.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready) refill.mutate(); }}>
       <p className="text-sm text-muted">{t`Adds what arrived to the machine consumable this request came from. It can only be credited once.`}</p>
-      <Field label={t`Amount received (grams)`}><input className="desk-input" inputMode="decimal" required value={amount}
+      <Field label={t`Amount received (grams)`} error={amount.trim() && !valid ? t`Use digits and a point for decimals, for example 12.50.` : undefined}><input className="desk-input" inputMode="decimal" required value={amount}
         onChange={event => setAmount(event.target.value)} /></Field>
       <ErrorText message={refill.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">

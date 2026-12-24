@@ -27,6 +27,13 @@ describe("RefillConsumableDialog", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ amount: "1000" }) })));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
+
+  it("explains why an amount with a comma cannot be sent (screens-02a-r2 F8)", () => {
+    wrap(<RefillConsumableDialog item={{ id: 8, name: "PLA spool" } as ToBuyItem} onClose={vi.fn()} onDone={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Amount received (grams)"), { target: { value: "12,5" } });
+    expect(screen.getByText("Use digits and a point for decimals, for example 12.50.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refill" })).toBeDisabled();
+  });
 });
 
 describe("QrLabelPrinterSend", () => {

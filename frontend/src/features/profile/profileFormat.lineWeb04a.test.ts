@@ -4,7 +4,7 @@ process.env.TZ = "UTC";
 import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { afterEach, expect, it } from "vitest";
-import { eventRange, skillLevelLabel, SKILL_LEVELS, timelineRange } from "./profileFormat";
+import { skillLevelLabel, SKILL_LEVELS, timelineRange } from "./profileFormat";
 import { eventDate, verifiedSentence } from "./view/profileCopy";
 
 const english = i18n.locale;
@@ -31,7 +31,6 @@ it("shows an event's calendar day in the event's zone, not the viewer's", () => 
   // 18:30Z on 9 Sep is 00:00 on 10 Sep in India; the UTC viewer would read 9 Sep.
   expect(eventDate("2026-09-09T18:30:00Z", "Asia/Kolkata")).toMatch(/10/);
   expect(eventDate("2026-09-09T18:30:00Z", "Asia/Kolkata")).not.toMatch(/\b9\b/);
-  expect(eventRange("2026-09-09T18:30:00Z", "2026-09-09T20:00:00Z", "Asia/Kolkata")).toMatch(/^10 Sep|^Sep 10/);
   // An unknown zone falls back to the viewer's instead of throwing.
   expect(eventDate("2026-09-09T12:00:00Z", "Not/AZone")).toMatch(/9/);
 });

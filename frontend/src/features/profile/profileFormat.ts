@@ -12,21 +12,6 @@ export function knownZone(timeZone?: string | null): string | undefined {
   try { new Intl.DateTimeFormat("en", { timeZone }); return timeZone; } catch { return undefined; }
 }
 
-const day = (value: Date, timeZone?: string) => value.toLocaleDateString(formatLocale(), { day: "numeric", month: "short", timeZone });
-const time = (value: Date, timeZone?: string) => value.toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit", timeZone });
-
-/** "9 Sep · 8:00 PM – 9:30 PM" in the event's zone, or both dates when the event runs past midnight there. */
-export function eventRange(startsAt: string, endsAt: string, timeZone?: string | null) {
-  const zone = knownZone(timeZone);
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  if (Number.isNaN(start.getTime())) return "";
-  if (Number.isNaN(end.getTime())) return `${day(start, zone)} · ${time(start, zone)}`;
-  return day(start, zone) === day(end, zone)
-    ? `${day(start, zone)} · ${time(start, zone)} – ${time(end, zone)}`
-    : `${day(start, zone)} · ${time(start, zone)} – ${day(end, zone)} · ${time(end, zone)}`;
-}
-
 const monthYear = (value: string) => {
   const date = new Date(`${value}T00:00:00`);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(formatLocale(), { month: "short", year: "numeric" });

@@ -22,7 +22,7 @@ actions: issue_direct_loan
 2. **Artikel prüfen**, dann mache das Foto und scanne den QR-Code des Werkzeugs, wo einer nötig ist.
 3. Füge Rückgabenotizen hinzu und drücke **Rückgabe absenden**.
 
-**Einen Gast ohne Konto hinzufügen** legt einen Eintrag für jemanden ohne Konto an. Gehört die eingegebene E-Mail-Adresse schon zu einem Konto, wird der Eintrag ohne sie gespeichert; bitte dann das Mitglieder-Team, die Person einzuladen.
+**Einen Gast ohne Konto hinzufügen** legt einen Eintrag für jemanden ohne Konto an. Die eingegebene E-Mail-Adresse bleibt ein unbestätigter Kontakt: Niemand meldet sich damit an, und die echte Inhaberin oder der echte Inhaber kann sie weiter für ein Konto verwenden. Hat die Person schon ein Konto, bitte das Mitglieder-Team, sie einzuladen.
 
 **Einlösecodes** listet Codes auf, mit denen Ausleihende eine Ausgabe später mit ihrem Konto verknüpfen können.
 

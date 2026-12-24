@@ -66,11 +66,11 @@ def create_person(source, target_pk, credentials, target):
 def create_signing_person(source, target_pk):
     from django.db.models.functions import Lower
 
-    from apps.accounts.staff_identity import person_q
+    from apps.accounts.staff_identity import account_q
 
     email = (source.get("email") or "").strip()
     if email and User._base_manager.annotate(address=Lower("email")).filter(
-            person_q(), address=email.lower()).exists():
+            account_q(), address=email.lower()).exists():
         raise IdentityResolutionError("A created person's email already belongs to a target person; link them instead.")
 
     def create(username):

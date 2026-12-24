@@ -22,7 +22,7 @@ actions: issue_direct_loan
 2. **Check items**, then take the photo and scan the tool's QR where it needs one.
 3. Add return notes and press **Submit return**.
 
-**Add a walk-in** makes a record for someone without an account. If the email you type already belongs to an account, the record is saved without it; ask the members team to invite that person instead.
+**Add a walk-in** makes a record for someone without an account. The email you type is kept as an unconfirmed contact: nobody signs in with it, and the real owner can still use that address for an account. If the person already has an account, ask the members team to invite them instead.
 
 **Claim codes** lists codes borrowers can use to link a handout to their account later.
 

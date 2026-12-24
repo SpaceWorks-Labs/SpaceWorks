@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import context_label, person_q, platform_q
+from apps.accounts.staff_identity import context_label, account_q, platform_q
 
 
 def recovery_origin(request):
@@ -45,7 +45,7 @@ def resolve_account(identifier, *, context="member", makerspace=None):
     The release-1 ``staff`` context resolves nothing."""
     if makerspace or context not in {"member", "platform"}:
         return None
-    rows = User.objects.filter(person_q() if context == "member" else platform_q())
+    rows = User.objects.filter(account_q() if context == "member" else platform_q())
     if context == "member":
         return rows.filter(email__iexact=identifier).exclude(email="").first()
     return (rows.filter(username=identifier).first()

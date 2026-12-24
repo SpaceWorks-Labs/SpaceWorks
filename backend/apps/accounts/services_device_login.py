@@ -16,7 +16,7 @@ from apps.accounts.services_device_grants import (
     DeviceGrantCreationRetryRequired, assert_grant_user_allowed, issue_first_device_session,
 )
 from apps.accounts.services_device_tokens import assert_mobile_grant_creation_enabled
-from apps.accounts.staff_identity import has_staff_role, person_q
+from apps.accounts.staff_identity import has_staff_role, account_q, person_q
 from apps.core.lock_order import enter_pii_fence
 
 
@@ -34,7 +34,7 @@ def authenticate_native(request, identifier, password):
     )
     user = users.filter(username=identifier).first()
     if user is None:
-        user = users.filter(Q(email__iexact=identifier) & ~Q(email="")).first()
+        user = users.filter(account_q(), Q(email__iexact=identifier) & ~Q(email="")).first()
     if user is None:
         User().set_password(password)
         user_login_failed.send(sender=__name__, credentials={"username": identifier}, request=request)

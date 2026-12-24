@@ -222,7 +222,7 @@ def test_a_known_email_never_binds_to_the_account_and_is_not_disclosed():
 
     # Decision 2255: never bound, and the answer does not tell that the address has an account.
     first = create_walk_in_member(staff, space, display_name="Known", email="known@example.test")
-    assert first.user_id != known.pk and first.user.email == ""
+    assert first.user_id != known.pk and first.user.email == "known@example.test" and first.user.is_walk_in
     assert MakerspaceMembership.objects.get(user=known, makerspace=space).status == "revoked"
 
     # The same for an account this makerspace has never seen.
@@ -232,7 +232,7 @@ def test_a_known_email_never_binds_to_the_account_and_is_not_disclosed():
         access_status=User.AccessStatus.ACTIVE,
     )
     second = create_walk_in_member(staff, space, display_name="Outside", email="outside@example.test")
-    assert second.user_id != outside.pk and second.user.email == ""
+    assert second.user_id != outside.pk and second.user.email == "outside@example.test"
     assert not MakerspaceMembership.objects.filter(user=outside).exists()
     assert not MakerspaceMembership.objects.filter(makerspace=stranger).exists()
 

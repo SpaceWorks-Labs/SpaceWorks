@@ -9,7 +9,7 @@ from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.models import User
 from apps.accounts.models_social import SocialIdentity, SocialSurface
 from apps.accounts.principal_guards import is_anonymous_requester
-from apps.accounts.staff_identity import PERSON_KIND, is_person, person_q
+from apps.accounts.staff_identity import PERSON_KIND, is_person, account_q
 
 
 class SocialResolutionError(Exception):
@@ -76,15 +76,13 @@ def resolve_social_identity(
         if email:
             matched = (
                 User.objects.select_for_update()
-                .filter(person_q(), email__iexact=email)
+                .filter(account_q(), email__iexact=email)
                 .exclude(email="")
                 .first()
             )
-        if matched is not None and matched.is_walk_in and provider.startswith("oidc:"):
-            # Staff typed that address on a walk-in; the provider vouching for it does not make this caller that
-            # person. They get an account of their own, without the address the record holds. Joining the record
-            # goes only through a claim code (aud-security-3, ACCT S1).
-            matched, verified = None, False
+        # A walk-in is never matched: staff typed its address, and the provider vouching for it does not make this
+        # caller that person. They get an account of their own; joining the record goes only through a claim code
+        # (aud-security-3, ACCT S1).
         if matched is not None:
             assert_social_user_active(matched)
             # A walk-in is a person record staff typed at the counter, not an account, so

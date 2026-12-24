@@ -32,6 +32,12 @@ def person_q(prefix=""):
     return Q(**{f"{prefix}account_kind": PERSON_KIND})
 
 
+def account_q(prefix=""):
+    """People with an account of their own. A walk-in is a record staff typed at the desk: nobody proved its
+    address, so it names no account and blocks none (unit-scope-2 F9-r2 F4). Use this to look one up by e-mail."""
+    return person_q(prefix) & Q(**{f"{prefix}is_walk_in": False})
+
+
 def platform_q(prefix=""):
     return Q(**{f"{prefix}account_kind": PLATFORM_KIND})
 

@@ -2,7 +2,7 @@
 
 from django.utils.translation import gettext
 from apps.core.lock_order import lock_makerspace
-from apps.accounts.staff_identity import person_q
+from apps.accounts.staff_identity import account_q
 from apps.accounts.account_kind_guards import require_member_account
 
 from django.db import IntegrityError, transaction
@@ -15,7 +15,7 @@ from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import user_in_scope
-from apps.makerspaces.membership_address_release import release_moved_address
+from apps.makerspaces.membership_address_release import release_moved_address, withdraw_moved_invitation
 from apps.makerspaces.membership_plan_policy import plan_policy
 from apps.makerspaces.membership_activation import _activate_membership
 from apps.makerspaces.membership_revocation import (  # noqa: F401 - re-export barrel
@@ -93,7 +93,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
         unit = unit_for_added_member(actor, makerspace, rbac.Action.MANAGE_MEMBERS)
         if _is_community_invitation(role):
             require_module(makerspace, "membership")
-        user = User.objects.filter(person_q(), email__iexact=email).first()
+        user = User.objects.filter(account_q(), email__iexact=email).first()
         # The rule `refer_membership` already had. Approving an invitation for someone who is
         # already a member would silently rewrite their role; that is `change_role`'s job.
         # Staff limited to a unit are not told about a member outside it: that invitation cannot be claimed.
@@ -101,6 +101,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
             makerspace=makerspace, user=user, status="active"
         ).exists() and user_in_scope(actor, makerspace.pk, user.pk, rbac.Action.MANAGE_MEMBERS):
             raise ValidationError({"detail": gettext("This person is already an active member.")})
+        withdraw_moved_invitation(actor, makerspace, email, user)
         release_moved_address(actor, makerspace, email, user)
         try:
             request = MembershipRequest.objects.create(
@@ -134,7 +135,7 @@ def refer_membership(actor, makerspace, invite_email):
         require_module(makerspace, "membership")
         if not makerspace.referrals_enabled or not actor_membership or not actor_membership.can_refer:
             raise PermissionDenied()
-        target = User.objects.filter(person_q(), email__iexact=email).first()
+        target = User.objects.filter(account_q(), email__iexact=email).first()
         if target and MakerspaceMembership.objects.filter(
             makerspace=makerspace, user=target, status="active"
         ).exists():

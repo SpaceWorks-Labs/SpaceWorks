@@ -15,7 +15,7 @@ import type { StaffRole } from "./panels/rolesApi";
 
 export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManageMakerspace, canViewFinance, canRecordPayment, membershipEnabled, changingCapabilities, changingVerification, changingWitness, error, onCapability, onVerify, onWitness, onRevoke, onTerms, onClosed }: {
   makerspaceId: number;
-  member: AdminMembership & MembershipRoles;
+  member: AdminMembership & MembershipRoles & { user: { is_walk_in?: boolean } };
   /** Roles the actor may grant; the role set is replaced through MemberRolesControl. */
   roles: StaffRole[];
   onAuthRefresh: () => void;
@@ -45,7 +45,7 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
   const waiver = member.waiver_required ? (member.waiver_current ? t`Waiver current` : t`Waiver needed`) : t`Waiver not required`;
   const statusLabel = member.status === "active" ? t`Active` : member.status === "revoked" ? t`Revoked` : (member.status ?? t`Unknown`);
   return <><ListRow title={displayName} identity={{ kind: "avatar", name: displayName, seed: String(member.user.id) }} onClick={() => setOpen(true)}
-    meta={<><span className="[overflow-wrap:anywhere]">{member.user.email || member.user.username}</span> {` · ${roleNames} · ${waiver}`}</>}
+    meta={<><span className="[overflow-wrap:anywhere]">{member.user.email || member.user.username}</span>{member.user.is_walk_in && member.user.email ? <>{" · "}{t({ id: "members.email.unconfirmed", message: "E-mail not confirmed" })}</> : null} {` · ${roleNames} · ${waiver}`}</>}
     right={<div className="flex flex-wrap items-center gap-2">
       <StatusPill label={statusLabel} tone={active ? "success" : "neutral"} />
       {membershipEnabled ? <StatusPill tone={member.verified_at ? "success" : "neutral"} label={member.verified_at ? t`Verified` : t`Not verified`} /> : null}

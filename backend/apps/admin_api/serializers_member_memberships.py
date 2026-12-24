@@ -90,9 +90,11 @@ class AdminMembershipSerializer(MembershipRoleSetMixin, PaymentSummaryMixin, ser
         "username": serializers.CharField(),
         "email": serializers.EmailField(),
         "display_name": serializers.CharField(),
+        "is_walk_in": serializers.BooleanField(help_text="A desk record: staff typed its e-mail and nobody confirmed it."),
     }))
     def get_user(self, obj):
-        return {"id": obj.user_id, "username": obj.user.username, "email": obj.user.email, "display_name": obj.user.display_name}
+        return {"id": obj.user_id, "username": obj.user.username, "email": obj.user.email,
+                "display_name": obj.user.display_name, "is_walk_in": obj.user.is_walk_in}
 
     @extend_schema_field(inline_serializer("AdminMembershipRole", {
         "id": serializers.IntegerField(),

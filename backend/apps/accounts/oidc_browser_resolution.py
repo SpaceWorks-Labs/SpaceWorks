@@ -17,7 +17,7 @@ from apps.accounts.transition_services import (
 )
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership
-from apps.accounts.staff_identity import is_person, person_q
+from apps.accounts.staff_identity import is_person, account_q
 
 
 def resolve_browser_identity(attempt, claims, *, allow_user_creation, staff_validator=None):
@@ -59,7 +59,7 @@ def _transition_bound_walk_in(attempt, claims):
             )
             email_users = list(
                 User.objects.select_for_update()
-                .filter(person_q(), email__iexact=asserted_email)
+                .filter(account_q(), email__iexact=asserted_email)
                 .exclude(email="")
             ) if asserted_email else []
             current_identity = (

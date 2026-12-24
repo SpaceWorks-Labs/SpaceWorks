@@ -14,7 +14,7 @@ from django.db.models import Q
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import has_staff_role, is_platform, person_q, platform_q
+from apps.accounts.staff_identity import has_staff_role, is_platform, account_q, person_q, platform_q
 from apps.accounts.surface_policy import assert_surface
 
 _REFUSED = gettext_lazy("No active account found with the given credentials")
@@ -35,7 +35,7 @@ def resolve_identifier(identifier, request):
     if user is not None or not identifier:
         return user
     by_email = Q(email__iexact=identifier) & ~Q(email="")
-    person = User.objects.filter(person_q(), by_email).first()
+    person = User.objects.filter(account_q(), by_email).first()
     if person is not None:
         return person if person.is_active else None
     return live.filter(platform_q(), by_email).first() if platform_origin else None

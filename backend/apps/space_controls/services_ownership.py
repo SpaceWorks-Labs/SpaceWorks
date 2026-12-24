@@ -18,7 +18,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import person_q
+from apps.accounts.staff_identity import account_q
 from apps.audit import services as audit
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
@@ -89,7 +89,7 @@ def transfer_ownership(actor, makerspace_id, *, email, previous_membership_id=No
         if not is_servable(space):
             raise SpaceControlConflict("space_not_active", gettext("Ownership can be transferred only in an active space."))
         previous = _previous(space, previous_membership_id)
-        person = User.objects.filter(person_q(), email__iexact=email).first()
+        person = User.objects.filter(account_q(), email__iexact=email).first()
         if person is not None and previous is not None and person.pk == previous.user_id:
             raise ValidationError({"email": gettext("This person is already the Space Manager you are replacing.")})
         if person is None or not _promote(actor, space, person):

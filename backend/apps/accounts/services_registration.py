@@ -16,7 +16,7 @@ from rest_framework import serializers
 
 from apps.accounts import audit_events
 from apps.accounts.models import EmailVerificationChallenge, User
-from apps.accounts.staff_identity import PERSON_KIND, is_person, person_q
+from apps.accounts.staff_identity import PERSON_KIND, is_person, account_q
 from apps.integrations.email import send_email_verification_otp
 from apps.makerspaces.limits import reserve_platform_otp_quota
 from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
@@ -207,7 +207,7 @@ def register_member(display_name, email, phone, password, handle=""):
     from apps.accounts.authority_notice_signals import lock_access_user
 
     with transaction.atomic():
-        candidates = User.objects.filter(person_q(), email__iexact=email)
+        candidates = User.objects.filter(account_q(), email__iexact=email)
         user_id = candidates.values_list("pk", flat=True).first()
         user = lock_access_user(user_id, no_key=False) if user_id is not None else None
         if user is not None and not candidates.filter(pk=user.pk).exists():
@@ -239,14 +239,9 @@ def register_member(display_name, email, phone, password, handle=""):
             except IntegrityError:
                 user = (
                     User.objects.select_for_update()
-                    .filter(person_q(), email__iexact=email)
+                    .filter(account_q(), email__iexact=email)
                     .first()
                 )
-
-    # A walk-in is a person record, not an enrollable account. Silence is required
-    # here by the endpoint's account-enumeration contract.
-    if user is not None and user.is_walk_in:
-        return None
 
     audit_events.record_auth_event(
         user,

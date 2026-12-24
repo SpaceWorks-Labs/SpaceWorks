@@ -7,7 +7,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import is_person
+from apps.accounts.staff_identity import account_q, is_person
 from apps.accounts.services_tokens import blacklist_outstanding_tokens
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
@@ -78,7 +78,9 @@ def transition_walk_in_to_account(
             cursor.execute("SET LOCAL app.allow_walk_in_transition = 'on'")
 
         locked.is_walk_in = False
-        locked.save(update_fields=["is_walk_in"])
+        if locked.email and User.objects.filter(account_q(), email__iexact=locked.email).exists():
+            locked.email = ""  # one address per account, and the other account already has it
+        locked.save(update_fields=["is_walk_in", "email"])
         transitioned_at = timezone.now()
         for hook in hooks:
             hook(locked, transitioned_at)

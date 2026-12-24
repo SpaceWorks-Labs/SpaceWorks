@@ -124,7 +124,7 @@ export function WalkInMemberForm({
           onChange={(event) => setDisplayName(event.target.value)} />
       </Field>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <Field label={t`Email`} optional error={errors.email} hint={t({ id: "walkIn.email.accountHint", message: "If this address already belongs to an account, the record is saved without it. To add that account, invite the person instead." })}>
+        <Field label={t`Email`} optional error={errors.email} hint={t({ id: "walkIn.email.unconfirmedHint", message: "Kept as an unconfirmed contact; nobody signs in with it. To add someone who has an account, invite them instead." })}>
           <input id="walk-in-email" className="desk-input w-full" type="email" autoComplete="off" value={email}
             onChange={(event) => setEmail(event.target.value)} />
         </Field>

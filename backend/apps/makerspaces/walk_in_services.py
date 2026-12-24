@@ -20,7 +20,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
-from apps.accounts.staff_identity import PERSON_KIND, person_q
+from apps.accounts.staff_identity import PERSON_KIND
 from apps.accounts.models import User
 from apps.accounts.username_allocation import allocate_username
 from apps.audit import services as audit
@@ -101,12 +101,10 @@ def _new_user(display_name, email, phone):
     """A fresh person record. This path NEVER binds to an existing account.
 
     Binding an account to a roster is the account owner's decision: they accept an
-    invitation (decision 2255). A typed email that already belongs to someone is left
-    off the new record, because one address belongs to one account, and the answer is
-    the same as for any other address: a front-desk form must not tell who has an account.
+    invitation (decision 2255). The typed email is kept as an unconfirmed contact, whether
+    or not an account has it: a front-desk form must not tell who has one, and the
+    record never blocks the address for its owner (`account_q`).
     """
-    if email and User.objects.filter(person_q(), email__iexact=email).exists():
-        email = ""
 
     def create(username):
         user = User(

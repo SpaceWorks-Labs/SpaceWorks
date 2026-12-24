@@ -28,7 +28,7 @@ from apps.accounts.principal_guards import is_anonymous_requester
 from apps.accounts.services_registration_release import (
     SELF_REGISTRATION_HOLD_TTL, _normalize_email, _release_self_registration, _self_registration_is_releasable,
 )
-from apps.accounts.staff_identity import person_q, has_elevated_authority, is_person
+from apps.accounts.staff_identity import account_q, has_elevated_authority, is_person
 from apps.makerspaces.limits import reserve_platform_otp_quota
 
 LINK_TTL = timedelta(hours=1)
@@ -66,7 +66,7 @@ def _proof(user, generation):
 
 
 def _holder(user, address):
-    return User.objects.filter(person_q(), email__iexact=address).exclude(pk=user.pk).first()
+    return User.objects.filter(account_q(), email__iexact=address).exclude(pk=user.pk).first()
 
 
 def _abandoned(holder, now):

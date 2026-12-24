@@ -33,8 +33,8 @@ def user_constraints():
             purge_started_at__isnull=True, account_restored_at__isnull=True,
             account_purged_at__isnull=True, deletion_email_ciphertext="", deletion_username="",
         )), name="user_member_lifecycle"),
-        # One address per person. Phone and Telegram identities stay person-scoped too.
-        models.UniqueConstraint(Lower("email"), condition=Q(account_kind="member") & ~Q(email=""),
+        # One address per account; a walk-in's typed address is only a contact. Phone and Telegram stay person-scoped.
+        models.UniqueConstraint(Lower("email"), condition=Q(account_kind="member", is_walk_in=False) & ~Q(email=""),
                                 name="uniq_person_email"),
         models.UniqueConstraint(Lower("email"), condition=Q(account_kind="platform") & ~Q(email=""),
                                 name="uniq_platform_email"),

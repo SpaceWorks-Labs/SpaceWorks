@@ -246,7 +246,8 @@ def test_a_verified_provider_email_alone_never_takes_over_a_walk_in(monkeypatch)
     assert response.status_code == 200, response.data
     assert response.data["outcome"] == "created"
     holder = SocialIdentity.objects.get(provider_sub="holder").user
-    assert holder.pk != person.pk and (holder.email, holder.email_verified_at) == ("", None)
+    # The address is theirs, proven by the provider; the record keeps the same one as an unconfirmed contact.
+    assert holder.pk != person.pk and holder.email == person.email and holder.email_verified_at
     assert not MakerspaceMembership.objects.filter(user=holder).exists()
     person.refresh_from_db()
     membership.refresh_from_db()

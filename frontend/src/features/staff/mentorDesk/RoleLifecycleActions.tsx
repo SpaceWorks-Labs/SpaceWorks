@@ -1,6 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
-import { ActionControl, Field } from '../../../components/ui'
+import { useQuery } from '@tanstack/react-query'
+import { eventOptions } from '../eventTicketingApi'
+import { ActionControl, ErrorBlock, Field } from '../../../components/ui'
 import type { EventScope, RoleApplication } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -12,6 +14,9 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
   const [reference, setReference] = useState('')
   const [kind, setKind] = useState('training')
   const [ticket, setTicket] = useState('')
+  const [admitting, setAdmitting] = useState(false)
+  const tickets = useQuery({ queryKey: ['event', scope.eventId, 'ticket-types', 'contributor'], enabled: admitting, retry: false,
+    queryFn: async () => (await eventOptions<{ id: number; name: string; purpose?: string }>(`/admin/events/${scope.eventId}/ticket-types/`)).filter(row => row.purpose === 'contributor') })
   const [capacityPolicy, setCapacityPolicy] = useState('event_capacity')
   const [doneKind, setDoneKind] = useState('training')
   const [doneReference, setDoneReference] = useState('')
@@ -44,8 +49,11 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
           { onSuccess: () => { setVerified(doneReference); setDoneReference('') } }) }} />
       {verified ? <LiveStatus className="text-sm text-muted">{t`Completion of requirement ${verified} recorded.`}</LiveStatus> : null}
     </details> : null}
-    {row.state === 'approved' && !row.imported_inert ? <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Admit with a contributor ticket`}</summary>
-      <Field label={t`Contributor ticket type for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={ticket} onChange={event => setTicket(event.target.value)} /></Field>
+    {row.state === 'approved' && !row.imported_inert ? <details onToggle={event => { if (event.currentTarget.open) setAdmitting(true) }}><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Admit with a contributor ticket`}</summary>
+      <ErrorBlock error={tickets.error} onRetry={() => void tickets.refetch()} />
+      {tickets.data?.length === 0 ? <p className="text-sm text-muted">{t`This event has no contributor ticket yet. Add one under Tickets first.`}</p> : null}
+      <Field label={t`Contributor ticket for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={ticket} onChange={event => setTicket(event.target.value)}>
+        <option value="">{tickets.isLoading ? t`Loading tickets…` : t`Choose a ticket`}</option>{tickets.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
       <Field label={t`Capacity policy for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={capacityPolicy} onChange={event => setCapacityPolicy(event.target.value)}><option value="event_capacity">{t`Count against event capacity`}</option><option value="reserved_contributor_capacity">{t`Use configured contributor capacity`}</option></select></Field>
       <ActionControl action={{ label: t`Admit contributor`, pending: command.isPending, disabled: !ticket,
         onClick: () => command.mutate({ path: `/roles/${row.id}/admit/`, version: row.version, fields: { ticket_type_id: Number(ticket), capacity_policy: capacityPolicy } }) }} />

@@ -1,6 +1,6 @@
 import { formatTime } from "../../../lib/format";
 import { sentenceCase } from '../../../lib/sentenceCase';
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BellOff } from 'lucide-react'
@@ -9,6 +9,7 @@ import { ActionControl, Card, Field } from '../../../components/ui'
 import type { EventScope } from '../../events/contributions/types'
 import { basePath, programmeKey, requestFor, errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { isRetryable } from "../../../lib/api/errors";
+import { mentorTitle, teamTitle } from './mentorNames'
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const nudgeText = (reason: string, minutes: number) => reason === 'long_visit' ? t`Long visit · ${minutes} minutes`
@@ -17,10 +18,10 @@ const nudgeText = (reason: string, minutes: number) => reason === 'long_visit' ?
   : t`${ph({ reason: sentenceCase(reason) })} · ${minutes} minutes`
 
 interface Attention {
-  scope: 'own' | 'event'; per_round: Array<{ round_id: number; completed: number; remaining: number | null }>
-  attention: Array<{ team_id: number; reason: string; count: number }>
-  nudges: Array<{ mentor_assignment_id: number; reason: string; minutes: number }>
-  generosity: Array<{ mentor_assignment_id: number; n: number; mean: number | null; z_score: number | null }>
+  scope: 'own' | 'event'; per_round: Array<{ round_id: number; label?: string; completed: number; remaining: number | null }>
+  attention: Array<{ team_id: number; team_name?: string; reason: string; count: number }>
+  nudges: Array<{ mentor_assignment_id: number; mentor_name?: string; reason: string; minutes: number }>
+  generosity: Array<{ mentor_assignment_id: number; mentor_name?: string; n: number; mean: number | null; z_score: number | null }>
   attention_preference: { version: number; muted_until: string | null }
 }
 export function MentorAttentionPanel({ scope }: { scope: EventScope }) {
@@ -40,12 +41,13 @@ export function MentorAttentionPanel({ scope }: { scope: EventScope }) {
         {command.error ? <p role="alert" className="mt-2 text-danger">{errorText(command.error)}</p> : null}
         <p className="mt-2 text-sm text-muted">{row.attention_preference.muted_until ? t`Muted until ${ph({ mutedUntil: formatTime(row.attention_preference.muted_until) })}` : t`Nudges are enabled.`}</p>
       </Card>
-      {row.per_round.map(round => <Card key={round.round_id}><h2 className="title-section">{t`Round ${ph({ roundId: round.round_id })}`}</h2><p>{t`${ph({ completed: round.completed })} visits complete`}{round.remaining === null ? '' : t` · ${ph({ roundRemaining: round.remaining })} teams still need a visit`}</p></Card>)}
-      {row.attention.map(item => <Card key={`${item.team_id}:${item.reason}`}><h2 className="title-section">{t`Team ${ph({ teamId: item.team_id })} needs a follow-up`}</h2><p>{t`${ph({ count: item.count })} away visits`}</p></Card>)}
-      {row.nudges.map(item => <Card key={`${item.mentor_assignment_id}:${item.reason}`}><h2 className="title-section">{t`Mentor ${ph({ mentorAssignmentId: item.mentor_assignment_id })}`}</h2><p>{nudgeText(item.reason, item.minutes)}</p></Card>)}
+      {row.per_round.map(round => <Card key={round.round_id}><h2 className="title-section">{round.label || t`Round ${ph({ roundId: round.round_id })}`}</h2><p>{[plural(ph({ completedCount: round.completed }), { one: '# visit complete', other: '# visits complete' }),
+        round.remaining === null ? '' : plural(ph({ remainingCount: round.remaining }), { one: '# team still needs a visit', other: '# teams still need a visit' })].filter(Boolean).join(' · ')}</p></Card>)}
+      {row.attention.map(item => <Card key={`${item.team_id}:${item.reason}`}><h2 className="title-section">{t`${ph({ team: teamTitle(item) })} needs a follow-up`}</h2><p>{plural(ph({ awayCount: item.count }), { one: '# away visit', other: '# away visits' })}</p></Card>)}
+      {row.nudges.map(item => <Card key={`${item.mentor_assignment_id}:${item.reason}`}><h2 className="title-section">{mentorTitle(item)}</h2><p>{nudgeText(item.reason, item.minutes)}</p></Card>)}
       {row.scope === 'event' ? <Card><h2 className="title-section">{t`Private generosity diagnostic`}</h2><p className="my-3 text-sm text-muted">{t`Small samples and constant scores have no z score. These figures do not select winners or rank productivity.`}</p>
         <ScrollRegion label={t`Mentor rating sample diagnostics`} className="overflow-auto"><table className="w-full text-left text-sm"><caption className="sr-only">{t`Mentor rating sample diagnostics`}</caption><thead><tr><th scope="col">{t`Mentor`}</th><th scope="col">{t`Samples`}</th><th scope="col">{t`Mean`}</th><th scope="col">{t`Z score`}</th></tr></thead><tbody>
-          {row.generosity.map(item => <tr key={item.mentor_assignment_id}><th scope="row">{item.mentor_assignment_id}</th><td>{item.n}</td><td>{item.mean ?? t`No data`}</td><td>{item.z_score ?? t`Not enough variation`}</td></tr>)}
+          {row.generosity.map(item => <tr key={item.mentor_assignment_id}><th scope="row">{mentorTitle(item)}</th><td>{item.n}</td><td>{item.mean ?? t`No data`}</td><td>{item.z_score ?? t`Not enough variation`}</td></tr>)}
         </tbody></table></ScrollRegion></Card> : null}
     </> : null }} />
 }

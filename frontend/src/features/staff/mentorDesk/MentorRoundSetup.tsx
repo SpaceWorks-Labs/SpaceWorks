@@ -13,7 +13,15 @@ interface RoundConfig extends Aggregate {
   allow_fresh_eyes_override: boolean; allow_conflict_override: boolean; practice_run_id: string | null
   help_trigger_rules: HelpTrigger[]
 }
-export function MentorRoundSetup({ scope, initial, renderFormBuilder }: { scope: EventScope; initial?: RoundConfig; renderFormBuilder: RoleFormBuilder }) {
+/** The questions of a form v2 schema, by the wording people see. */
+function questionsIn(schema: Record<string, unknown>) {
+  const questions = Array.isArray(schema.questions) ? schema.questions as Array<{ id?: unknown; label?: unknown }> : []
+  return questions.flatMap(row => typeof row.id === 'string' ? [{ key: row.id, label: typeof row.label === 'string' && row.label ? row.label : row.id }] : [])
+}
+export function MentorRoundSetup({ scope, initial, renderFormBuilder, categories = [] }: { scope: EventScope; initial?: RoundConfig; renderFormBuilder: RoleFormBuilder
+  /** The event's help categories, so a trigger picks one by name. */
+  categories?: Array<{ key: string; label: string }>
+}) {
   const command = useProgrammeCommand(scope, 'admin')
   const [index, setIndex] = useState(String(initial?.index ?? 1))
   const [key, setKey] = useState(initial?.key ?? '')
@@ -37,10 +45,10 @@ export function MentorRoundSetup({ scope, initial, renderFormBuilder }: { scope:
   }}>
     <SetupText label={t`Round index`} type="number" value={index} onChange={setIndex} required /><SetupText label={t`Round key`} value={key} onChange={setKey} required />
     <SetupText label={t`Round label`} value={label} onChange={setLabel} required />
-    <SetupText label={t`Round opens (local time)`} type="datetime-local" value={opens} onChange={setOpens} required /><SetupText label={t`Round closes (local time)`} type="datetime-local" value={closes} onChange={setCloses} required />
+    <SetupText label={t`Round opens`} type="datetime-local" value={opens} onChange={setOpens} required /><SetupText label={t`Round closes`} type="datetime-local" value={closes} onChange={setCloses} required />
     {renderFormBuilder({ schema, onChange: setSchema, disabled: command.isPending })}
     <SetupText label={t`Factual note keys`} value={notes} onChange={setNotes} /><SetupText label={t`Private rating keys`} value={ratings} onChange={setRatings} />
-    <RoundHelpTriggers rules={triggers} onChange={setTriggers} />
+    <RoundHelpTriggers rules={triggers} onChange={setTriggers} questions={questionsIn(schema)} categories={categories} />
     <Toggle checked={fresh} onChange={setFresh}>{t`Permit fresh-eyes exceptions with a reason`}</Toggle><Toggle checked={conflict} onChange={setConflict}>{t`Permit round visit conflict exceptions with a reason`}</Toggle>
     <p className="text-sm text-muted">{t`Judging conflicts remain mandatory regardless of a round visit exception.`}</p>
     <Field label={t`Practice run UUID (blank for production)`}><input className="desk-input" value={practice} onChange={event => setPractice(event.target.value)} /></Field>

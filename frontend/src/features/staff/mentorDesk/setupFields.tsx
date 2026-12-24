@@ -1,10 +1,12 @@
 import { t } from "@lingui/core/macro";
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { EventTimeInput } from '../../events/EventTimeInput'
 import { Field } from '../../../components/ui'
 
 export function SetupText({ label, value, onChange, type = 'text', required = false }: {
   label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean
 }) {
+  if (type === 'datetime-local') return <EventTimeInput label={label} required={required} value={value || null} onChange={next => onChange(next ?? '')} />
   return <Field label={label}><input className="desk-input min-h-11" type={type} required={required}
     value={value} onChange={event => onChange(event.target.value)} /></Field>
 }
@@ -23,10 +25,9 @@ export function iso(value: string) {
   if (!Number.isFinite(date.getTime())) throw new Error(t`Choose a valid date and time.`)
   return date.toISOString()
 }
+/** Times stay instants while they are edited; EventTimeInput shows them on the event clock. */
 export function localDate(value?: string) {
-  if (!value) return ''
-  const date = new Date(value)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return value ?? ''
 }
 
 export function edited(initial: object | undefined, fields: Record<string, unknown>) {
@@ -39,4 +40,15 @@ export function edited(initial: object | undefined, fields: Record<string, unkno
   }
   const source = initial as Record<string, unknown>
   return Object.fromEntries(Object.entries(fields).filter(([key, value]) => JSON.stringify(canonical(value)) !== JSON.stringify(canonical(source[key]))))
+}
+
+/**
+ * The saved row an edit started from. A colleague's newer row never replaces it while the form is open, so the
+ * save carries the version the person saw and is refused instead of overwriting. After our own save it moves on.
+ */
+export function useStartingRow<T extends { version: number }>(row: T) {
+  const [start, setStart] = useState(row)
+  const saved = useRef(false)
+  useEffect(() => { if (saved.current && row.version > start.version) { saved.current = false; setStart(row) } }, [row, start])
+  return [start, () => { saved.current = true }] as const
 }

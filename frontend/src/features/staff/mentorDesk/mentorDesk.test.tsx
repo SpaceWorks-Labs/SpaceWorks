@@ -5,6 +5,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('../../../lib/api', async () => ({ ...await vi.importActual<typeof import('../../../lib/api')>('../../../lib/api'), staffRequest: request }))
 import { MentorAssignmentsPanel } from './MentorAssignmentsPanel'
 import { TeamImportPanel } from './TeamImportPanel'
+import { clearToasts, toastStore } from '../../../components/ui/toastStore'
 import { saveRoundDraft } from './roundDrafts'
 import { expectNoA11yViolations } from '../../../test/axe'
 
@@ -48,5 +49,17 @@ describe('Mentor Desk controls', () => {
     await expect(saveRoundDraft('session', 21, '2000-01-01T00:00:00Z', {})).rejects.toThrow(/closed/)
     await expect(saveRoundDraft('session', 21, '2099-01-01T00:00:00Z', { note: 'x'.repeat(65_000) })).rejects.toThrow(/64 KB/)
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('says the teams were imported (screens-03 F32)', async () => {
+    clearToasts()
+    request.mockImplementation(async (path: string) => path.includes('preview')
+      ? { version: 1, preview_token: 'token', mapping_sha256: 'sum', expires_at: '2099-01-01T00:00:00Z', practice_run_id: 'run', mapping_count: 2 } : {})
+    wrapper(<TeamImportPanel scope={scope} />)
+    fireEvent.change(screen.getByLabelText('Team mapping file'), { target: { files: [new File(['x'], 'teams.csv', { type: 'text/csv' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Validate and preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit import' }))
+    fireEvent.click(screen.getAllByRole('button', { name: /Commit import|Confirm/ }).at(-1)!)
+    await waitFor(() => expect(toastStore.snapshot().map(row => row.message)).toEqual(['Practice teams imported.']))
   })
 })

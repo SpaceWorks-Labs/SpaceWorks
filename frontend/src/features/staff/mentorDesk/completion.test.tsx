@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { expectNoA11yViolations } from '../../../test/axe'
@@ -25,8 +25,8 @@ it('uses the shared form-builder schema and retains a posting after a failed sav
   request.mockRejectedValue(new Error('Issuer authority changed'))
   const view = mount(<PostingEditor scope={scope} onSaved={vi.fn()} renderFormBuilder={({ onChange }) => <button type="button" onClick={() => onChange({ version: 2, questions: [] })}>Use shared form revision</button>} />)
   fireEvent.change(screen.getByLabelText('Posting title'), { target: { value: 'Bench crew' } })
-  fireEvent.change(screen.getByLabelText('Applications open (your local time)'), { target: { value: '2026-12-01T09:00' } })
-  fireEvent.change(screen.getByLabelText('Applications close (your local time)'), { target: { value: '2026-12-01T18:00' } })
+  fireEvent.change(screen.getByLabelText('Applications open'), { target: { value: '2026-12-01T09:00' } })
+  fireEvent.change(screen.getByLabelText('Applications close'), { target: { value: '2026-12-01T18:00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Use shared form revision' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save posting' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Issuer authority changed')
@@ -47,11 +47,12 @@ it('requires an explicit reason when cancelling office-hour bookings to reschedu
   expect(screen.getByLabelText('Reschedule reason')).toBeRequired()
   fireEvent.change(screen.getByLabelText('Reschedule reason'), { target: { value: 'Mentor travel delay' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save shift' }))
-  await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
-  const body = JSON.parse(request.mock.calls[0][1].body)
+  const saved = () => request.mock.calls.filter(([, init]) => init?.method)
+  await waitFor(() => expect(saved()).toHaveLength(1))
+  const body = JSON.parse(saved()[0][1].body)
   expect(body.cancel_bookings).toBe(true)
   expect(body.reason).toBe('Mentor travel delay')
-  expect(request.mock.calls[0][1].method).toBe('PATCH')
+  expect(saved()[0][1].method).toBe('PATCH')
 })
 
 it('edits mentor capacity with a version and keeps input when rejected', async () => {
@@ -64,6 +65,21 @@ it('edits mentor capacity with a version and keeps input when rejected', async (
   expect(await screen.findByRole('alert')).toHaveTextContent('End assignments')
   expect(input).toHaveValue(1)
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ max_active_teams: 1, expected_version: 4 })
+})
+
+it('saves mentor settings against the version the person started from (screens-03 F33)', async () => {
+  const profile = { ...aggregate, state: 'active', assignment_id: 81, skills: ['pcb'], affiliation: '', availability: [], max_active_teams: 4 }
+  let version = 4
+  request.mockImplementation(async () => ({ ...profile, version }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><MentorSettingsPanel scope={scope} assignmentId={81} /></QueryClientProvider>)
+  fireEvent.change(await screen.findByLabelText('Maximum active teams (1–100)'), { target: { value: '2' } })
+  version = 5
+  await act(async () => { await client.refetchQueries() })
+  fireEvent.click(screen.getByRole('button', { name: 'Save mentor settings' }))
+  const saves = () => request.mock.calls.filter(([, init]) => init?.method)
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ max_active_teams: 2, expected_version: 4 })
 })
 
 it('configures bounded help expiry and open limits', async () => {
@@ -136,8 +152,8 @@ it('configures help triggers using shared-form question references', async () =>
   const view = mount(<MentorRoundSetup scope={scope} renderFormBuilder={() => <p>Shared form builder</p>} />)
   fireEvent.change(screen.getByLabelText('Round key'), { target: { value: 'progress' } })
   fireEvent.change(screen.getByLabelText('Round label'), { target: { value: 'Progress' } })
-  fireEvent.change(screen.getByLabelText('Round opens (local time)'), { target: { value: '2026-12-01T09:00' } })
-  fireEvent.change(screen.getByLabelText('Round closes (local time)'), { target: { value: '2026-12-01T10:00' } })
+  fireEvent.change(screen.getByLabelText('Round opens'), { target: { value: '2026-12-01T09:00' } })
+  fireEvent.change(screen.getByLabelText('Round closes'), { target: { value: '2026-12-01T10:00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add help trigger' }))
   for (const [label, value] of [['Trigger 1 key', 'followup'], ['Trigger 1 question ID', 'needs_help'], ['Trigger 1 help category key', 'pcb']]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } })

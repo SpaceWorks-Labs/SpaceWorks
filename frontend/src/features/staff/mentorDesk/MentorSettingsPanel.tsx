@@ -4,12 +4,13 @@ import { DetailLayout } from '../../../components/layouts'
 import { Card, Field } from '../../../components/ui'
 import type { Aggregate, EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand, useProgrammeDetail } from '../../events/contributions/api'
-import { SetupText, tags, iso, localDate, edited } from './setupFields'
+import { SetupText, tags, iso, localDate, edited, useStartingRow } from './setupFields'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 interface Profile extends Aggregate { assignment_id: number; skills: string[]; availability: Array<{ starts_at: string; ends_at: string }>; affiliation: string; max_active_teams: number }
-function ProfileEditor({ scope, row }: { scope: EventScope; row: Profile }) {
+function ProfileEditor({ scope, row: latest }: { scope: EventScope; row: Profile }) {
+  const [row, savedHere] = useStartingRow(latest)
   const command = useProgrammeCommand(scope, 'admin')
   const [skills, setSkills] = useState(row.skills.join(', '))
   const [affiliation, setAffiliation] = useState(row.affiliation)
@@ -18,7 +19,7 @@ function ProfileEditor({ scope, row }: { scope: EventScope; row: Profile }) {
   const [error, setError] = useState<unknown>(null)
   return <form className="grid gap-4" onSubmit={event => { event.preventDefault(); setError(null)
     try { command.mutate({ path: `/mentor-profiles/${row.assignment_id}/`, method: 'PATCH', version: row.version,
-      fields: edited(row, { skills: tags(skills), affiliation, max_active_teams: Number(capacity), availability: windows.map(value => ({ starts_at: iso(value.starts_at), ends_at: iso(value.ends_at) })) }) }) }
+      fields: edited(row, { skills: tags(skills), affiliation, max_active_teams: Number(capacity), availability: windows.map(value => ({ starts_at: iso(value.starts_at), ends_at: iso(value.ends_at) })) }) }, { onSuccess: savedHere }) }
     catch (cause) { setError(cause) }
   }}>
     <SetupText label={t`Mentor skills, separated by commas`} value={skills} onChange={setSkills} />
@@ -26,8 +27,8 @@ function ProfileEditor({ scope, row }: { scope: EventScope; row: Profile }) {
     <SetupText label={t`Maximum active teams (1–100)`} type="number" value={capacity} onChange={setCapacity} />
     <fieldset className="grid gap-3"><legend className="mb-2 font-semibold">{t`Availability windows`}</legend>
       {windows.map((window, index) => <div key={index} className="grid gap-2 sm:grid-cols-3">
-        <SetupText label={t`Window ${ph({ number: index + 1 })} starts (local time)`} type="datetime-local" value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
-        <SetupText label={t`Window ${ph({ number: index + 1 })} ends (local time)`} type="datetime-local" value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
+        <SetupText label={t`Window ${ph({ number: index + 1 })} starts`} type="datetime-local" value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
+        <SetupText label={t`Window ${ph({ number: index + 1 })} ends`} type="datetime-local" value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
         <button type="button" className="desk-button min-h-11" onClick={() => setWindows(windows.filter((_, i) => i !== index))}>{t`Remove window ${ph({ number: index + 1 })}`}</button>
       </div>)}
       <button type="button" className="desk-button min-h-11" disabled={windows.length >= 50} onClick={() => setWindows([...windows, { starts_at: '', ends_at: '' }])}>{t`Add availability window`}</button>
@@ -44,7 +45,11 @@ export function MentorSettingsPanel({ scope, assignmentId }: { scope: EventScope
     main={<Card>{query.data ? <ProfileEditor key={query.data.id} scope={scope} row={query.data} /> : null}</Card>} />
 }
 
-export function HelpCategoryEditor({ scope, initial }: { scope: EventScope; initial?: Aggregate & { key: string; label: string; skill_tags: string[]; priority: number; open_limit: number; claim_minutes: number; expiry_minutes: number; organizer_contact_action: string } }) {
+type HelpCategory = Aggregate & { key: string; label: string; skill_tags: string[]; priority: number; open_limit: number; claim_minutes: number; expiry_minutes: number; organizer_contact_action: string }
+const newCategory = { version: 0 } as HelpCategory
+export function HelpCategoryEditor({ scope, initial: latest }: { scope: EventScope; initial?: HelpCategory }) {
+  const [start, savedHere] = useStartingRow(latest ?? newCategory)
+  const initial = latest ? start : undefined
   const command = useProgrammeCommand(scope, 'admin')
   const [key, setKey] = useState(initial?.key ?? '')
   const [label, setLabel] = useState(initial?.label ?? '')
@@ -56,7 +61,7 @@ export function HelpCategoryEditor({ scope, initial }: { scope: EventScope; init
   const [contact, setContact] = useState(initial?.organizer_contact_action ?? '')
   return <Card><h2 className="title-section">{t`Help category`}</h2><form className="mt-4 grid gap-4" onSubmit={event => {
     event.preventDefault(); command.mutate({ path: initial ? `/help-types/${initial.id}/` : '/help-types/', method: initial ? 'PATCH' : 'POST', version: initial?.version ?? 0,
-      fields: edited(initial, { key, label, skill_tags: tags(skills), priority: Number(priority), open_limit: Number(limit), claim_minutes: Number(claim), expiry_minutes: Number(expiry), organizer_contact_action: contact }) })
+      fields: edited(initial, { key, label, skill_tags: tags(skills), priority: Number(priority), open_limit: Number(limit), claim_minutes: Number(claim), expiry_minutes: Number(expiry), organizer_contact_action: contact }) }, { onSuccess: savedHere })
   }}>
     <SetupText label={t`Category key`} value={key} onChange={setKey} required /><SetupText label={t`Category label`} value={label} onChange={setLabel} required />
     <SetupText label={t`Category skills`} value={skills} onChange={setSkills} /><SetupText label={t`Priority (0–100)`} type="number" value={priority} onChange={setPriority} />

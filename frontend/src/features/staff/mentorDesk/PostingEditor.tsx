@@ -17,10 +17,12 @@ export interface PostingConfig extends Aggregate {
 }
 export type RoleFormBuilder = (input: { schema: Record<string, unknown>; onChange: (schema: Record<string, unknown>) => void; disabled: boolean }) => ReactNode
 
-export function PostingEditor({ scope, initial, renderFormBuilder, onSaved }: {
+export function PostingEditor({ scope, initial: latest, renderFormBuilder, onSaved }: {
   scope: EventScope; initial?: PostingConfig; renderFormBuilder: RoleFormBuilder; onSaved: () => void
 }) {
   const command = useProgrammeCommand(scope, 'admin')
+  // The list refetches while this form is open; the save must carry the version the person started from.
+  const [initial] = useState(latest)
   const [title, setTitle] = useState(initial?.title ?? '')
   const [role, setRole] = useState(initial?.role ?? 'volunteer')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -54,8 +56,8 @@ export function PostingEditor({ scope, initial, renderFormBuilder, onSaved }: {
       <Field label={t`Briefing`}><textarea className="desk-input" maxLength={10000} value={briefing} onChange={event => setBriefing(event.target.value)} /></Field>
       <SetupText label={t`Skills, separated by commas`} value={skills} onChange={setSkills} />
       <Field label={t`Visibility`}><select className="desk-input min-h-11" value={visibility} onChange={event => setVisibility(event.target.value)}><option value="public">{t`Public`}</option><option value="members">{t`Members`}</option><option value="audience_organizations">{t`Audience organizations`}</option></select></Field>
-      <SetupText label={t`Applications open (your local time)`} type="datetime-local" value={opens} onChange={setOpens} required />
-      <SetupText label={t`Applications close (your local time)`} type="datetime-local" value={closes} onChange={setCloses} required />
+      <SetupText label={t`Applications open`} type="datetime-local" value={opens} onChange={setOpens} required />
+      <SetupText label={t`Applications close`} type="datetime-local" value={closes} onChange={setCloses} required />
       <Toggle checked={approval} onChange={setApproval}>{t`Organizer approval required`}</Toggle>
       <Toggle checked={waiver} onChange={setWaiver}>{t`Host waiver required`}</Toggle>
       <SetupText label={t`Required training IDs`} value={training} onChange={setTraining} />

@@ -7,6 +7,7 @@ import { DetailLayout } from '../../../components/layouts'
 import { ActionControl, Card, Field, StatusPill } from '../../../components/ui'
 import { basePath, errorText, requestFor, useProgrammeCommand } from '../../events/contributions/api'
 import type { Aggregate, EventScope } from '../../events/contributions/types'
+import { toast } from '../../../components/ui/toastStore'
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 interface ImportPreview extends Aggregate { preview_token: string; mapping_sha256: string; expires_at: string; practice_run_id: string | null; mapping_count: number }
@@ -48,7 +49,7 @@ export function TeamImportPanel({ scope, canExport = false }: { scope: EventScop
       {preview.data ? <ActionControl primary action={{ label: t`Commit import`, pending: commit.isPending,
         confirm: { title: preview.data.practice_run_id ? t`Start this practice session?` : t`Import production team mappings?`, message: t`The validated mapping will be checked once more before it is committed.` },
         onClick: () => { if (preview.data) commit.mutate({ path: '/teams-import/commit/', version: preview.data.version,
-          fields: { preview_token: preview.data.preview_token, mapping_sha256: preview.data.mapping_sha256 } }, { onSuccess: () => preview.reset() }) } }} /> : null}
+          fields: { preview_token: preview.data.preview_token, mapping_sha256: preview.data.mapping_sha256 } }, { onSuccess: () => { toast(preview.data?.practice_run_id ? t`Practice teams imported.` : t`Team mappings imported.`); preview.reset() } }) } }} /> : null}
     </div>
     {canExport ? <div className="mt-6 flex flex-wrap gap-3" role="group" aria-label={t`Export explicit team mappings`}>
       <ActionControl action={{ label: t`Export CSV`, pending: download.isPending, onClick: () => download.mutate('csv') }} />

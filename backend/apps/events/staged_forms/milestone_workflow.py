@@ -1,5 +1,6 @@
 """Shortlist publication is checklist history, never an admission transition."""
 from django.utils import timezone
+from apps.events import unit_scope
 from apps.events import event_authority
 from apps.events.hackathons.admission_models import HackathonConfig
 from apps.payments.event_payouts.errors import require
@@ -22,6 +23,8 @@ def shortlist(*, event_id, actor, data):
         live_permission = shortlist_permission(ctx.event.pk)
         if live_permission != permission:
             event_authority.require(ctx.actor, ctx.event, live_permission)
+        for owner_id in owners:  # decision 2237: a unit-limited organiser shortlists their own unit only
+            unit_scope.require(ctx.actor, ctx.event.makerspace_id, owner_id)
         if ctx.replay:
             return ctx.replay
         require(data["expected_version"] == ctx.event.version, "stale_version")

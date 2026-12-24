@@ -1,5 +1,6 @@
 """Manager CAS commands retain responses/history and never change admission."""
 from django.utils import timezone
+from apps.events import unit_scope
 from apps.events import event_authority
 from apps.events.programme.form_models import EventFormRevision
 from apps.payments.event_payouts.errors import require
@@ -13,6 +14,7 @@ def manage(*, event_id, actor, assignment_id, data, action):
     seed = StageFormAssignment.objects.get(pk=assignment_id, event_id=event_id)
     with command(event_id=event_id, actor=actor, data=data, action=f"stage_assignment.{action}:{assignment_id}",
         permission="manage_registrations", account_ids=(seed.owner_member_id,)) as ctx:
+        unit_scope.require(ctx.actor, ctx.event.makerspace_id, seed.owner_member_id)
         if ctx.replay:
             return ctx.replay
         from .definition_models import EventStageForm

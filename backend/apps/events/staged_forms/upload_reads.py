@@ -8,6 +8,7 @@ from django.http import HttpResponse, StreamingHttpResponse
 from apps.accounts import rbac
 from apps.accounts.reauthentication import binding
 from apps.events import event_authority
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.forms_schema.sensitive_policy import permitted_questions
 from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_range, stream_private, PrivateTransportError
 from apps.payments.event_payouts.errors import require
@@ -96,6 +97,9 @@ def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=
     asset = StageFormAsset.objects.select_related("event__makerspace", "assignment__stage_form").get(pk=asset_id, event_id=event_id)
     if not staff:
         require(asset.owner_member_id == request.user.pk and asset.assignment.stage_form_id == stage_form_id, "not_found", status=404)
+    else:  # decision 2237: another unit's files are as absent as a missing one
+        require_user_in_scope(request.user, asset.event.makerspace_id, asset.owner_member_id,
+                              rbac.Action.VIEW_FINANCE if viewer == "finance" else rbac.Action.MANAGE_EVENTS)
     require_module(asset.event.makerspace, "events")
     assert_write_allowed(asset.event.makerspace_id)
     require_active_principal(request.user, asset.event.makerspace)

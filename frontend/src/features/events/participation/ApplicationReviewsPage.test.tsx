@@ -3,10 +3,24 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { memberRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { ApplicationReviewsPage } from "./ApplicationReviewsPage";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), memberRequest: vi.fn() }));
 vi.mock("../../help/PageHelp", () => ({ PageHelp: () => null }));
+
+it("retries a failed list of reviews and says what a review still needs (screens-05 F22, F31)", async () => {
+  let down = true;
+  vi.mocked(memberRequest).mockImplementation(async path => {
+    if (path.includes("my-application-reviews")) return [{ id: 1, event_id: 7, event_title: "Workshop", name: "Review", criteria: [{ key: "idea", label: "Idea" }] }];
+    if (down) { down = false; throw new StructuredApiError(500, { detail: "Broken" }); }
+    return { assignments: [{ id: 2, state: "assigned", allowed_actions: ["submit"], application: { id: 4, alias: "Applicant A", answers: [] } }] };
+  });
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ApplicationReviewsPage /></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("button", { name: "Submit review" })).toHaveAccessibleDescription("Score every question first.");
+});
 
 it("renders answer labels and refreshes stage counts only after confirmed recusal", async () => {
   let recused = false;

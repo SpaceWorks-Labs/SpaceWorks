@@ -31,7 +31,7 @@ export function ApplicationReviewsPage() {
   return <div className="mx-auto grid max-w-3xl gap-4 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="font-display text-2xl text-ink">{t`Application reviews`}</h1>
-      <PageHelp article="member/event-participation" topic="reviewing applications" className="" />
+      <PageHelp article="member/event-participation" topic={t`reviewing applications`} className="" />
     </div>
     {stages.isLoading ? <LogoLoader label={t`Loading review stages…`} size={48} className="min-h-16 py-3" /> : null}
     {/* Decision 588: Retry only for an outage; a refusal keeps its explanation and gets the way back instead. */}
@@ -66,7 +66,9 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
     <h2 className="text-lg font-semibold text-ink">{stage.name}</h2>
     {stage.guidance ? <p className="text-sm text-muted">{stage.guidance}</p> : null}
     {stage.blind ? <p className="text-sm text-muted">{t`Blind review: names and identifying answers are hidden. Do not try to identify applicants.`}</p> : null}
-    {work.error || submit.error ? <ErrorText message={commandErrorText(work.error ?? submit.error)} /> : null}
+    {work.isLoading ? <LogoLoader label={t`Loading your reviews…`} size={48} className="min-h-16 py-3" /> : null}
+    {work.error || submit.error ? <ErrorText message={commandErrorText(work.error ?? submit.error)}
+      onRetry={work.error && isRetryable(work.error) ? () => { void work.refetch(); } : undefined} /> : null}
     {work.data?.assignments.map(row => <Card key={row.id}><div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-ink">{row.application.alias}</p>
         <StatusBadge status={row.state} label={stateLabel(row.state)} /></div>
@@ -85,8 +87,9 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
         <label className="grid gap-1 text-sm text-ink">{t`Private notes`}<textarea className="desk-input min-h-16" maxLength={5000}
           value={notes[row.id] ?? ""} onChange={e => setNotes({ ...notes, [row.id]: e.target.value })} /></label>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="desk-button" disabled={submit.isPending
-            || Object.keys(scores[row.id] ?? {}).length !== stage.criteria.length}>{t`Submit review`}</button>
+          <ActionControl submit action={{ label: t`Submit review`, pendingLabel: t`Submitting…`, pending: submit.isPending && submit.variables?.id === row.id,
+            disabled: submit.isPending || Object.keys(scores[row.id] ?? {}).length !== stage.criteria.length,
+            disabledReason: submit.isPending ? t`Wait for the other review to finish saving.` : t`Score every question first.` }} />
           <ActionControl action={{ label: t`I have a conflict`, disabled: submit.isPending,
             confirm: { title: t`Recuse yourself from this review?`, message: t`You will give up this assignment. This action cannot be undone.`,
               confirmLabel: t`Recuse myself` },

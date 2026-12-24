@@ -186,7 +186,7 @@ describe("review-panel workspace", () => {
     expect(screen.getByText("To review")).toBeVisible();
     expect(screen.getByText("Blind review: names and identifying answers are hidden. Do not try to identify applicants.")).toBeVisible();
     const submit = screen.getByRole("button", { name: "Submit review" });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-disabled", "true");
     const radios = screen.getAllByRole("radio");
     fireEvent.click(radios[2]); fireEvent.click(radios[9]);
     fireEvent.change(screen.getByLabelText("Private notes"), { target: { value: "Strong." } });
@@ -236,7 +236,7 @@ describe("review-panel workspace", () => {
     fireEvent.click(radios[0]); fireEvent.click(radios[5]);
     mocks.request.mockReturnValue(new Promise(() => undefined));
     fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Submit review" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Submit(ting)?|^Sending/ })).toBeDisabled());
     expect(screen.getByRole("button", { name: "I have a conflict" })).toBeDisabled();
   });
   it("role: a reviewer sees only their own assignments, read from the my-reviews route", async () => {

@@ -337,6 +337,24 @@ describe("TenantMigrationPanel cutover", () => {
     expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
   });
 
+  it("purges the space of an aborted import from its card, after the slug is typed", async () => {
+    installApi({ imports: [{ ...completed, target_lifecycle_state: "aborted" }], pairings: [pairing], post: () => Promise.resolve(undefined) });
+    const answer = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation((path: string, ...rest: unknown[]) => path === "/admin/platform/space-health/99"
+      ? Promise.resolve({ id: 99, name: "Forge", slug: "forge-copy", lifecycle_state: "aborted" }) : answer(path, ...rest));
+    renderPanel();
+    await goToStep(5);
+    fireEvent.click(await screen.findByRole("button", { name: "Purge this space" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/People who came only with this import are deleted too\./)).toBeVisible();
+    const submit = within(dialog).getByRole("button", { name: "Purge for good" });
+    expect(submit).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "forge-copy" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
+      "/admin/platform/spaces/99/purge", { method: "POST", body: JSON.stringify({ confirm_slug: "forge-copy" }) }, "platform"));
+  });
+
   it("uses persisted ACTIVE state after reload and hides one-way cutover actions", async () => {
     installApi({
       imports: [{ ...completed, target_lifecycle_state: "active" }],

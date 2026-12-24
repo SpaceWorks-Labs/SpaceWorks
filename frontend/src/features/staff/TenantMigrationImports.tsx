@@ -18,6 +18,7 @@ import {
   type ReceiptEnvelope,
   type VerificationReport,
 } from "./tenantMigrationApi";
+import { AbortedImportPurge } from "./AbortedImportPurge";
 import { PairingAbortReceipt } from "./PairingAbortReceipt";
 import { TenantMigrationIdentityDecisions } from "./TenantMigrationIdentityDecisions";
 import { ImportUploadResume, useImportArchiveUpload } from "./TenantMigrationUpload";
@@ -175,6 +176,7 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
       {/* The stored receipt, so a reload never loses it. Reading it aborts nothing (screens-01b-r2 F3). */}
       {abortSigned && !abort.data && !storedReceipt.data ? <button className="desk-button mt-3" type="button"
         disabled={storedReceipt.isPending} onClick={() => storedReceipt.mutate()}>{storedReceipt.isPending ? t`Getting the receipt…` : t`Show the abort receipt again`}</button> : null}
+      {phase === "cutover" && lifecycle === "ABORTED" && verification.data ? <AbortedImportPurge spaceId={verification.data.target_makerspace_id} /> : null}
     </article> : null}
     {/* Materialising attests to these decisions, so the verify step shows them right above it. */}
     <TenantMigrationIdentityDecisions job={job} active={active && phase !== "cutover" && (job.status === "awaiting_identity" || job.status === "ready")} />

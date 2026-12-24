@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SUPPORTED_LOCALES } from "../../generated/locales";
 import { localeSource, setExplicitLocale } from "../../lib/i18n";
@@ -39,7 +39,26 @@ describe("LanguageSwitcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Language: English" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /English/ }));
     await waitFor(() => expect(persist).toHaveBeenCalledWith("en"));
-    expect(localeSource()).toBe("explicit");
+    await waitFor(() => expect(localeSource()).toBe("explicit"));
+  });
+
+  it("saves to the account before the switch, which reloads the page, and waits at most three seconds (screens-06 F16)", async () => {
+    let saved!: () => void;
+    render(<LanguageSwitcher variant="select" onPersist={() => new Promise<void>((resolve) => { saved = resolve; })} />);
+    const field = screen.getByLabelText("Language");
+    fireEvent.change(field, { target: { value: "de" } });
+    expect(field).toHaveValue("de");
+    expect(document.documentElement.lang).toBe("en");
+    await act(async () => saved());
+    expect(document.documentElement.lang).toBe("de");
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } }); // "Use the space's default": the account gets null
+      expect(localeSource()).toBe("explicit");
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(localeSource()).not.toBe("explicit");
+    } finally { vi.useRealTimers(); }
   });
 
   it("reports a failed account save without losing the browser choice", async () => {

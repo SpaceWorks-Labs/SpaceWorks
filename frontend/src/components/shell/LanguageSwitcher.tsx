@@ -14,6 +14,11 @@ import { focusRing } from "./types";
 type Choice = { code: LocaleCode | null; label: string };
 type Props = { variant?: "menu" | "select"; onPersist?: (code: LocaleCode | null) => Promise<unknown> };
 
+/** The registry as a plain list: its generated type has a fixed length, so comparing that length would not compile. */
+const LOCALES: readonly { code: LocaleCode; label: string }[] = SUPPORTED_LOCALES;
+/** The longest a choice waits for the account to be saved before it applies anyway. */
+const SAVE_WAIT_MS = 3000;
+
 const snapshot = () => `${activeLocale()}|${localeSource()}`;
 
 function useLocaleState() {
@@ -26,22 +31,28 @@ export function LanguageSwitcher({ variant = "menu", onPersist }: Props) {
   const { code, source } = useLocaleState();
   const [error, setError] = useState("");
   const choices: Choice[] = [
-    ...SUPPORTED_LOCALES.map((locale) => ({ code: locale.code as LocaleCode, label: locale.label })),
-    ...(onPersist && SUPPORTED_LOCALES.length > 1 ? [{ code: null, label: t`Use the space's default` }] : []),
+    ...LOCALES,
+    ...(onPersist && LOCALES.length > 1 ? [{ code: null, label: t`Use the space's default` }] : []),
   ];
-  const selected = source === "explicit" || !onPersist || SUPPORTED_LOCALES.length === 1 ? code : null;
+  const [saving, setSaving] = useState<{ code: LocaleCode | null } | null>(null);
+  const selected = saving ? saving.code : source === "explicit" || !onPersist || LOCALES.length === 1 ? code : null;
   const choose = async (next: LocaleCode | null) => {
     setError("");
+    if (!onPersist) { setExplicitLocale(next); return; }
+    // Applying another language reloads the page, which would cut off a save that first has to renew the sign-in.
+    setSaving({ code: next });
+    let timer = 0;
     try {
-      // Started before the switch: applying another language reloads the page.
-      const saving = onPersist?.(next);
-      setExplicitLocale(next);
-      await saving;
+      await Promise.race([onPersist(next), new Promise((resolve) => { timer = window.setTimeout(resolve, SAVE_WAIT_MS); })]);
     } catch {
       setError(t`Your language could not be saved to your account. It still applies in this browser.`);
+    } finally {
+      window.clearTimeout(timer);
+      setSaving(null);
+      setExplicitLocale(next);
     }
   };
-  const current = SUPPORTED_LOCALES.find((locale) => locale.code === code)?.label ?? code;
+  const current = LOCALES.find((locale) => locale.code === code)?.label ?? code;
   if (variant === "select") {
     return <div className="grid gap-1">
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Language`}

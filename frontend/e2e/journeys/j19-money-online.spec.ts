@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   MANAGER, StaffApi, memberApi, memberArea, pendingEventCharge, rowsOf, staffConsole, unique, type MemberPayment,
 } from "../r2";
+import { ownText } from "../helpers";
 import { DESK, PHONE, apiUrl, expectAudit, expectNoSideScroll, newPerson, withModuleOff } from "./support-a";
 import { PaymentStandIn, STANDIN_KEYS, chargeRow, confirmIdentity, memberChargeRow, pressSwitch, requireLocalStack, space } from "./support-b";
 
@@ -98,7 +99,7 @@ test("a member pays online, a declined card and a forged notice change nothing, 
   await test.step("coming back without paying leaves the debt", async () => {
     await openCheckout(phone, charge.subject_label);
     await phone.goto(space("member/payments?checkout=cancelled"));
-    await expect(phone.getByText(/Checkout was cancelled and nothing was charged/)).toBeVisible();
+    await expect(ownText(phone, /Checkout was cancelled and nothing was charged/)).toBeVisible();
     await expect(memberChargeRow(phone, charge.subject_label).getByText("Pending", { exact: true })).toBeVisible();
     await expectNoSideScroll(phone);
   });
@@ -120,7 +121,7 @@ test("a member pays online, a declined card and a forged notice change nothing, 
     await phone.getByRole("link", { name: "Pay with the test card" }).click();
     await expect(phone.getByRole("heading", { name: "Payment received" })).toBeVisible();
     await phone.getByRole("link", { name: "Return to the space" }).click();
-    await expect(phone.getByText(/Your payment is being confirmed by the provider/)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, /Your payment is being confirmed by the provider/)).toBeVisible({ timeout: 15_000 });
     const row = memberChargeRow(phone, charge.subject_label);
     await expect(row.getByText("Paid online", { exact: true })).toBeVisible({ timeout: 35_000 });
     await expect(row.getByText("Paid with Visa ••1111")).toBeVisible();

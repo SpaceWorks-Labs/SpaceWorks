@@ -4,13 +4,14 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api/errors";
 import { PausedTenantGate } from "./PausedTenantGate";
-import { safeMovedTo } from "./SpaceGoneScreen";
+// The real answers; `backend/tests/answer_contracts/test_small_answers.py` proves them.
+import answers from "../../../../backend/tests/answer_contracts/fixtures/space-availability.json";
 
 const { publicV1Request } = vi.hoisted(() => ({ publicV1Request: vi.fn() }));
 vi.mock("../../lib/api", async importOriginal => ({ ...await importOriginal<object>(), publicV1Request }));
 
 // UX-D (decision 1100): a closed (archived) or moved (tenant-migrated) space gets its own screen instead of
-// the generic not-found, built to the availability contract `{ state: "archived" | "moved", moved_to? }`.
+// the generic not-found, built to the availability contract `{ state }`.
 async function gate(answer: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   publicV1Request.mockResolvedValue(answer);
@@ -23,24 +24,17 @@ beforeEach(() => { publicV1Request.mockReset(); });
 
 describe("closed and moved spaces", () => {
   it("says an archived space has closed, with a way on", async () => {
-    await gate({ state: "archived" });
+    await gate(answers.archived);
     expect(await screen.findByRole("heading", { name: "This space has closed" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Find another space" })).toHaveAttribute("href", "/");
     expect(screen.queryByText("Not found page")).toBeNull();
   });
 
-  it("sends a moved space's visitors to its new address", async () => {
-    await gate({ state: "moved", moved_to: "https://new.example.org/m/north-lab" });
+  it("tells a moved space's visitors to ask the space, and offers no address (api-contract F6)", async () => {
+    await gate(answers.moved);
     expect(await screen.findByRole("heading", { name: "This space has moved" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to its new address" })).toHaveAttribute("href", "https://new.example.org/m/north-lab");
-  });
-
-  it("never links to an unsafe address, and says to contact the space instead", async () => {
-    await gate({ state: "moved", moved_to: "javascript:alert(1)" });
-    expect(await screen.findByText("Contact the space for its new address.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Go to its new address" })).toBeNull();
-    expect(safeMovedTo("http://plain.example")).toBe("");
-    expect(safeMovedTo("//evil.example")).toBe("");
-    expect(safeMovedTo("/m/x")).toBe("/m/x");
+    expect(screen.getByText("Contact the space for its new address.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Find another space" })).toHaveAttribute("href", "/");
+    expect(screen.getAllByRole("link").filter(link => !["/", "#main-content"].includes(link.getAttribute("href") ?? ""))).toEqual([]);
   });
 });

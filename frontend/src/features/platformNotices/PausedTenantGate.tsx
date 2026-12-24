@@ -48,7 +48,7 @@ export function PausedTenantGate({ slug, children }: { slug: string; children: R
   }
   // UX-D (decision 1100): a closed or moved space gets its own screen, not the generic not-found.
   if (notFound && (availability.data?.state === "archived" || availability.data?.state === "moved")) {
-    return <SpaceGoneScreen state={availability.data.state} movedTo={availability.data.moved_to} />;
+    return <SpaceGoneScreen state={availability.data.state} />;
   }
   return <>{children}</>;
 }

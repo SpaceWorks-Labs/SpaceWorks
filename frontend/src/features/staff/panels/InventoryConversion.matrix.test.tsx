@@ -113,9 +113,11 @@ describe("conversion dialog conditions", () => {
     request.mockImplementation(async () => { if (fail) throw apiError(503, {}); return preview(); });
     wrap(<Detail />);
     fireEvent.click(screen.getByRole("button", { name: "Change to individual units…" }));
-    expect(await screen.findByText("Couldn't load the conversion check. Try again.")).toBeInTheDocument();
+    // Every read fails here, so the item behind the dialog offers its own Retry too: press the dialog's.
+    const dialog = within(await screen.findByRole("dialog", { name: "Change how Drill is tracked" }));
+    expect(await dialog.findByText("Couldn't load the conversion check. Try again.")).toBeInTheDocument();
     fail = false;
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("button", { name: "Convert to individual units" })).toBeEnabled();
   });
   it("words the individual → count direction with the units retired and QR revoked", async () => {

@@ -32,3 +32,9 @@ it("restores a template editor from a deep link", async () => {
   expect(await screen.findByRole("heading", { name: "Template editor" })).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith("/admin/makerspace/7/email-templates");
 });
+it("says the built-in text is sent for a stored template that cannot be used, and why", async () => {
+  request.mockResolvedValue([{ ...template, is_overridden: true, problem: "Invalid block tag: lorem." }]);
+  open();
+  expect(await screen.findByText("Built-in text is sent")).toBeVisible();
+  expect(screen.getByText(/Invalid block tag: lorem\./)).toBeVisible();
+});

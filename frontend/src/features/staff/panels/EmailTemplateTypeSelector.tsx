@@ -5,6 +5,7 @@ export type MachineTypeOption = {
   name: string;
   is_active: boolean;
   is_overridden: boolean;
+  problem?: string;
 };
 
 export function EmailTemplateTypeSelector({

@@ -4,7 +4,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
-import { ListRow, StatusPill } from "../../../components/ui";
+import { Callout, ListRow, StatusPill } from "../../../components/ui";
 import { useSearchParams } from "react-router-dom";
 import { staffRequest } from "../../../lib/api";
 import { EmailTemplateEditor, type SelectedTemplate, type TemplateSummary } from "./EmailTemplateEditor";
@@ -77,11 +77,19 @@ export function EmailTemplatesPanel({ makerspace }: { makerspace: Makerspace }) 
     activeTab={streamFilter} body={{ kind: "rows", rows: grouped.filter(group => streamFilter === "all" || group.stream === streamFilter).map(group =>
       <div key={group.stream} className="grid gap-5">{group.audiences.map(audience => <section key={audience.audience} className="grid gap-3">
         <h2 className="title-section">{t`To ${ph({ templateCategoryLabel: templateCategoryLabel(audience.audience) })}`}</h2>
-        {audience.templates.map(template => <ListRow key={`${template.stream}:${template.audience}:${template.key}`} title={template.label}
+        {audience.templates.map(template => { const problem = skippedReason(template); return <div key={`${template.stream}:${template.audience}:${template.key}`} className="grid gap-2"><ListRow title={template.label}
           meta={t`Sent when ${ph({ notificationEventLabel: notificationEventLabel(template.key) })} · ${ph({ templateCategoryLabel: templateCategoryLabel(group.stream) })}`}
-          right={<StatusPill label={template.is_overridden || template.overridable_types.some(type => type.is_overridden) ? t`Edited` : t`Default`} tone={template.is_overridden ? "warn" : "neutral"} />}
-          onClick={() => { setSelected(selectTemplate(template)); const next = new URLSearchParams(search); next.set("template", `${template.stream}:${template.audience}:${template.key}`); setSearch(next); }} />)}
+          right={<StatusPill label={problem ? t`Built-in text is sent` : template.is_overridden || template.overridable_types.some(type => type.is_overridden) ? t`Edited` : t`Default`} tone={problem || template.is_overridden ? "warn" : "neutral"} />}
+          onClick={() => { setSelected(selectTemplate(template)); const next = new URLSearchParams(search); next.set("template", `${template.stream}:${template.audience}:${template.key}`); setSearch(next); }} />
+          {problem ? <Callout size="inline" tone="warn" lead={t`This template cannot be used, so the built-in text is sent instead.`} body={t`${ph({ problem })} Edit the message to fix it.`} /> : null}
+        </div>; })}
       </section>)}</div>) }} />;
+}
+
+/** Why sending skips the space default or a type override on this row; "" when nothing is skipped. */
+function skippedReason(template: TemplateSummary) {
+  if (template.is_active && template.problem) return template.problem;
+  return template.overridable_types.find(type => type.is_active && type.problem)?.problem ?? "";
 }
 
 function groupTemplates(rows: TemplateSummary[]): GroupedTemplates {

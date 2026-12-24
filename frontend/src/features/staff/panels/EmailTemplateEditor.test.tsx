@@ -53,3 +53,9 @@ it("shows a standard retry for failed previews", async () => {
   fireEvent.click(retry);
   expect(await screen.findByText("Rendered")).toBeInTheDocument();
 });
+it("tells staff why the stored template is not the one being sent", async () => {
+  request.mockImplementation((url: string) => url.endsWith("/preview") ? Promise.resolve({ subject: "Ready", text_body: "Hello", html_body: "" }) : Promise.resolve({ ...detail, is_overridden: true, problem: "Invalid block tag: lorem." }));
+  open();
+  expect(await screen.findByText(/Invalid block tag: lorem\./)).toBeVisible();
+  expect(screen.getByText("Built-in text is sent")).toBeVisible();
+});

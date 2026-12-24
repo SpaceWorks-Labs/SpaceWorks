@@ -12,12 +12,15 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.devices.adapter_access import ACCESS_SWITCH, authorize_staff, require_adapters
 from apps.devices.models import AdapterCredential
 from apps.devices.services_adapter_core import AdapterError, credential_digest
 from apps.devices.services_locks import lock_tenant
+from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_user_in_scope
 
+SCOPE = rbac.Action.MANAGE_DEVICES
 PIN = re.compile(r"^[0-9]{6,12}$")
 COMMON_PINS = frozenset({"123123", "121212", "112233", "123321", "654321", "696969", "159753", "147258", "520520",
                          "123654", "102030", "101010", "202020", "007007", "131313", "123456789", "987654321"})
@@ -51,6 +54,7 @@ def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
     if member is None or not MakerspaceMembership.objects.filter(
             makerspace_id=makerspace_id, user=member, status="active").exists():
         raise NotFound()
+    require_user_in_scope(actor, makerspace_id, member.pk, SCOPE)  # decision 2240: same 404 as no such member
     digest = credential_digest(makerspace_id, kind, secret, user_id=member.pk if kind == "pin" else None)
     try:
         with transaction.atomic():
@@ -69,7 +73,6 @@ def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
 
 
 def disable_credential(actor, credential_id):
-    from apps.accounts import rbac
     from apps.admin_api.permissions import gate_local_action
     # 593(1)/744: staff standing without manage_devices is 403 after the adapter gate; others keep the 404.
     gate_local_action(actor, rbac.Action.MANAGE_DEVICES, AdapterCredential.objects.all(), pk=credential_id,
@@ -79,6 +82,7 @@ def disable_credential(actor, credential_id):
     if row is None:
         raise NotFound()
     authorize_staff(actor, row.makerspace_id, child=ACCESS_SWITCH)
+    require_user_in_scope(actor, row.makerspace_id, row.user_id, SCOPE)
     with transaction.atomic():
         makerspace = lock_tenant(row.makerspace_id)
         authorize_staff(actor, makerspace.pk, child=ACCESS_SWITCH)
@@ -95,4 +99,5 @@ def list_credentials(actor, makerspace_id, user_id=None):
     authorize_staff(actor, makerspace_id, child=ACCESS_SWITCH)
     rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).select_related("user").order_by(
         F("disabled_at").desc(nulls_first=True), "-created_at", "pk")  # live rows first, so none falls off a page
+    rows = narrow_user_queryset(rows, actor, makerspace_id, "user_id", SCOPE)
     return rows.filter(user_id=user_id) if user_id is not None else rows

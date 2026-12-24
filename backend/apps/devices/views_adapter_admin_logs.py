@@ -14,13 +14,16 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices.adapter_access import scoped_adapter, scoped_binding, visible_rows
+from apps.devices.member_scope import narrow_jobs, narrow_usage
 from apps.devices.models import AdapterAccessLog, AdapterUsageLog
 from apps.devices.models_printers import PrinterJob
 from apps.devices.serializers_adapter_logs import AccessDecisionSerializer, BindingJobSerializer, UsageRecordSerializer
 from apps.devices.openapi_adapter_staff import page
 from apps.devices.views_adapter_admin import ERRORS, TAG
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 _BINDING = OpenApiParameter("binding", OpenApiTypes.UUID, description="Only this binding of the adapter.")
 _SINCE = OpenApiParameter("since", OpenApiTypes.DATETIME, description="created_at >= (ISO 8601).")
@@ -83,6 +86,7 @@ class AdapterAccessDecisionListView(APIView):
         device = scoped_adapter(request.user, pk)
         rows = visible_rows(request.user, device,
                             AdapterAccessLog.objects.filter(device=device, makerspace_id=device.makerspace_id))
+        rows = narrow_user_queryset(rows, request.user, device.makerspace_id, "member_id", rbac.Action.MANAGE_DEVICES)
         rows = _equals(request, _window(request, _binding_filter(request, rows, device)), "reason", "credential_type")
         allowed = request.query_params.get("allowed")
         if allowed:
@@ -101,6 +105,7 @@ class AdapterUsageListView(APIView):
         device = scoped_adapter(request.user, pk)
         rows = visible_rows(request.user, device,
                             AdapterUsageLog.objects.filter(device=device, makerspace_id=device.makerspace_id))
+        rows = narrow_usage(rows, request.user, device.makerspace_id)
         rows = _equals(request, _window(request, _binding_filter(request, rows, device)), "outcome")
         return _paginate(request, rows.order_by("-created_at", "-id"), UsageRecordSerializer)
 
@@ -112,6 +117,7 @@ def binding_jobs(request, pk):
     if binding.machine_id is not None:
         rows = PrinterJob.objects.filter(device=binding.device, makerspace_id=binding.makerspace_id,
                                          machine_id_snapshot=binding.machine_id).select_related("command")
+        rows = narrow_jobs(rows, request.user)
         state = request.query_params.get("state")
         if state:
             rows = rows.filter(state=state)

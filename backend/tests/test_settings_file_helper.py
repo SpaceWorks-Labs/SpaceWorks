@@ -144,7 +144,51 @@ def test_a_failed_update_leaves_the_previous_file_whole(tmp_path, fault):
     assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
 
 
-@pytest.mark.parametrize("value", ["a\\b", "a\nB=2", "a\r"])
+HARD = ["a\\b", "end\\", "\\", "it\\'s", "\\'", "'\\", "a\\\\b\\\\", 'q"\\"', "two  words \\", "$HOME \\'${X} #x", " lead\\'",
+        "x\\ #not-a-comment\\", "\\n\\t\\$5\\'", "#\\", '"\\', "p$$w\\", "it's $5 \"#1\" 100%", "tab\there\\"]
+
+
+@pytest.mark.parametrize("write", ['env_setting NEW_VALUE "$NEW" saved.conf', 'env_file_update saved.conf "NEW_VALUE=$NEW"'])
+def test_every_password_an_owner_may_type_reads_back_unchanged(tmp_path, write):
+    """Backslash, quotes, $, # and spaces: the host scripts and Compose must see what was typed."""
+    for value in HARD:
+        write_target = tmp_path / "saved.conf"
+        write_target.write_bytes(b"A=1\n")
+        result = bash(f'die() {{ exit 9; }}; {write} && env_file_value NEW_VALUE saved.conf', tmp_path, env={"NEW": value})
+        assert result.returncode == 0, (value, result.stderr)
+        assert result.stdout.decode() == value
+        raw = write_target.read_text(encoding="utf-8").splitlines()
+        assert raw[0] == "A=1" and len(raw) == 2
+        assert url_helper().unquote(raw[1].partition("=")[2].strip()) == value
+
+
+def build(tmp_path, builder):
+    """Run the first-settings writer around BUILDER with an outer EXIT trap, as setup has."""
+    return bash(f"""set -euo pipefail
+ROOT="$REPO_ROOT"; die() {{ echo "$*" >&2; exit 1; }}
+trap 'echo lock-released' EXIT
+builder() {{ {builder}
+}}
+build_settings_file builder""", tmp_path, env={"REPO_ROOT": ROOT.as_posix()})
+
+
+@pytest.mark.parametrize("stop", ["env_setting B $'two\\nlines'", "exit 7", "false", "kill -KILL $$", ': > "$SETTINGS_FILE"',
+                                  "mv() { return 1; }"])
+def test_a_stopped_first_write_leaves_no_settings_file_and_the_next_run_completes(tmp_path, stop):
+    stopped = build(tmp_path, f"env_setting A one; {stop}")
+    assert stopped.returncode != 0
+    assert not (tmp_path / ".env").exists()
+    if "KILL" not in stop:
+        assert not list(tmp_path.iterdir()) and b"lock-released" in stopped.stdout
+    done = build(tmp_path, "env_setting A one; env_setting B 'it\\'\"'\"'s'")
+    assert done.returncode == 0, done.stderr
+    assert [item.name for item in tmp_path.iterdir()] == [".env"] and b"lock-released" in done.stdout
+    assert bash("env_file_value B .env", tmp_path).stdout.decode() == "it\\'s"
+    again = build(tmp_path, "env_setting A two")
+    assert again.returncode != 0 and bash("env_file_value A .env", tmp_path).stdout == b"one"
+
+
+@pytest.mark.parametrize("value", ["a\nB=2", "a\r"])
 def test_a_value_that_cannot_be_stored_safely_changes_nothing(tmp_path, value):
     target = write(tmp_path / "saved.conf", "A=1\n")
     assert bash('env_file_update saved.conf "A=$NEW"', tmp_path, env={"NEW": value}).returncode != 0

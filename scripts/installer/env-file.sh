@@ -69,20 +69,32 @@ env_file_has() {
   grep -q "^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1[[:space:]]*=" "$2"
 }
 
-env_value_writable() {
-  [[ "$2" != *\\* ]] || {
-    echo "$1 contains a backslash, which cannot be written safely to the settings file; choose a value without one." >&2
-    return 1
-  }
-  [[ "$2" != *$'\n'* && "$2" != *$'\r'* ]] || { echo "$1 contains a forbidden line break." >&2; return 1; }
+# Set ENV_QUOTED to NAME=value, quoted so that Compose reads back exactly VALUE. Single quotes are
+# literal but cannot hold a backslash before a quote or at the end; such a value is written bare, where
+# a backslash is an ordinary character, or in double quotes with escapes. A value that does not read
+# back as itself is refused here, before anything is written.
+env_quote() {
+  local name="$1" value="$2" form escaped='\' quote="'" bare='^[^[:space:]#][^[:space:]]*$'
+  [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || { echo "$name contains a forbidden line break." >&2; return 1; }
+  ENV_QUOTED="$name='$value'"
+  [[ "$value" == *[\'\\]* ]] || return 0
+  local double="${value//"$escaped"/"$escaped$escaped"}"
+  double="${double//\"/"$escaped"\"}"; double="${double//'$'/'$$'}"
+  for form in "'${value//"$quote"/"$escaped$quote"}'" "${value//'$'/'$$'}" "\"$double\""; do
+    [[ "$form" == [\'\"]* || "$form" =~ $bare ]] || continue
+    ENV_QUOTED="$name=$form"
+    # The dot keeps a trailing character that $(...) would drop.
+    [[ "$(env_value_decode "$name" "$form" 2>/dev/null && printf .)" != "$value." ]] || return 0
+  done
+  echo "$name cannot be written so that it reads back unchanged; choose another value." >&2
+  return 1
 }
 
-# Print KEY=value. Plain words stay bare; everything else is single-quoted, which Compose reads literally.
+# Print KEY=value. Plain words stay bare; everything else is quoted by env_quote.
 env_assignment() {
-  local plain='^[A-Za-z0-9_./:@%+,=-]*$'
-  env_value_writable "$1" "$2" || return
+  local plain='^[A-Za-z0-9_./:@%+,=-]*$' ENV_QUOTED
   if [[ "$2" =~ $plain ]]; then printf '%s=%s\n' "$1" "$2"
-  else printf "%s='%s'\n" "$1" "${2//\'/\\\'}"; fi
+  else env_quote "$1" "$2" || return; printf '%s\n' "$ENV_QUOTED"; fi
 }
 
 # env_file_update FILE KEY=VALUE... -KEY...  sets each KEY (in place, or appended) and removes each
@@ -139,8 +151,32 @@ env_file_publish() {
 
 # Append one quoted assignment to a file being built. An existing setting is changed with env_file_update.
 env_setting() {
-  local file="${3:-.env}"
-  env_value_writable "$1" "$2" || die "$1 cannot be written to the settings file."
-  [[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || printf '\n' >> "$file" || return
-  printf "%s='%s'\n" "$1" "${2//\'/\\\'}" >> "$file"
+  local file="${3:-${SETTINGS_FILE:-.env}}" ENV_QUOTED
+  env_quote "$1" "$2" || die "$1 cannot be written to the settings file."
+  [[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || printf '\n' >> "$file" || die 'The settings file could not be written.'
+  printf '%s\n' "$ENV_QUOTED" >> "$file" || die 'The settings file could not be written.'
+  [[ -z "${SETTINGS_FILE:-}" ]] || SETTINGS_LINES+=("$ENV_QUOTED")
+}
+
+# Make the first settings file: run BUILDER, whose settings go to a private file beside it
+# (SETTINGS_FILE), read that file back, then give it its name in one rename. A run that is refused or
+# killed half-way therefore leaves no settings file, and the next run starts again from the answers.
+build_settings_file() {
+  local builder="$1" line at=0 SETTINGS_FILE STATIC_ENV SETTINGS_LINES=()
+  [[ ! -e .env && ! -L .env ]] || die 'A settings file is already here; it was not replaced.'
+  rm -f -- .env.building.*
+  SETTINGS_FILE="$(umask 077; mktemp "$PWD/.env.building.XXXXXX")" || die 'The settings file could not be written.'
+  STATIC_ENV="$SETTINGS_FILE"
+  eval "set -- $(trap -p EXIT)"
+  trap "rm -f -- $(printf %q "$SETTINGS_FILE"); ${3:-:}" EXIT
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) python3 "$(dirname "${BASH_SOURCE[0]}")/private_files.py" secure "$SETTINGS_FILE" || die 'The settings file could not be made private.' ;;
+  esac
+  "$builder"
+  while IFS= read -r line; do
+    [[ "$line" != "${SETTINGS_LINES[at]:-}" ]] || at=$((at + 1))
+  done < "$SETTINGS_FILE"
+  ((at > 0 && at == ${#SETTINGS_LINES[@]})) || die 'The settings file is incomplete; check the free disk space and run setup again.'
+  { sync -- "$SETTINGS_FILE" 2>/dev/null || sync; } && mv -T -- "$SETTINGS_FILE" .env || die 'The settings file could not be saved.'
+  trap -- "${3:--}" EXIT
 }

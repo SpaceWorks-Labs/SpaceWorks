@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# env_setting() (installer/env-file.sh) single-quotes every value, which suppresses Compose
-# interpolation of operator-provided secrets. It refuses a backslash, as merge-continuity.py does:
-# an older Compose parser ends a quoted value differently after one. No generated value carries one.
+# env_setting() (installer/env-file.sh) quotes every value so that Compose reads back exactly what the
+# owner typed. The first settings file is built beside its final name and renamed when complete.
 source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
 
-write_setup_environment() {
+write_setup_environment() { build_settings_file compose_setup_environment; }
+compose_setup_environment() {
   [[ "${ANSWERS_CONFIRMED:-}" == yes ]] || die 'Confirm the deployment questions first.'
   if [[ "$HTTPS_MODE" == 1 ]]; then
     [[ "$WEBHOST" == localhost || "$WEBHOST" == 127.0.0.1 ]] \
@@ -19,11 +19,6 @@ write_setup_environment() {
     # The tunnel never carries the control panel and publishes no port for an SSH tunnel either.
     CONTROL_PLANE_PROXY=false; CONTROL_PLANE_ALLOW_CIDRS=''; CONTROL_PLANE_TUNNEL_PORT=''
   fi
-  (umask 077; set -o noclobber; : > .env)
-  chmod 600 .env
-  case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) python3 "$ROOT/scripts/installer/private_files.py" secure "$ROOT/.env" || return ;;
-  esac
   local scheme=http app_url origins proxy_count=1 layer=none
   [[ "$HTTPS_MODE" == 1 ]] || scheme=https
   app_url="$scheme://$WEBHOST"
@@ -36,7 +31,7 @@ write_setup_environment() {
   export SPACEWORKS_COMPOSE_LAYER="$layer"
   # The database-pointer reader accepts literal assignments; generated alphanumerics
   # need no dotenv quotes and must match the passwords Compose gives PostgreSQL.
-  env_file_update .env "POSTGRES_PASSWORD=$(rand_key 32)" "POSTGRES_APP_PASSWORD=$(rand_key 32)"
+  env_file_update "$SETTINGS_FILE" "POSTGRES_PASSWORD=$(rand_key 32)" "POSTGRES_APP_PASSWORD=$(rand_key 32)" || die 'The settings file could not be written.'
   env_setting MINIO_ROOT_USER "$(rand_key 24)"
   env_setting MINIO_ROOT_PASSWORD "$(rand_key 40)"
   env_setting SECRET_KEY "$(rand_key 50)"
@@ -47,7 +42,7 @@ write_setup_environment() {
   # Finance encryption is mandatory even when optional PII encryption is off.
   env_setting PII_MASTER_KEY "$(fernet_key)"
   env_setting PII_SEARCH_HASH_KEY "$(fernet_key)"
-  write_continuity_keys .env
+  write_continuity_keys "$SETTINGS_FILE"
   source "$(dirname "${BASH_SOURCE[0]}")/installer/setup-scan.sh"
   write_setup_scanner_environment || die 'Invalid scanner selection.'
   configure_release_repository || die 'Invalid GitHub repository.'
@@ -61,7 +56,7 @@ write_setup_environment() {
   env_setting SPACEWORKS_STORAGE "$([[ "$STORAGE" == 1 ]] && echo bundled || echo external)"
   env_setting SPACEWORKS_EDITION "$SPACEWORKS_EDITION"
   # Scheduler mode is unquoted: the topology authority reads this key literally.
-  env_file_update .env SPACEWORKS_SCHEDULER_MODE=image
+  env_file_update "$SETTINGS_FILE" SPACEWORKS_SCHEDULER_MODE=image || die 'The settings file could not be written.'
   env_setting ALLOWED_HOSTS "$WEBHOST,localhost,127.0.0.1,backend"
   env_setting CORS_ALLOWED_ORIGINS "$origins"
   env_setting CSRF_TRUSTED_ORIGINS "$origins"
@@ -137,9 +132,9 @@ write_setup_environment() {
     env_setting PUBLIC_IMAGE_BASE_URL "http://$WEBHOST:9000/public-images"
     env_setting MINIO_CORS_ALLOWED_ORIGINS "$origins"
   fi
-  write_outside_environment || return
+  write_outside_environment || die 'The outside services could not be written to the settings file.'
   source "$(dirname "${BASH_SOURCE[0]}")/installer/environment-continuity.sh"
-  forward_installer_environment || return
+  forward_installer_environment || die 'The deployment settings could not be written to the settings file.'
 }
 
 # Encryption/fingerprint keys a fresh install generates. An operator-supplied value
@@ -167,6 +162,8 @@ recipient_hash_key_problem() {
 
 refuse_malformed_recipient_hash_key() {
   local problem
+  # The other keys of this list: a backup of this server could not be restored (merge-continuity.py).
+  [[ "$1" == MESSAGING_RECIPIENT_HASH_KEY || "$2" != *\\* ]] || die "$1 contains a backslash; a restore could not put it back."
   [[ "$1" == MESSAGING_RECIPIENT_HASH_KEY ]] || return 0
   problem="$(recipient_hash_key_problem "$2")"
   [[ -z "$problem" ]] \
@@ -222,14 +219,10 @@ backfill_platform_staff_origin() {
 
 # Opt-in free profile: a private .env from the reviewed template with every secret
 # generated here, the same way the full profile generates its own. No service starts.
-write_free_profile_environment() {
+write_free_profile_environment() { build_settings_file compose_free_profile_environment; }
+compose_free_profile_environment() {
   local template="$ROOT/deploy/cloud/free.env.example" line name value
   [[ -f "$template" ]] || die 'The free-profile environment template is missing from this release.'
-  (umask 077; set -o noclobber; : > .env)
-  chmod 600 .env
-  case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) python3 "$ROOT/scripts/installer/private_files.py" secure "$ROOT/.env" || return ;;
-  esac
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=\"(.*)\"$ ]] || continue
     name="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
@@ -241,7 +234,7 @@ write_free_profile_environment() {
     esac
     env_setting "$name" "$value"
   done < "$template"
-  write_continuity_keys .env
+  write_continuity_keys "$SETTINGS_FILE"
   env_setting SPACEWORKS_REPOSITORY "${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
 }
 

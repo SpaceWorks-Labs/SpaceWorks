@@ -38,23 +38,23 @@ preserve_installer_environment() {
 }
 
 forward_installer_environment() {
-  local name value
-  [[ -f "$ROOT/.env" && ! -L "$ROOT/.env" ]] || return 1
+  local name value file="${SETTINGS_FILE:-$ROOT/.env}"
+  [[ -f "$file" && ! -L "$file" ]] || return 1
   [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == full ]] || {
     echo 'VPS installer accepts the full profile only.' >&2; return 1;
   }
   [[ "$(deployment_value SPACEWORKS_DEPLOYMENT_PROFILE)" != free ]] || return 1
   while IFS= read -r name; do
-    env_file_has "$name" "$ROOT/.env" && continue
+    env_file_has "$name" "$file" && continue
     [[ -v "$name" ]] || continue
     value="${!name}"
     [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || {
       echo 'Installer setting contains a forbidden line break; environment retained.' >&2; return 1;
     }
-    env_setting "$name" "$value" "$ROOT/.env" || return
+    env_setting "$name" "$value" "$file" || return
   done < <(installer_environment_names)
   # Compose gives exported shell values precedence over --env-file. Clearing the
   # allowlist prevents an ambient key from overriding the retained installed key.
   while IFS= read -r name; do unset "$name"; done < <(installer_environment_names)
-  chmod 600 "$ROOT/.env"
+  chmod 600 "$file"
 }

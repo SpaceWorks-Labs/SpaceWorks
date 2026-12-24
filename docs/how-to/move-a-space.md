@@ -86,8 +86,8 @@ Keep the move page open on the source until the switch-over is done: it renews t
 ### If the move did not work out
 
 - **Archive the source only after the new server shows the import as finished and checked.**
-- The import failed, expired or is no longer wanted: on the new server choose **Stop the import for good**. It signs an abort receipt. Take it to the old server, **Platform > Data & recovery > Moved spaces**, and recover the space there. This also works when the import never created a space.
-- The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen without a receipt**. You confirm your identity and type the name of the space. Nothing can prove that the other copy is off, so be sure of it first: two live copies cannot be merged.
+- The import failed, expired or is no longer wanted: on the new server choose **Stop the import of (space name) for good**. It signs an abort receipt. Take it to the old server, **Platform > Data & recovery > Moved spaces**, and recover the space there. This also works when the import never created a space.
+- The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen (space name) without a receipt**. You confirm your identity and type the name of the space. Nothing can prove that the other copy is off, so be sure of it first: two live copies cannot be merged.
 - The source is only paused, not archived: choose **Reopen**. It works once the pause has run out or its export has finished. Files exported before can no longer be used.
 
 A file handed over by hand (the self-host move above) has no such check, because the two servers never talk. Retire the source only when nobody changed it after the export.

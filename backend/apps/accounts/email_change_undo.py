@@ -2,11 +2,14 @@
 
 An ``email_changed`` alert is the undo link of the address in ``previous_email``. Going back to that address
 in any way counts as using its link: that link and every later alert end, or the owner of a mailbox the
-account has left could move it again. A change made in ``/control/`` ends all of them.
+account has left could move it again. A change made in ``/control/`` ends all of them; setting an address back
+there does first what its undo link would have done.
 """
 
+from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.accounts import audit_events, email_change_mail
 from apps.accounts.staff_identity import is_person
@@ -63,6 +66,45 @@ def tell(user, address, what):
         transaction.on_commit(lambda: email_change_mail.notice(user, address, what), robust=True)
 
 
+def _link_of(user, address):
+    """The open undo link that brings ``address`` back, or ``None``."""
+    address = (address or "").strip().lower()
+    return (_open(user).select_for_update(of=("self",)).filter(previous_email=address, expires_at__gt=timezone.now())
+            .exclude(previous_email="").order_by("pk").first())
+
+
+def _use_in_control(user, undo):
+    """What using ``undo`` does besides moving the address, which the superadmin has just done."""
+    from apps.accounts import security_sign_in_link
+    from apps.accounts.security_not_me_methods import remove_added_methods, summary
+
+    found = remove_added_methods(user, undo, undo=undo)
+    user.set_unusable_password()
+    user.save(update_fields=["password"])
+    by_link = security_sign_in_link.needed(user, found)  # a reset password would be refused here
+    if by_link:
+        raw = security_sign_in_link.create(user, undo.pk)
+        transaction.on_commit(lambda: security_sign_in_link.send(user, raw), robust=True)
+    return {**summary(found), "sign_in_link": by_link}
+
+
+def _tell_superadmin(request, removed):
+    if removed is None:
+        messages.warning(request, gettext(
+            "Check this account's phone number, sign-in providers and two-step sign-in too: changing the address "
+            "leaves them as they are."))
+        return
+    names = {"phone": gettext("the phone number"), "authenticator": gettext("a new authenticator app"),
+             "passkeys": gettext("new passkeys"), "recovery_codes": gettext("the recovery codes"),
+             "calendar_links": gettext("new calendar links"), "browser_alerts": gettext("browser notifications")}
+    gone = [text for key, text in names.items() if removed[key]] + removed["providers"]
+    text = gettext("This address was changed not long ago, so the change was undone completely. Removed: %(removed)s. "
+                   "The old password no longer works.") % {"removed": ", ".join(gone) or gettext("nothing")}
+    way_back = (gettext("We mailed the person a link that signs them in once.") if removed["sign_in_link"]
+                else gettext("Ask the person to reset it on the sign-in page."))
+    messages.warning(request, f"{text} {way_back}")
+
+
 def changed_in_control(request, user, before):
     """A superadmin changed ``user``'s address on its ``/control/`` page. ``before`` is the row as it was.
 
@@ -70,21 +112,27 @@ def changed_in_control(request, user, before):
     no longer has, so all of them end, and so does every session except the superadmin's own browser.
     """
     from apps.accounts import device_memory, security_alerts
-    from apps.accounts.credential_revocation import revoke_sessions_only
+    from apps.accounts.credential_revocation import revoke_all_credentials, revoke_sessions_only
 
     own = user.pk == request.user.pk
+    undo = None if own else _link_of(user, user.email)
     device = device_memory.lookup(request, user) if own else None
-    revoke_sessions_only(user, reason="account.email_changed", actor=request.user)
+    revoke = revoke_all_credentials if undo else revoke_sessions_only
+    revoke(user, reason="account.email_changed", actor=request.user)
+    removed = _use_in_control(user, undo) if undo else None
     _open(user).update(used_at=timezone.now())
     audit_events.record_auth_event(request.user, "auth.email_changed", target=user, meta={
         "email_hash": audit_events.fingerprint(user.email),
         "previous_email_hash": audit_events.fingerprint(before.email), "via": "control",
         # The account's own proof of the old address: deletion still finds what was made under it (address_records).
-        "previous_confirmed": bool(before.email_verified_at and not user.is_walk_in)})
+        "previous_confirmed": bool(before.email_verified_at and not user.is_walk_in),
+        **({"removed": removed} if undo else {})})
     device_memory.restore(device)
     if own:
         request.session["credential_generation"] = user.credential_generation
     if not user.is_walk_in:  # the address on a walk-in is a contact staff typed, not an account's
-        tell(user, before.email if before.email_verified_at else "", email_change_mail.CONTROL_OLD)
+        proven = before.email_verified_at is not None
+        tell(user, before.email, email_change_mail.CONTROL_OLD if proven else email_change_mail.UNPROVEN)
         tell(user, user.email, email_change_mail.CONTROL_NEW)
         security_alerts.email_moved(user)
+        _tell_superadmin(request, removed)

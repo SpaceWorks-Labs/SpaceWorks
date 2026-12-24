@@ -22,11 +22,14 @@ logger = logging.getLogger(__name__)
 EVENT = "security_email_change"
 NOTICE_EVENT = "security_email_notice"
 RETURNED, UNDONE, CONTROL_OLD, CONTROL_NEW = "returned", "undone", "control_old", "control_new"
+UNPROVEN = "unproven"  # to an address the account never confirmed: it may be a stranger's, so no undo
 NOTICES = {
     UNDONE: gettext_noop("Someone used the security link we sent to the earlier e-mail address of your Space Works "
                          "account. That undid the change of address, so this address no longer belongs to the account."),
     RETURNED: gettext_noop("Your Space Works account uses its earlier e-mail address again, so this address no "
                            "longer belongs to it."),
+    UNPROVEN: gettext_noop("This address was entered for a Space Works account but never confirmed. It no longer "
+                           "belongs to that account."),
     CONTROL_OLD: gettext_noop("A platform administrator changed the e-mail address of your Space Works account, "
                               "so this address no longer belongs to it."),
     CONTROL_NEW: gettext_noop("A platform administrator set this address for your Space Works account."),

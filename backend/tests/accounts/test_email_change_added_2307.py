@@ -3,15 +3,18 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.messages import get_messages
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts import security_alerts, security_not_me_links
-from apps.accounts.models import AccountMergeIntent, UserMFA, WebAuthnCredential
+from apps.accounts.models import AccountMergeIntent, SecurityAlert, User, UserMFA, WebAuthnCredential
 from apps.accounts.services_password_reset_confirmation import alert_reset
+from apps.audit.models import AuditLog
 from tests.accounts.login_risk_helpers import mail, person  # noqa: F401
 from tests.accounts.mfa_helpers import enrolled
-from tests.accounts.test_email_change_2263 import _change, _not_me, _token
+from tests.accounts.test_email_change_2263 import NEW, _change, _not_me, _token
+from tests.accounts.test_email_change_undo_2307 import _notices, _set_in_control
 from tests.return_helpers import make_space
 
 pytestmark = pytest.mark.django_db
@@ -107,3 +110,59 @@ def test_calendar_links_browsers_and_a_merge_in_progress_end(mail, django_captur
     assert old.revoked_at is None and renewed.revoked_at and machines.revoked_at and browser.revoked_at
     assert merge.state == "cancelled" and merge.cancelled_at
     assert security_not_me_links.count(user, timezone.now() - timedelta(days=1)) == {"calendar_links": 0, "browser_alerts": 0}
+
+
+def test_an_unproven_old_address_is_told_without_a_link(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    from tests.accounts.test_email_change_2263 import CONFIRM, _ask, _signed_in
+
+    user = person("added-unproven")
+    client = _signed_in(user)
+    _ask(client)
+    User.objects.filter(pk=user.pk).update(email_verified_at=None)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.post(CONFIRM, {"token": _token(mail, "security_email_change")}, format="json").status_code == 200
+    (note,) = _notices(mail)
+    assert note["to_email"] == user.email and "http" not in note["text_body"] and "never confirmed" in note["text_body"]
+    assert not SecurityAlert.objects.filter(user=user, kind="email_changed").exists()
+
+
+def test_an_account_without_an_address_tells_nobody(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-phone")
+    User.objects.filter(pk=user.pk).update(email="", email_verified_at=None)
+    user.refresh_from_db()
+    _change(user, mail, django_capture_on_commit_callbacks)
+    assert _notices(mail) == []
+
+
+def _page_messages(client, user):
+    from django.urls import reverse
+
+    page = client.get(reverse("admin:accounts_user_change", args=[user.pk]))
+    return " ".join(str(item) for item in get_messages(page.wsgi_request)) + page.content.decode()
+
+
+def test_setting_the_old_address_back_in_control_undoes_all_of_it(
+        client, mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-control")
+    old = user.email
+    _passkey(user, "control")
+    security_alerts.create(user, "mfa_changed")
+    _moved_and_reset(user, mail, django_capture_on_commit_callbacks)
+    root = _set_in_control(client, user, old, django_capture_on_commit_callbacks)
+    assert not WebAuthnCredential.objects.filter(user=user).exists() and not user.has_usable_password()
+    assert "new passkeys" in _page_messages(client, user)
+    meta = AuditLog.objects.get(action="auth.email_changed", actor=root).meta
+    assert meta["removed"]["passkeys"] == 1
+
+
+def test_another_address_in_control_removes_nothing_and_reminds(
+        client, mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-elsewhere")
+    _passkey(user, "elsewhere")
+    security_alerts.create(user, "mfa_changed")
+    _change(user, mail, django_capture_on_commit_callbacks)
+    user.refresh_from_db()
+    assert user.email == NEW
+    _set_in_control(client, user, "third@example.test", django_capture_on_commit_callbacks)
+    assert WebAuthnCredential.objects.filter(user=user).count() == 1 and user.has_usable_password()
+    assert "two-step sign-in too" in _page_messages(client, user)

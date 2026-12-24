@@ -31,9 +31,12 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('public project gallery (DY-03)', () => {
   it('renders inside the public layout with the tenant header, not the member shell', async () => {
-    tenantPublicRequest.mockResolvedValue({ count: 1, next: null, previous: null, results: [entry] })
+    tenantPublicRequest.mockImplementation(async (_slug: string, path: string) => path.includes('/gallery/')
+      ? { count: 1, next: null, previous: null, results: [entry] } : { title: 'Build Weekend' })
     show('/m/forge/events/tok/gallery')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Event projects' })).toBeVisible()
+    // screens-05 F8: the page says which event it is, in the heading and in the breadcrumb.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Build Weekend projects' })).toBeVisible()
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Build Weekend' })).toHaveAttribute('href', '/m/forge/events/tok')
     expect(await screen.findByText(entry.title)).toBeVisible()
     // Public chrome: the makerspace's public navigation, a sign-in link and the public footer.
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/m/forge/member')
@@ -73,13 +76,13 @@ describe('public project gallery (DY-03)', () => {
   })
 })
 
-// line-web-02-r4 F1: the gallery title's fallback event name is translated, not the English literal "Event".
-it('translates the fallback event name in the gallery heading', async () => {
+// line-web-02-r4 F1, screens-05 F8: with no event name the heading is a translated "Projects", never "Event projects".
+it('translates the heading of a gallery whose event cannot be named', async () => {
   const locale = i18n.locale
   try {
-    i18n.loadAndActivate({ locale: 'de', messages: { [generateMessageId('Event')]: 'Veranstaltung' } })
+    i18n.loadAndActivate({ locale: 'de', messages: { [generateMessageId('Projects')]: 'Projekte' } })
     tenantPublicRequest.mockResolvedValue({ count: 1, next: null, previous: null, results: [entry] })
     show('/m/forge/events/tok/gallery')
-    expect(await screen.findByRole('heading', { level: 1, name: /Veranstaltung/ })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projekte' })).toBeVisible()
   } finally { i18n.activate(locale) }
 })

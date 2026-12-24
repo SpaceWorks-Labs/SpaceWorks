@@ -7,14 +7,14 @@ import { PublishedPeoplesChoice } from '../peoplesChoice/PeoplesChoiceAward';
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
 
-export function ResultsPage({ makerspaceSlug, publicToken, eventTitle, peoplesChoice = false, projectHref }: { makerspaceSlug: string; publicToken: string; eventTitle: string;
+export function ResultsPage({ makerspaceSlug, publicToken, eventTitle, peoplesChoice = false, projectHref }: { makerspaceSlug: string; publicToken: string; eventTitle?: string;
   /** #181: show the published People's choice award, an extra award beside the judged ones. */
   peoplesChoice?: boolean; projectHref?: (id: string) => string }) {
   const [text, setText] = useState(''); const [search, setSearch] = useState('');
   const query = usePublicResults(makerspaceSlug, publicToken, search);
   const finalists = query.data?.finalists ?? [];
   const searching = !!search.trim();
-  return <DetailLayout title={t`${eventTitle} results`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
+  return <DetailLayout title={eventTitle ? t`${eventTitle} results` : t`Results`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-4">
       {/* D13: search the announced awards and finalists by project title or prize. */}
       <form role="search" className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setSearch(text); }}>

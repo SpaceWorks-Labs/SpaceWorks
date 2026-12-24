@@ -25,7 +25,10 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
 }) {
   const [email, setEmail] = useState(seat.attendee_email);
   const editable = seat.status === "unclaimed" && order.status !== "cancelled" && order.status !== "expired";
-  const problem = seat.status === "unclaimed" ? buyerSeatProblem(seat.seating_problem) : "";
+  // screens-05-r2 F8: a paid place nobody ever took was ended because it could not be given; its price is with the team.
+  const problem = seat.status === "unclaimed" ? buyerSeatProblem(seat.seating_problem)
+    : seat.status === "void" && !seat.claimed_at && order.status === "paid" && Number(order.total) > 0
+      ? t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.` : "";
   return <li className="grid gap-2 rounded-card border border-line p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>
@@ -68,6 +71,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
   const current = order.data;
   const checkoutUrl = safeExternalUrl(current?.checkout_url);
   const seating = Boolean(current && paidNotSeated(current));
+  const unseated = current?.status === "unfulfilled" && ["paid_online", "paid_offline"].includes(current.payment_status ?? "");
   const error = action ? { assign, chase, cancel, claim }[action].error : null;
   const done = action === "chase" && chase.isSuccess ? remindersText(chase.data.reminders_sent) : action === "assign" && assign.isSuccess ? t`Attendee saved.`
     : action === "claim" && claim.isSuccess ? t`This place is now yours.` : "";
@@ -84,7 +88,9 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
     meta={current ? [t`Order #${ph({ id: current.id })}`, money(current.total, current.currency)] : []}
     banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` }
       : seating ? { size: "banner", tone: "success", lead: t`We have your payment. Your places are being confirmed.`,
-        body: t`You do not need to pay again. If nothing changes within an hour, ask the event team.` } : undefined}
+        body: t`You do not need to pay again. If nothing changes within an hour, ask the event team.` }
+      : unseated ? { size: "banner", tone: "warn", lead: t`You paid, but the places were gone.`,
+        body: t`The event team has your refund to review. You do not need to pay again.` } : undefined}
     actions={current?.status === "pending" && !seating ? {
       // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.
       primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },

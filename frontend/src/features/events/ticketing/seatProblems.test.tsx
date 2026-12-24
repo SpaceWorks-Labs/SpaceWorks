@@ -57,6 +57,27 @@ it("never asks for the money again while a paid order is being confirmed", async
   expect(screen.queryByRole("link", { name: "See how to pay" })).toBeNull();
 });
 
+// screens-05-r2 F8: money without a place is explained, and nobody pays twice.
+describe("a payment without a place", () => {
+  const gone = "You paid, but the places were gone.";
+  it("says the refund is being reviewed", async () => {
+    show(mine, { ...order, status: "unfulfilled", seats: [{ ...seat, status: "void", seating_problem: "" }] });
+    expect(await screen.findByText(gone)).toBeVisible();
+    expect(screen.getByText(/The event team has your refund to review\. You do not need to pay again\./)).toBeVisible();
+  });
+  it("says it at the one place that could not be given", async () => {
+    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "" }, { ...seat, id: 13, status: "claimed", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
+    expect(await screen.findAllByText(/This place was paid but could not be given/)).toHaveLength(1);
+    expect(screen.queryByText(gone)).toBeNull();
+  });
+  it("says nothing on a paid order, a cancelled place that was used, or an unpaid one", async () => {
+    show(mine, { ...order, seats: [{ ...seat, seating_problem: "" }, { ...seat, id: 13, status: "void", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
+    expect(await screen.findByText("Cancelled")).toBeVisible();
+    expect(screen.queryByText(gone)).toBeNull();
+    expect(screen.queryByText(/could not be given/)).toBeNull();
+  });
+});
+
 // screens-05-r2 F7: the page says how many reminders really went out.
 describe("reminding people", () => {
   const waiting = { ...order, seats: [{ ...seat, seating_problem: "" }] };

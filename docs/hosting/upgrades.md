@@ -18,7 +18,8 @@ reinstalls. Choose **1** to update, or **3** to update and change areas. Enter c
 
 ## The updater
 
-Run it by hand as the install owner, from the install directory:
+**On a 0.9.x server, do not use the updater to go to 1.0.0.** Run the one-line installer and choose
+**1) Update to this release**. From 1.0.0 onwards, run it by hand as the install owner, from the install directory:
 
 ```bash
 bash scripts/update.sh --force

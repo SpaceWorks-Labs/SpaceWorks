@@ -26,7 +26,7 @@ flowchart TD
 
 1. Read the upgrade guide for your target, for example [Upgrade to 1.0.0](../upgrade-to-1.0.0.md). It lists new migrations and changed behaviour.
 2. Verify a current database **and** object-storage backup, and keep a copy of `.env` off the server. The updater's pre-update dump covers the database only, not uploaded files. See [offsite backups](offsite-backups.md).
-3. Pause automatic deploys and other writers for the maintenance window.
+3. Pause automatic deploys (set the GitHub repository variable `SPACEWORKS_DEPLOY` to `false`) and other writers for the maintenance window.
 4. If you come from 0.9.x, complete the [fixed-role upgrade](../update-recovery.md#fixed-role-upgrade-2026-10-16) preview first: it is irreversible.
 5. If you still run the retired all-in-one image, follow [moving off a single-box install](../update-recovery.md#moving-off-a-single-box-install).
 
@@ -35,7 +35,8 @@ flowchart TD
 Pick one:
 
 - **Installer.** Run the one-line installer again and choose **1) Update to this release** (or **3) Both** to update and change areas).
-- **By hand**, as the install owner:
+  From 0.9.x this is the only way: the `scripts/update.sh` on a 0.9.x server does not bring the new server files.
+- **By hand**, as the install owner, from 1.0.0 onwards:
 
 ```bash
 bash scripts/update.sh --force
@@ -43,7 +44,7 @@ bash scripts/update.sh --force
 bash scripts/update.sh --force --version 1.0.0-main.<run>.<sha>
 ```
 
-- **Automatic deploys** through a GitHub Actions runner on your server (`bash scripts/install-runner.sh`, then the repository variable `SPACEWORKS_DEPLOY=true`). The runner receives a deploy job after each release and runs `update.sh --force --no-module-changes --version <release>`.
+- **Automatic deploys** through a GitHub Actions runner on your server (`bash scripts/install-runner.sh`, then the repository variable `SPACEWORKS_DEPLOY=true`). The runner receives a deploy job after each release and runs `update.sh --force --no-module-changes --version <release>`. It never moves a 0.9.x server to 1.0.0: it skips that server and names the installer.
 
 The updater locks, backs up PostgreSQL to `backups/`, pulls pinned images, runs the migration and orchestration checks, waits for readiness, records `.spaceworks-version` and removes run-once containers.
 

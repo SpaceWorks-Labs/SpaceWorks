@@ -1,28 +1,42 @@
 # Upgrade to SpaceWorks 1.0.0
 
-This guide covers updating to 1.0.0 from a published 0.9.2 or 0.9.3 installation, and from a local build of the unpublished 0.11.0 candidate. There is no published 0.10 or 0.11 release. Use the published immutable 1.0.0 release tag once it exists; a dev branch or an unpublished candidate is not an installable release identifier.
+This guide covers updating to 1.0.0 from a published 0.9.x installation (0.9.0, 0.9.1, 0.9.2 or 0.9.3), and from a local build of the unpublished 0.11.0 candidate. There is no published 0.10 or 0.11 release. Use the published immutable 1.0.0 release tag once it exists; a dev branch or an unpublished candidate is not an installable release identifier.
+
+> **Automatic deploys on a 0.9.x server.** The release workflow does not move a 0.9.x server to 1.0.0 by itself: it skips
+> the server and names the installer to use. Pause automatic deploys anyway, so that nothing else starts while you work: on
+> GitHub open your repository's **Settings, Secrets and variables, Actions, Variables** and set `SPACEWORKS_DEPLOY` to
+> `false`. Set it back to `true` after you have checked the upgraded server. Later releases then deploy by themselves again.
 
 ## Before updating
 
-1. Record the installed immutable tag, image digests and hosting topology. Pause the automatic deploy runner and other writers or schedulers for the maintenance window. Keep the previous images available.
+1. Record the installed immutable tag, image digests and hosting topology. Pause automatic deploys (above) and other writers or schedulers for the maintenance window. Keep the previous images available.
 2. Verify a current database and object-storage backup, deployment configuration, active database identity and encryption-key custody. The updater's pre-update SQL dump does not include uploaded objects. See [backups](self-hosting.md#backups) and [database recovery](update-recovery.md).
 3. If the installation still uses the retired all-in-one image, follow [moving off a single-box install](update-recovery.md#moving-off-a-single-box-install) before the update. Published deployments use the standard `spaceworks-backend` and `spaceworks-frontend` images.
-4. Coming from 0.9.2 or 0.9.3: if the database predates the fixed-role conversion, complete the [fixed-role preview and stopped-writer upgrade](update-recovery.md#fixed-role-upgrade-2026-10-16). Review obsolete notification recipient roles and Machine Manager type assignments. Account/role conversions marked irreversible require a verified backup first.
+4. Coming from 0.9.x: if the database predates the fixed-role conversion, complete the [fixed-role preview and stopped-writer upgrade](update-recovery.md#fixed-role-upgrade-2026-10-16). Review obsolete notification recipient roles and Machine Manager type assignments. Account/role conversions marked irreversible require a verified backup first.
 5. Allow time for the `audit` concurrent index build on a large audit log (see [new migrations](#new-migrations)).
 
 ## Apply the published release
 
-Use **Update to the latest release** in the installer, or run the installed updater with the exact published immutable suffix:
+**From 0.9.x, use only the one-line installer.** Run it on the server and choose **1) Update to this release**:
+
+```bash
+curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
+```
+
+Do not run the `scripts/update.sh` that is on a 0.9.x server for this step. It would start the new release with the old
+server files around it. The installer brings the new files first. It works the same from 0.9.0, 0.9.1, 0.9.2 and 0.9.3.
+
+**From 1.0.0 onwards** you can also use the installed updater, with an exact published release if you want one:
 
 ```bash
 bash scripts/update.sh --version 1.0.0-main.<run>.<sha>
 ```
 
-Replace the placeholders with the actual published tag. Keep the documented cloud or Helm procedure for that deployment shape. The standard wrapper preserves fork overrides while migrating the upstream repository and default images from SpaceWorks-HQ to SpaceWorks-Labs.
+Keep the documented cloud or Helm procedure for that deployment shape. The standard wrapper preserves fork overrides while migrating the upstream repository and default images from SpaceWorks-HQ to SpaceWorks-Labs.
 
 The updater backs up the active database, stops local application writers, runs migrations and checks readiness before reopening. Inspect failed run-once services before retrying. Do not treat a backend restart or a source build as a verified published-image update.
 
-## From 0.9.2 or 0.9.3
+## From 0.9.x
 
 Every change prepared for the 0.11.0 candidate arrives in this update. Read [Upgrade to the 0.11.0 candidate](upgrade-to-0.11.0.md#review-changed-behavior-and-settings) for the changed behaviour and settings: the separate Inventory page, light mode default, public-stat settings, account-owned histories, Shop return window, independent credential switches, QR revocation, asset-unit generation, card templates, the retired Check-In integration, backup compatibility seams and the server-only control plane. Then review the 1.0.0 changes below.
 
@@ -125,7 +139,7 @@ A candidate build was never a published tag, so the updater cannot select it as 
 - **Fixed-date ID cards expire at the end of the space's day.** A programme with a fixed last-valid date now ends at the last moment of that date in the space's timezone (it used to be the last moment in UTC). New approvals and renewals use the new rule; cards already issued keep their stored expiry until they are renewed, so a space far from UTC may see an older card end hours earlier or later than the date on the programme.
 - **Report windows.** Reports and exports count days in each space's timezone, and a rolling window ending mid-day includes that day; totals can differ by a day at the edges from earlier builds.
 - **Events refusals.** Events routes now answer `403 permission_denied` to event-addressed staff without standing, and an internal `500 events_admission_required` if code ever reaches personal data outside its admission.
-- **Superadmin two-step sign-in is optional.** It no longer blocks `/control/` for a superadmin who has not enrolled. Platform `mfa_enabled` defaults on. To change the install-time choices later, run `python manage.py set_login_methods --mfa on|off --providers google,apple,github,clerk`.
+- **Superadmin two-step sign-in is optional.** It no longer blocks `/control/` for a superadmin who has not enrolled. Platform `mfa_enabled` defaults on. To change the install-time choices later, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py set_login_methods --mfa on|off --providers google,apple,github,clerk`.
 - **GitHub sign-in is off until configured.** A new provider flag defaults on, but sign-in shows only when the platform GitHub client ID and secret are set in the console. It never signs staff in.
 - **Control-plane web access.** Rerun the installer and choose option 6, or run `bash scripts/control-plane-settings.sh`, to turn the opt-in `/control/` route and SSH-tunnel listener on or off; a failed change restores `.env`.
 - **Native apps** are distributed through GitHub Releases only.
@@ -214,7 +228,7 @@ Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11
 ## Upgrade steps in order
 
 1. Back up the database and object storage and record the installed tag (see above).
-2. Run `scripts/update.sh --version <tag>` (or the installer's update choice). It stops services, starts the pinned Redis with its new empty volume, migrates and starts the application.
+2. Run the one-line installer and choose **1) Update to this release**. It stops services, starts the pinned Redis with its new empty volume, migrates and starts the application.
 3. The updater runs `recompute_storage` and `claim_default_handles` once each (marker files in the install directory), and `erase_purged_card_details` on every update. On cloud, Helm and managed deployments run all three once after the migrate step.
 4. If you run your own reverse proxy, allow 25 MB (220 MB for a zip) on the bulk card photo route, set `TRUSTED_PROXY_COUNT` to the number of proxies, and check the new rate limits against your integrations.
 5. Review machine types, Anthias players and published printer queues as described above, then work through the checks below.

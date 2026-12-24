@@ -85,28 +85,43 @@ The fixed-role data migration (`makerspaces/0092_fixed_roles_data`) is **irrever
 editable roles with seven built-ins and moves Machine Manager type assignments to each person.
 Plan this as a stopped-writer upgrade, before invoking any updater that automatically runs migrations.
 
-On a 0.9.2 or 0.9.3 upgrade to 1.0.0, the account split carries those reviewed staff roles and
+On an upgrade from 0.9.x to 1.0.0, the account split carries those reviewed staff roles and
 machine-type assignments onto staff memberships on the same accounts. Migration output reports
 missing, out-of-scope or incompatible grants by ID. The fixed-role preview remains required.
 
 1. Suspend automatic deployments. Take and verify a database backup, retain the old image/version,
    encryption keys and deployment configuration, and preserve uploaded objects through the normal backup
    procedure. An application-image rollback cannot undo this data conversion.
-2. Stop every application writer: web/API, workers, scheduled jobs, live processes and external clients.
-   Keep the database available. Use a one-off management process from the **new image**, against the
-   still-unmigrated database; do not start its web/worker processes or automatic migration entrypoint.
-3. Run `python manage.py preview_fixed_roles` in that new-image management process **before `migrate`**.
-   It reads the old schema without writes. `--json` and `--makerspace ID` are available for inspection;
+2. On the server, in the install folder, stop everything that writes. The database keeps running. The site is offline
+   from here until step 5 is done:
+
+   ```bash
+   cd /opt/spaceworks
+   bash scripts/spaceworks-compose.sh bundled stop backend worker beat live
+   ```
+
+   Pause external API clients too.
+3. Run the preview from the **new** release against your old database, **before** the update. Put the release you are
+   going to in place of the example. A fork uses its own image name:
+
+   ```bash
+   docker pull ghcr.io/spaceworks-labs/spaceworks-backend:1.0.0-main.7.abcdef012345
+   MAKERSPACE_BACKEND_IMAGE=ghcr.io/spaceworks-labs/spaceworks-backend \
+   MAKERSPACE_IMAGE_TAG=1.0.0-main.7.abcdef012345 \
+     bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py preview_fixed_roles
+   ```
+
+   It only reads. `--json` and `--makerspace ID` are available for inspection;
    review an unfiltered preview before upgrading the deployment. Check each membership's mapped role
    set, dropped actions, E1/E2 gains, revoked invitations, pruned schedules and machine reach.
 4. Resolve every **“must fix before upgrading”** notification rule. A `NotificationRecipient` with
    `kind=role` referencing an obsolete/custom role makes migration refuse and roll back. Repoint it
    to a surviving built-in or named users, or remove it using the old console. If the console is
-   needed, reopen the old image briefly for those controlled edits, then stop all writers again,
+   needed, start the old release for those edits (`bash scripts/spaceworks-compose.sh bundled up -d`), then stop all writers again,
    take a fresh backup and rerun the preview. There is no automatic role-to-user conversion.
-5. With a clean, reviewed preview and writers still stopped, run `python manage.py migrate` using
-   the new image and the installation's normal management/migration authority. Start the new release
-   through its existing readiness gates. Verify role sets, notifications and per-person machine types
+5. With a clean, reviewed preview, run the one-line installer and choose **1) Update to this release**. It takes its own
+   backup, runs the migrations and starts the new release. Do not run `migrate` by hand. If the installer says the app must
+   run first, start the old release with `up -d` as in step 4 and run the installer again. Verify role sets, notifications and per-person machine types
    in Users/Members before reopening access or resuming scheduled jobs and automatic deployments.
 
 Mapping normally only narrows raw grants. E1 restores the canonical grants of a narrowed Space Manager;

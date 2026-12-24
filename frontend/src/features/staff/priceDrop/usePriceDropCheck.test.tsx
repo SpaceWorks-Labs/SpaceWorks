@@ -44,6 +44,17 @@ describe("usePriceDropCheck", () => {
     expect(staffRequest).not.toHaveBeenCalled();
   });
 
+  it("says why nothing is refunded for items paid in another currency", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ price_drop: { ...report(0), totals: [],
+      other_currency: { count: 2, currencies: ["inr"] } } });
+    show(ON);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/paid in another currency \(INR\): 2/)).toBeTruthy();
+    expect(screen.queryByText(/not used yet would cost less/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save price" }));
+    await expect(result).resolves.toBe(true);
+  });
+
   it("previews the same request and lets the save go ahead when nothing paid gets cheaper", async () => {
     vi.mocked(staffRequest).mockResolvedValue({ price_drop: report(0) });
     show(ON);

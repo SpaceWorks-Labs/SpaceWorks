@@ -22,6 +22,7 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.payments.price_drop.preview import note_other_currency
 from apps.payments.models import Payment
 from apps.payments.price_drop.shares import Affected, by_total
 from apps.payments.constants import PAID_PAYMENT_STATUSES
@@ -80,7 +81,10 @@ def find_membership(plan):
     for term in upcoming:
         subject_type, subject_id = _charge_for(term)
         payment = _paid(makerspace, subject_type, subject_id)
-        if payment is None or payment.currency != plan.currency or payment.currency != (term.currency or payment.currency):
+        if payment is None:
+            continue
+        if payment.currency != plan.currency or payment.currency != (term.currency or payment.currency):
+            note_other_currency(payment)
             continue
         row = _affected(plan, payment, term.price, price_for(plan, term.kind), term.starts_at, term.pk)
         if row is not None:
@@ -89,7 +93,10 @@ def find_membership(plan):
                                             ends_at__gt=now, next_term__isnull=True)
     for term in running.order_by("ends_at", "pk"):
         payment = _paid(makerspace, MT, term.pk)
-        if payment is None or payment.currency != plan.currency:
+        if payment is None:
+            continue
+        if payment.currency != plan.currency:
+            note_other_currency(payment)
             continue
         before = _entered(payment) + _credited(makerspace, payment)
         row = _affected(plan, payment, before, plan.renewal_price, term.ends_at, None)

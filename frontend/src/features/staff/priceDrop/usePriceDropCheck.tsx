@@ -9,7 +9,7 @@ import { previewPriceDrop, usePriceDropOn, type PriceDropReport } from "./priceD
  * `await check(path, method, body)` previews the save with the same request. It resolves
  * `true` straight away when price-drop refunds are off, when nothing paid would get cheaper,
  * or when the preview cannot answer (the real save then shows its own error). When paid,
- * not-yet-used items would cost less, it opens `PriceDropDialog` and resolves with the
+ * not-yet-used items would cost less, or some were paid in another currency, it opens `PriceDropDialog` and resolves with the
  * person's answer. Render `dialog` anywhere in the form.
  */
 export function usePriceDropCheck(makerspaceId?: number): {
@@ -31,7 +31,7 @@ export function usePriceDropCheck(makerspaceId?: number): {
     } finally {
       setChecking(false);
     }
-    if (!found || found.count === 0) return true;
+    if (!found || (found.count === 0 && !found.other_currency?.count)) return true;
     setReport(found);
     return new Promise<boolean>(resolve => { answer.current = resolve; });
   }, [on]);

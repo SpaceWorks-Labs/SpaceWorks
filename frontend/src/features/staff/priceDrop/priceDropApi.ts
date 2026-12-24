@@ -28,6 +28,8 @@ export type PriceDropReport = {
   truncated: boolean;
   items: PriceDropItem[];
   totals: { currency: string; difference: string }[];
+  /** Paid items in another currency than today's price: never compared, no case opens by itself. */
+  other_currency?: { count: number; currencies: string[] };
 };
 
 type SpaceFlags = { id: number; enabled_modules?: string[]; enabled_features?: string[] };

@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from apps.payments.price_drop.preview import note_other_currency
 from apps.payments.price_drop.shares import Affected, by_unit
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
@@ -34,6 +35,7 @@ def list_price(registration, payment):
 def find_tickets(event, *, ticket_type=None):
     from apps.events.models import EventRegistration
     from apps.events.orders_pricing import paid_ticket_price
+    from apps.events.quote_currency import space_currency
 
     if event.starts_at is None or event.starts_at <= timezone.now():
         return []
@@ -42,10 +44,14 @@ def find_tickets(event, *, ticket_type=None):
     after = Decimal(ticket_type.amount if ticket_type is not None else event.payment_amount or 0)
     rows = EventRegistration.objects.filter(event=event, status=EventRegistration.Status.REGISTERED)
     rows = rows.filter(ticket_type=ticket_type) if ticket_type is not None else rows.filter(ticket_type__isnull=True)
+    currency = space_currency(event.makerspace).lower()
     found = []
     for registration in rows.select_related("event").order_by("pk"):
         paid, payment = paid_ticket_price(registration)
         if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
+            continue
+        if payment.currency.lower() != currency:
+            note_other_currency(payment)
             continue
         before = list_price(registration, payment)
         if before is None:

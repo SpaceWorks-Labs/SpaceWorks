@@ -8,6 +8,7 @@ total counts; a rise finds nothing.
 
 from django.utils import timezone
 
+from apps.payments.price_drop.preview import note_other_currency
 from apps.payments.models import Payment
 from apps.payments.price_drop.shares import Affected, by_total, frozen_total, settled_payments
 
@@ -29,6 +30,7 @@ def find_bookings(makerspace, *, space_ids=None):
             continue
         quote = booking_quote(booking)
         if quote.currency.lower() != payment.currency:
+            note_other_currency(payment)
             continue
         before = frozen_total(payment)
         after = quote.total

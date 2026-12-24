@@ -44,6 +44,7 @@ class _Rollback(Exception):
 class Collector:
     def __init__(self):
         self.items = []
+        self.other_currency = {}  # payment id -> currency of a paid item that was not compared
 
     def report(self):
         totals = {}
@@ -52,7 +53,17 @@ class Collector:
         return {"count": len(self.items), "truncated": len(self.items) > LIMIT,
                 "items": [row.as_json() for row in self.items[:LIMIT]],
                 "totals": [{"currency": currency, "difference": str(amount)}
-                           for currency, amount in sorted(totals.items())]}
+                           for currency, amount in sorted(totals.items())],
+                "other_currency": {"count": len(self.other_currency),
+                                   "currencies": sorted(set(self.other_currency.values()))}}
+
+
+def note_other_currency(payment):
+    """A paid, unused item in another currency than today's price: its amounts are never
+    compared, so no case opens for it by itself, and the preview tells staff why."""
+    collector = _ACTIVE.get()
+    if collector is not None:
+        collector.other_currency[payment.pk] = payment.currency
 
 
 def active_collector():

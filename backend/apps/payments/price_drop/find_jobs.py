@@ -10,6 +10,7 @@ A re-run inherits its original's charge and is never re-quoted here.
 
 from decimal import Decimal
 
+from apps.payments.price_drop.preview import note_other_currency
 from apps.payments.models import Payment
 from apps.payments.models_pricing import PriceOverride
 from apps.payments.price_drop.shares import Affected, by_total, frozen_total, settled_payments
@@ -57,6 +58,7 @@ def find_jobs(makerspace):
             continue
         quote = requote(job)
         if quote.currency.lower() != payment.currency:
+            note_other_currency(payment)
             continue
         before = frozen_total(payment, job.quote_snapshot)
         after = quote.total

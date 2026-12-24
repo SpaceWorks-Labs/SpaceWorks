@@ -19,13 +19,17 @@ export function PriceDropDialog({ report, onConfirm, onClose }: {
 }) {
   const hidden = report.count - report.items.length;
   const totals = report.totals.map(row => formatMoney(row.difference, row.currency)).join(" + ");
-  return <Modal open onClose={onClose} title={t`Lower this price?`} footer={<div className="flex flex-wrap items-center justify-end gap-3">
+  const other = report.other_currency?.count ? report.other_currency : null;
+  const lower = report.count > 0;
+  return <Modal open onClose={onClose} title={lower ? t`Lower this price?` : t({ id: "finance.priceDrop.savePrice", message: "Save this price?" })} footer={<div className="flex flex-wrap items-center justify-end gap-3">
     <ScreenHelp screen="finance.price-drop" className="mr-auto" />
     <button type="button" className="desk-button" onClick={onClose}>{t`Keep editing`}</button>
-    <button type="button" className="desk-button-primary" onClick={onConfirm}>{t`Save and open refunds`}</button>
+    <button type="button" className="desk-button-primary" onClick={onConfirm}>{lower ? t`Save and open refunds` : t({ id: "finance.priceDrop.save", message: "Save price" })}</button>
   </div>}>
     <div className="grid gap-3 text-sm">
-      <p className="text-ink">
+      {other ? <p className="text-warn-ink">{t({ id: "finance.priceDrop.otherCurrency",
+        message: `Paid items not used yet that were paid in another currency (${ph({ currencies: other.currencies.join(", ").toUpperCase() })}): ${ph({ otherCount: other.count })}. Amounts in two currencies are not compared, so no refund case opens for them by itself. If money is owed, open the refund case yourself.` })}</p> : null}
+      {lower ? <><p className="text-ink">
         <Trans><span className="font-semibold"><Plural value={ph({ reportCount: report.count })} one="# paid item" other="# paid items" /></span> not used yet would cost less. Saving opens a refund case for each one, {totals} in all.</Trans></p>
       <p className="text-muted">{t`The Space Manager or a finance admin approves every refund in the refund queue. Nothing is paid back until then, and people who paid the old price are never asked for more.`}</p>
       <ul tabIndex={0} aria-label={t`Paid items that would cost less`}
@@ -42,7 +46,7 @@ export function PriceDropDialog({ report, onConfirm, onClose }: {
           </span>
         </li>)}
       </ul>
-      {hidden > 0 || report.truncated ? <p className="text-muted">{t`And ${ph({ number: Math.max(hidden, 0) })} more not listed here.`}</p> : null}
+      {hidden > 0 || report.truncated ? <p className="text-muted">{t`And ${ph({ number: Math.max(hidden, 0) })} more not listed here.`}</p> : null}</> : null}
     </div>
   </Modal>;
 }

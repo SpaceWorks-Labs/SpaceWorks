@@ -32,8 +32,8 @@ class PlatformEmailProviderForm(forms.ModelForm):
         except ApiValidationError:
             # This form has no password box, so the change is refused here.
             raise forms.ValidationError(gettext(
-                "A password is saved for the current mail server. Change the server or turn encryption off "
-                "in the web console, which asks for the password again.")) from None
+                "A secret is saved for the current mail server or provider. Make this change in the web "
+                "console, which asks for it again.")) from None
         try:
             validate_provider_update(values, self.instance)
         except ApiValidationError as exc:

@@ -59,12 +59,17 @@ def test_host_change_allows_replacement_or_explicit_clear_and_audits_only_field_
     assert AuditLog.objects.get(action=action).meta == {"fields": ["smtp_host", "smtp_password"]}
 
 
-def test_port_change_alone_keeps_the_saved_password(email_settings):
+@pytest.mark.parametrize("change", [
+    {"smtp_port": 2525}, {"smtp_username": "other"}, {"smtp_use_tls": False, "smtp_use_ssl": True},
+])
+def test_port_user_name_or_encryption_change_needs_the_password_too(email_settings, change):
     client, url, row, _ = email_settings
-    response = client.patch(url, {"smtp_port": 2525}, format="json")
+    response = client.patch(url, change, format="json")
+    assert (response.status_code, response.data["code"]) == (400, "smtp_password_required")
+    response = client.patch(url, {**change, "smtp_password": NEW_PASSWORD}, format="json")
     assert response.status_code == 200
     row.refresh_from_db()
-    assert (row.smtp_host, row.smtp_port, row.get_smtp_password()) == (OLD_HOST, 2525, OLD_PASSWORD)
+    assert row.get_smtp_password() == NEW_PASSWORD
 
 
 def test_platform_email_reads_work_without_step_up_but_writes_require_it(settings):

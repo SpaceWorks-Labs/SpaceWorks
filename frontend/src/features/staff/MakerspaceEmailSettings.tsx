@@ -8,6 +8,7 @@ import { SettingsEditorActions } from "./SettingsEditorActions";
 import { staffRequest } from "../../lib/api";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { EmailTransportFields } from "../deployment/EmailTransportFields";
+import { removalNotice } from "../deployment/emailSettings";
 import { useEmailSettings } from "../deployment/useEmailSettings";
 import { SpaceEmailSender } from "./SpaceEmailSender";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -76,7 +77,8 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
           <EmailTransportFields form={editor.form} onChange={editor.setForm} platform={false}
             disabled={!editor.settings.isSuccess || editor.save.isPending}
             configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set}
-            passwordError={errors.on("smtp_password")} />
+            passwordError={errors.on("smtp_password")}
+            removes={removalNotice(editor.form, editor.settings.data)} />
           {editor.validation ? <p className="text-sm text-danger">{editor.validation}</p> : null}
           {errors.general ? <p className="text-sm text-danger" role="alert">{errors.general}</p> : null}
           <SettingsEditorActions dirty={editor.dirty} onDiscard={editor.discard} pending={editor.save.isPending}

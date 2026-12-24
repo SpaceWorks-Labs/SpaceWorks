@@ -19,9 +19,9 @@ function httpProviderLabel(provider: string) {
   return t`${name} (HTTP)`;
 }
 
-export function EmailTransportFields({ form, onChange, platform, disabled, configured, passwordSet, passwordError }: {
+export function EmailTransportFields({ form, onChange, platform, disabled, configured, passwordSet, passwordError, removes }: {
   form: EmailForm; onChange: (form: EmailForm) => void; platform: boolean; disabled: boolean;
-  configured?: boolean; passwordSet?: boolean; passwordError?: string;
+  configured?: boolean; passwordSet?: boolean; passwordError?: string; removes?: string | null;
 }) {
   const passwordField = <Field label={t`SMTP password`} error={passwordError}
     hint={passwordError ? undefined : passwordSet ? t`Password set. Leave blank to keep it.` : t`No password saved.`}>
@@ -62,5 +62,6 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
           value={String(form.credentials[key] ?? "")} onChange={event => onChange({ ...form, credentials: { ...form.credentials, [key]: event.target.value } })} />
       </Field>)}
     </> : null}
+    {removes ? <p role="alert" className="text-sm text-danger">{removes}</p> : null}
   </fieldset>;
 }

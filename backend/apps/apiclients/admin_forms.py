@@ -113,7 +113,7 @@ class ApiClientAdminForm(forms.ModelForm):
             return cleaned
         changes = self.integration_changes(cleaned)
         smtp_changes = {field: changes[field] for field in (
-            "smtp_host", "smtp_port", "smtp_use_tls", "smtp_use_ssl",
+            "smtp_host", "smtp_port", "smtp_username", "smtp_use_tls", "smtp_use_ssl",
         ) if field in changes}
         if smtp_changes:
             validate_smtp_settings(smtp_changes, spaces.get(space_id))

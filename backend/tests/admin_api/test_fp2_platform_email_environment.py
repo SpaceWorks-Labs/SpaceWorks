@@ -17,8 +17,10 @@ def test_switching_platform_email_to_environment_clears_and_audits_the_saved_pas
     row.set_smtp_password("stored-test-password")
     row.save(update_fields=["email_provider", "smtp_host", "smtp_password"])
 
-    response = authenticated_client(root).patch(reverse("admin-platform-email-settings"),
-                                                {"email_provider": "", "smtp_host": ""}, format="json")
+    client, url = authenticated_client(root), reverse("admin-platform-email-settings")
+    unsaid = client.patch(url, {"email_provider": "", "smtp_host": ""}, format="json")
+    assert (unsaid.status_code, unsaid.data["code"]) == (400, "smtp_password_required")
+    response = client.patch(url, {"email_provider": "", "smtp_host": "", "smtp_password": ""}, format="json")
 
     assert response.status_code == 200
     assert (response.data["email_provider"], response.data["smtp_host"], response.data["smtp_password_set"]) == ("", "", False)

@@ -70,6 +70,33 @@ def test_a_write_without_a_secret_asks_for_nothing():
     require_secret_step_up(None, {"quiet_start": None, "smtp_port": 587})
 
 
+# names smtp_host as writable -> (file that checks a change of server, what it must contain)
+RULE = "require_password_for_smtp_host_change("
+SERVER_WRITERS = {
+    "admin_api/serializers_makerspaces.py": ("admin_api/serializers_makerspace_mutations.py", RULE),
+    "admin_api/views_platform.py": ("admin_api/views_platform.py", RULE),
+    "admin_api/api_client_serializers_integrations.py": ("admin_api/api_client_serializers_integrations.py", RULE),
+    "apiclients/admin_forms.py": ("apiclients/admin_forms.py", RULE),
+    "apiclients/admin_clients.py": ("apiclients/admin_forms.py", RULE),
+    "integrations/email_provider_forms.py": ("integrations/email_provider_forms.py", RULE),
+    # The platform admin edits SMTP only through that form; the field checks run under the serializers above.
+    "integrations/admin.py": ("integrations/admin.py", "PlatformEmailProviderForm"),
+    "integrations/email_provider_serializers.py": ("admin_api/views_platform.py", RULE),
+}
+
+
+def test_every_serializer_or_form_that_takes_smtp_host_checks_a_change_of_server():
+    surfaces = ("serializers", "forms", "views_platform", "admin")
+    writers = {
+        path.relative_to(APPS).as_posix() for path in APPS.rglob("*.py")
+        if "migrations" not in path.parts and any(part in path.name for part in surfaces)
+        and re.search(r"""["']smtp_host["']""", path.read_text(encoding="utf-8"))
+    }
+    assert writers - set(SERVER_WRITERS) == set(), "a new smtp_host writer needs " + RULE
+    for writer, (guard_file, needed) in SERVER_WRITERS.items():
+        assert needed in _read(guard_file), writer
+
+
 def test_setup_refuses_the_bounce_secret():
     from apps.makerspaces.setup_settings import apply_settings
 

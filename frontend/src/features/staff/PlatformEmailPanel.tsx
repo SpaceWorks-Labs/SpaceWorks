@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import { EmailTransportFields } from "../deployment/EmailTransportFields";
+import { removalNotice } from "../deployment/emailSettings";
 import { useEmailSettings } from "../deployment/useEmailSettings";
 import { PlatformConfigurationSection } from "./PlatformConfigurationSection";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
@@ -21,7 +22,8 @@ export function PlatformEmailPanel({ embedded = false }: { embedded?: boolean })
     <EmailTransportFields form={editor.form} onChange={editor.setForm} platform
       disabled={!editor.settings.isSuccess || editor.save.isPending}
       configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set}
-      passwordError={errors.on("smtp_password")} />
+      passwordError={errors.on("smtp_password")}
+      removes={removalNotice(editor.form, editor.settings.data)} />
     {editor.settings.data?.smtp_password_set ? <SettingsResetAction label={t`Clear SMTP password`}
       consequence={t`Remove the saved SMTP password. Email delivery may stop until a replacement is saved.`}
       pending={editor.clearPassword.isPending} disabled={editor.save.isPending}

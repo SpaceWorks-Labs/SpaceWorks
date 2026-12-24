@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from apps.accounts.reauthentication_permissions import require_secret_step_up
 from apps.core.lock_order import lock_makerspace
+from apps.integrations.smtp_validation import require_password_for_smtp_host_change
 from apps.accounts.models import User
 from apps.makerspaces import domain_verification
 from apps.makerspaces.models import (
@@ -117,17 +118,22 @@ class MakerspaceMutationMixin:
         if "install_profile_id" in validated_data:
             raise serializers.ValidationError({"install_profile_id": gettext("Choose a profile only when creating a makerspace.")})
         missing = object()
-        secrets = _pop_integration_secrets(validated_data)
         public_display_name = validated_data.pop("public_display_name", missing)
 
         with transaction.atomic():
             locked = lock_makerspace(instance.pk, role="write", no_key=True)
+            # Against the locked row, while the typed secrets are still in the data (B13-r3 F1).
+            require_password_for_smtp_host_change(validated_data, locked)
+            secrets = _pop_integration_secrets(validated_data)
             if "enabled_features" in validated_data:
                 from apps.makerspaces.settings_authority import require_money_switches
                 from apps.makerspaces.switch_off_guards import require_switch_off_allowed
                 require_money_switches(self.context["request"].user, locked, locked.enabled_features,
                                        validated_data["enabled_features"])
+                from apps.makerspaces.staff_limit_release import require_staff_limits_confirmed
                 require_switch_off_allowed(locked.pk, validated_data["enabled_features"])
+                require_staff_limits_confirmed(locked, locked.enabled_modules, validated_data["enabled_features"],
+                                               getattr(self, "staff_limits_confirmed", False))
             old_domain = locked.frontend_domain
             old_audience = locked.event_default_registration_audience
             actor = self.context["request"].user

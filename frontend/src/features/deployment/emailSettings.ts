@@ -63,9 +63,29 @@ export function emailValidation(form: EmailForm, saved?: EmailSettings): string 
   if (required.some(key => !String(form.credentials[key] ?? "").trim())) return t`Enter all required provider fields to replace the saved configuration.`;
   return null;
 }
-export function emailPayload(form: EmailForm, platform: boolean) {
+/** Which saved secrets this change of provider removes. The API refuses the change unless the write names
+ *  them, and the screen says so before Save (B13-r3 F1). */
+export function removedSecrets(form: EmailForm, saved?: EmailSettings) {
+  const before = emailForm(saved).provider;
+  const moved = !!saved && form.provider !== before;
+  const local = (provider: EmailProvider) => provider === "inherit" || provider === "smtp";
+  return {
+    password: moved && !!saved.smtp_password_set && form.provider !== "smtp",
+    credentials: moved && !local(before) && local(form.provider),
+  };
+}
+export function removalNotice(form: EmailForm, saved?: EmailSettings): string | null {
+  const removed = removedSecrets(form, saved);
+  if (removed.password) return t`Saving removes the saved SMTP password. You are asked for your own password.`;
+  if (removed.credentials) return t`Saving removes the saved provider credentials. You are asked for your own password.`;
+  return null;
+}
+export function emailPayload(form: EmailForm, platform: boolean, saved?: EmailSettings) {
+  const removed = removedSecrets(form, saved);
   const payload: Record<string, unknown> = { email_provider: form.provider === "inherit" && platform ? "" : form.provider };
   if (platform && form.operational_notices !== undefined) payload.operational_notices = form.operational_notices;
+  if (removed.password) payload.smtp_password = "";
+  if (removed.credentials) payload.email_provider_config = {};
   if (form.provider === "inherit") {
     // The legacy platform fallback uses an empty host; selecting environment must clear it.
     if (platform) payload.smtp_host = "";

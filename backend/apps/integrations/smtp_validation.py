@@ -44,22 +44,46 @@ def sending_claim_is_stale(log) -> bool:
 
 
 def require_password_for_smtp_host_change(attrs, instance):
-    new_host = attrs.get("smtp_host")
-    if (new_host and new_host != instance.smtp_host
-            and instance.smtp_password and "smtp_password" not in attrs):
+    """A saved mail secret belongs to the server and provider it was typed for (B13-r3 F1).
+
+    A change of either needs the secret in the same write: typed again, or sent empty to remove it, so
+    nothing is reused or cleared unasked. The secret's presence then makes the route ask for the
+    person's password (``require_secret_step_up``).
+    """
+    provider = getattr(instance, "email_provider", "")
+    host = getattr(instance, "smtp_host", "")
+    moved = (_provider_in_use(provider, host)
+             != _provider_in_use(attrs.get("email_provider", provider), attrs.get("smtp_host", host)))
+    if moved and getattr(instance, "email_provider_config", "") and "email_provider_config" not in attrs:
         raise ApiValidationError({
-            "smtp_password": [gettext("Enter the password again when you change the mail server.")],
+            "email_provider_config": [gettext(
+                "Enter the provider credentials again, or remove them, when you change the email provider.")],
             "code": "smtp_password_required",
         }, code="smtp_password_required")
-    # Turning encryption off would send the stored password in clear text.
+    if not instance.smtp_password or "smtp_password" in attrs:
+        return
+    changed = {field for field in ("smtp_host", "smtp_port", "smtp_username", "smtp_use_tls", "smtp_use_ssl")
+               if field in attrs and attrs[field] != getattr(instance, field, attrs[field])}
     flags = ("smtp_use_tls", "smtp_use_ssl")
     was = any(getattr(instance, flag, False) for flag in flags)
     stays = any(attrs.get(flag, getattr(instance, flag, False)) for flag in flags)
-    if was and not stays and instance.smtp_password and "smtp_password" not in attrs:
-        raise ApiValidationError({
-            "smtp_password": [gettext("Enter the password again when you turn off encryption.")],
-            "code": "smtp_password_required",
-        }, code="smtp_password_required")
+    if "smtp_host" in changed:
+        message = gettext("Enter the password again when you change the mail server.")
+    elif was and not stays:
+        message = gettext("Enter the password again when you turn off encryption.")
+    elif changed:
+        message = gettext("Enter the password again when you change the port, user name or encryption.")
+    elif moved:
+        message = gettext("Enter the password again, or remove it, when you change the email provider.")
+    else:
+        return
+    raise ApiValidationError(
+        {"smtp_password": [message], "code": "smtp_password_required"}, code="smtp_password_required")
+
+
+def _provider_in_use(provider, host):
+    """An empty provider is the older form of the same setting: SMTP with a host, the fallback without."""
+    return provider or ("smtp" if host else "inherit")
 
 
 def validate_smtp_settings(attrs, instance=None):

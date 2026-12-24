@@ -63,9 +63,6 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
 
     def validate(self, attrs):
         validate_provider_update(attrs, self.instance, tenant=False)
-        if attrs.get("email_provider") == "" and attrs.get("smtp_host") == "":
-            # Explicitly switching to deployment configuration removes the stored SMTP secret.
-            attrs["smtp_password"] = ""
         return attrs
 
     def update(self, instance, validated_data):
@@ -86,8 +83,10 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
 @extend_schema_view(
     get=extend_schema(responses={200: PlatformEmailSettingsSerializer, **errors(401, 403)}),
     patch=extend_schema(
-        description="Sending both email_provider and smtp_host as empty strings selects deployment configuration "
-                    "and clears the saved SMTP password.",
+        description="Sending both email_provider and smtp_host as empty strings selects deployment configuration. "
+                    "A saved secret is kept only for the server and provider it was typed for: a change of host, "
+                    "port, user name, encryption or provider answers 400 smtp_password_required unless the secret "
+                    "is sent again (empty removes it).",
         request=PlatformEmailSettingsSerializer,
         responses={
             200: PlatformEmailSettingsSerializer,

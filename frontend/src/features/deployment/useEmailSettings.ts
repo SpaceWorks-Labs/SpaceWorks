@@ -25,7 +25,7 @@ export function useEmailSettings(endpoint: string, queryKey: (string | number)[]
     mutationFn: async () => {
       const problem = emailValidation(form, settings.data);
       if (problem) throw new Error(problem);
-      const payload = emailPayload(form, platform);
+      const payload = emailPayload(form, platform, settings.data);
       return staffRequest<EmailSettings>(endpoint, { method: "PATCH", body: JSON.stringify(payload) });
     },
     onSuccess: () => {

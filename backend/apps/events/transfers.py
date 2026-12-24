@@ -162,7 +162,8 @@ def _accept(registration, *, member, actor, transfer_id, transfer_token_digest, 
     _revoke_transferred_pass(event, row)
     cleared = clear_personal(row, actor=actor)
     row.custom_answers = answers
-    _move(row, member, cleared)
+    row.registered_via_makerspace = event.makerspace  # the new holder's member area is the host's
+    _move(row, member, [*cleared, "registered_via_makerspace"])
     stamp_host_waiver(row, waiver, actor=actor, via=event.makerspace, event=event)
     attach_answers(event, row)
     rotate_credentials(event, row, actor=actor)

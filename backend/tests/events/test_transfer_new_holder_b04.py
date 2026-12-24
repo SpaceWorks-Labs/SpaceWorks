@@ -11,6 +11,7 @@ from apps.payments.models import Payment
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import place, settings_for, ticketed_event, verified
 from tests.events.test_transfers import _offer
+from tests.events.ticketing_helpers import event_space
 
 pytestmark = pytest.mark.django_db
 
@@ -92,3 +93,17 @@ def test_a_crew_place_is_not_offered(django_capture_on_commit_callbacks):
     EventRegistration.objects.filter(pk=registration.pk).update(is_crew=True)
     offered = _offer(registration.member, registration, friend.email)
     assert offered.status_code == 409 and offered.data["code"] == "transfer_not_allowed", offered.data
+
+
+def test_a_ticket_booked_through_a_partner_space_moves_to_the_host_member_area(django_capture_on_commit_callbacks):
+    friend = verified("friend")
+    space, _event, _ticket, registration, url = _offered(django_capture_on_commit_callbacks, friend)
+    partner = event_space("partner")
+    EventRegistration.objects.filter(pk=registration.pk).update(registered_via_makerspace=partner)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client_for(friend).post(url).status_code == 201
+    registration.refresh_from_db()
+    assert registration.registered_via_makerspace_id == space.pk
+    ticket = client_for(friend).get(reverse("member-event-ticket", kwargs={
+        "makerspace_id": space.pk, "pk": registration.pk}))
+    assert ticket.status_code == 200, ticket.data

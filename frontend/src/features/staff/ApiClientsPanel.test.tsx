@@ -72,6 +72,8 @@ function configureQueries(scopeError: Error | null = null, clients = [legacyClie
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  // The space list says this role covers the whole space, so the panel need not ask for the unit list.
+  client.setQueryData(["staff", "makerspaces"], [{ id: makerspace.id, staff_limited: false }]);
   const invalidate = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>

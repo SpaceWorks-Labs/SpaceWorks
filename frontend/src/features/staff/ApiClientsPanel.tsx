@@ -27,6 +27,7 @@ import { ApiClientsAccessSummary } from "./ApiClientsAccessSummary";
 import { SettingsLayout } from "../../components/layouts";
 import { Modal, PagePager } from "../../components/ui";
 import { ApiClientSecretReveal } from "./ApiClientSecretReveal";
+import { UnitLimitNote, useUnitLimited } from "./units/unitLimit";
 import { OAuthAppsSection } from "./OAuthAppsSection";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { isRetryable } from "../../lib/api/errors";
@@ -45,6 +46,7 @@ export function ApiClientsPanel({
   canManageMakerspace: boolean;
 }) {
   const queryClient = useQueryClient();
+  const limited = useUnitLimited(makerspace.id, canManageMakerspace);
   const [label, setLabel] = useState("");
   const [reason, setReason] = useState("");
   const [origins, setOrigins] = useState("");
@@ -157,7 +159,7 @@ export function ApiClientsPanel({
     </Modal>
     <SettingsLayout header={{ title: t`API access`, subtitle: t`Let your own tools work with ${ph({ makerspaceName: makerspace.name })}, without sharing anyone’s login.` }}
       state={{ status: "ready" }} sections={[{ id: "new-client", title: canManageMakerspace ? t`New API client` : t`Request API access`, rows: (<>
-          <ApiClientCreateCard
+          {limited ? <UnitLimitNote /> : <ApiClientCreateCard
             canManageMakerspace={canManageMakerspace}
             label={label}
             reason={reason}
@@ -179,9 +181,10 @@ export function ApiClientsPanel({
             onScopesChange={setScopes}
             onSubmit={() => canManageMakerspace ? createClient.mutate() : requestKey.mutate()}
             onDismissSecret={() => setOneTimeSecret(null)}
-          />
+          />}
           </>) }, { id: "clients", title: canManageMakerspace ? t`Clients` : t`Your requests`, rows: (<>
           <ApiClientListCard
+            makerspaceId={canManageMakerspace ? makerspace.id : undefined}
             canManageMakerspace={canManageMakerspace}
             clients={apiClients.data?.results}
             clientsLoading={apiClients.isLoading || leavingClients}

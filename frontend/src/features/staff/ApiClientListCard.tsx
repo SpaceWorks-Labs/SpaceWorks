@@ -1,10 +1,11 @@
 import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DetailLayout } from "../../components/layouts";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
 import { reviewStatusLabel } from "./lifecycleLabels";
 import { Callout, ConfirmDialog, EmptyState, ErrorBlock, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 import { ApiClientScopePicker } from "./ApiClientScopePicker";
 import {
   scopeOptionsForClient,
@@ -14,6 +15,7 @@ import {
 } from "./apiClientsApi";
 import { isRetryable } from "../../lib/api/errors";
 type Props = {
+  makerspaceId?: number;
   canManageMakerspace: boolean;
   clients: ApiClient[] | undefined;
   clientsLoading: boolean;
@@ -41,6 +43,7 @@ type Props = {
 };
 
 export function ApiClientListCard({
+  makerspaceId,
   canManageMakerspace,
   clients,
   clientsLoading,
@@ -70,9 +73,9 @@ export function ApiClientListCard({
   return <div className="grid gap-3">
     {canManageMakerspace ? <>
       <QueryContent state={{ status: clientsLoading ? "loading" : clientsError ? "error" : "ready", error: isRetryable(clientsError) ? t`Couldn't load API clients. Try again.` : clientsError?.message, onRetry }}>
-      {clients?.map(client => <ApiClientRow key={client.id} client={client} scopeOptions={scopeOptions}
+      <WholeRows makerspaceId={makerspaceId}>{clients?.map(client => <ApiClientRow key={client.id} client={client} scopeOptions={scopeOptions}
         scopesLoading={scopesLoading} updatePending={scopeUpdatePending} deletePending={deletePending}
-        rotatePending={rotatePending} activePending={activePending} onSetActive={onSetActive} updateError={scopeUpdateError} scopesError={scopesError} onRetryScopes={onRetryScopes} onDelete={onDelete} onRotate={onRotate} onScopesUpdate={onScopesUpdate} />)}
+        rotatePending={rotatePending} activePending={activePending} onSetActive={onSetActive} updateError={scopeUpdateError} scopesError={scopesError} onRetryScopes={onRetryScopes} onDelete={onDelete} onRotate={onRotate} onScopesUpdate={onScopesUpdate} />)}</WholeRows>
       {!clientsLoading && clients?.length === 0 ? <EmptyState message={t`No clients yet. The secret appears once, right after you create one.`} /> : null}
       </QueryContent>
       {errors.map((error, index) => <ErrorBlock key={index} error={error!} />)}
@@ -85,6 +88,11 @@ export function ApiClientListCard({
       </QueryContent>
     </>}
   </div>;
+}
+
+/** Clients serve the whole space, so a role limited to one unit reads them and changes none (decision 2301). */
+function WholeRows({ makerspaceId, children }: { makerspaceId?: number; children: ReactNode }) {
+  return makerspaceId === undefined ? <>{children}</> : <WholeSpaceFieldset makerspaceId={makerspaceId}>{children}</WholeSpaceFieldset>;
 }
 
 const confirmCopy = () => ({

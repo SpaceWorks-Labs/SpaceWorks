@@ -55,7 +55,7 @@ it("P2-F2 two submits in the same tick send one request", async () => {
 it("P2-F7 steps back to the previous page when the page after an approval is empty", async () => {
   vi.mocked(staffRequest).mockImplementation(async (path: string) => {
     if (String(path).includes("page=2")) return { count: 0, next: null, previous: "x", results: [] };
-    return { count: 21, next: "x", previous: null, results: [entry] };
+    return { count: 25, next: "x", previous: null, results: [entry] };  // a second page: more than 24
   });
   wrap();
   expect(await screen.findByText("Ada")).toBeVisible();
@@ -68,7 +68,7 @@ it("P2-F7 steps back to the previous page when the page after an approval is emp
 it("P2-F7 steps back from a 404 not_found page", async () => {
   vi.mocked(staffRequest).mockImplementation(async (path: string) => {
     if (String(path).includes("page=2")) throw new StructuredApiError(404, { code: "not_found", detail: "Invalid page." });
-    return { count: 21, next: "x", previous: null, results: [entry] };
+    return { count: 25, next: "x", previous: null, results: [entry] };  // a second page: more than 24
   });
   wrap();
   await screen.findByText("Ada");

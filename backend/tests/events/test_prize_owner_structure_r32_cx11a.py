@@ -76,10 +76,15 @@ def test_finance_owner_helper_checks_current_authority_and_every_addressed_row()
     assert [ast.unparse(arg) for arg in calls(node, "_published_award")[0].args] == ["event", "award_id"]
     filters = [child for child in ast.walk(node) if isinstance(child, ast.Call)
                and ast.unparse(child.func).endswith(".objects.filter")]
-    assert len(filters) == 5
+    assert len(filters) == 4
     for child in filters:
         keys = {k.arg: ast.unparse(k.value) for k in child.keywords}
         assert keys.get("event", keys.get("result__event")) == "event"
+    # The share is looked up across the award's lineage (a re-published award keeps its shares), still in the event.
+    share = [child for child in calls(node, "lineage_shares(award).filter")]
+    assert [[(k.arg, ast.unparse(k.value)) for k in child.keywords] for child in share] == [
+        [("event", "event"), ("pk", "share_id")]]
+    assert "award_id__in=lineage_ids(award)" in ast.unparse(source("judging/payout_split.py", "lineage_shares"))
     assert calls(node, "require_recorder")[0].lineno < calls(node, "_published_award")[0].lineno
 
 

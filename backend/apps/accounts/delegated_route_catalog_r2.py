@@ -169,7 +169,7 @@ admin-card-approval-levels admin-member-card-photo""".split())
 DELEGABLE_ROUTES |= frozenset("""admin-organization-id-programmes admin-id-programme admin-id-programme-design
 admin-id-programme-approval admin-id-programme-cards admin-id-programme-decide admin-id-programme-import-preview
 admin-id-programme-import admin-id-programme-card-jobs admin-id-programme-card admin-id-programme-card-download
-admin-id-programme-card-email admin-id-programme-card-photo-request admin-event-card-designs
+admin-id-programme-card-email admin-id-programme-card-photo-request admin-id-programme-card-erase admin-event-card-designs
 admin-event-card-settings admin-event-id-cards admin-event-id-card-extras admin-event-card-jobs
 admin-event-card-scan admin-event-id-card admin-event-id-card-revoke admin-event-id-card-reissue admin-event-id-card-download
 admin-id-programme-card-photo admin-event-id-card-photo""".split())

@@ -49,7 +49,7 @@ MODEL_LOOKUPS = {
     )},
     **{name: ("id_programmes.IdProgrammeCard", "makerspace_id") for name in (
         "admin-id-programme-card", "admin-id-programme-card-download", "admin-id-programme-card-email",
-        "admin-id-programme-card-photo-request", "admin-id-programme-card-photo",
+        "admin-id-programme-card-photo-request", "admin-id-programme-card-photo", "admin-id-programme-card-erase",
     )},
     **{name: ("events.Event", "makerspace_id") for name in (
         "admin-event-card-designs", "admin-event-card-settings", "admin-event-id-cards", "admin-event-id-card-extras",

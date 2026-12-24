@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.events import unit_scope
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.accounts.models import User
@@ -196,7 +197,7 @@ class EventRegistrationMarkAttendedView(APIView):
         ), **REGISTRATION_ACTION_ERRORS},
     )
     def post(self, request, pk, *args, **kwargs):
-        registration = _manageable_registration(request.user, pk, CHECK_IN)
+        registration = _manageable_registration(request.user, pk, CHECK_IN, door=True)
         serializer = EventAttendanceMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         registration = services.mark_attended(
@@ -204,8 +205,10 @@ class EventRegistrationMarkAttendedView(APIView):
             actor=request.user,
             source=serializer.validated_data["source"],
         )
-        if not event_authority.can(request.user, registration.event, MANAGE_REGISTRATIONS):
-            return Response(EventCheckInResultSerializer(registration).data)
+        allowed = unit_scope.allowed_ids(request.user, registration.event.makerspace_id)
+        if ((allowed is not None and registration.member_id not in allowed)
+                or not event_authority.can(request.user, registration.event, MANAGE_REGISTRATIONS)):
+            return Response(EventCheckInResultSerializer(registration).data)  # only the result (2237)
         context = scoped_payment_context(
             request.user,
             rbac.Action.MANAGE_EVENTS,

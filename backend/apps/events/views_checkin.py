@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.events import unit_scope
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
@@ -111,7 +112,9 @@ class EventCheckInResolveView(APIView):
         }
         from . import event_authority
         from .event_permissions import MANAGE_REGISTRATIONS
-        if not event_authority.can(request.user, event, MANAGE_REGISTRATIONS):
+        allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+        if ((allowed is not None and registration.member_id not in allowed)  # desk money stays in the unit (2237)
+                or not event_authority.can(request.user, event, MANAGE_REGISTRATIONS)):
             payload.pop("payment_status")
         response = Response(EventCheckInResolveResponseSerializer(payload).data)
         response["Cache-Control"] = PRIVATE_NO_STORE

@@ -10,7 +10,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.accounts.pii_presentation import PiiMaskingSerializerMixin, mask_data
 from apps.core.ascii_int import MAX_BIGINT
 
 from .models_issues import IssueReport
@@ -33,7 +33,16 @@ def _first_name(name):
     return parts[0] if parts else ""
 
 
-class IssueEventSerializer(serializers.ModelSerializer):
+class _IssueStepSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
+    """A row of the issue's record: names in it follow the issue's own personal-data window."""
+
+    def get_pii_makerspace_id(self, instance):
+        return instance.issue.makerspace_id
+
+
+class IssueEventSerializer(_IssueStepSerializer):
+    pii_account_fields = ("actor_name", "contact_name")
+
     actor_name = serializers.SerializerMethodField()
     contact_name = serializers.SerializerMethodField()
 
@@ -71,7 +80,9 @@ class IssuePhotoSerializer(serializers.ModelSerializer):
             return ""
 
 
-class TechnicianDispatchSerializer(serializers.ModelSerializer):
+class TechnicianDispatchSerializer(_IssueStepSerializer):
+    pii_account_fields = ("contact_name",)
+
     contact_name = serializers.CharField(source="contact.name", read_only=True)
 
     class Meta:
@@ -103,6 +114,14 @@ class IssueReportListSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
         fields = ["id", "area", "subject_type", "subject_id", "subject_label", "source", "title", "state",
                   "priority", "quote_state", "reporter_name", "assignees", "work_order_id", "created_at",
                   "updated_at", "fixed_at", "closed_at"]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        viewer = getattr(self.context.get("request"), "user", None)
+        if not self.pii_row_visible(viewer, instance):
+            for assignee in data["assignees"]:
+                mask_data(assignee, ("name",))
+        return data
 
     def get_subject_id(self, row) -> int:
         return row.machine_id or row.asset_id or row.product_id or row.room_id

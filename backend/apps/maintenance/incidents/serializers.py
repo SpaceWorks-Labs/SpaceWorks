@@ -15,13 +15,18 @@ def _name(user):
     return (getattr(user, "display_name", "") or user.get_full_name() or user.username) if user else ""
 
 
-class IncidentActionSerializer(serializers.ModelSerializer):
+class IncidentActionSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
+    pii_account_fields = ("assignee_name",)
+
     assignee_name = serializers.SerializerMethodField()
 
     class Meta:
         model = IncidentAction
         fields = ["id", "description", "assignee", "assignee_name", "due_date", "done_at", "created_at"]
         read_only_fields = fields
+
+    def get_pii_makerspace_id(self, instance):
+        return instance.incident.makerspace_id
 
     def get_assignee_name(self, obj) -> str:
         return _name(obj.assignee)

@@ -5,12 +5,14 @@ import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { AttendancePanel } from "./AttendancePanel";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: vi.fn() }));
+const unit = vi.hoisted(() => ({ limited: false }));
+vi.mock("../units/unitLimit", () => ({ useUnitLimited: () => unit.limited }));
 const request = vi.mocked(staffRequest);
 const summary = { asked: 3, yes: 1, no: 0, pending: 2, released: 0, left_to_staff: 0, next_send_at: null };
 const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-  <AttendancePanel eventId={3} canConfigure={false} /></QueryClientProvider>);
+  <AttendancePanel eventId={3} makerspaceId={2} canConfigure={false} /></QueryClientProvider>);
 const posts = () => request.mock.calls.filter(([, init]) => init?.method === "POST");
-beforeEach(() => { request.mockReset(); });
+beforeEach(() => { request.mockReset(); unit.limited = false; });
 
 it("asks before it emails everyone (screens-03 F16)", async () => {
   request.mockImplementation(async path => String(path).endsWith("/attendance-confirmation/") ? summary : { attendance_free_on_no: false });
@@ -30,4 +32,15 @@ it("a failed load shows the error with Retry, not a loader for ever (screens-03 
   expect(await screen.findByText("Replies could not be read.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   expect(screen.queryByText("Loading replies…")).toBeNull();
+});
+
+it("tells staff of one unit that the email goes to their unit only (unit-scope-wider-1 F7)", async () => {
+  unit.limited = true;
+  request.mockImplementation(async path => String(path).endsWith("/attendance-confirmation/") ? summary : { attendance_free_on_no: false });
+  show();
+  expect(await screen.findByText(/goes to your unit's people only/)).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Remind people who have not answered" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Remind people who have not answered" }));
+  expect(screen.getByText(/People of your unit who have not answered get another email/)).toBeVisible();
+  expect(screen.queryByText(/2 people who have not answered/)).toBeNull();
 });

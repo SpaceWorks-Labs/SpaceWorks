@@ -22,7 +22,7 @@ Ein „Nein“ gibt den Platz frei. Bei einem kostenpflichtigen Platz prüft das
 
 1. Öffne **Mehr**, dann **Crew**.
 2. Setze unter **Registrierungslink** ein Häkchen bei **Crew-Anmeldelink öffnen** und, wenn du Leute vorab prüfen möchtest, bei **Jede Anmeldung vor der Genehmigung prüfen**.
-3. Teile den Link oder wähle **Zur Crew hinzufügen** für jemanden, den du kennst.
+3. Teile den Link oder wähle **Zur Crew hinzufügen** für jemanden, den du kennst. Wer die Veranstaltung auf eurer öffentlichen Seite findet, kann den Link nutzen. Ist die Veranstaltung nicht öffentlich oder nicht gelistet, können ihn nur Leute deines Space und Angemeldete der Veranstaltung nutzen; nimm für andere **Zur Crew hinzufügen**. Bei einer Veranstaltung nur auf Einladung können ihn auch die Leute nutzen, die du per E-Mail eingeladen hast.
 4. **Genehmigen** oder **Ablehnen** der Anmeldungen, die auf Prüfung warten.
 5. Sieh unter **Verpflegung** die Zahlen und die Ernährungsangaben, die Leute für die Veranstaltung gemacht haben.
 6. Optional kannst du Crew-Mitglieder, die zugestimmt haben, auf der Veranstaltungsseite anzeigen.

@@ -22,7 +22,7 @@ Open **Registrations**, find the rejected row and press **Re-accept**. If a pric
 
 1. Open **More**, then **Crew**.
 2. Under **Sign-up link**, tick **Open the crew sign-up link**, and **Review each sign-up before approving** if you want to vet people.
-3. Share the link, or press **Add to crew** for someone you know.
+3. Share the link, or press **Add to crew** for someone you know. Anyone who can find the event on your public page can use the link. For an event that is not public, or not listed, only people of your space and people registered for the event can use it; use **Add to crew** for others. For an invite-only event, the people you invited by e-mail can use it too.
 4. **Approve** or **Decline** sign-ups waiting for review.
 5. Check **Catering** for numbers and dietary answers people gave the event.
 6. Optionally show crew who opted in on the event page.

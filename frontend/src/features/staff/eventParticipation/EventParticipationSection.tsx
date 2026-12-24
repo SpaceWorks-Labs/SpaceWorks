@@ -6,7 +6,7 @@ import type { eventAccess } from "../eventStaffPermissions";
 import { sessionScope } from "../eventProgramme/sessionScope";
 import { AttendancePanel } from "./AttendancePanel";
 import { CheckInListsPanel } from "./CheckInListsPanel";
-import { CrewPanel } from "./CrewPanel";
+import { CrewPanel, crewLinkReach } from "./CrewPanel";
 import { ReviewStagesPanel } from "./ReviewStagesPanel";
 
 type Addon = { id: number; name: string };
@@ -24,10 +24,10 @@ export function EventParticipationSection({ event, section, access, features }: 
     return <ReviewStagesPanel eventId={event.id} />;
   }
   if (section === "broadcasts" && on("events.attendance_confirmation") && access.registrations) {
-    return <AttendancePanel eventId={event.id} canConfigure={access.manager} />;
+    return <AttendancePanel eventId={event.id} makerspaceId={event.makerspace_id} canConfigure={access.manager} />;
   }
   if (section === "crew" && on("events.crew") && access.volunteers) {
-    return <CrewPanel eventId={event.id} signupUrl={`${window.location.origin}/member/events/${event.id}/crew`} kinds={on("events.crew_kinds")} />;
+    return <CrewPanel eventId={event.id} signupUrl={`${window.location.origin}/member/events/${event.id}/crew`} kinds={on("events.crew_kinds")} reach={crewLinkReach(event)} />;
   }
   if (section === "checkin-lists" && on("events.checkin_lists") && access.checkIn) {
     return <CheckInLists eventId={event.id} canManage={access.registrations} withAddons={on("events.addons")} />;

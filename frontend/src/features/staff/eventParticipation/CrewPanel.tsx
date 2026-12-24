@@ -9,13 +9,24 @@ import { useCrewOrder } from "./useCrewOrder";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
+/** Who can use the crew link; the server decides (`crew_workflow.require_reach`). */
+export type CrewLinkReach = "public" | "known" | "invited";
+
+export function crewLinkReach(event: { is_public: boolean; listing?: string; registration_audience?: string }): CrewLinkReach {
+  if (!event.is_public) return "known";
+  if (event.registration_audience === "invite") return "invited";
+  return event.listing === "unlisted" ? "known" : "public";
+}
+
 /**
  * The event crew (#128 C-36). A crew place is free and never counts against capacity. Being on
  * the crew gives no staff access: desks still need their own role. The catering summary counts
  * dietary needs only; it never says who has which (#28). C8/C13 (E-F4): staff edit the role, the
  * kind (`events.crew_kinds`) and public visibility, and set the crew's order by drag or with the arrows.
  */
-export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: number; signupUrl: string; kinds?: boolean }) {
+export function CrewPanel({ eventId, signupUrl, kinds = false, reach = "public" }: {
+  eventId: number; signupUrl: string; kinds?: boolean; reach?: CrewLinkReach;
+}) {
   const [kind, setKind] = useState<CrewKind | "">("");
   const filtered = kinds && !!kind;
   const roster = useStaffQuery<CrewRow[]>(eventId, filtered ? `/crew/?kind=${kind}` : "/crew/");
@@ -54,6 +65,9 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
         <label key={key} className="flex min-h-11 items-center gap-3 text-sm text-ink">
           <input type="checkbox" checked={switches.data![key]} disabled={save.isPending} onChange={e => toggle(key, e.target.checked)} />{label}</label>)}
       {switches.data.crew_signup_open ? <p className="break-all text-sm text-muted">{t`Share: `}<a className="underline" href={signupUrl}>{signupUrl}</a></p> : null}
+      {switches.data.crew_signup_open && reach !== "public" ? <p className="text-sm text-muted">{reach === "invited"
+        ? t`Only people of this space, people registered for this event and people you invited by e-mail can use this link.`
+        : t`Only people of this space and people registered for this event can use this link. Use Add to crew for others.`}</p> : null}
     </fieldset></Card> : null}
     {roster.isLoading ? <LogoLoader label={t`Loading crew…`} size={48} className="min-h-16 py-3" /> : null}
     {roster.data?.length === 0 ? <p className="text-sm text-muted">{filtered ? t`Nobody of this kind is on the crew.` : t`Nobody is on the crew yet.`}</p> : null}

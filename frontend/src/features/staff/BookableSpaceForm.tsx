@@ -57,19 +57,22 @@ export function changedSettings<V extends object>(values: V, loaded: V): Partial
     JSON.stringify(value ?? null) !== JSON.stringify(loaded[key as keyof V] ?? null))) as Partial<V>;
 }
 
-export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FORM, onSubmit, pending, error, submitLabel, disabled = false, mode = "form", onCancel, version }: {
+/** A new space is sent whole. An existing one has a `version` (the record's `updated_at`): when it changes, untouched
+ *  fields follow the server and typed ones are kept, and saving sends the changed fields only. */
+type Submission = { version?: undefined; onSubmit: (payload: BookableSpacePayload) => void }
+  | { version: string; onSubmit: (changes: Partial<BookableSpacePayload>) => void };
+
+export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FORM, pending, error, submitLabel, disabled = false, mode = "form", onCancel, ...submission }: {
   makerspaceId: number;
   initialValues?: FormValues;
-  onSubmit: (payload: Partial<BookableSpacePayload>) => void;
   pending: boolean;
   error?: string;
   submitLabel: string;
   disabled?: boolean;
   mode?: "form" | "create" | "settings";
   onCancel?: () => void;
-  /** The record's `updated_at`: when it changes, untouched fields follow the server and typed ones are kept. */
-  version?: string;
-}) {
+} & Submission) {
+  const { version } = submission;
   const formRef = useRef<HTMLFormElement>(null);
   const { values, setValues, changedElsewhere } = useServerDraft<FormValues>(initialValues, version, initialValues);
   const [typePage, setTypePage] = useState(1);
@@ -97,8 +100,8 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
     // Only a "Machine time" resource books one machine; leaving that kind clears the link. Unchanged, it is not sent.
     const machine = values.kind === "machine" ? values.machine ?? null : null;
     if (machine === (initialValues.machine ?? null)) delete payload.machine; else payload.machine = machine;
-    // An existing record (it has a `version`) gets the changed fields only; creating sends them all.
-    onSubmit(version === undefined ? payload : changedSettings(payload, initialValues));
+    if (submission.version === undefined) submission.onSubmit(payload);
+    else submission.onSubmit(changedSettings(payload, initialValues));
   };
   const changeAvailability = (checked: boolean) => setValues((current) => ({
     ...current,

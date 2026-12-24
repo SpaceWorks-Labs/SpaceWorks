@@ -116,6 +116,16 @@ export function hasPendingFirebase(intent: HostedIntent) {
   }
 }
 
+/** Reads, without using it up, whether this tab started a link; false when it started a sign-in or nothing. */
+export function isLinkingHosted(kind: HostedKind) {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? "null") as Partial<Pending> | null;
+    return value?.kind === kind && value.intent === "link";
+  } catch {
+    return false;
+  }
+}
+
 export function exchangeHostedToken(slug: string, token: string, nonce: string) {
   return publicV1Request<HostedResult>(`/auth/social/hosted/${encodeURIComponent(slug)}/exchange`, {
     method: "POST", credentials: "include", body: JSON.stringify({ token, nonce, surface: "member" }),

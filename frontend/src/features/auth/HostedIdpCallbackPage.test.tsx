@@ -53,6 +53,15 @@ describe("/auth/supabase/callback", () => {
     expect(setAccessToken).not.toHaveBeenCalled();
   });
 
+  it("says it is linking while the link runs (screens-08-r2 F8)", async () => {
+    window.sessionStorage.setItem("spaceworks.hosted.pending", JSON.stringify({ ...PENDING, intent: "link" }));
+    staffRequest.mockReturnValue(new Promise(() => undefined));
+    await page();
+    expect(screen.getByRole("heading", { name: "Linking your account…" })).toBeInTheDocument();
+    expect(screen.queryByText("Signing you in…")).toBeNull();
+    expect(screen.queryByText("Finishing sign-in with Supabase…")).toBeNull();
+  });
+
   it("says a failed link is a link, not a sign-in (screens-08 F19)", async () => {
     window.sessionStorage.setItem("spaceworks.hosted.pending", JSON.stringify({ ...PENDING, intent: "link" }));
     staffRequest.mockRejectedValue(new Error("Already linked elsewhere."));

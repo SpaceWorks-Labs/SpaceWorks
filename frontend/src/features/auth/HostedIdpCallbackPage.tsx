@@ -7,7 +7,7 @@ import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { markUsernameReview } from "../profile/username/usernameApi";
 import { MfaFlow } from "./MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "./mfaApi";
-import { exchangeHostedToken, linkHostedToken, takePending, takeSupabaseFragment } from "./hostedIdp";
+import { exchangeHostedToken, isLinkingHosted, linkHostedToken, takePending, takeSupabaseFragment } from "./hostedIdp";
 
 type Outcome = { status: "working" } | { status: "failed"; message: string; returnTo: string; linking: boolean }
   | { status: "mfa"; challenge: MfaChallenge; returnTo: string };
@@ -46,6 +46,7 @@ async function finish(): Promise<Outcome> {
  */
 export function HostedIdpCallbackPage() {
   const started = useRef<Promise<Outcome> | null>(null);
+  const [linking] = useState(() => isLinkingHosted("supabase")); // read before finish() takes the attempt
   const [outcome, setOutcome] = useState<Outcome>({ status: "working" });
   useEffect(() => {
     // Both StrictMode effects must share the same fragment consumption.
@@ -63,7 +64,8 @@ export function HostedIdpCallbackPage() {
       title={outcome.linking ? t`Couldn't link that account` : t`Sign-in didn't finish`} body={<p role="alert">{outcome.message}</p>}
       primary={{ label: outcome.linking ? t`Back to your account` : t`Back to sign in`, href: outcome.returnTo }} />;
   }
-  return <CenteredCardLayout state={{ status: "loading" }} title={t`Signing you in…`}
-    body={<p role="status">{t`Finishing sign-in with Supabase…`}</p>}
-    primary={{ label: t`Signing you in…`, pending: true, pendingLabel: t`Signing you in…`, onClick: () => undefined }} />;
+  const working = linking ? t`Linking your account…` : t`Signing you in…`;
+  return <CenteredCardLayout state={{ status: "loading" }} title={working}
+    body={<p role="status">{linking ? t`Finishing the link with Supabase…` : t`Finishing sign-in with Supabase…`}</p>}
+    primary={{ label: working, pending: true, pendingLabel: working, onClick: () => undefined }} />;
 }

@@ -198,8 +198,9 @@ describe("version conflicts", () => {
     remote = editorFixture({ version: 3 });
     await act(async () => { await client.invalidateQueries({ queryKey: editorKey(owner) }); });
     expect(await screen.findByRole("alert")).toHaveTextContent("The server version changed. Your local edits are retained.");
-    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Validate and preview draft" })).toBeDisabled();
+    // screens-07 r2 F7: the choice stands where the save buttons were.
+    expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Validate and preview draft" })).toBeNull();
     expect(screen.getByRole("button", { name: "edit presentation (edited)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reapply local edits for review" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

@@ -31,11 +31,18 @@ class EventSpeakerListView(APIView):
 
     @extend_schema(summary="List event speakers", tags=TAGS, parameters=PAGE_PARAMETERS, responses={200: EventSpeakerListSerializer, **ERRORS},
                    description="Account-linked speakers of this event, including open claim invitations and "
-                               "removed rows. Requires the event's edit_details authority.")
+                               "removed rows. `user` is null for a person outside a unit-limited actor's unit. "
+                               "Requires the event's edit_details authority.")
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, EDIT_DETAILS)
         rows = event.speakers.select_related("user", "section").order_by("removed_at", "created_at", "pk")
-        return paginated(request, rows, EventSpeakerSerializer)
+        response = paginated(request, rows, EventSpeakerSerializer)
+        allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+        if allowed is not None:  # the credit is public; the account behind it is the unit's (decision 2196)
+            for row in response.data["results"]:
+                if row["user"] and row["user"]["id"] not in allowed:
+                    row["user"] = None
+        return response
 
     @extend_schema(summary="Add an event speaker", tags=TAGS, request=SpeakerAssignInputSerializer, responses={201: EventSpeakerSerializer, **ERRORS},
                    description="Assign an account from this event's members, staff or registrants as a speaker. "
@@ -45,6 +52,7 @@ class EventSpeakerListView(APIView):
         values = SpeakerAssignInputSerializer(data=request.data)
         values.is_valid(raise_exception=True)
         data = values.validated_data
+        unit_scope.require(request.user, event.makerspace_id, data["user_id"])
         row = speakers.assign_speaker(event, actor=request.user, user=data["user_id"], name=data["display_name"],
                                       section_slug=data["section_slug"], grant_check_in=data["grant_check_in"])
         return Response(EventSpeakerSerializer(row).data, status=201)
@@ -75,6 +83,8 @@ class EventSpeakerRemoveView(APIView):
                                "the check-in access the speaker role gave ends with it; access granted on the Team tab stays.")
     def post(self, request, pk):
         row = manageable_event_code(request.user, EventSpeaker.objects.all(), pk, EDIT_DETAILS)
+        if row.user_id:
+            unit_scope.require(request.user, row.event.makerspace_id, row.user_id)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)
         return Response(EventSpeakerSerializer(speakers.remove_speaker(row, actor=request.user)).data)
 

@@ -4,7 +4,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ErrorBlock, Field, Modal } from "../../../../components/ui";
+import { ConfirmDialog, ErrorBlock, Field, Modal } from "../../../../components/ui";
 import { toast } from "../../../../components/ui/toastStore";
 import { staffRequestBlob } from "../../../../lib/api";
 import { DeskPrintDialog, type DeskPrintTarget } from "../../../cards/deskPrint/DeskPrintDialog";
@@ -45,6 +45,7 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
   const revoke = useRevokeStaffCard(makerspaceId);
   const queue = useDeskPrintQueue();
   const [revoking, setRevoking] = useState<StaffCardHolder | null>(null);
+  const [reissuing, setReissuing] = useState<StaffCardHolder | null>(null);
   const [printing, setPrinting] = useState<DeskPrintTarget | null>(null);
   const download = useMutation({
     mutationFn: async ({ holder, format }: { holder: StaffCardHolder; format: "pdf" | "png" }) => {
@@ -54,8 +55,10 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
   });
 
   const doReissue = (holder: StaffCardHolder) => holder.card && reissue.mutate(holder.card.id, {
-    onSuccess: () => toast(t`New card made for ${ph({ holderName: holder.name })}. Reprint it; the old one no longer works.`, { tone: "success" }),
+    onSuccess: () => { setReissuing(null); toast(t`New card made for ${ph({ holderName: holder.name })}. Reprint it; the old one no longer works.`, { tone: "success" }); },
   });
+  // The badge button and the menu ask the same question: a reissue ends the card the person is carrying (F13c).
+  const askReissue = (holder: StaffCardHolder) => { reissue.reset(); setReissuing(holder); };
   const actions = (holder: StaffCardHolder) => {
     const card = holder.card;
     if (!card || card.status !== "valid") return [];
@@ -64,15 +67,16 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
         facePath: `/admin/staff-cards/${card.id}/print-face` }) }] : []),
       { label: t`Download PDF`, onClick: () => download.mutate({ holder, format: "pdf" }) },
       { label: t`Download PNG`, onClick: () => download.mutate({ holder, format: "png" }) },
-      { label: t`Reissue`, confirm: { title: t`Reissue this card?`, message: t`${ph({ holderName: holder.name })} gets a new QR on the same number. The old card stops working.`, confirmLabel: t`Reissue` },
-        onClick: () => doReissue(holder) },
+      { label: t`Reissue`, confirms: true, onClick: () => askReissue(holder) },
       { label: t`Revoke`, tone: "danger" as const, onClick: () => { revoke.reset(); setRevoking(holder); } },
     ];
   };
 
   const dialogs = <>
-    {download.error || reissue.error ? <ErrorBlock error={download.error ?? reissue.error} /> : null}
-    <RevokeDialog holder={revoking} pending={revoke.isPending} error={revoke.error} onClose={() => setRevoking(null)}
+    {download.error ? <ErrorBlock error={download.error} /> : null}
+    <ConfirmDialog open={reissuing !== null} title={t`Reissue this card?`} message={t`${ph({ holderName: reissuing?.name ?? "" })} gets a new QR on the same number. The old card stops working.`}
+      confirmLabel={t`Reissue`} pending={reissue.isPending} error={reissue.error} onCancel={() => setReissuing(null)} onConfirm={() => { if (reissuing) doReissue(reissuing); }} />
+    <RevokeDialog key={revoking?.card?.id ?? "closed"} holder={revoking} pending={revoke.isPending} error={revoke.error} onClose={() => setRevoking(null)}
       onSubmit={(reason) => revoking?.card && revoke.mutate({ cardId: revoking.card.id, reason }, { onSuccess: () => setRevoking(null) })} />
     <DeskPrintDialog target={printing} queue={queue} onClose={() => setPrinting(null)}
       onPrinted={() => void client.invalidateQueries({ queryKey: staffCardKeys.all(makerspaceId) })} />
@@ -81,5 +85,5 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
     id: `staff-batch:${holders.map((holder) => holder.card?.id).join(",")}`,
     label: plural(ph({ holdersCount: holders.length }), { one: "# staff card", other: "# staff cards" }),
     facePaths: holders.map((holder) => `/admin/staff-cards/${holder.card?.id}/print-face`) });
-  return { actions, dialogs, printSelected, reissue: doReissue, reissuing: reissue.isPending };
+  return { actions, dialogs, printSelected, reissue: askReissue, reissuing: reissue.isPending };
 }

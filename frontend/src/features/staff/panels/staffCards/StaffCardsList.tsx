@@ -8,6 +8,7 @@ import { Badge, DataTable, ErrorBlock, FilterBar, OverflowMenu, SegmentedControl
 import { toast } from "../../../../components/ui/toastStore";
 import { useStartCardJob } from "../../../cards/cardJobs";
 import { useBulkIssueStaffCards, useIssueStaffCard, useStaffCards, staffCardJobsPath } from "./api";
+import { revokeReasonLabel } from "../memberCards/cardReasons";
 import { BulkIssueSummary } from "./BulkIssueSummary";
 import { useStaffCardActions } from "./StaffCardActions";
 import type { BulkIssueResult, StaffCardFilter, StaffCardHolder } from "./types";
@@ -80,7 +81,7 @@ function StatusCell({ holder, onReissue, busy }: { holder: StaffCardHolder; onRe
   const card = holder.card;
   if (!card) return <Badge tone="neutral">{t`No card`}</Badge>;
   if (card.status === "revoked") return <span className="flex flex-wrap items-center gap-2"><Badge tone="danger">{t`Revoked`}</Badge>
-    {card.revoked_reason ? <span className="text-xs text-muted">{card.revoked_reason}</span> : null}</span>;
+    {card.revoked_reason ? <span className="text-xs text-muted">{revokeReasonLabel(card.revoked_reason)}</span> : null}</span>;
   return <span className="flex flex-wrap items-center gap-2"><Badge tone="success">{t`Valid`}</Badge>
     {card.roles_changed_since_issue ? <>
       <Badge tone="warn">{t`Roles changed since issue`}</Badge>

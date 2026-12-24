@@ -77,4 +77,4 @@ def test_fallback_contacts_required_separately_from_form_answers():
     with pytest.raises(ProgrammeError) as exc:
         effective_contacts(SimpleNamespace(email="", phone=""), selection)
     assert exc.value.detail["code"] == "contact_required"
-    assert set(exc.value.detail["fields"]) == {"phone", "email"}
+    assert set(exc.value.detail["fields"]) == {"email"}  # decision 2265: never a phone number

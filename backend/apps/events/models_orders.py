@@ -177,6 +177,12 @@ class EventOrderSeat(ScopedPiiModelMixin, models.Model):
     reminded_at = models.DateTimeField(null=True, blank=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
     voided_at = models.DateTimeField(null=True, blank=True)
+    #: The buyer's own place, whatever address their account has now (decision 2265).
+    buyer_seat = models.BooleanField(default=False)
+    #: Why this paid place is still empty (`orders_seating.PROBLEMS`), shown to buyer and desk; blank when nothing is wrong.
+    seating_problem = models.CharField(max_length=32, blank=True, default="")
+    #: Last attempt to fill it; null on places sold before 1.0.0, which the sweep examines once.
+    seating_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["order_id", "pk"]

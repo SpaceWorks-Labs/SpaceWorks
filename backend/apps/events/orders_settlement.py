@@ -4,7 +4,8 @@ Runs after the order's `Payment` settles (online capture, a staff receipt or a w
 dispatched post-commit by `payments.admission_settlement`) or at once for a free order.
 Under the event write boundary it releases the hold, marks the order paid, turns the
 buyer's own seat into the buyer's registration (when the event needs no extra form
-answers; otherwise the buyer claims it like any attendee) and emails every other named
+answers; otherwise the buyer claims it like any attendee, and any other obstacle is kept on
+the seat and retried, `orders_seating`) and emails every other named
 seat its claim link.
 
 A paid order that held no seats (`events.seat_holds` off, or its hold lapsed before the
@@ -13,9 +14,6 @@ and a staff-approved refund case is opened for the whole amount: money never goe
 on its own, and capacity is never oversold.
 """
 
-import logging
-
-from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.services import record
@@ -24,8 +22,6 @@ from .models import EventCheckoutHold, EventOrder, EventOrderSeat
 from .orders_errors import OrderRefused
 from .services_write_boundary import event_write
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
-
-logger = logging.getLogger(__name__)
 
 
 def order_payment(order, *, locked=False):
@@ -135,22 +131,20 @@ def settle_locked(order, *, actor):
 
 def seat_people(order, *, actor, payment=None):
     from .orders_attendees import is_buyer_seat, send_invite
-    from .orders_claims import fill_seat
+    from .orders_seating import fill_buyer_seat
     for seat in order.seats.select_related("order__buyer", "line__ticket_type", "event").order_by("pk"):
         if seat.status != EventOrderSeat.Status.UNCLAIMED:
             continue
         if is_buyer_seat(seat):
-            try:
-                with transaction.atomic():
-                    fill_seat(seat, member=order.buyer, actor=actor)
+            # Anything that stops it is kept on the place, shown to buyer and desk, and retried (decision 2265).
+            problem = fill_buyer_seat(seat, actor=actor)
+            if problem == "already_registered":
+                _void_duplicate_seat(seat, actor=actor, payment=payment)
+            if problem in ("", "already_registered"):
                 continue
-            except Exception as exc:
-                if isinstance(exc, OrderRefused) and exc.code == "already_registered":
-                    _void_duplicate_seat(seat, actor=actor, payment=payment)
-                    continue
-                # A form or waiver the buyer still has to complete can be handled through the claim.
-                logger.info("event_order_buyer_seat_deferred", extra={"seat_id": seat.pk,
-                                                                     "failure_type": type(exc).__name__})
+        else:
+            seat.seating_checked_at = timezone.now()
+            seat.save(update_fields=["seating_checked_at"])
         send_invite(seat, actor=actor)
 
 
@@ -160,7 +154,8 @@ def _void_duplicate_seat(seat, *, actor, payment):
 
     order = seat.order
     seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
-    seat.save(update_fields=["status", "voided_at"])
+    seat.seating_problem = ""
+    seat.save(update_fields=["status", "voided_at", "seating_problem"])
     amount = seat_share(seat)
     if order.kind == EventOrder.Kind.PASS:
         from decimal import ROUND_DOWN

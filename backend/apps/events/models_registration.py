@@ -51,7 +51,8 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
     checkin_token = models.UUIDField(default=uuid4, unique=True, editable=False)
     name = models.TextField()
     email = models.TextField()
-    phone = models.TextField()
+    #: Optional (decision 2265): only the organiser's own form may ask for a number.
+    phone = models.TextField(blank=True)
     member = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

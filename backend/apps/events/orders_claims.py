@@ -44,7 +44,9 @@ def fill_seat(seat, *, member, actor, **values):
     seat.registration, seat.status, seat.claimed_at = registration, EventOrderSeat.Status.CLAIMED, timezone.now()
     seat.attendee_email = (member.email or seat.attendee_email).strip().lower()
     seat.claim_token_digest = secrets.token_hex(32)
-    seat.save(update_fields=["registration", "status", "claimed_at", "attendee_email", "claim_token_digest"])
+    seat.seating_problem = ""
+    seat.save(update_fields=["registration", "status", "claimed_at", "attendee_email", "claim_token_digest",
+                             "seating_problem"])
     record(actor, "event.seat_claimed", makerspace=seat.makerspace, target=seat.order,
            meta={"order_id": seat.order_id, "seat_id": seat.pk, "registration_id": registration.pk})
     return registration
@@ -76,8 +78,9 @@ def require_claimant(seat, user):
 
 
 def claim(token, *, user, values=None):
+    from .orders_seating import noting_problem
     seat = find_claim(token)
-    with prepared_answers(seat.event, user, values or {}):
+    with noting_problem(seat, user), prepared_answers(seat.event, user, values or {}):
         return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
                       claim_token_digest=token_digest(token))
 
@@ -101,5 +104,6 @@ def claim_own_seat(order, seat_id, *, member, values=None):
     if seat is None:
         from rest_framework.exceptions import NotFound
         raise NotFound()
-    with prepared_answers(seat.event, member, values or {}):
+    from .orders_seating import noting_problem
+    with noting_problem(seat, member), prepared_answers(seat.event, member, values or {}):
         return _claim(seat.event, member=member, actor=member, seat_id=seat.pk, values=values or {}, buyer_owned=True)

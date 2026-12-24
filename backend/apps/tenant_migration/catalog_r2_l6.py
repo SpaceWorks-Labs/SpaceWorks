@@ -18,7 +18,8 @@ FIELD_NAMES = {
     "events.EventOrderLine": "id order kind ticket_type addon variant pass_type label quantity seats_per_unit "
                              "unit_amount discount_amount line_total",
     "events.EventOrderSeat": "id makerspace order line event status attendee_email claim_token_digest registration "
-                             "created_at invited_at reminded_at claimed_at voided_at",
+                             "created_at invited_at reminded_at claimed_at voided_at buyer_seat seating_problem "
+                             "seating_checked_at",
     "events.EventOrderDue": "id makerspace order kind event seat amount refund_case created_by created_at",
     "events.EventCheckoutHold": "id makerspace order event seats expires_at released_at release_reason created_at",
     "events.EventAddon": "id makerspace event name description kind amount stock per_order_limit is_active created_at",
@@ -50,7 +51,8 @@ def authority_entries(authority, disposition):
               "An order and its frozen quote are the buyer's money history; never recomputed."),
         *same("events.EventOrderLine", "kind label quantity seats_per_unit unit_amount discount_amount line_total",
               keep, "The frozen per-ticket price a buyer paid (L24 reads it)."),
-        *same("events.EventOrderSeat", "status attendee_email created_at invited_at reminded_at claimed_at voided_at",
+        *same("events.EventOrderSeat", "status attendee_email created_at invited_at reminded_at claimed_at voided_at "
+              "buyer_seat seating_problem seating_checked_at",
               keep, "A seat and the attendee it is held for are the order's own record."),
         *same("events.EventOrderDue", "kind amount created_at", keep,
               "An append-only amount owed back, decided by staff through its refund case."),

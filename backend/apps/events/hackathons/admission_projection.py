@@ -35,7 +35,7 @@ def admission_requirements(event, actor, *, request=None, registration=None):
         "invite_code_allowed": invites and event.registration_audience in ("invite", "participating_organizations"),
         "verified_email_invite_supported": invites and event.registration_audience in ("invite", "participating_organizations"),
         "contact_requirements": {"email": {"fallback_required": not bool(actor.email)},
-                                 "phone": {"fallback_required": not bool(actor.phone)}},
+                                 "phone": {"fallback_required": False}},  # decision 2265
         "host_waiver": waiver,
     }
 

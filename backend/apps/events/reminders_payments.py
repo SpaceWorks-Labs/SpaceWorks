@@ -9,6 +9,7 @@ One beat task with bounded passes:
   hook failed or the worker restarted);
 * payment reminders: an order with no hold (`events.seat_holds` off) still unpaid after a
   day gets ONE reminder -- only where L5's `billing.reminders` is off, so nobody hears twice.
+* empty places: a paid place the buyer could not be put on is tried again (`orders_seating`);
 * registration payment windows: release approved places whose payment window expired.
 """
 
@@ -118,8 +119,10 @@ def missed_settlements(limit):
     from apps.payments.models import Payment
     paid = Payment.objects.filter(subject_type="event_order", status__in=PAID_OR_WAIVED_PAYMENT_STATUSES,
                                   subject_id=OuterRef("pk"), makerspace_id=OuterRef("makerspace_id"))
-    return list(EventOrder.objects.filter(status=EventOrder.Status.PENDING).filter(Exists(paid))
-                .order_by("pk").values_list("pk", flat=True)[:limit])
+    # Circular, so orders that keep failing never hold back a paid one behind them (decision 2265).
+    from .tasks_sweeps import take_ids
+    return take_ids("order-settle", EventOrder.objects.filter(status=EventOrder.Status.PENDING).filter(Exists(paid)),
+                    limit=limit)
 
 
 def due_reminders(limit):
@@ -159,9 +162,11 @@ def remind(order_id):
 @shared_task
 def sweep_order_checkouts_task(limit=50):
     from .orders_settlement import settle_paid_order
+    from . import orders_seating
     from . import pay_window  # parity E-B5 (C22): a place whose 24-hour payment window ran out is released
     done = 0
     for label, ids, run in (("expire", due_expiries, expire), ("settle", missed_settlements, settle_paid_order),
+                            ("seat", orders_seating.due_seats, orders_seating.retry_seat),
                             ("remind", due_reminders, remind), ("pay_window", pay_window.due, pay_window.expire)):
         for order_id in bounded.items(ids(bounded.rows(limit))):
             try:

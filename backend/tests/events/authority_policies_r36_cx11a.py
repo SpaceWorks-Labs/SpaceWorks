@@ -10,6 +10,9 @@ CUSTOM = {
     "contributions.crew_workflow": {"signup", "end"},
     "orders_cancel": {"_cancel_event", "_cancel_series", "_cancel_seats_for_refund", "_cancel_one_for_refund"},
     "orders_checkout": {"place_order"}, "orders_claims": {"_claim"}, "orders_refunds": {"run"},
+    # Reviewed: `_note` writes one reason on a seat whose claim standing `_claim` already proved, and `_retry` is
+    # the sweep acting for the buyer who paid; both re-read the locked seat and paid order.
+    "orders_seating": {"_note", "_retry"},
     "orders_type_change": {"change_type"}, "passes": {"place_pass_order"}, "pay_window": {"_expire"},
     "reminders_payments": {"_expire_event", "_expire_series"},
     "services_checkin": {"mark_attended_with_event"}, "services_checkin_roster": {"issue_roster"},

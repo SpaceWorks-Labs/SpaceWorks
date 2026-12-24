@@ -22,7 +22,8 @@ def _quote(event, member, ticket, invite_code, promo_code, *, actor, admission_l
     invite = redeem_invite(event, invite_code, member, actor=actor) if (event.registration_audience == "invite" and invite_code
              or event.registration_audience == AUDIENCE and invite_code) else None
     from apps.makerspaces.platform import feature_enabled
-    if event.registration_audience == "invite" and not invite_code:
+    from .orders_context import filling
+    if event.registration_audience == "invite" and not invite_code and not filling(event):
         from .invites import resolve_for_account
         if admission_locked:
             resolve_for_account = required("resolve_for_account_locked")

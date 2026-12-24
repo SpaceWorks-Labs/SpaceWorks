@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorText, KeyValueCard, Modal, RelativeTime, StatusPill } from "../../../components/ui";
+import { Callout, ErrorText, KeyValueCard, Modal, RelativeTime, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
-import { money, ORDER_STATUS } from "../../events/ticketing/ticketingApi";
+import { money } from "../../events/ticketing/ticketingApi";
+import { deskSeatProblem, orderPill, paidNotSeated } from "../../events/ticketing/seatProblems";
 import type { StaffOrder } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -19,9 +20,11 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
     {order.error ? <ErrorText message={order.error.message} onRetry={isRetryable(order.error) ? () => void order.refetch() : undefined} /> : null}
     {row ? <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <StatusPill label={ORDER_STATUS[row.status].label} tone={ORDER_STATUS[row.status].tone} />
+        <StatusPill {...orderPill(row)} />
         {row.payment_disputed ? <StatusPill label={t`Payment disputed`} tone="danger" /> : null}
       </div>
+      {paidNotSeated(row) ? <Callout size="banner" tone="warn" lead={t`Paid, but nobody has a place yet.`}
+        body={t`The server tries again every few minutes. Until then these people are not on the guest list.`} /> : null}
       <KeyValueCard title={t`Order`} items={[
         { label: t`Buyer`, value: row.buyer_name },
         { label: t`Event`, value: row.event_title },
@@ -40,9 +43,10 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
       </section>
       <section className="grid gap-2" aria-label={t`Places`}>
         <h3 className="title-section">{t`Places`}</h3>
-        {row.seats.length ? <ul className="grid gap-1 text-sm">{row.seats.map(seat => <li key={seat.id} className="flex justify-between gap-3">
-          <span className="min-w-0 break-words text-ink">{seat.attendee_email || t`No email yet`}</span>
-          <span className="text-muted">{SEAT_LABEL[seat.status] ?? seat.status}</span>
+        {row.seats.length ? <ul className="grid gap-1 text-sm">{row.seats.map(seat => <li key={seat.id} className="grid gap-0.5">
+          <span className="flex justify-between gap-3"><span className="min-w-0 break-words text-ink">{seat.attendee_email || t`No email yet`}</span>
+            <span className="text-muted">{SEAT_LABEL[seat.status] ?? seat.status}</span></span>
+          {seat.status === "unclaimed" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem)}</span> : null}
         </li>)}</ul> : <p className="text-sm text-muted">{t`No places on this order.`}</p>}
       </section>
     </div> : null}

@@ -14,7 +14,7 @@ STATUS = {
     "amount_below_minimum": 400, "invalid_amount_precision": 400, "addon_unavailable": 409, "type_change_not_allowed": 409,
     "venue_fee_charged": 409, "nothing_to_collect": 409, "already_registered": 409,
     "online_payments_off": 409, "payment_rail_conflict": 409, "payment_settlement_pending": 409,
-    "payments_unavailable": 503,
+    "payments_unavailable": 503, "email_required": 400,
 }
 
 

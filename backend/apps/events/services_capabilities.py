@@ -195,6 +195,8 @@ COMMAND_CAPABILITIES = {
     'orders_checkout.place_order': ('@authority:complete_source', 'events', 'events.orders', '@preflight', 'events.addons?addons'),
     'orders_claims._claim': ('@authority:complete_source', 'events', 'events.orders', '@preflight', 'event_reimbursements?inline_reimbursement'),
     'orders_refunds.run': ('@authority:complete_source', 'events',),
+    'orders_seating._note': ('@authority:complete_source', 'events',),
+    'orders_seating._retry': ('@authority:complete_source', 'events',),
     'orders_settlement._settle_event': ('@authority:paid_ledger', '@paid_settlement',),
     'orders_type_change.change_type': ('@authority:complete_source', 'events', 'events.orders', 'events.transfers'),
     'passes.place_pass_order': ('@authority:complete_source', 'events', 'events.orders', 'events.series_passes', '@preflight'),

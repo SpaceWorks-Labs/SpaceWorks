@@ -1,0 +1,163 @@
+"""A paid place that could not be filled yet (decision 2265).
+
+The buyer has paid, so a refusal while their place becomes a registration is never only a
+log line: the reason stays on the seat as a code, the buyer reads it in My orders and the
+desk in the event's orders, and the order sweep tries again until the event ends. A place
+sold before 1.0.0 has never been examined (`seating_checked_at` is null), so the same sweep
+seats the people who paid and got nothing. Trying again is safe: `fill_seat` locks the seat
+and refuses one that is already claimed.
+"""
+
+import logging
+from contextlib import contextmanager
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.exceptions import APIException, ValidationError
+
+from apps.audit.services import record
+
+from .exceptions import DuplicateRegistration, EventInvalidTransition, RegistrationClosed, RegistrationRejected
+from .models import Event, EventOrder, EventOrderSeat
+from .services_write_boundary import event_write
+
+logger = logging.getLogger(__name__)
+RETRY_AFTER = timedelta(minutes=15)
+PROBLEMS = (
+    ("answers_needed", "The event's questions or waiver are still open"),
+    ("already_registered", "The person already has a place"),
+    ("contact_taken", "Another entry of this event uses the same email address"),
+    ("email_missing", "The account has no email address"),
+    ("not_allowed", "This event does not admit the account"),
+    ("closed", "The event is over or not published"),
+    ("try_again", "It did not work this time"),
+)
+#: The link itself was wrong, so nothing is known about the place.
+_NOT_ABOUT_THE_PLACE = {"claim_invalid", "claim_email_mismatch"}
+_FORM_CODES = {"operation_required", "form_preparation_required", "invalid_form_input", "host_waiver_required"}
+
+
+def _refusal_code(exc):
+    detail = getattr(exc, "detail", None)
+    code = detail.get("code") if isinstance(detail, dict) else None
+    if isinstance(code, list):
+        code = code[0] if code else None
+    return str(code or getattr(exc, "code", "") or getattr(exc, "default_code", ""))
+
+
+def problem_code(exc, seat, member):
+    """The reason to show for `exc`, or "" when it says nothing about the place."""
+    code, detail = _refusal_code(exc), getattr(exc, "detail", None)
+    if code in _NOT_ABOUT_THE_PLACE:
+        return ""
+    if isinstance(exc, DuplicateRegistration) or code == "already_registered":
+        return "already_registered"
+    if isinstance(exc, (EventInvalidTransition, RegistrationClosed)):
+        return "closed"
+    if isinstance(exc, RegistrationRejected):
+        return "not_allowed"
+    if code in _FORM_CODES:
+        return "answers_needed"
+    if isinstance(exc, ValidationError):
+        if isinstance(detail, dict) and "email" in detail:
+            return "contact_taken" if (member.email or "").strip() else "email_missing"
+        return "answers_needed" if seat.event.custom_form else "try_again"
+    if isinstance(exc, APIException) and exc.status_code == 403:
+        return "not_allowed"
+    return "try_again"
+
+
+def mark(seat, problem, *, actor):
+    """Keep why the place is empty. The audit trail gets one entry per change of reason, not one per retry."""
+    changed, seat.seating_problem, seat.seating_checked_at = seat.seating_problem != problem, problem, timezone.now()
+    seat.save(update_fields=["seating_problem", "seating_checked_at"])
+    if changed and problem:
+        record(actor, "event.seat_not_filled", makerspace=seat.makerspace, target=seat.order,
+               meta={"order_id": seat.order_id, "seat_id": seat.pk, "reason": problem})
+
+
+def fill_buyer_seat(seat, *, actor):
+    """Put the buyer on their own place; returns "" or why it did not work (caller holds the boundary)."""
+    from .orders_claims import fill_seat
+    try:
+        with transaction.atomic():
+            fill_seat(seat, member=seat.order.buyer, actor=actor)
+        return ""
+    except Exception as exc:
+        problem = problem_code(exc, seat, seat.order.buyer) or "try_again"
+        logger.log(logging.WARNING if problem == "try_again" else logging.INFO, "event_order_seat_not_filled",
+                   extra={"seat_id": seat.pk, "reason": problem, "failure_type": type(exc).__name__})
+    mark(seat, problem, actor=actor)
+    return problem
+
+
+@contextmanager
+def noting_problem(seat, member):
+    """A refused claim still reaches the claimant, and its reason is kept for the buyer and the desk."""
+    try:
+        yield
+    except Exception as exc:
+        problem = problem_code(exc, seat, member)
+        if problem:
+            try:
+                _note(seat.event, actor=member, seat_id=seat.pk, problem=problem)
+            except Exception as error:
+                logger.warning("event_order_seat_note_failed", extra={"seat_id": seat.pk,
+                                                                      "failure_type": type(error).__name__})
+        raise
+
+
+def _open_seat(event, seat_id):
+    seat = (EventOrderSeat.objects.select_for_update(of=("self",))
+            .select_related("order__buyer", "line__ticket_type", "event", "makerspace")
+            .filter(pk=seat_id, event=event).first())
+    if seat is None or seat.status != EventOrderSeat.Status.UNCLAIMED or seat.order.status != EventOrder.Status.PAID:
+        return None
+    return seat
+
+
+@event_write
+def _note(event, *, actor, seat_id, problem):
+    seat = _open_seat(event, seat_id)
+    if seat is not None:
+        mark(seat, problem, actor=actor)
+
+
+def due_seats(limit):
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from .tasks_sweeps import take_ids
+    now = timezone.now()
+    # Someone who already has a place names another person for this one; trying again cannot help.
+    again = Q(buyer_seat=True, seating_checked_at__lte=now - RETRY_AFTER) & ~Q(
+        seating_problem__in=("", "already_registered"))
+    return take_ids("order-seats", EventOrderSeat.objects.filter(
+        Q(seating_checked_at__isnull=True) | again, status=EventOrderSeat.Status.UNCLAIMED,
+        order__status=EventOrder.Status.PAID, event__status=Event.Status.PUBLISHED, event__ends_at__gt=now,
+        makerspace_id__in=live_space_ids("events")), limit=limit)
+
+
+def retry_seat(seat_id):
+    from apps.accounts.models import User
+    # Ids only: the seat's address is private until the boundary admits the read.
+    ids = EventOrderSeat.objects.filter(pk=seat_id).values_list("event_id", "order__buyer_id").first()
+    if ids is None:
+        return False
+    buyer = User.objects.get(pk=ids[1])
+    return _retry(Event.objects.get(pk=ids[0]), member=buyer, actor=buyer, seat_id=seat_id)
+
+
+@event_write
+def _retry(event, *, member, actor, seat_id):
+    from .orders_attendees import is_buyer_seat
+    seat = _open_seat(event, seat_id)
+    if seat is None:
+        return False
+    if not is_buyer_seat(seat):  # someone else's place waits for them to claim it
+        mark(seat, seat.seating_problem, actor=actor)
+        return False
+    if not seat.buyer_seat:
+        seat.buyer_seat = True
+        seat.save(update_fields=["buyer_seat"])
+    return not fill_buyer_seat(seat, actor=actor)

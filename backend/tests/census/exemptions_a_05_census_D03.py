@@ -157,7 +157,7 @@ EXEMPTIONS = {
         '7b66b60d5854102e40bcb7130326bc53cdbf27d62d4b7b979431590c54ac27fd',
         'the function takes select_for_update (seats = (EventOrderSeat.objects.select_for_update(of=("self",))) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_claims.py::fill_seat::save#1': (
-        'f625abce89e4ca4d176e9eb043668e96844333699df91b80e7923b98a2cb6ee4',
+        '9b4332d5adc801bb4d74f498988f527e46233b8d898c069579d7d35863d77a41',
         'the function takes select_for_update (seat = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "li) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_codes.py::spend::save#1': (
         '4e9fa86be6cde806d04f1dea3727cdc02fab41b37b2927dff43d26f2db8adde5',

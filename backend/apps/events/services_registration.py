@@ -88,13 +88,10 @@ def register(
     if member is not None:
         name = member.display_name or member.get_full_name() or member.username
         # Account first, caller's value as the fallback -- the same rule as `phone` just
-        # below, and for the same reason: a walk-in record may carry neither, and the
-        # registration model requires both.
+        # below: a walk-in record may carry neither, and the registration needs an email.
         email = (member.email if account_contact else "") or email
-        # The account wins, but a caller-supplied number is kept as the fallback: a
-        # registration needs a contact number (`EventRegistration.phone` is non-blank),
-        # and an account without one would otherwise be a dead end nobody at the desk
-        # could resolve. The public path passes none, so it is unchanged.
+        # The account wins and a caller-supplied number is the fallback. Neither is needed
+        # (decision 2265): an organiser who wants a number asks for it in the event's form.
         phone = (member.phone if account_contact else "") or phone
     name = (name or "").strip()
     normalized_email = (email or "").strip().lower()
@@ -120,7 +117,8 @@ def register(
         from .services_registration_helpers import require_collaborative_locked
         require_collaborative_locked(locked, member, via_makerspace)
     now = timezone.now()
-    if not locked.is_public and not staff_registration and not collaborative:
+    from .orders_context import filling
+    if not locked.is_public and not staff_registration and not collaborative and not filling(locked):
         raise EventInvalidTransition("This event is not open for registration.")
     existing = _existing_registration(
         locked, member, normalized_email, generation, event_hash, lock=member is not None,
@@ -191,9 +189,9 @@ def register(
                 subject_id=existing.pk,
             ).exists()
         )
-    # Decision 284: a reused row from this month was already counted.
+    # Decision 284: a reused row from this month was already counted, and so was a sold seat when it was ordered.
     check_extra_quota(locked.makerspace, "event_registrations_monthly",
-                      adding=0 if reuse and existing.created_at >= month_start() else 1)
+                      adding=0 if filling(locked) or (reuse and existing.created_at >= month_start()) else 1)
     if reuse:
         if member is None:
             owner = lock_obligation_owner(existing.member)

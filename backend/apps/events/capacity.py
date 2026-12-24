@@ -99,9 +99,8 @@ def effective_registration_cutoff(event):
 def registration_is_open(event, now):
     if event.status != event.Status.PUBLISHED or now >= event.ends_at:
         return False
-    from .orders_context import current_seat
-    seat = current_seat()
-    if seat is not None and seat.event_id == event.pk:
+    from .orders_context import filling
+    if filling(event):
         return True  # an already-sold seat is claimable until the event ends (L6)
     cutoff = effective_registration_cutoff(event)
     return cutoff is None or now < cutoff
@@ -126,6 +125,9 @@ def registration_spots_left(event, ticket=None):
 
 def fresh_registration_status(event, ticket=None, *, approval_granted=False):
     """Choose admission state, retaining a proven approval during cancellation undo."""
+    from .orders_context import filling
+    if filling(event):
+        return EventRegistration.Status.REGISTERED  # paid for: never queued again (decision 2265)
     if event.registration_requires_approval and not approval_granted:
         return EventRegistration.Status.PENDING_APPROVAL
     available = registration_spots_left(event, ticket)

@@ -37,25 +37,42 @@ def claim_url(token):
     return f"{base}/member/ticket-claims/{token}"
 
 
+def require_seatable(event, buyer):
+    """Refuse before any money moves what would leave the buyer's own paid place empty (decision 2265)."""
+    from .transfer_recipient import email_taken
+    if not (buyer.email or "").strip():
+        raise OrderRefused("email_required", gettext("Add an email address to your account before you book your own place."))
+    if email_taken(event, buyer):
+        raise OrderRefused("already_registered", gettext(
+            "Someone is already on the list of this event with your email address. Ask the event team, or buy for others only."),
+            event_id=event.pk)
+
+
 def create_seats(order, *, attendees=(), buyer_attends=True):
     """One unclaimed seat per admission; the buyer's first (member tickets first)."""
     if buyer_attends and order.event.registrations.filter(
             member=order.buyer, status__in=("pending_approval", "registered", "waitlisted", "attended")).exists():
         raise OrderRefused("already_registered", gettext("You already have a place at this event; buy for others only."))
+    if buyer_attends:
+        require_seatable(order.event, order.buyer)
     lines = sorted(order.lines.filter(kind=EventOrderLine.Kind.TICKET).select_related("ticket_type"),
                    key=lambda line: (line.ticket_type.audience != "member", line.pk))
     emails = list(attendees)
     if buyer_attends:
         emails.insert(0, (order.buyer.email or "").strip().lower())
+    buyer_seat = buyer_attends
     for line in lines:
         for _ in range(line.quantity * line.seats_per_unit):
             EventOrderSeat.objects.create(makerspace=order.makerspace, order=order, line=line, event=order.event,
-                                          attendee_email=emails.pop(0) if emails else "")
+                                          attendee_email=emails.pop(0) if emails else "", buyer_seat=buyer_seat)
+            buyer_seat = False
     if any(line.ticket_type.audience == "member" for line in lines) and not buyer_attends:
         raise OrderRefused("order_limit", gettext("A member ticket admits the buyer only."))
 
 
 def is_buyer_seat(seat):
+    if seat.buyer_seat:
+        return True  # their address may have changed since the order
     email = (seat.order.buyer.email or "").strip().lower()
     return bool(email) and seat.attendee_email.strip().lower() == email
 
@@ -224,10 +241,14 @@ def _assign_attendees(order, *, member, assignments):
         email = (email or "").strip().lower()
         if email:
             validate_email(email)
+        previous = seat.attendee_email.strip().lower()
         seat.attendee_email = email
         seat.claim_token_digest = secrets.token_hex(32)  # any earlier link stops working
         seat.invited_at = seat.reminded_at = None
-        seat.save(update_fields=["attendee_email", "claim_token_digest", "invited_at", "reminded_at"])
+        if email != previous:  # a new person: the old problem was not theirs, and nobody takes the place for them
+            seat.buyer_seat, seat.seating_problem, seat.seating_checked_at = False, "", timezone.now()
+        seat.save(update_fields=["attendee_email", "claim_token_digest", "invited_at", "reminded_at",
+                                 "buyer_seat", "seating_problem", "seating_checked_at"])
         changed.append(seat)
     record(member, "event.order_attendees_updated", makerspace=order.makerspace, target=order,
            meta={"order_id": order.pk, "seats": [seat.pk for seat in changed]})

@@ -23,6 +23,7 @@ ENTRIES = (
     P("event.order_seat_cancelled", gettext_noop("Order seat cancelled")),
     P("event.order_attendees_updated", gettext_noop("Order attendees updated")),
     P("event.seat_invited", gettext_noop("Seat claim invite sent")),
+    P("event.seat_not_filled", gettext_noop("Paid place could not be filled yet")),
     P("event.seat_claimed", gettext_noop("Seat claimed")),
     P("event.ticket_transfer_offered", gettext_noop("Ticket transfer offered")),
     P("event.ticket_transferred", gettext_noop("Ticket transferred")),

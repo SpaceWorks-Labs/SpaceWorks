@@ -170,16 +170,16 @@ def test_registering_twice_is_a_conflict():
 
 
 def test_an_account_without_a_number_can_be_registered_with_one_supplied():
-    """`EventRegistration.phone` is non-blank, so this would be a dead end otherwise."""
+    """Decision 2265: no number is needed, and one the desk types is kept."""
     space = make_space()
     staff = manager(space)
     attendee = member(space, phone="")
     event = make_event(space)
     client = authed(staff)
 
-    refused = client.post(register_url(event), {"member_id": attendee.pk}, format="json")
-    assert refused.status_code == 400
-    assert "phone" in refused.data
+    without = client.post(register_url(make_event(space)), {"member_id": attendee.pk}, format="json")
+    assert without.status_code == 201, without.data
+    assert without.data["phone"] == ""
 
     accepted = client.post(
         register_url(event),

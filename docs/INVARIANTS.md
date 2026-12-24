@@ -7588,6 +7588,12 @@ responsibility; local purges never delete shared global organizations or foreign
   (`reminders_payments.sweep_order_checkouts_task`) expires them, voids the pending charge and tells
   the buyer. With `events.seat_holds` off a paid order that finds no room becomes `unfulfilled` and a
   staff-approved refund case opens for the whole amount: capacity is never oversold.
+- **A paid place is never silently empty (decision 2265).** A registration needs no phone number; only the
+  organiser's own form may ask for one. What would leave the buyer's own place empty is refused before any money
+  moves (`orders_attendees.require_seatable`). A place that is sold is always filled: a later change of approval,
+  audience, listing, capacity or quota does not apply to it (`orders_context.filling`). Anything else that stops it
+  is kept on the seat (`EventOrderSeat.seating_problem`), read by the buyer in My orders and by the desk in the
+  event's orders, audited once per change, and tried again every 15 minutes by the order sweep (`orders_seating`).
 - **Preview = charge.** The order quote (`orders_quote.build_quote`) is rebuilt under the promo and
   access-code row locks and checked against the digest the buyer was shown (409 `price_changed`).
   Order: access codes unlock hidden types; tier chains open the next tier only on sell-out or sales

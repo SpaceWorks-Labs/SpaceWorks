@@ -212,7 +212,7 @@ GAPS = {
     'apps/events/orders_checkout.py::_schedule_checkout': ('6fb5fa90b92bf256ec1f14aa13c3eaa9da8391dad3b7b52bf6e237b9de8c8c71', 'CENSUS-D04-PROOF-941', 'No executable DST/month/year boundary adapter; signals: name.'),
     # 1290 sweep: adds scoped idempotency receipts; time rule unchanged, proof CENSUS-D04-PROOF-942 new paid seats still get a 30-minute hold at tests/census/round11_r28_07_census_D04.py:26
     'apps/events/orders_checkout.py::place_order': ('b735640a3c69a16cc4ceeb7c5ff39eeba1604719f4611ba5f17c8d2acbc2b065', 'CENSUS-D04-PROOF-942', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta.'),
-    'apps/events/orders_claims.py::fill_seat': ('cabd0d64a8de34c7b25d9b21cd0639c98ed443df0090dccd899fa2e2cc4e5610', 'CENSUS-D04-PROOF-943', 'No executable DST/month/year boundary adapter; signals: call:now.'),
+    'apps/events/orders_claims.py::fill_seat': ('db1d4da31963c1007bdcf68b8fc033f5cf75a4df6fb3904a3de2c6811a7bfc8e', 'CENSUS-D04-PROOF-943', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/events/orders_codes.py::_live': ('a04cea9cb1a146f09f510d6f93ce5233505b68153ae9bf7f3c80daa0e1393725', 'CENSUS-D04-PROOF-944', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),
     'apps/events/orders_refunds.py::open_order_due': ('936342bb65bd07d8b4c40a9b0f1134770780e4ea5d9820259d2ca291f837b375', 'CENSUS-D04-PROOF-945', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/events/orders_refunds.py::seat_cancelled': ('c5c7f31ff80afb636643487e587f8ceadfad25d553902882ff43629fb87f4639', 'CENSUS-D04-PROOF-946', 'No executable DST/month/year boundary adapter; signals: call:now.'),
@@ -225,7 +225,7 @@ GAPS = {
     'apps/events/orders_type_change.py::settle_type_change': ('3a0d8b42bdc5fba8d9a31521f653fccfb9cdf39c9fa5c5ce357dc62a2fefeda4', 'CENSUS-D04-PROOF-953', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/events/passes.py::passes_sold': ('a22d059ae4d9aa28975c56ae35571d4ecd0d65c39fd31daf8ee6d9f95b1a0a89', 'CENSUS-D04-PROOF-954', 'No executable DST/month/year boundary adapter; signals: call:now, query:order__hold__expires_at__gt.'),
     'apps/events/passes.py::covered_occurrences': ('5e36c694624fa2e9fa33a0949b205bbb8c6dcde9244344b9874e08846497765a', 'CENSUS-D04-PROOF-955', 'No executable DST/month/year boundary adapter; signals: call:now, query:starts_at__gt.'),
-    'apps/events/passes.py::place_pass_order': ('79a79253a069098e071e64833cf6c2abefd0ad8aeac9984a029085209a08f9e1', 'CENSUS-D04-PROOF-956', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, temporal-comparison.'),
+    'apps/events/passes.py::place_pass_order': ('154943711e4d566e9e45660efffec49bbe5d27ca46cd8d6a947b4ca58372eac9', 'CENSUS-D04-PROOF-956', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, temporal-comparison.'),
     'apps/events/pay_window.py::open_for': ('c4a315f31df75cd4387872318ef98063dc4adfee7225d6ff039cce518e3e51f1', 'CENSUS-D04-PROOF-957', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/events/pay_window.py::due': ('b188e70c9efebbb64b58491509d9f02168482146a72ad996bda73605e6e1d85a', 'CENSUS-D04-PROOF-958', 'No executable DST/month/year boundary adapter; signals: call:now, name.'),
     'apps/events/pay_window.py::expire': ('3bec177f08f212f67ec32e8833da9a95f1eee06f9aca489423d94acf1a343c73', 'CENSUS-D04-PROOF-959', 'No executable DST/month/year boundary adapter; signals: name.'),

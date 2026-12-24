@@ -8,6 +8,7 @@ from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.pricing.serializers import PricingQuoteSerializer
 
 from .models import EventOrder, EventOrderLine, EventOrderSeat
+from .orders_seating import PROBLEMS
 from apps.core.input_bounds import MaxItemsValidator
 
 
@@ -59,10 +60,14 @@ class OrderSeatSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer
     registration_id = serializers.IntegerField(read_only=True, allow_null=True)
     ticket_type_id = serializers.IntegerField(source="line.ticket_type_id", read_only=True, allow_null=True)
 
+    seating_problem = serializers.ChoiceField(
+        choices=PROBLEMS, read_only=True, allow_blank=True,
+        help_text="Why this paid place is still empty; blank when nothing is wrong.")
+
     class Meta:
         model = EventOrderSeat
         fields = ("id", "event_id", "ticket_type_id", "status", "attendee_email", "registration_id", "invited_at",
-                  "reminded_at", "claimed_at")
+                  "reminded_at", "claimed_at", "seating_problem")
         read_only_fields = fields
 
 

@@ -9,9 +9,10 @@ import { ErrorText, StatusPill } from "../../../components/ui";
 import { useTenantPath } from "../../../lib/tenant";
 import { isRetryable } from "../../../lib/api/errors";
 import { shopError } from "./EventTicketShop";
+import { buyerSeatProblem, orderPill, paidNotSeated } from "./seatProblems";
 import { PayNextStep } from "../../payments/PayNextStep";
 import {
-  assignAttendees, cancelOrder, chaseAttendees, claimOwnSeat, fetchOrder, money, ORDER_STATUS, ticketingKeys,
+  assignAttendees, cancelOrder, chaseAttendees, claimOwnSeat, fetchOrder, money, ticketingKeys,
   type TicketOrder,
 } from "./ticketingApi";
 
@@ -21,12 +22,14 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
 }) {
   const [email, setEmail] = useState(seat.attendee_email);
   const editable = seat.status === "unclaimed" && order.status !== "cancelled" && order.status !== "expired";
+  const problem = seat.status === "unclaimed" ? buyerSeatProblem(seat.seating_problem) : "";
   return <li className="grid gap-2 rounded-card border border-line p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>
       <StatusPill label={seat.status === "claimed" ? t`Claimed` : seat.status === "void" ? t`Cancelled` : seat.invited_at ? t`Invited` : t`Unclaimed`}
         tone={seat.status === "claimed" ? "success" : seat.status === "void" ? "neutral" : "warn"} />
     </div>
+    {problem ? <p className="text-sm text-ink">{problem}</p> : null}
     {editable ? <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); onAssign(seat.id, email); }}>
       <label className="sr-only" htmlFor={`seat-${seat.id}`}>{t`Attendee email`}</label>
       <input id={`seat-${seat.id}`} className="desk-input min-w-0 flex-1" type="email" value={email}
@@ -55,16 +58,19 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
   const claim = useMutation({ onMutate: () => setAction("claim"), mutationFn: (seatId: number) => claimOwnSeat(makerspaceId, orderId, seatId), onSuccess: () => refresh() });
   const current = order.data;
   const checkoutUrl = safeExternalUrl(current?.checkout_url);
+  const seating = Boolean(current && paidNotSeated(current));
   const error = action ? { assign, chase, cancel, claim }[action].error : null;
   const busy = assign.isPending || chase.isPending || cancel.isPending || claim.isPending;
   return <DetailLayout standalone back={{ label: t`My orders`, href: tenantPath("member/orders") }} title={current?.event_title ?? t`Order`}
     state={order.isLoading ? { status: "loading" } : order.error ? { status: "error", error: shopError(order.error),
       // Decision 588: only an outage offers Retry; a refusal keeps the "My orders" way back.
       onRetry: isRetryable(order.error) ? () => { void order.refetch(); } : undefined } : { status: "ready" }}
-    status={current ? <StatusPill label={ORDER_STATUS[current.status].label} tone={ORDER_STATUS[current.status].tone} /> : null}
+    status={current ? <StatusPill {...orderPill(current)} /> : null}
     meta={current ? [t`Order #${ph({ id: current.id })}`, money(current.total, current.currency)] : []}
-    banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` } : undefined}
-    actions={current?.status === "pending" ? {
+    banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` }
+      : seating ? { size: "banner", tone: "success", lead: t`We have your payment. Your places are being confirmed.`,
+        body: t`You do not need to pay again. If nothing changes within an hour, ask the event team.` } : undefined}
+    actions={current?.status === "pending" && !seating ? {
       // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.
       primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
       overflow: [{ label: t`Abandon this order`, tone: "danger", onClick: () => cancel.mutate(),
@@ -73,7 +79,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
     main={current ? <div className="grid gap-6">
       <p role="status" className={action === "chase" && chase.isSuccess ? "text-sm" : "sr-only"}>{action === "chase" && chase.isSuccess ? t`Reminders sent.` : ""}</p>
       {error ? <ErrorText message={shopError(error)} /> : null}
-      {current.status === "pending" && !checkoutUrl ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
+      {current.status === "pending" && !checkoutUrl && !seating ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
       <section className="grid gap-2"><h2 className="eyebrow">{t`What you bought`}</h2>
         <dl className="grid gap-1 text-sm">{current.lines.map(line => <div key={line.id} className="flex justify-between gap-4">
           <dt>{line.label}{line.quantity > 1 ? ` × ${line.quantity}` : ""}</dt><dd className="tabular-nums">{money(line.line_total, current.currency)}</dd></div>)}

@@ -272,7 +272,7 @@ def admit_contributor_locked(*, request, actor_id, operation_id, locks):
     row = EventRegistration(pk=new_registration_id(event.pk), event=event, member=member, name=member.display_name or member.username,
         email=member.email, phone=member.phone, registered_via_makerspace=event.makerspace,
         payment_via_makerspace=event.makerspace, status="registered", credential_mode="inert", **quote)
-    if not row.email or not row.phone:
+    if not row.email:
         fail("contact_required", gettext("The contributor must supply contact details."), status=400)
     _validate(row)
     row.save()

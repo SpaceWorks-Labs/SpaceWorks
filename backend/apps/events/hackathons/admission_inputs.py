@@ -96,9 +96,8 @@ def typed_admission_input(payload, *, draft=False):
 def effective_contacts(actor, selection, *, required=True):
     email = (actor.email or selection.values.get("email") or "").strip().lower()
     phone = (actor.phone or selection.values.get("phone") or "").strip()
-    if required and (not email or not phone):
-        fail("contact_required", gettext("Provide an email address and phone number."), status=400,
-             fields={k: ["Required."] for k, v in (("email", email), ("phone", phone)) if not v})
+    if required and not email:  # a phone number only when the organiser's own form asks (decision 2265)
+        fail("contact_required", gettext("Provide an email address."), status=400, fields={"email": ["Required."]})
     # Account values are authoritative but still must meet registration bounds.
     field = serializers.EmailField(max_length=254)
     if email:

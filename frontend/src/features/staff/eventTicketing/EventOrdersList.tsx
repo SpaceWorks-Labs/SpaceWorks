@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Download, ShoppingBag } from "lucide-react";
 import { ErrorBlock, StatusPill } from "../../../components/ui";
 import { TestModeNotice } from "../paymentTestMode";
-import { money, ORDER_STATUS } from "../../events/ticketing/ticketingApi";
+import { money } from "../../events/ticketing/ticketingApi";
+import { deskSeatProblem, orderPill } from "../../events/ticketing/seatProblems";
 import { EventPanelPager } from "../EventPanelPager";
 import { panelEmpty, panelRow } from "../eventPanelStyles";
 import { useEventOrders } from "./staffTicketingApi";
@@ -39,10 +40,11 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
           <span className="text-sm text-muted">{[money(order.total, order.currency), plural(ph({ placeCount: order.seats.length }), { one: "# place", other: "# places" }),
             unclaimed.length ? t`${ph({ unclaimedCount: unclaimed.length })} not claimed yet` : ""].filter(Boolean).join(" · ")}</span>
           {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${ph({ unclaimed: unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ") })}`}</span> : null}
+          {unclaimed.filter(seat => seat.seating_problem).map(seat => <span key={seat.id} className="text-sm text-ink">{deskSeatProblem(seat.seating_problem)}</span>)}
         </div>
         <span className="flex flex-wrap gap-2">
           {order.payment_disputed ? <StatusPill label={t`Payment disputed`} tone="danger" /> : null}
-          <StatusPill label={ORDER_STATUS[order.status].label} tone={ORDER_STATUS[order.status].tone} />
+          <StatusPill {...orderPill(order)} />
           <button type="button" className="desk-button min-h-11" aria-label={t`View order #${ph({ orderId: order.id })}`} onClick={() => setOpen(order.id)}>{t`View`}</button>
         </span>
       </li>;

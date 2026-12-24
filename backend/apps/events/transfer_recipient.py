@@ -38,14 +38,15 @@ def require_can_receive(row, member):
     """No second place, no rejected person, and a member-only ticket goes only to an active member."""
     event = row.event
     others = event.registrations.exclude(pk=row.pk)
-    if others.filter(member=member, status__in=LIVE_OR_REFUSED).exists() or _email_taken(row, member):
+    if others.filter(member=member, status__in=LIVE_OR_REFUSED).exists() or email_taken(event, member, exclude_pk=row.pk):
         raise OrderRefused("already_registered", gettext("You already have a place at this event."))
     if (row.ticket_type_id and row.ticket_type.audience == "member"
             and not has_active_event_membership(member, event.makerspace)):
         raise OrderRefused("transfer_not_allowed", gettext("This ticket is for members of the space only."))
 
 
-def _email_taken(row, member):
+def email_taken(event, member, *, exclude_pk=None):
+    """Another live row at this event already uses the account's address, e.g. a guest staff added without an account."""
     from .services_registration_helpers import _existing_registration
     email = (member.email or "").strip().lower()
     generation = event_hash = None
@@ -53,9 +54,9 @@ def _email_taken(row, member):
         from apps.encryption.blind_index import active_generation, event_email_hash
         generation = active_generation()
         event_hash = event_email_hash(email, generation=generation.generation,
-                                      makerspace_id=row.event.makerspace_id, event_id=row.event_id)
-    other = _existing_registration(row.event, None, email, generation, event_hash)
-    return bool(other and other.pk != row.pk and other.status != "cancelled")
+                                      makerspace_id=event.makerspace_id, event_id=event.pk)
+    other = _existing_registration(event, None, email, generation, event_hash)
+    return bool(other and other.pk != exclude_pk and other.status != "cancelled")
 
 
 def consent_and_answers(event, member, actor, values):
@@ -86,12 +87,13 @@ def clear_personal(row, *, actor):
 def requirements(event, user):
     """What the accept screen must collect: the unaccepted host waiver and the event's questions."""
     from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
+    from .hackathons.api_context import form_descriptor
     from .host_waivers import has_current_host_consent
     waiver = MakerspaceWaiver.objects.filter(makerspace_id=event.makerspace_id, is_active=True).first()
     membership = MakerspaceMembership.objects.filter(
         makerspace_id=event.makerspace_id, user=user, status="active").first()
     needed = waiver is not None and not has_current_host_consent(waiver, membership, None)
-    return {"custom_form": event.custom_form,
+    return {"custom_form": form_descriptor(event, event.custom_form),
             "host_waiver": {"id": waiver.pk, "version": waiver.version, "body": waiver.body} if needed else None}
 
 

@@ -2,7 +2,7 @@
 
 An order seat becomes a registration through the ordinary `register()` service, so every
 admission rule (audience, forms, waivers, duplicates, credentials, calendar, notices)
-still applies. Inside this context, and only here, four things differ because the seat
+still applies. Inside this context, and only here, these things differ because the seat
 was already sold:
 
 * the registration carries no charge of its own -- the order's `Payment` holds the money
@@ -12,7 +12,9 @@ was already sold:
 * registration stays open until the event ends, past the signup cutoff
   (`capacity.registration_is_open`);
 * the seat itself is not counted as held while it turns into this registration
-  (`capacity.held_seats`).
+  (`capacity.held_seats`);
+* a later change by the organiser (fewer places, approval, invitations only, taken off the public
+  page) or a full monthly quota, which already counted the seat, never empties it (decision 2265).
 """
 
 from contextlib import contextmanager
@@ -37,6 +39,12 @@ def current_seat():
 def claiming_seat_id():
     seat = _seat.get()
     return seat.pk if seat is not None else None
+
+
+def filling(event):
+    """True while an already-sold place of this event becomes its registration."""
+    seat = _seat.get()
+    return seat is not None and seat.event_id == event.pk
 
 
 def seat_ticket(event):

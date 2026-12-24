@@ -141,6 +141,9 @@ def place_pass_order(series, *, member, actor, pass_type_id, digest=None, operat
                                          status=EventOrderSeat.Status.VOID).exists():
         raise OrderRefused("already_registered", gettext("You already have a pass for one of these occurrences."))
     _require_room(pass_type, occurrences, member)
+    from .orders_attendees import require_seatable
+    for event in occurrences:
+        require_seatable(event, member)
     quote = verify_digest(pass_quote(series, pass_type), digest)
     from apps.managed_hosting.extra_quotas import check_extra_quota  # decision 284: one seat per covered date
     check_extra_quota(series.makerspace, "event_registrations_monthly", adding=len(occurrences))
@@ -153,7 +156,7 @@ def place_pass_order(series, *, member, actor, pass_type_id, digest=None, operat
                                          unit_amount=quote.lines[0].unit_amount, line_total=quote.total)
     for event in occurrences:
         EventOrderSeat.objects.create(makerspace=series.makerspace, order=order, line=line, event=event,
-                                      attendee_email=(member.email or "").strip().lower())
+                                      attendee_email=(member.email or "").strip().lower(), buyer_seat=True)
     record(actor, "event.pass_order_created", makerspace=series.makerspace, target=order,
            meta={"order_id": order.pk, "series_id": series.pk, "occurrences": len(occurrences)})
     save_receipt(order, occurrences[0].pk)

@@ -106,3 +106,11 @@ describe("a staff move that keeps the old price", () => {
       expect.stringMatching(/old price of INR 10\.00 still stands.*cancel this booking and book the new time/)));
   });
 });
+
+describe("the staff move rules", () => {
+  it("says how to refund or collect a difference (backend-B20-r2 F3)", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Edit booking time" }));
+    expect(screen.getByText(/refund the difference in Money; to collect more, cancel this booking and book the new time/)).toBeInTheDocument();
+  });
+});

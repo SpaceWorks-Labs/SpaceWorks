@@ -129,6 +129,8 @@ describe("JobBoard", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Accept job" }));
     expect(await screen.findByRole("heading", { name: /Send quote: Sign/ })).toBeVisible();
     expect(ownStatus()).toHaveTextContent(/needs a quote/);
+    // Off until it is known what the job will use.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send quote" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Send quote" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/3/quote", expect.objectContaining({ method: "POST" })));
   });

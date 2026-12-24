@@ -28,17 +28,17 @@ export function HandoverCollectDialog({ job, makerspaceId, onDone, onClose }: {
     onSuccess: onDone,
   });
   const code = errorCode(collect.error);
-  return <Modal open title={t`Hand over: ${ph({ jobTitle: job.title })}`} onClose={onClose}>
+  return <Modal open title={t`Hand over: ${ph({ jobTitle: job.title })}`} onClose={onClose} busy={collect.isPending}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); collect.mutate(); }}>
       <JobActionFields action="collect" values={values} set={patch => setValues(current => ({ ...current, ...patch }))}
-        machines={[]} pools={[]} unitLabel="" hasPool={false} showOverride={false} />
+        machines={[]} pools={[]} unitLabel="" hasPool={false} printer={false} showOverride={false} />
       {collect.error ? <p role="alert" className="text-sm text-danger">{code === "pickup_code"
         ? t`That pickup code does not match this job. Check it with the member and try again.`
         : (code && actionErrorHelp()[code]) ?? collect.error.message}</p> : null}
       {code === "payment_due" ? <ChargeSettle makerspaceId={makerspaceId} charge={job.payment}
         invalidateKeys={["machine-service-handover", "machine-service-requests", "machine-job-board"].map(list => [list, makerspaceId])} /> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
-        <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
+        <button type="button" className="desk-button-ghost" disabled={collect.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button-primary" disabled={collect.isPending}>
           {collect.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Mark collected`}</button>
       </div>

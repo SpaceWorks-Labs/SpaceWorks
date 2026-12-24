@@ -9,11 +9,11 @@ import { poolLabel } from "./servicePools";
 
 type Props = {
   action: DialogAction; values: JobFormValues; set: (patch: Partial<JobFormValues>) => void;
-  machines: Machine[]; pools: PrinterPool[]; unitLabel: string; hasPool: boolean; showOverride: boolean;
+  machines: Machine[]; pools: PrinterPool[]; unitLabel: string; hasPool: boolean; printer: boolean; showOverride: boolean;
 };
 
 /** The form body of one board action. Labels are real `<label>`s so every control has an accessible name. */
-export function JobActionFields({ action, values, set, machines, pools, unitLabel, hasPool, showOverride }: Props) {
+export function JobActionFields({ action, values, set, machines, pools, unitLabel, hasPool, printer, showOverride }: Props) {
   const id = useId();
   const text = (key: keyof JobFormValues, label: string, options: { numeric?: boolean; wide?: boolean; hint?: string; autoFocus?: boolean } = {}) =>
     <div className={`grid content-start gap-1 ${options.wide ? "sm:col-span-2" : ""}`}><label className="eyebrow grid gap-1">{label}
@@ -35,7 +35,8 @@ export function JobActionFields({ action, values, set, machines, pools, unitLabe
     <textarea className="desk-input min-h-24" value={values[key]} onChange={event => set({ [key]: event.target.value })} /></label>;
 
   const bodies: Record<DialogAction, ReactNode> = {
-    accept: <>{text("estimated_minutes", t`Estimated minutes`, { numeric: true, autoFocus: true })}{quantity(t`Planned`)}
+    // Only printers plan an amount at Accept; the server takes no other, and Start asks for it.
+    accept: <>{text("estimated_minutes", t`Estimated minutes`, { numeric: true, autoFocus: true })}{printer ? quantity(t`Planned`) : null}
       {showOverride ? <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={values.override_length}
         onChange={event => set({ override_length: event.target.checked })} />{t`Accept anyway, longer than this type allows`}</label> : null}</>,
     start: <>{select("machine_id", t`Machine`, machineChoices, t`Choose a machine`)}{poolSelect}

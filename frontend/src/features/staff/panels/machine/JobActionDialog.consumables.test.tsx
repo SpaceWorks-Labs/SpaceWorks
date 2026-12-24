@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../lib/api/errors";
 import { JobActionDialog } from "./JobActionDialog";
 import type { StaffJob } from "./machineJobsApi";
 
@@ -70,4 +71,56 @@ it("drops the chosen pool when the machine changes, so another machine's materia
   fireEvent.click(screen.getByRole("button", { name: "Start job" }));
   await waitFor(() => expect(post()).toBeTruthy());
   expect(JSON.parse(post()![1].body)).not.toHaveProperty("consumable_pool_id");
+});
+
+describe("nothing is sent before the member's report is known (screens-02b-r2 F1)", () => {
+  const open = (action: "complete" | "fail" | "quote", lookup: () => Promise<unknown>) => {
+    staffRequest.mockReset().mockImplementation((path: string) => path.endsWith("/consumables") ? lookup() : Promise.resolve({}));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <JobActionDialog job={job} action={action} makerspaceId={1} typeId={7} machines={[]} pools={() => []} unitLabel="minutes" hasPool={false} printer={false} onClose={() => undefined} />
+    </QueryClientProvider>);
+  };
+  const actions = [["complete", "Complete job"], ["fail", "Mark failed"], ["quote", "Send quote"]] as const;
+
+  it.each(actions)("%s waits while the lookup is running", async (action, name) => {
+    open(action, () => new Promise(() => undefined));
+    expect(await screen.findByRole("button", { name })).toBeDisabled();
+    expect(screen.getByText(/^Loading what/)).toBeVisible();
+    fireEvent.submit(screen.getByRole("button", { name }).closest("form")!);
+    expect(post()).toBeUndefined();
+  });
+
+  it.each(actions)("%s: a failed lookup is said, blocks, and can be tried again", async (action, name) => {
+    let up = false;
+    open(action, async () => { if (!up) throw new StructuredApiError(503, { detail: "Try later." }); return { profile: [], estimates: [], actuals: [], missing_required: [] }; });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try later.");
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+    up = true;
+    fireEvent.click(screen.getByRole("button", { name: /Try again|Retry/ }));
+    if (action === "fail") fireEvent.change(screen.getByLabelText("What happened"), { target: { value: "Nozzle clog" } });
+    await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+  });
+
+  it("goes on when there is no profile for this person or type", async () => {
+    open("complete", async () => { throw new StructuredApiError(404, { detail: "Not found." }); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Complete job" })).toBeEnabled());
+  });
+});
+
+it("a step that is being sent cannot be closed (screens-02b-r2 F7)", async () => {
+  staffRequest.mockReset().mockImplementation(() => new Promise(() => undefined));
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><JobActionDialog job={job} action="urgent" makerspaceId={1} typeId={7} machines={[]} pools={() => []} unitLabel="" hasPool={false} printer={false} onClose={onClose} /></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText("Why it is urgent"), { target: { value: "Event today" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pin as urgent" }));
+  await screen.findByText("Saving…");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it.each([[false, 0], [true, 1]])("Accept asks for a planned amount for printers only (screens-02b-r2 F10): printer %s", (printer, fields) => {
+  staffRequest.mockReset().mockResolvedValue({});
+  render(<QueryClientProvider client={new QueryClient()}><JobActionDialog job={job} action="accept" makerspaceId={1} typeId={7} machines={[]} pools={() => []} unitLabel="grams" hasPool printer={printer} onClose={() => undefined} /></QueryClientProvider>);
+  expect(screen.queryAllByLabelText(/^Planned/)).toHaveLength(fields);
 });

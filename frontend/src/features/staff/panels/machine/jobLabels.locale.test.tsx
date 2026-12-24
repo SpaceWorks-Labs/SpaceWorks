@@ -58,7 +58,7 @@ describe("machine job labels follow the active locale (UX-B P2, module-scope t)"
   });
 
   it("labels the change-request and failure forms with translated text", () => {
-    const fields = (action: "request-changes" | "fail") => <JobActionFields action={action} values={initialJobValues(job())} set={vi.fn()}
+    const fields = (action: "request-changes" | "fail") => <JobActionFields printer={false} action={action} values={initialJobValues(job())} set={vi.fn()}
       machines={[]} pools={[]} unitLabel="g" hasPool={false} showOverride={false} />;
     const { unmount } = render(fields("request-changes"));
     expect(screen.getByRole("combobox", { name: "Reason" })).toHaveTextContent("Problem with the file");

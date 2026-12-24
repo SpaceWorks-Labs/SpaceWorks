@@ -1,11 +1,12 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import type { PrinterPool } from "../../../../generated/api";
-import { Modal } from "../../../../components/ui";
+import { ErrorText, Modal } from "../../../../components/ui";
+import { isRetryable } from "../../../../lib/api/errors";
 import { EntryFields } from "../../../machine-consumables/EntryFields";
 import type { EntryValues } from "../../../machine-consumables/entries";
-import { activeRows, claimedValues, consumableBlocker, consumableEntries, CONSUMABLE_ACTIONS } from "./jobConsumableGate";
+import { activeRows, claimedValues, consumableBlocker, consumableEntries, consumableLookup, CONSUMABLE_ACTIONS } from "./jobConsumableGate";
 import { useJobConsumables } from "./jobConsumablesApi";
 import type { Machine } from "../../machinesApi";
 import { JobActionFields } from "./JobActionFields";
@@ -45,7 +46,9 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
   const profileRows = activeRows(profile.data);
   const claimed = action === "complete" || action === "fail" ? claimedValues(profile.data) : {};
   const entries: EntryValues = { ...claimed, ...typed };
-  const blocker = jobFormBlocker(action, values) ?? (consumableBlocker(action, profile.data, entries) || null);
+  const lookup = consumableLookup(action, profile);
+  const waiting = lookup !== "loading" ? null : action === "quote" ? t`Loading what the job will use…` : t`Loading what was used…`;
+  const blocker = waiting ?? jobFormBlocker(action, values) ?? (consumableBlocker(action, profile.data, entries) || null);
   const submit = () => run.mutate({ id: job.id, action, machineId: job.assigned_machine?.id, body: jobActionBody(action, values, { hasPool, printer, entries: consumableEntries(action, profile.data, entries) }) }, {
     onSuccess: onClose,
     onError: error => {
@@ -57,23 +60,25 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
     },
   });
   const poolMachine = action === "start" ? values.machine_id : String(job.preassigned_machine_id ?? job.assigned_machine?.id ?? machines[0]?.id ?? "");
-  return <Modal open title={`${titles()[action]}: ${job.title}`} onClose={onClose}>
-    <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!blocker) submit(); }}>
+  return <Modal open title={`${titles()[action]}: ${job.title}`} onClose={onClose} busy={run.isPending}>
+    <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!blocker && lookup === "known") submit(); }}>
       {notice ? <LiveStatus className="rounded-md border border-line bg-surface p-3 text-sm">{notice}</LiveStatus> : null}
       <JobActionFields action={action} values={values} set={set} machines={machines} pools={pools(poolMachine)}
-        unitLabel={unitLabel} hasPool={hasPool} showOverride={action === "accept" && (code === "job_too_long" || values.override_length)} />
+        unitLabel={unitLabel} hasPool={hasPool} printer={printer} showOverride={action === "accept" && (code === "job_too_long" || values.override_length)} />
       {CONSUMABLE_ACTIONS.includes(action) && profileRows.length ? <section className="grid gap-2" aria-label={t`Consumables`}>
         <h3 className="title-section">{action === "quote" ? t`What the job will use` : t`What was used`}</h3>
         {Object.keys(claimed).length ? <p className="text-sm text-muted">{t({ id: "machines.consumables.claimPrefilled", message: "Filled in from the member’s report. Check each amount and correct it before saving." })}</p> : null}
         <EntryFields rows={action === "complete" ? profileRows.map(row => ({ ...row, required: row.required && !!profile.data?.missing_required.includes(row.key) })) : profileRows.map(row => ({ ...row, required: false }))} values={entries} onChange={setEntries} disabled={run.isPending} />
       </section> : null}
+      {lookup === "failed" ? <ErrorText message={t`The materials for this job could not be loaded, so it cannot be sent yet. ${ph({ reason: profile.error?.message ?? "" })}`}
+        onRetry={isRetryable(profile.error) ? () => { void profile.refetch(); } : undefined} /> : null}
       {run.error ? <p role="alert" className="text-sm text-danger">{(code && help[code]) ?? run.error.message}
         {code && help[code] && run.error.message !== help[code] ? <span className="mt-1 block text-muted">{run.error.message}</span> : null}</p> : null}
       <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-line bg-panel pt-3">
         {blocker ? <p className="mr-auto self-center text-sm text-muted">{blocker}</p> : null}
-        <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
+        <button type="button" className="desk-button-ghost" disabled={run.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className={action === "reject" || action === "fail" ? "desk-button-danger" : "desk-button-primary"}
-          disabled={!!blocker || run.isPending}>{run.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : confirmLabels()[action] ?? titles()[action]}</button>
+          disabled={!!blocker || lookup !== "known" || run.isPending}>{run.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : confirmLabels()[action] ?? titles()[action]}</button>
       </div>
     </form>
   </Modal>;

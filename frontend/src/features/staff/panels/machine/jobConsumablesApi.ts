@@ -16,7 +16,7 @@ const path = (makerspaceId: number, jobId: number) => `/admin/makerspaces/${make
 export const jobConsumablesKey = (makerspaceId: number, jobId: number) => ["machine-job-consumables", makerspaceId, jobId] as const;
 
 export function useJobConsumables(makerspaceId: number, jobId: number, enabled = true) {
-  return useQuery({ queryKey: jobConsumablesKey(makerspaceId, jobId), enabled, retry: false, queryFn: () => staffRequest<JobConsumables>(path(makerspaceId, jobId)) });
+  return useQuery({ queryKey: jobConsumablesKey(makerspaceId, jobId), enabled, retry: false, staleTime: 0, queryFn: () => staffRequest<JobConsumables>(path(makerspaceId, jobId)) });
 }
 
 export function useRecordJobConsumables(makerspaceId: number, jobId: number) {

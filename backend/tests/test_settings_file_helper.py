@@ -135,6 +135,15 @@ def test_an_update_replaces_in_place_appends_and_removes_in_one_rename(tmp_path)
     assert bash("env_file_value A saved.conf", tmp_path).stdout == b"it's new"
 
 
+@pytest.mark.parametrize("read", ["cat() { head -c 9 saved.conf; return 1; }", "cat() { return 1; }"])
+def test_a_read_that_breaks_off_never_replaces_the_settings(tmp_path, read):
+    target = write(tmp_path / "saved.conf", "SECRET=keep\nA=1\nLAST=1\n")
+    result = bash(f"{read}; env_file_update saved.conf A=2", tmp_path)
+    assert result.returncode != 0 and b"The previous file is unchanged." in result.stderr
+    assert target.read_bytes() == b"SECRET=keep\nA=1\nLAST=1\n"
+    assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
+
+
 @pytest.mark.parametrize("fault", ["printf() { return 1; }", "sync() { return 1; }", "mv() { return 1; }", "chmod() { return 1; }"])
 def test_a_failed_update_leaves_the_previous_file_whole(tmp_path, fault):
     target = write(tmp_path / "saved.conf", "SECRET=keep\nA=1\n")

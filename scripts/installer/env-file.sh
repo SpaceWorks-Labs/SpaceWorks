@@ -101,7 +101,7 @@ env_assignment() {
 # -KEY. The new file is complete, on disk and carries the old owner and mode before one rename
 # puts it in place, so an interruption or a full disk always leaves the previous file whole.
 env_file_update() {
-  local file="$1" temporary entry key line assignment='^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*='
+  local file="$1" temporary entry key line text assignment='^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*='
   local -A lines=() named=()
   local order=()
   shift
@@ -120,14 +120,19 @@ env_file_update() {
   done
   temporary="$(umask 077; mktemp "$file.new.XXXXXX")" || return
   if ! (
-    while IFS= read -r line || [[ -n "$line" ]]; do
+    # Read it whole first: a read error must never look like the end of the file.
+    text="$(cat -- "$file" && printf .)" || exit 1
+    text="${text%.}"
+    [[ -z "$text" || "$text" == *$'\n' ]] || text+=$'\n'
+    while [[ -n "$text" ]]; do
+      line="${text%%$'\n'*}"; text="${text#*$'\n'}"
       if [[ "$line" =~ $assignment && -n "${named[${BASH_REMATCH[2]}]:-}" ]]; then
         key="${BASH_REMATCH[2]}"
         [[ -n "${lines[$key]:-}" ]] || continue
         line="${lines[$key]}"; lines["$key"]=''
       fi
       printf '%s\n' "$line" || exit 1
-    done < "$file"
+    done
     for key in ${order[@]+"${order[@]}"}; do
       [[ -z "${lines[$key]}" ]] || printf '%s\n' "${lines[$key]}" || exit 1
       lines["$key"]=''

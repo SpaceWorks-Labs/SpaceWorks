@@ -5,6 +5,9 @@ from .gate_policy_replay import REPLAY_FANOUT_PARTICIPANTS
 
 
 FANOUT_GATE_PARTICIPANTS = {
+    "apps.machines.job_money_gate.reevaluate_held_heads": "Tells the next member a refunded job no longer heads the queue, per tenant.",
+    "apps.operations.ledger_audit.record_ledger_download": "A ledger download's audit rows, one per space; a moving space is noted.",
+    "apps.managed_hosting.online_lookup.unpaid_pages": "Looks up open hosting payment pages per tenant; a moving space is asked again next run.",
     "apps.accounts.repeating_ends.end_for_deleted_accounts": "Ends a deleted account's pledges and schedules per tenant.",
     "apps.card_designs.erasure_backfill.clean_erased_accounts": "Removes an erased account's card details per tenant.",
     "apps.admin_api.tasks.purge_expired_import_payloads": "Expired bulk-import payloads are cleared per tenant.",

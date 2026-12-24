@@ -1,7 +1,6 @@
 """Ask the provider what became of a hosting payment page, so money is found without its webhook
 (decision 2274)."""
 import logging
-from contextlib import nullcontext
 from dataclasses import dataclass
 
 import requests
@@ -108,15 +107,27 @@ def settle_found(invoice, page):
         "A payment for this invoice was received and is waiting for the platform to check it."))
 
 
+def _apply_page(settings_row, invoice, handle, unpaid):
+    from .online import settle
+
+    page = read_page(settings_row, invoice.provider, handle, invoice)
+    if page.state == PAID:
+        settle(page.event)
+    elif page.state == FAILED:
+        release_failed_checkout(invoice.pk, handle)  # only while it is still the stored page
+    elif page.state in (OPEN_PAGE, DEAD):
+        unpaid.add(handle)
+
+
 def unpaid_pages():
     """Look up every open invoice's page, settle the paid ones, and return the stored handles that are
     proven unpaid. Any other stored page has an unknown result."""
-    from apps.tenant_migration.gate_runtime import tenant_write
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
-    from .online import PENDING as MARKER, _marker_live, settle
+    from .online import PENDING as MARKER, _marker_live
 
     settings_row = PlatformHostingBillingSettings.load()
-    unpaid = set()
+    unpaid, counts = set(), {}
     rows = HostingInvoice.objects.filter(status=HostingInvoice.Status.OPEN).exclude(provider_session_id="")
     for invoice in list(rows.order_by("pk")):
         handle = invoice.provider_session_id
@@ -125,15 +136,14 @@ def unpaid_pages():
                 unpaid.add(handle)  # a crashed starter: nobody was ever given this page
             continue
         try:
-            gate = tenant_write(invoice.makerspace_id) if invoice.makerspace_id else nullcontext()
-            with permitted(BOTH), gate:
-                page = read_page(settings_row, invoice.provider, handle, invoice)
-                if page.state == PAID:
-                    settle(page.event)
-                elif page.state == FAILED:
-                    release_failed_checkout(invoice.pk, handle)  # only while it is still the stored page
-                elif page.state in (OPEN_PAGE, DEAD):
-                    unpaid.add(handle)
+            with permitted(BOTH):
+                if invoice.makerspace_id is None:
+                    _apply_page(settings_row, invoice, handle, unpaid)
+                else:
+                    with fanout_tenant_write(invoice.makerspace_id, operation="hosting_payment_lookup",
+                                             counts=counts) as should_process:
+                        if should_process:
+                            _apply_page(settings_row, invoice, handle, unpaid)
         except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others
             logger.warning("hosting_payment_lookup_failed", extra={
                 "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})

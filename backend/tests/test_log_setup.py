@@ -90,3 +90,9 @@ def test_a_request_is_logged_without_its_query_string():
     for config in (gunicorn_metrics, gunicorn_metrics_shared):
         assert not any(atom in config.access_log_format for atom in ("%(r)s", "%(q)s", "%(f)s"))
         assert "%(m)s %(U)s %(H)s" in config.access_log_format
+
+
+def test_http_client_internals_stay_at_warning_even_at_debug():
+    loggers = build_logging("DEBUG", json_output=False)["loggers"]
+    for name in ("httpx", "httpcore", "hpack", "h2", "urllib3"):
+        assert loggers[name]["level"] == "WARNING", name

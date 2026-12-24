@@ -131,5 +131,10 @@ def build_logging(level: str, *, json_output: bool) -> dict:
             # (Apple and mobile push tokens). Failures are logged by the callers.
             "httpx": {"level": "WARNING", "propagate": True},
             "httpcore": {"level": "WARNING", "propagate": True},
+            # At DEBUG, HTTP/2 logs every header (the provider's bearer token, the push token in the
+            # path) and urllib3 logs every request path.
+            "hpack": {"level": "WARNING", "propagate": True},
+            "h2": {"level": "WARNING", "propagate": True},
+            "urllib3": {"level": "WARNING", "propagate": True},
         },
     }

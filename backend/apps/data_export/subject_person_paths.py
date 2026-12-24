@@ -128,17 +128,18 @@ class OwnRows(NamedTuple):
 
 OWN_ROWS = {
     "accounts.DeviceGrant": OwnRows(
-        ("user",), ("platform", "app_id", "status", "last_used_at", "revoked_at", "created_at"), ""),
+        ("user",), ("platform", "app_id", "login_method", "status", "last_used_at", "revoked_at", "created_at"), ""),
     # Who opened this person's data, when and why. ``opened_by`` is a role: see ``own_value``.
     "accounts.PlatformPiiAccessGrant": OwnRows(
         ("subject",), ("makerspace_id", "opened_by", "opened_at", "expires_at", "closed_at", "reason"), ""),
-    "accounts.SecurityAlert": OwnRows(("user",), ("kind", "network_label", "ua_label", "previous_email", "sent_at"), ""),
+    "accounts.SecurityAlert": OwnRows(
+        ("user",), ("kind", "network_label", "ua_label", "previous_email", "sent_at", "used_at"), ""),
     "accounts.SocialIdentity": OwnRows(("user",), ("provider", "created_at", "updated_at"), ""),
     "apiclients.OAuthConsent": OwnRows(("user",), ("application_id", "scopes", "granted_at"), ""),
     "apiclients.PersonalAccessToken": OwnRows(
         ("user",), ("name", "scopes", "created_at", "expires_at", "last_used_at", "revoked_at")),
     "bookings.BookingOrganizationLink": OwnRows(("billed_member",), ("booking_id", "organization_name", "created_at")),
-    "bookings.BookingSpaceStaffGrant": OwnRows(("user",), ("permissions", "created_at", "revoked_at")),
+    "bookings.BookingSpaceStaffGrant": OwnRows(("user",), ("space_id", "permissions", "created_at", "revoked_at")),
     # The emergency contact is another person, so only the holder's own fields are copied.
     "card_designs.CardHolderExtras": OwnRows(
         ("member_card__membership__user", "programme_card__user", "event_card__person",
@@ -148,26 +149,31 @@ OWN_ROWS = {
         ("member",), ("device_id", "credential_type", "allowed", "reason", "offline", "created_at")),
     "events.EventContributorRequirementCompletion": OwnRows(("member",), ("event_id", "kind", "created_at")),
     "events.EventSpeaker": OwnRows(
-        ("user",), ("event_id", "display_name", "linked_via", "claimed_at", "removed_at", "created_at")),
-    "events.EventStaffGrant": OwnRows(("user",), ("permissions", "created_at", "revoked_at")),
+        ("user",), ("event_id", "display_name", "linked_via", "grants_check_in", "claimed_at", "removed_at",
+                    "created_at")),
+    "events.EventStaffGrant": OwnRows(
+        ("user",), ("event_id", "series_id", "role_label", "permissions", "created_at", "revoked_at")),
     "events.MentorAttentionPreference": OwnRows(("member",), ("event_id", "muted_until")),
     # The body can hold a one-time code or link, and a staff mail can name someone else.
-    "integrations.EmailLog": OwnRows(("recipient",), ("to_email", "feature", "event", "status", "created_at", "sent_at")),
+    "integrations.EmailLog": OwnRows(
+        ("recipient",), ("to_email", "feature", "event", "status", "created_at", "sent_at", "bounced_at", "complained_at")),
     "hosting_requests.HostingRequest": OwnRows(("invited_by",), ("status", "invite_note", "created_at"), ""),
     "inventory.InventoryWatch": OwnRows(("user",), ("product_id", "created_at", "ready_at", "notified_at")),
     "makerspaces.PendingImportedMembership": OwnRows(
         ("adopted_membership__user",),
         ("email", "archived_role_label", "status", "verified_at", "activated_at", "revoked_at", "waiver_accepted_at",
-         "waiver_version_accepted", "created_at", "adopted_at")),
+         "waiver_version_accepted", "witnessed_at", "witnessed_waiver_version", "receives_notifications", "can_refer",
+         "can_verify", "created_at", "adopted_at")),
     "makerspaces.ProjectInvite": OwnRows(("user",), ("project_id", "created_at"), ""),
     "makerspaces.PublicHandleRedirect": OwnRows(("user",), ("handle", "released_at", "expires_at"), ""),
     "notifications.NotificationInboxRow": OwnRows(
-        ("user",), ("feature", "event", "read_at", "snoozed_until", "archived_on", "created_at")),
+        ("user",), ("feature", "event", "audience", "written_for", "title", "summary", "link", "read_at",
+                    "snoozed_until", "archived_on", "created_at")),
     "organizations.OrganizationLeaveReceipt": OwnRows(("actor",), ("organization_id", "created_at"), ""),
     "organizations.OrganizationMembership": OwnRows(
         ("user",), ("organization_id", "granted_actions", "governance_actions", "status", "created_at"), ""),
     "tenant_migration.ImportIdentityDecision": OwnRows(
-        ("target_user",), ("identity_resolution", "membership_disposition", "created_at"), "job__target_makerspace"),
+        ("target_user",), ("identity_resolution", "membership_disposition", "grant_staff_roles", "created_at"), "job__target_makerspace"),
 }
 PRIVACY_WINDOW = "accounts.PlatformPiiAccessGrant"
 

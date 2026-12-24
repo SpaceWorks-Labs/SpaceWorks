@@ -13,7 +13,8 @@ from django.apps import apps
 from django.utils.translation import gettext, gettext_noop
 
 from .subject_people_roles import PEOPLE
-from .subject_people_table import NOT_FOLLOWED
+from .subject_not_copied import PLUMBING, not_copied
+from .subject_people_table import BUSINESS, NOT_FOLLOWED, PLATFORM, STAFF_WORK
 from .subject_person_paths import OWN_ROWS, REACHED_THROUGH
 from .subject_private_columns import withheld
 from .subject_text_columns import READABLE_TEXT
@@ -23,6 +24,10 @@ CONTACT_COLUMN = re.compile(
     r"|^(attendee|collector|donor|guest|holder|payee|person|printed|recipient|reporter|requester|speaker|visitor)_name$")
 #: The account row and the audit log have their own rules in ``subject_selectors.subject_query``.
 SPECIAL = frozenset({"accounts.User", "audit.AuditLog"})
+#: The name a sign-in was tried with, on tables that do not link the account.
+SIGN_IN_NAME = "username"
+#: What hangs off these is the work itself, not somebody's record, so the guard does not look behind them.
+NOT_LOOKED_BEHIND = frozenset({STAFF_WORK, PLATFORM, BUSINESS})
 FREE_TEXT = frozenset({"TextField", "CharField", "JSONField"})
 OTHERS = gettext_noop("Other people on your records are written as their role, for example staff, guardian or reporter.")
 
@@ -40,7 +45,8 @@ def person_links():
             if field.is_relation:
                 named = field.related_model is membership
             else:
-                named = field.get_internal_type() != "BooleanField" and CONTACT_COLUMN.search(field.name)
+                named = field.get_internal_type() != "BooleanField" and (
+                    field.name == SIGN_IN_NAME or CONTACT_COLUMN.search(field.name))
             if named:
                 found.setdefault(model._meta.label, set()).add(field.name)
     return found
@@ -58,14 +64,15 @@ def _path_heads():
     return heads
 
 
-def _hanging_off(exported):
-    """``{model label: columns}`` of models that are not exported but belong to a row that is."""
+def _hanging_off(exported, owners=None):
+    """``{model label: columns}`` of models that are not exported but belong to a row that is, or to ``owners``."""
+    owners = exported - SPECIAL if owners is None else owners
     found = {}
     for model in apps.get_models(include_auto_created=True):
         if model._meta.label in exported:
             continue
         for field in model._meta.concrete_fields:
-            if field.is_relation and field.related_model and field.related_model._meta.label in exported - SPECIAL:
+            if field.is_relation and field.related_model and field.related_model._meta.label in owners:
                 found.setdefault(model._meta.label, set()).add(field.name)
     return found
 
@@ -90,12 +97,41 @@ def _new_text():
                 yield f"{label}.{name}: new free text. Say whether it can name others or is a staff note"
 
 
+def _new_columns():
+    """Columns of the person's rows that are neither copied nor named as left out."""
+    from .datasets import DATASETS
+    from .subject_archive import ACCOUNT_DATES, HOLDER_PRIVATE
+    from .subject_runtime import RUNTIME_FIELDS
+    from .subject_selectors import SUBJECT_PATHS
+    from .types import Fidelity
+    copied = {label: set(spec.fields) for label, spec in OWN_ROWS.items()}
+    copied |= {label: set(names) for label, names in RUNTIME_FIELDS.items()}
+    for dataset in DATASETS.values():
+        if dataset.fidelity is Fidelity.PORTABLE and dataset.model in {*SUBJECT_PATHS, *REACHED_THROUGH, "accounts.User"}:
+            copied.setdefault(dataset.model, set()).update(column.sources[0] for column in dataset.columns)
+    copied["accounts.User"].update(ACCOUNT_DATES)
+    named = {*NOT_FOLLOWED, *PEOPLE}
+    named |= {(label, name) for label, _reason, names in (*withheld(), *not_copied()) for name in names}
+    named |= {(label, name) for label, names in HOLDER_PRIVATE.items() for name in names}
+    for label, names in sorted(copied.items()):
+        for field in apps.get_model(label)._meta.concrete_fields:
+            if not {field.name, field.attname} & names and field.name not in PLUMBING and (label, field.name) not in named:
+                yield f"{label}.{field.name}: not copied. Copy it or say why in subject_not_copied"
+
+
 def problems():
     """Links and free-text columns without a decision, and decisions about links that no longer exist."""
     heads = _path_heads()
     links = {label: set(columns) for label, columns in person_links().items()}
     for label, columns in _hanging_off(set(heads)).items():
         links.setdefault(label, set()).update(columns)
+    # Behind a listed model there can be more about the person, for example the review behind a review assignment.
+    behind = _hanging_off(set(heads), {label for (label, _column), why in NOT_FOLLOWED.items()
+                                       if why not in NOT_LOOKED_BEHIND})
+    listed = {label for label, _column in NOT_FOLLOWED}
+    for label, columns in behind.items():
+        named = {name for name in columns if (label, name) in NOT_FOLLOWED}
+        links.setdefault(label, set()).update(named if label in listed else columns)
     decided = {*NOT_FOLLOWED, *PEOPLE, *((label, name) for label, _reason, names in withheld() for name in names)}
     result = []
     for label, columns in sorted(links.items()):
@@ -109,7 +145,7 @@ def problems():
     result += [f"{label}.{name}: decided, but no person is in it"
                for label, name in sorted(NOT_FOLLOWED.keys() | PEOPLE.keys())
                if label in installed and name not in links.get(label, ())]
-    return result + list(_new_text())
+    return result + list(_new_text()) + list(_new_columns())
 
 
 def left_out_report():
@@ -117,7 +153,7 @@ def left_out_report():
     kinds, fields = {}, {}
     for (label, _column), reason in NOT_FOLLOWED.items():
         kinds.setdefault(reason, set()).add(label)
-    for label, reason, names in withheld():
+    for label, reason, names in (*withheld(), *not_copied()):
         fields.setdefault((label, reason), []).extend(names)
     return {
         "people": gettext(OTHERS),

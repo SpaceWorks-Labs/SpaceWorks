@@ -1,7 +1,7 @@
 """Every link to a person that their own export does not follow, and why (decision 2256).
 
 One line per model, ``app.Model:column,column``. ``subject_left_out.problems()`` compares it with the installed
-models link by link, so a new model, a second person column or a new model hanging off somebody's row stops the
+models link by link, so a new model, a second person column or a new model behind somebody's row stops the
 build until it is exported, given a role, or listed here with a reason that is true for each of its columns. The
 person reads the reasons in the file.
 """
@@ -30,21 +30,27 @@ _NOT_FOLLOWED = {
     ACCOUNT: """
         accounts.AccountProfilePhoto:user accounts.AccountSavedDetailsExportJob:user accounts.MemberSavedAsset:user
         accounts.MemberSavedDetail:user accounts.SavedDetailCommandReceipt:user accounts.SavedDetailUpdateIntent:user
-        makerspaces.AccountProfile:user makerspaces.ProjectTeammate:added_by,user""",
+        makerspaces.AccountProfile:user makerspaces.AccountProject:profile makerspaces.AccountTimelineEntry:profile
+        makerspaces.ProfileAchievement:profile makerspaces.ProjectImage:project
+        makerspaces.ProjectTeammate:added_by,user""",
     BUSINESS: """
-        integrations.PlatformEmailSettings:from_email
+        integrations.PlatformEmailSettings:from_email presence.AnthiasPlayer:username
         makerspaces.Makerspace:anonymous_requester,archived_by,created_by,smtp_from_email
         makerspaces.MembershipPlan:join_phone organizations.Organization:billing_email,contact_email,created_by
         payments.Sponsor:contact_email,contact_name,contact_phone,created_by
         procurement.Vendor:contact_name,created_by,email,phone warranty.Warranty:vendor_contact""",
     DEVICE_ADDRESS: """
-        bookings.BookingCalendarFeed:user events.MemberCalendarFeed:membership events.PersonalCalendarFeed:user
+        bookings.BookingCalendarFeed:user card_designs.WalletDeviceRegistration:wallet_pass
+        events.MemberCalendarFeed:membership events.PersonalCalendarFeed:user
         integrations.PushDevice:device_grant,user maintenance.MaintenanceCalendarFeed:user
         notifications.BrowserAlertSubscription:user notifications.BrowserFirebaseInstallation:user
         notifications.BrowserFirebaseRegistration:user""",
     JUDGING: """
-        events.EventShift:mentor_assignment events.JudgeAssignment:judge_role_assignment
+        events.EventResultRound:round events.EventShift:mentor_assignment events.JudgeAssignment:judge_role_assignment
         events.JudgePairwiseComparison:judge events.JudgePairwiseCursor:judge events.JudgeRankingBallot:judge
+        events.JudgePairwiseInvalidation:comparison,reason events.JudgeRankingChoice:assignment,ballot
+        events.JudgeScore:assignment events.JudgingCriterion:round events.JudgingRound:coverage_exception
+        events.JudgingRoundProject:snapshot
         events.JudgingPanelSeat:judge_role_assignment events.JudgingReason:actor events.MentorNomination:mentor
         events.MentorRoundCheckin:mentor events.MentorTeamAssignment:created_by,mentor_assignment
         events.OfficeHoursChange:actor""",
@@ -69,13 +75,16 @@ _NOT_FOLLOWED = {
         tenant_migration.ReceiptConsumption:consumed_by""",
     SECURITY: """
         accounts.AppleRefreshCredential:social_identity accounts.AppleRevocation:user
-        accounts.DeviceRefreshFamily:grant,user accounts.EmailVerificationChallenge:email,user
+        accounts.DeviceRefreshFamily:grant,user accounts.DeviceRefreshToken:family
+        accounts.EmailVerificationChallenge:email,user
         accounts.MFAChallenge:user accounts.MemberClaimCode:issued_by,membership,revoked_by
         accounts.OidcBrowserAttempt:intended_membership,intended_user accounts.PasswordResetEnvelope:user
         accounts.PhoneVerificationChallenge:phone_e164,user accounts.ReauthenticationSession:user
         accounts.SocialLoginNonce:device_grant accounts.StaffInvitation:accepted_by,account,created_by
         accounts.StaffMfaGrace:user accounts.UserMFA:user accounts.User_groups:user
-        accounts.User_user_permissions:user accounts.WebAuthnCeremony:user
+        accounts.User_user_permissions:user accounts.WebAuthnCeremony:user axes.AccessAttempt:username
+        axes.AccessAttemptExpiration:access_attempt
+        axes.AccessFailureLog:username axes.AccessLog:username
         bookings.BookingSpaceStaffGrantInvite:created_by,redeemed_by
         card_designs.CardVerifyToken:event_card,member_card,programme_card,staff_card
         card_designs.WalletPass:event_card,member_card,programme_card,staff_card
@@ -86,16 +95,24 @@ _NOT_FOLLOWED = {
         oauth2_provider.Application:user oauth2_provider.DeviceGrant:user oauth2_provider.Grant:user
         oauth2_provider.IDToken:user oauth2_provider.RefreshToken:user
         organizations.OrganizationInvitation:created_by,redeemed_by payments.PaymentPayLink:created_by,payment
-        payments.StripeConnectOAuthState:initiated_by token_blacklist.OutstandingToken:user""",
+        payments.StripeConnectOAuthState:initiated_by
+        token_blacklist.BlacklistedToken:token token_blacklist.OutstandingToken:user""",
     SHARED: """
-        events.GalleryConsentItem:asset events.GalleryEntryAsset:asset events.HackathonTeam:leader
-        events.SnapshotAsset:asset events.SubmissionSnapshot:submitted_by""",
+        events.EventAward:reason,submission_snapshot events.GalleryConsent:snapshot,team events.GalleryConsentItem:asset
+        events.GalleryEntry:hidden_reason,snapshot events.GalleryEntryAsset:asset events.GalleryEntryLink:entry
+        events.HackathonApplicationCohort:team events.HackathonSubmission:current_snapshot,team
+        events.HackathonTeam:leader events.JudgingFinalist:snapshot events.PeoplesChoiceStanding:submission_snapshot
+        events.SnapshotAsset:asset events.SnapshotLink:snapshot events.SnapshotPrize:snapshot
+        events.SnapshotStage:snapshot events.SnapshotTrack:snapshot events.SubmissionLink:submission
+        events.SubmissionSnapshot:submitted_by events.SubmissionStageEntry:current_snapshot""",
     SPACE_SIDE: """
         bookings.OrganizationHoursLedger:actor,booking
         card_designs.CardPhotoRequest:event_card,member_card,programme_card,requested_by,staff_card
         event_reimbursements.BudgetEntry:actor,decision
         event_reimbursements.ClaimScreeningReview:claim,reviewer,revision
         event_reimbursements.GrantAwardRevision:actor,award events.AdmissionStageAssignment:application,reviewer
+        events.AdmissionStageReview:assignment events.ApplicationReview:assignment
+        events.StageShortlistEntry:snapshot events.SubmissionIntegrityCheck:snapshot
         events.AdmissionStageEntry:actor,application,decision events.ApplicationReviewAssignment:application,reviewer
         events.EventAttendanceCorrection:actor,registration events.EventBadgePrint:actor,card,registration
         events.EventCertificateSignatoryApproval:approved_by,signatory events.EventContributionHoursEntry:actor,hours

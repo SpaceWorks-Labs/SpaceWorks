@@ -6,7 +6,7 @@ export repeats the list to the person (``subject_left_out.left_out_report``).
 
 from django.utils.translation import gettext_noop
 
-from apps.integrations.notification_written_for import own_envelope_text
+from apps.integrations.notification_written_for import own_envelope_text, own_inbox_text
 
 STAFF_NOTE = gettext_noop("Staff can write notes or reasons here. This file does not show their text. The space's privacy "
                           "contact handles requests for it.")
@@ -128,6 +128,7 @@ AUTHORED = {
 }
 # A staff member's messages describe the people they work for, so the file names the message, not its text.
 MESSAGE = "integrations.NotificationEnvelope"
+INBOX = "notifications.NotificationInboxRow"
 _UNSENT = frozenset({"outcome", "reason_code", "stage", "sent_revision", "expected_subject_version", "batch"})
 
 
@@ -139,6 +140,8 @@ def hidden_columns(label, row, subject_ids):
             hidden.update(names.split())
     if label == MESSAGE and not own_envelope_text(row):
         hidden.add("message_body")
+    if label == INBOX and not own_inbox_text(row):
+        hidden |= {"title", "summary"}
     if label == "events.ApplicationDecision" and row.sent_at is None:
         hidden |= _UNSENT  # nobody has been told yet
     return hidden
@@ -151,4 +154,5 @@ def withheld():
     for label, groups in AUTHORED.items():
         yield from ((label, reason, names.split()) for reason, names in groups.values())
     yield MESSAGE, STAFF_TEXT, ["message_body"]
+    yield INBOX, STAFF_TEXT, ["title", "summary"]
     yield "events.ApplicationDecision", NOT_SENT, sorted(_UNSENT)

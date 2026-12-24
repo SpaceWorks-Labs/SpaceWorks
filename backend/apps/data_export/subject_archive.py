@@ -36,6 +36,11 @@ HOLDER_PRIVATE = {
 }
 
 
+# The person's own account dates and choices. No tenant dataset may carry them, so they are added here.
+ACCOUNT_DATES = ("last_login", "email_verified_at", "phone_verified_at", "self_registered_at", "optional_notice_events",
+                 "telegram_user_id", "is_walk_in", "deletion_requested_at", "deletion_purge_after", "account_restored_at")
+
+
 def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
     if subject_ids is None:
         subject_ids = {subject_id}
@@ -80,6 +85,8 @@ def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
         result[column.name] = transform_value(
             dataset.model, source, disposition, value, row=row,
         )
+    if dataset.model == "accounts.User" and row.pk in subject_ids:
+        result.update({name: getattr(row, name) for name in ACCOUNT_DATES})
     if dataset.model == "makerspaces.MinorProfile" and row.user_id in subject_ids:
         result["guardian_recorded"] = bool(row.guardian_user_id or row.guardian_name)
     return result
@@ -146,7 +153,8 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                             raise ExportDeadlineExceeded(label, sum(counts.values()) + count)
                         if count:
                             output.write(b",")
-                        value = {name: own_value(label, row, name) for name in fields}
+                        hidden = hidden_columns(label, row, subject_ids)
+                        value = {name: own_value(label, row, name) for name in fields if name not in hidden}
                         output.write(json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False).encode())
                         count += 1
                     output.write(b"]")

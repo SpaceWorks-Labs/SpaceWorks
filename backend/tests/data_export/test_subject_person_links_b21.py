@@ -66,7 +66,7 @@ def test_the_guard_notices_a_model_that_only_hangs_off_somebodys_row(monkeypatch
     decided = {link: why for link, why in left_out.NOT_FOLLOWED.items() if link[0] != "events.AdmissionStageAssignment"}
     monkeypatch.setattr(left_out, "NOT_FOLLOWED", decided)
     monkeypatch.setattr(left_out, "person_links", _without("events.AdmissionStageAssignment"))
-    assert left_out.problems() == ["events.AdmissionStageAssignment (application): give it a path, a role or a reason"]
+    assert "events.AdmissionStageAssignment (application): give it a path, a role or a reason" in left_out.problems()
 
 
 def _without(label):

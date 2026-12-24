@@ -27,6 +27,36 @@ MARKER = "operator-alert:sent"
 BACKUP_AFTER = timedelta(hours=36)  # one and a half daily cycles, as the runbook and the dashboard warn
 SILENT_AFTER = timedelta(hours=2)  # most tasks run every few minutes; a host cron may only tick hourly
 ONCE_A = timedelta(hours=24)
+# Since when this server has been running normally. Kept in the cache, not in the database: a restored
+# old database must not bring an old time back.
+CLOCK_KEY = "operations:operator-alerts:clock"
+CLOCK_SECONDS = 30 * 24 * 3600
+OFF_FOR = timedelta(minutes=30)  # unseen for longer means it was off; a restart is shorter than this
+
+
+def _recovery():
+    """``(mode, generation)`` of the recovery gate."""
+    from apps.backup.models import DeploymentRecoveryState
+
+    return DeploymentRecoveryState.objects.filter(pk=1).values_list("mode", "auth_generation").first() or (
+        "normal", None)
+
+
+def _running_since(now):
+    """When the current uninterrupted run began, or None while the recovery gate is on.
+
+    A start after being off, and a restore (which changes the generation), begin it again. A short
+    restart does not, so a server that restarts every hour still finds a stopped scheduler.
+    """
+    mode, generation = _recovery()
+    if mode != "normal":
+        cache.delete(CLOCK_KEY)
+        return None
+    clock = cache.get(CLOCK_KEY)
+    if clock is None or clock["generation"] != str(generation) or now - clock["seen"] > OFF_FOR:
+        clock = {"since": now, "generation": str(generation)}
+    cache.set(CLOCK_KEY, {**clock, "seen": now}, CLOCK_SECONDS)
+    return clock["since"]
 
 
 def evaluate(now=None):
@@ -35,19 +65,24 @@ def evaluate(now=None):
     from apps.operations.management.commands.run_scheduled_tasks import SCHEDULED_TASKS
 
     now = now or timezone.now()
+    running = _running_since(now)
     if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
         backup = "external"  # the provider takes and watches them
     else:
         config = PlatformBackupSettings.objects.filter(pk=1).first()
         if config is None or not config.automatic_backups_enabled:
             backup = "off"
+        elif running is None:
+            backup = "ok"
         else:
             since = config.last_success_at or first_seen(["backup"], now)["backup"]
-            backup = "overdue" if now - since > BACKUP_AFTER else "ok"
+            backup = "overdue" if now - max(since, running) > BACKUP_AFTER else "ok"
+    if running is None:
+        return {"backup": backup, "scheduler": "ok"}
     latest = PeriodicTaskRun.objects.filter(
         name__in=[name for name, _path, _minutes in SCHEDULED_TASKS],
     ).aggregate(latest=Max("last_run_at"))["latest"] or first_seen(["scheduler"], now)["scheduler"]
-    return {"backup": backup, "scheduler": "silent" if now - latest > SILENT_AFTER else "ok"}
+    return {"backup": backup, "scheduler": "silent" if now - max(latest, running) > SILENT_AFTER else "ok"}
 
 
 def check():

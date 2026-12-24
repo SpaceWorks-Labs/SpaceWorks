@@ -6,6 +6,7 @@ unit, grouping or payer scope modules.
 """
 import ast
 import importlib
+import importlib.util
 import re
 from functools import lru_cache
 
@@ -32,16 +33,19 @@ def _module(name):
         module = importlib.import_module(name)
         with open(module.__file__, encoding="utf-8") as handle:
             source = handle.read()
-    except (ImportError, AttributeError, OSError):
+    except (ImportError, AttributeError, OSError, TypeError):  # TypeError: a namespace package has no file
         return {}, {}
     tree = ast.parse(source)
     defs = {node.name: node for node in tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
     imports = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("apps") and not node.level:
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        source = importlib.util.resolve_name("." * node.level + (node.module or ""), module.__package__)
+        if source.startswith(_OURS):
             for alias in node.names:
-                imports[alias.asname or alias.name] = (node.module, alias.name)
+                imports[alias.asname or alias.name] = (source, alias.name)
     return defs, imports
 
 

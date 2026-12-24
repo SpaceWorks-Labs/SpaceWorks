@@ -16,7 +16,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from .gates import donation_write as tenant_write
 from . import serializers_sponsors as s
 from . import sponsors
-from .gates import SPONSORS, scoped, staff_space
+from .gates import SPONSORS, scoped, sponsor_money_space, staff_space
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
@@ -24,8 +24,8 @@ ERRORS = {400: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSeria
 TAG = ["Sponsors (staff)"]
 
 
-def _row(request, model, makerspace_id, pk, *, record=False, label="Not found."):
-    staff_space(request.user, makerspace_id, SPONSORS, record=record)
+def _row(request, model, makerspace_id, pk, *, record=False, label="Not found.", gate=staff_space):
+    gate(request.user, makerspace_id, SPONSORS, record=record)
     row = scoped(request.user, model, makerspace_id).filter(pk=pk).first()
     if row is None:
         raise NotFound(label)
@@ -177,7 +177,7 @@ class ChargeListView(APIView):
     @extend_schema(tags=TAG, summary="A sponsor's agreed payments", responses={200: s.ChargeSerializer(many=True),
                                                                              **ERRORS})
     def get(self, request, makerspace_id, pk):
-        sponsor = _row(request, Sponsor, makerspace_id, pk)
+        sponsor = _row(request, Sponsor, makerspace_id, pk, gate=sponsor_money_space)
         rows = sponsor.charges.filter(makerspace_id=makerspace_id).select_related("event")
         return Response(s.ChargeSerializer(rows, many=True).data)
 
@@ -186,7 +186,7 @@ class ChargeListView(APIView):
                                "as a pay link. Audited `sponsor.charge_raised`.",
                    request=s.ChargeCreateSerializer, responses={201: s.ChargeSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
-        sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)
+        sponsor = _row(request, Sponsor, makerspace_id, pk, record=True, gate=sponsor_money_space)
         payload = s.ChargeCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         with tenant_write(sponsor.makerspace_id, key=SPONSORS):
@@ -205,7 +205,7 @@ class ChargeEventOptionsView(APIView):
         from apps.admin_api.list_options import StaffListPagination
         from apps.events.models import Event
 
-        _row(request, Sponsor, makerspace_id, pk)
+        _row(request, Sponsor, makerspace_id, pk, gate=sponsor_money_space)
         query = s.ChargeEventOptionsQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
         rows = scoped(request.user, Event, makerspace_id)
@@ -233,7 +233,7 @@ class ChargeReturnView(APIView):
         from apps.payments.models import Payment
         from .refunds import open_return_case
 
-        charge = _row(request, SponsorshipCharge, makerspace_id, pk, record=True, label="Charge not found.")
+        charge = _row(request, SponsorshipCharge, makerspace_id, pk, record=True, gate=sponsor_money_space, label="Charge not found.")
         payment = Payment.objects.filter(makerspace_id=makerspace_id, subject_id=charge.pk,
                                          subject_type=Payment.SubjectType.SPONSORSHIP).first()
         with tenant_write(charge.makerspace_id, key=SPONSORS):

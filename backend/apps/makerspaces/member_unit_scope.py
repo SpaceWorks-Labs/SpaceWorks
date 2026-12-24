@@ -95,6 +95,11 @@ def _is_narrowed(actor, makerspace_id, action=None):
         actor, makerspace_id, action) is not None
 
 
+def is_narrowed(actor, makerspace_id, action=None):
+    """Is the actor confined to one unit (or grouping) of this space, for `action`?"""
+    return _is_narrowed(actor, makerspace_id, action)
+
+
 def narrow_by_unit_lookup(queryset, actor, makerspace_id, lookup, action=None):
     prefixes = unit_paths_for(actor, makerspace_id, action)
     if prefixes is not None:
@@ -130,6 +135,19 @@ def require_space_wide(actor, makerspace_id, action=None):
         error = PermissionDenied(gettext("A unit-scoped role cannot change space-wide settings."))
         error.detail = {"code": "unit_scope_forbids", "detail": str(error.detail)}
         raise error
+
+
+def holds_space_wide(actor, makerspace_id, actions):
+    """Does the actor hold one of `actions` for the whole space, not only for one unit?"""
+    return any(rbac.can(actor, action, makerspace_id) and not _is_narrowed(actor, makerspace_id, action)
+               for action in actions)
+
+
+def require_space_wide_any(actor, makerspace_id, actions):
+    """`require_space_wide` for a surface that any of `actions` opens: one of them held space-wide is enough."""
+    if not holds_space_wide(actor, makerspace_id, actions):
+        held = next((action for action in actions if rbac.can(actor, action, makerspace_id)), None)
+        require_space_wide(actor, makerspace_id, held)
 
 
 def require_request_in_scope(actor, request_row, action=None):
@@ -171,6 +189,15 @@ def narrow_user_queryset(queryset, actor, makerspace_id, user_lookup, action=Non
     if not _is_narrowed(actor, makerspace_id, action):
         return queryset
     return queryset.filter(**{f"{user_lookup}__in": _scoped_user_subquery(actor, makerspace_id, action)})
+
+
+def user_in_scope(actor, makerspace_id, user_id, action=None):
+    """May this actor act on `user_id`? The boolean form of `require_user_in_scope`, for a screen's own hints."""
+    try:
+        require_user_in_scope(actor, makerspace_id, user_id, action)
+    except Http404:
+        return False
+    return True
 
 
 def require_user_in_scope(actor, makerspace_id, user_id, action=None):

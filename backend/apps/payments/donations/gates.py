@@ -5,6 +5,8 @@ Staff surfaces are the finance ledger's `donations` domain (#100): holders of `v
 242(m); the Space Manager holds it through `manage_makerspace`) read them. Recording,
 cancelling or opening a refund case needs `manage_donations` or `record_payment`. No area
 manager holds either, so donation money never reaches an area's views.
+Gifts, pledges, donors, receipts and sponsor charges belong to no unit, so a role limited to
+one unit is refused them (403 `unit_scope_forbids`, decision 2242); sponsors, tiers and perks stay open.
 """
 
 from contextlib import contextmanager
@@ -120,6 +122,13 @@ def donation_write(makerspace_id, key=DONATIONS, **requirements):
         yield require_fundraising_locked(makerspace_id, key, **requirements)
 
 
+def require_whole_space(actor, makerspace_id, *, record=False):
+    from apps.makerspaces.member_unit_scope import require_space_wide_any
+
+    other = rbac.Action.RECORD_PAYMENT if record else rbac.Action.VIEW_FINANCE
+    require_space_wide_any(actor, makerspace_id, (rbac.Action.MANAGE_DONATIONS, other))
+
+
 def staff_space(actor, makerspace_id, key, *, record=False):
     """Standing before switches: foreign space 404, local missing action 403 for STAFF, 404 for no staff standing (733)."""
     from apps.makerspaces.models import Makerspace
@@ -137,6 +146,15 @@ def staff_space(actor, makerspace_id, key, *, record=False):
     if record and not may_record(actor, makerspace_id):
         raise PermissionDenied({"detail": gettext("Recording money needs manage_donations or record_payment."),
                                 "code": "record_payment_required"})
+    if key in (DONATIONS, PLEDGES):
+        require_whole_space(actor, makerspace_id, record=record)
+    return space
+
+
+def sponsor_money_space(actor, makerspace_id, key, *, record=False):
+    """A sponsor's agreed payments: the sponsor gate, for whole-space staff only (decision 2242)."""
+    space = staff_space(actor, makerspace_id, key, record=record)
+    require_whole_space(actor, makerspace_id, record=record)
     return space
 
 

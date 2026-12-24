@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CountSection } from "./StocktakeCountSection";
+import { LiveAnnouncer } from "../../../components/ui/EmptyState";
+import { listenToAnnouncer } from "../../../test/announcer";
 import type { Makerspace } from "./shared";
 
 const state = vi.hoisted(() => ({ blind: true, lines: [] as object[] }));
@@ -190,4 +192,47 @@ it("asks for the condition of a picked unit that is here in a blind count (scree
   expect(recordButton()).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "missing" } });
   expect(recordButton()).toBeEnabled();
+});
+
+it("says what was recorded and puts the cursor back in the scan field (screens-02a-r2 F11)", async () => {
+  request.mockReset().mockResolvedValueOnce(drill).mockResolvedValue({});
+  mountCount();
+  await scan("qr-a", "Scanned Drill");
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "7" } });
+  recordButton().focus();
+  fireEvent.click(recordButton());
+  expect(await screen.findByText("Recorded: Drill, 7")).toHaveAttribute("role", "status");
+  await waitFor(() => expect(screen.getByLabelText("QR payload")).toHaveFocus());
+});
+
+it("names a recorded unit and leaves the cursor where the person is typing (screens-02a-r2 F11)", async () => {
+  let saved: (value: unknown) => void = () => {};
+  request.mockReset().mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+  mountCount();
+  fireEvent.change(screen.getByLabelText("Count type"), { target: { value: "asset" } });
+  pickProduct();
+  fireEvent.change(screen.getByLabelText("Asset"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "missing" } });
+  fireEvent.click(recordButton());
+  await waitFor(() => expect(request).toHaveBeenCalled());
+  screen.getByLabelText("Line notes").focus();
+  saved({});
+  expect(await screen.findByText("Recorded: DRILL-2, missing")).toBeInTheDocument();
+  expect(screen.getByLabelText("Line notes")).toHaveFocus();
+});
+
+// aud-a11y-r2 F11: the same label scanned twice is heard twice; the note is cleared when a scan starts.
+it("announces a second scan of the same item again", async () => {
+  request.mockReset().mockResolvedValue({ type: "asset", asset_id: 2, product_id: 1, asset_tag: "DRILL-2" });
+  render(<LiveAnnouncer><QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1 } as Makerspace} stocktakeId={7} /></QueryClientProvider></LiveAnnouncer>);
+  const log = listenToAnnouncer();
+  // The empty states are read once on load as well; only the scan results matter here.
+  const scans = () => log.said.filter(text => text.startsWith("Scanned"));
+  const field = screen.getByLabelText("QR payload");
+  fireEvent.change(field, { target: { value: "qr-1" } });
+  fireEvent.submit(field.closest("form")!);
+  await waitFor(() => expect(scans()).toEqual(["Scanned DRILL-2"]));
+  fireEvent.change(field, { target: { value: "qr-1" } });
+  fireEvent.submit(field.closest("form")!);
+  await waitFor(() => expect(scans()).toEqual(["Scanned DRILL-2", "Scanned DRILL-2"]));
 });

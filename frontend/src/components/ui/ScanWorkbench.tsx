@@ -20,6 +20,8 @@ export type ScanWorkbenchProps = {
   searchLabel?: string;
   helper?: string;
   findPending?: boolean;
+  /** Raise this number to put the cursor back in the scan field, for example after a result was saved. */
+  focusRequest?: number;
   cameraLabel?: string;
   result?: ResultPanelProps;
   /** A screen that renders its own result card in `controls` sets this so the "scan to start" empty state steps aside. */
@@ -31,7 +33,7 @@ export type ScanWorkbenchProps = {
 };
 /** Camera access stays user-initiated and all decoding/stream cleanup stays in QrScanner. */
 export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = t`Find a QR code or item`, helper = t`You can also paste a QR link.`,
-  findPending, cameraLabel = t`Hold the QR code inside the frame`, result, hasResult = false, controls, recent = [], recentTitle = t`Recent scans`,
+  findPending, focusRequest = 0, cameraLabel = t`Hold the QR code inside the frame`, result, hasResult = false, controls, recent = [], recentTitle = t`Recent scans`,
   state = { status: "ready" } }: ScanWorkbenchProps) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -41,6 +43,7 @@ export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = t`Find a 
   const input = useRef<HTMLInputElement>(null);
   const refocus = useRef(false);
   useEffect(() => { if (!blocked && refocus.current) { refocus.current = false; input.current?.focus(); } }, [blocked]);
+  useEffect(() => { if (focusRequest) { if (input.current?.disabled) refocus.current = true; else input.current?.focus(); } }, [focusRequest]);
   return <section aria-label={t`Scan workbench`} className="grid min-w-0 gap-6">
     <div className="grid min-w-0 gap-6 xl:grid-cols-2">
       <div className="grid min-w-0 content-start gap-3">

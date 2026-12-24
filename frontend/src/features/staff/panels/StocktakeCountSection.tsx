@@ -58,6 +58,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
   // UX-B: a scan note carries its tone (no English-prefix test), and a wedge scanner cannot overlap resolves.
   const [scanNote, setScanNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
   const scanInFlight = useRef(false);
   // Asset tags seen while counting, so a recorded line keeps its tag after the product picker resets.
   const [knownTags, setKnownTags] = useState<Record<number, string>>({});
@@ -93,8 +94,15 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         body: JSON.stringify(payload),
       });
     },
+    // Cleared first, so the same item with the same count is announced again.
+    onMutate: () => setScanNote(null),
     onSuccess: (_line, sent) => {
       setForm(current => afterRecord(current, sent));
+      const name = sent.mode === "asset" ? assetName(Number(sent.assetId)) : productName(Number(sent.productId));
+      setScanNote({ tone: "ok", text: sent.mode === "product" ? t`Recorded: ${ph({ name })}, ${ph({ count: Number(sent.counted) || 0 })}`
+        : sent.present ? t`Recorded: ${ph({ name })}, here` : t`Recorded: ${ph({ name })}, missing` });
+      // Record count is disabled now, so the keyboard goes back to the scan field, unless the person is already in another field.
+      if (!document.activeElement?.matches("input, select, textarea")) setFocusRequest(current => current + 1);
       queryClient.invalidateQueries({ queryKey: ["stocktake-detail", stocktakeId] });
       queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
     },
@@ -110,6 +118,8 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
   const handleScan = async (payload: string) => {
     if (scanInFlight.current) return;
     scanInFlight.current = true;
+    // Cleared first, so scanning the same item again is announced again (aud-a11y-r2 F11).
+    setScanNote(null);
     setScanning(true);
     try {
       const result = await staffRequest<StocktakeScanResult>(`/admin/stocktakes/${stocktakeId}/resolve-scan`, {
@@ -142,7 +152,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
     <div className="mt-3 rounded-md border border-line bg-bg p-3">
       {detail.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : detail.error ? <ErrorBlock error={detail.error} resource={t`the count`} onRetry={isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined} /> : null}
       {editable && makerspace.enabled_features?.includes("machines.integrations") ? <StocktakeShelfGuide makerspaceId={makerspace.id} products={products.data?.results ?? []} counted={new Set(lines.map(line => line.product).filter((id): id is number => id !== null))} /> : null}
-      {editable ? <ScanWorkbench searchLabel={t`QR payload`} findPending={scanning} onFind={handleScan} onScan={handleScan}
+      {editable ? <ScanWorkbench searchLabel={t`QR payload`} findPending={scanning} focusRequest={focusRequest} onFind={handleScan} onScan={handleScan}
         controls={<div className="@container grid gap-3">
       {/* Sized by the workbench column, not the viewport: beside the camera at xl the column is half width. */}
       <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_12rem_9rem] @lg:items-end">

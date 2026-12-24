@@ -49,7 +49,11 @@ def scope_rows(row):
 
 def anchor_for_position(row, position):
     """The anchor that puts `row` at 1-based `position` among its scope's same-urgency jobs."""
-    peers = list(scope_rows(row).filter(urgent=row.urgent).exclude(pk=row.pk)
+    from .job_money_gate import held_ids
+
+    # A held job has no position, so the number staff type must not count it.
+    rows = scope_rows(row)
+    peers = list(rows.filter(urgent=row.urgent).exclude(pk=row.pk).exclude(pk__in=held_ids(rows))
                  .annotate(anchor=anchor_expression()).order_by("anchor", "id").values_list("anchor", flat=True))
     index = max(0, min(int(position) - 1, len(peers)))
     before = peers[index - 1] if index > 0 else None

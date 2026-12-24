@@ -10,11 +10,13 @@ from apps.machines import role_scope, service_workflow_review as review, supervi
 from apps.machines.models import CertificationGrant, MachineAccessGrant, MachineServiceRequest
 from apps.machines.serializers_jobs import MemberJobSerializer
 from apps.machines.job_money_gate import reevaluate_held_heads
+from apps.machines.notifications_p2_service_notices import eligible, is_accepted_head
 from apps.machines.service_errors import ServiceInvalidTransition
 from apps.machines.service_queue_eta import queue_snapshot_for
 from apps.machines.service_queue_position import queue_positions_for
 from apps.machines.service_reprint_money import covers_rerun
 from apps.machines.service_workflow import create_reprint, fail, start
+from apps.machines.service_workflow_board import reorder
 from tests.machines.b18_money import build
 from tests.machines.eta_helpers import job, owner
 from tests.machines.test_induction_supervised_l3a import _member, _world
@@ -103,18 +105,29 @@ def test_closing_time_ends_a_session_and_its_running_use(monkeypatch):
     assert session.closed_at is not None and use.ended_at is not None
 
 
-def test_a_refunded_job_does_not_hold_the_head_of_its_queue():
-    w, first, _ = build("b18r4-head", "refunded", "accepted")
-    second = job(w, member=owner("b18r4-next"))
+def _held_head(slug):
+    """A refunded accepted job anchored first, and the next member's accepted job behind it."""
+    w, first, _ = build(slug, "refunded", "accepted")
+    second = job(w, member=owner(f"{slug}-next"))
     MachineServiceRequest.objects.filter(pk=second.pk).update(status=S.ACCEPTED, urgent=False)
     MachineServiceRequest.objects.filter(pk=first.pk).update(urgent=True)  # first in line if not held
     first.refresh_from_db()
     second.refresh_from_db()
+    return w, first, second
+
+
+def _next_notices(row):
+    return NotificationEnvelope.objects.filter(source_id=row.pk, event="next")
+
+
+def test_a_refunded_job_does_not_hold_the_head_of_its_queue():
+    w, first, second = _held_head("b18r4-head")
+    before = _next_notices(first).count()  # it may have been told while it was still paid
 
     reevaluate_held_heads()
 
-    assert NotificationEnvelope.objects.filter(source_id=second.pk, event="next").count() == 1
-    assert not NotificationEnvelope.objects.filter(source_id=first.pk, event="next").exists()
+    assert _next_notices(second).count() == 1
+    assert _next_notices(first).count() == before
     assert queue_positions_for([first, second]) == {second.pk: 1}
     snapshot = queue_snapshot_for([first, second])
     assert snapshot.counts(first) is None
@@ -122,3 +135,35 @@ def test_a_refunded_job_does_not_hold_the_head_of_its_queue():
 
     review.promote_prepaid(first, actor=w.staff, free_reason="Our mistake")
     assert queue_positions_for([first, second]) == {first.pk: 1, second.pk: 2}
+    # Already told after the tick: the notice cannot be sent again, and is not sent while second.
+    assert not is_accepted_head(second)
+    assert not eligible(_next_notices(second).get())
+    reevaluate_held_heads()
+    assert _next_notices(second).count() == 1
+    assert _next_notices(first).count() == 1
+
+
+def test_a_job_freed_before_the_tick_keeps_the_next_member_quiet():
+    w, first, second = _held_head("b18r5-early")
+
+    review.promote_prepaid(first, actor=w.staff, free_reason="Our mistake")
+    reevaluate_held_heads()
+
+    assert not _next_notices(second).exists()
+    assert _next_notices(first).count() == 1
+
+
+def test_a_reorder_position_does_not_count_a_held_job():
+    w, first, second = _held_head("b18r5-reorder")
+    MachineServiceRequest.objects.filter(pk=first.pk).update(urgent=False, queued_at=timezone.now() - timedelta(days=2))
+    MachineServiceRequest.objects.filter(pk=second.pk).update(queued_at=timezone.now() - timedelta(days=1))
+    third = job(w, member=owner("b18r5-reorder-third"))
+    MachineServiceRequest.objects.filter(pk=third.pk).update(
+        status=S.ACCEPTED, queued_at=timezone.now() - timedelta(hours=1))
+    third.refresh_from_db()
+
+    reorder(third, w.staff, position=2)
+
+    third.refresh_from_db()
+    second.refresh_from_db()
+    assert queue_positions_for([second, third]) == {second.pk: 1, third.pk: 2}

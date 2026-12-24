@@ -31,6 +31,13 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/member", 
   const [passwordError, setPasswordError] = useState("");
   const [pending, setPending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // A new step puts focus in its first field; the first load leaves focus alone (screens-08-r2 F10).
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    document.getElementById(step === "request" || recoveryContext ? "recovery-email" : "recovery-code")?.focus();
+  }, [step, recoveryContext]);
   const counting = cooldown > 0;
   useEffect(() => {
     if (!counting) return;

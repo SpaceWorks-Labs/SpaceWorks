@@ -75,6 +75,17 @@ describe("password recovery", () => {
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", target);
   });
 
+  it("moves focus with the steps, not on the first load (screens-08-r2 F10)", async () => {
+    publicV1Request.mockResolvedValueOnce({ detail: ACKNOWLEDGEMENT });
+    renderPage();
+    expect(document.body).toHaveFocus();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
+    fireEvent.click(screen.getByRole("button", { name: "Request recovery code" }));
+    expect(await screen.findByLabelText("Six-digit code")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect(screen.getByLabelText("Email")).toHaveFocus();
+  });
+
   it("advances through all three steps while carrying email outside the URL", async () => {
     publicV1Request
       .mockResolvedValueOnce({ detail: ACKNOWLEDGEMENT })

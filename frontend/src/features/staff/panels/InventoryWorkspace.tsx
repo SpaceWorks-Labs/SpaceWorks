@@ -11,6 +11,7 @@ import { inventoryColumns } from "./InventoryColumns";
 import { QuantityStepper } from "../QuantityStepper";
 import { downloadStaffFile, staffRequest } from "../../../lib/api";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { ListLayout, DetailLayout } from "../../../components/layouts";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -39,6 +40,7 @@ import {
   formFromProduct,
   itemChanges,
   payloadFromForm,
+  rebaseEdit,
   type AdjustmentForm,
   type AdminProduct,
   type ItemForm,
@@ -98,6 +100,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
   if (list.values.id) filters.set("id", list.values.id);
   const inventoryQuery = `/admin/makerspace/${makerspace.id}/inventory?page=${list.page}&ordering=${encodeURIComponent(list.values.ordering)}&${filters}`;
   const products = useStaffGet<{ count: number; results: AdminProduct[] }>(["inventory", makerspace.id, archivedFilter, showLowStock ? "low" : "all", outOfStock, debouncedSearch, list.page, list.values.ordering, list.values.id, list.values.category], inventoryQuery);
+  const leaving = useStepBackPage(products, list.page, list.replacePage);
   useEffect(() => { setSelectedIds([]); }, [makerspace.id, list.query]);
   const categories = useStaffGet<CategoryListResponse>(["categories", makerspace.id], `/admin/makerspace/${makerspace.id}/categories`);
   const invalidate = () => {
@@ -125,7 +128,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
         expected_needs_fix: item.needs_fix_quantity,
       }),
     }),
-    onSuccess: (updated) => { setEditing(updated); setAdjustForm(emptyAdjust); invalidate(); },
+    onSuccess: (updated) => { setEditing(updated); keepDraft(updated); setAdjustForm(emptyAdjust); invalidate(); },
   });
   const { archive, unarchive } = useInventoryArchive(invalidate, () => {});
   const moveToFix = useMutation({
@@ -199,8 +202,18 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
     if (!id) { setEditing(null); return; }
     const item = rows.find(row => String(row.id) === id) ?? linkedItem.data?.results.find(row => String(row.id) === id);
     if (item && editing?.id !== item.id) { setEditing(item); resetDraft(item); }
-    else if (item && item !== editing) setEditing(item);
-  }, [params, rows, linkedItem.data, editing, kitEnabled]);
+    else if (item && item !== editing) {
+      setEditing(item);
+      // Stock, unit and photo actions move the version without touching an editable field: that is no edit conflict.
+      const next = editSnapshot && rebaseEdit(editSnapshot, item, form, kitEnabled);
+      if (next && !next.changed) setEditSnapshot(next.snapshot);
+    }
+  }, [params, rows, linkedItem.data, editing, kitEnabled, editSnapshot, form]);
+  /** Our own action returned the item: continue the open edit from it, unless it also carries a real conflict. */
+  function keepDraft(updated: AdminProduct) {
+    const next = editSnapshot && rebaseEdit(editSnapshot, updated, form, kitEnabled);
+    if (next) { setEditSnapshot(next.snapshot); setForm(next.form); }
+  }
   function resetDraft(product: AdminProduct) {
     setEditSnapshot(product);
     setForm(formFromProduct(product, kitEnabled));
@@ -221,11 +234,11 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
   return <><QueryErrors queries={[categories]} />{reorder.error}{(
     <ListLayout width="wide" header={{ title: t`Inventory`, subtitle: t`Parts, tools and the stock ready for your next project.`, primary: canEditInventory ? addItem : undefined,
       secondary: { label: t`Export`, menu: [{ label: selectedIds.length ? t`Export CSV (${ph({ selectedIdsCount: selectedIds.length })} selected)` : t`Export CSV`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("csv") }, { label: selectedIds.length ? t`Export Excel (${ph({ selectedIdsCount: selectedIds.length })} selected)` : t`Export Excel`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("xlsx") }] }, overflow: [...domainSettings.actions, ...loanPayments.actions, { label: t`Equipment kits`, onClick: () => setEquipmentKitsOpen(true) }], meta: plural(ph({ count: products.data?.count ?? 0 }), { one: "# item", other: "# items" }) }}
-      callout={reorder.callout} state={inventoryQueryState(products, "inventory")} isEmpty={!rows.length} filtered={Boolean(search || showArchived || showLowStock || outOfStock || list.values.id || list.values.category)}
+      callout={reorder.callout} state={leaving ? { status: "loading" } : inventoryQueryState(products, "inventory")} isEmpty={!rows.length} filtered={Boolean(search || showArchived || showLowStock || outOfStock || list.values.id || list.values.category)}
       empty={canEditInventory ? { message: t`No parts added yet. Add your first item.`, action: addItem } : { message: t`No parts added yet. A Space Manager or Inventory Manager can add items.` }} filteredEmpty={{ message: showArchived ? t`No archived items.` : showLowStock ? t`Nothing low on stock.` : t`Nothing matches these filters.`, action: { label: t`Clear filters`, onClick: () => list.restore({}) } }}
       tabs={[{ key: "all", label: t`All`, href: href("false", "false", "false") }, { key: "low", label: t`Low stock`, href: href("false", "true", "false") }, { key: "out", label: t`Out of stock`, href: href("false", "false", "true") }, { key: "archived", label: t`Archived`, href: href("true", "false", "false") }]} activeTab={activeTab}
       filters={{ toolbar: <ListViewControls state={list} makerspaceId={makerspace.id} entity="inventory" searchLabel={t`Search inventory`}
-        sorts={[["name", t`Name`], ["-name", t`Name descending`], ["available_quantity", t`Available first`], ["-available_quantity", t`Available last`]]}
+        sorts={[["name", t`Name`], ["-name", t`Name descending`], ["-available_quantity", t`Available first`], ["available_quantity", t`Available last`]]}
         activeCount={Number(Boolean(list.values.category))} controls={<InventoryCategoryFilter categories={categoryRows} value={list.values.category} onChange={value => list.setFilter("category", value)} />} /> }}
       bulkBar={{ count: selectedIds.length, onClear: () => setSelectedIds([]), actions: [...(canEditInventory ? selfCheckout.actions : []), ...labelBatch.actions, { label: t`Export CSV`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("csv") }, { label: t`Export Excel`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("xlsx") }] }}
       body={{ kind: "table", table: <DataTable<AdminProduct> listState={list} ordering={list.values.ordering} onOrderingChange={value => list.setFilter("ordering", value)} columns={columns} data={rows} getRowId={row => row.id} getRowLabel={row => row.name} selectedIds={selectedIds} onSelectionChange={setSelectedIds} /> }}
@@ -238,13 +251,13 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
       {editing ? <InventoryItemDetail product={editing} makerspace={makerspace} canViewAudit={canViewAudit} kitEnabled={kitEnabled} form={form} setForm={setForm} categories={categoryRows} onClose={closeEdit}
         pending={update.isPending} error={inventoryRefusalText(update.error)} fieldErrors={fieldErrors(update.error)} canEdit={canEditInventory} onSave={() => update.mutate()}
         editSnapshot={editSnapshot ?? undefined} onDiscard={() => resetDraft(editing)} saveError={update.error}
-        onConverted={converted => { setEditing(converted); setForm(current => ({ ...current, tracking_mode: converted.tracking_mode })); toast(converted.tracking_mode === "individual" ? t`${ph({ convertedName: converted.name })} is now tracked as individual units.` : t`${ph({ convertedName: converted.name })} is now tracked as a count.`); }} onArchive={() => { archive.mutate(editing); closeEdit(); }}
+        onConverted={converted => { setEditing(converted); keepDraft(converted); setForm(current => ({ ...current, tracking_mode: converted.tracking_mode })); toast(converted.tracking_mode === "individual" ? t`${ph({ convertedName: converted.name })} is now tracked as individual units.` : t`${ph({ convertedName: converted.name })} is now tracked as a count.`); }} onArchive={() => { archive.mutate(editing); closeEdit(); }}
         adjustForm={adjustForm} setAdjustForm={setAdjustForm} adjustPending={adjust.isPending} adjustError={inventoryRefusalText(adjust.error)} onAdjust={() => adjust.mutate(editing)} invalidate={invalidate} /> : itemId ? <DetailLayout presentation="drawer" open onClose={closeEdit} title={t`Inventory item`} state={inventoryQueryState(linkedItem, "this item")} isEmpty={!linkedItem.data?.results.length} empty={{ message: t`This item isn't available in this makerspace. Close this drawer to return to inventory.` }} main={null} /> : null}
       {canUseToBuy ? (
         <Modal open={Boolean(toBuyTarget)} onClose={() => setToBuyTarget(null)} title={t`Add to To buy`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={toBuy.isPending} onClick={() => setToBuyTarget(null)}>{t`Cancel`}</button><button className="desk-button-primary" type="button" disabled={toBuy.isPending} onClick={() => toBuy.mutate()}>{toBuy.isPending ? t`Adding…` : t`Add`}</button></div>}>
           <div className="grid gap-3 text-sm">
             <p className="font-semibold text-ink">{toBuyTarget?.name}</p>
-            <Field label={t`Quantity`}><QuantityStepper label="quantity" min={1} value={toBuyQty} onValueChange={setToBuyQty} /></Field>
+            <Field label={t`Quantity`}><QuantityStepper label={t`quantity`} min={1} value={toBuyQty} onValueChange={setToBuyQty} /></Field>
             <ErrorText message={toBuy.error?.message} />
           </div>
         </Modal>
@@ -253,7 +266,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
         <div className="grid gap-3 text-sm">
           <p className="font-semibold text-ink">{fixTarget?.name}</p>
           <p className="text-muted">{t`Move available units out of circulation for repair.`}</p>
-          <Field label={t`Quantity (${ph({ availableQuantity: fixTarget?.available_quantity ?? 0 })} available)`}><QuantityStepper label="quantity" min={1} max={fixTarget?.available_quantity ?? 1} value={fixQty} onValueChange={setFixQty} /></Field>
+          <Field label={t`Quantity (${ph({ availableQuantity: fixTarget?.available_quantity ?? 0 })} available)`}><QuantityStepper label={t`quantity`} min={1} max={fixTarget?.available_quantity ?? 1} value={fixQty} onValueChange={setFixQty} /></Field>
           <ErrorText message={inventoryRefusalText(moveToFix.error)} />
         </div>
       </Modal>

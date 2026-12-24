@@ -121,7 +121,7 @@ it("names the item and reason when the bulk QR change is refused", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Stop self-checkout" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" }));
   expect(await screen.findByText("Drill — Archive blocks this QR setting.")).toBeVisible();
-  expect(screen.getByText("0 of 1 items updated. 1 failed.")).toBeVisible();
+  expect(screen.getByText("0 of 1 item updated. 1 failed.")).toBeVisible();
 });
 
 it("names each row checkbox after the item (line-web-01-r2 F5)", async () => {
@@ -156,4 +156,45 @@ it("adds the selected items to a label batch in one call (persona-fx-lending F6)
   await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/qr-print-batches/5/items/bulk",
     { method: "POST", body: JSON.stringify({ product_ids: [27] }) }));
   expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("/items"))).toHaveLength(1);
+});
+
+const patchBody = () => JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH").at(-1)![1].body));
+/** The server's stock correction: it moves the version, and carries whatever else changed on the item. */
+function answerAdjust(extra: object = {}) {
+  const base = staffRequest.getMockImplementation()!;
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (!path.endsWith("/adjust-quantity")) return base(path, init);
+    current = { ...current, ...extra, available_quantity: 5, total_quantity: 11, updated_at: "2026-10-10T10:20:00Z" };
+    return current;
+  });
+}
+async function editNameThenAdjust() {
+  mount("?item=27");
+  fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Drill XL" } });
+  fireEvent.click(screen.getByRole("link", { name: "Stock" }));
+  fireEvent.change(await screen.findByLabelText("Adjustment reason"), { target: { value: "Found one" } });
+  fireEvent.click(screen.getByRole("button", { name: /adjustment/i }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/inventory/27/adjust-quantity", expect.anything()));
+  fireEvent.click(screen.getByRole("link", { name: "Details" }));
+  expect(await screen.findByLabelText("Name")).toHaveValue("Drill XL");
+}
+
+it("saves an open edit after the person's own stock correction (screens-02a F2)", async () => {
+  answerAdjust();
+  await editNameThenAdjust();
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(patchBody()).toEqual({ name: "Drill XL", expected_updated_at: "2026-10-10T10:20:00Z" }));
+});
+
+it("still sends the old version when someone else changed the same field", async () => {
+  answerAdjust({ name: "Hammer drill" });
+  await editNameThenAdjust();
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(patchBody()).toEqual({ name: "Drill XL", expected_updated_at: item.updated_at }));
+});
+
+it("sorts the best stocked items first for Available first (screens-02a F4)", async () => {
+  mount();
+  fireEvent.change(await screen.findByLabelText(/Sort/), { target: { value: screen.getByRole<HTMLOptionElement>("option", { name: "Available first" }).value } });
+  await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).includes("ordering=-available_quantity"))).toBe(true));
 });

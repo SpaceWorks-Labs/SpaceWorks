@@ -77,6 +77,19 @@ export function formFromProduct(product: AdminProduct, kitEnabled = false): Item
     ...(kitEnabled ? { kit_components: product.kit_components ?? [] } : {}) };
 }
 
+/**
+ * The item moved on while an edit was open. Returns the snapshot and form to continue from, or null when a field the
+ * person is editing was changed as well (or the copy is older): then the server's version check must still refuse.
+ */
+export function rebaseEdit(snapshot: AdminProduct, updated: AdminProduct, form: ItemForm, kitEnabled: boolean) {
+  if (updated.id !== snapshot.id || !updated.updated_at || Date.parse(updated.updated_at) < Date.parse(snapshot.updated_at ?? "")) return null;
+  const before = formFromProduct(snapshot, kitEnabled), after = formFromProduct(updated, kitEnabled);
+  const theirs = Object.keys(itemChanges(after, before)) as (keyof ItemForm)[];
+  const mine = itemChanges(form, before);
+  if (theirs.some(key => key in mine)) return null;
+  return { snapshot: updated, form: { ...form, ...Object.fromEntries(theirs.map(key => [key, after[key]])) } as ItemForm, changed: theirs.length > 0 };
+}
+
 export function defaultToBuyQuantity(product: AdminProduct) {
   const target = Math.ceil(product.total_quantity * 0.2) + 1;
   return String(Math.max(1, target - product.available_quantity));

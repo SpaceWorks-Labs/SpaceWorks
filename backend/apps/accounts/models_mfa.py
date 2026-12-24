@@ -13,7 +13,7 @@ class UserMFA(models.Model):
     last_step = models.BigIntegerField(default=-1)
     recovery_digests = models.JSONField(default=list)
     version = models.UUIDField(default=uuid.uuid4)
-    failed_attempts = models.PositiveSmallIntegerField(default=0)  # Consecutive wrong codes (mfa_hold).
+    failed_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)  # Consecutive wrong codes (mfa_hold).
     held_until = models.DateTimeField(null=True, blank=True)
 
 

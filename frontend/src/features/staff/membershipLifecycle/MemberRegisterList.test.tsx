@@ -69,6 +69,17 @@ describe("member register (parity O-B2)", () => {
     expect(lines).toEqual(["Bilal KhanNot due for a reminder today", "Asha RaoDone"]);
   });
 
+  it("keeps the bulk bar on screen: the sticky box is a direct child of the whole list (screens-06-r2 F5)", async () => {
+    show({ features: ["membership.register_bulk"] });
+    await screen.findByText("Asha Rao");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+    const list = screen.getByRole("table").closest("section")!;
+    // A sticky box never leaves its parent, so a sticky toolbar inside a wrapper of its own height scrolls away.
+    // Its place on a real screen is checked in e2e/shared-components.spec.ts.
+    const bar = [...list.children].find(child => child.contains(screen.getByRole("button", { name: "Clear selection" })))!;
+    expect(bar).toHaveClass("sticky", "z-10");
+  });
+
   it("applies one action to every match by filter, after a count confirmation", async () => {
     show({ features: ["membership.register_bulk", "membership.renewal_desk"] });
     await screen.findByText("Asha Rao");

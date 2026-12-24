@@ -68,7 +68,8 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
   const ready = complete && !tooMany;
   const removesUnit = action === "move_unit" && unitId === null;
   const canApplyAll = complete && matchCount > selected.length && matchCount <= MAX_BULK;
-  return <div className="grid gap-2">
+  // The wrapper sticks, not only the toolbar in it: a sticky box never leaves its parent, and this parent is as tall as itself.
+  return <div className={selected.length ? "sticky top-[calc(var(--shell-top-offset,0px)+0.5rem)] z-10 grid gap-2" : "grid gap-2"}>
     <BulkActionToolbar selectedCount={selected.length} onClear={onClear} actions={<>
       <label className="flex min-w-0 items-center gap-2"><span className="sr-only">{t`Bulk action`}</span>
         <select className="desk-input max-w-full" value={action} onChange={(event) => { setAction(event.target.value as RegisterBulkAction | ""); setUnitId(undefined); setConfirmAll(false); apply.reset(); }}>

@@ -150,6 +150,7 @@ Any of the three Redis URLs may carry a password (`redis://:PASSWORD@host:6379/0
 | `SPACEWORKS_SCHEDULER_HOST_GATE_COMMAND` | empty (read outside `settings.py`) | `external` scheduler only: host command that fences the external scheduler during restore. |
 | `SPACEWORKS_SCHEDULER_MODE` | empty (read outside `settings.py`) | `image` (the bundled Celery beat) or `external`. The host orchestration bootstrap refuses an empty or unknown value; the production Compose file sets `image`. |
 | `SPACEWORKS_SCHEDULER_SERVICES` | empty (read outside `settings.py`) | `image` mode: comma-separated scheduler services, for example `beat` (set by the production Compose file). Must not be empty in that mode. |
+| `LIVE_THREADS` | `32` | Threads of the separate live-update (SSE) web process; each open stream holds one. |
 
 ## Observability
 
@@ -488,7 +489,7 @@ value across those spaces applies. Out-of-range values refuse to start the backe
 | `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile secret key (secret-bearing). Set it together with the site key; setting only one of the two refuses to start. |
 | `TURNSTILE_FAIL_MODE` | `open` | `open` lets a sign-in through when Turnstile cannot be reached; `closed` refuses it. |
 | `TURNSTILE_AFTER_FAILURES` | `3` | Failed sign-ins before the CAPTCHA is shown (1–20). |
-| `TURNSTILE_HOSTNAMES` | empty | Comma-separated hostnames Turnstile runs on (and a token must have been issued for); empty means the request's own verified origin host. A web sign-in that names no page of ours is asked too, and then needs a token from one of these hosts (empty: the app and staff console addresses). A space's custom domain must also be listed here and in the Cloudflare widget for its `security.captcha_on_sign_in` setting to take effect. |
+| `TURNSTILE_HOSTNAMES` | empty | Comma-separated hostnames Turnstile runs on (and a token must have been issued for); empty means the request's own verified origin host. A web sign-in that names no page of ours is asked too, and then needs a token from one of these hosts (empty: the app and staff console addresses). When the list is set, name every page people sign in on, custom domains of spaces included, here and in the Cloudflare widget. A page that is missing is asked too, cannot show the widget, and sends the person to a listed page; the start-up checks `accounts.W011` and `accounts.W012` name what is missing. |
 | `LOGIN_IP_BLOCK_ENABLED` | `True` | Automatically block a source address that fails sign-in against many different accounts (credential stuffing). Superadmin allow and deny rules in `/control/` always win. |
 | `LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS` | `10` | Distinct accounts one source may fail against inside the window before it is blocked (2–1000). |
 | `LOGIN_IP_BLOCK_WINDOW_SECONDS` | `900` | The counting window (60–86400 seconds). |
@@ -540,7 +541,6 @@ for production, `docker-compose.cloud.yml` and the managed/free files for cloud 
 | `HTTP_PORT` | `80` | Host port of the website (bundled nginx). |
 | `GUNICORN_WORKERS` | `3` | Backend web workers. |
 | `GUNICORN_TIMEOUT` | `60` | Backend request timeout in seconds. |
-| `LIVE_THREADS` | `32` | Threads of the separate live-update (SSE) web process; each open stream holds one. |
 | `CELERY_CONCURRENCY` | `4` | Celery worker processes. |
 | `SPACEWORKS_HOST_STATE_DIR` | `/var/lib/spaceworks/host` | Host directory for the restore marker and host state. |
 | `SPACEWORKS_DB_POINTER_GENERATION` | set by the wrapper | Generation of the atomic database pointer. `scripts/spaceworks-compose.sh` supplies it with `DATABASE_URL`; never set it by hand. |
@@ -549,6 +549,7 @@ for production, `docker-compose.cloud.yml` and the managed/free files for cloud 
 | `CRON_INTERVAL_SECONDS` | `900` | `docker-compose.cloud.yml`: seconds between scheduled-task runs in the cron loop. |
 | `SPACEWORKS_RUNTIME_ENV_FILE` | none | Managed brokerless and free files: required path of the protected runtime-only env file. Never put maintenance credentials in it. |
 | `DEV_UID`, `DEV_GID` | `1000` | `docker-compose.dev.yml`: user and group the development containers run as. |
+| `SPACEWORKS_RESTORE_KEY_DIR` | `./restore-key` | Only for `docker-compose.managed*.yml` and `docker-compose.free.yml`: the folder on the server that holds `identity.txt`. Other installs use `restore-key` inside `SPACEWORKS_OPS_HOST_DIR`. |
 
 ## Frontend build and container settings
 

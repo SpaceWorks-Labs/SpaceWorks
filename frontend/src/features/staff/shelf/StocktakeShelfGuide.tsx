@@ -5,7 +5,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { StatusPill } from "../../../components/ui";
 import { adapterErrorMessage } from "../panels/machine/adapters/adapterCopy";
-import { isShelfOff, shelfApi, shelfKeys } from "./shelfApi";
+import { StopFailed } from "../panels/machine/adapters/StopFailed";
+import { usePointerLight } from "../panels/machine/adapters/usePointerLight";
+import { isShelfOff, SHOW_SECONDS, shelfApi, shelfKeys } from "./shelfApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type GuideProduct = { id: number; name: string; storage_location?: string };
@@ -20,8 +22,14 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
   const [skipped, setSkipped] = useState<string[]>([]);
   const locations = useQuery({ queryKey: shelfKeys.locations(makerspaceId, ""), retry: false, staleTime: 30_000,
     queryFn: async () => { try { return await shelfApi.locations(makerspaceId, ""); } catch (error) { if (isShelfOff(error)) return null; throw error; } } });
-  const point = useMutation({ mutationFn: (location: string) => shelfApi.show(makerspaceId, { target_type: "storage_location", target_id: location }) });
-  const clear = useMutation({ mutationFn: () => shelfApi.clear(makerspaceId) });
+  const light = usePointerLight();
+  const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, undefined, keepalive);
+  // "always": offline, a command must fail now, not wait and move the light when the connection returns.
+  const point = useMutation({ networkMode: "always", mutationFn: (location: string) =>
+    light.turnOn(() => shelfApi.show(makerspaceId, { target_type: "storage_location", target_id: location }), off, SHOW_SECONDS), onSuccess: () => { if (clear.isError) clear.reset(); } });
+  // The guide ends only when the light is known to be off, or when it never pointed (screens-02b L3).
+  const clear = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off),
+    onSettled: (_sent, error) => { if (error && !point.isIdle) return; setOn(false); setSkipped([]); point.reset(); } });
   const order = useMemo(() => {
     const byLocation = new Map<string, GuideProduct[]>();
     products.forEach(product => { if (product.storage_location) byLocation.set(product.storage_location, [...(byLocation.get(product.storage_location) ?? []), product]); });
@@ -31,10 +39,9 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
   const left = order.filter(step => !skipped.includes(step.location) && step.rows.some(row => !counted.has(row.id)));
   const step = left[0];
   const stepLocation = on ? step?.location : undefined;
-  useEffect(() => { if (stepLocation && covered.has(stepLocation)) point.mutate(stepLocation); }, [stepLocation]); // eslint-disable-line react-hooks/exhaustive-deps -- points once per shelf step; `covered` and `point` are new each render and would re-point the same location
+  useEffect(() => { if (stepLocation && covered.has(stepLocation) && !clear.isPending) point.mutate(stepLocation); }, [stepLocation]); // eslint-disable-line react-hooks/exhaustive-deps -- points once per shelf step; `covered` and `point` are new each render and would re-point the same location
   if (!locations.data || !order.length) return null;
-  const stop = () => { setOn(false); setSkipped([]); clear.mutate(); };
-  const error = point.error ?? clear.error;
+  const stop = () => clear.mutate();
   return <section aria-label={t`Guide with the pointer`} className="mb-3 grid gap-2 rounded-md border border-line p-3">
     {!on ? <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted">{t`Let the shelf pointer lead you from shelf to shelf, in order.`}</p>
@@ -49,7 +56,8 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
           <button type="button" className="desk-button-ghost" onClick={() => setSkipped([...skipped, step.location])}>{t`Skip this shelf`}</button>
           <button type="button" className="desk-button-ghost" disabled={clear.isPending} onClick={stop}>{t`Stop guiding`}</button></div></>
         : <div className="flex flex-wrap items-center justify-between gap-2"><LiveStatus className="text-sm text-ink">{t`Every shelf has been counted or skipped.`}</LiveStatus>
-          <button type="button" className="desk-button" onClick={stop}>{t`Finish`}</button></div>}
-    {error ? <p role="alert" className="text-xs text-danger">{adapterErrorMessage(error)}</p> : null}
+          <button type="button" className="desk-button" disabled={clear.isPending} onClick={stop}>{t`Finish`}</button></div>}
+    {point.error ? <p role="alert" className="text-xs text-danger">{adapterErrorMessage(point.error)}</p> : null}
+    {on && clear.error ? <StopFailed what="pointer" error={clear.error} button={step ? t`Stop guiding` : t`Finish`} /> : null}
   </section>;
 }

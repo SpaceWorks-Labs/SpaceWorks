@@ -88,7 +88,7 @@ export const adaptersApi = {
     }),
   control: (binding: string, command: ControlCommand, params: Record<string, unknown> = {}) =>
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, send("POST", { capability: "control", command, params })),
-  setConfig: (binding: string, config: SafetyConfig) => staffRequest<{ id: string; config: SafetyConfig; effective_config: EffectiveConfig }>(`/admin/adapter-bindings/${binding}/config`, send("PUT", config)),
+  setConfig: (binding: string, config: SafetyConfig & { expected_config?: SafetyConfig }) => staffRequest<{ id: string; config: SafetyConfig; effective_config: EffectiveConfig }>(`/admin/adapter-bindings/${binding}/config`, send("PUT", config)),
   accessDecisions: (id: string, query: string) => staffRequest<Page<AccessDecision>>(`/admin/adapters/${id}/access-decisions?${query}`),
   usage: (id: string, query: string) => staffRequest<Page<UsageRecord>>(`/admin/adapters/${id}/usage?${query}`),
   bindingJobs: (binding: string, query: string) => staffRequest<Page<BindingJob>>(`/admin/adapter-bindings/${binding}/jobs?${query}`),
@@ -101,8 +101,8 @@ export const adaptersApi = {
   aim: (binding: string, pose: Pose["pose"]) => staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/aim`, send("POST", { pose })),
   jog: (binding: string, body: { dx?: number; dy?: number }) => staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/jog`, send("POST", body)),
   position: (binding: string) => staffRequest<{ pose: Pose["pose"] | null }>(`/admin/adapter-bindings/${binding}/position`),
-  indicate: (binding: string, body: { mode: IndicateMode; target_type: string; target_id: string; duration_seconds?: number }) =>
-    staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/indicate`, send("POST", body)),
+  indicate: (binding: string, body: { mode: IndicateMode; target_type?: string; target_id?: string; duration_seconds?: number }, keepalive = false) =>
+    staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/indicate`, { ...send("POST", body), ...(keepalive ? { keepalive } : {}) }),
   credentials: (makerspace: number, page: number) => staffRequest<Page<Credential>>(`${space(makerspace)}/adapter-credentials?page=${page}`),
   addCredential: (makerspace: number, body: { user_id: number; kind: "nfc" | "pin"; secret: string; label?: string }) =>
     staffRequest<Credential>(`${space(makerspace)}/adapter-credentials`, send("POST", body)),
@@ -120,7 +120,7 @@ export const adaptersApi = {
   removeWebhook: (id: string) => staffRequest<undefined>(`/admin/adapters/${id}/webhook`, send("DELETE")),
   deliveries: (id: string) => staffRequest<{ results: WebhookDelivery[] }>(`/admin/adapters/${id}/webhook/deliveries`),
   profile: (makerspace: number, type: number) => staffRequest<{ machine_type_id: number; config: TypeProfile; updated_at: string | null }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`),
-  setProfile: (makerspace: number, type: number, body: TypeProfile) => staffRequest<{ machine_type_id: number; config: TypeProfile; updated_at: string | null }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`, send("PUT", body)),
+  setProfile: (makerspace: number, type: number, body: TypeProfile & { expected_updated_at?: string | null }) => staffRequest<{ machine_type_id: number; config: TypeProfile; updated_at: string | null }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`, send("PUT", body)),
   poll: (watch: string, after: number) => staffRequest<{ signals: Signal[]; ice_servers: IceServer[]; audio?: boolean; talk?: boolean }>(`/member/adapter-watch/${watch}/signal?after=${after}`),
   signal: (watch: string, body: { kind: Signal["kind"]; sdp?: string; candidate?: string }) => staffRequest<{ n: number }>(`/member/adapter-watch/${watch}/signal`, send("POST", body)),
   frame: (watch: string) => staffRequest<{ content_type: string | null; data: string | null }>(`/member/adapter-watch/${watch}/frame`),

@@ -3,7 +3,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../components/BoxSpinner";
 import { adapterErrorMessage } from "../panels/machine/adapters/adapterCopy";
-import { isShelfOff, shelfApi, shelfKeys, type ShelfTargetType } from "./shelfApi";
+import { StopFailed } from "../panels/machine/adapters/StopFailed";
+import { usePointerLight } from "../panels/machine/adapters/usePointerLight";
+import { isShelfOff, SHOW_SECONDS, shelfApi, shelfKeys, type ShelfTargetType } from "./shelfApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** True when a calibrated pointer covers this target. A space without the pointer (404) or a person without access (403) is just "no". */
@@ -27,16 +29,19 @@ type Props = { makerspaceId: number; targetType: ShelfTargetType; targetId: stri
 export function ShowOnShelf({ makerspaceId, targetType, targetId, label, covered }: Props) {
   const lookedUp = useShelfCovered(makerspaceId, targetType, targetId, covered === undefined);
   const target = { target_type: targetType, target_id: String(targetId) };
-  const show = useMutation({ mutationFn: () => shelfApi.show(makerspaceId, target) });
-  const clear = useMutation({ mutationFn: () => shelfApi.clear(makerspaceId, target), onSuccess: () => show.reset() });
+  const light = usePointerLight(`${makerspaceId}:${targetType}:${targetId}`);
+  const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, target, keepalive);
+  // "always": offline, a command must fail now, not wait and move the light when the connection returns.
+  const show = useMutation({ networkMode: "always", mutationFn: () => light.turnOn(() => shelfApi.show(makerspaceId, target), off, SHOW_SECONDS), onSuccess: () => { if (clear.isError) clear.reset(); } });
+  const clear = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off), onSuccess: () => show.reset() });
   if (!(covered ?? lookedUp)) return null;
-  const error = show.error ?? clear.error;
   return <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label ?? t`Shelf pointer`}>
     <button type="button" className="desk-button" disabled={show.isPending} onClick={() => show.mutate()}>
       {show.isPending ? <><BoxArt size={16} mono />{t`Pointing…`}</> : t`Show on shelf`}</button>
     <button type="button" className="desk-button-ghost" disabled={clear.isPending} onClick={() => clear.mutate()}>
       {clear.isPending ? <><BoxArt size={16} mono />{t`Clearing…`}</> : t`Clear`}</button>
     {show.isSuccess ? <LiveStatus as="span" className="text-xs text-muted">{t`Pointer sent.`}</LiveStatus> : null}
-    {error ? <span role="alert" className="text-xs text-danger">{adapterErrorMessage(error)}</span> : null}
+    {show.error ? <span role="alert" className="text-xs text-danger">{adapterErrorMessage(show.error)}</span> : null}
+    {clear.error ? <StopFailed what="pointer" error={clear.error} button={t`Clear`} /> : null}
   </div>;
 }

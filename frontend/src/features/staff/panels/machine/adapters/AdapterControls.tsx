@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
 import { StopFailed } from "./StopFailed";
+import { warnStopFailed } from "./stopWarning";
 import { useOperationId } from "../../../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -23,13 +24,17 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const [sent, setSent] = useState("");
   const [seconds, setSeconds] = useState(10);
   const operationId = useOperationId();
+  // A stop that failed is still said after this screen is left, also when the answer comes later (screens-02b L3).
+  const stopFailed = useRef(false);
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; if (stopFailed.current) warnStopFailed("machine"); }; }, []);
   // "always": offline, a command must fail now, not wait and act on the machine when the connection returns.
   const run = useMutation({ networkMode: "always", mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
     binding.id, capability, command, params, operationId({ binding: binding.id, capability, command, params }),
   ),
-    onSuccess: (_row, action) => { operationId(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
+    onSuccess: (_row, action) => { stopFailed.current = false; operationId(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
       void client.invalidateQueries({ queryKey: adapterKeys.commands(makerspaceId, adapterId) }); },
-    onError: () => setPending(null) });
+    onError: (_error, action) => { setPending(null); if (!stops(action)) return; stopFailed.current = true; if (left.current) warnStopFailed("machine"); } });
   const control = binding.capabilities.includes("control");
   const door = binding.capabilities.includes("door.access");
   if (!control && !door) return null;

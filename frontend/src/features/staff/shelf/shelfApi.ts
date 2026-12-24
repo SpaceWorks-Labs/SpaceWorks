@@ -14,6 +14,9 @@ export type ShelfCheckPage = { count: number; next: string | null; previous: str
 const space = (id: number) => `/admin/makerspace/${id}`;
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 
+/** How long the server keeps the light on when no time is sent (`ShelfShowSerializer`). */
+export const SHOW_SECONDS = 15;
+
 export const shelfKeys = {
   root: (makerspace: number) => ["shelf-pointer", makerspace] as const,
   coverage: (makerspace: number, type: ShelfTargetType, id: string) => ["shelf-pointer", makerspace, "coverage", type, id] as const,
@@ -29,8 +32,8 @@ export const shelfApi = {
     staffRequest<{ results: (ShelfTarget & { covered: boolean })[] }>(`${space(makerspace)}/shelf-pointer/coverage`, post({ targets })),
   show: (makerspace: number, target: ShelfTarget & { duration_seconds?: number }) =>
     staffRequest<{ sent: number }>(`${space(makerspace)}/shelf-pointer/show`, post(target)),
-  clear: (makerspace: number, target?: ShelfTarget) =>
-    staffRequest<{ sent: number }>(`${space(makerspace)}/shelf-pointer/clear`, post(target ?? {})),
+  clear: (makerspace: number, target?: ShelfTarget, keepalive = false) =>
+    staffRequest<{ sent: number }>(`${space(makerspace)}/shelf-pointer/clear`, { ...post(target ?? {}), ...(keepalive ? { keepalive } : {}) }),
   locations: (makerspace: number, prefix: string) =>
     staffRequest<ShelfLocation[]>(`${space(makerspace)}/shelf-pointer/locations?prefix=${encodeURIComponent(prefix)}`),
   checks: (makerspace: number) => staffRequest<ShelfCheckPage>(`${space(makerspace)}/shelf-checks`),

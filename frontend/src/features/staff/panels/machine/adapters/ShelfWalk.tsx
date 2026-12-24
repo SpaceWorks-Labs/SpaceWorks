@@ -9,6 +9,7 @@ import { adapterKeys, adaptersApi, type Binding, type IndicateMode, type TargetT
 import { useTargetOptions } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
 import { StopFailed } from "./StopFailed";
+import { usePointerLight } from "./usePointerLight";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -36,8 +37,12 @@ export function ShelfWalk({ makerspaceId, binding }: { makerspaceId: number; bin
   const [stopError, setStopError] = useState<unknown>(null);
   const end = () => { setLast(null); setLit(null); setOut(false); setIndex(null); };
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
-  const point = useMutation({ networkMode: "always", mutationFn: (value: { mode: IndicateMode; id: string }) =>
-    adaptersApi.indicate(binding.id, { mode: value.mode, target_type: "storage_location", target_id: value.id, duration_seconds: SECONDS }),
+  const light = usePointerLight();
+  const point = useMutation({ networkMode: "always", mutationFn: ({ mode, id }: { mode: IndicateMode; id: string }): Promise<unknown> => {
+    const send = (next: IndicateMode, keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: next, target_type: "storage_location", target_id: id, duration_seconds: SECONDS }, keepalive);
+    const off = (keepalive?: boolean) => send("clear", keepalive);
+    return mode === "clear" ? light.turnOff(off) : light.turnOn(() => send(mode), off, SECONDS);
+  },
     onMutate: value => { const before = last; if (value.mode === "point") setLast(value.id); return before; },
     onError: (error, value, before) => { if (value.mode === "clear") setStopError(error); else if (!isRetryable(error)) setLast(before ?? null); },
     onSuccess: (_sent, value) => { setStopError(null); if (value.mode === "point") setLit(value.id); else end(); } });
@@ -54,9 +59,10 @@ export function ShelfWalk({ makerspaceId, binding }: { makerspaceId: number; bin
     {current ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
       <LiveStatus as="div" className="grid gap-3"><p className="text-sm text-muted">{t`Location ${ph({ number: (index ?? 0) + 1 })} of ${ph({ count: options.length })}`}</p>
       <p className="title-section break-words">{current.label}</p></LiveStatus>
-      {calibrated.has(current.value) ? lit === current.value ? <StatusPill label={t`Pointing now`} tone="success" />
+      {/* The light's state speaks on its own, apart from the location, so a change does not repeat the place (aud-a11y-r3 F5). */}
+      <LiveStatus as="div">{calibrated.has(current.value) ? lit === current.value && !stopping ? <StatusPill label={t`Pointing now`} tone="success" />
         : point.isPending ? <StatusPill label={stopping ? t`Stopping…` : t`Sending…`} tone="neutral" /> : out ? <StatusPill label={t`The light went out`} tone="neutral" /> : null
-        : <StatusPill label={t`No saved position. Calibrate it first.`} tone="warn" />}
+        : <StatusPill label={t`No saved position. Calibrate it first.`} tone="warn" />}</LiveStatus>
       {stopError ? <StopFailed what="pointer" error={stopError} /> : null}
       {point.isError && point.variables.mode !== "clear" ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(point.error)}</p> : null}
       <div className="flex flex-wrap gap-2">
@@ -79,8 +85,11 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
   // What may still be lit. It outlives a change of type or target, so Stop always reaches it (screens-02b F16).
   const [pointed, setPointed] = useState<Aim | null>(null);
   const [stopError, setStopError] = useState<unknown>(null);
-  const run = useMutation({ networkMode: "always", mutationFn: ({ next, at }: { next: IndicateMode; at: Aim }) => adaptersApi.indicate(binding.id,
-    { mode: next, ...at, ...(next === "clear" ? {} : { duration_seconds: seconds }) }),
+  const light = usePointerLight();
+  const run = useMutation({ networkMode: "always", mutationFn: ({ next, at }: { next: IndicateMode; at: Aim }): Promise<unknown> => {
+    const off = (keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: "clear", ...at }, keepalive);
+    return next === "clear" ? light.turnOff(off) : light.turnOn(() => adaptersApi.indicate(binding.id, { mode: next, ...at, duration_seconds: seconds }), off, seconds);
+  },
   onMutate: ({ next, at }) => { const before = pointed; if (next !== "clear") setPointed(at); return before; },
   // A refusal means nothing was sent; after a lost connection the command may still have arrived.
   onError: (error, { next }, before) => { if (next === "clear") setStopError(error); if (!isRetryable(error)) setPointed(before ?? null); },
@@ -94,7 +103,7 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
         <option value="point">{t`Point at it`}</option><option value="light">{t`Light it up`}</option></select></Field>
       <Field label={t`For how long (seconds)`}><input className="desk-input" type="number" min={1} max={600} value={seconds} onChange={event => setSeconds(Math.min(600, Math.max(1, Number(event.target.value) || 1)))} /></Field>
     </div>
-    {stopError ? <StopFailed what="pointer" error={stopError} /> : null}
+    {stopError ? <StopFailed what="pointer" error={stopError} button={t`Stop pointing`} /> : null}
     {run.isError && run.variables.next !== "clear" ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
     {done && !run.isError ? <LiveStatus className="text-sm text-muted">{done}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">

@@ -8,6 +8,7 @@ import { adapterError, adapterErrorMessage, targetTypeLabel } from "./adapterCop
 import { adapterKeys, adaptersApi, type Binding, type Pose, type TargetType } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
+import { usePointerLight } from "./usePointerLight";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 
 const STEPS = [1, 5, 20];
@@ -31,8 +32,12 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
   const reported = position.data?.pose;
   const axes: Axes = typed ?? (reported ? asAxes(reported) : { pan: "", tilt: "" });
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.poses(makerspaceId, binding.id) }); };
-  const jog = useMutation({ mutationFn: (move: { dx?: number; dy?: number }) => adaptersApi.jog(binding.id, move), onSuccess: () => setTyped(null) });
-  const aim = useMutation({ mutationFn: (pose: Pose["pose"]) => adaptersApi.aim(binding.id, pose) });
+  const light = usePointerLight();
+  // Moving the pointer may leave its light on, with no time limit. Only a target that can also be pointed has a stop to send.
+  const move = (request: () => Promise<unknown>) => binding.capabilities.includes("locate.indicate")
+    ? light.turnOn(request, keepalive => adaptersApi.indicate(binding.id, { mode: "clear" }, keepalive)) : request();
+  const jog = useMutation({ networkMode: "always", mutationFn: (step: { dx?: number; dy?: number }) => move(() => adaptersApi.jog(binding.id, step)), onSuccess: () => setTyped(null) });
+  const aim = useMutation({ networkMode: "always", mutationFn: (pose: Pose["pose"]) => move(() => adaptersApi.aim(binding.id, pose)) });
   const save = useMutation({ mutationFn: () => adaptersApi.savePose(binding.id, { target_type: type, target_id: target, pose: toPose(axes), ...(note.trim() ? { note: note.trim() } : {}) }),
     onSuccess: () => { setNote(""); setTyped(null); refresh(); } });
   const clear = useMutation({ mutationFn: (row: Pose) => adaptersApi.clearPose(binding.id, { target_type: row.target_type, target_id: row.target_id }),

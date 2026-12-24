@@ -31,6 +31,11 @@ REVIEWED = {
     'apps.bookings.serializers_broadcasts.BookingBroadcastSerializer': _STAFF,
     'apps.bookings.serializers_member.MemberBookingSerializer': _OWN,
     'apps.bookings.serializers_reservation.BookingAdminSerializer': _STAFF,
+    # The reply to a staff reschedule (admin-booking-time-edit, not in PLATFORM_ROUTES).
+    'apps.bookings.serializers_staff_tools.BookingTimeResultSerializer': _STAFF,
+    # The activity feed's "Done by" search (admin-activity-people, not in PLATFORM_ROUTES): names of people already
+    # in the viewer's own scoped feed.
+    'apps.audit.views_activity.ActivityPersonSerializer': _STAFF,
     'apps.devices.serializers_printers.JobSerializer': _STAFF,
     'apps.events.serializers_broadcasts.EventBroadcastSerializer': _STAFF,
     'apps.events.serializers_feedback.CertificateSummarySerializer': _STAFF,

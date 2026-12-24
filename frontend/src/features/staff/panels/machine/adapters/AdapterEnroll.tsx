@@ -8,12 +8,14 @@ import { DeviceEnrollmentModal } from "../../DeviceEnrollmentModal";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 /** Enrol a bridge: a Device of kind "adapter". The one-time token appears once, in the shared enrolment dialog. */
 export function AdapterEnroll({ makerspaceId, onClose }: { makerspaceId: number; onClose: () => void }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
+  useUnsavedWork(!grant && name !== "");
   const enroll = useMutation({
     mutationFn: () => adaptersApi.enroll(makerspaceId, name.trim()),
     onSuccess: result => { setGrant(result.enrollment); void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); },

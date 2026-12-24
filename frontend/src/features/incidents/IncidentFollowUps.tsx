@@ -5,6 +5,7 @@ import { EmptyState, Field, StatusPill } from "../../components/ui";
 import { formatCalendarDate, formatDate, localDateIn } from "../../lib/format";
 import { incidentErrorMessage, useIncidentAssignees, type IncidentAction, type useIncidentChange } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Change = ReturnType<typeof useIncidentChange>;
 
@@ -15,6 +16,7 @@ export function IncidentFollowUps({ incidentId, actions, add, toggle }: {
 }) {
   const [description, setDescription] = useState("");
   const [due, setDue] = useState("");
+  useUnsavedWork([description, due].some(Boolean));
   const [assignee, setAssignee] = useState(0);
   const people = useIncidentAssignees(incidentId);
   const error = add.error ?? toggle.error;

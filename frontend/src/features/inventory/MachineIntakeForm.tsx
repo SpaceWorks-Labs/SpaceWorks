@@ -9,6 +9,7 @@ import { PricePreview } from "../payments/PricePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type IntakeField = { key: string; label: string; type: "text" | "number" | "integer" | "choice" | "boolean"; required?: boolean; choices?: string[]; min?: number; max?: number };
 export type TypeIntake = { materials: { id: number | null; name: string; colours: string[] }[]; intake_schema: { version?: number; fields?: IntakeField[] } };
@@ -65,6 +66,7 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
     },
     onSuccess: submission.reset,
   });
+  useUnsavedWork(open && title !== "" && !submit.isSuccess);
   if (!available) return <LiveStatus>{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus>;
   if (schema.data && !schema.data.intake_schema.version) return null;
   // A sent job is finished: the next opening starts a new one instead of showing "submitted" again (screens-09 F8).

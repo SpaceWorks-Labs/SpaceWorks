@@ -6,6 +6,7 @@ import { supervisedErrorMessage, useOpenSupervisedSession, type SupervisedSessio
 import { SupervisedMachineSelect } from "./SupervisedMachineSelect";
 import { BoxArt } from "../../components/BoxSpinner";
 import { EventPurposePicker } from "../machine-event-use/EventPurposePicker";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** "Start a supervised session": a certified instructor opens one on a machine, optionally for
  *  an event. `machineId` is fixed on a machine's own page; elsewhere the machine is chosen from the
@@ -16,6 +17,7 @@ export function SupervisedStartForm({ makerspaceId, machineId, onOpened }: {
   const open = useOpenSupervisedSession();
   const [machine, setMachine] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const [event, setEvent] = useState("");
   const target = machineId ?? (/^\d+$/.test(machine) ? Number(machine) : 0);
   return <form className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-labelledby="supervised-start-title" onSubmit={submit => {

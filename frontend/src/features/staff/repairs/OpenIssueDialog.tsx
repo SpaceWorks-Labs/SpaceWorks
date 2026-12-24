@@ -5,6 +5,7 @@ import { ErrorBlock, Modal } from "../../../components/ui";
 import { useOpenIssue, type SubjectType } from "./repairsApi";
 import { useSubjectOptions } from "./subjectsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const KINDS: { value: SubjectType; label: string }[] = [
   { value: "machine", label: t`Machine` }, { value: "inventory_product", label: t`Inventory item` },
@@ -20,6 +21,7 @@ export function OpenIssueDialog({ makerspaceId, onClose, onOpened }: {
   const [subject, setSubject] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  useUnsavedWork([title, description].some(Boolean));
   const { options, loading, error: loadError, retry } = useSubjectOptions(makerspaceId, kind);
   const ready = !!subject && !!title.trim();
   return <Modal open title={t`New repair job`} onClose={onClose} busy={open.isPending}>

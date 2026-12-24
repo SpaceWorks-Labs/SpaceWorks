@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ErrorBlock, Field, Modal } from "../../components/ui";
 import type { MachineAccessGrant } from "./api";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Decision 2137 (persona-fx-machines F4): a revocation records why, and says when another grant still admits
  * the member, so "can no longer use this machine" is never a promise the server does not keep. */
@@ -11,6 +12,7 @@ export function RevokeAccessDialog({ grant, stillThrough, pending, error, onConf
   onConfirm: (reason: string) => void; onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(grant) && reason !== "");
   const ready = reason.trim().length > 0 && !pending;
   const close = () => { if (!pending) { setReason(""); onCancel(); } };
   const accessRoutes = stillThrough.join(", ");

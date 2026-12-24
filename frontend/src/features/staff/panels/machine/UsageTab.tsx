@@ -8,6 +8,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { addMachineUsage, collectionResults, getMachineUsage, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 /** Where a usage row came from (`MachineUsageEntry.Source`). */
 function sourceLabel(source: string) {
@@ -27,6 +28,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
   const queryClient = useQueryClient();
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork([hours, note].some(Boolean));
   const [member, setMember] = useState("");
   const [startedAt, setStartedAt] = useState("");
   const [page, setPage] = useState(1);

@@ -5,6 +5,7 @@ import { staffRequest } from "../../../../lib/api";
 import { Pagination } from "../../../../components/ui/Pagination";
 import { usePaginatedQuery } from "../../../../lib/usePaginatedQuery";
 import { IntakeFieldsEditor } from "./typeWizard/IntakeFieldsEditor";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Material = { id: number; name: string; colours: string[]; is_active: boolean };
 
@@ -14,6 +15,7 @@ export function MaterialCataloguePanel({ makerspaceId, typeId, custom, materials
   const key = ["machine-materials", makerspaceId, typeId];
   const rows = usePaginatedQuery<Material>({ key, path: `${path}?machine_type_id=${typeId}`, enabled: materialsEnabled, resetKey: `${makerspaceId}:${typeId}` });
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [colours, setColours] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const add = useMutation({ mutationFn: () => staffRequest(path, { method: "POST", body: JSON.stringify({ machine_type: typeId, name, colours: colours.split(",").map(v => v.trim()).filter(Boolean) }) }), onSuccess: () => { setName(""); refresh(); } });

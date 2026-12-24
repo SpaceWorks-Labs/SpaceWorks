@@ -11,6 +11,7 @@ import { EventLinkToggle } from "../../../../machine-event-use/EventLinkToggle";
 import { SessionMemberSelect } from "./SessionMemberSelect";
 import { ChargeSettle } from "../../../areaPayments/ChargeSettle";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 type Mode = "idle" | "correct" | "assign";
 
@@ -27,6 +28,7 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
   const [mode, setMode] = useState<Mode>("idle");
   const [minutes, setMinutes] = useState(String(session.minutes));
   const [reason, setReason] = useState("");
+  useUnsavedWork(mode !== "idle" && reason !== "");
   const [member, setMember] = useState("");
   // UX-B: stopping someone's live, billed session is confirmed; the machine's own status refreshes with it.
   const [confirmStop, setConfirmStop] = useState(false);

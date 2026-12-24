@@ -7,6 +7,7 @@ import { wireFieldErrors } from "../../../fieldErrorWiring";
 import type { Machine } from "../../../machinesApi";
 import { PRIORITY_LABELS, useCreateWorkOrder, type WorkOrder, type WorkOrderPriority } from "./workOrdersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 /** Open a work order for a machine. With `machineId` the machine is fixed (the drawer); otherwise staff pick one. */
 export function WorkOrderCreateDialog({ makerspaceId, machineId, machines = [], onClose, onCreated }: {
@@ -18,6 +19,7 @@ export function WorkOrderCreateDialog({ makerspaceId, machineId, machines = [], 
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<WorkOrderPriority>("normal");
   const [dueOn, setDueOn] = useState("");
+  useUnsavedWork([title, description, dueOn].some(Boolean));
   const [down, setDown] = useState(false);
   const ready = !!subject && !!title.trim();
   // UX-B: a 400 sits on the field it names (the machine only when it is picked here); the rest stays in the alert.

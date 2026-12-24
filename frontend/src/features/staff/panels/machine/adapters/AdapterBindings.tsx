@@ -7,6 +7,7 @@ import { adapterError, adapterErrorMessage, capabilityLabel, targetTypeLabel } f
 import { adapterKeys, adaptersApi, type AdapterSummary, type Binding, type BindingCreate, type AdapterSwitches, type TargetType } from "./adaptersApi";
 import { FREE_TEXT_TARGETS, TARGET_TYPES, useTargetLabel, useTargetOptions } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 /** A capability whose child switch is off cannot be bound (the server refuses it too). */
 const allowed = (name: string, switches: AdapterSwitches) => name === "checkout.kiosk" ? switches.kiosk : name === "access.authorize" ? switches.access : name.startsWith("media.") ? switches.video : true;
@@ -16,6 +17,7 @@ function BindForm({ makerspaceId, adapter, switches }: { makerspaceId: number; a
   const [type, setType] = useState<TargetType>("machine");
   const [target, setTarget] = useState("");
   const [ref, setRef] = useState("");
+  useUnsavedWork([target, ref].some(Boolean));
   const [caps, setCaps] = useState<string[]>([]);
   const { options, loading } = useTargetOptions(makerspaceId, type);
   const freeText = FREE_TEXT_TARGETS.includes(type);

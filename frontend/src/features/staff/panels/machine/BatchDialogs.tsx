@@ -9,6 +9,7 @@ import { actionErrorHelp } from "./jobLabels";
 import { errorCode, useBatchComplete, useBatchStart, type StaffJob } from "./machineJobsApi";
 import { poolLabel } from "./servicePools";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type Plan = { estimated_minutes: string; consumable_pool_id: string; quantity: string };
 const errorText = (error: Error | null) => error ? actionErrorHelp()[errorCode(error) ?? ""] ?? error.message : "";
@@ -22,6 +23,7 @@ export function BatchStartDialog({ jobs, makerspaceId, typeId, machines, pools, 
   const start = useBatchStart(makerspaceId, typeId);
   const [machineId, setMachineId] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const [plans, setPlans] = useState<Record<number, Plan>>(() => Object.fromEntries(jobs.map(job => [job.id,
     { estimated_minutes: String(job.estimated_minutes || job.member_estimate_minutes || 60), consumable_pool_id: "", quantity: "" }])));
   const total = jobs.reduce((sum, job) => sum + Number(plans[job.id].estimated_minutes || 0), 0);
@@ -64,6 +66,7 @@ export function BatchCompleteDialog({ batchId, jobs, makerspaceId, typeId, unitL
   const [minutes, setMinutes] = useState(String(jobs.reduce((sum, job) => sum + (job.estimated_minutes || 0), 0)));
   const [quantity, setQuantity] = useState("");
   const [pickup, setPickup] = useState("");
+  useUnsavedWork([quantity, pickup].some(Boolean));
   const [adjust, setAdjust] = useState(false);
   const [manual, setManual] = useState<Record<number, { minutes: string; quantity: string }>>({});
   const minuteSplit = splitByEstimate(jobs, Number(minutes || 0));

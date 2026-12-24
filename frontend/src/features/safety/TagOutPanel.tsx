@@ -7,6 +7,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { formatDateTime } from "../../lib/format";
 import { useTagOut, useTagOutRelease, useTagOutStart, type TagOutRow } from "./api";
 import { LockedOutBanner } from "./LockedOutBanner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Staff tab on a machine: tag it out with a reason, sign it off to release, and read the tag-out history. */
 export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number; machineId: number }) {
@@ -15,6 +16,7 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
   const release = useTagOutRelease(makerspaceId, machineId);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork([reason, note].some(Boolean));
   if (state.error) return <ErrorBlock error={state.error} resource={t`tag-out state`}
     onRetry={isRetryable(state.error) ? () => { void state.refetch(); } : undefined} />;
   if (!state.data) return state.isLoading ? <LogoLoader label={t`Loading tag-out…`} size={48} className="min-h-16 py-3" /> : null;

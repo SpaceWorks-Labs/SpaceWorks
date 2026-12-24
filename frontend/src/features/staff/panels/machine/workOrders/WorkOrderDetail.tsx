@@ -11,6 +11,7 @@ import {
 } from "./workOrdersApi";
 import { costBody, EMPTY_COST, MaintenanceCostInput, type CostValue } from "../MaintenanceCostInput";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const date = (iso: string | null) => iso ? formatDateTime(iso) : t`Not yet`;
 
@@ -53,6 +54,7 @@ function CloseDialog({ order, onClose }: { order: WorkOrder; onClose: () => void
   const [resolution, setResolution] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
   const [parts, setParts] = useState("");
+  useUnsavedWork([resolution, parts].some(Boolean));
   return <Modal open title={t`Close work order`} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault();
       move.mutate({ id: order.id, status: "done", resolution: resolution.trim(), ...costBody(cost), parts_note: parts.trim() }, { onSuccess: onClose }); }}>

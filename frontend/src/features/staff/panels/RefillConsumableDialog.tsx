@@ -6,6 +6,7 @@ import { ErrorText, Field, Modal } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import type { ToBuyItem } from "./ProcurementPanelRows";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /**
  * Credits a received to-buy item back to the machine consumable that raised it, once. Used
@@ -13,6 +14,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
  */
 export function RefillConsumableDialog({ item, onClose, onDone }: { item: ToBuyItem; onClose: () => void; onDone: () => void }) {
   const [amount, setAmount] = useState("");
+  useUnsavedWork(amount !== "");
   const refill = useMutation({
     mutationFn: () => staffRequest<ToBuyItem>(`/procurement/to-buy/${item.id}/refill-consumable`,
       { method: "POST", body: JSON.stringify({ amount: amount.trim() }) }),

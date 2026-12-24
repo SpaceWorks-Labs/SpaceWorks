@@ -7,6 +7,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { SearchField } from "../../components/ui/SearchField";
 import { accessEndIso } from "./accessEnd";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export type AccessTarget = { machines: { id: number; name: string; machine_type: number }[]; types: { id: number; name: string }[] };
 
@@ -23,6 +24,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const [chosen, setChosen] = useState<Candidate[]>(preselected);
   const [expires, setExpires] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork([expires, note].some(Boolean));
   const candidates = useQuery({ queryKey: accessKeys.candidates(makerspaceId, search), queryFn: () => findCandidates(makerspaceId, search), enabled: search.trim().length > 0 });
   const save = useMutation({
     mutationFn: () => {

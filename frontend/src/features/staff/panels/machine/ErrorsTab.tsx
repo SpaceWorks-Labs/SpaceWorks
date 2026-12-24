@@ -8,11 +8,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { addMachineErrorLog, collectionResults, getMachineErrorLogs, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOperate: boolean }) {
   const queryClient = useQueryClient();
   const [severity, setSeverity] = useState("error");
   const [message, setMessage] = useState("");
+  useUnsavedWork(message !== "");
   const [page, setPage] = useState(1);
   // The error log is paged (24 a page, newest first, decision 2096); the page is part of the key.
   const logs = useQuery({

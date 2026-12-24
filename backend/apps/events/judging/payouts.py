@@ -208,15 +208,18 @@ def listing(event_id, *, actor):
         if not (event_authority.can(live, fresh, "manage_hackathon") or may_record(live, fresh.makerspace_id)):
             raise Http404
         require_capability(fresh, PRIZE_PAYOUTS)
-    from .prize_access import admit_finance_read
+    from .prize_access import admit_finance_read, allowed_payees, unit_awards
     admit_finance_read(event, actor, standing)
     rows = HackathonPrizePayout.objects.filter(event=event).select_related(
         "award", "peoples_choice_standing__result").order_by("-pk")
+    allowed = allowed_payees(actor, event.makerspace_id)
+    if allowed is not None:  # prize money stays in the unit, as recording it does (decision 2237)
+        rows = rows.filter(recipient_id__in=allowed)
     recorder = may_record(actor, event.makerspace_id)
     from .people_names import with_people
     payouts = with_people([projection(row, recorder=recorder) for row in rows], actor=actor, event=event,
                           fields={"recipient_id": "recipient_name"})
-    awards = payable_awards(event)
+    awards = unit_awards(payable_awards(event), actor, event.makerspace_id)
     with_people([share for award in awards for share in (*award["shares"], *award["members"])], actor=actor, event=event,
                 fields={"member_id": "member_name"})
     return payouts, awards

@@ -47,6 +47,35 @@ def allowed_payees(actor, makerspace_id):
     return allowed_user_ids(actor, makerspace_id, payee_action(actor, makerspace_id))
 
 
+def snapshot_payees(snapshot_id):
+    from .ports import runtime
+    return list(runtime().snapshot(snapshot_id).member_ids)
+
+
+def hide_outside_payments(awards, actor, makerspace_id):
+    """`paid` is None on awards of the result whose whole team is outside the actor's unit (decision 2237)."""
+    allowed = allowed_payees(actor, makerspace_id)
+    if allowed is not None:
+        for row in awards:
+            if allowed.isdisjoint(snapshot_payees(row["snapshot_id"])):
+                row["paid"] = None
+    return awards
+
+
+def unit_awards(awards, actor, makerspace_id):
+    """The payable awards a unit-limited actor may see: their unit's payees, and their shares only."""
+    allowed = allowed_payees(actor, makerspace_id)
+    if allowed is None:
+        return awards
+    rows = []
+    for award in awards:
+        for key in ("shares", "members"):
+            award[key] = [row for row in award[key] if row["member_id"] in allowed]
+        if award["members"] or award["shares"]:
+            rows.append(award)
+    return rows
+
+
 def require_payees(event, actor, *, award=None, share_id=None, payout_id=None, outcome_id=None, standing_id=None):
     """The same 404 as a missing row when any payee addressed is outside the actor's unit."""
     allowed = allowed_payees(actor, event.makerspace_id)
@@ -54,7 +83,6 @@ def require_payees(event, actor, *, award=None, share_id=None, payout_id=None, o
         return
     from .models_prize_money import HackathonPrizeOutcome, HackathonPrizeShare
     from .models_payouts import HackathonPrizePayout
-    from .ports import runtime
     people, snapshot_id = [], None
     if outcome_id is not None:
         row = HackathonPrizeOutcome.objects.filter(event=event, pk=outcome_id).values(
@@ -75,7 +103,7 @@ def require_payees(event, actor, *, award=None, share_id=None, payout_id=None, o
         people = list(lineage_shares(award).values_list("member_id", flat=True))
         snapshot_id = None if people else award.submission_snapshot_id
     if snapshot_id is not None:
-        people = list(runtime().snapshot(snapshot_id).member_ids)
+        people = snapshot_payees(snapshot_id)
     if not people or any(person not in allowed for person in people):
         raise Http404
 

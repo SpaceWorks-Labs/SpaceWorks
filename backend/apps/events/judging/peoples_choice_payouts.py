@@ -15,7 +15,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit.services import record
 from . import payouts
 from .boundary import command, mutation
-from .prize_access import recorder_owner
+from .prize_access import allowed_payees, recorder_owner, snapshot_payees
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
 from .models_peoples_choice import PeoplesChoiceStanding
@@ -42,11 +42,13 @@ def payable(event_id, *, actor):
     if result is None or result.prize_id is None:
         return []
     from .provider_values import snapshot_is_eligible
+    allowed = allowed_payees(actor, event.makerspace_id)  # as recording it: the whole team is in the unit
     return [{"id": row.pk, "prize_name": result.prize_name, "title": runtime().snapshot(row.submission_snapshot_id).title,
              "amount_per_winner": result.prize.amount_per_winner, "paid": _standing_paid(row),
              "tax_proposal": tax_proposal(event.makerspace)}
             for row in result.standings.filter(winner=True).order_by("pk")
-            if snapshot_is_eligible(event.pk, row.submission_snapshot_id)]
+            if snapshot_is_eligible(event.pk, row.submission_snapshot_id)
+            and (allowed is None or allowed.issuperset(snapshot_payees(row.submission_snapshot_id)))]
 
 
 def record_payout(event_id, *, actor, data):

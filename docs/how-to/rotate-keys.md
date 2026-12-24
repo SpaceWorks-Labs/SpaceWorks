@@ -63,7 +63,11 @@ Do the steps in this order. Run every command on the server, from the install fo
 bash scripts/spaceworks-compose.sh bundled exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select id, username from accounts_user where is_superuser"'
 ```
 
-With an outside database, open your account under **Users** in the control panel (`/control/`). The number is in the address of that page.
+With an outside database there is no `db` service. Use this instead:
+
+```bash
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -c "from apps.accounts.models import User; print(*User.objects.filter(is_superuser=True).values_list('id', 'username'), sep='\n')"
+```
 
 ### 1. Back up first
 
@@ -73,7 +77,7 @@ With an outside database, open your account under **Users** in the control panel
    bash scripts/backup-now.sh
    ```
 
-   **You should see** `Backup (a long id) is ready`. If it says that no new backup was made, stop here and fix that first. Then download the backup from **Backups** in the control panel (`/control/`) and keep it on another machine.
+   **You should see** `Backup (a long id) is ready`. If it says that no new backup was made, stop here and fix that first. Then open **Backup & restore** in the staff console, choose **Whole platform** under **Scope**, press **Download** beside the newest backup, and keep the file on another machine.
 
 2. Copy `.env` and the platform key off the server, as in [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server). Store the current value of `PII_MASTER_KEY` in your vault with today's date. Do not go on without this copy.
 

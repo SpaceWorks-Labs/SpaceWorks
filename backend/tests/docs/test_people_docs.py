@@ -156,8 +156,8 @@ def test_role_lists_name_every_built_in_role():
 
 
 def test_every_environment_example_is_documented():
-    # A development-only fallback key: production refuses it, so operators must not go looking for it.
-    dev_only = {"EVENT_REGISTRATION_CREDENTIAL_DEV_KEY"}
+    # Development only: production refuses them, so operators must not go looking for them.
+    dev_only = {"EVENT_REGISTRATION_CREDENTIAL_DEV_KEY", "RAZORPAY_API_ROOT", "WEBHOOK_TEST_RECEIVER"}
     names = set(re.findall(r"^#?\s?([A-Z][A-Z0-9_]{3,})=", read(".env.example"), re.M)) - dev_only
     assert "SPACEWORKS_WEB_MEM_LIMIT" in names
     docs = "\n".join(path.read_text(encoding="utf-8") for path in DOCS.glob("environment-*.md"))

@@ -141,11 +141,15 @@ describe("NotMePage", () => {
 
 // Decision 2263d: the alert that goes to the address an account had brings that address back.
 describe("NotMePage for a changed e-mail address", () => {
-  const open = async (restored: boolean) => {
-    answers(200, { ...RESULT, preview: true, email_restored: true, removed: { phone: false, providers: [], authenticator: false, passkeys: 0, recovery_codes: false } });
+  const open = async (restored: boolean, planned = restored) => {
+    answers(200, { ...RESULT, preview: true, email_restored: planned, removed: { phone: false, providers: [], authenticator: false, passkeys: 0, recovery_codes: false } });
     render(<NotMePage />);
-    expect(await screen.findByText("bring back this e-mail address;")).toBeVisible();
-    answers(200, { ...RESULT, password_reset_requested: restored, email_restored: restored });
+    expect(await screen.findByText(planned ? "bring back this e-mail address;" : /This address can't come back, because another account confirmed it by now/)).toBeVisible();
+    if (!planned) {
+      expect(screen.queryByText("bring back this e-mail address;")).toBeNull();
+      expect(screen.getByText(/email a link that signs you in once to this address/)).toBeVisible();
+    }
+    answers(200, { ...RESULT, password_reset_requested: restored, email_restored: restored, sign_in_link: restored ? null : "sent" });
     fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
   };
 
@@ -154,9 +158,10 @@ describe("NotMePage for a changed e-mail address", () => {
     expect(await screen.findByText("Your account uses this e-mail address again.")).toBeVisible();
   });
 
-  it("says so when another account has the address by now", async () => {
-    await open(false);
-    expect(await screen.findByText(/Another account uses this e-mail address by now/)).toBeVisible();
+  it.each([false, true])("says so when another account has the address by now (first seen after the button: %s)", async planned => {
+    await open(false, planned);
+    expect(await screen.findByText(/Another account confirmed this e-mail address by now/)).toBeVisible();
+    expect(screen.getByText(/We emailed a link that signs you in once to this address/)).toBeVisible();
     expect(screen.queryByText(/Choose a new password from the reset page/)).toBeNull();
   });
 });

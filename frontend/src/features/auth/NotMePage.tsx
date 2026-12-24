@@ -69,14 +69,14 @@ export function NotMePage() {
   const [error, setError] = useState("");
   const [planned, setPlanned] = useState<NotMeResult["removed"]>();
   const [byLink, setByLink] = useState(false);
-  const [restores, setRestores] = useState(false);
+  const [restores, setRestores] = useState<boolean | null>();
   const [resendable, setResendable] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
     if (!token || asked.current) return;
     asked.current = true;
     // A refused or failed preview leaves the general list; the button then says why.
-    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored === true); setResendable(answer.resend_link === true); }, () => undefined);
+    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored); setResendable(answer.resend_link === true); }, () => undefined);
   }, [token]);
   const send = async () => {
     setState("sending"); setError("");
@@ -88,11 +88,13 @@ export function NotMePage() {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
       body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
         {result.email_restored === true ? <p>{t`Your account uses this e-mail address again.`}</p>
-          : result.email_restored === false ? <p>{t`Another account uses this e-mail address by now, so we couldn't bring it back. Your account has no address. Ask the platform administrator to help you.`}</p> : null}
-        <p>{result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSent", message: "Password sign-in is switched off here, so we emailed you a link that signs you in once. It works for 24 hours." })
+          : result.email_restored === false ? <p>{t({ id: "auth.notMe.noAddress", message: "Another account confirmed this e-mail address by now, so we couldn't bring it back. Your account has no address. After you sign in, set a new one on your account security page." })}</p> : null}
+        <p>{result.email_restored === false && result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSentHere", message: "We emailed a link that signs you in once to this address. It works for 24 hours." })
+          : result.email_restored === false ? t({ id: "auth.notMe.linkFailedHere", message: "We couldn't email you a sign-in link. Send it again, or ask the platform administrator to help you back in." })
+          : result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSent", message: "Password sign-in is switched off here, so we emailed you a link that signs you in once. It works for 24 hours." })
           : result.sign_in_link === "failed" ? t({ id: "auth.notMe.linkFailed", message: "Password sign-in is switched off here and we couldn't email you a sign-in link. Ask the platform administrator to help you back in." })
           : result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
-          : result.email_restored === false ? null : t`Choose a new password from the reset page to sign in again.`}</p>
+          : t`Choose a new password from the reset page to sign in again.`}</p>
         {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}<p>{resetRule(result)}</p></LiveStatus>}
       content={result.sign_in_link ? <SendLinkAgain token={token} /> : undefined}
       primary={result.sign_in_link ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
@@ -111,8 +113,10 @@ export function NotMePage() {
   return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }} eyebrow={t`Security alert`}
     title={t`Didn't do this?`}
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
-      <ul className="grid list-disc gap-1 pl-5">{restores ? <li>{t`bring back this e-mail address;`}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
-        <li>{byLink ? t({ id: "auth.notMe.willSendLink", message: "turn off your current password and email you a link that signs you in once;" })
+      <ul className="grid list-disc gap-1 pl-5">{restores ? <li>{t`bring back this e-mail address;`}</li>
+        : restores === false ? <li>{t({ id: "auth.notMe.leavesNoAddress", message: "remove the address the account has now. This address can't come back, because another account confirmed it by now, so your account has no address until you set a new one;" })}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
+        <li>{restores === false ? t({ id: "auth.notMe.willSendLinkHere", message: "turn off your current password and email a link that signs you in once to this address;" })
+          : byLink ? t({ id: "auth.notMe.willSendLink", message: "turn off your current password and email you a link that signs you in once;" })
           : t`turn off your current password and email you a code to choose a new one.`}</li>
         {planned ? plannedLines(planned).map(line => <li key={line}>{line}</li>) : <>
           <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>

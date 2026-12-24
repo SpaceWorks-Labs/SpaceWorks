@@ -48,3 +48,11 @@ def test_hosting_pages_name_the_overdue_invoice_setting_on_screen():
     for name in ("docs/hosting/managed-spaces.md", "docs/self-hosting.md"):
         page = " ".join(read(name).split())
         assert f"**{label}**" in page and "Auto-enforce" not in page and "(Decision:" not in page, name
+
+
+def test_no_how_to_sends_a_reader_to_an_export_command_that_is_not_for_a_move():
+    """Decision 2294: the Self-host moves screen is the only export for a move."""
+    from tests.docs.test_people_docs import ROOT
+    named = [page.name for page in sorted((ROOT / "docs/how-to").glob("*.md"))
+             if re.search(r"export_tenant_migration_archive|export_portable_tenant_dump", page.read_text(encoding="utf-8"))]
+    assert named == []

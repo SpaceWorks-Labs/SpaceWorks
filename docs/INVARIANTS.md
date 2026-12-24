@@ -8343,6 +8343,11 @@ PORTABLE/Lane D path.
   `manage.py import_portable_tenant_dump` runs the ordinary admission/staging/identity/materialization
   pipeline and then activates the space with the cutover's own verification gates (no pairing receipt:
   the file is handed over offline). An email the target already holds refuses the import (#160(3)).
+  The **Self-host moves** screen is the only way to export a space for a move (decisions 2235, 2294). Starting
+  an export there, or a tenant-migration export in the console, needs an open personal-data window on the
+  space, and each worker checks the window again just before it pauses the space
+  (`move_window.py`). The commands `export_tenant_migration_archive` and `export_portable_tenant_dump` do not
+  check the window and are not for a move; a how-to guide never names them.
   `SelfHostMoveRequest` is platform coordination and travels with nothing, and so do its
   `selfhost_move.*` audit rows (like `tenant_migration.*`, `admission.export_row_policy`), so the
   approving superadmin never enters the space's identity closure.

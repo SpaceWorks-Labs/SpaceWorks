@@ -217,6 +217,8 @@ def _collect_evidence_objects(queryset, result, fixed_makerspace_id):
             raise storage.BackupStorageError(
                 "Evidence expiry is in progress; retry the archive after it completes."
             )
+        if status == "unusable":
+            continue  # No usable file: the row and its reason are archived, the refused bytes are not.
         ownership = {
             "makerspace_id": fixed_makerspace_id or row["makerspace_id"],
             "module_key": "",

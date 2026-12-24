@@ -37,6 +37,7 @@ ENTRIES = (
       ),
       request_refs=("request_id",)),
     P("evidence.receipt_expiry_cancelled", gettext_noop("File kept: its interrupted removal was cancelled")),
+    P("evidence.file_unusable", gettext_noop("Stored file cannot be used"), ("reason",)),
     P("evidence.object_expired", gettext_noop("Evidence object expired"),
       (
           "cutoff",
@@ -90,6 +91,7 @@ ENTRIES = (
       ("loan_id", "request_id"), request_refs=("request_id",)),
     P("public_tool.returned", gettext_noop("Public tool returned")),
     P("qr.box_created", gettext_noop("Qr box created")),
+    P("qr.box_recoded", gettext_noop("Container got a new QR code"), ("qr_id",)),
     P("qr.external_assigned", gettext_noop("External QR code linked"), ("qr_id", "source", "target_type")),
     P("qr.rebound", gettext_noop("Qr rebound")),
     P("qr.revoked", gettext_noop("Qr revoked")),

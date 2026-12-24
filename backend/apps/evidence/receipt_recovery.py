@@ -5,8 +5,13 @@ So this step runs before every retention sweep, also while expiry is switched of
 spaces. A file that is still there goes back to normal; one hidden behind a delete marker is copied
 back; only when no version of it is left does the row end as `expired`. Nothing here deletes a file:
 that is the sweep's own work, so a photo a running sweep may still expire is left to that sweep.
+
+A file that fails the upload checks (not an image, wrong size) would fail them at every run. After
+`TRIES` refusals the row ends as `unusable`: staff see the reason on the record, the stored file stays
+where it is, and backups and moves go on without it. A storage error is not a refusal: it is retried.
 """
 import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -19,6 +24,7 @@ from apps.backup.models import DeploymentRecoveryState
 from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.write_policy import retention_makerspaces
+from apps.storage_capabilities import CapabilityError
 from apps.storage_capabilities.budget import log_traceback, raise_if_fenced
 
 from . import storage
@@ -27,6 +33,8 @@ from .models import EvidencePhoto
 
 logger = logging.getLogger(__name__)
 LIMIT = 20  # a few storage checks each; the next run takes the rest
+TRIES = 3
+REFUSED = re.compile(r"refused:(\d+):")  # how often, kept in `last_error` between two runs
 
 
 def _stuck(now):
@@ -38,21 +46,27 @@ def _stuck(now):
 
 def recover_interrupted_expiries(*, now):
     """Bounded; each space is entered through its own write gate. Returns how many rows were settled."""
+    from apps.operations.cloud_jobs.rotation import take
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
         return 0
     free = getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"
     left, settled, run_id = 5 if free else LIMIT, 0, uuid.uuid4()
-    space_ids = _stuck(now).order_by("evidence__makerspace_id").values_list(
-        "evidence__makerspace_id", flat=True).distinct()
-    for makerspace in Makerspace.objects.filter(pk__in=list(space_ids)).order_by("pk"):
+    waiting = Makerspace.objects.filter(pk__in=_stuck(now).values("evidence__makerspace_id"))
+    # Spaces take turns, and each one visited may try at least one file: files that fail in one
+    # space never use up the run of another.
+    turn = take(waiting, "evidence-recovery", left)
+    spaces = waiting.in_bulk(turn)
+    for index, pk in enumerate(turn):
+        makerspace = spaces.get(pk)
+        if makerspace is None:
+            continue
         with fanout_tenant_write(makerspace.pk, operation="evidence_object_expiry", counts={}) as admitted:
             if not admitted:
                 continue
-            tried, done = _settle_space(makerspace, now=now, run_id=run_id, limit=left)
+            tried, done = _settle_space(makerspace, now=now, run_id=run_id,
+                                        limit=max(1, left // (len(turn) - index)))
         left, settled = left - tried, settled + done
-        if left <= 0:
-            break
     return settled
 
 
@@ -84,7 +98,11 @@ def _settle_space(makerspace, *, now, run_id, limit):
             done += 1
         except Exception as exc:  # one unreadable file never stops the others
             try:
-                _release(claim, exc)
+                reason = _refusal(exc)
+                if reason is None:
+                    _release(claim, exc)
+                else:
+                    _refuse(claim, photo, reason)
             except Exception as release_error:
                 raise_if_fenced(release_error)
                 logger.warning("evidence_recovery_release_failed", extra=extra, exc_info=log_traceback())
@@ -113,14 +131,53 @@ def _file_is_there(photo):
     unattached = photo.consumption_state == EvidencePhoto.ConsumptionState.UNCONSUMED
     if storage.object_exists(staged):
         if not unattached:
-            storage.copy_object(staged, final)
+            storage.copy_object(staged, final, exact_bytes=_accepted_size(photo))
         return True
     for key in (final, staged):
         version = storage.newest_version(key)
         if version is not None:
-            storage.copy_object(key, key if unattached else final, version_id=version)
+            storage.copy_object(key, key if unattached else final, version_id=version,
+                                exact_bytes=_accepted_size(photo))
             return True
     return False
+
+
+def _accepted_size(photo):
+    """The size recorded when the file was accepted: it stays good when a limit is lowered later."""
+    record = getattr(photo, "upload_finalization", None)
+    return record.size_bytes if record is not None and record.status == "finalized" else None
+
+
+def _refusal(exc):
+    """The reason when the file itself failed a check; None for a storage error, which is retried."""
+    if isinstance(exc, storage.EvidenceObjectValidationError):
+        return exc.code
+    cause = exc.__cause__  # `copy_object` wraps what the storage layer refuses
+    if isinstance(cause, CapabilityError) and cause.code == "storage_promotion_size_invalid":
+        return "size_invalid"
+    return None
+
+
+def _refuse(claim, photo, reason):
+    from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+    with transaction.atomic():
+        lock_makerspace(claim.makerspace_id, role="write", no_key=True)
+        state = State.objects.select_for_update().filter(
+            evidence_id=claim.evidence_id, claim_token=claim.token, status=State.Status.EXPIRING).first()
+        if state is None:
+            return
+        before = REFUSED.match(state.last_error)
+        tries = int(before[1]) + 1 if before else 1
+        final = tries >= TRIES
+        state.claim_token = state.claimed_at = None
+        state.last_error = reason if final else f"refused:{tries}:{reason}"
+        if final:
+            state.status = State.Status.UNUSABLE
+        state.save(update_fields=("status", "claim_token", "claimed_at", "last_error", "updated_at"))
+        observe_cleanup(state, photo.makerspace, recovered=final)
+        if final:
+            audit.record(None, "evidence.file_unusable", makerspace=photo.makerspace, target=photo,
+                         meta={"reason": reason})
 
 
 def _keep(claim, photo):

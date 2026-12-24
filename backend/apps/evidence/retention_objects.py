@@ -10,12 +10,14 @@ def retention_object_states(makerspace):
         "status",
         "object_expired_at",
         "expired_size_bytes",
+        "updated_at",
     )
     return {
         row["evidence__object_key"]: {
             "status": row["status"],
             "object_expired_at": row["object_expired_at"],
             "expired_size_bytes": row["expired_size_bytes"],
+            "updated_at": row["updated_at"],
         }
         for row in rows
     }

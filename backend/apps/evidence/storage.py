@@ -75,9 +75,7 @@ def staging_key(final_key):
 
 def delete_object(object_key):
     try:
-        delete_all_versions(
-            _client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=object_key
-        )
+        delete_all_versions(_client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=object_key)
         return True
     except (BotoCoreError, ClientError, OSError, ResponseParserError):
         logger.warning("evidence_object_delete_failed")
@@ -113,9 +111,14 @@ def newest_version(object_key):
         raise StorageUnavailable from exc
 
 
-def copy_object(source_key, dest_key, *, version_id=None):
+def copy_object(source_key, dest_key, *, version_id=None, exact_bytes=None):
+    """`exact_bytes`: the size recorded at acceptance; it counts, not today's limit (decision 2309)."""
+    limit = exact_bytes or settings.EVIDENCE_MAX_BYTES
+
     def validate(snapshot, size):
-        mime = detect_mime_for_key(dest_key, snapshot.read(settings.EVIDENCE_MAX_BYTES + 1))
+        if exact_bytes and size != exact_bytes:
+            raise EvidenceObjectValidationError("size_changed", "Evidence object size changed.")
+        mime = detect_mime_for_key(dest_key, snapshot.read(limit + 1))
         if mime not in allowed_mime_for_key(dest_key, settings.EVIDENCE_ALLOWED_MIME):
             raise EvidenceObjectValidationError("invalid_image", "Evidence object is not a valid image.")
         return mime
@@ -124,7 +127,7 @@ def copy_object(source_key, dest_key, *, version_id=None):
         promote(
             _client(), source_bucket=settings.AWS_STORAGE_BUCKET_NAME,
             source_key=source_key, destination_bucket=settings.AWS_STORAGE_BUCKET_NAME,
-            destination_key=dest_key, max_bytes=settings.EVIDENCE_MAX_BYTES,
+            destination_key=dest_key, max_bytes=limit,
             validate=validate, source_version=version_id,
         )
     except (BotoCoreError, ClientError, OSError, ResponseParserError, KeyError, TypeError) as exc:
@@ -203,9 +206,7 @@ def validate_evidence_object(object_key):
     if size == 0:
         raise EvidenceObjectValidationError("empty", "Evidence object is empty.")
     if size > settings.EVIDENCE_MAX_BYTES:
-        raise EvidenceObjectValidationError(
-            "too_large", "Evidence object exceeds the size limit."
-        )
+        raise EvidenceObjectValidationError("too_large", "Evidence object exceeds the size limit.")
 
     body = None
     try:
@@ -239,9 +240,7 @@ def validate_evidence_object(object_key):
 
     content_type = detect_mime_for_key(object_key, data)
     if content_type not in allowed_mime_for_key(object_key, settings.EVIDENCE_ALLOWED_MIME):
-        raise EvidenceObjectValidationError(
-            "invalid_image", "Evidence object is not a valid image."
-        )
+        raise EvidenceObjectValidationError("invalid_image", "Evidence object is not a valid image.")
     return EvidenceValidationResult(size=size, content_type=content_type)
 
 def presigned_get_url(object_key, *, filename=None, content_type=None):

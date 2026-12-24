@@ -46,7 +46,7 @@ def verify_import_object_ownership(job, *, rows=None):
     expired_private = {
         (TenantImportObject.BucketKind.PRIVATE, key)
         for key in target.evidence_photos.filter(
-            object_retention_state__status="expired"
+            object_retention_state__status__in=("expired", "unusable")
         ).values_list("object_key", flat=True)
     }
     owned -= expired_private

@@ -10,7 +10,7 @@ class EvidenceRetentionSerializer(serializers.Serializer):
     """Retention coordination only: ``null`` on the event means no state row exists,
     which is NOT a claim that the bytes are available."""
 
-    state = serializers.ChoiceField(choices=["expiring", "expired"])
+    state = serializers.ChoiceField(choices=["expiring", "expired", "unusable"])
     object_expired_at = serializers.DateTimeField(allow_null=True)
 
 

@@ -164,10 +164,11 @@ class ReceiptUrlView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Finance"], summary="A short-lived link to an entry's receipt (photo or PDF)",
-                   responses={200: ReceiptUrlSerializer, 410: EvidenceExpiredResponseSerializer,
+                   responses={200: ReceiptUrlSerializer, 409: OpenApiResponse(ErrorSerializer, description="`evidence_unusable`."), 410: EvidenceExpiredResponseSerializer,
                               503: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id, entry_id):
         from apps.evidence.models import EvidenceObjectRetentionState
+        from apps.evidence.responses import unusable_response
         from apps.evidence.storage import StorageUnavailable, object_exists, presigned_get_url, staging_key
 
         _space, view = space_finance(request, makerspace_id)
@@ -178,7 +179,9 @@ class ReceiptUrlView(APIView):
         # An older sweep that crashed half-way left "expiring": then only the storage knows.
         S = EvidenceObjectRetentionState.Status
         state = EvidenceObjectRetentionState.objects.filter(
-            evidence_id=entry.receipt_id, status__in=(S.EXPIRED, S.EXPIRING)).first()
+            evidence_id=entry.receipt_id, status__in=(S.EXPIRED, S.EXPIRING, S.UNUSABLE)).first()
+        if state is not None and state.status == S.UNUSABLE:
+            return unusable_response(state.last_error)
         try:
             key = entry.receipt.object_key
             if state is not None and state.status == S.EXPIRING and not object_exists(key):

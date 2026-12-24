@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.evidence import receipt_recovery, services_retention, storage
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+from apps.storage_capabilities import CapabilityError
 
 FINAL = "evidence/1/issue/abc"
 STAGED = "staging/" + FINAL
@@ -31,7 +32,7 @@ def _use(monkeypatch, bucket):
     monkeypatch.setattr(storage, "deletion_contract", lambda client, name: False)
     monkeypatch.setattr(storage, "object_exists", lambda key: key in bucket.current)
     monkeypatch.setattr(storage, "copy_object",
-                        lambda source, dest, version_id=None: bucket.copies.append((source, dest, version_id)))
+                        lambda source, dest, version_id=None, exact_bytes=None: bucket.copies.append((source, dest, version_id)))
 
 
 def _version(key, version, day):
@@ -107,6 +108,86 @@ def test_the_sweep_settles_first_whatever_the_switch_says(monkeypatch, settings,
     except Stop:
         pass
     assert len(calls) == called
+
+
+def _wrapped(cause):
+    error = storage.StorageUnavailable()
+    error.__cause__ = cause
+    return error
+
+
+@pytest.mark.parametrize("error,reason", [
+    (storage.EvidenceObjectValidationError("invalid_image", "no"), "invalid_image"),
+    (_wrapped(CapabilityError("storage_promotion_size_invalid")), "size_invalid"),
+    (_wrapped(CapabilityError("storage_final_already_exists")), None),
+    (_wrapped(OSError("down")), None),
+    (storage.StorageUnavailable(), None),
+])
+def test_only_a_file_that_failed_a_check_counts_as_refused(error, reason):
+    assert receipt_recovery._refusal(error) == reason
+
+
+def test_an_oversized_file_is_told_from_an_unreachable_store(monkeypatch):
+    """Through the real copy: the storage layer's size refusal arrives wrapped."""
+    class Client:
+        def head_object(self, **_):
+            return {"ContentLength": 10 ** 12, "VersionId": "v"}
+
+    monkeypatch.setattr(storage, "_client", Client)
+    monkeypatch.setattr("apps.storage_capabilities.promotion.require_capability", lambda *args: None)
+    with pytest.raises(storage.StorageUnavailable) as caught:
+        storage.copy_object(STAGED, FINAL)
+    assert receipt_recovery._refusal(caught.value) == "size_invalid"
+
+
+@pytest.mark.parametrize("stored,content,reason", [
+    (20, "image/png", None), (19, "image/png", "size_changed"), (21, "image/png", "size_invalid"),
+    (20, "text/html", "invalid_image"),
+])
+def test_an_accepted_file_stays_good_under_a_lower_limit(monkeypatch, settings, stored, content, reason):
+    """Decision 2309: the recorded size counts, not today's limit; the image check stays."""
+    import io
+    copied = []
+
+    def promote(client, *, max_bytes, validate, **_):
+        if stored > max_bytes:
+            raise CapabilityError("storage_promotion_size_invalid")
+        validate(io.BytesIO(b"x" * stored), stored)
+        copied.append(stored)
+
+    settings.EVIDENCE_MAX_BYTES = 10
+    settings.EVIDENCE_ALLOWED_MIME = ["image/png"]
+    monkeypatch.setattr(storage, "_client", lambda: None)
+    monkeypatch.setattr(storage, "promote", promote)
+    monkeypatch.setattr(storage, "detect_mime_for_key", lambda key, data: content)
+    monkeypatch.setattr(storage, "object_exists", lambda key: False)
+    monkeypatch.setattr(storage, "newest_version", lambda key, **_: "v1" if key == FINAL else None)
+    photo = SimpleNamespace(object_key=FINAL, consumption_state="consumed", upload_finalization=SimpleNamespace(
+        status="finalized", size_bytes=20, updated_at=timezone.now()))
+    if reason is None:
+        assert receipt_recovery._file_is_there(photo) is True
+        assert copied == [20]
+        return
+    with pytest.raises(Exception) as caught:
+        receipt_recovery._file_is_there(photo)
+    assert receipt_recovery._refusal(caught.value) == reason
+    assert copied == []
+
+
+def test_backups_go_on_without_an_unusable_file():
+    from apps.backup.object_reference_retention import evidence_projection
+    assert evidence_projection({"object_retention_state__status": "unusable"}, None).capture is False
+
+
+def test_staff_read_why_a_file_cannot_be_used():
+    from apps.evidence.admin import EvidencePhotoAdmin
+    from apps.evidence.responses import unusable_response
+    state = SimpleNamespace(status="unusable", last_error="invalid_image")
+    answer = unusable_response(state.last_error)
+    assert (answer.status_code, answer.data["code"]) == (409, "evidence_unusable")
+    assert "not a valid image" in answer.data["detail"]
+    photo = SimpleNamespace(object_retention_state=state)
+    assert EvidencePhotoAdmin._expired_label(photo) == "Unusable: invalid_image"
 
 
 @pytest.fixture
@@ -191,3 +272,65 @@ def test_a_photo_abandoned_cleanup_owns_is_not_touched(lab, monkeypatch):
     EvidenceObjectRetentionState.objects.update(status="cleaning")
     _use(monkeypatch, Bucket({photo.object_key}))
     assert receipt_recovery.recover_interrupted_expiries(now=timezone.now()) == 0
+
+
+@pytest.mark.django_db
+def test_a_refused_file_ends_unusable_after_three_tries_and_blocks_nothing(lab, monkeypatch, tmp_path):
+    from apps.audit.models import AuditLog
+    from apps.backup.storage import BackupStorageError
+    from apps.tenant_migration.object_export import capture_tenant_objects
+    from tests.test_evidence import authenticated_client, detail_url
+    photo = _stuck(lab, "refused")
+    bucket = Bucket({storage.staging_key(photo.object_key)})
+    _use(monkeypatch, bucket)
+
+    def refuse(*args, **kwargs):
+        raise storage.EvidenceObjectValidationError("invalid_image", "no")
+
+    monkeypatch.setattr(storage, "copy_object", refuse)
+    for _ in range(2):
+        receipt_recovery.recover_interrupted_expiries(now=timezone.now())
+        with pytest.raises(BackupStorageError):
+            _collect(lab[0])
+    receipt_recovery.recover_interrupted_expiries(now=timezone.now())
+    state = EvidenceObjectRetentionState.objects.get(evidence=photo)
+    assert (state.status, state.last_error, state.claim_token) == ("unusable", "invalid_image", None)
+    assert bucket.current == {storage.staging_key(photo.object_key)}
+    assert AuditLog.objects.get(action="evidence.file_unusable").meta["reason"] == "invalid_image"
+    _collect(lab[0])
+    modes = {"private": "versioned", "public_image": "versioned"}
+    record, = capture_tenant_objects(tmp_path, lab[0], modes)
+    assert (record["source_key"], record["retention_state"], record["size"]) == (photo.object_key, "expired", 0)
+    answer = authenticated_client(lab[1]).get(detail_url(photo))
+    assert (answer.status_code, answer.json()["code"]) == (409, "evidence_unusable")
+
+
+@pytest.mark.django_db
+def test_an_unreachable_store_is_tried_for_ever(lab, monkeypatch):
+    photo = _stuck(lab, "down")
+    _use(monkeypatch, Bucket())
+    monkeypatch.setattr(storage, "object_exists", lambda key: (_ for _ in ()).throw(storage.StorageUnavailable()))
+    for _ in range(5):
+        receipt_recovery.recover_interrupted_expiries(now=timezone.now())
+    assert EvidenceObjectRetentionState.objects.get(evidence=photo).status == "expiring"
+
+
+@pytest.mark.django_db
+def test_failing_files_of_one_space_never_hold_up_the_next_space(lab, monkeypatch):
+    from django.core.cache import cache
+    from tests.evidence.test_object_retention import make_manager, make_space
+    cache.clear()
+    monkeypatch.setattr(receipt_recovery, "LIMIT", 1)
+    later = make_space("b24-later")
+    broken, fine = _stuck(lab, "broken"), _stuck((later, make_manager("b24-later-manager", later)), "fine")
+
+    def exists(key):
+        if key.endswith("broken"):
+            raise storage.StorageUnavailable
+        return key == fine.object_key
+
+    _use(monkeypatch, Bucket())
+    monkeypatch.setattr(storage, "object_exists", exists)
+    receipt_recovery.recover_interrupted_expiries(now=timezone.now())
+    receipt_recovery.recover_interrupted_expiries(now=timezone.now())
+    assert list(EvidenceObjectRetentionState.objects.values_list("evidence_id", flat=True)) == [broken.pk]

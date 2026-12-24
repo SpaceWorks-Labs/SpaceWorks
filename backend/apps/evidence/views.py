@@ -26,7 +26,7 @@ from apps.evidence.serializers import (
     EvidenceUrlRequestSerializer,
     EvidenceUrlResponseSerializer,
 )
-from apps.evidence.responses import storage_unavailable_response
+from apps.evidence.responses import storage_unavailable_response, unusable_response
 from apps.evidence.services_upload import issue_upload
 from apps.evidence.storage import (
     StorageUnavailable,
@@ -115,6 +115,8 @@ class EvidenceDetailView(generics.RetrieveAPIView):
             before=lambda space_id: require_module(space_id, "evidence_uploads"),
         )
         self.check_object_permissions(self.request, photo)
+        from apps.hardware_requests.loan_scope import require_photo_in_scope
+        require_photo_in_scope(self.request.user, photo)  # decision 2301: as the loan it belongs to
         return photo
 
     @extend_schema(
@@ -125,8 +127,8 @@ class EvidenceDetailView(generics.RetrieveAPIView):
             409: OpenApiResponse(
                 EvidenceCleaningResponseSerializer,
                 description=(
-                    "The evidence object is missing (evidence_not_uploaded), or an abandoned "
-                    "upload is being cleaned (evidence_cleanup_in_progress)."
+                    "The evidence object is missing (evidence_not_uploaded), an abandoned upload is being "
+                    "cleaned (evidence_cleanup_in_progress), or the stored file failed the checks (evidence_unusable)."
                 ),
             ),
             410: EvidenceExpiredResponseSerializer,
@@ -142,8 +144,11 @@ class EvidenceDetailView(generics.RetrieveAPIView):
             status__in=(
                 EvidenceObjectRetentionState.Status.EXPIRED,
                 EvidenceObjectRetentionState.Status.CLEANING,
+                EvidenceObjectRetentionState.Status.UNUSABLE,
             ),
         ).first()
+        if retention_state is not None and retention_state.status == EvidenceObjectRetentionState.Status.UNUSABLE:
+            return unusable_response(retention_state.last_error)
         if (
             retention_state is not None
             and retention_state.status == EvidenceObjectRetentionState.Status.CLEANING

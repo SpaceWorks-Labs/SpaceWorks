@@ -31,6 +31,8 @@ def evidence_projection(row, capture_at):
     expired_at = row.get("object_retention_state__object_expired_at")
     if state in {"expiring", "cleaning"}:
         raise BackupBuildError("Evidence expiry or cleanup is in progress; retry archive capture later.")
+    if state == "unusable":
+        return RetentionProjection(capture=False)  # the refused file is not evidence; the row says why
     if state not in {"live", "expired"} or (state == "expired" and expired_at is None):
         raise BackupBuildError("Evidence has an invalid retention state.")
     return RetentionProjection(state, expired_at, row.get("object_retention_state__expired_size_bytes"))

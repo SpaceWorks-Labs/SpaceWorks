@@ -47,6 +47,8 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         if state.status == EvidenceObjectRetentionState.Status.CLEANING:
             # Never presign or fall back to staging while abandoned-upload cleanup runs.
             return "Abandoned-upload cleanup in progress"
+        if state.status == EvidenceObjectRetentionState.Status.UNUSABLE:
+            return f"Unusable: {state.last_error}"
         if state.status != EvidenceObjectRetentionState.Status.EXPIRED:
             return None
         return f"Expired at {state.object_expired_at:%Y-%m-%d %H:%M:%S %Z}"
@@ -86,7 +88,7 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         if not obj or not getattr(obj, "object_key", ""):
             return "—"
         if label := self._expired_label(obj):
-            return "Cleaning" if label.startswith("Abandoned") else "Expired"
+            return "Cleaning" if label.startswith("Abandoned") else label.split(maxsplit=1)[0].rstrip(":")
         try:
             url = presigned_get_url(obj.object_key)
         except Exception:

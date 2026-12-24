@@ -55,10 +55,14 @@ def capture_tenant_objects(root, makerspace, storage_modes):
                 raise SourceMigrationObjectError(
                     source_key, "is being cleaned as an abandoned upload; retry after the sweep"
                 )
-            if retention and retention["status"] == EvidenceObjectRetentionState.Status.EXPIRED:
+            unusable = bool(retention) and retention["status"] == EvidenceObjectRetentionState.Status.UNUSABLE
+            if unusable or (retention and retention["status"] == EvidenceObjectRetentionState.Status.EXPIRED):
+                # An unusable photo travels like an expired one: its row and reason, without the refused file.
+                # Only an expired one promises that its file is gone here.
                 try:
-                    storage.assert_object_absent(bucket, source_key)
-                    storage.assert_object_absent(bucket, staging_key(source_key))
+                    if not unusable:
+                        storage.assert_object_absent(bucket, source_key)
+                        storage.assert_object_absent(bucket, staging_key(source_key))
                 except Exception as exc:
                     raise SourceMigrationObjectError(
                         source_key, "is marked expired but bytes still exist"
@@ -72,7 +76,7 @@ def capture_tenant_objects(root, makerspace, storage_modes):
                         "version_id": None,
                         "content_type": "",
                         "retention_state": "expired",
-                        "object_expired_at": retention["object_expired_at"].isoformat(),
+                        "object_expired_at": (retention["object_expired_at"] or retention["updated_at"]).isoformat(),
                         "expired_size_bytes": retention["expired_size_bytes"],
                     }
                 )

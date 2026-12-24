@@ -71,6 +71,9 @@ class EvidenceObjectRetentionState(models.Model):
         # Abandoned-upload cleanup owns the row: attachment is blocked while object
         # deletion runs outside the database transaction.
         CLEANING = "cleaning", "Cleaning"
+        # Final, but nothing was deleted: the only file left failed the upload checks when an
+        # interrupted expiry was settled. `last_error` holds the reason code (receipt_recovery).
+        UNUSABLE = "unusable", "Unusable"
 
     # NOT primary_key=True: tenant migration only supports an auto-integer or UUID
     # primary key. PROTECT, not CASCADE: Django's collector must never erase this
@@ -105,6 +108,12 @@ class EvidenceObjectRetentionState(models.Model):
                     | Q(
                         status="expiring",
                         object_expired_at__isnull=True,
+                    )
+                    | Q(
+                        status="unusable",
+                        object_expired_at__isnull=True,
+                        claim_token__isnull=True,
+                        claimed_at__isnull=True,
                     )
                     | (
                         Q(status="cleaning")

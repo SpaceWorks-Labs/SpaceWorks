@@ -66,7 +66,7 @@ EDIT_FLOW_MATRIX = {
                          "tests/test_audit_verification_api.py::test_same_filters_deduplicate_and_different_filters_are_busy"],
                 "closed_or_archived": ["tests/test_audit_verification_api.py::test_archived_makerspaces_are_404_for_a_superadmin",
                                        "tests/test_audit_verification_api.py::test_a_stale_active_run_is_timed_out_before_admission"]},
-        roles=["tests/test_audit_verification_api.py::test_scope_inventory_custom_and_org_readers_allowed_others_404"],
+        roles=["tests/test_audit_verification_api.py::test_only_a_reader_of_the_whole_space_may_use_checks"],
         tenancy=SPACE_TENANCY),
     ("command", "provision_audit_mac_keys"): _cmd(
         ["tests/audit/test_operator_commands_cx6.py::test_global_and_all_provisioning_keep_existing_keys"],

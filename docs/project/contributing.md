@@ -87,7 +87,10 @@ Each recipe ends with the command that proves it.
 2. A public route needs an entry in `backend/apps/apiclients/scope_registry_routes.py`. Every route must be either
    registered or deliberately excluded.
 3. A route that changes data needs a race case in `backend/tests/write_admission_census/`, and an audit entry.
-4. Regenerate `frontend/openapi-schema.json` and `frontend/src/generated/api.ts`.
+4. Regenerate the schema, then the client types. The first command does not run on Windows itself, so use the running
+   stack: `./scripts/dev.sh exec -T backend python manage.py spectacular --format openapi-json > frontend/openapi-schema.json`.
+   On Linux without containers, run `python manage.py spectacular --format openapi-json --file ../frontend/openapi-schema.json`
+   in `backend/`. Then run `npm run generate:api` in `frontend/`, which writes `frontend/src/generated/api.ts`.
 5. Prove it: `./scripts/dev.sh test tests/test_apiclient_scope_registry.py tests/test_write_admission_race_census.py`
 
 ### Add a migration

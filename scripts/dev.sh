@@ -109,7 +109,7 @@ affected() {
 }
 
 test_areas() {
-  local selectors=() args=() expression marker="" has_area=0
+  local selectors=() args=() expression marker="" has_area=0 selector_python=python
   while (($#)); do
     case "$1" in
       --area|--area-affected)
@@ -126,7 +126,8 @@ test_areas() {
   if [[ -n "${TEST_ENTRYPOINT:-}" ]]; then
     echo "Area selection requires pytest (unset TEST_ENTRYPOINT)." >&2; return 2
   fi
-  expression="$(python "$HOST_ROOT/backend/tests/areas.py" "${selectors[@]}")" || return
+  command -v python >/dev/null 2>&1 || selector_python=python3
+  expression="$("$selector_python" "$HOST_ROOT/backend/tests/areas.py" "${selectors[@]}")" || return
   if [[ "$expression" == NONE ]]; then echo "No changed areas."; return; fi
   if [[ "$expression" == ALL ]]; then test_suite "${args[@]}"; return; fi
   # All pytest marker aliases share one value; the last explicit filter wins.

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from .route_facts import registered_tasks
+
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_MAPS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").glob("SOURCE-MAP*.md"))
 MAINTAINED = ["ARCHITECTURE.md", ".github/DEVELOPMENT.md", ".github/CONTRIBUTING.md", "docs/DEV-WORKFLOW.md",
@@ -43,7 +45,15 @@ def test_setup_guide_lists_every_required_key():
     keys = re.findall(r'"([A-Z_]+_KEY)"', script) + re.findall(r'f"([A-Z_]+)=', script)
     assert len(keys) >= 4
     assert set(keys) <= names, "throwaway_keys.py prints a key the setup guide leaves out"
-    assert "throwaway_keys.py" in read(".github/DEVELOPMENT.md")
+    guide = read(".github/DEVELOPMENT.md")
+    assert "throwaway_keys.py" in guide
+    # r2 F4: without this the seeded superadmin cannot sign in from the frontend's address.
+    assert "PLATFORM_STAFF_ORIGINS" in names
+    assert {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"} <= names and "db minio createbuckets" in guide
+    # Ubuntu and WSL2 have no `python` until a virtual environment is active.
+    before_venv = guide[:guide.index("source .venv/bin/activate")]
+    assert re.findall(r"^python .*", before_venv, re.M) == []
+    assert "python3-cryptography" in before_venv
     for name in ("ARCHITECTURE.md", "docs/project/contributing.md"):
         assert "./scripts/dev.sh up --build" in read(name) and ".github/DEVELOPMENT.md" in read(name)
 
@@ -112,3 +122,16 @@ def test_every_scheduled_task_is_in_the_background_jobs_page():
                if entry["task"] not in page
                and "`" + re.sub(r"^apps\.\w+\.", "", entry["task"]) + "`" not in page]
     assert missing == []
+
+
+def job_rows(page):
+    """`apps.<app>.<task>` for each table row under an app heading."""
+    return [f"apps.{app}.{task}" for app, body in re.findall(r"^### (\w+)\n(.*?)(?=^### |\Z)", page, re.M | re.S)
+            for task in re.findall(r"^\| `([\w.]+)` \|", body, re.M)]
+
+
+def test_every_row_of_the_background_jobs_page_is_a_real_task():
+    rows = job_rows(read("docs/architecture/background-jobs.md"))
+    assert len(rows) > 50
+    assert [row for row in rows if row not in registered_tasks()] == []
+    assert job_rows("### payments\n\n| `tasks.gone` | daily |\n") == ["apps.payments.tasks.gone"]

@@ -15,12 +15,15 @@ cd SpaceWorks
 You need Docker and Bash. On Windows, use WSL2 or run the script from Git Bash with Docker Desktop.
 
 The backend will not start without its encryption keys. On a new checkout, create the root `.env` once.
-The script prints throwaway keys and needs Python with the `cryptography` package
-(`pip install cryptography`). Do not run this over an `.env` you already have.
+The script prints throwaway keys and needs Python 3 with the `cryptography` package. On Ubuntu and WSL2, install it
+with `sudo apt install python3-cryptography`; elsewhere, use `python3 -m pip install cryptography`. Do not run this
+over an `.env` you already have.
 
 ```bash
-python scripts/ci/throwaway_keys.py > .env
+python3 scripts/ci/throwaway_keys.py > .env
 ```
+
+In Git Bash on Windows the command is `python`, not `python3`.
 
 Keep that file: data written with these keys cannot be read without them. Then:
 
@@ -44,9 +47,9 @@ Use this only when you cannot run the whole stack in Docker. The backend does no
 because `apps/backup` needs `fcntl`. You need Python 3.12 or newer, and Node 20.19+ or 22.12+.
 
 ```bash
-docker compose up -d db
+docker compose up -d db minio createbuckets
 cd backend
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -62,9 +65,15 @@ DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 DATABASE_URL=postgres://makerspace:makerspace@localhost:5432/makerspace_manager
 CORS_ALLOWED_ORIGINS=http://localhost:5000,http://localhost:5173
+PLATFORM_STAFF_ORIGINS=http://localhost:5000,http://localhost:5173
+AWS_ACCESS_KEY_ID=minioadmin
+AWS_SECRET_ACCESS_KEY=minioadmin
 ```
 
-`python ../scripts/ci/throwaway_keys.py` prints a value for each of the four keys. Paste them in, keep the
+`PLATFORM_STAFF_ORIGINS` names the addresses where the `superadmin` account may sign in. The two `AWS_` values are the
+local MinIO's own; without them every upload fails.
+
+With the environment active, `python ../scripts/ci/throwaway_keys.py` prints a value for each of the four keys. Paste them in, keep the
 file private and never use these keys outside your own machine. Then:
 
 ```bash

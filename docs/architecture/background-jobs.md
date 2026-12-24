@@ -125,6 +125,7 @@ How to read the columns:
 | Task | Schedule | Cloud | Switch | Gate | Limits | Purpose |
 |---|---|---|---|---|---|---|
 | `tasks.process_bulk_import_job` | on demand | - | `bulk_import` | row: BulkImportJob | - | Runs one staff bulk-import job. |
+| `tasks.purge_expired_import_payloads` | cron(hour=4, minute=10) | 1440 min | platform | per tenant | - | Deletes the file and detailed results of a bulk import 30 days after it ended; its counts and status stay. |
 
 ### apiclients
 
@@ -364,7 +365,6 @@ How to read the columns:
 
 | Task | Schedule | Cloud | Switch | Gate | Limits | Purpose |
 |---|---|---|---|---|---|---|
-| `tasks.purge_expired_import_payloads` | cron(hour=4, minute=10) | 1440 min | platform | per tenant | - | Deletes the file and detailed results of a bulk import 30 days after it ended; its counts and status stay. |
 | `tasks.run_space_schedules_task` | cron(minute=23) | 60 min | platform | exempt | - | Scheduled archive and purge run the express lifecycle exclusions; reminders are platform mail. |
 | `tasks.send_announcement_emails_task` | cron(minute=*/5) | 5 min | platform | exempt | - | Platform announcements: platform rows and platform mail only, no tenant writes. |
 

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices import services_adapter_admin as admin
 from apps.devices import services_adapter_commands as commands
@@ -23,6 +24,7 @@ from apps.devices.openapi_adapter_staff import RESPONSES as DOC
 from apps.devices.serializers_adapter import (
     BindingCreateSerializer, BindingSerializer, CommandCreateSerializer, CommandSerializer, EventSerializer,
 )
+from apps.makerspaces.member_unit_scope import is_narrowed
 
 TAG = "Device adapters (staff)"
 ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text) for code, text in (
@@ -118,4 +120,5 @@ class AdapterEventListView(APIView):
     def get(self, request, pk):
         device = scoped_adapter(request.user, pk)
         rows = visible_rows(request.user, device, admin.recent_events_queryset(device))[:50]
-        return Response(EventSerializer(rows, many=True).data)
+        limited = is_narrowed(request.user, device.makerspace_id, rbac.Action.MANAGE_DEVICES)
+        return Response(EventSerializer(rows, many=True, context={"hide_scanned_text": limited}).data)

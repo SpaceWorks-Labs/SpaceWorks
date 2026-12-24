@@ -77,12 +77,21 @@ class CommandSerializer(serializers.ModelSerializer):
 
 
 class EventSerializer(serializers.ModelSerializer):
-    data = serializers.JSONField(source="reported_data", read_only=True)
+    data = serializers.SerializerMethodField(help_text=(
+        "What the adapter reported. A role limited to one unit does not get the `value` of `scan.reported`: "
+        "it may be a member's card code."))
 
     class Meta:
         model = AdapterEvent
         fields = ("id", "binding", "operation_id", "event_type", "capability", "data", "observed_at", "received_at")
         read_only_fields = fields
+
+    @extend_schema_field(serializers.JSONField())
+    def get_data(self, event):
+        data = event.reported_data
+        if self.context.get("hide_scanned_text") and event.event_type == "scan.reported":
+            data.pop("value", None)  # decision 2296; `reported_data` is a fresh dict, never the stored row
+        return data
 
 
 class PoseWriteSerializer(StrictSerializer):

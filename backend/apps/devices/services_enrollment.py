@@ -16,14 +16,16 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.accounts import rbac
 from apps.devices import protocol
 from apps.devices.errors import DeviceKeyConflict, EnrollmentGone, EnrollmentRejected
-from apps.devices.models import AdapterWatch, Device, DeviceEnrollment
+from apps.devices.models import AdapterBinding, AdapterWatch, Device, DeviceEnrollment
 from apps.devices.services_events import EventType, record_device_event
 from apps.devices.services_locks import lock_tenant, require_staff_device_management
 from apps.ed25519 import Ed25519Error, fingerprint_public_key, verify_bytes
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 Purpose = DeviceEnrollment.Purpose
 _PURPOSE_BY_STATUS = {
@@ -48,6 +50,21 @@ def _check_reactivation_quota(makerspace, device):
 
         require_adapters(makerspace.pk)
         check_extra_quota(makerspace, "adapter_bridges")
+
+
+def serves_every_unit(device):
+    """An adapter runs shared machines, so whoever holds its key can lease the jobs and files of every unit.
+
+    A new adapter that nothing is bound to yet serves nobody.
+    """
+    return device.kind == Device.Kind.ADAPTER and (
+        device.status != Device.Status.PENDING or AdapterBinding.objects.filter(device=device).exists())
+
+
+def _require_key_authority(actor, device):
+    """Decision 2296: a new key for a working adapter needs whole-space authority."""
+    if actor is not None and serves_every_unit(device):
+        require_space_wide(actor, device.makerspace_id, rbac.Action.MANAGE_DEVICES)
 
 
 def open_enrollment(actor, makerspace, device, *, now=None):
@@ -76,6 +93,7 @@ def start_enrollment(actor, device_id):
         makerspace = lock_tenant(makerspace_id)
         require_staff_device_management(actor, makerspace.pk)
         device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
+        _require_key_authority(actor, device)
         if device.status == Device.Status.REVOKED:
             _check_reactivation_quota(makerspace, device)
         return open_enrollment(actor, makerspace, device)
@@ -107,6 +125,10 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
         raise ValidationError({"detail": str(exc)}) from exc
     with transaction.atomic():
         makerspace, device, enrollment = _locked(enrollment_id, token)
+        try:
+            _require_key_authority(enrollment.created_by, device)
+        except PermissionDenied as exc:  # opened before its staff member was limited to one unit
+            raise EnrollmentRejected() from exc
         if (
             not enrollment.challenge_digest
             or not hmac.compare_digest(enrollment.challenge_digest, protocol.sha256_hex(raw_challenge))

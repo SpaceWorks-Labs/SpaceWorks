@@ -111,6 +111,8 @@ class DeviceEnrollmentCreateView(DeviceObjectMixin, APIView):
 
     @extend_schema(
         summary="Issue a new enrollment (enroll, rotate or reactivate by device status)",
+        description="A device adapter that is or was in use runs shared machines, so a role limited to one unit "
+                    "gets 403 `unit_scope_forbids`.",
         request=None,
         responses={201: EnrollmentGrantSerializer, **ERRORS},
     )

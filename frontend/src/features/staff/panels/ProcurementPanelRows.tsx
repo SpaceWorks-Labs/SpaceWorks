@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { DetailLayout } from "../../../components/layouts";
 import { useEffect, useState } from "react";
@@ -28,6 +29,8 @@ export type ToBuyItem = {
   actual_unit_cost: string | null;
   actual_currency?: string;
   purchase_recorded?: boolean;
+  /** Your role is limited to one unit and this item was not added by it (decision 2296). */
+  outside_own_unit?: boolean;
   purchaser_username: string | null;
   ordered_at: string | null;
   received_at: string | null;
@@ -123,7 +126,8 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={labelStatus(item.status)} tone={item.status === "received" ? "success" : "neutral"} />
         {next ? <button className="desk-button-ghost" disabled={updatePending} onClick={advance}>{updatePending ? <><BoxArt size={16} mono />{t`Saving…`}</> : nextLabel}</button> : item.status === "received" && !moved && !item.source_shop_variant ? <button className="desk-button-ghost" onClick={onMove}>{item.source_consumable ? t`Refill consumable` : t`Move to inventory`}</button> : null}
         <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Edit`, onClick: () => setOpen(true) },
-          ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought }] : []),
+          ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought, disabled: item.outside_own_unit === true,
+            disabledReason: t`Your role is limited to one unit, and this item was not added by it.` }] : []),
           ...(cancellable ? [{ label: t`Cancel request`, disabled: updatePending, onClick: () => onSave({ status: "cancelled" as const }),
             confirm: { title: t`Cancel ${ph({ name: item.name })}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),
           { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending || settled || received, disabledReason: moved ? t`Already moved to inventory: the purchase and its receipts are kept as a record.` : recordedHint ?? (received ? t`This purchase was received, so it and its receipts are kept as a record.` : undefined), onClick: () => setConfirmDelete(true) }]} />
@@ -133,7 +137,7 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
       main={<div className="grid gap-4"><ItemLink link={item.link} />
         {draft.status === "received" && item.status !== "received" ? <p className="text-sm text-muted">{t`Record the actual unit cost and attach the receipt, then save to mark it received.`}</p> : null}
         <p className="text-sm text-muted">{t`Estimated unit cost: ${estimate} · Purchaser: `}{item.purchaser_username ?? t`Unassigned`}</p>
-        {item.ordered_at ? <p>{t`Ordered `}<RelativeTime date={item.ordered_at} /></p> : null}{item.received_at ? <p>{t`Received `}<RelativeTime date={item.received_at} /></p> : null}
+        {item.ordered_at ? <p><Trans>Ordered <RelativeTime date={item.ordered_at} inline /></Trans></p> : null}{item.received_at ? <p><Trans>Received <RelativeTime date={item.received_at} inline /></Trans></p> : null}
         <Field label={t`Vendor for ${ph({ name: item.name })}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setEdits({ ...edits, vendor_name: event.target.value })} /></Field>
         <Field label={t`Actual unit cost for ${ph({ name: item.name })}`} hint={actualCurrency?.toUpperCase()}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={draft.actual_unit_cost} onChange={event => setEdits({ ...edits, actual_unit_cost: event.target.value })} /></Field>
         <Field label={t`Status for ${ph({ name: item.name })}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.filter(status => !received || status === "received" || status === "cancelled").map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>

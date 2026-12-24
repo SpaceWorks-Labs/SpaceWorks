@@ -7,6 +7,9 @@ import { useOperationId } from "./eventProgramme/useOperationId";
 import { opsStatusLabel } from "./opsPresentation";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnitLimited } from "./units/unitLimit";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const fieldLabel = "grid gap-1 text-sm font-semibold text-ink";
 const stateLabels = (): Record<BookingCampaign["statuses"][number], string> => ({ confirmed: t`Confirmed`, pending: t`Pending` });
@@ -14,14 +17,16 @@ type Pending = { row: BookingCampaign; action: "queue" | "cancel" };
 const when = (value: string) => new Date(value).toLocaleString(formatLocale());
 
 /** P4-F3: sending is an irreversible mass email, so both actions name the broadcast and ask first. */
-function confirmCopy({ row, action }: Pending) {
+function confirmCopy({ row, action }: Pending, limited: boolean) {
   const subject = row.subject;
   const states = row.statuses.map((status) => stateLabels()[status]).join(", ");
   const from = when(row.window_start);
   const to = when(row.window_end);
   return action === "queue"
     ? { title: t`Send this broadcast?`, confirm: t`Send broadcast`,
-      message: t`“${ph({ subject })}” goes by email to every account with a ${ph({ states })} reservation starting between ${ph({ from })} and ${ph({ to })}. Accepted emails cannot be recalled.` }
+      message: limited
+        ? t({ id: "bookings.broadcasts.confirmOwnUnit", message: `“${ph({ subject })}” goes by email to every account of your unit with a ${ph({ states })} reservation starting between ${ph({ from })} and ${ph({ to })}. Accepted emails cannot be recalled.` })
+        : t`“${ph({ subject })}” goes by email to every account with a ${ph({ states })} reservation starting between ${ph({ from })} and ${ph({ to })}. Accepted emails cannot be recalled.` }
     : { title: t`Cancel this broadcast?`, confirm: t`Cancel broadcast`,
       message: t`“${ph({ subject })}” stops sending. Emails already accepted for delivery cannot be recalled.` };
 }
@@ -33,8 +38,10 @@ function localInput(date: Date) {
 
 export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId: number; spaceId: number }) {
   const [page, setPage] = useState(1);
+  const limited = useUnitLimited(makerspaceId);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  useUnsavedWork([subject, body].some(Boolean));
   const [start, setStart] = useState("");
   const [end, setEnd] = useState(() => localInput(new Date(Date.now() + 7 * 86400000)));
   const [statuses, setStatuses] = useState<BookingCampaign["statuses"]>(["confirmed"]);
@@ -42,11 +49,14 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
   const [confirming, setConfirming] = useState<Pending | null>(null);
   const operationId = useOperationId();
   const { history, compose, action } = useBookingBroadcasts(makerspaceId, spaceId, page);
+  useStepBackPage(history, page, setPage);
   const error = history.error || compose.error || (confirming ? null : action.error);
-  const copy = confirming ? confirmCopy(confirming) : null;
+  const copy = confirming ? confirmCopy(confirming, limited) : null;
   return <section className="grid gap-4" aria-label={t`Booker broadcasts`}>
     <div><h2 className="title-panel">{t`Email upcoming bookers`}</h2>
       <p className="mt-1 text-sm text-muted">{t`One email per account with a matching future reservation. Verified email, requester settings, preferences and quiet hours apply. Accepted emails cannot be recalled.`}</p></div>
+    {limited ? <p role="note" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
+      {t({ id: "bookings.broadcasts.ownUnit", message: "Your role is limited to one unit. What you write goes to bookers of your unit only, and you can send only your own drafts." })}</p> : null}
     <Card><form className="grid gap-4" onSubmit={(event) => {
       event.preventDefault();
       compose.mutate({ subject, body, statuses, window_start: start ? new Date(start).toISOString() : new Date().toISOString(), window_end: new Date(end).toISOString() },
@@ -79,7 +89,7 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
       {preview === row.id ? <div className="whitespace-pre-wrap rounded-control border border-line bg-surface p-3 text-sm text-ink [overflow-wrap:anywhere]"><p className="mb-2 text-muted">{t`Placeholders use current account and reservation data at delivery.`}</p>{row.body}</div> : null}
     </li>)}</ul> : null}
     {history.data?.count === 0 ? <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">{t`No broadcasts yet.`}</p> : null}
-    <PagePager page={page} setPage={setPage} next={history.data?.next} />
+    <PagePager page={page} setPage={setPage} count={history.data?.count} next={history.data?.next} />
     <ConfirmDialog open={confirming !== null} title={copy?.title ?? ""} message={copy?.message ?? ""} confirmLabel={copy?.confirm}
       cancelLabel={t`Keep it`} tone="danger" pending={action.isPending} error={action.error}
       onCancel={() => setConfirming(null)} onConfirm={() => {

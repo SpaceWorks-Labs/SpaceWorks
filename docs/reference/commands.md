@@ -64,12 +64,13 @@ Run as the install owner from the install directory.
 
 | Script | Purpose |
 | --- | --- |
-| `scripts/update.sh` | Update. Options: `--force`, `--version <release>`, `--modules`, `--modules-only`, `--all-modules`, `--areas=a,b`, `--without=k1,k2`, `--makerspace <slug>`, `--all-makerspaces`, `--confirm-removals`, `--no-module-changes`, `--override-lock` |
+| `scripts/update.sh` | Update, or go back to the previous release with `--rollback`. Options: `--force`, `--version <release>`, `--modules`, `--modules-only`, `--all-modules`, `--areas=a,b`, `--without=k1,k2`, `--makerspace <slug>`, `--all-makerspaces`, `--confirm-removals`, `--no-module-changes`, `--override-lock` |
 | `scripts/update-rollback.sh` | Restart the previous application images after a failed update (called by the updater) |
 | `scripts/install-runner.sh` | Install, re-register or (`--remove`) remove the GitHub Actions deploy runner |
 | `scripts/control-plane-settings.sh` | Interactive control-plane access settings |
 | `scripts/apply-settings.sh` | Apply an edited `.env` without changing release. `--control-plane on\|off [--allow-cidrs "..."] [--tunnel-port N]` |
 | `scripts/switch-services.sh` | Move the database, Redis, storage or email outside or back |
+| `scripts/backup-now.sh` | Make one encrypted whole-platform backup now |
 | `scripts/uninstall.sh` | Uninstall |
 | `scripts/spaceworks-compose.sh` | Compose wrapper for the install (`bundled` or outside-database shapes, `--profile tls`) |
 
@@ -118,7 +119,8 @@ Use the full, resolved path to the install directory.
 | `extract_space_restore_point` | Extract one space from a whole-platform archive |
 | `import_backup_archive`, `preflight_backup_import` | Import and check an archive |
 | `export_portable_tenant_dump`, `import_portable_tenant_dump`, `export_tenant_migration_archive` | Tenant move tools |
-| `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate |
+| `import_portable_tenant_dump --retry <import number>` | Finish a tenant import that stopped after it created the space, from the same archive |
+| `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate; earlier archives can then no longer retire the space |
 | `rls_status`, `rls_sync` | Row-level security mode and policies |
 | `verify_storage` | Qualify the configured object storage. An Object Lock probe remains locked for the configured retention period. Unchanged proofs are reused for up to seven days. Use `--force-object-lock-probe` to create a fresh probe. |
 

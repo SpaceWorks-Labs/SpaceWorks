@@ -93,10 +93,7 @@ run_installed "printf '%s\\n' '$VERSION' > .spaceworks-version"
 run_installed "project_name=\$(bash scripts/spaceworks-compose.sh bundled config --format json | python3 scripts/installer/project-name.py) || exit 1; source scripts/install-host-bundle.sh; host_bundle_files; printf '%s\\n' \"\${HOST_BUNDLE_FILES[@]}\" | python3 scripts/installer/managed-files.py '$INSTALL_DIR' '$INSTALL_DIR/.spaceworks-release.json' \"\$project_name\""
 # One clear finish block (decision 235): where to go, how to sign in, where the log is.
 env_value() {
-  local value
-  value="$(run_installed "sed -n 's/^$1=//p' .env" 2>/dev/null | tail -n 1)" || true
-  value="${value%$'\r'}"; value="${value#['\"]}"; value="${value%['\"]}"
-  printf '%s' "$value"
+  run_installed "source scripts/installer/env-file.sh; env_file_value $1 .env" 2>/dev/null || true
 }
 site_url="$(env_value PUBLIC_APP_BASE_URL)"; web_app="$(env_value SPACEWORKS_RUN_FRONTEND)"
 echo
@@ -115,8 +112,7 @@ if [[ -f "$INSTALL_DIR/.spaceworks-bootstrap-credential.json" ]]; then
   echo "  Admin password: in $INSTALL_DIR/.spaceworks-bootstrap-credential.json"
 fi
 [[ -z "${SPACEWORKS_INSTALL_LOG:-}" ]] || echo "  Install log: $INSTALL_DIR/install.log"
-echo "  Update later: run the same install command again."
+source "$STAGE_DIR/scripts/installer/operator-commands.sh"
+print_operator_commands "$INSTALL_DIR" "$(env_value SPACEWORKS_OPS_HOST_DIR)"
 echo '=================================================================='
-say "More: logs  cd $INSTALL_DIR && bash scripts/spaceworks-compose.sh bundled logs -f backend"
-say "      backups $INSTALL_DIR/backups (a database backup is taken before every update)"
-say "      remove  bash $INSTALL_DIR/scripts/uninstall.sh --help (keeps your data unless you purge it)"
+say "Logs: cd $INSTALL_DIR && bash scripts/spaceworks-compose.sh bundled logs -f backend"

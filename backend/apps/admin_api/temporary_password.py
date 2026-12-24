@@ -42,7 +42,8 @@ def may_show_temporary_password(target, space_ids):
 
 def _has_records_outside(target, space_id):
     """Fail closed: a row counts as outside unless it names this space. Sign-ins, devices and linked
-    providers name no space, so they are found here too."""
+    providers name no space, so they are found here too. Tokens, networks and devices are deleted after a
+    time; the lasting proof that someone signed in is the audit row with the person as its actor."""
     relations, columns = discovered()
     for label, name in sorted(relations | columns):
         model = apps.get_model(label)

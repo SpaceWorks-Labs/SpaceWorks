@@ -5,8 +5,10 @@ import pytest
 from django.utils import timezone
 
 from apps.makerspaces.models import MakerspaceMembership, MembershipUnit, MemberUnit, StaffUnitScope
-from apps.payments.models import Payment, PaymentPayLink, Refund
-from tests.l5_local.helpers import accountless, client, dues, setup
+from apps.payments.documents import issue_receipt
+from apps.payments.models import Payment, PaymentCaptureFlag, PaymentPayLink, Refund
+from apps.payments.views_documents import scoped_documents
+from tests.l5_local.helpers import accountless, client, dues, setup, switch
 
 pytestmark = pytest.mark.django_db
 
@@ -73,3 +75,36 @@ def test_a_lead_still_refunds_a_member_inside_their_unit():
 
     assert response.status_code == 200, response.json()
     assert Refund.objects.get(payment=payment).amount == Decimal("10.00")
+
+
+def _flag(space, payment):
+    return PaymentCaptureFlag.objects.create(
+        payment=payment, makerspace=space, kind=PaymentCaptureFlag.Kind.LATE, provider=Payment.Provider.STRIPE,
+        provider_payment_id=f"pi_{payment.pk}", captured_minor=10000, captured_currency="inr",
+        captured_amount=Decimal("100"), prior_status=Payment.Status.CANCELED)
+
+
+@pytest.mark.parametrize(("unit", "status"), [("S", 404), ("N", 200)])
+def test_a_flag_is_decided_only_inside_the_unit(unit, status):
+    space, lead, payer = _world(f"b25-flag-{unit.lower()}")
+    switch(space, "billing.capture_flags")
+    MembershipUnit.objects.filter(makerspace=space).update(unit=MemberUnit.objects.get(makerspace=space, code=unit))
+    flag = _flag(space, dues(space, payer))
+
+    response = client(lead).post(f"/api/v1/admin/makerspace/{space.pk}/capture-flags/{flag.pk}/resolve",
+                                 {"resolution": "acknowledged", "note": "refunded at the desk"}, format="json")
+
+    assert response.status_code == status, response.json()
+    flag.refresh_from_db()
+    assert flag.is_open == (status == 404)
+
+
+@pytest.mark.parametrize(("unit", "seen"), [("S", False), ("N", True)])
+def test_receipts_are_listed_only_inside_the_unit(unit, seen):
+    space, lead, payer = _world(f"b25-docs-{unit.lower()}")
+    MembershipUnit.objects.filter(makerspace=space).update(unit=MemberUnit.objects.get(makerspace=space, code=unit))
+    payment = dues(space, payer)
+    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_OFFLINE)
+    document = issue_receipt(payment)
+
+    assert scoped_documents(lead, space.pk, "staff").filter(pk=document.pk).exists() == seen

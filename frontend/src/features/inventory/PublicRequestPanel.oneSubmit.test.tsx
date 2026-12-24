@@ -14,9 +14,9 @@ vi.mock("./PublicToolScanPanel", () => ({ PublicToolScanPanel: () => null }));
 
 const contextualBodies = () => mock.member.mock.calls.filter(([path]) => String(path).endsWith("/requests/contextual")).map(([, init]) => JSON.parse(init.body));
 
-async function open(slug: string, modules = ["events"]) {
+async function open(slug: string, modules = ["events"], items = [{ productId: 4, name: "Drill", quantity: 1 }]) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <PublicRequestPanel items={[{ productId: 4, name: "Drill", quantity: 1 }]} makerspaceSlug={slug} makerspaceId={7} modules={modules} onClear={vi.fn()} /></QueryClientProvider>);
+    <PublicRequestPanel items={items} makerspaceSlug={slug} makerspaceId={7} modules={modules} onClear={vi.fn()} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   await screen.findByRole("button", { name: "Solder kit" });
   fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build" } });
@@ -96,4 +96,21 @@ it("says what is missing, and an earlier success does not stay beside a refused 
   fireEvent.click(submit());
   expect(await screen.findByText("Check your request and try again.")).toBeVisible();
   expect(screen.queryByText("Request submitted")).toBeNull();
+});
+
+it("asks for an item when the event is chosen and the cart is empty (screens-09-r3 F5)", async () => {
+  await open("one-submit-empty", ["events"], []);
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).toHaveAccessibleDescription("Add an item to continue."));
+});
+
+it("points to the earlier linked request while its outcome is unknown (screens-09-r3 F5)", async () => {
+  await open("one-submit-unknown");
+  const usual = mock.member.getMockImplementation()!;
+  mock.member.mockImplementation((path: string) => path.endsWith("/requests/contextual") ? Promise.reject(new TypeError("offline")) : usual(path));
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
+  expect(await screen.findByRole("button", { name: "Retry the same request" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Submit request" })).toHaveAccessibleDescription("Check your earlier request first.");
 });

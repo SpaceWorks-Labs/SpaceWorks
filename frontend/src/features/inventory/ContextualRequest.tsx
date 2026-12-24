@@ -15,7 +15,9 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type BookingPage = { results: MemberBooking[]; count: number; next: string | null };
 /** What the panel's one submit button should do: `chosen` means an event, booking or kit was picked here. */
-export type ContextualChoice = { chosen: boolean; ready: boolean; sending: boolean; submit: () => void };
+export type ContextualChoice = { chosen: boolean; ready: boolean;
+  /** Why it is not ready: an earlier linked request is still open, nothing to borrow, or the choice is gone. */
+  blocked?: "earlier" | "items" | "choice"; sending: boolean; submit: () => void };
 
 /** Links a request to the member's event, booking or kit. It has no button of its own: a second one let the
  *  main button send the request without the link (screens-09 F6). */
@@ -49,7 +51,8 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
   }
   const selectedFields: RequestFields = kit ? { requested_for: fields.requested_for, website: fields.website, pickup_from: fields.pickup_from, pickup_until: fields.pickup_until, waitlist_entry_id: fields.waitlist_entry_id, kit: { id: kit.id, version: kit.version } } : fields;
   const chosen = !denied && Boolean(kit || value.eventRegistrationId || value.bookingToken);
-  const ready = !denied && !busy && selectedAllowed && Boolean(kit || fields.items?.length);
+  const blocked = busy ? "earlier" : !kit && !fields.items?.length ? "items" : selectedAllowed ? undefined : "choice";
+  const ready = !denied && !blocked;
   const sending = intent.state === "sending";
   const submit = () => {
     if (!admitted()) { conceal(); return; }
@@ -58,7 +61,7 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
   };
   // The panel holds a stable function that always runs the latest one.
   const latest = useRef(submit); latest.current = submit;
-  useEffect(() => { onChoice({ chosen, ready, sending, submit: () => latest.current() }); }, [onChoice, chosen, ready, sending]);
+  useEffect(() => { onChoice({ chosen, ready, blocked, sending, submit: () => latest.current() }); }, [onChoice, chosen, ready, blocked, sending]);
   useEffect(() => () => onChoice(undefined), [onChoice]);
   if (denied) return <LiveStatus className="text-sm text-muted">{t`This request is unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-3" data-replay-block>

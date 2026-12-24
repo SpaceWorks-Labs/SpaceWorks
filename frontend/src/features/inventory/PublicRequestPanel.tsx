@@ -178,9 +178,9 @@ export function PublicRequestPanel({
   const sending = submitMutation.isPending || Boolean(contextualShown && choice?.sending);
   const blockReason = canSubmit || sending ? undefined : requestBlockReason({
     signedOut: !contactMode && !session.owner, checkingAccount: Boolean(accountRefusal) || !contactMode && (!verifiedOwner || Boolean(identity.error)),
-    nothingChosen: !linked && !items.length, choiceUnavailable: Boolean(linked && !linked.ready), contactIncomplete: !contact.ready,
+    nothingChosen: linked ? linked.blocked === "items" : !items.length, choiceUnavailable: Boolean(linked && !linked.ready), contactIncomplete: !contact.ready,
     purpose: requestedFor, pickupProblem: reservations ? pickupWindowProblem(pickup) : "",
-    earlierRequest: ordinary.busy || ordinary.unknown || !linked && contextualLocked, needsPresence: !linked && needsPresence,
+    earlierRequest: ordinary.busy || ordinary.unknown || (linked ? linked.blocked === "earlier" : contextualLocked), needsPresence: !linked && needsPresence,
   });
 
   // No cards inside this panel: its host already frames it (the public "Your request" card, the

@@ -24,7 +24,8 @@ def event_registrations_monthly(space):
     start = month_start()
     seats = EventOrderSeat.objects.filter(makerspace=space, created_at__gte=start, registration__isnull=True
                                           ).exclude(status=EventOrderSeat.Status.VOID).count()
-    return EventRegistration.objects.filter(event__makerspace=space, created_at__gte=start).count() + seats
+    return EventRegistration.objects.filter(event__makerspace=space, created_at__gte=start,
+                                             is_crew=False).count() + seats
 
 
 def shop_orders_monthly(space):

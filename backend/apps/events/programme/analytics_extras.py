@@ -84,7 +84,7 @@ def waitlist_conversion(event):
     from django.db.models import CharField
     from django.db.models.functions import Cast
 
-    registrations = event.registrations.order_by().annotate(target=Cast("pk", CharField()))
+    registrations = event.registrations.filter(is_crew=False).order_by().annotate(target=Cast("pk", CharField()))
     history = AuditLog.objects.filter(makerspace_id=event.makerspace_id, target_type="events.eventregistration",
                                      target_id__in=registrations.values("target")).order_by()
     promotions = history.filter(action="event.registration_promoted")

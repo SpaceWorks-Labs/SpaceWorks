@@ -17,7 +17,7 @@ from apps.audit.services import record
 from apps.makerspaces.guards import require_module_locked
 
 from .feature_gates import require_feature
-from .capacity import CONFIRMED_STATUSES
+from .capacity import confirmed_occupancy, taking_places
 from .models import Event, EventCategory, EventRegistration, EventTicketType
 from .services_write_boundary import event_write
 
@@ -79,7 +79,7 @@ def _update_ticket(event, *, ticket, actor, values):
     capacity = values.get("capacity", row.capacity)
     if "capacity" in changed and capacity:
         from .capacity import held_seats  # FLOW-EVENTS: sold-but-unclaimed and live-hold seats are owed too
-        if capacity < used.filter(status__in=CONFIRMED_STATUSES).count() + held_seats(event, row):
+        if capacity < taking_places(used).count() + held_seats(event, row):
             raise ValidationError({"capacity": gettext("Capacity cannot be lower than the registered and attended seats on this ticket.")})
     before = _audit_terms(row, changed)
     for field in changed:
@@ -109,7 +109,7 @@ def _promote_waitlist(event, actor):
     from .services_core import _may_promote
     from .services_registration_state import promote_automatically
     from django.utils import timezone
-    confirmed = EventRegistration.objects.filter(event=event, status__in=CONFIRMED_STATUSES).count()
+    confirmed = confirmed_occupancy(event)
     if (_may_promote(event, timezone.now()) and (event.capacity == 0 or event.capacity > confirmed)
             and (requires_admission(event.pk) or not event.registration_requires_approval)):
         promote_automatically(event, actor, None if event.capacity == 0 else event.capacity - confirmed)

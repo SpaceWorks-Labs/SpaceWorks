@@ -39,7 +39,7 @@ def window_start(now):
 def waiting(space, now):
     from .models import Event, EventRegistration
     rows = EventRegistration.objects.filter(
-        event__makerspace=space, status=EventRegistration.Status.PENDING_APPROVAL,
+        event__makerspace=space, status=EventRegistration.Status.PENDING_APPROVAL, is_crew=False,
         event__status=Event.Status.PUBLISHED, event__ends_at__gt=now)
     return list(rows.values("event_id", "event__title").annotate(count=Count("pk")).order_by("event_id"))
 

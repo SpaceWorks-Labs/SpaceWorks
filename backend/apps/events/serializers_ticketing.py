@@ -63,9 +63,9 @@ class TicketSerializer(TicketInputSerializer):
     def get_registration_count(self, obj) -> int:
         """Places taken, counted as capacity counts them: confirmed and not crew, plus seats sold or
         held for an order that nobody has claimed yet."""
-        from apps.events.capacity import CONFIRMED_STATUSES, held_seats
+        from apps.events.capacity import held_seats, taking_places
         from apps.events.models import EventRegistration
-        confirmed = EventRegistration.objects.filter(ticket_type=obj, status__in=CONFIRMED_STATUSES, is_crew=False)
+        confirmed = taking_places(EventRegistration.objects.filter(ticket_type=obj))
         return confirmed.count() + held_seats(obj.event, obj)
 
     def get_has_registrations(self, obj) -> bool:

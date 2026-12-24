@@ -11,13 +11,21 @@ CONFIRMED_STATUSES = (
 )
 
 
+def takes_place_q(prefix=""):
+    """People who take a place: confirmed or attended guests. Crew never count (decisions 2254, 2299)."""
+    from django.db.models import Q
+
+    return Q(**{f"{prefix}status__in": CONFIRMED_STATUSES, f"{prefix}is_crew": False})
+
+
+def taking_places(rows):
+    return rows.filter(takes_place_q())
+
+
 def confirmed_occupancy(event):
     confirmed = getattr(event, 'confirmed_count', None)
     if confirmed is None:
-        # Crew places (lane L21a, #128 C-36) never count against capacity.
-        confirmed = event.registrations.filter(
-            status__in=CONFIRMED_STATUSES, is_crew=False,
-        ).count()
+        confirmed = taking_places(event.registrations).count()
     return confirmed
 
 
@@ -67,9 +75,8 @@ def unused_contributor_reservations(event):
 
     tickets = event.ticket_types.filter(
         purpose="contributor", contributor_capacity_policy="reserved_contributor_capacity", is_active=True,
-    ).annotate(occupied=Count("eventregistration", filter=Q(
-        eventregistration__event=event, eventregistration__status__in=CONFIRMED_STATUSES,
-    )))
+    ).annotate(occupied=Count("eventregistration", filter=Q(eventregistration__event=event)
+                              & takes_place_q("eventregistration__")))
     return sum(max(capacity - occupied, 0) for capacity, occupied in tickets.values_list("capacity", "occupied"))
 
 
@@ -111,7 +118,7 @@ def ticket_spots_left(event, ticket):
         return None
     occupied = getattr(ticket, "confirmed_count", None)
     if occupied is None:
-        occupied = event.registrations.filter(ticket_type=ticket, status__in=CONFIRMED_STATUSES).count()
+        occupied = taking_places(event.registrations.filter(ticket_type=ticket)).count()
     return max(ticket.capacity - occupied - held_seats(event, ticket), 0)
 
 

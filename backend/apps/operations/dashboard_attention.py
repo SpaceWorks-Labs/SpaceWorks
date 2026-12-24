@@ -126,7 +126,7 @@ def events(actor, space, now):
 
     if not (module_enabled(space, "events") and rbac.can(actor, A.MANAGE_EVENTS, space.pk)):
         return []
-    rows = rbac.scope_by_action(actor, A.MANAGE_EVENTS, EventRegistration.objects.filter(event__makerspace=space),
+    rows = rbac.scope_by_action(actor, A.MANAGE_EVENTS, EventRegistration.objects.filter(event__makerspace=space, is_crew=False),
                                 field="event__makerspace_id")
     start, end = local_day_bounds(space, to_local(space, now).date())[0], local_day_bounds(
         space, to_local(space, now).date() + timedelta(days=1))[0]

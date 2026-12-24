@@ -127,7 +127,7 @@ def _event_registrations(makerspace, member):
     now = timezone.now()
 
     waitlisted_before = EventRegistration.objects.filter(
-        event_id=OuterRef("event_id"), status=EventRegistration.Status.WAITLISTED,
+        event_id=OuterRef("event_id"), status=EventRegistration.Status.WAITLISTED, is_crew=False,
     ).annotate(
         queue_at=Coalesce("waitlist_position_at", "created_at"),
     ).filter(

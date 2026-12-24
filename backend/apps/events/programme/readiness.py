@@ -50,7 +50,7 @@ def project_readiness(event, *, actor, now=None):
         ):
             items.append(item(event, code, label, ready, tab))
     if event_authority.can(actor, event, MANAGE_REGISTRATIONS):
-        count = event.registrations.filter(status="pending_approval").count()
+        count = event.registrations.filter(status="pending_approval", is_crew=False).count()
         items.append(item(event, "registration_approvals", "Registrations waiting for you", count == 0,
                           "registrations", count=count, action=True))
     providers = readiness_providers()

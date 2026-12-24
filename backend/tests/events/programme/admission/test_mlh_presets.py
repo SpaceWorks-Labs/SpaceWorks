@@ -32,3 +32,17 @@ def test_route_is_mounted_and_catalogued():
     name = "events-programme-admin-hackathon-mlh-presets"
     assert BY_NAME[name] == (("GET", "HEAD"), "event")
     assert resolve(reverse(name, kwargs={"pk": 7})).view_name == name
+
+
+def test_an_event_without_applications_answers_not_found(monkeypatch):
+    from types import SimpleNamespace
+    import pytest
+    from apps.events import event_authority
+    from apps.events.hackathons import admission_feature
+    from apps.events.hackathons.admission_errors import ProgrammeError
+    from apps.events.hackathons.views_mlh_presets import MlhPresetsView
+    monkeypatch.setattr(event_authority, "get_event", lambda *args: SimpleNamespace(makerspace=None))
+    monkeypatch.setattr(admission_feature, "admission_enabled", lambda makerspace: False)
+    with pytest.raises(ProgrammeError) as refused:
+        MlhPresetsView().get(SimpleNamespace(user=None), pk=7)
+    assert refused.value.status_code == 404

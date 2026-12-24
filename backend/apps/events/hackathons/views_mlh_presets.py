@@ -3,6 +3,7 @@
 Same authority as the hackathon configuration it feeds (full manager; the event's programme gate decides),
 read-only, and static per deployment: the presets live in `forms_schema.mlh_presets`.
 """
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response

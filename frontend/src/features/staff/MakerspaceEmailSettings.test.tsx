@@ -54,8 +54,8 @@ it("shows each manager's own receive state and lets it be toggled", () => {
   render(<MakerspaceEmailSettings makerspace={space(["email"])} />, { wrapper });
   const states = () => (screen.getAllByRole("checkbox") as HTMLInputElement[]).map(box => box.checked);
   expect(states()).toEqual([true, false]);
-  expect(screen.getByText(/ada@example.test - Space manager/)).toBeVisible();
-  expect(screen.getByText(/bo@example.test - Booking manager/)).toBeVisible();
+  expect(screen.getByText(/ada@example.test · Space manager/)).toBeVisible();
+  expect(screen.getByText(/bo@example.test · Booking manager/)).toBeVisible();
   fireEvent.click(screen.getAllByRole("checkbox")[1]);
   expect(states()).toEqual([true, true]);
 });

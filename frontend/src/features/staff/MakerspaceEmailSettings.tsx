@@ -120,7 +120,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
               <span>
                 <span className="font-semibold">{recipient.username}</span>
                 <span className="block text-muted">
-                  {recipient.email} - {roleLabel(recipient.role)}
+                  {recipient.email} · {roleLabel(recipient.role)}
                 </span>
               </span>
             </label>
@@ -131,7 +131,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
         ) : null}
         {recipients.error ? <ErrorBlock error={isRetryable(recipients.error) ? (new Error(t`Couldn't load notification recipients. Try again.`)) : recipients.error} onRetry={isRetryable(recipients.error) ? () => { void recipients.refetch(); } : undefined} /> : null}
         {saveRecipients.error ? (
-          <p className="mt-3 text-sm text-danger">{saveRecipients.error.message}</p>
+          <p role="alert" className="mt-3 text-sm text-danger">{saveRecipients.error.message}</p>
         ) : null}
       </div></SettingsRow></SettingsQueryState>
   </>;
@@ -139,14 +139,14 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
 
 function roleLabel(role: NotificationRecipient["role"]) {
   return {
-    space_manager: "Space manager",
-    inventory_manager: "Inventory manager",
-    machine_manager: "Machine manager",
-    event_manager: "Event manager",
-    booking_manager: "Booking manager",
-    handover: "Handover",
-    technician: "Technician",
-    shop_manager: "Shop manager",
-    fundraising: "Fundraising",
+    space_manager: t`Space manager`,
+    inventory_manager: t`Inventory manager`,
+    machine_manager: t`Machine manager`,
+    event_manager: t`Event manager`,
+    booking_manager: t`Booking manager`,
+    handover: t`Handover`,
+    technician: t`Technician`,
+    shop_manager: t`Shop manager`,
+    fundraising: t`Fundraising`,
   }[role];
 }

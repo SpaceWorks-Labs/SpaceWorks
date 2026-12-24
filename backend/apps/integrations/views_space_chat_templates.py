@@ -33,7 +33,8 @@ class _SpaceScoped:
 
 
 @extend_schema_view(
-    get=extend_schema(tags=TAGS, summary="List this space's chat message templates",
+    get=extend_schema(operation_id="api_v1_admin_makerspace_chat_templates_list",
+                      tags=TAGS, summary="List this space's chat message templates",
                       responses={200: ChatTemplatePageSerializer, **errors(401, 403, 404)}),
     post=extend_schema(tags=TAGS, summary="Add a chat message template for one event in this space",
                        request=ChatTemplateSerializer, responses={201: ChatTemplateSerializer, **errors(400, 401, 403, 404, 423)}),

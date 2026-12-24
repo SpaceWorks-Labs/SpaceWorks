@@ -135,7 +135,8 @@ class MemberImportApplyView(APIView):
 class ImportedMemberListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="Imported members waiting to accept, and record-only rows",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_members_imported_list",
+                   tags=TAGS, summary="Imported members waiting to accept, and record-only rows",
                    description="24 rows a page. A unit-limited actor sees only rows in their own units.",
                    parameters=[PAGE_PARAMETER],
                    responses={200: page_schema("PaginatedImportedMemberList", ImportedMemberSerializer), **ERRORS})
@@ -150,7 +151,8 @@ class ImportedMemberListView(APIView):
 class ErasureQueueView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="Erasure requests in this space",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_erasure_requests_list",
+                   tags=TAGS, summary="Erasure requests in this space",
                    description="24 rows a page, undecided requests first. `blockers` lists what is still open here "
                                "(loans, money, bookings, jobs); an approval waits until it is empty.", parameters=[PAGE_PARAMETER],
                    responses={200: page_schema("PaginatedStaffErasureList", StaffErasureSerializer), **ERRORS})

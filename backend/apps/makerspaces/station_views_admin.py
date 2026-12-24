@@ -101,7 +101,8 @@ def _managed_station(user, pk):
 class KioskStationListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="List kiosk Stations", request=None,
+    @extend_schema(operation_id="api_v1_admin_makerspace_kiosk_stations_list",
+                   tags=TAGS, summary="List kiosk Stations", request=None,
                    parameters=[OpenApiParameter("page", int, description="Page number, 24 stations each.")],
                    responses={200: KioskStationPageSerializer, **ERRORS})
     def get(self, request, makerspace_id, *args, **kwargs):

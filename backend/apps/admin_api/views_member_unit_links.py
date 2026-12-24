@@ -140,7 +140,8 @@ def _reviews_qs(request, space):
 class MemberImportReviewListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=[TAG], summary="Imported rows waiting for the unit lead",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_member_import_reviews_list",
+                   tags=[TAG], summary="Imported rows waiting for the unit lead",
                    description="Requires manage_members and membership.units. A unit-scoped lead sees only "
                                "their own unit's rows. Names and emails are masked without a PII window. "
                                "24 rows a page.", parameters=[PAGE_PARAMETER],

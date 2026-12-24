@@ -45,7 +45,8 @@ def png_response(content, filename):
 class MyCertificatesView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(summary="List my event certificates",
+    @extend_schema(operation_id="api_v1_member_makerspaces_certificates_list",
+                   summary="List my event certificates",
                    tags=TAGS, responses={200: MINE, **ERRORS},
                    parameters=[OpenApiParameter("page", int, required=False)],
                    description="Your certificates issued through this space, every kind, newest first. With `page`, "

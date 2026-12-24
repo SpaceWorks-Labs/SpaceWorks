@@ -48,6 +48,7 @@ class InvitationRequestListView(APIView):
 
     @extend_schema(
         tags=["Admin memberships"], description="Requires manage_members in this makerspace. Staff role administration and membership plan definitions require manage_makerspace.",
+        operation_id="api_v1_admin_makerspaces_invitation_requests_list",
         summary="List invitation requests (optionally filtered by ?status=)",
         parameters=[PAGE_PARAMETER],
         responses={200: page_schema("PaginatedInvitationRequestList", InvitationRequestSerializer,

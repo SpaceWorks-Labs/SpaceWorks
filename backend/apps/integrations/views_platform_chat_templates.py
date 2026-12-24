@@ -83,7 +83,8 @@ class ChatTemplateListBase(GenericAPIView):
     def _space(self, request, makerspace_id):
         return get_object_or_404(Makerspace, pk=makerspace_id)
 
-    @extend_schema(tags=TAGS, summary="List a space's chat message templates",
+    @extend_schema(operation_id="api_v1_admin_platform_spaces_chat_templates_list",
+                   tags=TAGS, summary="List a space's chat message templates",
                    responses={200: ChatTemplatePageSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = self._space(request, makerspace_id)

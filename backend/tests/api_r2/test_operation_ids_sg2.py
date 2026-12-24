@@ -1,6 +1,8 @@
 """Stable operation IDs and deterministic timing options in the generated OpenAPI contract."""
+import json
 import re
 from collections import Counter
+from pathlib import Path
 
 import pytest
 from drf_spectacular.drainage import GENERATOR_STATS
@@ -172,6 +174,11 @@ EXPECTED_OPERATION_IDS = {
     ("get", "/share/e/{public_token}/cover/"): "share_e_cover_by_token_retrieve",
 }
 
+COMMITTED_SCHEMA = Path(__file__).resolve().parents[3] / "frontend" / "openapi-schema.json"
+# Renames someone decided on: (method, path) -> the new name. Client generators turn the operationId into a method name,
+# so an unlisted rename breaks app code that did not change.
+REVIEWED_RENAMES = {}
+
 
 @pytest.fixture(scope="module")
 def document():
@@ -200,6 +207,19 @@ def test_operation_ids_have_no_numeric_suffixes(operation_ids):
 
 def test_collision_pairs_have_explicit_operation_ids(operation_ids):
     assert {route: operation_ids.get(route) for route in EXPECTED_OPERATION_IDS} == EXPECTED_OPERATION_IDS
+
+
+def test_a_released_operation_keeps_its_name(operation_ids):
+    """A list that becomes a page turns `..._list` into `..._retrieve` unless its name is written down (journeys-fix-r2 F8)."""
+    committed = json.loads(COMMITTED_SCHEMA.read_text(encoding="utf-8"))["paths"]
+    renamed = {
+        (method, path): (operation["operationId"], operation_ids[method, path])
+        for path, item in committed.items()
+        for method, operation in item.items()
+        if (method, path) in operation_ids and operation["operationId"] != operation_ids[method, path]
+        and operation_ids[method, path] != REVIEWED_RENAMES.get((method, path))
+    }
+    assert renamed == {}
 
 
 def test_timing_event_options_are_sorted(document):

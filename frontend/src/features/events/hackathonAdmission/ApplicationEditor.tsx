@@ -50,7 +50,8 @@ export function ApplicationEditor({ context, application, Fields, prefill, pendi
   const fields = error instanceof StructuredApiError && error.body.fields && typeof error.body.fields === 'object'
     ? error.body.fields as Record<string, unknown> : {}
   return <FormPageLayout header={{ title: t`Apply to make something together`, subtitle: t`Review your own answers, ticket and agreements before submitting.` }}
-    state={{ status: 'ready' }} submit={{ label: editingSubmitted ? t`Save answers` : t`Submit application`, pending, disabled: !coc || conflict, onClick: () => save(editingSubmitted) }}
+    state={{ status: 'ready' }} submit={{ label: editingSubmitted ? t`Save answers` : t`Submit application`, pending, disabled: !coc || conflict,
+      disabledReason: conflict ? t`Review the new version of your application first.` : t`Agree to the code of conduct first.`, onClick: () => save(editingSubmitted) }}
     cancel={editingSubmitted ? undefined : { label: t`Save draft`, disabled: pending || conflict, onClick: () => save(true) }}
     form={<div className="grid gap-6">
       <AdmissionArtwork kind="hackathon" />

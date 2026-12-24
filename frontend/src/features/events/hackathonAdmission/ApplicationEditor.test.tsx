@@ -65,7 +65,7 @@ it('preserves a dirty draft across a version conflict until the owner explicitly
   fireEvent.change(screen.getByLabelText('Institution'), { target: { value: 'My unsaved school' } })
   view.rerender(<ApplicationEditor {...current} application={{ ...current.application, version: current.application.version + 1 }} />)
   expect(screen.getByLabelText('Institution')).toHaveValue('My unsaved school')
-  expect(screen.getByRole('button', { name: 'Submit application' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Submit application' })).toHaveAttribute('aria-disabled', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Keep my draft and review the new version' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
   expect(current.onSave).toHaveBeenCalledWith(expect.objectContaining({ expected_version: current.application.version + 1,

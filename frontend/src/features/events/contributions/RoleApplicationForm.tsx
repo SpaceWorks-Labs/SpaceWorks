@@ -81,8 +81,9 @@ function FormContent({ scope, posting, application, bridge, onSaved, sponsorCons
           errors: command.error instanceof StructuredApiError ? command.error.body.fields : undefined })}
         {!locked ? <div className="mt-6 flex flex-wrap gap-3">
           <ActionControl primary action={{ label: application ? t`Submit application` : t`Save draft`, pending: command.isPending, disabled: conflict || Boolean(application && posting.host_waiver?.acceptance_required && (!value?.host_waiver_accepted || value.host_waiver_version !== posting.host_waiver.version)),
+            disabledReason: conflict ? t`Review the changed application first.` : t`Accept the waiver first.`,
             onClick: () => submit(application ? 'submit' : 'draft') }} />
-          {application ? <ActionControl action={{ label: application.state === 'applied' ? t`Save changes` : t`Save draft`, pending: command.isPending, disabled: conflict, onClick: () => submit('draft') }} /> : null}
+          {application ? <ActionControl action={{ label: application.state === 'applied' ? t`Save changes` : t`Save draft`, pending: command.isPending, disabled: conflict, disabledReason: t`Review the changed application first.`, onClick: () => submit('draft') }} /> : null}
         </div> : <p className="mt-4 text-sm text-muted">{t`Your submitted answers are locked.`}</p>}
       </form> : null}
       <div className={application?.save_intent ? "mt-4" : "sr-only"} role="status">{application?.save_intent ? bridge.savedDetailsStatus(application.save_intent) : null}</div>

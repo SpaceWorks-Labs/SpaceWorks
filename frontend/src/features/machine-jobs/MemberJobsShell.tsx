@@ -17,6 +17,7 @@ import { isRetryable } from "../../lib/api/errors";
 export type MemberJobsContext = {
   slug: string; makerspaceId: number | undefined; path: (part?: string) => string; ready: boolean; bootstrapError: boolean;
   features?: string[]; bootstrapFailure?: Error | null; onRetryBootstrap?: () => void;
+  /** The space's IANA zone: closing time and other space times read on its clock (decision 2306). */ timeZone?: string;
 };
 
 /**
@@ -52,7 +53,7 @@ export function MemberJobsShell({ children }: { children: (context: MemberJobsCo
           if (tenant.mode === "single") void client.refetchQueries({ predicate: query =>
             ["runtime-tenant", "runtime-tenant-origin"].includes(String(query.queryKey[0])) });
           else void bootstrapQuery.refetch();
-        } : undefined, features: bootstrap?.features ?? [] })}
+        } : undefined, features: bootstrap?.features ?? [], timeZone: bootstrap?.makerspace.timezone })}
     </MemberPortalTabs>
   </div>;
 }

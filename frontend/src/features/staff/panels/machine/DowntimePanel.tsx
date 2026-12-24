@@ -1,6 +1,7 @@
-import { formatDate, formatDateTime } from "../../../../lib/format";
+import { formatDate, formatDateTime, formatZonedDateTime, isoToWallTime, knownZone, wallTimeToIso } from "../../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { StaffListContext } from "../../StaffListContext";
 
 import { ErrorBlock, StatCard, StatusPill } from "../../../../components/ui";
 import { localInputValue, useMachineDowntime, useMachineLockout, useUpdateDowntime, type DowntimePeriod } from "./machineDowntimeApi";
@@ -55,20 +56,27 @@ export function DowntimePanel({ machineId, canEdit }: { machineId: number; canEd
         </div>
         {!period.ended_at && canEdit ? <OpenPeriodForm key={period.id} machineId={machineId} period={period} /> : <>
           {period.reason ? <p className="text-sm">{period.reason}</p> : null}
-          {period.expected_back_at && !period.ended_at ? <p className="text-sm text-muted">{t`Expected back ${ph({ when: when(period.expected_back_at) })}`}</p> : null}
+          {period.expected_back_at && !period.ended_at ? <ExpectedBack at={period.expected_back_at} /> : null}
         </>}
       </li>)}</ul>}
   </section>;
 }
 
+/** When the machine is expected back is a promise to the space's members: on its clock (decision 2306). */
+function ExpectedBack({ at }: { at: string }) {
+  const zone = useContext(StaffListContext).makerspace?.timezone;
+  return <p className="text-sm text-muted">{t`Expected back ${ph({ when: formatZonedDateTime(at, zone) })}`}</p>;
+}
+
 function OpenPeriodForm({ machineId, period }: { machineId: number; period: DowntimePeriod }) {
   const update = useUpdateDowntime(machineId);
   const [reason, setReason] = useState(period.reason);
-  const [back, setBack] = useState(localInputValue(period.expected_back_at));
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const [back, setBack] = useState(() => spaceZone ? isoToWallTime(period.expected_back_at, spaceZone) : localInputValue(period.expected_back_at));
   return <form className="grid gap-2 sm:grid-cols-2" onSubmit={event => { event.preventDefault();
-    update.mutate({ reason: reason.trim(), expected_back_at: back ? new Date(back).toISOString() : null }); }}>
+    update.mutate({ reason: reason.trim(), expected_back_at: back ? wallTimeToIso(back, spaceZone) ?? null : null }); }}>
     <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" maxLength={300} value={reason} onChange={event => { update.reset(); setReason(event.target.value); }} /></label>
-    <label className="eyebrow grid gap-1">{t`Expected back`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => { update.reset(); setBack(event.target.value); }} /></label>
+    <label className="eyebrow grid gap-1">{spaceZone ? t`Expected back (space time, ${ph({ spaceZone })})` : t`Expected back`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => { update.reset(); setBack(event.target.value); }} /></label>
     <button className="desk-button-primary w-fit" disabled={update.isPending}>{update.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save downtime`}</button>
     {update.isSuccess ? <LiveStatus className="self-center text-sm">{t`Saved.`}</LiveStatus> : null}
     {update.error ? <p role="alert" className="text-sm text-danger sm:col-span-2">{update.error.message}</p> : null}

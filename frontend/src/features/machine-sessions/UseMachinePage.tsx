@@ -14,15 +14,16 @@ import {
 import { MachineTypeGuide } from "../machine-guide/MachineTypeGuide";
 import { EventPurposePicker } from "../machine-event-use/EventPurposePicker";
 import { SessionTimerCard } from "./SessionTimerCard";
-import { duration, rateLine, when } from "./sessionFormat";
+import { duration, rateLine } from "./sessionFormat";
+import { formatZonedDateTime } from "../../lib/format";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { ReportProblem } from "../repairs/ReportProblem";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** The "Use this machine" sheet: what a session costs and its rules, then Start. */
-function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, onEvent }: {
-  preview: SessionPreview; onStart: () => void; starting: boolean; error?: string;
+function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, onEvent, timeZone }: {
+  preview: SessionPreview; onStart: () => void; starting: boolean; error?: string; timeZone?: string;
   makerspaceId?: number; eventId: string; onEvent: (eventId: string) => void;
 }) {
   return <section className="desk-panel grid gap-4 p-5" aria-labelledby="use-machine-title">
@@ -35,7 +36,7 @@ function StartSheet({ preview, onStart, starting, error, makerspaceId, eventId, 
         <dd>{preview.rate.discount_name}</dd></div> : null}
       <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t`Longest session`}</dt><dd>{duration(preview.max_minutes)}</dd></div>
       {preview.closes_at ? <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t`Space closes`}</dt>
-        <dd>{when(preview.closes_at)}</dd></div> : null}
+        <dd>{formatZonedDateTime(preview.closes_at, timeZone)}</dd></div> : null}
     </dl>
     <p className="text-sm text-muted">{t`A session you forget to stop ends by itself at the longest length, when you check out or at closing time.`}{preview.billing ? t` The price shown is the price used; staff confirm any charge.` : ""}</p>
     <EventPurposePicker makerspaceId={makerspaceId} value={eventId} onChange={onEvent} disabled={starting} />
@@ -80,7 +81,7 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
       {live ? <SessionTimerCard session={live} maxMinutes={data.max_minutes} onStop={() => stop.mutate(live.id)} stopping={stop.isPending}
         error={stop.isError ? sessionErrorMessage(stop.error) : undefined} />
         : <StartSheet preview={data} onStart={() => start.mutate(data.digest)} starting={start.isPending}
-          makerspaceId={context.makerspaceId} eventId={eventId} onEvent={setEventId}
+          makerspaceId={context.makerspaceId} eventId={eventId} onEvent={setEventId} timeZone={context.timeZone}
           error={start.isError ? sessionErrorMessage(start.error) : undefined} />}
       {stop.isError && !live ? <p role="alert" className="text-sm text-danger">{sessionErrorMessage(stop.error)}</p> : null}
       {stop.isSuccess && !live ? <LiveStatus className="text-sm">{t`Session stopped after ${ph({ duration: duration(stop.data.minutes) })}.`}{stop.data.charge_state === "raised" ? t` Its charge is in your payments.` : ""}</LiveStatus> : null}

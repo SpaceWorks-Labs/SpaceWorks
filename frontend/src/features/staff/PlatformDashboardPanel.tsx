@@ -8,6 +8,7 @@ import { adminQueryState } from "./adminPresentation";
 import { getPlatformDashboard, getPlatformProblems, usageAmount, type Problem } from "./platformMonitoringApi";
 import { UsageTable } from "./TenantUsagePanel";
 import { PlatformAnalyticsPanels } from "./PlatformAnalyticsPanels";
+import { KeyCopyReminder } from "./platformConsole/KeyCopyReminder";
 import { PlatformQueuesTable } from "./platformConsole/PlatformQueuesTable";
 import { PlatformSearch } from "./platformConsole/PlatformSearch";
 import { limitLabel } from "./platformSpaces/limitCopy";
@@ -44,7 +45,7 @@ export function PlatformDashboardPanel() {
   const callout: CalloutProps | undefined = dashboard.isError
     ? { size: "banner", tone: "danger", lead: isRetryable(dashboard.error) ? t`Couldn't load the platform dashboard.` : dashboard.error.message, body: dashboard.error.message, action: isRetryable(dashboard.error) ? { label: t`Retry`, onClick: () => { void dashboard.refetch(); } } : undefined }
     : attention ? { size: "banner", tone: "danger", lead: attention.message, body: t`Review this check before your next deployment change.`, action: { label: t`Open in control panel`, href: problemHref(attention) } } : undefined;
-  return <>{<DashboardLayout header={{ title: t`Platform overview`, eyebrow: t`Space Works`,
+  return <><KeyCopyReminder />{<DashboardLayout header={{ title: t`Platform overview`, eyebrow: t`Space Works`,
     subtitle: t`Usage totals cover every live makerspace.`,
     meta: data ? <Trans>Checked <RelativeTime date={data.checked_at} /></Trans> : undefined,
     secondary: { label: t`Run checks now`, onClick: refresh, disabled: dashboard.isFetching || problems.isFetching, disabledReason: t`Checks are running.` } }}

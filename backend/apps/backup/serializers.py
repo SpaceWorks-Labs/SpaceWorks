@@ -1,5 +1,8 @@
+from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.backup.key_copies import key_copies, key_copy_due
 from apps.backup.models import (
     ARCHIVE_PURGE_WARNING,
     BackupArchive,
@@ -46,6 +49,11 @@ class BackupDownloadSerializer(serializers.Serializer):
     purge_warning = serializers.CharField()
 
 
+class KeyCopySerializer(serializers.Serializer):
+    kind = serializers.CharField(help_text="platform (whole-server backups) or server (restore key).")
+    file = serializers.CharField(help_text="Path on the server; empty on provider-run hosting.")
+
+
 class PlatformBackupSettingsSerializer(serializers.ModelSerializer):
     # BK-09: nightly archives rotate 7 daily + 4 weekly (apps/backup/retention.py).
     daily_keep_days = serializers.SerializerMethodField(
@@ -55,14 +63,37 @@ class PlatformBackupSettingsSerializer(serializers.ModelSerializer):
         help_text="Weeks the first nightly archive of each week is kept."
     )
 
+    key_copy_due = serializers.SerializerMethodField(
+        help_text="True until a superadmin confirms that the current key files are copied off the server."
+    )
+    key_copies = serializers.SerializerMethodField(help_text="The keys in use and the file on the server to copy.")
+    confirm_key_copy = serializers.BooleanField(
+        write_only=True, required=False,
+        help_text="Send true, alone, once the key files are copied off the server and checked."
+    )
+
     class Meta:
         model = PlatformBackupSettings
         fields = (
             "automatic_backups_enabled", "retention_days", "daily_keep_days",
             "weekly_keep_weeks", "last_scheduled_at", "last_success_at", "last_error", "updated_at",
+            "key_copy_due", "key_copies", "key_copy_confirmed_at", "confirm_key_copy",
         )
-        read_only_fields = ("last_scheduled_at", "last_success_at", "last_error", "updated_at")
+        read_only_fields = (
+            "last_scheduled_at", "last_success_at", "last_error", "updated_at", "key_copy_confirmed_at")
         extra_kwargs = {"retention_days": {"help_text": "Days an on-demand archive is kept."}}
+
+    def validate(self, attrs):
+        if "confirm_key_copy" in attrs and len(attrs) > 1:
+            raise serializers.ValidationError({"confirm_key_copy": gettext("Confirm the copy on its own.")})
+        return attrs
+
+    def get_key_copy_due(self, obj) -> bool:
+        return key_copy_due(obj)
+
+    @extend_schema_field(KeyCopySerializer(many=True))
+    def get_key_copies(self, _obj):
+        return key_copies()
 
     def get_daily_keep_days(self, obj) -> int:
         return DAILY_KEEP_DAYS

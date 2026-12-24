@@ -44,6 +44,10 @@ export type BackupSettings = {
   last_scheduled_at: string | null;
   last_success_at: string | null;
   last_error: string;
+  /** True until a superadmin confirms that the current key files are copied off the server. */
+  key_copy_due?: boolean;
+  key_copies?: { kind: string; file: string }[];
+  key_copy_confirmed_at?: string | null;
 };
 
 /** The read-only "Last backup" line a makerspace's managers see (owner decision #111 Q2). */
@@ -58,6 +62,8 @@ export const issueBackupDownload = (archiveId: string) =>
 export const getBackupSettings = () => staffRequest<BackupSettings>("/admin/platform/backup-settings");
 export const updateBackupSettings = (payload: Partial<BackupSettings>) =>
   staffRequest<BackupSettings>("/admin/platform/backup-settings", { method: "PATCH", body: JSON.stringify(payload) });
+export const confirmKeyCopy = () =>
+  staffRequest<BackupSettings>("/admin/platform/backup-settings", { method: "PATCH", body: JSON.stringify({ confirm_key_copy: true }) });
 export const listRestores = () => staffRequest<RestoreOperation[]>("/admin/platform/restores");
 export const requestRestore = (archive: string, kind: RestoreOperation["kind"]) =>
   staffRequest<RestoreOperation>("/admin/platform/restores", { method: "POST", body: JSON.stringify({ archive, kind }) });

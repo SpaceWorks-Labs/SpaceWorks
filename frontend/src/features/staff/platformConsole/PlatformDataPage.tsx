@@ -5,6 +5,7 @@ import { SelfhostMovesSection } from "../platformParity/SelfhostMovesSection";
 import { OffsiteDestinationsSection } from "./offsite/OffsiteDestinationsSection";
 import { TenantImportSection } from "./TenantImportSection";
 import { MovedSpacesSection } from "./MovedSpacesSection";
+import { KeyCopyReminder } from "./KeyCopyReminder";
 import { PlatformSectionPage, type PlatformSection } from "./PlatformSectionPage";
 
 /**
@@ -30,6 +31,6 @@ export function PlatformDataPage({ unavailableApps = [] }: { unavailableApps?: r
       { key: "moved-spaces", label: t`Moved spaces`, rows: <MovedSpacesSection />,
         description: t`Spaces that left for another server: their receipts, and recovery.` }]),
   ];
-  return <PlatformSectionPage title={t`Data & recovery`}
-    subtitle={t`Backups, restores, offsite copies, restore drills, moves between servers and space imports.`} sections={sections} />;
+  return <><KeyCopyReminder /><PlatformSectionPage title={t`Data & recovery`}
+    subtitle={t`Backups, restores, offsite copies, restore drills, moves between servers and space imports.`} sections={sections} /></>;
 }

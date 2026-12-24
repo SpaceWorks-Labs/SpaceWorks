@@ -32,6 +32,9 @@ class PlatformBackupSettings(models.Model):
         default=7, validators=(MaxValueValidator(365),))
     archive_ready_notice_enabled = models.BooleanField(default=False)
     reencrypt_requested_at = models.DateTimeField(null=True, blank=True)
+    # Decision 2248: which public keys an operator confirmed copying off the server (key_copies.py).
+    key_copy_confirmed_at = models.DateTimeField(null=True, blank=True)
+    key_copy_confirmed_keys = models.JSONField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

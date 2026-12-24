@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -7,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
+from apps.backup.key_copies import confirm_key_copy
 from apps.backup.models import PlatformBackupSettings, RestoreOperation
 from apps.backup.restore_services import decide_restore, request_restore
 from apps.backup.serializers import (
@@ -33,10 +36,16 @@ class PlatformBackupSettingsView(APIView):
     @transaction.atomic
     def patch(self, request):
         from .cloud_operations import require_host
-        require_host("deployment_backup_requires_host_supervisor")
+        # Confirming the key copy changes no schedule, so provider-run hosting may do it too.
+        if not isinstance(request.data, Mapping) or set(request.data) != {"confirm_key_copy"}:
+            require_host("deployment_backup_requires_host_supervisor")
         row = PlatformBackupSettings.objects.select_for_update().get(pk=PlatformBackupSettings.load().pk)
         serializer = PlatformBackupSettingsSerializer(row, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        if "confirm_key_copy" in serializer.validated_data:
+            if serializer.validated_data["confirm_key_copy"]:
+                confirm_key_copy(request.user, row)
+            return Response(PlatformBackupSettingsSerializer(row).data)
         before = {field: getattr(row, field) for field in serializer.validated_data}
         if before == serializer.validated_data:
             return Response(PlatformBackupSettingsSerializer(row).data)

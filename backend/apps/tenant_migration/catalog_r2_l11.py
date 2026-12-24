@@ -2,8 +2,8 @@
 
 All three are OMITTED from exports (data_export `classification_r2_l11`): two kinds of
 deployment backup state and platform move coordination. `backup.PlatformBackupSettings`
-gains three platform fields (drill cadence, the operator notice switch and a pending
-re-encryption request).
+gains five platform fields (drill cadence, the operator notice switch, a pending
+re-encryption request and the confirmed copy of the key files).
 """
 
 FIELD_NAMES = {
@@ -17,5 +17,6 @@ FIELD_NAMES = {
 }
 EXTRA_FIELDS = {
     "backup.PlatformBackupSettings": frozenset(
-        {"restore_drill_interval_days", "archive_ready_notice_enabled", "reencrypt_requested_at"}),
+        {"restore_drill_interval_days", "archive_ready_notice_enabled", "reencrypt_requested_at",
+         "key_copy_confirmed_at", "key_copy_confirmed_keys"}),
 }

@@ -14,7 +14,7 @@ class MemberChoice(s.Serializer):
     handle = s.CharField()
 
 
-def member_choices(spaces):
+def member_choices(spaces, actor=None, action=None):
     """Active members of `spaces` whose profile anyone on the web can already open, by name.
 
     The same rule as `profile_is_public`, which saving and publishing check again.
@@ -24,9 +24,20 @@ def member_choices(spaces):
     from .platform import module_enabled
     from .servability import is_servable
 
+    from django.db.models import Q
+
+    from .member_unit_scope import narrow_user_queryset
+
     ids = [space.pk for space in spaces if is_servable(space) and module_enabled(space, "membership")]
-    rows = list(MemberProfile.objects.filter(
-        membership__makerspace_id__in=ids, membership__status="active",
+    people = MemberProfile.objects.filter(membership__makerspace_id__in=ids)
+    if actor is not None:  # decision 2196: a unit-limited editor picks from their own unit
+        within = Q(pk__in=[])
+        for space_id in ids:
+            within |= Q(pk__in=narrow_user_queryset(people.filter(membership__makerspace_id=space_id), actor,
+                                                    space_id, "membership__user_id", action).values("pk"))
+        people = people.filter(within)
+    rows = list(people.filter(
+        membership__status="active",
         membership__user__public_handle__isnull=False,
         membership__user__account_profile__is_visible=True,
         membership__user__account_profile__public_visible=True,
@@ -43,8 +54,10 @@ def member_choices(spaces):
     return result
 
 
-def owner_member_choices(kind, owner):
+def owner_member_choices(kind, owner, actor=None):
+    from apps.accounts import rbac
     if kind == "makerspace":
-        return member_choices([owner])
+        return member_choices([owner], actor, rbac.Action.MANAGE_MAKERSPACE)
     from .models import Makerspace
-    return member_choices(Makerspace.objects.filter(organization_links__organization=owner).distinct())
+    return member_choices(Makerspace.objects.filter(organization_links__organization=owner).distinct(), actor,
+                          rbac.Action.MANAGE_MAKERSPACE)

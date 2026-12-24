@@ -8,6 +8,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.evidence.storage import StorageUnavailable
@@ -49,7 +50,7 @@ def payload(request, target):
     result["capabilities"] = {"can_edit_details": event_authority.can(request.user, target, EDIT_DETAILS),
                               "can_publish_schedule": event_authority.can(request.user, target, PUBLISH_SCHEDULE)}
     from apps.makerspaces.public_page_member_choices import member_choices
-    result["member_choices"] = (member_choices([target.makerspace])
+    result["member_choices"] = (member_choices([target.makerspace], request.user, unit_scope.ACTION)
                                 if target.makerspace_id and result["capabilities"]["can_edit_details"] else [])
     return WebsiteSerializer(result).data
 

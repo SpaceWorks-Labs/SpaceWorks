@@ -83,7 +83,7 @@ def upload(kind, owner_id, *, actor, version, file, alt_text):
             job.due_at = timezone.now() + timedelta(hours=24)
             job.save(update_fields=["due_at"])
             finish(typed, owner, page, actor, "public_page.asset_uploaded", asset_id=asset.pk)
-            state = editor_state(typed, owner, page)
+            state = editor_state(typed, owner, page, actor)
             return {"asset": next(row for row in state["assets"] if row["id"] == asset.pk), "state": state}
     except BaseException:
         Cleanup.objects.filter(pk=job_id, completed_at__isnull=True).update(due_at=timezone.now())
@@ -105,7 +105,7 @@ def delete(kind, owner_id, asset_id, *, actor, version):
     asset.delete()
     finish(typed, owner, page, actor, "public_page.asset_deleted", asset_id=asset_id)
     # Cleanup runs after the committing transaction makes removal authoritative.
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
 def owns(asset, kind, owner_id):

@@ -54,7 +54,7 @@ def finish(typed, owner, page, actor, action, **metadata):
 
 def read_editor(kind, owner_id, *, actor):
     typed, owner, actor, page = read_state(kind, owner_id, actor)
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
 @transaction.atomic
@@ -68,7 +68,7 @@ def save(kind, owner_id, *, actor, version, document, request=None):
     page.save(update_fields=["draft_revision"])
     finish(typed, owner, page, actor, "public_page.updated", revision_id=str(revision.pk),
            section_types=[row["type"] for row in document["sections"]])
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
 @transaction.atomic
@@ -85,7 +85,7 @@ def publish(kind, owner_id, *, actor, version, draft_revision_id):
         owner.public_profile_enabled = True
         owner.save(update_fields=["public_profile_enabled", "updated_at"])
     finish(typed, owner, page, actor, "public_page.published", revision_id=str(page.published_revision_id))
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
 @transaction.atomic
@@ -98,7 +98,7 @@ def unpublish(kind, owner_id, *, actor, version):
         owner.public_profile_enabled = False
         owner.save(update_fields=["public_profile_enabled", "updated_at"])
     finish(typed, owner, page, actor, "public_page.unpublished")
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
 @transaction.atomic
@@ -113,10 +113,10 @@ def change_handle(kind, owner_id, *, actor, version, handle=None, release=False)
     else:
         claim_locked(kind, owner, handle)
     finish(typed, owner, page, actor, "public_page.handle_released" if release else "public_page.handle_claimed")
-    return editor_state(typed, owner, page)
+    return editor_state(typed, owner, page, actor)
 
 
-def editor_state(typed, owner, page):
+def editor_state(typed, owner, page, actor=None):
     from .public_page_contract import PALETTES, REQUIRED, SECTION_TYPES
     from .public_page_handles import suggestion
     from .public_page_member_choices import owner_member_choices
@@ -140,7 +140,7 @@ def editor_state(typed, owner, page):
             "assets": [{"id": row.pk, "alt_text": row.alt_text, "size_bytes": row.size_bytes,
                         "preview_url": f"{base}assets/{row.pk}/", "pinned": row.pk in pinned}
                        for row in page.assets.all()] if page else [],
-            "member_choices": owner_member_choices(typed.kind, owner),
+            "member_choices": owner_member_choices(typed.kind, owner, actor),
             "capabilities": {"allowed_section_types": SECTION_TYPES[typed.kind], "required_groups": REQUIRED[typed.kind],
                              "palette_choices": {"inherit": None, **PALETTES}, "can_edit_details": True,
                              "can_publish": True, "suggested_handle": suggestion(typed.kind, owner)},

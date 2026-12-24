@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { publicV1Request, staffRequest } from "../../../lib/api";
 import { EventCoverUploader } from "./EventCoverUploader";
 import { coverFileProblem } from "./coverImage";
 
 vi.mock("../../../lib/api", () => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
+// The storage-origin rule has its own tests; here the declared request is what matters.
+vi.mock("../../../lib/storageUpload", () => ({ uploadToStorage: (url: string, init: RequestInit) => fetch(url, init) }));
 const file = new File(["prepared-cover"], "event-cover.webp", { type: "image/webp" });
 vi.mock("./CoverPhotoEditor", () => ({
   CoverPhotoEditor: ({ onSave }: { onSave: (file: File) => Promise<void> }) =>
@@ -52,4 +54,13 @@ it.each([
     expect((data.get("file") as File).size).toBe(file.size);
     expect((data.get("file") as File).name).toBe(file.name);
   }
+});
+
+it("asks before it removes the public cover (screens-03 F16)", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({});
+  render(<EventCoverUploader endpoint="/admin/events/12/image" currentUrl="https://storage.test/cover.webp" label="Cover" onChanged={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Remove cover" }));
+  expect(staffRequest).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Remove this cover?" })).getByRole("button", { name: "Remove cover" }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/events/12/image", { method: "DELETE" }));
 });

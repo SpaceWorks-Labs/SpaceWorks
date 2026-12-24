@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { Card } from "../../../components/ui";
+import { ActionControl, Card } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
 import { AsyncSearchPicker, type PickerOption } from "../AsyncSearchPicker";
 import { panelField, panelInput } from "../eventPanelStyles";
@@ -81,8 +81,8 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
     {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="submit" disabled={locked || save.isPending || !values.payer_id}>{t`Save venue fee`}</button>
-      {fee.data?.status === "configured" ? <button className="desk-button" type="button" disabled={disabled || charge.isPending}
-        onClick={() => charge.mutate()}>{t`Charge now`}</button> : null}
+      {fee.data?.status === "configured" ? <ActionControl action={{ label: t`Charge now`, disabled: disabled || charge.isPending, onClick: () => charge.mutate(),
+        confirm: { title: t`Charge the venue fee now?`, message: t`${ph({ payerName: fee.data.payer_name })} owes ${ph({ quoteTotal: fee.data.quote_total })} at once, and the fee can no longer be changed here.`, confirmLabel: t`Charge the fee` } }} /> : null}
     </div>
   </form></Card>;
 }

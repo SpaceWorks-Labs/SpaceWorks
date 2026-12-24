@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { EventVenueFeeForm } from "./EventVenueFeeForm";
@@ -25,4 +25,7 @@ it("announces a charge blocked by a room clash and leaves the fee editable", asy
   expect(await screen.findByText(/room is already booked/)).toHaveAttribute("role", "status");
   expect(screen.getByRole("button", { name: "Charge now" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Save venue fee" })).toBeEnabled();
+  // Charging someone asks first, with who and how much (screens-03 F16).
+  fireEvent.click(screen.getByRole("button", { name: "Charge now" }));
+  expect(screen.getByText(/Event host owes 25.00 at once/)).toBeVisible();
 });

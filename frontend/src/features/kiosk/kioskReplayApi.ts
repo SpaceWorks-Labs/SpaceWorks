@@ -72,7 +72,7 @@ async function replayRequest(token: string, lease: string, suffix: string, envel
   );
   if (!response.ok) {
     const body: ApiErrorBody = await response.json().catch(() => ({}));
-    throw new StructuredApiError(response.status, body);
+    throw new StructuredApiError(response.status, body, response.headers);
   }
   return await response.json() as ReplayResult;
 }

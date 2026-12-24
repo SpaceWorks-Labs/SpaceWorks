@@ -6,6 +6,13 @@
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 (application) {
+    # One reference per request: the backend logs it, and this proxy's own error answers carry it.
+    request_header X-Request-ID {http.request.uuid}
+    handle_errors {
+        header X-Request-ID {http.request.uuid}
+        respond "{err.status_code} {err.status_text}" {err.status_code}
+    }
+
     handle /.well-known/assetlinks.json {
         reverse_proxy backend:8000 {
             header_up -X-SpaceWorks-Control-Tunnel

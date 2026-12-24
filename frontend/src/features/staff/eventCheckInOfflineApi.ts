@@ -70,7 +70,7 @@ async function stationRequest<T>(path: string, init: RequestInit = {}): Promise<
   if (!response.ok) {
     let body: Record<string, unknown> = {};
     try { body = await response.json() as Record<string, unknown>; } catch { /* no body */ }
-    throw new StructuredApiError(response.status, body);
+    throw new StructuredApiError(response.status, body, response.headers);
   }
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }

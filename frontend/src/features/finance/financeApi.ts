@@ -150,7 +150,7 @@ export async function payLinkRequest<T>(path: string, init?: RequestInit): Promi
     ...init, headers: { "Content-Type": "application/json" },
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new StructuredApiError(response.status, body);
+  if (!response.ok) throw new StructuredApiError(response.status, body, response.headers);
   return body as T;
 }
 

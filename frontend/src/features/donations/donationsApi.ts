@@ -20,7 +20,8 @@ export type OfflineClaim = OwnClaim;
 export type Offline = Refine<OfflineWire, { upi: { vpa?: string; payee_name?: string; uri?: string } | null }>;
 /** A claim the space has not decided yet: paying online on top of it would pay twice. */
 export const claimIsOpen = (claim?: OfflineClaim | null) => claim?.status === "submitted" || claim?.status === "awaiting_confirmation";
-export type GiftStatus = Refine<GiftStatusWire, { status: "pending" | "paid" | "cancelled"; offline: Offline | null }>;
+/** `timezone` is the space's zone; local until api.ts is regenerated (screens-07 r2 F6). */
+export type GiftStatus = Refine<GiftStatusWire, { status: "pending" | "paid" | "cancelled"; offline: Offline | null }> & { timezone?: string };
 export type Interval = DonationPledgeIntervalEnum;
 export type PledgeStatus = Refine<PledgeStatusWire, { interval: Interval; status: "active" | "paused" | "cancelled" }>;
 export type PledgeAction = PledgeActionWire;
@@ -52,7 +53,7 @@ export async function giverRequest<T>(path: string, init: RequestInit = {}): Pro
   const response = await fetch(`${API_V1_URL}${path}`, { ...init, headers });
   if (response.status === 202 || response.status === 204) return undefined as T;
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new StructuredApiError(response.status, body);
+  if (!response.ok) throw new StructuredApiError(response.status, body, response.headers);
   return body as T;
 }
 
@@ -106,7 +107,7 @@ export function giveError(error: unknown) {
     feature_disabled: t`Giving is turned off here.`,
     email_code_wrong: t`That code is wrong or has expired. Check the newest email, or send a new code.`,
     email_invalid: t`Enter a valid email address, like name@example.com.`,
-    claim_reference_invalid: t`Enter the transaction reference from your bank or payment app.`,
+    claim_reference_invalid: t`Use the 6 to 35 letters, digits or hyphens from your bank or payment app.`,
     claim_exists: t`This payment has already been reported and is waiting for the space, or the reference was used before. Check the reference, or ask the space.`,
     claim_date_invalid: t`Enter the date you paid. It can't be in the future.`,
   };

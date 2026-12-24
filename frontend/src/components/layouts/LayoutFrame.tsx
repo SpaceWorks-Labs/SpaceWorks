@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { createContext, useContext, type ReactNode } from "react";
 import { EmptyState, LiveAnnouncer } from "../ui/EmptyState";
+import { Callout } from "../ui/Callout";
 import { ErrorBlock } from "../ui/ErrorBlock";
 import type { LayoutStateProps } from "./types";
 import "./layouts.css";
@@ -45,6 +46,8 @@ export function QueryContent({ children, ...props }: LayoutStateProps & { childr
   if (state.status === "loading") return <LogoLoader label={t`Loading content`} size={48} className="min-h-24 py-3" />;
   if (state.status === "error") return <ErrorBlock error={new Error(state.error || t`Couldn't load this page. Try again.`)}
     onRetry={state.onRetry} />;
-  if (isEmpty) return <EmptyState {...empty ?? { message: t`Nothing here yet.` }} />;
-  return <>{children}</>;
+  return <>
+    {state.notice ? <div className="mb-4"><Callout {...state.notice} /></div> : null}
+    {isEmpty ? <EmptyState {...empty ?? { message: t`Nothing here yet.` }} /> : children}
+  </>;
 }

@@ -3,6 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "../../components/layouts";
+import { refreshFailedCallout } from "../../components/layouts/refreshFailure";
 import type { Stat } from "../../components/ui";
 import { eventErrorText } from "../staff/eventUi";
 import { OverviewBlockSection } from "./OverviewBlockSection";
@@ -78,7 +79,7 @@ export function PlatformOverviewPage() {
   return <DashboardLayout width="wide"
     header={{ eyebrow: t`Platform`, title: t`Platform overview`,
       subtitle: t`Every space's totals combined, with each space's own numbers beside them. Counts and money only; no member names.` }}
-    state={{ status: result.isLoading ? "loading" : "ready" }}
+    state={{ status: result.isLoading ? "loading" : "ready", notice: data && !result.isPlaceholderData ? refreshFailedCallout(result) : undefined }}
     progress={<div className="grid gap-3">
       <PlatformOverviewControls query={query} onChange={setQuery} ready={Boolean(data) && !computing}
         excludedCount={data ? data.excluded_count : null} onRefresh={() => void refresh()} refreshing={refreshing} />
@@ -95,6 +96,7 @@ export function PlatformOverviewPage() {
           : computing ? t`Working out the totals. Large platforms can take a minute; this page updates by itself.`
             : data ? windowText(data) : ""}
       </p>
+      {result.isPlaceholderData && data ? <p className="text-sm text-muted">{t`Until then the figures below are still for the earlier choice.`} {windowText(data)}</p> : null}
     </div>}
     stats={data ? headline(data) : []}
     main={main} />;

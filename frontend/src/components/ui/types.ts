@@ -20,7 +20,8 @@ export type CalloutProps = { size: "banner" | "panel" | "card" | "inline"; tone:
 export type Identity = { kind: "date"; date: string; timeZone?: string } | { kind: "image"; src: string } |
   { kind: "icon"; icon: IconName; tone: Tone } | { kind: "avatar"; name: string; seed: string } |
   { kind: "code"; code: string };
-export type QueryState = { status: "loading" | "error" | "ready"; error?: string; onRetry?: () => void };
+export type QueryState = { status: "loading" | "error" | "ready"; error?: string; onRetry?: () => void;
+  /** Shown above content that is still there, e.g. when only the last refresh failed. */ notice?: CalloutProps };
 export type EmptyProps = { message: string; action?: Action };                                 // P17 dashed card
 export type PageHeaderProps = { eyebrow?: string; title: string; subtitle?: string; meta?: ReactNode;
   primary?: Action; secondary?: SecondaryAction; overflow?: Action[]; headingLevel?: 1 | 2;

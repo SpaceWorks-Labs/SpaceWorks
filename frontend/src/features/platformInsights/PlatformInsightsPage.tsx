@@ -6,6 +6,7 @@ import { getAccessToken, staffRequest } from "../../lib/api";
 import { browserSessionIdentity } from "../../lib/api/reauthentication";
 import { eventErrorText } from "../staff/eventUi";
 import { activitySection, securitySection, storageSection, type InsightsActivity, type InsightsSecurity, type InsightsStorage } from "./PlatformInsightsWide";
+import { blockingError, refreshFailedCallout } from "../../components/layouts/refreshFailure";
 import { isRetryable } from "../../lib/api/errors";
 import { ScrollRegion } from "../../components/ui/ScrollRegion";
 type Insights = {
@@ -25,7 +26,7 @@ const utcDay = (value: string) => formatDate(value, { dateStyle: "medium", timeZ
 export function PlatformInsightsPage() {
   const query = useQuery({ queryKey: ["platform-insights", browserSessionIdentity(getAccessToken("platform"))], queryFn: () => staffRequest<Insights>("/admin/platform/insights/", {}, "platform"), refetchInterval: 60000 });
   const row = query.data;
-  return <DashboardLayout header={{ eyebrow: t`Platform`, title: t`Platform insights`, subtitle: t`Counts across the platform over the last 30 days.` }} state={{ status: query.isLoading ? "loading" : query.error ? "error" : "ready", error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
+  return <DashboardLayout header={{ eyebrow: t`Platform`, title: t`Platform insights`, subtitle: t`Counts across the platform over the last 30 days.` }} state={{ status: query.isLoading ? "loading" : blockingError(query) ? "error" : "ready", notice: refreshFailedCallout(query), error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
     stats={row ? [{ label: t`Active staff`, value: row.staff_mfa.active }, { label: t`MFA enabled`, value: row.staff_mfa.enabled }, { label: t`Without MFA`, value: row.staff_mfa.without_mfa }, { label: t`MFA adoption`, value: row.staff_mfa.adoption_percent === null ? "—" : `${row.staff_mfa.adoption_percent}%` }] : []}
     main={[{ title: t`Account and makerspace growth`, empty: { message: t`No growth data for this window.` }, isEmpty: row?.growth.length === 0,
       content: row ? <ScrollRegion label={t`Account and makerspace growth`} className="rounded-2xl border border-line bg-panel p-4"><table className="w-full text-left text-sm"><caption className="mb-2 text-left text-muted">{t`${ph({ utcDay: utcDay(row.window.starts_at) })} to ${ph({ endsAt: utcDay(row.window.ends_at) })}`}</caption><thead><tr><th scope="col" className="p-2">{t`Date`}</th><th scope="col" className="p-2">{t`Accounts`}</th><th scope="col" className="p-2">{t`Makerspaces`}</th></tr></thead><tbody>{row.growth.map(day => <tr key={day.date}><th scope="row" className="p-2 font-normal">{utcDay(day.date)}</th><td className="p-2 tabular-nums">{day.accounts}</td><td className="p-2 tabular-nums">{day.makerspaces}</td></tr>)}</tbody></table></ScrollRegion> : null },

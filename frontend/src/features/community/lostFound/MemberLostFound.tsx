@@ -8,6 +8,7 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundMemberApi, type MemberItem } from "./api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /**
  * Items waiting to be claimed (decision 980). "This is mine" only raises a request for staff to check. Renders nothing
@@ -17,6 +18,7 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [asking, setAsking] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  useUnsavedWork(asking !== null && note !== "");
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: lostFoundKeys.member(makerspaceId, page), queryFn: () => lostFoundMemberApi.list(makerspaceId, page), retry: false });
   const claim = useMutation({

@@ -2,12 +2,14 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field, Modal } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function MembershipReasonDialog({ title, pending, error, onConfirm, onClose }: {
   title: string; pending: boolean; error: string | null;
   onConfirm: (reason: string) => void; onClose: () => void;
 }) {
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   return <Modal open title={title} onClose={() => { if (!pending) onClose(); }}>
     <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (reason.trim() && !pending) onConfirm(reason.trim()); }}>
       <p className="text-sm text-muted">{t`Record the reason for this decision. It will remain in the membership history.`}</p>

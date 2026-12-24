@@ -10,6 +10,7 @@ import { STANDING_LABELS, lifecycleApi, lifecycleKeys, standingTone, type Workli
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work. Try again.`);
 const day = (value: string) => formatCalendarDate(value);
@@ -22,6 +23,7 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
   const [extending, setExtending] = useState<WorklistRow | null>(null);
   const [days, setDays] = useState("30");
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(extending) && reason !== "");
   const refresh = () => client.invalidateQueries({ queryKey: lifecycleKeys.worklist(makerspaceId) });
   const remind = useMutation({ mutationFn: () => lifecycleApi.remind(makerspaceId, selected), onSuccess: () => { setSelected([]); void refresh(); } });
   const extend = useMutation({

@@ -6,6 +6,7 @@ import { ErrorBlock, ErrorText, SettingsRow } from "../../components/ui";
 import { useTenant } from "../../lib/tenant";
 import { useCreateOwnOrganization, useOrganizationCreationPolicy } from "./organizationSelfServiceApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /**
  * Whether the self-creation section has anything to show: the central origin and a policy that is on.
@@ -31,6 +32,7 @@ function EligibleOrganizationSelfCreation({ onCreated }: { onCreated?: (id: numb
   const create = useCreateOwnOrganization();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  useUnsavedWork([name, slug].some(Boolean));
   if (policy.isLoading) return <LogoLoader label={t`Loading organization creation options…`} />;
   if (policy.error) return <div className="py-5"><ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} /></div>;
   if (!policy.data?.enabled) return null;

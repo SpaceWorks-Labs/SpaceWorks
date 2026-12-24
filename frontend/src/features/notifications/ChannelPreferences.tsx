@@ -8,6 +8,7 @@ import { notificationEventLabel } from "./notificationEventLabels";
 import { PersonalQuietHours } from "./PersonalQuietHours";
 import { EventSupport } from "./EventSupport";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /**
  * Per category, which channels this person receives on (several may be chosen) and whether
@@ -29,6 +30,7 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
       || JSON.stringify(row.quiet_hours ?? {}) !== JSON.stringify(original?.quiet_hours ?? {});
   });
   const dirty = edited.length > 0;
+  useUnsavedWork(dirty);
   const update = (category: string, patch: Partial<Selection>) =>
     setDraft(current => current.map(row => row.category === category ? { ...row, ...patch } : row));
   if (!shown.length) return <p className="text-sm text-muted">{t`There are no notifications to choose channels for in this space yet.`}</p>;

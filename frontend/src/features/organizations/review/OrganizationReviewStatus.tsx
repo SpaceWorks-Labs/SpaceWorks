@@ -6,6 +6,7 @@ import { actionErrorText } from "../../staff/platformSpaces/ActionDialog";
 import { ReviewHistory } from "./ReviewHistory";
 import { reviewStatusLabels, reviewStatusTone, useResubmitOrganization, useReviewHistory, type ReviewStatus } from "./reviewApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Standing = Exclude<ReviewStatus, "approved">;
 type Props = { organization: { id: number; name: string; review_status?: string; governance_actions: string[] } };
@@ -27,6 +28,7 @@ const guidance = (): Record<Standing, { title: string; next: string[] }> => ({
 
 function Resubmit({ id }: { id: number }) {
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const resubmit = useResubmitOrganization(id);
   const submit = (event: FormEvent) => {
     event.preventDefault();

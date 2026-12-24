@@ -11,6 +11,7 @@ import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { bookingRefusalText } from "./bookingRefusals";
 import { changedConfirmation, StaffPriceConfirmation } from "../staff/StaffPriceConfirmation";
 import type { StaffBookingQuote } from "../staff/staffBookingApi";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** 2186: a 409 `price_changed` without a price to confirm: the booking is paid or being paid. */
 function priceText(error: unknown, canConfirm: boolean) {
@@ -31,6 +32,7 @@ export function BookingReschedule({ booking, slug, onClose }: { booking: MemberB
   const [end, setEnd] = useState("");
   // The price preview a 409 carried; its digest goes back with the next save of the same times.
   const [confirmation, setConfirmation] = useState<StaffBookingQuote | null>(null);
+  useUnsavedWork(!confirmation && [start, end].some(Boolean));
   const client = useQueryClient();
   const zone = booking.timezone || undefined;
   const save = useMutation({ mutationFn: () => memberRequest<MemberBooking>(`/public/${encodeURIComponent(slug)}/my-bookings/${booking.public_token}/reschedule/`, {

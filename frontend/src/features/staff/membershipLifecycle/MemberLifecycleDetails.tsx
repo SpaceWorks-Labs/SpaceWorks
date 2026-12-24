@@ -10,6 +10,7 @@ import { lifecycleApi, lifecycleKeys, type MemberRecord } from "../membershipLif
 import { MembershipTimeline } from "./MembershipTimeline";
 import { MemberUnitField } from "../units/MemberUnitField";
 import { MemberGroupingsField } from "../groupings/MemberGroupingsField";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 const on = (features: string[], key: string) => features.includes(`membership.${key}`);
@@ -33,6 +34,7 @@ function RecordFields({ membershipId, record }: { membershipId: number; record: 
   const form = { state_code: record.state_code, gstin: record.gstin, staff_notes: record.staff_notes, ...draft };
   const changes: RecordDraft = Object.fromEntries(RECORD_FIELDS.filter((key) => draft[key] !== undefined && draft[key] !== record[key]).map((key) => [key, draft[key]]));
   const changed = Object.keys(changes).length > 0;
+  useUnsavedWork(changed);
   const save = useMutation({ mutationFn: (input: RecordDraft) => lifecycleApi.saveRecord(membershipId, input),
     onSuccess: (data, sent) => {
       client.setQueryData(lifecycleKeys.member(membershipId, "record"), data);

@@ -7,6 +7,7 @@ import { ErrorBlock, ErrorText, Field, Modal } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffSpaceZone } from "./EventSeriesForm";
 import { holdJoinRequest } from "../members/membershipAdmissionApi";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** 23:59 on that date in the space's own zone, whatever zone the browser is in. */
 export function endOfDayIn(date: string, timeZone: string) {
@@ -21,6 +22,7 @@ export function HoldRequestDialog({ makerspaceId, requestId, applicant, onClose,
 }) {
   const [note, setNote] = useState("");
   const [until, setUntil] = useState("");
+  useUnsavedWork([note, until].some(Boolean));
   const zone = useStaffSpaceZone(makerspaceId);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: zone });
   const past = Boolean(until) && until < today;

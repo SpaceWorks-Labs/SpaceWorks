@@ -10,6 +10,7 @@ import { ProgrammePage } from "./ProgrammePage";
 import { useCreateProgramme, useProgrammes, type Programme } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const STATUS_TONE = { draft: "neutral", active: "success", closed: "warn" } as const;
 const STATUS_LABEL = { draft: t`Draft`, active: t`Open`, closed: t`Closed` } as const;
@@ -66,6 +67,7 @@ function NewProgramme({ organizationId, makerspaceId, onCreated }: { organizatio
   onCreated: (id: number) => void }) {
   const create = useCreateProgramme(organizationId);
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [preset, setPreset] = useState("");
   const submitting = useRef(false);
   return <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {

@@ -7,6 +7,7 @@ import type { JoinMode } from "./membershipAdmissionApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 
 export type ClaimableInvitation = {
@@ -46,6 +47,7 @@ export function MemberReferrals({
   applicationSchema, admissionMode,
 }: Props) {
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "");
   const canSubmitReferral = referralsEnabled && canRefer && admissionMode !== "closed";
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {

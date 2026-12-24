@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { type EventChoice, useSavePlatformPreferences } from "./channelsApi";
 import { notificationEventLabel } from "./notificationEventLabels";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function PlatformNoticeChoices({ makerspaceId, events, member }: {
   makerspaceId: number; events: EventChoice[]; member: boolean;
@@ -11,6 +12,7 @@ export function PlatformNoticeChoices({ makerspaceId, events, member }: {
   const reasonId = useId();
   const save = useSavePlatformPreferences(makerspaceId, member);
   const dirty = Object.keys(draft).length > 0;
+  useUnsavedWork(dirty);
   return <form aria-label={t`Account and hosting notices`} className="grid gap-3" onSubmit={event => {
     event.preventDefault();
     save.mutate(draft, { onSuccess: () => setDraft({}) });

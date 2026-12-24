@@ -6,6 +6,7 @@ import { ConfirmDialog, EmptyState, ErrorBlock, Field, ListRow } from "../../../
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi, lifecycleKeys } from "../membershipLifecycleApi";
 import { Panel } from "../panels/shared";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Brand accent presets only; titles never take tenant hex colours. */
 export const titleColours = (): [string, string][] => [
@@ -19,6 +20,7 @@ export function TitlesManager({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const titles = useQuery({ queryKey: lifecycleKeys.titles(makerspaceId), queryFn: () => lifecycleApi.titles(makerspaceId) });
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [colour, setColour] = useState("");
   const [archiving, setArchiving] = useState<{ id: number; name: string } | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: lifecycleKeys.titles(makerspaceId) });

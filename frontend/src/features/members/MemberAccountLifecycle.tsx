@@ -9,6 +9,7 @@ import { memberRequest } from "../../lib/api";
 import { MembershipTimeline } from "../staff/membershipLifecycle/MembershipTimeline";
 import type { ConsentRow, TimelineEntry } from "../staff/membershipLifecycleApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Ledger = { purposes: { key: string; label: string; description: string }[]; notice_version: string; consents: ConsentRow[] };
 type Erasure = { id: number; status: string; member_note: string; decision_note: string; created_at: string; decided_at: string | null };
@@ -63,6 +64,7 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
   const key = ["member", "account", makerspaceId, "erasure"];
   const rows = useQuery({ queryKey: key, queryFn: () => memberRequest<Erasure[]>(`${base(makerspaceId)}/erasure-requests`) });
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const ask = useMutation({ mutationFn: () => memberRequest<Erasure>(`${base(makerspaceId)}/erasure-requests`, { method: "POST", body: JSON.stringify({ note }) }),
     onSuccess: () => { setNote(""); void client.invalidateQueries({ queryKey: key }); } });
   const withdraw = useMutation({ mutationFn: (id: number) => memberRequest<Erasure>(`${base(makerspaceId)}/erasure-requests/${id}/withdraw`, { method: "POST", body: "{}" }),

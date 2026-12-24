@@ -9,10 +9,12 @@ import { MemberRenewalPanel } from "./MemberRenewalPanel";
 import { membershipStatusLabel } from "./membershipLabels";
 import { MyGroupings } from "./MyGroupings";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId: number; onLeft: () => void }) {
   const [action, setAction] = useState<"cancel" | "leave" | null>(null);
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(action) && reason !== "");
   const client = useQueryClient();
   const membershipKey = [...accountKey(makerspaceId), "membership"];
   const membership = useQuery({ queryKey: membershipKey, queryFn: () => ownMembership(makerspaceId), retry: false });

@@ -8,6 +8,7 @@ import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type GuardianTermsPublishPreview } from "../api";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** The consequence of a publish, from the server's dry-run count (decision 2093). */
 function publishMessage(counts: GuardianTermsPublishPreview, hasActive: boolean) {
@@ -34,6 +35,7 @@ export function GuardianTermsPanel({ makerspaceId, canPublish }: { makerspaceId:
   const terms = useQuery({ queryKey: communityKeys.terms(makerspaceId), queryFn: () => communityStaffApi.terms(makerspaceId) });
   const [version, setVersion] = useState("");
   const [body, setBody] = useState("");
+  useUnsavedWork([version, body].some(Boolean));
   const [confirm, setConfirm] = useState(false);
   const input = () => ({ version: version.trim(), body: body.trim() });
   const preview = useMutation({

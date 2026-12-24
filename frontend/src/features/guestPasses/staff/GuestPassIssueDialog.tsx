@@ -10,6 +10,7 @@ import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Mode = "issue" | "sell";
 type PassInput = PersonRef & { day?: string; operation_id: string };
@@ -31,6 +32,7 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
   // One id per distinct request: a refused pass corrected and sent again is a new request (screens-07 F17).
   const operationFor = useOperationId();
   const [sold, setSold] = useState<PurchaseResult | null>(null);
+  useUnsavedWork(!sold && [person, sponsor, day].some(Boolean));
   const products = useQuery({ queryKey: guestKeys.products(makerspaceId), queryFn: () => guestStaffApi.products(makerspaceId), enabled: mode === "sell" });
   const live = (products.data ?? []).filter((row) => row.is_active && !row.archived_at);
   const chosen = productId ?? live[0]?.id ?? null;

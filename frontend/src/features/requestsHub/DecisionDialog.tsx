@@ -2,12 +2,14 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorText, Field, Modal } from "../../components/ui";
 import { decisionLabel } from "./requestsHubLabels";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Props = { decision: string; title: string; pending: boolean; error: string; onRetry?: () => void; onCancel: () => void; onConfirm: (reason: string) => void };
 
 /** A refusal is the one inline decision that cannot be taken back, so it asks for the reason the person will read. */
 export function DecisionDialog({ decision, title, pending, error, onRetry, onCancel, onConfirm }: Props) {
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const [touched, setTouched] = useState(false);
   const missing = touched && !reason.trim();
   const submit = () => {

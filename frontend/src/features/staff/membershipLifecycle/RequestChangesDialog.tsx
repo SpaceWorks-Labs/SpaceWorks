@@ -6,6 +6,7 @@ import { Field, Modal } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi } from "../membershipLifecycleApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const REFUSALS: Record<string, () => string> = {
   membership_changes_already_asked: () => t`This application was already sent back three times. Approve or decline it instead.`,
@@ -26,6 +27,7 @@ export function RequestChangesDialog({ makerspaceId, requestId, applicant, onClo
   makerspaceId: number; requestId: number; applicant: string; onClose: () => void; onDone: () => void;
 }) {
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const send = useMutation({
     mutationFn: () => lifecycleApi.requestChanges(makerspaceId, requestId, reason.trim()),
     onSuccess: () => { onDone(); onClose(); },

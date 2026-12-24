@@ -14,6 +14,7 @@ import { InviteGroupingPresets } from "./InviteGroupingPresets";
 import { useMemberUnits } from "../units/unitsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useCopyText } from "../../../lib/useCopyText";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 
@@ -27,6 +28,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const [planId, setPlanId] = useState("");
   const [maxUses, setMaxUses] = useState("25");
   const [expiresAt, setExpiresAt] = useState("");
+  useUnsavedWork([label, expiresAt].some(Boolean));
   const clip = useCopyText(t`Couldn't copy. Select the link above and copy it yourself.`);
   const [unitId, setUnitId] = useState<number | null>(null);
   const [presets, setPresets] = useState<Record<string, number>>({});

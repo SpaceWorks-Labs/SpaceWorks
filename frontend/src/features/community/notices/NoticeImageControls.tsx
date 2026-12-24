@@ -7,12 +7,14 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { noticeStaffApi, type StaffNotice } from "./api";
 import { NoticeImage } from "./NoticeImage";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Add, replace or remove one notice's picture. Needs page-editing authority on the server; a refusal is shown as is. */
 export function NoticeImageControls({ makerspaceId, notice, onChanged }: { makerspaceId: number; notice: StaffNotice; onChanged: () => void }) {
   const [confirming, setConfirming] = useState<"replace" | "remove" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState("");
+  useUnsavedWork(alt !== "");
   const upload = useMutation({
     mutationFn: () => noticeStaffApi.uploadImage(makerspaceId, notice.id, file!, alt.trim()),
     onSuccess: () => { setConfirming(null); setFile(null); setAlt(""); onChanged(); },

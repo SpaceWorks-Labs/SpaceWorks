@@ -92,3 +92,31 @@ def test_an_organization_member_is_registered_without_showing_staff_their_contac
     accepted = register(client, event, person.pk, email="desk@example.test", phone="+15550199000")
     assert accepted.status_code == 201, accepted.data
     assert (accepted.data["email"], accepted.data["phone"]) == ("desk@example.test", "+15550199000")
+
+
+def test_naming_a_person_twice_never_hands_over_their_contact_details():
+    """R6: the first registration was made by staff, so it says nothing about what the person agreed to."""
+    _venue, organizations, _sources, event, manager = audience_fixture()
+    person = direct(organizations[0])
+    host = event.makerspace
+    host.enabled_features += ["events.crew", "events.volunteering"]
+    host.save(update_fields=["enabled_features"])
+    client = client_for(manager)
+    first = register(client, event, person.pk, email="desk@example.test", phone="+15550199000")
+    assert first.status_code == 201, first.data
+    EventRegistration.objects.filter(pk=first.data["id"]).update(status="cancelled")
+    again = register(client, event, person.pk)
+    assert again.status_code == 400 and "email" in again.data
+    added = crew(client, event, person.pk)
+    assert added.status_code == 201, added.data
+    row = EventRegistration.objects.get(event=event, member=person)
+    assert row.is_crew and (row.email, row.phone) == ("desk@example.test", "+15550199000")
+    for answer in (again, added):
+        assert person.email not in answer.content.decode() and person.phone not in answer.content.decode()
+
+
+def test_a_person_of_the_host_space_still_gets_their_own_contact_filled_in():
+    space, staff, event = world()
+    person = local(space)
+    assert crew(client_for(staff), event, person.pk).status_code == 201
+    assert EventRegistration.objects.get(event=event, member=person).email == person.email

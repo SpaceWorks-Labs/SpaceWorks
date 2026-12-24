@@ -21,23 +21,28 @@ def _members_of(space_ids):
         user_id=OuterRef("pk"), makerspace_id__in=space_ids, status="active"))
 
 
-def _known(event):
-    """People this event's staff can already see: the host space's own, and those who joined the event themselves."""
-    from .contributions.models_crew import EventCrewMember
-    from .contributions.models_roles import EventRoleAssignment
-    from .models import EventRegistration
+def _granted(event):
     from .models_staff_grants import EventStaffGrant
 
     granted = Q(event_id=event.pk)
     if event.series_id:
         granted |= Q(series_id=event.series_id)
+    return Exists(EventStaffGrant.objects.filter(granted, user_id=OuterRef("pk"), revoked_at__isnull=True,
+                                                 makerspace_id=event.makerspace_id))
+
+
+def _known(event):
+    """People this event's staff can already see: the host space's own, and those who joined the event themselves."""
+    from .contributions.models_crew import EventCrewMember
+    from .contributions.models_roles import EventRoleAssignment
+    from .models import EventRegistration
+
     return (Q(_members_of([event.makerspace_id]))
             | Q(Exists(EventRegistration.objects.filter(member_id=OuterRef("pk"), event_id=event.pk)))
             | Q(Exists(EventCrewMember.objects.filter(member_id=OuterRef("pk"), event_id=event.pk)))
             # A staff-made proposal proves nothing about the person's consent, so it does not count.
             | Q(Exists(EventRoleAssignment.objects.filter(member_id=OuterRef("pk"), event_id=event.pk, origin="self")))
-            | Q(Exists(EventStaffGrant.objects.filter(granted, user_id=OuterRef("pk"), revoked_at__isnull=True,
-                                                      makerspace_id=event.makerspace_id))))
+            | Q(_granted(event)))
 
 
 def _get(event, member_id, others=None):
@@ -49,8 +54,21 @@ def _get(event, member_id, others=None):
 
 
 def shares_contact(event, account):
-    """Whether the account's own email and phone may be copied for the host space's staff."""
-    return active_accounts().filter(_known(event), pk=account.pk).exists()
+    """Whether the account's own email and phone may be copied for the host space's staff.
+
+    Narrower than ``_known``: only the host space's own people and those who did something themselves (signed up for
+    the crew, asked for a role, took a staff link). A registration or crew place that staff made proves nothing, not
+    even a cancelled one, or registering a person twice would hand over their address (aud-security R6). A
+    registration does not say who made it, so it never counts here; its own contact details are simply kept.
+    """
+    from .contributions.models_crew import EventCrewMember
+    from .contributions.models_roles import EventRoleAssignment
+
+    own = (Q(_members_of([event.makerspace_id]))
+           | Q(Exists(EventCrewMember.objects.filter(member_id=OuterRef("pk"), event_id=event.pk, origin="signup")))
+           | Q(Exists(EventRoleAssignment.objects.filter(member_id=OuterRef("pk"), event_id=event.pk, origin="self")))
+           | Q(_granted(event)))
+    return active_accounts().filter(own, pk=account.pk).exists()
 
 
 def registrable_account(event, member_id):

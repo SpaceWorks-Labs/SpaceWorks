@@ -76,3 +76,21 @@ def test_a_proposal_reaches_the_accepted_co_hosts_and_nothing_else(monkeypatch):
         assert current().scope == {7}
     assert seen == [{7, 8, 9}]
     assert asked == [{"event_id": 31, "status": "accepted"}]
+
+
+def test_only_the_persons_own_steps_share_their_contact():
+    """R6: neither a registration nor a crew place made by staff opens the account's own email and phone."""
+    from apps.organizations.audience import active_accounts
+
+    asked = []
+
+    class Accounts:
+        def filter(self, rule, **_named):
+            asked.append(str(active_accounts().filter(rule).query))
+            return SimpleNamespace(exists=lambda: False)
+
+    with mock.patch.object(person_admission, "active_accounts", Accounts):
+        assert person_admission.shares_contact(_event(), SimpleNamespace(pk=3)) is False
+    sql, = asked
+    assert "events_eventregistration" not in sql and sql.count("EXISTS") == 4
+    assert '"origin" = signup' in sql and '"origin" = self' in sql

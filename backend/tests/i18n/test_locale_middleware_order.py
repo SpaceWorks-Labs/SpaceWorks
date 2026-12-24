@@ -21,7 +21,7 @@ ALLOWED_ABOVE_RESET = {
 def test_settings_values():
     assert settings.LANGUAGE_CODE == "en"
     assert settings.USE_I18N is True
-    assert settings.LANGUAGES == [("en", "English")]
+    assert settings.LANGUAGES == [("en", "English"), ("de", "Deutsch")]
     assert [str(p) for p in settings.LOCALE_PATHS] == [str(settings.BASE_DIR / "locale")]
     assert "x-spaceworks-locale" in settings.CORS_ALLOW_HEADERS
 

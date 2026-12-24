@@ -38,6 +38,6 @@ def test_committed_po_has_every_extracted_message(tmp_path):
     assert fresh == _canonical_catalogue(committed)
 
 
-def test_english_catalogue_is_the_only_one():
-    assert sorted(p.name for p in (BACKEND / "locale").iterdir()) == ["en"]
+def test_only_the_official_catalogues_are_committed():
+    assert sorted(p.name for p in (BACKEND / "locale").iterdir()) == ["de", "en"]
     assert "msgid" in PO.read_text(encoding="utf-8")

@@ -35,7 +35,9 @@ flowchart LR
   `EVENT_REGISTRATION_CREDENTIAL_*`, `PUSH_TOKEN_HMAC_KEY` and the rest of the continuity set) travel in the
   archive's sealed continuity record, but keep an independent copy of `.env` off the server anyway. Losing them makes
   encrypted fields (minors' guardian details, incident notes, integration and wallet secrets) unreadable.
-- **The platform key.** It opens whole-deployment archives and must stay off the server.
+- **The platform key.** Setup makes it on the server, in a file named `age-identity.txt`. Nothing else opens a
+  whole-deployment archive. [Copy it off the server](hosting/backups.md#copy-the-keys-off-the-server) on the first day:
+  if the server dies and you have no copy, those backups are lost.
 - **Files you mounted yourself:** deployment-wide wallet certificates (`WALLET_*_FILE`), the web-push VAPID key and
   any provider credentials supplied only through the environment.
 - **Expired evidence photo bytes.** The photo record, scans, remarks and audit trail stay; the bytes follow the
@@ -79,7 +81,7 @@ flowchart TD
   q -- "Server or database lost" --> where{"Where is the database?"}
   where -- Bundled --> b["Run the protected recovery launcher"]
   where -- Outside --> o["Run the protected recovery launcher<br/>with the database owner login"]
-  b --> quar["Quarantine: a superadmin reviews, then writes resume"]
+  b --> quar["Quarantine: recover_superadmin on the server,<br/>sign in, Lift quarantine, start the background services"]
   o --> quar
   q -- "An update went wrong" --> u{"Did it fail midway?"}
   u -- yes --> auto["Images roll back by themselves; database stays migrated"]
@@ -89,7 +91,11 @@ flowchart TD
 
 ### Disaster restore, bundled database
 
-1. Install the **same release** (or newer) on the new host, with the same `.env` keys (restore them from your off-server copy).
+New to this, or in a hurry? [Restore](runbooks/restore.md) has the same steps one by one, with what you should see.
+
+1. Install the **exact release that made the backup** on the new host; an archive is refused by any other release. Then
+   copy the old server's `BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY` and `BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY` into `.env` and run
+   `bash scripts/apply-settings.sh`. The other keys are in the archive and are put back by the import.
 2. Put the platform age identity on the host for this run only: `BACKUP_AGE_IDENTITY_FILE` (default
    `<ops>/work/age-identity.txt`). Remove it afterwards.
 3. Run the root-owned launcher installed by the verified installer. Use the full, resolved path to your install
@@ -109,8 +115,17 @@ flowchart TD
 
    The supervisor verifies the archive, drains writers, takes its own pre-restore snapshot, restores the database
    and objects, re-grants the runtime database login and checks readiness. If anything fails it puts the snapshot back.
-4. A disaster restore enters **quarantine**: a superadmin reviews the result in `/control/` and acknowledges before
-   normal writes resume. Then run the [verification](#verify-a-backup) checks.
+4. A disaster restore ends in **quarantine**. Old passwords and sessions stop working and `/control/` is closed. Run
+   `recover_superadmin <username> --reset-mfa` on the host, sign in at `/admin` with the password it prints, and press
+   **Lift quarantine**. The exact commands are in
+   [Sign in after a restore](runbooks/restore.md#sign-in-after-a-restore).
+5. Start the background services, which the restore leaves stopped:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled up -d --no-deps worker beat live
+   ```
+
+   Then run the [verification](#verify-a-backup) checks.
 
 Restoring recreates every immutability trigger (guest passes, evidence, audit, booking decisions, equipment
 snapshots) because the database catalogue is part of the dump and is checked against the release's managed
@@ -125,7 +140,8 @@ The same two commands apply when `.env` has `SPACEWORKS_DATABASE=external`. Diff
 - Because the outside database always holds freshly migrated tables, the restore refuses to replace it unless it holds
   no accounts yet or you confirm. Add `--replace` after the restore ID on the `restore` command, pass
   `SPACEWORKS_RESTORE_REPLACE=1` to the launcher through `sudo`, or type the database name when asked.
-- A pre-restore dump is written to the private work directory first and put back if the restore fails or is interrupted.
+- A pre-restore dump is written to a root-only directory first and put back if the restore fails or is interrupted.
+- The host copies the archive's database dump there too and checks it against the archive's signature before using it.
 - The client is chosen by the server's major version (16 or 17); another major is refused.
 
 ### Restore one space from a whole-deployment archive

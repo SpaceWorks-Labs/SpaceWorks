@@ -14,16 +14,18 @@ files below are an example protected sink for a self-hosted host.
 
 ## Configure secrets and a broker
 
+A server that setup installed already has `PII_MASTER_KEY` and
+`PII_SEARCH_HASH_KEY` in `.env`. Keep those and skip the commands below.
+
 Create independent 32-byte Fernet master and HMAC search secrets without
 printing them. The command text contains no secret and writes files readable
 only by root; replace this sink with your Vault/KMS/secret-manager write API
 where available.
 
 ```sh
-install -d -m 0700 /etc/inventory-manager/secrets
-python -c "from cryptography.fernet import Fernet; open('/etc/inventory-manager/secrets/pii_master_key','wb').write(Fernet.generate_key()+b'\n')"
-python -c "import base64,secrets; open('/etc/inventory-manager/secrets/pii_search_hash_key','wb').write(base64.urlsafe_b64encode(secrets.token_bytes(32))+b'\n')"
-chmod 0600 /etc/inventory-manager/secrets/pii_master_key /etc/inventory-manager/secrets/pii_search_hash_key
+sudo install -d -m 0700 /etc/inventory-manager/secrets
+sudo sh -c "umask 077; openssl rand -base64 32 | tr '+/' '-_' > /etc/inventory-manager/secrets/pii_master_key"
+sudo sh -c "umask 077; openssl rand -base64 32 | tr '+/' '-_' > /etc/inventory-manager/secrets/pii_search_hash_key"
 ```
 
 Back up both secrets in the restricted operator vault before enabling the
@@ -72,12 +74,17 @@ retained DEK version as part of the enabled readiness preflight. Startup and
 readiness fail closed when a broker, wrapped DEK, active search generation, or
 search-key fingerprint is unavailable or mismatched.
 
+Run every command on this page on the server, from the install folder. Set the
+variables the commands use first, for example `ACTOR_ID=1`. The numbers of the
+superadmins come from the command in
+[Rotate encryption and secret keys](how-to/rotate-keys.md#the-key-encryption-key-pii_master_key).
+After you change `.env`, run `bash scripts/apply-settings.sh`.
+
 During the fenced enable-transition window described below, bind generation 1:
 
 ```sh
-cd backend
-python manage.py bind_pii_search_key --initial --actor-id "$ACTOR_ID"
-python manage.py check
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py bind_pii_search_key --initial --actor-id "$ACTOR_ID"
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py check
 ```
 
 The command is idempotent only for the same fingerprint and sole active
@@ -95,16 +102,16 @@ drain workers first. Capture the UUID printed by the close command as
 are `enable_transition`, `decrypt_rollback`, and `search_rotation`.
 
 ```sh
-# Global enable, rollback, or search-key maintenance (also closes every tenant)
-python manage.py close_pii_write_fence --global --all-makerspaces \
+# Global enable, rollback, or search-key maintenance (closes the platform and every tenant)
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py close_pii_write_fence --all-makerspaces \
   --operation-kind enable_transition --actor-id "$ACTOR_ID"
 
 # A makerspace-only maintenance operation
-python manage.py close_pii_write_fence --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py close_pii_write_fence --makerspace "$MAKERSPACE_ID" \
   --operation-kind decrypt_rollback --actor-id "$ACTOR_ID"
 
 # Reopen only after the operation's verification gate has passed
-python manage.py open_pii_write_fence --operation "$OPERATION" --actor-id "$ACTOR_ID"
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py open_pii_write_fence --operation "$OPERATION" --actor-id "$ACTOR_ID"
 ```
 
 For the initial transition, while the global `enable_transition` fence is
@@ -112,9 +119,9 @@ closed and the old fleet is stopped, inspect then irreversibly redact platform
 mail logs:
 
 ```sh
-python manage.py redact_platform_email_logs --dry-run --actor-id "$ACTOR_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py redact_platform_email_logs --dry-run --actor-id "$ACTOR_ID" \
   --fence-operation "$OPERATION"
-python manage.py redact_platform_email_logs --apply --actor-id "$ACTOR_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py redact_platform_email_logs --apply --actor-id "$ACTOR_ID" \
   --fence-operation "$OPERATION"
 ```
 
@@ -142,11 +149,11 @@ the command and pause before the agreed thresholds. Use `--dry-run` and
 after the rewrite.
 
 ```sh
-python manage.py backfill_scoped_pii --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backfill_scoped_pii --makerspace "$MAKERSPACE_ID" \
   --model hardware_requests.HardwareRequest --batch-size 100 --resume-after-pk 0
-python manage.py reindex_scoped_pii --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reindex_scoped_pii --makerspace "$MAKERSPACE_ID" \
   --model hardware_requests.HardwareRequest --batch-size 100 --resume-after-pk 0
-python manage.py reindex_scoped_pii --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reindex_scoped_pii --makerspace "$MAKERSPACE_ID" \
   --model hardware_requests.HardwareRequest --verify-only
 ```
 
@@ -157,16 +164,16 @@ first decrypt batch through proof, fleet replacement, and disabled-mode
 verification. Do not reopen between those phases.
 
 ```sh
-python manage.py close_pii_write_fence --global --all-makerspaces \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py close_pii_write_fence --all-makerspaces \
   --operation-kind decrypt_rollback --actor-id "$ACTOR_ID"
 # Save printed UUID as $OPERATION; repeat for every makerspace and model.
-python manage.py decrypt_scoped_pii --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py decrypt_scoped_pii --makerspace "$MAKERSPACE_ID" \
   --model hardware_requests.HardwareRequest --batch-size 100 \
   --actor-id "$ACTOR_ID" --confirm-makerspace "$MAKERSPACE_ID" \
   --fence-operation "$OPERATION"
-python manage.py decrypt_scoped_pii --makerspace "$MAKERSPACE_ID" \
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py decrypt_scoped_pii --makerspace "$MAKERSPACE_ID" \
   --model hardware_requests.HardwareRequest --verify-only --actor-id "$ACTOR_ID"
-python manage.py decrypt_scoped_pii --global --verify-only --actor-id "$ACTOR_ID"
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py decrypt_scoped_pii --global --verify-only --actor-id "$ACTOR_ID"
 ```
 
 The command authenticates envelopes, validates legacy sizes/emails/uniqueness,
@@ -190,17 +197,23 @@ material until encrypted backup retention expires.
   service refuses to disable N while a stored value or birth-date history still
   names it, and says which field does. No blind-index rebuild is needed because
   the search key is unchanged.
-- **Local KEK:** configure new `PII_MASTER_KEY` plus old
+- **Local KEK:** follow the steps in
+  [Rotate encryption and secret keys](how-to/rotate-keys.md#1-back-up-first).
+  Take a backup first (`bash scripts/backup-now.sh`) and store the old key in the
+  vault. Then configure new `PII_MASTER_KEY` plus old
   `PII_MASTER_KEY_PREVIOUS` and restart every process. Reads try the new key,
   then the previous one, so service continues. Run
-  `python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run`, then
+  `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run`, then
   the same command without `--dry-run`. It re-wraps every space's DEKs, disabled
   versions included, one transaction each; opens each new wrapping with the new
   key alone before saving; and ends with `current=`, `left=` and `unreadable=`
-  counts. It is resumable: run it again until `left=0`. Remove the previous
+  counts. It is resumable: run it again until `left=0`. Check with a last
+  `--dry-run`. Remove the previous
   secret and restart only when it says `PII_MASTER_KEY_PREVIOUS can be removed`,
   and keep the old key in the vault until older backups expire. It exits with an
-  error while a key is left or a key in use opens with neither secret. Rewrap
+  error while a key is left or a key in use opens with neither secret. A
+  whole-deployment restore brings back the master key of its own day, so rotate
+  again after it. Rewrap
   changes only wrapped DEKs/broker metadata, not application envelopes or blind
   indexes.
 - **AWS KMS:** use a rotating alias when possible. A move to another key

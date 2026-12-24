@@ -40,46 +40,110 @@ Old versions are disabled one by one once no stored value or history needs them.
 
 ## Backup keys
 
-Generate a new age key pair on a trusted machine, put the **public** key in `BACKUP_AGE_RECIPIENT`, restart, then record the rotation:
+Generate a new age key pair on a trusted machine (`age-keygen -o spaceworks-age-identity.txt` prints the public key). On the server, go to the install folder, put the **public** key in `BACKUP_AGE_RECIPIENT` in `.env` and run `bash scripts/apply-settings.sh`. Then record the rotation. How to find your superadmin number is [below](#the-key-encryption-key-pii_master_key):
 
 ```bash
-python manage.py backup_keys rotate --kind platform --actor-id <superadmin id>
-python manage.py backup_keys status
-python manage.py backup_keys reencrypt --actor-id <superadmin id>
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backup_keys rotate --kind platform --actor-id <superadmin id>
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backup_keys status
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backup_keys reencrypt --actor-id <superadmin id>
 ```
 
-Recording retires the older key: backups refuse a retired key from then on. Whole-deployment archives are sealed to the platform key alone, which never lives on the server, so keep them until they expire or purge them (`backup_keys purge --archive <id>`).
+Then store the new private key off the server, and keep the old one until its last archive has expired. See
+[Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server).
+
+Recording retires the older key: backups refuse a retired key from then on. Whole-deployment archives are sealed to the platform key alone, so the server cannot seal them again. Keep them, and the old key, until they expire, or purge one with the `purge` action: `backup_keys purge --archive <id> --actor-id <superadmin id>`. A server that setup installed still has the old private key in `/var/lib/spaceworks/ops/work/age-identity.txt`; remove it once your copy is stored.
 
 ## The key-encryption key (`PII_MASTER_KEY`)
 
 This key wraps every space's data keys. Rotating it re-wraps those keys; the data itself is not rewritten. While both values are set the server reads with either, so spaces keep working throughout.
 
-1. Generate a new Fernet key on the server. Set it as `PII_MASTER_KEY` and move the old value to `PII_MASTER_KEY_PREVIOUS`.
-2. Restart every process (web, workers and scheduler) so they all have both values.
-3. See what has to move. This changes nothing:
+Do the steps in this order. Run every command on the server, from the install folder (`/opt/spaceworks` unless you chose another). You need the number of your superadmin account. This lists the superadmins with their numbers:
+
+```bash
+bash scripts/spaceworks-compose.sh bundled exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select id, username from accounts_user where is_superuser"'
+```
+
+With an outside database, open your account under **Users** in the control panel (`/control/`). The number is in the address of that page.
+
+### 1. Back up first
+
+1. Make a whole-deployment backup now. It can take several minutes:
 
    ```bash
-   python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run
+   bash scripts/backup-now.sh
    ```
 
-4. Move the keys:
+   **You should see** `Backup (a long id) is ready`. If it says that no new backup was made, stop here and fix that first. Then download the backup from **Backups** in the control panel (`/control/`) and keep it on another machine.
+
+2. Copy `.env` and the platform key off the server, as in [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server). Store the current value of `PII_MASTER_KEY` in your vault with today's date. Do not go on without this copy.
+
+### 2. Set the new key beside the old one
+
+1. Make a new key. Copy the line it prints, and store it in your vault too:
 
    ```bash
-   python manage.py rewrap_pii_keys --actor-id <superadmin id>
+   openssl rand -base64 32 | tr '+/' '-_'
    ```
 
-   Each key is moved on its own and opened with the new key alone before it is saved. The last line counts the keys: `current` are done, `left` still need the old key, `unreadable` open with neither. If the command stops or reports keys left, run it again; finished keys are skipped.
-5. Only when it says `PII_MASTER_KEY_PREVIOUS can be removed`, empty that setting and restart every process.
+2. Open `.env`. Move the value of `PII_MASTER_KEY` to `PII_MASTER_KEY_PREVIOUS`, then put the new key in `PII_MASTER_KEY`. Both lines must have a value.
+3. Restart every process with both keys:
 
-Keep the old key in your vault until every backup made before the rotation has expired. If keys are `unreadable`, do not remove anything: put back the master key that wrapped them first. No key material is printed or written to the audit log.
+   ```bash
+   bash scripts/apply-settings.sh
+   ```
 
-With the bundled Compose setup, run the command as `scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rewrap_pii_keys ...`. AWS KMS and the search key are covered in the [scoped PII runbook](../scoped-pii-encryption.md#key-rotation-backup-and-incident-recovery).
+### 3. Re-wrap the space keys
+
+1. See what has to move. This changes nothing:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run
+   ```
+
+   **You should see** `current=0 left=(a number) unreadable=0`. `current` keys are done, `left` keys still need the old key, `unreadable` keys open with neither. If `unreadable` is not 0, go to [If a key is unreadable](#if-a-key-is-unreadable).
+
+2. Move the keys:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rewrap_pii_keys --actor-id <superadmin id>
+   ```
+
+   Each key is moved on its own and opened with the new key alone before it is saved. If the command stops or reports keys left, run it again; finished keys are skipped.
+
+### 4. Check
+
+1. Run the `--dry-run` command again. **You should see** `left=0 unreadable=0` and `PII_MASTER_KEY_PREVIOUS can be removed`.
+2. Open a member's record in the console and check that you can read the phone number.
+
+### 5. Only then remove the old key
+
+1. In `.env`, empty the value: `PII_MASTER_KEY_PREVIOUS=`. Run `bash scripts/apply-settings.sh` again.
+2. Run the `--dry-run` command once more. It must still say `left=0 unreadable=0`.
+3. Check that `GET /api/v1/health/readiness/` answers 200, and open the member's record again.
+4. Make a new backup with `bash scripts/backup-now.sh`, and copy the new `.env` off the server.
+
+Keep the old key in your vault until every backup made before the rotation has expired. No key material is printed or written to the audit log.
+
+### If a key is unreadable
+
+Do not remove anything. The master key that wrapped the listed space keys is missing. Put that earlier master key in `PII_MASTER_KEY_PREVIOUS`, run `bash scripts/apply-settings.sh`, and start again at step 3. If you had already emptied the setting, put the old key back the same way.
+
+If the command says that only **retired** keys are unreadable, the spaces work normally, but a kept backup of a space may still need them. Do the same with the master key that wrapped them. Without that master key, nothing else can open them.
+
+### Restoring a backup made before the rotation
+
+- **One space.** Restore it in the app as usual. The rotation moved the retired keys too, so the old master key is normally not needed. If the preview says that this server cannot open a key version, take the master key from the date of the backup out of your vault, set it as `PII_MASTER_KEY_PREVIOUS`, leave `PII_MASTER_KEY` as it is, and run `bash scripts/apply-settings.sh`. Do step 3, restore the space, then do steps 4 and 5.
+- **The whole deployment.** Follow [Restore](../runbooks/restore.md). The backup carries the master key of its own day, and the restore writes it into `.env`. The server is then back on the old key, and that is correct: do not put the newer key back by hand. When the restore is finished, do the whole rotation again from step 1.
+
+AWS KMS and the search key are covered in the [scoped PII runbook](../scoped-pii-encryption.md#key-rotation-backup-and-incident-recovery).
 
 ## Audit signing key
 
+Look first with `--dry-run`, then run it with `--execute`:
+
 ```bash
-python manage.py rotate_audit_signing_key --global --actor-user-id <id> --dry-run
-python manage.py rotate_audit_signing_key --global --actor-user-id <id> --execute
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rotate_audit_signing_key --global --actor-user-id <id> --dry-run
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rotate_audit_signing_key --global --actor-user-id <id> --execute
 ```
 
 Use `--makerspace-id <id>` instead of `--global` for one space. No key material is passed in.

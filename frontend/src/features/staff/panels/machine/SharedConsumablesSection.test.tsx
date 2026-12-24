@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrinterPool } from "../../../../generated/api";
 import { ConsumablePoolList } from "./SharedConsumablesSection";
+import { activatePseudoLocale } from "../../../../test/pseudoLocale";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
@@ -99,4 +100,16 @@ describe("ConsumablePoolList", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ quantity_delta: "-12.5", reason: "Manual correction" }) }),
     ));
   });
+});
+
+it("r2 F8: the stock correction reason is stored as the fixed English value whatever language staff use", async () => {
+  const deactivate = activatePseudoLocale(["Manual correction"]);
+  try {
+    renderList([pool(4, "Private PLA", "50", "10", false)]);
+    fireEvent.click(screen.getByRole("button", { name: "Adjust stock" }));
+    fireEvent.change(screen.getByLabelText("Adjustment (grams, + or −)"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/consumable-pools/4/adjustments",
+      expect.objectContaining({ body: JSON.stringify({ quantity_delta: "5", reason: "Manual correction" }) })));
+  } finally { deactivate(); }
 });

@@ -12,6 +12,8 @@ from django.utils.translation import gettext
 
 from apps.makerspaces.platform import module_enabled
 
+from .decision_reasons import reason_text
+
 RECENT = timedelta(days=14)
 LIMIT = 5
 
@@ -26,11 +28,11 @@ def booking_notices(membership, now):
     feed = []
     for row in rows.filter(status="rejected", calendar_updated_at__gte=now - RECENT).order_by("-calendar_updated_at")[:LIMIT]:
         feed.append({"level": "warning", "event": "booking_rejected", "title": gettext("Booking request for %(space)s was declined") % {"space": row.space.name},
-                     "body": row.decision_reason or gettext("Staff could not approve this request.")})
+                     "body": reason_text(row.decision_reason) or gettext("Staff could not approve this request.")})
     cancelled = rows.filter(status="cancelled", calendar_updated_at__gte=now - RECENT).exclude(decision_reason="")
     for row in cancelled.order_by("-calendar_updated_at")[:LIMIT]:
         feed.append({"level": "warning", "event": "booking_cancelled", "title": gettext("Your booking for %(space)s was cancelled") % {"space": row.space.name},
-                     "body": row.decision_reason})
+                     "body": reason_text(row.decision_reason)})
     approved = rows.filter(status="confirmed", ends_at__gt=now, calendar_updated_at__gte=now - RECENT,
                            space__approval_mode="approve").order_by("starts_at")[:LIMIT]
     for row in approved:

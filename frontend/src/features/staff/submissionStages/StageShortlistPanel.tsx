@@ -10,8 +10,12 @@ import { PromoteNext } from "./PromoteNext";
 import { stageErrorMessage } from "./stageDraft";
 import type { SavedStage, ShortlistPlan } from "./types";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 type RoundRow = { id: number; key: string; state: string; submission_stage_id?: number | null };
+
+/** r2 F8: a reason the app writes is stored as one fixed value, never in the language of whoever clicked. */
+export const BULK_ELIGIBLE_REASON = "Bulk-marked eligible before the shortlist.";
 
 export function publishWarning(plan: { not_shortlisted: number; email_enabled: boolean } | null) {
   if (!plan || plan.email_enabled || plan.not_shortlisted === 0) return "";
@@ -49,12 +53,12 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
         <option value="manual">{t`Pick teams by hand`}</option><option value="top_n">{t`Top N from a judging round on this stage`}</option></select></Field>
       <Field label={t`Judging round (optional for hand-picking)`}><select className="desk-input min-h-11" value={round} onChange={e => setRound(e.target.value)}>
         <option value="">{t`No round`}</option>{finalized.map(row => <option key={row.id} value={row.id}>{row.key}</option>)}</select></Field>
-      {selection === "top_n" ? <Field label={t`How many continue`} hint={t`Teams tied at the cutoff all continue.`}><input className="desk-input min-h-11" type="number" min={1} max={1000} value={topN} onChange={e => setTopN(Number(e.target.value))} /></Field>
+      {selection === "top_n" ? <Field label={t`How many continue`} hint={t`Teams tied at the cutoff all continue.`}><NumberInput className="desk-input min-h-11" min={1} max={1000} value={topN} onChange={next => setTopN(next)} /></Field>
         : <fieldset className="grid gap-1"><legend className="font-semibold text-ink">{t`Teams that continue`}</legend>
           {eligible.map(row => <label key={row.submission_id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={picked.includes(row.submission_id)}
             onChange={e => setPicked(e.target.checked ? [...picked, row.submission_id] : picked.filter(id => id !== row.submission_id))} />{row.team_name}</label>)}
           {!eligible.length ? <p className="text-sm text-muted">{t`No eligible submissions for this stage yet.`}</p> : null}</fieldset>}
-      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={preview.isPending || (selection === "top_n" && !round)} onClick={() => preview.mutate(body)}>{t`Preview`}</button>
+      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={preview.isPending || (selection === "top_n" && (!round || Number.isNaN(topN)))} onClick={() => preview.mutate(body)}>{t`Preview`}</button>
       {plan ? <div className="grid gap-2 rounded-2xl border border-line p-3">
         <p className="text-sm text-ink">{t`${ph({ entriesCount: plan.entries.length })} of ${ph({ candidates: plan.candidates })} eligible teams continue.`}</p>
         {plan.tied_at_cutoff ? <p className="text-sm text-warn-ink">{t`Teams tied at the cutoff are all included.`}</p> : null}
@@ -83,6 +87,6 @@ function TriageBlocker({ eventId, stageId, count, ids }: { eventId: number; stag
     <ConfirmDialog open={asking} title={t`Mark every waiting submission as eligible?`} confirmLabel={t`Mark as eligible`} pending={triage.isPending}
       message={plural(ph({ submissionCount: ids.length }), { one: "# submission nobody has checked yet can then be shortlisted.", other: "# submissions nobody has checked yet can then be shortlisted." })}
       error={triage.error ? new Error(stageErrorMessage(triage.error)) : undefined} onCancel={() => setAsking(false)}
-      onConfirm={() => triage.mutate({ submission_ids: ids, triage: "eligible", reason: t`Bulk-marked eligible before the shortlist.` }, { onSuccess: () => setAsking(false) })} />
+      onConfirm={() => triage.mutate({ submission_ids: ids, triage: "eligible", reason: BULK_ELIGIBLE_REASON }, { onSuccess: () => setAsking(false) })} />
   </div>;
 }

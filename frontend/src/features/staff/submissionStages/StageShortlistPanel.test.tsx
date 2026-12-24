@@ -5,6 +5,7 @@ import { staffRequest } from "../../../lib/api";
 import { BLANK_RULES } from "./stageDraft";
 import { publishWarning, StageShortlistPanel } from "./StageShortlistPanel";
 import type { Shortlist } from "./types";
+import { activatePseudoLocale } from "../../../test/pseudoLocale";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: vi.fn() }));
 
@@ -99,5 +100,16 @@ describe("stage shortlist (S11)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publish the shortlist" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
     expect(await within(screen.getByRole("dialog")).findByText("The next stage is open.")).toBeTruthy();
+  });
+  it("r2 F8: marking everyone eligible stores the fixed English reason whatever language staff use", async () => {
+    const deactivate = activatePseudoLocale(["Bulk-marked eligible before the shortlist."]);
+    try {
+      const waiting = { ...shortlist, pending_triage: 1, stage_entries: [{ ...shortlist.stage_entries[0], triage: "pending" }] };
+      mountWith((path, init) => init?.method === "POST" ? {} : path.includes("/shortlist/") ? waiting : undefined);
+      fireEvent.click(await screen.findByRole("button", { name: "Mark 1 pending as eligible" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark as eligible" }));
+      await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, init]) => init?.method === "POST"
+        && JSON.parse(String(init.body)).reason === "Bulk-marked eligible before the shortlist.")).toBe(true));
+    } finally { deactivate(); }
   });
 });

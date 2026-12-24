@@ -19,6 +19,9 @@ import logging
 
 from apps.integrations.fanout_jobs import deferred_fanout
 from django.db import transaction
+from django.utils.translation import gettext
+
+from config.locale_resolution import override_for
 
 from apps.integrations.notification_links import local_link
 from apps.accounts import rbac
@@ -80,8 +83,11 @@ def requester_enabled(row, event):
 
 
 def _with_reason(text, row, event):
+    """Append the decision reason in the active language; call it inside the recipient's locale."""
     if event in ("rejected", "cancelled") and row.decision_reason:
-        return f"{text.rstrip()}\n\nReason: {row.decision_reason}\n"
+        from .decision_reasons import reason_text
+        line = gettext("Reason: %(reason)s") % {"reason": reason_text(row.decision_reason)}
+        return f"{text.rstrip()}\n\n{line}\n"
     return text
 
 
@@ -89,7 +95,9 @@ def requester_content(row, event, context):
     message = render(row.space.makerspace, "bookings", "requester", event, context, recipient=lambda: row.member)
     reasoned = event in ("rejected", "cancelled") and bool(row.decision_reason)
     # With a reason the plain-text body carries it; the authored HTML would silently omit it.
-    content = {"subject": message["subject"], "text": _with_reason(message["text_body"], row, event),
+    with override_for(user=row.member if row.member_id else None, makerspace=row.space.makerspace):
+        text = _with_reason(message["text_body"], row, event)
+    content = {"subject": message["subject"], "text": text,
                "html": "" if reasoned else message["html_body"],
                "link": local_link(row.space.makerspace, "member", "bookings")}
     from .confirmation_invites import with_links  # #169 (lane L6): add-to-calendar links
@@ -101,7 +109,9 @@ def staff_content(row, event, context):
     message = render(row.space.makerspace, "bookings", "staff", event, context)
     query = ("?view=requests&status=pending" if row.status == "pending"
              else f"?space={row.space_id}&booking={row.pk}&bookingTab=requests")
-    return {"subject": message["subject"], "text": _with_reason(message["text_body"], row, event), "html": "",
+    with override_for(makerspace=row.space.makerspace):
+        text = _with_reason(message["text_body"], row, event)
+    return {"subject": message["subject"], "text": text, "html": "",
             "link": staff_link(row.space.makerspace, f"bookings{query}")}
 
 

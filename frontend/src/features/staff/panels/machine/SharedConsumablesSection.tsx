@@ -26,6 +26,9 @@ type StockState = {
   fill: string;
 };
 
+/** r2 F8: a reason the app writes is stored as one fixed value, never in the language of whoever clicked. */
+export const MANUAL_CORRECTION_REASON = "Manual correction";
+
 export function poolStockState(pool: PrinterPool): StockState {
   const remaining = Number(pool.remaining_grams);
   const threshold = pool.low_threshold_grams === null || pool.low_threshold_grams === undefined
@@ -73,7 +76,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
   const adjustPool = useMutation({
     mutationFn: ({ id, quantity_delta }: { id: number; quantity_delta: string }) => staffRequest(`/admin/machine-service/consumable-pools/${id}/adjustments`, {
       method: "POST",
-      body: JSON.stringify({ quantity_delta, reason: t`Manual correction` }),
+      body: JSON.stringify({ quantity_delta, reason: MANUAL_CORRECTION_REASON }),
     }),
     onSuccess: async () => {
       setAdjustingId(null);

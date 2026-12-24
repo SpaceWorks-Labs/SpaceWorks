@@ -28,9 +28,9 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const { update } = useGrafanaMutations(scope);
   const errorIds = useId();
   // Saving the token or creating the login refetches the connection: typed values survive that.
-  const { value: url, set: setUrl, reset: resetUrl } = useServerDraft(connection.data?.grafana_url ?? "");
-  const { value: orgId, set: setOrgId, reset: resetOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
-  const { value: dashboards, set: setDashboards, reset: resetDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
+  const { value: url, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.grafana_url ?? "");
+  const { value: orgId, set: setOrgId, saved: savedOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
+  const { value: dashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
   const [submittedRows, setSubmittedRows] = useState<number[]>([]);
   const [incomplete, setIncomplete] = useState(false);
 
@@ -62,7 +62,7 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
         uid: row.uid.trim(), title: row.title.trim(), mode: row.mode,
         public_token: row.mode === "public" ? row.public_token.trim() : "",
       })),
-    }, { onSuccess: () => { resetUrl(); resetOrgId(); resetDashboards(); toast(t`Grafana connection saved.`); } });
+    }, { onSuccess: () => { savedUrl(url); savedOrgId(orgId); savedDashboards(dashboards); toast(t`Grafana connection saved.`); } });
   };
 
   return (

@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActionControl, Card } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
 import { AsyncSearchPicker, type PickerOption } from "../AsyncSearchPicker";
@@ -11,6 +11,7 @@ import { useEventRoomChoices } from "../eventVenueApi";
 import { useVenueFee, type VenueFeeInput } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 const blank: VenueFeeInput = { payer_id: 0, mode: "inherit", basis: "flat", amount: null, room_id: null };
 
@@ -23,16 +24,11 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const makerspaceId = event.data?.makerspace_id ?? 0;
   const { fee, save, charge } = useVenueFee(eventId, makerspaceId);
   const rooms = useEventRoomChoices(makerspaceId, Boolean(makerspaceId));
-  const [values, setValues] = useState(blank);
-  const [payer, setPayer] = useState<PickerOption | null>(null);
+  const { value: values, set: setValues, saved: savedValues } = useServerDraft<VenueFeeInput>(fee.data ? { payer_id: fee.data.payer, mode: fee.data.mode,
+    basis: fee.data.basis, amount: fee.data.amount, room_id: fee.data.room, organization_id: fee.data.organization } : blank);
+  const { value: payer, set: setPayer, saved: savedPayer } = useServerDraft<PickerOption | null>(fee.data ? { id: fee.data.payer, label: fee.data.payer_name } : null);
   const [term, setTerm] = useState("");
   const candidates = useSpeakerCandidates(eventId, term);
-  useEffect(() => {
-    if (!fee.data) return;
-    setValues({ payer_id: fee.data.payer, mode: fee.data.mode, basis: fee.data.basis, amount: fee.data.amount,
-      room_id: fee.data.room, organization_id: fee.data.organization });
-    setPayer({ id: fee.data.payer, label: fee.data.payer_name });
-  }, [fee.data]);
   const set = <K extends keyof VenueFeeInput>(key: K, value: VenueFeeInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const charged = Boolean(fee.data && fee.data.status !== "configured");
   const locked = disabled || charged;
@@ -44,7 +40,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const knownRoom = values.room_id && !roomRows.some(room => room.id === values.room_id) ? values.room_id : null;
   return <Card><form className="grid gap-4" aria-label={t`Venue fee`} onSubmit={submit => { submit.preventDefault();
     if (!values.payer_id) return;
-    save.mutate({ ...values, amount: values.mode === "custom" ? values.amount ?? "0.00" : null }); }}>
+    save.mutate({ ...values, amount: values.mode === "custom" ? values.amount ?? "0.00" : null }, { onSuccess: () => { savedValues(values); savedPayer(payer); } }); }}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Venue fee for hosting`}</h3>
       <ScreenHelp screen="events.venue-fees" className="" /></div>
     {fee.isLoading ? <LogoLoader label={t`Loading the venue fee…`} size={48} className="min-h-16 py-3" /> : null}

@@ -14,6 +14,7 @@ import { isProtectedDenial, sessionScope, useClearDeniedQuery } from "./sessionS
 import { ErrorBlock } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { draftAfterSave } from "../../../lib/keepTyped";
 
 type FormDocument = { version: number; schema: VersionedCustomFormSchema };
 type Selector = { posting_id?: number; round_id?: number; track_id?: number };
@@ -33,7 +34,7 @@ export function ProgrammeFormEditor({ eventId, formKey, selector = {} }: { event
   const operationId = useOperationId();
   const row = draft ?? query.data;
   const validation = useMutation({ mutationFn: () => staffRequest<{ valid: boolean; errors: Record<string, string>; visible_question_ids: string[] }>(`${path}validate/`, { method: "POST", body: JSON.stringify({ ...selector, schema: editorSchema(row?.schema ?? null), sample_answers: sample.answers }) }) });
-  const save = useMutation({ mutationFn: (command: { operation_id: string; expected_version: number; schema: VersionedCustomFormSchema }) => staffRequest<FormDocument>(path, { method: "PUT", headers: { "Idempotency-Key": command.operation_id }, body: JSON.stringify({ ...command, ...selector }) }), onSuccess: data => { client.setQueryData(key, data); setDraft(null); } });
+  const save = useMutation({ mutationFn: (command: { operation_id: string; expected_version: number; schema: VersionedCustomFormSchema }) => staffRequest<FormDocument>(path, { method: "PUT", headers: { "Idempotency-Key": command.operation_id }, body: JSON.stringify({ ...command, ...selector }) }), onSuccess: data => { client.setQueryData(key, data); } });
   const denied = [query.error, save.error, validation.error].some(isProtectedDenial);
   useClearDeniedQuery([query.error, save.error, validation.error].find(isProtectedDenial), key);
   useEffect(() => { if (denied) { setDraft(null); setSample({ answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} }); setPreview(false); } }, [denied]);
@@ -45,7 +46,7 @@ export function ProgrammeFormEditor({ eventId, formKey, selector = {} }: { event
       {preview ? row.schema && !Array.isArray(row.schema) ? <FormV2Fields schema={row.schema} value={sample} onChange={setSample} /> : <CustomFormFields schema={row.schema} answers={sample.answers as CustomAnswers} onChange={answers => setSample({ ...sample, answers })} /> : null}
       {validation.data ? <LiveStatus className="text-sm">{validation.data.valid ? t`Sample is valid.` : t`Review sample answers and conditions.`}</LiveStatus> : null}
       {validation.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(validation.error)}</p> : null}
-      <DirtySaveBar dirty={Boolean(draft)} pending={save.isPending} error={save.error ? eventErrorText(save.error) : undefined} onDiscard={() => { setDraft(null); save.reset(); }} onSave={() => save.mutate({ operation_id: operationId(row), expected_version: row.version, schema: editorSchema(row.schema) })} />
+      <DirtySaveBar dirty={Boolean(draft)} pending={save.isPending} error={save.error ? eventErrorText(save.error) : undefined} onDiscard={() => { setDraft(null); save.reset(); }} onSave={() => save.mutate({ operation_id: operationId(row), expected_version: row.version, schema: editorSchema(row.schema) }, { onSuccess: data => setDraft(now => draftAfterSave(now, row, data)) })} />
     </> : null}
   </section>;
 }

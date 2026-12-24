@@ -16,10 +16,11 @@ export function WebsiteEmbedOrigins({ makerspaceId }: { makerspaceId: number }) 
     if (!Array.isArray(data.origins) || data.origins.some((value) => typeof value !== "string")) throw new Error(t`Embed settings are unavailable.`);
     return data;
   } });
-  const { value: origins, set: setOrigins, reset } = useServerDraft(query.data?.origins.join("\n") ?? "");
+  const { value: origins, set: setOrigins, saved } = useServerDraft(query.data?.origins.join("\n") ?? "");
   const dirty = origins !== (query.data?.origins.join("\n") ?? "");
   const save = useMutation({ mutationFn: () => staffRequest(path, { method: "PUT", body: JSON.stringify({ origins: origins.split("\n").map((row) => row.trim()).filter(Boolean) }) }),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: key }); reset(); },
+    onMutate: () => origins,
+    onSuccess: async (_data, _next, sent) => { await client.invalidateQueries({ queryKey: key }); saved(sent); },
   });
   return <form data-settings-unsaved={dirty || undefined} className="grid gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
     <label className="grid gap-2 text-sm font-semibold text-ink">{t`Website embed origins`}<textarea className="desk-input w-full min-w-0 font-normal" rows={3} value={origins} onChange={(e) => setOrigins(e.target.value)} disabled={query.isLoading || Boolean(query.error)} /></label>

@@ -2,12 +2,13 @@ import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 type Billing = { number_prefix: string; bill_prefix: string; payment_instructions: string; legal_name: string; address: string; tax_id: string; footer: string; account_codes: Record<string, string>; upi_vpa: string; upi_payee_name: string };
 
@@ -17,9 +18,8 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
   const key = ["billing-policy", makerspaceId];
   const path = `/admin/makerspace/${makerspaceId}/billing-settings`;
   const policy = useQuery({ queryKey: key, queryFn: () => staffRequest<Billing>(path), enabled: expanded });
-  const [draft, setDraft] = useState<Billing | null>(null);
-  const [codes, setCodes] = useState("");
-  useEffect(() => { if (policy.data) { setDraft(policy.data); setCodes(JSON.stringify(policy.data.account_codes, null, 2)); } }, [policy.data]);
+  const { value: draft, set: setDraft, saved: savedDraft, reset: resetDraft } = useServerDraft<Billing | null>(policy.data ?? null);
+  const { value: codes, set: setCodes, saved: savedCodes, reset: resetCodes } = useServerDraft(JSON.stringify(policy.data?.account_codes ?? {}, null, 2));
   const save = useMutation({
     mutationFn: () => {
       let account_codes: unknown;
@@ -32,7 +32,8 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
         tax_id: draft?.tax_id, footer: draft?.footer, account_codes, upi_vpa: draft?.upi_vpa, upi_payee_name: draft?.upi_payee_name,
       }) });
     },
-    onSuccess: (data) => { client.setQueryData(key, data); void client.invalidateQueries({ queryKey: ["operations-report", "accounting-journal"] }); },
+    onMutate: () => ({ draft, codes }),
+    onSuccess: (data, _sent, sent) => { client.setQueryData(key, data); savedDraft(sent.draft, data); savedCodes(sent.codes); void client.invalidateQueries({ queryKey: ["operations-report", "accounting-journal"] }); },
   });
   return <SettingsRow label={t`Billing documents and accounting`} helper={t`Gross-only documents. Settings apply to newly issued bills, receipts and credit notes.`}><div className="@container grid min-w-0 gap-4">
 
@@ -47,7 +48,7 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
         <Field label={t`Payment instructions`}><textarea className="desk-input" rows={4} maxLength={2000} value={draft.payment_instructions} onChange={event => setDraft({ ...draft, payment_instructions: event.target.value })} /></Field>
         <Field label={t`Accounting account codes (JSON)`}><textarea className="desk-input code-text" rows={6} value={codes} onChange={(event) => setCodes(event.target.value)} /></Field>
         <p className="text-xs text-muted">{t`Defaults: income 4000, cash 1000, online 1010, loan-deposit liability 2100. Override individual payment subject types as needed.`}</p>
-        <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(policy.data) || codes !== JSON.stringify(policy.data.account_codes, null, 2)))} onDiscard={() => { setDraft(policy.data ?? null); setCodes(JSON.stringify(policy.data?.account_codes ?? {}, null, 2)); }} pending={save.isPending} disabled={save.isPending} />
+        <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(policy.data) || codes !== JSON.stringify(policy.data.account_codes, null, 2)))} onDiscard={() => { resetDraft(); resetCodes(); }} pending={save.isPending} disabled={save.isPending} />
         {save.isSuccess ? <LiveStatus>{t`Document settings saved.`}</LiveStatus> : null}
       </form> : null}
     </></SettingsQueryState> : null}

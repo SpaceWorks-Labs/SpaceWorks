@@ -62,7 +62,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
   useEffect(() => { setOccurrencePage(1); }, [seriesId]);
   const update = useUpdateEventSeries(makerspaceId, seriesId);
   const preview = usePreviewEventSeries(seriesId);
-  const [schedule, setSchedule] = useState<{ payload: Partial<EventSeriesPayload>; plan: EventSeriesPreview } | null>(null);
+  const [schedule, setSchedule] = useState<{ payload: Partial<EventSeriesPayload>; plan: EventSeriesPreview; saved: () => void } | null>(null);
   const saving = preview.isPending || update.isPending;
   // Untouched fields follow the server; typed ones survive a photo upload or another person's save (screens-01a F4).
   const { values, setValues, changedElsewhere, reseed } = useServerDraft(query.data ? valuesForSeries(query.data) : undefined, query.data?.updated_at, emptySeriesForm);
@@ -88,7 +88,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
     const patch = { ...changed, effective_from: new Date().toISOString() };
     update.reset();
     preview.mutate(patch, { onSuccess: plan => {
-      if (plan.cancelled_dates.length) setSchedule({ payload: patch, plan });
+      if (plan.cancelled_dates.length) setSchedule({ payload: patch, plan, saved: reseed });
       else update.mutate(patch, { onSuccess: reseed });
     } });
   };
@@ -154,7 +154,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       footer={<div className="desk-actions">
         <button className="desk-button" type="button" disabled={update.isPending} onClick={() => setSchedule(null)}>{t`Keep current schedule`}</button>
         <button className="desk-button-danger" type="button" disabled={update.isPending}
-          onClick={() => update.mutate(schedule.payload, { onSuccess: () => { reseed(); setSchedule(null); } })}>{t`Save schedule change`}</button>
+          onClick={() => update.mutate(schedule.payload, { onSuccess: () => { schedule.saved(); setSchedule(null); } })}>{t`Save schedule change`}</button>
       </div>}>
       <p>{plural(ph({ cancelledDatesCount: schedule.plan.cancelled_dates.length }), { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
         {" "}{plural(ph({ liveRegistrationCount: schedule.plan.live_registration_count }), { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>

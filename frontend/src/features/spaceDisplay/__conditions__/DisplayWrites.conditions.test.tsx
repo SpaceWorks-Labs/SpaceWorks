@@ -221,7 +221,7 @@ it("refreshes the public page settings after saving and places a refused interva
   staffRequest.mockImplementation(async (_url, init) => {
     if (init?.method === "PUT") {
       const next = JSON.parse(init.body);
-      if (next.refresh_seconds < 10) throw apiError(400, { refresh_seconds: ["Ensure this value is greater than or equal to 10."] });
+      if (next.refresh_seconds > 300) throw apiError(400, { refresh_seconds: ["Ensure this value is less than or equal to 300."] });
       value = next;
     }
     return value;
@@ -229,16 +229,16 @@ it("refreshes the public page settings after saving and places a refused interva
   const { client, invalidate } = mount(<PublicPageSettings makerspaceId={5} />);
   const field = () => screen.getByRole("textbox", { name: "Refresh every (seconds)" });
   const save = () => screen.getByRole("button", { name: /Save page settings/ });
-  fireEvent.change(await screen.findByRole("textbox", { name: "Refresh every (seconds)" }), { target: { value: "5" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Refresh every (seconds)" }), { target: { value: "500" } });
   fireEvent.click(save());
-  await waitFor(() => expect(field()).toHaveAccessibleDescription("Between 10 and 600. Ensure this value is greater than or equal to 10."));
+  await waitFor(() => expect(field()).toHaveAccessibleDescription("Between 10 and 600. Ensure this value is less than or equal to 300."));
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 400, code: undefined });
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
   fireEvent.change(field(), { target: { value: "45" } });
   fireEvent.click(save());
   await waitFor(() => expect(client.getQueryData(anthiasKeys.nowConfig(5))).toEqual({ ...now, refresh_seconds: 45 }));
-  expect(writes()).toEqual([5, 45].map(refresh_seconds => [url, { method: "PUT", body: JSON.stringify({ ...now, refresh_seconds }) }]));
+  expect(writes()).toEqual([500, 45].map(refresh_seconds => [url, { method: "PUT", body: JSON.stringify({ ...now, refresh_seconds }) }]));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: anthiasKeys.nowConfig(5) });
 });
 

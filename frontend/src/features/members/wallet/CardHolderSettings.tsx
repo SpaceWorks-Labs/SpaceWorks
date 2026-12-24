@@ -2,7 +2,7 @@
 // (blood group, emergency contact — printed on your card and seen by you only), a new check
 // link, how the card is emailed (PDF or PNG), and the card photo (cropped, uploaded with consent).
 import { t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock } from "../../../components/ui";
@@ -12,6 +12,7 @@ import { CardPhotoSection } from "./CardPhotoSection";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 const BLOOD_GROUPS = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -22,8 +23,7 @@ export function CardHolderSettings({ card }: { card: MyCard }) {
   const client = useQueryClient();
   const rotating = useRef(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
-  const [draft, setDraft] = useState<CardSettings | null>(null);
-  useEffect(() => { if (settings.data) setDraft(settings.data); }, [settings.data]);
+  const { value: draft, set: setDraft, saved } = useServerDraft<CardSettings | null>(settings.data ?? null);
   if (settings.error) return <ErrorBlock error={settings.error} onRetry={() => void settings.refetch()} />;
   if (!draft) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   const set = <K extends keyof CardSettings>(key: K, value: CardSettings[K]) => {
@@ -32,7 +32,7 @@ export function CardHolderSettings({ card }: { card: MyCard }) {
   };
   const saveSettings = () => {
     const { public_check_on: _ignored, ...patch } = draft;
-    save.mutate(patch, { onSuccess: () => { void client.invalidateQueries({ queryKey: ["member", "card-image"] });
+    save.mutate(patch, { onSuccess: answer => { saved(draft, answer); void client.invalidateQueries({ queryKey: ["member", "card-image"] });
       void client.invalidateQueries({ queryKey: ["member", "card-face"] }); } });
   };
   const toggle = (key: "verify_show_name" | "verify_show_photo" | "extras_opted_in", text: string) =>

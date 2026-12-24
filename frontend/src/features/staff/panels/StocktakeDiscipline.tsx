@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { ErrorBlock, Field, ListRow, RelativeTime, SettingsRow, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -41,7 +42,7 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
         <button className="desk-button" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Scheduling…`}</> : t`Schedule count`}</button>
         {create.error ? <ErrorBlock error={create.error} /> : null}
       </form>
-      {schedules.results.map(row => <ListRow key={row.id} title={row.name} meta={<>{t`Due `}<RelativeTime date={row.next_due} /> · {plural(ph({ intervalDays: row.interval_days }), { one: "Every day", other: "Every # days" })}</>}
+      {schedules.results.map(row => <ListRow key={row.id} title={row.name} meta={<><Trans>Due <RelativeTime date={row.next_due} inline /></Trans> · {plural(ph({ intervalDays: row.interval_days }), { one: "Every day", other: "Every # days" })}</>}
         right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={row.is_active ? t`Active` : t`Paused`} tone={row.is_active ? "success" : "neutral"} /><button className="desk-button-ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(row)}>{toggle.isPending && toggle.variables?.id === row.id ? t`Updating…` : row.is_active ? t`Pause schedule` : t`Enable schedule`}</button></div>} />)}
       <Pagination page={schedules.page} totalPages={schedules.totalPages} count={schedules.count} pageSize={schedules.pageSize} onChange={schedules.setPage} />
       {schedules.error ? <ErrorBlock error={schedules.error} resource={t`schedules`} onRetry={isRetryable(schedules.error) ? () => { void schedules.refetch(); } : undefined} /> : null}{toggle.error ? <ErrorBlock error={toggle.error} /> : null}

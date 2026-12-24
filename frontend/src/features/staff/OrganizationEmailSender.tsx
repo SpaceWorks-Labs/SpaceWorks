@@ -15,9 +15,10 @@ export function OrganizationEmailSender({ organizationId }: { organizationId: nu
   const key = ["organization-email-sender", organizationId];
   const path = `/admin/organizations/${organizationId}/email-sender/`;
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<Sender>(path), retry: false });
-  const { value, set, reset, edited } = useServerDraft({ sender_name: query.data?.sender_name ?? "", reply_to: query.data?.reply_to ?? "" });
+  const { value, set, saved, edited } = useServerDraft({ sender_name: query.data?.sender_name ?? "", reply_to: query.data?.reply_to ?? "" });
   const save = useMutation({ mutationFn: () => staffRequest<Sender>(path, { method: "PUT", body: JSON.stringify(value) }),
-    onSuccess: data => { client.setQueryData(key, data); reset(); } });
+    onMutate: () => value,
+    onSuccess: (data, _next, sent) => { client.setQueryData(key, data); saved(sent, { sender_name: data.sender_name, reply_to: data.reply_to }); } });
   // A refusal (no access, switched off) has nothing to offer here; an outage does (F22).
   if (!query.data) return isRetryable(query.error) ? <ErrorBlock error={query.error} resource={t`the email sender`} onRetry={() => { void query.refetch(); }} /> : null;
   // F24: "saved" belongs to the last save, not to what is typed after it.

@@ -11,14 +11,14 @@ const labels = () => ({ issued: t`Invoice issued`, paid: t`Payment receipt`, voi
   due_soon: t`Due soon`, overdue: t`Overdue` });
 
 export function BillingNoticeTemplatesEditor({ templates }: { templates: BillingNoticeTemplates }) {
-  const { value: draft, set: setDraft, reset, edited: dirty } = useServerDraft(templates);
+  const { value: draft, set: setDraft, saved, edited: dirty } = useServerDraft(templates);
   const save = useSaveBillingSettings();
   return <form className="grid gap-3" aria-label={t`Hosting notice wording`} onSubmit={event => {
     event.preventDefault();
     const notice_templates = Object.fromEntries(Object.entries(draft).map(([audience, entries]) => [audience,
       Object.fromEntries(Object.entries(entries).map(([kind, fields]) => [kind,
         Object.fromEntries(Object.entries(fields).filter(([, value]) => value?.trim()))]))]));
-    save.mutate({ notice_templates }, { onSuccess: () => { reset(); toast(t`Hosting notice wording saved.`); } });
+    save.mutate({ notice_templates }, { onSuccess: () => { saved(draft); toast(t`Hosting notice wording saved.`); } });
   }}>
     <h3 className="title-section">{t`Hosting notice wording`}</h3>
     <p className="text-sm text-muted">{t`Platform wording for space billing contacts and platform operators. Leave a field empty to use the built-in wording.`}</p>

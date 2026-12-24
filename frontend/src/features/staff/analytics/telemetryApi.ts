@@ -14,6 +14,6 @@ export function useWebTelemetry(scope: AnalyticsScope) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: key(scope), queryFn: () => staffRequest<{ config: WebTelemetryConfig }>(base(scope)), retry: false });
   const save = useMutation({ mutationFn: (config: WebTelemetryConfig) => staffRequest<{ config: WebTelemetryConfig }>(base(scope), { method: "PATCH", body: JSON.stringify({ config }) }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: key(scope) }); void client.invalidateQueries({ queryKey: ["audit"] }); } });
+    onSuccess: () => { const shown = client.invalidateQueries({ queryKey: key(scope) }); void client.invalidateQueries({ queryKey: ["audit"] }); return shown; } });
   return { query, save };
 }

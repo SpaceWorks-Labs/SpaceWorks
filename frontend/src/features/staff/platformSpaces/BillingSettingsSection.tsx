@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "./ActionDialog";
+import { keepTyped } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from "./plansApi";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -17,10 +18,10 @@ const SECRETS = () => [
 
 function BillingForm({ data }: { data: BillingSettings }) {
   const save = useSaveBillingSettings();
-  const { value: auto, set: setAuto, reset: resetAuto } = useServerDraft(data.auto_enforce_enabled);
-  const { value: grace, set: setGrace, reset: resetGrace } = useServerDraft(String(data.grace_days));
-  const { value: provider, set: setProvider, reset: resetProvider } = useServerDraft(data.provider);
-  const { value: keyId, set: setKeyId, reset: resetKeyId } = useServerDraft(data.razorpay_key_id);
+  const { value: auto, set: setAuto, saved: savedAuto } = useServerDraft(data.auto_enforce_enabled);
+  const { value: grace, set: setGrace, saved: savedGrace } = useServerDraft(String(data.grace_days));
+  const { value: provider, set: setProvider, saved: savedProvider } = useServerDraft(data.provider);
+  const { value: keyId, set: setKeyId, saved: savedKeyId } = useServerDraft(data.razorpay_key_id);
   // Write-only: a secret is sent only when typed here ("" would clear it, so blank fields are left out).
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const valid = Number.isInteger(Number(grace)) && Number(grace) >= 0;
@@ -29,7 +30,7 @@ function BillingForm({ data }: { data: BillingSettings }) {
     if (!valid || save.isPending) return;
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, value]) => value.trim() !== ""));
     save.mutate({ auto_enforce_enabled: auto, grace_days: Number(grace), provider, razorpay_key_id: keyId.trim(), ...typed },
-      { onSuccess: () => { setSecrets({}); resetAuto(); resetGrace(); resetProvider(); resetKeyId(); toast(t`Billing settings saved.`); } });
+      { onSuccess: () => { setSecrets(now => keepTyped(now, secrets, {})); savedAuto(auto); savedGrace(grace); savedProvider(provider); savedKeyId(keyId); toast(t`Billing settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Billing settings`} onSubmit={submit} noValidate>
     <p className="flex flex-wrap items-center gap-2 text-sm text-ink">{t`Online billing switch (set on the server):`}<StatusPill label={data.online_billing_switch ? t`On` : t`Off`} tone={data.online_billing_switch ? "success" : "neutral"} /></p>

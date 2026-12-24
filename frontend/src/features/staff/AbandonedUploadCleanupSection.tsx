@@ -1,7 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, type FormEvent } from "react";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 import type {
   EvidenceRetentionPatch,
@@ -19,12 +20,10 @@ type Props = {
 // Abandoned-upload cleanup is a separate, default-off control from object expiry: it
 // deletes only old presign rows that no workflow ever consumed.
 export function AbandonedUploadCleanupSection({ policy, preview, pending, onChange }: Props) {
-  const [days, setDays] = useState("");
-  const [daysTouched, setDaysTouched] = useState(false);
-  useEffect(() => {
-    setDays(String(policy.abandoned_upload_effective_days));
-    setDaysTouched(false);
-  }, [policy.abandoned_upload_effective_days, policy.abandoned_upload_override_days]);
+  const { value: days, set: setDays, saved, reset, edited: daysTouched } = useServerDraft(String(policy.abandoned_upload_effective_days));
+  // The saved age arrives: the age that was sent is done with, one typed after it stays.
+  useEffect(() => { saved(String(policy.abandoned_upload_effective_days)); },
+    [policy.abandoned_upload_effective_days, policy.abandoned_upload_override_days, saved]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -51,11 +50,11 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
             min="1"
             max="3650"
             value={days}
-            onChange={(event) => { setDays(event.target.value); setDaysTouched(true); }}
+            onChange={(event) => { setDays(event.target.value); }}
             required
           />
         </label>
-        <SettingsEditorActions dirty={days !== String(policy.abandoned_upload_effective_days) || (daysTouched && policy.abandoned_upload_override_days === null)} onDiscard={() => { setDays(String(policy.abandoned_upload_effective_days)); setDaysTouched(false); }} pending={pending} disabled={pending} />
+        <SettingsEditorActions dirty={days !== String(policy.abandoned_upload_effective_days) || (daysTouched && policy.abandoned_upload_override_days === null)} onDiscard={reset} pending={pending} disabled={pending} />
         <button
           className="desk-button"
           type="button"

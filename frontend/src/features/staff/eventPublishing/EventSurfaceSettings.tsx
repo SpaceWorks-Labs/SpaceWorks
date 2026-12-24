@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Code2, Copy, X } from "lucide-react";
 import { SettingsSection } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
@@ -7,6 +7,7 @@ import { eventErrorText } from "../eventUi";
 import { useEmbedPolicy, useReportSwitches, useSaveEmbedPolicy, useSaveReportSwitch, type EmbedPolicy } from "./eventSurfaceApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { draftAfterSave } from "../../../lib/keepTyped";
 
 const READ_ONLY = { setting_locked: t`The Space Manager has locked this setting.`,
   setting_not_delegated: t`Ask the Space Manager to give you control of event settings.` } as Record<string, string>;
@@ -38,7 +39,6 @@ export function EventEmbedPolicyCard({ makerspaceId }: { makerspaceId: number })
   const [draft, setDraft] = useState<EmbedPolicy | null>(null);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState("");
-  useEffect(() => { setDraft(null); }, [query.data]);
   if (query.error instanceof StructuredApiError && query.error.status === 404) return null;
   const policy = draft ?? query.data;
   const add = () => {
@@ -65,13 +65,13 @@ export function EventEmbedPolicyCard({ makerspaceId }: { makerspaceId: number })
             onClick={() => setDraft({ ...policy, allowed_origins: policy.allowed_origins.filter(item => item !== value) })}><X aria-hidden="true" size={16} /></button></li>)}</ul>
       </div>
       <div className="grid gap-2"><p className="flex items-center gap-2 text-sm font-semibold"><Code2 aria-hidden="true" size={16} />{t`Snippet`}</p>
-        <pre className="overflow-x-auto rounded-control bg-surface p-3 text-xs"><code>{snippet}</code></pre>
+        <pre tabIndex={0} className="overflow-x-auto rounded-control bg-surface p-3 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><code>{snippet}</code></pre>
         <p className="text-xs text-muted">{t`Replace EVENT-LINK-CODE with the event's link code (the part after /events/ in its address).`}</p>
         <button type="button" className="desk-button justify-self-start" onClick={() => { void Promise.resolve().then(() => navigator.clipboard.writeText(snippet)).then(() => setCopied(t`Snippet copied.`)).catch(() => setCopied(t`Couldn't copy. Select the snippet to copy it.`)); }}><Copy aria-hidden="true" size={20} />{t`Copy snippet`}</button>
         <LiveStatus className="text-sm text-muted">{copied}</LiveStatus>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button-primary" disabled={!draft || save.isPending} onClick={() => draft && save.mutate(draft)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save embeds`}</button>
+        <button type="button" className="desk-button-primary" disabled={!draft || save.isPending} onClick={() => draft && save.mutate(draft, { onSuccess: answer => setDraft(now => draftAfterSave(now, draft, answer)) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save embeds`}</button>
         {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
       </div>
       {save.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(save.error)}</p> : null}

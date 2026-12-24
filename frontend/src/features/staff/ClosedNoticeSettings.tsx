@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { ErrorBlock } from "../../components/ui";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { draftAfterSave } from "../../lib/keepTyped";
 
 type ClosedNotice = { public_closed_notice: string; public_reopens_on: string | null };
 
@@ -18,11 +19,11 @@ export function ClosedNoticeSettings({ makerspaceId }: { makerspaceId: number })
   const path = `/admin/makerspace/${makerspaceId}/public-closed-notice`;
   const query = useQuery({ queryKey: ["closed-notice", makerspaceId], retry: false, queryFn: () => staffRequest<ClosedNotice>(path) });
   const [draft, setDraft] = useState<ClosedNotice | null>(null);
-  useEffect(() => { setDraft(null); }, [query.data]);
   const save = useMutation({
     mutationFn: (body: ClosedNotice) => staffRequest<ClosedNotice>(path, { method: "PUT", body: JSON.stringify(body) }),
-    onSuccess: data => {
+    onSuccess: (data, sent) => {
       client.setQueryData(["closed-notice", makerspaceId], data);
+      setDraft(now => draftAfterSave(now, sent, data));
       for (const key of ["tenant-bootstrap", "runtime-tenant", "runtime-tenant-origin"]) void client.invalidateQueries({ queryKey: [key] });
     },
   });

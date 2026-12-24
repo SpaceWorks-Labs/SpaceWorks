@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Card, Field } from "../../../components/ui";
@@ -9,6 +8,7 @@ import { donationStaffApi, donationStaffKeys, type DonationSettings } from "./st
 import { TaxExemptionsEditor } from "./TaxExemptionsEditor";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 function settingsError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 403 && error.code === "setting_not_delegated") {
@@ -27,18 +27,14 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
 }) {
   const client = useQueryClient();
   const settings = useQuery({ queryKey: donationStaffKeys.settings(makerspaceId), queryFn: () => donationStaffApi.settings(makerspaceId) });
-  const [form, setForm] = useState<DonationSettings | null>(null);
-  const [amounts, setAmounts] = useState("");
-  useEffect(() => {
-    if (settings.data) {
-      setForm({ ...settings.data, tax_exemptions: settings.data.tax_exemptions ?? [] });
-      setAmounts(settings.data.suggested_amounts.join(", "));
-    }
-  }, [settings.data]);
+  const toForm = (data: DonationSettings) => ({ ...data, tax_exemptions: data.tax_exemptions ?? [] });
+  const { value: form, set: setForm, saved: savedForm, edited: formEdited } = useServerDraft<DonationSettings | null>(settings.data ? toForm(settings.data) : null);
+  const { value: amounts, set: setAmounts, saved: savedAmounts, edited: amountsEdited } = useServerDraft(settings.data?.suggested_amounts.join(", ") ?? "");
   const save = useMutation({
     mutationFn: () => donationStaffApi.saveSettings(makerspaceId, { ...form!,
       suggested_amounts: amounts.split(",").map(value => value.trim()).filter(Boolean) }),
-    onSuccess: data => client.setQueryData(donationStaffKeys.settings(makerspaceId), data),
+    onMutate: () => ({ form, amounts }),
+    onSuccess: (data, _sent, sent) => { client.setQueryData(donationStaffKeys.settings(makerspaceId), data); savedForm(sent.form, toForm(data)); savedAmounts(sent.amounts); },
   });
   if (!form) return settings.error ? <p role="alert" className="text-sm text-danger">{financeError(settings.error)}</p>
     : <LogoLoader label={t`Loading settings…`} size={48} className="min-h-16 py-3" />;
@@ -86,7 +82,7 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
         </> : null}
       </fieldset>
       {save.error ? <p role="alert" className="text-sm text-danger">{settingsError(save.error)}</p> : null}
-      {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
+      {save.isSuccess && !formEdited && !amountsEdited ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
       {canEdit ? <button type="submit" className="desk-button justify-self-start" disabled={save.isPending}>{t`Save settings`}</button> : null}
     </fieldset>
   </form></Card>;

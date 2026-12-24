@@ -7,6 +7,8 @@ import { ErrorText, Field } from "../../../components/ui";
 import { placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { useUpdateProgramme, type Programme, type Question } from "./api";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../components/ui/NumberInput";
+import { keepTyped } from "../../../lib/keepTyped";
 
 /** The programme as it is now, from a 409 `stale_version` (someone saved first), else null. */
 function staleCurrent(error: unknown): Programme | null {
@@ -20,6 +22,10 @@ function staleCurrent(error: unknown): Programme | null {
 const savedDetails = () => [["", t`Nothing (typed by hand)`], ["name", t`Name`], ["phone", t`Phone`],
   ["institution", t`Institution`], ["organization", t`Organisation`], ["study_level", t`Study level`], ["country", t`Country`],
   ["shirt_size", t`T-shirt size`], ["github_url", t`GitHub link`], ["linkedin_url", t`LinkedIn link`], ["portfolio_url", t`Portfolio link`]];
+
+/** The questions with the option lines typed into them. */
+const withOptions = (questions: Question[], typed: Record<string, string>) => questions.map(question => question.type === "choice"
+  && typed[question.key] !== undefined ? { ...question, options: typed[question.key].split("\n").map(item => item.trim()).filter(Boolean) } : question);
 
 export function ProgrammeSettings({ programme }: { programme: Programme }) {
   return <ProgrammeSettingsForm key={`${programme.makerspace}/${programme.id}/${programme.archived_at ?? ""}`} programme={programme} />;
@@ -46,14 +52,16 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
     if (!validDays || update.isPending) return;
     const { counts: _c, can_manage: _m, id: _i, organization: _o, organization_slug: _s, makerspace: _k, slug: _g,
       next_sequence: _n, created_at: _a, updated_at: _u, version: _v, ...patch } = draft;
-    const candidate = { ...patch, ...(usesDays ? { validity_days: days } : {}), form_schema: patch.form_schema.map(question => question.type === "choice"
-      && optionDrafts[question.key] !== undefined ? { ...question,
-        options: optionDrafts[question.key].split("\n").map(item => item.trim()).filter(Boolean) } : question) };
+    const candidate = { ...patch, ...(usesDays ? { validity_days: days } : {}), form_schema: withOptions(patch.form_schema, optionDrafts) };
     const changes = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key as keyof Programme])));
     if (!Object.keys(changes).length) return;
     setConflict(false);
     update.mutate({ ...changes, ...(baseline.version ? { version: baseline.version } : {}) }, {
-      onSuccess: saved => { setBaseline(saved); setDraft(saved); setOptionDrafts({}); },
+      onSuccess: saved => {
+        const sent = { ...draft, form_schema: withOptions(draft.form_schema, optionDrafts) };
+        setBaseline(saved); setOptionDrafts(now => keepTyped(now, optionDrafts, {}));
+        setDraft(now => keepTyped({ ...now, form_schema: withOptions(now.form_schema, optionDrafts) }, sent, saved));
+      },
       onError: error => {
         const current = staleCurrent(error);
         if (!current) return;
@@ -77,7 +85,7 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
       {draft.validity_mode === "fixed_date" ? <label className={label}><span>{t`Until`}</span>
         <input className={input} type="date" value={draft.valid_until ?? ""} onChange={(e) => set("valid_until", e.target.value || null)} /></label> : null}
       {usesDays ? <Field label={t`Days from approval`} error={validDays ? errors.on("validity_days") : t`Enter a whole number of days from 1 to 3,650.`}>
-        <input className={input} type="number" min={1} max={3650} value={days} onChange={(e) => set("validity_days", Number(e.target.value))} /></Field> : null}
+        <NumberInput className={input} min={1} max={3650} value={days} onChange={next => set("validity_days", next)} /></Field> : null}
       <label className={label}><span>{t`Photo`}</span><select className={input} value={draft.photo_mode} onChange={(e) => set("photo_mode", e.target.value as Programme["photo_mode"])}>
         <option value="none">{t`No photo`}</option><option value="optional">{t`Optional`}</option><option value="required">{t`Required`}</option></select></label>
     </div>

@@ -23,10 +23,11 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const client = useQueryClient();
   const key = communityKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => communityStaffApi.policy(makerspaceId) });
-  const { value: draft, set: setDraft, reset } = useServerDraft<CommunityPolicy | null>(policy.data ?? null);
+  const { value: draft, set: setDraft, saved, reset } = useServerDraft<CommunityPolicy | null>(policy.data ?? null);
   const save = useMutation({
     mutationFn: (next: Partial<CommunityPolicy>) => communityStaffApi.savePolicy(makerspaceId, next),
-    onSuccess: (data) => { client.setQueryData(key, data); reset(); },
+    onMutate: () => draft,
+    onSuccess: (data, _next, sent) => { client.setQueryData(key, data); saved(sent, data); },
   });
   const changed = draft && policy.data
     ? (Object.keys(draft) as (keyof CommunityPolicy)[]).filter((field) => draft[field] !== policy.data[field]) : [];
@@ -79,7 +80,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
               <option value="discount">{t`A discount amount`}</option><option value="free_days">{t`Free days on the next term`}</option></select></Field>
           {draft.volunteer_credit_kind === "discount"
             ? <Field label={t`Discount per credit (in the space's currency)`} error={amountError ?? errors.on("volunteer_credit_amount")}>
-              <input className="desk-input w-32" inputMode="decimal" value={amountChanged ? draft.volunteer_credit_amount : typedAmount(draft.volunteer_credit_amount)} onChange={(event) => set("volunteer_credit_amount", event.target.value)} /></Field>
+              <input className="desk-input w-32" inputMode="decimal" value={amountChanged ? draft.volunteer_credit_amount : typedAmount(draft.volunteer_credit_amount, currencyExponent(currency))} onChange={(event) => set("volunteer_credit_amount", event.target.value)} /></Field>
             : num("volunteer_credit_days", t`Free days per credit`, t`free days per credit`, 366)}
         </div>
       </SettingsRow> : null}

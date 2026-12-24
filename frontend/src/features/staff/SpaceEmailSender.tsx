@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field, SettingsRow, StatusPill } from "../../components/ui";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 /** Parity E-B8 (A19) fields on the makerspace payload; typed locally until `generated/api.ts` is regenerated. */
 type SenderSettings = { email_from_name?: string; email_reply_to?: string; smtp_verified?: boolean;
@@ -33,13 +34,12 @@ export function SpaceEmailSender({ makerspaceId }: { makerspaceId: number }) {
   const key = ["makerspace-settings", makerspaceId];
   const space = useQuery({ queryKey: key, queryFn: () => staffRequest<SenderSettings>(path) });
   const identityOn = space.data?.enabled_features?.includes("email.sender_identity") ?? false;
-  const [name, setName] = useState("");
-  const [replyTo, setReplyTo] = useState("");
-  useEffect(() => { setName(space.data?.email_from_name ?? ""); setReplyTo(space.data?.email_reply_to ?? ""); },
-    [space.data?.email_from_name, space.data?.email_reply_to]);
+  const { value: name, set: setName, saved: savedName } = useServerDraft(space.data?.email_from_name ?? "");
+  const { value: replyTo, set: setReplyTo, saved: savedReplyTo } = useServerDraft(space.data?.email_reply_to ?? "");
   const save = useMutation({
     mutationFn: () => staffRequest<SenderSettings>(path, { method: "PATCH", body: JSON.stringify({ email_from_name: name.trim(), email_reply_to: replyTo.trim() }) }),
-    onSuccess: data => { client.setQueryData(key, data); void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); },
+    onMutate: () => ({ name, replyTo }),
+    onSuccess: (data, _sent, sent) => { client.setQueryData(key, data); savedName(sent.name); savedReplyTo(sent.replyTo); void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); },
   });
   const test = useMutation({
     mutationFn: () => staffRequest<TestResult>(`/admin/makerspace/${makerspaceId}/email/test`, { method: "POST" }),
@@ -49,6 +49,7 @@ export function SpaceEmailSender({ makerspaceId }: { makerspaceId: number }) {
   const failure = test.error instanceof StructuredApiError ? testResultMessage(String(test.error.code ?? (test.error.body as { code?: string }).code ?? ""))
     : test.error ? t`The test did not complete. Try again.` : null;
   const dirty = name !== (space.data?.email_from_name ?? "") || replyTo !== (space.data?.email_reply_to ?? "");
+  useUnsavedWork(dirty);
   const verified = space.data?.smtp_verified;
   return <>
     <SettingsRow label={t`Own mail server test`} helper={t`Mail only goes through this space's own SMTP server after a test message is accepted. Changing any SMTP setting asks for a new test.`}>

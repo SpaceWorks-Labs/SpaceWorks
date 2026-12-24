@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 
@@ -11,6 +11,7 @@ import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 type Tax = {
   enabled: boolean; mode: "none" | "single" | "gst_india"; tax_name: string; rate_bps: number; prices_include_tax: boolean;
@@ -38,6 +39,9 @@ function totalText({ gross, currency }: Preview) {
   return t`Total ${value}`;
 }
 type Editable = Omit<Tax, "enabled">;
+type Form = Editable & { rate: string };
+const toForm = ({ enabled: _enabled, ...rest }: Tax): Form => ({ ...rest, rate: String(rest.rate_bps / 100) });
+const withoutRate = ({ rate: _rate, ...rest }: Form): Editable => rest;
 
 const modes = () => [["none", t`No tax`], ["single", t`One named tax (VAT, sales tax)`], ["gst_india", t`India GST`]] as const;
 
@@ -46,11 +50,11 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspaceId}/billing/tax`;
   const policy = useQuery({ queryKey: ["billing-tax", makerspaceId], queryFn: () => staffRequest<Tax>(path) });
-  const [draft, setDraft] = useState<Editable | null>(null);
-  const [rate, setRate] = useState("");
+  const { value: form, set: setForm, saved, edited } = useServerDraft<Form | null>(policy.data ? toForm(policy.data) : null);
+  const draft = form && withoutRate(form);
+  const rate = form?.rate ?? "";
   const [rateTouched, setRateTouched] = useState(false);
   const [month, setMonth] = useState(() => localDateIn().slice(0, 7));
-  useEffect(() => { if (policy.data) { const { enabled: _enabled, ...rest } = policy.data; setDraft(rest); setRate(String(rest.rate_bps / 100)); setRateTouched(false); } }, [policy.data]);
   const validRate = /^\d{1,3}(?:[.,]\d{1,2})?$/.test(rate.trim()) && Number(rate.trim().replace(",", ".")) <= 100;
   const settings = draft?.mode === "none" ? draft
     : draft && validRate ? { ...draft, rate_bps: Math.round(Number(rate.trim().replace(",", ".")) * 100) } : null;
@@ -65,14 +69,15 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const validMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month);
   const save = useMutation({
     mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(settings) }),
-    onSuccess: data => client.setQueryData(["billing-tax", makerspaceId], data),
+    onMutate: () => form,
+    onSuccess: (data, _sent, sent) => { client.setQueryData(["billing-tax", makerspaceId], data); saved(sent, toForm(data)); setRateTouched(false); },
   });
   if (policy.error) return <ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} />;
   if (!policy.data || !draft) return <LiveStatus className="text-sm text-muted">{t`Loading tax settings…`}</LiveStatus>;
   if (!policy.data.enabled) {
     return <SettingsRow label={t`Tax`} helper={t`Turn on “Tax on charges” under Features to charge VAT or India GST. Until then no tax is charged and documents stay exactly as they are.`} >{null}</SettingsRow>;
   }
-  const set = (patch: Partial<Editable>) => setDraft({ ...draft, ...patch });
+  const set = (patch: Partial<Form>) => setForm(current => current && { ...current, ...patch });
   const gst = draft.mode === "gst_india";
   return <SettingsRow label={t`Tax`} helper={t`Applies to charges raised from now on. Existing charges and issued documents never change.`}>
     <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); setRateTouched(true); if (settings) save.mutate(); }}>
@@ -84,7 +89,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
         {draft.mode === "single" ? <Field label={t`Tax name`}><input className="desk-input" maxLength={32} value={draft.tax_name} onChange={event => set({ tax_name: event.target.value })} /></Field> : null}
         <Field label={t`Rate (%)`} error={rateTouched && !validRate ? t`Enter a rate from 0 to 100 with up to two decimal places.` : undefined}>
           <input className="desk-input" inputMode="decimal" value={rate} onBlur={() => setRateTouched(true)}
-            onChange={event => setRate(event.target.value)} /></Field>
+            onChange={event => set({ rate: event.target.value })} /></Field>
         <label className="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={draft.prices_include_tax}
           onChange={event => set({ prices_include_tax: event.target.checked })} />{t`Prices already include tax`}</label>
       </div> : null}
@@ -113,7 +118,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
       </aside> : null}
       {preview.error ? <p role="alert" className="text-sm text-danger">{financeError(preview.error)}</p> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
-      {save.isSuccess ? <LiveStatus className="text-sm">{t`Tax settings saved.`}</LiveStatus> : null}
+      {save.isSuccess && !edited ? <LiveStatus className="text-sm">{t`Tax settings saved.`}</LiveStatus> : null}
       <button type="submit" className="desk-button justify-self-start" disabled={save.isPending}>{t`Save tax settings`}</button>
     </form>
     {gst ? <div className="mt-4 flex flex-wrap items-end gap-2">

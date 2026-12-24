@@ -1,24 +1,27 @@
 import { t } from "@lingui/core/macro";
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { useSaveDrillSettings, type DrillSettings } from "./restoreDrillsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
-/** Interval and archive-ready notice. Mount it with a `key` of the saved values so a save resets the draft. */
+/** Interval and archive-ready notice. */
 export function DrillSettingsForm({ saved }: { saved: DrillSettings }) {
   const save = useSaveDrillSettings();
-  const [days, setDays] = useState(String(saved.restore_drill_interval_days));
-  const [notice, setNotice] = useState(saved.archive_ready_notice_enabled);
+  const { value: days, set: setDays, saved: savedDays } = useServerDraft(String(saved.restore_drill_interval_days));
+  const { value: notice, set: setNotice, saved: savedNotice } = useServerDraft(saved.archive_ready_notice_enabled);
   const interval = Number(days);
   const daysValid = days.trim() !== "" && Number.isInteger(interval) && interval >= 0 && interval <= 365;
   const dirty = interval !== saved.restore_drill_interval_days || notice !== saved.archive_ready_notice_enabled;
+  useUnsavedWork(dirty);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!daysValid || !dirty || save.isPending) return;
     save.mutate({ restore_drill_interval_days: interval, archive_ready_notice_enabled: notice },
-      { onSuccess: () => toast(t`Drill settings saved.`) });
+      { onSuccess: () => { savedDays(days); savedNotice(notice); toast(t`Drill settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Restore drill settings`} onSubmit={submit} noValidate>
     <Field label={t`Days between drills of each space`} hint={t`0 turns scheduled drills off. At most 365.`}

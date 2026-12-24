@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { ph, plural, t } from "@lingui/core/macro";
 import { sessionScope } from '../../staff/eventProgramme/sessionScope'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListLayout } from '../../../components/layouts'
 import { Card, ErrorText } from '../../../components/ui'
@@ -12,11 +12,11 @@ import { AdmissionArtwork } from './AdmissionArtwork'
 import { CommandSession } from './transport'
 import type { FinderCard, Page, ProgrammeContext } from './types'
 import { isRetryable } from "../../../lib/api/errors";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 type FinderProfile = { id: number | null; version: number; opted_in: boolean; intro: string; skills: string[] }
 export function TeamFinderPage({ context, accountId }: { context: ProgrammeContext; accountId: number }) {
   const [page, setPage] = useState(1), [skills, setSkills] = useState('')
-  const [intro, setIntro] = useState(''), [profileSkills, setProfileSkills] = useState('')
   const commands = useRef(new CommandSession()), client = useQueryClient()
   const base = context.routes.member_base, key = ['team-finder', accountId, context.makerspace.id, context.event.id, ...sessionScope()] as const
   const [requested, setRequested] = useState<readonly number[]>([])
@@ -26,8 +26,9 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
     enabled: context.programme.finder_enabled && skills.trim() === filter, staleTime: 0, gcTime: 0, retry: false })
   const own = useQuery({ queryKey: [...key, 'me'], queryFn: () => memberRequest<FinderProfile>(base.slice('/api/v1'.length) + '/team-finder/me/'),
     enabled: context.programme.finder_enabled, staleTime: 0, gcTime: 0, retry: false })
-  // Seed the form from the saved card, or "Show my finder card" would publish an empty one over it.
-  useEffect(() => { if (own.data) { setIntro(own.data.intro ?? ''); setProfileSkills((own.data.skills ?? []).join(', ')) } }, [own.data])
+  // The form starts from the saved card, or "Show my finder card" would publish an empty one over it.
+  const { value: intro, set: setIntro, saved: savedIntro } = useServerDraft(own.data?.intro ?? '')
+  const { value: profileSkills, set: setProfileSkills, saved: savedSkills } = useServerDraft((own.data?.skills ?? []).join(', '))
   const action = useMutation({ mutationFn: ({ suffix, body, method = 'POST' }: { suffix: string; body: Record<string, unknown>; method?: 'POST' | 'PATCH' }) =>
     commands.current.send(base + suffix, method, body), onSuccess: () => client.invalidateQueries({ queryKey: key }) })
   return <><QueryErrors queries={[own]} />{<ListLayout header={{ title: t`Find your next teammate` }} state={cards.isLoading ? { status: 'loading' }
@@ -40,7 +41,7 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
         <label className="grid gap-1 text-sm text-ink">{t`Filter skills (separate with commas)`}<input className="desk-input" maxLength={800} value={skills} onChange={e => { setSkills(e.target.value); setPage(1) }} /></label>
         <Card><form className="grid gap-3" onSubmit={event => { event.preventDefault(); action.mutate({ suffix: '/team-finder/me/', method: 'PATCH',
           body: { expected_version: own.data?.version ?? 0, opted_in: true, intro,
-            skills: profileSkills.split(',').map(v => v.trim()).filter(Boolean) } }) }}>
+            skills: profileSkills.split(',').map(v => v.trim()).filter(Boolean) } }, { onSuccess: () => { savedIntro(intro); savedSkills(profileSkills) } }) }}>
           <h2 className="title-section">{t`Looking for a team?`}</h2>
           <label className="grid gap-1 text-sm text-ink">{t`Your public introduction`}<textarea className="desk-input" maxLength={500} value={intro} onChange={e => setIntro(e.target.value)} /></label>
           <label className="grid gap-1 text-sm text-ink">{t`Your chosen skills`}<input className="desk-input" maxLength={800} value={profileSkills} onChange={e => setProfileSkills(e.target.value)} /></label>

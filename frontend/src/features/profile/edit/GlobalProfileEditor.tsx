@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ErrorBlock, SettingsActions, SettingsSection } from "../../../components/ui";
 import { memberRequest } from "../../../lib/api";
@@ -20,6 +19,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 const PROFILE_FIELDS = ["status", "status_note", "headline", "institution", "bio", "domains",
   "skills", "links", "interests", "languages", "github_username"] as const;
@@ -28,15 +28,13 @@ const PROFILE_FIELDS = ["status", "status_note", "headline", "institution", "bio
 function ProfileForm({ profile }: { profile: AccountProfile }) {
   const client = useQueryClient();
   const patch = usePatchProfile();
-  const [draft, setDraft] = useState<ProfileDraft>(() => seedDraft(profile));
-  // Set by any edit, cleared by a save or discard. An avatar upload refetches the profile; a dirty form must keep its text.
-  const [dirty, setDirty] = useState(false);
+  // An avatar upload refetches the profile; a form someone typed in keeps its text.
+  const { value: draft, set: setDraft, saved, reset, edited: dirty } = useServerDraft<ProfileDraft>(seedDraft(profile));
   useUnsavedChanges(dirty);
-  useEffect(() => { if (!dirty) setDraft(seedDraft(profile)); }, [profile, dirty]);
-  const edit = (changes: Partial<ProfileDraft>) => { setDirty(true); setDraft(current => ({ ...current, ...changes })); };
+  const edit = (changes: Partial<ProfileDraft>) => setDraft(current => ({ ...current, ...changes }));
   const errors = placeFieldErrors(patch.error, PROFILE_FIELDS);
   const badLink = draft.links.some(link => link.url.trim() !== "" && !isPublicLink(link.url.trim()));
-  const save = () => patch.mutate(draftToPatch(draft), { onSuccess: () => setDirty(false) });
+  const save = () => patch.mutate(draftToPatch(draft), { onSuccess: answer => saved(draft, seedDraft(answer)) });
   return <div className="grid gap-5">
     <SettingsSection title={t`Photo`}>
       <div className="py-4"><ImageUploader request={memberRequest} endpoint="/member/profile/image" currentUrl={profile.avatar_url} label={t`Avatar`}
@@ -53,7 +51,7 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
     {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     {patch.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Profile saved.`}</LiveStatus> : null}
     {dirty || patch.isPending ? <SettingsActions pending={patch.isPending} disabled={badLink} onSave={save}
-      onDiscard={() => { setDirty(false); setDraft(seedDraft(profile)); patch.reset(); }} /> : null}
+      onDiscard={() => { reset(); patch.reset(); }} /> : null}
   </div>;
 }
 

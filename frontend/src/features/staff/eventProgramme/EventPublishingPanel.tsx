@@ -11,6 +11,7 @@ import { isProtectedDenial } from "./sessionScope";
 import { useEvent, useUpdateEvent } from "../eventsApi";
 import { signupAnswersFor, signupPatch, type SignupAnswers } from "../eventPublishing/SignupsQuestion";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { draftAfterSave } from "../../../lib/keepTyped";
 
 /** L1 adds "who can find" and the page state; the generated type catches up at merge. */
 type PublishingRow = Publishing & { listing?: Listing; page_state?: PageState };
@@ -42,10 +43,10 @@ export function EventPublishingPanel({ eventId, uploadsPending = false }: { even
     // Saving the sign-up answers raises the event's version by one. The publishing answers wait for that and name
     // the raised version, so our own first half is never mistaken for somebody else's change.
     updateEvent.mutate(signupChanges, { onSuccess: () => {
-      setSignups(null);
+      setSignups(now => draftAfterSave(now, signups));
       if (!row || !(draft || release)) return;
       const next = { ...row, version: row.version + 1 };
-      setDraft(next); savePublishing(next);
+      setDraft(now => now ? { ...now, version: next.version } : next); savePublishing(next);
     } });
   };
   const savePublishing = (row: PublishingRow) => answers && save.mutate({
@@ -55,7 +56,7 @@ export function EventPublishingPanel({ eventId, uploadsPending = false }: { even
     ...(row.is_public ? { listing: answers.listing } : {}), page_state: answers.page_state,
     ...(["draft", "published"].includes(row.status) ? { status: row.status } : {}),
     release_saved_website: release, ...(row.website_revision !== null ? { website_revision: row.website_revision } : {}),
-  } as Partial<Publishing> & { operation_id: string; expected_version: number }, { onSuccess: () => { setDraft(null); setRelease(false); } });
+  } as Partial<Publishing> & { operation_id: string; expected_version: number }, { onSuccess: saved => { setDraft(now => draftAfterSave(now, row, saved)); setRelease(false); } });
   return <section className="grid gap-4" aria-label={t`Publishing`}><h3 className="title-section">{t`Three questions before sharing`}</h3>
     {query.isLoading ? <LogoLoader size={48} className="min-h-36 py-3" /> : null}{query.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(query.error)}</p> : null}
     {row && answers ? <Card><div className="grid gap-4">

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, SettingsRow, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
@@ -8,6 +8,7 @@ import { useStaffGet } from "./StaffPanels";
 import { toast } from "../../components/ui/toastStore";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { isRetryable } from "../../lib/api/errors";
+import { useServerDraft } from "../../lib/useServerDraft";
 type PlatformPaymentSettings = {
   id: number;
   stripe_publishable_key_set: boolean;
@@ -32,13 +33,8 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   const [publishableKey, setPublishableKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
-  const [clientId, setClientId] = useState("");
-  const [feeBps, setFeeBps] = useState("0");
-  useEffect(() => {
-    if (!settings.data) return;
-    setClientId(settings.data.stripe_connect_client_id ?? "");
-    setFeeBps(String(settings.data.application_fee_bps ?? 0));
-  }, [settings.data]);
+  const { value: clientId, set: setClientId, saved: savedClientId, reset: resetClientId } = useServerDraft(settings.data?.stripe_connect_client_id ?? "");
+  const { value: feeBps, set: setFeeBps, saved: savedFeeBps, reset: resetFeeBps } = useServerDraft(String(settings.data?.application_fee_bps ?? 0));
   const save = useMutation({
     mutationFn: () =>
       staffRequest<PlatformPaymentSettings>("/admin/platform/payment-settings", {
@@ -51,12 +47,15 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
           ...(webhookSecret ? { stripe_webhook_secret: webhookSecret } : {}),
         }),
       }),
-    onSuccess: () => {
-      setPublishableKey("");
-      setSecretKey("");
-      setWebhookSecret("");
+    onMutate: () => ({ publishableKey, secretKey, webhookSecret, clientId, feeBps }),
+    onSuccess: async (_data, _sent, sent) => {
+      setPublishableKey(now => now === sent.publishableKey ? "" : now);
+      setSecretKey(now => now === sent.secretKey ? "" : now);
+      setWebhookSecret(now => now === sent.webhookSecret ? "" : now);
       toast(t`Stripe Connect settings saved.`);
-      queryClient.invalidateQueries({ queryKey: ["platform-payment-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["platform-payment-settings"] });
+      savedClientId(sent.clientId);
+      savedFeeBps(sent.feeBps);
     },
   });
   const clearCredential = useMutation({
@@ -79,7 +78,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   return <><PlatformConfigurationSection title={t`Platform Stripe Connect`} subtitle={t`Platform credentials authorize direct charges into each space’s connected account.`} embedded={embedded}
     state={{ status: settings.isLoading ? "loading" : settings.error ? "error" : "ready", error: isRetryable(settings.error) ? (t`Couldn't load Stripe Connect settings. Try again.`) : (settings.error instanceof Error ? settings.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined }}
     save={{ dirty, pending: save.isPending, disabled: busy || fee.error !== null, error: (save.error ?? clearCredential.error)?.message,
-      onSave: () => save.mutate(), onDiscard: () => { save.reset(); clearCredential.reset(); setPublishableKey(""); setSecretKey(""); setWebhookSecret(""); setClientId(settings.data?.stripe_connect_client_id ?? ""); setFeeBps(String(settings.data?.application_fee_bps ?? 0)); } }}
+      onSave: () => save.mutate(), onDiscard: () => { save.reset(); clearCredential.reset(); setPublishableKey(""); setSecretKey(""); setWebhookSecret(""); resetClientId(); resetFeeBps(); } }}
     danger={credentials.map(item => ({ title: item.label, consequence: t`Removes the saved credential. Connected payment services may stop working.`,
       action: { label: item.label, disabled: !item.saved || busy, disabledReason: !item.saved ? t`No saved credential.` : undefined, onClick: () => setConfirm(item.key) } }))}>
     <StatusPill label={settings.data?.stripe_secret_key_set && settings.data.stripe_connect_client_id.trim() ? t`Connect credentials configured` : t`Not configured`} />

@@ -9,6 +9,9 @@ import { useTenantPath } from "../../../lib/tenant";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnsavedWork } from "../../../lib/unsavedWork";
+import { NumberInput, hasBlankNumber } from "../../../components/ui/NumberInput";
+import { draftAfterSave } from "../../../lib/keepTyped";
 
 /**
  * Settings › Public stats (#170): page on/off, the sections and their order, the one fixed
@@ -37,7 +40,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
   const patch = draft ? publicStatsPatch(query.data, value, area) : {};
   const changed = Object.keys(patch).length > 0;
 
-  return <div className="grid">
+  return <div className="grid"><UnsavedWork dirty={changed} />
     {!canEditPage ? <div className="py-4">{canEditVisibility
       ? <p role="note" className="text-sm text-muted">{t`You can change what appears for your areas. The Space Manager controls the overall page.`}</p>
       : <Callout size="inline" tone="warn" lead={t`These public stats settings are read-only for your account.`} />}</div> : null}
@@ -79,9 +82,9 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={value.tv_mode_enabled}
           disabled={!editable("tv_mode_enabled")} onChange={event => set({ tv_mode_enabled: event.target.checked })} />{t`Turn on TV mode`}</label>
         <Field label={t`Refresh every (seconds, at least ${ph({ tvRefreshMin: choices.tv_refresh_min })})`}>
-          <input type="number" className="desk-input max-w-40" min={choices.tv_refresh_min} max={choices.tv_refresh_max}
+          <NumberInput className="desk-input max-w-40" min={choices.tv_refresh_min} max={choices.tv_refresh_max}
             value={value.tv_refresh_seconds} disabled={!editable("tv_refresh_seconds")}
-            onChange={event => set({ tv_refresh_seconds: Number(event.target.value) })} /></Field>
+            onChange={next => set({ tv_refresh_seconds: next })} /></Field>
         <ActionControl action={{ label: t`Preview TV mode`, href: path("stats/tv"), external: true,
           disabled: !settings.enabled || !settings.tv_mode_enabled, disabledReason: t`Publish public stats, turn on TV mode and save first.` }} />
       </div>
@@ -90,8 +93,8 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
     <PublicStatsVisibilityControls makerspaceId={makerspaceId} response={query.data} value={value} area={area}
       onChange={(key, visible) => setDraft(current => ({ ...current, visibility: { ...current?.visibility, [key]: visible } }))} />
     {canEditPage || canEditVisibility ? <div className="flex flex-wrap gap-2 py-4">
-      <button type="button" className="desk-button-primary" disabled={!changed || save.isPending}
-        onClick={() => changed && save.mutate(patch, { onSuccess: () => setDraft(null) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
+      <button type="button" className="desk-button-primary" disabled={!changed || save.isPending || hasBlankNumber(patch)}
+        onClick={() => changed && !hasBlankNumber(patch) && save.mutate(patch, { onSuccess: () => setDraft(now => draftAfterSave(now, draft, {})) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
       {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
     </div> : null}
     {save.isSuccess && !changed ? <LiveStatus className="text-sm text-muted">{t`Public stats settings saved.`}</LiveStatus> : null}

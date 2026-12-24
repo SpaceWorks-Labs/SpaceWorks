@@ -7,7 +7,7 @@ it("uses the Firebase measurement field and clears the former generic ID", async
   mocks.mutate.mockClear(); render(<WebTelemetrySettings scope={{ kind: "platform" }} />);
   fireEvent.change(await screen.findByLabelText("Page analytics"), { target: { value: "firebase" } });
   expect(screen.queryByLabelText("Site or measurement ID")).toBeNull(); expect((screen.getByLabelText("Measurement ID") as HTMLInputElement).value).toBe("G-NEW");
-  fireEvent.click(screen.getByText("Save web telemetry")); await waitFor(() => expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ pageview: expect.objectContaining({ provider: "firebase", site_id: "" }), firebase: expect.objectContaining({ measurement_id: "G-NEW" }) })));
+  fireEvent.click(screen.getByText("Save web telemetry")); await waitFor(() => expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ pageview: expect.objectContaining({ provider: "firebase", site_id: "" }), firebase: expect.objectContaining({ measurement_id: "G-NEW" }) }), expect.anything()));
 });
 it("retains the generic measurement field for GA4 and presents readable Firebase labels", async () => {
   render(<WebTelemetrySettings scope={{ kind: "platform" }} />); expect((await screen.findByLabelText("Site or measurement ID") as HTMLInputElement).value).toBe("G-OLD");

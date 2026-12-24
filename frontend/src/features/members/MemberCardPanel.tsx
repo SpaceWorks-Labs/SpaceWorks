@@ -1,7 +1,7 @@
 import { formatDate } from "../../lib/format";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { ph, plural, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { ErrorBlock, Callout, EmptyState, StatusPill, TicketCard, Icon } from "../../components/ui";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -15,6 +15,8 @@ import { forgetOfflineCard } from "./memberCard/offlineCard";
 import { useCardPreview, useMyMemberCard, useRenameCard } from "./memberCard/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 /** The member's own ID card: the printed name they control, their photo, and a
  *  watermarked preview of what the front desk will print. */
@@ -23,14 +25,8 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
   const card = useMyMemberCard(makerspaceId);
   const rename = useRenameCard(makerspaceId);
   const preview = useCardPreview(makerspaceId);
-  const [printedName, setPrintedName] = useState("");
-  const [dirty, setDirty] = useState(false);
-
-  // Seed from the server, and re-seed only while there is nothing unsaved to lose.
-  useEffect(() => {
-    if (!card.data || dirty) return;
-    setPrintedName(card.data.printed_name);
-  }, [card.data, dirty]);
+  const { value: printedName, set: setPrintedName, saved, edited: dirty } = useServerDraft(card.data?.printed_name ?? "");
+  useUnsavedWork(dirty);
 
   const notIssued = card.error instanceof StructuredApiError && card.error.status === 404;
   useEffect(() => {
@@ -83,10 +79,7 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
         id="member-card-printed-name"
         className="desk-input mt-1 w-full max-w-md"
         value={printedName}
-        onChange={(event) => {
-          setDirty(true);
-          setPrintedName(event.target.value);
-        }}
+        onChange={(event) => setPrintedName(event.target.value)}
       />
       <div className="desk-actions mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <button
@@ -94,7 +87,7 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
           type="button"
           disabled={rename.isPending || !printedName.trim()}
           onClick={() =>
-            rename.mutate(printedName.trim(), { onSuccess: () => setDirty(false) })
+            rename.mutate(printedName.trim(), { onSuccess: () => saved(printedName) })
           }
         >
           {rename.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save name`}

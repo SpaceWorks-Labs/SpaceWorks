@@ -26,11 +26,11 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const connection = useAnalyticsConnection(scope, true);
   const update = useUpdateAnalyticsConnection(scope);
   // Creating the login or switching the tool refetches the connection: typed values survive that.
-  const { value: url, set: setUrl, reset: resetUrl } = useServerDraft(connection.data?.metabase_url ?? "");
+  const { value: url, set: setUrl, saved: savedUrl } = useServerDraft(connection.data?.metabase_url ?? "");
   const [secret, setSecret] = useState("");
   const storedDashboards = useMemo(() => toDraft(connection.data?.dashboards ?? []), [connection.data]);
-  const { value: dashboards, set: setDashboards, reset: resetDashboards } = useServerDraft(storedDashboards);
-  const { value: details, set: setDetails, reset: resetDetails } = useServerDraft(Boolean(connection.data?.show_member_details));
+  const { value: dashboards, set: setDashboards, saved: savedDashboards } = useServerDraft(storedDashboards);
+  const { value: details, set: setDetails, saved: savedDetails } = useServerDraft(Boolean(connection.data?.show_member_details));
   const [incomplete, setIncomplete] = useState(false);
   const errorIds = useId();
 
@@ -55,7 +55,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
       dashboards: dashboards.filter((row) => row.id.trim()).map((row) => ({ id: Number(row.id), title: row.title.trim() })),
       ...(secret ? { embed_secret: secret } : {}),
       ...(scope.kind === "space" ? { show_member_details: details } : {}),
-    }, { onSuccess: () => { setSecret(""); resetUrl(); resetDashboards(); resetDetails(); toast(t`Metabase connection saved.`); } });
+    }, { onSuccess: () => { setSecret(now => now === secret ? "" : now); savedUrl(url); savedDashboards(dashboards); savedDetails(details); toast(t`Metabase connection saved.`); } });
   };
   const setRow = (index: number, change: Partial<DashboardDraft>) =>
     setDashboards((rows) => rows.map((row, at) => (at === index ? { ...row, ...change } : row)));

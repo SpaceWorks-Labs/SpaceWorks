@@ -60,8 +60,14 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
         method: "POST",
         body: JSON.stringify({ ...changes, expected_updated_at: snapshot.updated_at }),
       }),
-    onSuccess: (updated) => {
-      resetDraft(updated);
+    onMutate: () => ({ label, location, isActive, components }),
+    onSuccess: (updated, _sent, sent) => {
+      // Text typed while the save ran stays; the rest takes the server's answer (screens-04 L3).
+      setSnapshot(updated);
+      setLabel(now => now === sent.label ? updated.label : now);
+      setLocation(now => now === sent.location ? updated.location ?? "" : now);
+      setIsActive(now => now === sent.isActive ? updated.is_active ?? true : now);
+      setComponents(now => now === sent.components ? updated.kit_components ?? [] : now);
       invalidateContainerViews(queryClient, makerspaceId, container.id);
     },
     onError: error => isVersionConflict(error)

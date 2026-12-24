@@ -41,9 +41,9 @@ function checksText(report: DrillReport) {
 
 /** "started <when> · finished <when>" as one message, the relative times kept as elements. */
 function DrillTimes({ report }: { report: DrillReport }) {
-  const started = <RelativeTime date={report.started_at} exact />;
+  const started = <RelativeTime date={report.started_at} inline exact />;
   if (!report.finished_at) return <Trans>started {started}</Trans>;
-  const finished = <RelativeTime date={report.finished_at} exact />;
+  const finished = <RelativeTime date={report.finished_at} inline exact />;
   return <Trans>started {started} · finished {finished}</Trans>;
 }
 
@@ -80,7 +80,7 @@ export function RestoreDrillsSection() {
           {t`Restore drills are not set up on this server yet, so none can run. Settings can still be saved.`}</p>}
         <section className="grid gap-3" aria-labelledby="drill-settings-heading">
           <h3 id="drill-settings-heading" className="title-section">{t`Schedule`}</h3>
-          <DrillSettingsForm key={JSON.stringify(data.settings)} saved={data.settings} />
+          <DrillSettingsForm saved={data.settings} />
         </section>
         <section className="grid gap-3" aria-labelledby="drill-run-heading">
           <h3 id="drill-run-heading" className="title-section">{t`Run a drill now`}</h3>

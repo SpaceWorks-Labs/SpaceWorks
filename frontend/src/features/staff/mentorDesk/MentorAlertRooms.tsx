@@ -1,5 +1,4 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare } from 'lucide-react'
 import { staffRequest } from '../../../lib/api'
@@ -10,6 +9,7 @@ import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { EventScope } from '../../events/contributions/types'
 import { BoxArt } from '../../../components/BoxSpinner'
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 type Room = { id: number; label: string; channel: 'telegram' | 'slack' | 'discord' | 'mattermost'; is_active: boolean }
 type Routes = { rooms: Room[]; destination_ids: number[] }
@@ -21,10 +21,9 @@ export function MentorAlertRooms({ scope }: { scope: EventScope }) {
   const key = ['mentor-alert-routes', scope.accountId, scope.makerspaceId, scope.eventId]
   const path = `/admin/events/${scope.eventId}/mentor-alert-routes/`
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<Routes>(path), retry: false })
-  const [chosen, setChosen] = useState<number[]>([])
-  useEffect(() => { if (query.data) setChosen(query.data.destination_ids) }, [query.data])
+  const { value: chosen, set: setChosen, saved } = useServerDraft<number[]>(query.data?.destination_ids ?? [])
   const save = useMutation({ mutationFn: (ids: number[]) => staffRequest<Routes>(path, { method: 'PUT', body: JSON.stringify({ destination_ids: ids }) }),
-    onSuccess: data => client.setQueryData(key, data) })
+    onSuccess: (data, sent) => { client.setQueryData(key, data); saved(sent) } })
   // 404 while events.mentor_chat_alerts is off: the setting is simply not offered.
   if (query.error instanceof StructuredApiError && query.error.status === 404) return null
   if (query.error && !query.data) return <ErrorBlock error={query.error} resource={t`Chat alerts`} onRetry={() => void query.refetch()} />

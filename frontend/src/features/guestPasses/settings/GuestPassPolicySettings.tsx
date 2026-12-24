@@ -20,10 +20,10 @@ export function GuestPassPolicySettings({ makerspaceId }: { makerspaceId: number
   const key = guestKeys.policy(makerspaceId);
   const policy = useQuery({ queryKey: key, queryFn: () => guestStaffApi.policy(makerspaceId) });
   // Shares its policy row with the visitor waiver form below: a save there must not replace what is typed here (screens-07 F6).
-  const { value: draft, set: setDraft, reset } = useServerDraft<GuestPassPolicy | null>(policy.data ?? null);
+  const { value: draft, set: setDraft, saved, reset } = useServerDraft<GuestPassPolicy | null>(policy.data ?? null);
   const save = useMutation({
     mutationFn: (next: GuestPassPolicy) => guestStaffApi.savePolicy(makerspaceId, withoutWaiver(next)),
-    onSuccess: (data) => { client.setQueryData(key, data); reset(); },
+    onSuccess: (data, sent) => { client.setQueryData(key, data); saved(sent, data); },
   });
   const dirty = Boolean(draft && policy.data && JSON.stringify(withoutWaiver(draft)) !== JSON.stringify(withoutWaiver(policy.data)));
   const submit = () => { if (draft && dirty && !save.isPending) save.mutate(draft); };

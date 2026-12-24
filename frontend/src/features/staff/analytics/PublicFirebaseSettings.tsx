@@ -4,11 +4,12 @@ import { ErrorText, Field } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { apiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { TELEMETRY_DOCS_URL } from "./TelemetryProviderHelp";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 type FirebasePublic = { api_key: string; auth_domain: string; project_id: string; app_id: string; messaging_sender_id: string; measurement_id: string; vapid_public_key: string };
 type State = { configured: boolean; config: FirebasePublic | null };
@@ -20,11 +21,14 @@ export function PublicFirebaseSettings() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ["platform-firebase-web-settings"], queryFn: () => staffRequest<State>(path), retry: false });
   const save = useMutation({ mutationFn: (config: FirebasePublic | null) => staffRequest<State>(path, { method: "PATCH", body: JSON.stringify({ config }) }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ["platform-firebase-web-settings"] }); void client.invalidateQueries({ queryKey: ["audit"] }); } });
-  const [draft, setDraft] = useState<FirebasePublic | null>(null);
+    onSuccess: async (_data, sent) => {
+      void client.invalidateQueries({ queryKey: ["audit"] });
+      await client.invalidateQueries({ queryKey: ["platform-firebase-web-settings"] });
+      if (sent) saved(sent); else reset();
+    } });
+  const { value: draft, set: setDraft, saved, reset } = useServerDraft<FirebasePublic | null>(query.data ? query.data.config ?? empty() : null);
   // UX-B: clearing switches off web push and Firebase telemetry for every space, so it is confirmed first.
   const [confirmClear, setConfirmClear] = useState(false);
-  useEffect(() => { if (query.data) setDraft(query.data.config ?? empty()); }, [query.data]);
   if (query.isPending) return <LogoLoader label={t`Loading Firebase web settings…`} />;
   if (query.error) return <QueryErrors queries={[query]} />;
   if (query.error || !draft) return <p role="alert">{t`Firebase web settings could not load.`}</p>;

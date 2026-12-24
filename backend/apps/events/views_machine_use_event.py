@@ -84,8 +84,10 @@ class EventMachineUseView(APIView):
         rows = rows_for(event)
         totals = totals_for(rows)
         allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
-        if allowed is not None:  # the totals stay event-wide: they name nobody
+        if allowed is not None:  # decision 2237: unnamed counts may span the event, money may not
             rows = [row for row in rows if row["person_id"] in allowed]
+            own = totals_for(rows)
+            totals.update(charged=own["charged"], approved_to_event=own["approved_to_event"])
         for row in rows:
             row.pop("approved_cost")
         decide = machine_use_costs.finance_on(event.makerspace) and event_authority.can(

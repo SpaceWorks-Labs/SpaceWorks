@@ -83,7 +83,7 @@ export function ShopOrders({ makerspaceId, access }: { makerspaceId: number; acc
       const label = orderStatus(order.status ?? "");
       const who = order.buyer_name || order.guest_name || (order.channel === "pos" ? t`Walk-in` : t`Guest`);
       return <ListRow key={order.id} title={`#${order.id} · ${who}`} identity={{ kind: "code", code: order.pickup_code || "—" }}
-        meta={<span className="text-sm text-muted">{CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel} · {shopMoney(order.total, order.currency)} · {formatDateTime(order.created_at)}</span>}
+        meta={<span className="text-sm text-muted">{CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel} · {shopMoney(order.amount_due ?? order.total, order.currency)} · {formatDateTime(order.created_at)}</span>}
         right={<StatusPill label={label.label} tone={label.tone} />} onClick={() => setOrder(order.id)} />;
     }) }} />;
 }

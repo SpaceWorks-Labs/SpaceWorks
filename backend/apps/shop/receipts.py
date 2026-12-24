@@ -43,6 +43,9 @@ def receipt_payload(order):
         "buyer_name": order.guest_name if order.is_guest else "", "pickup_code": order.pickup_code,
         "channel": order.channel, "currency": order.currency, "lines": lines, "subtotal": order.subtotal,
         "discount_total": order.discount_total, "tax_total": order.tax_total, "total": order.amount_due,
+        # Same rule as the buyer's order view: tax added on top leaves amount_due above the frozen net total, so the
+        # receipt reads "Tax", not "Tax included" (line-web-04a-r3 F5).
+        "tax_inclusive": order.tax_total > 0 and order.amount_due == order.total,
         "status": order.status, "paid": payment is None or payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES,
         "method": getattr(document, "settlement_method", "") or getattr(payment, "provider", "") or "",
         "notes": breakdown.get("notes") or [],

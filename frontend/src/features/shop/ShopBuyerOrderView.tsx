@@ -49,6 +49,8 @@ export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: 
         <td className="py-2 text-right tabular-nums">{money(line.line_total)}</td></tr>)}</tbody>
     </table></ScrollRegion>
     <dl className="grid gap-1 text-sm">
+      {/* Tax added on top needs the net it was added to, so the rows read Subtotal, Tax, Total (line-web-04a-r3 F5). */}
+      {!taxInclusive && Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Subtotal`}</dt><dd className="tabular-nums">{money(order.subtotal)}</dd></div> : null}
       {Number(order.discount_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Discount`}</dt><dd className="tabular-nums">−{money(order.discount_total)}</dd></div> : null}
       {Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{taxInclusive ? t`Tax included` : t`Tax`}</dt><dd className="tabular-nums">{money(order.tax_total)}</dd></div> : null}
       <div className="flex justify-between text-base font-semibold text-ink"><dt>{order.paid_at ? t`Total charged` : t`Order total`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div>

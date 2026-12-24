@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../../../../components/ui";
 import { devicesApi } from "../../../devicesApi";
+import { collectPublicPages } from "../../../../../lib/collectPublicPages";
 import { deviceQueryKeys } from "../../../deviceQueryKeys";
 import type { Machine } from "../../../machinesApi";
 import { useBindingMutation, usePrinterBindings, type PrinterBinding } from "./printerApi";
@@ -19,13 +20,13 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
   makerspaceId: number; machineTypeId: number; machines: Machine[];
 }) {
   const bindings = usePrinterBindings(makerspaceId);
-  const devices = useQuery({ queryKey: deviceQueryKeys.list(makerspaceId, 1), queryFn: () => devicesApi.list(makerspaceId, 1) });
+  const devices = useQuery({ queryKey: [...deviceQueryKeys.root(makerspaceId), "list", "all"], queryFn: () => collectPublicPages(page => devicesApi.list(makerspaceId, page)) });
   const change = useBindingMutation(makerspaceId);
   const [removing, setRemoving] = useState<PrinterBinding | null>(null);
   const machineIds = new Set(machines.map(machine => machine.id));
   const rows = (bindings.data ?? []).filter(row => row.machine !== null && machineIds.has(row.machine));
-  const printers = (devices.data?.results ?? []).filter(device => device.kind === "printer" && device.status === "active");
-  const deviceName = (id: string) => devices.data?.results.find(device => device.id === id)?.name ?? t`Unknown device`;
+  const printers = (devices.data ?? []).filter(device => device.kind === "printer" && device.status === "active");
+  const deviceName = (id: string) => devices.data?.find(device => device.id === id)?.name ?? (devices.isSuccess ? t`Unknown device` : t`Printer device`);
   const machineName = (id: number | null) => machines.find(machine => machine.id === id)?.name ?? t`Unknown machine`;
   return <section className="grid gap-3 rounded-xl border border-line bg-panel p-3" aria-label={t`Printer connections`}>
     <h3 className="title-panel">{t`Printer connections`}</h3>
@@ -46,7 +47,9 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
         <button type="button" className="desk-button-ghost min-h-11" onClick={() => setRemoving(row)}>{t`Disconnect`}</button>
       </li>)}
     </ul>
-    <AddBinding makerspaceId={makerspaceId} machines={machines} printers={printers} />
+    {devices.isLoading ? <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" /> : null}
+    {devices.error ? <ErrorBlock error={devices.error} resource={t`devices`} onRetry={isRetryable(devices.error) ? () => void devices.refetch() : undefined} /> : null}
+    {devices.data ? <AddBinding makerspaceId={makerspaceId} machines={machines} printers={printers} /> : null}
     {change.error ? <ErrorBlock error={change.error} /> : null}
     {rows.length ? <PrinterJobsList makerspaceId={makerspaceId} machineTypeId={machineTypeId} machines={machines} bindings={rows} deviceName={deviceName} /> : null}
     <ConfirmDialog open={removing !== null} tone="danger" pending={change.isPending} title={t`Disconnect this printer?`}

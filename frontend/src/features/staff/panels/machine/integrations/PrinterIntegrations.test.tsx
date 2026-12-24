@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../../lib/api/errors";
 import type { Machine } from "../../../machinesApi";
 import { PrinterBindingsSection } from "./PrinterBindingsSection";
 import { TypeIntegrationSection } from "./TypeIntegrationSection";
@@ -41,6 +42,36 @@ function respond(path: string, init?: RequestInit) {
 beforeEach(() => { staffRequest.mockReset(); staffRequest.mockImplementation((path: string, init?: RequestInit) => Promise.resolve(respond(path, init))); });
 
 describe("PrinterBindingsSection", () => {
+  it("offers a printer from the second page of devices (screens-02b F13b)", async () => {
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => path.includes("/devices")
+      ? path.includes("page=2") ? page([{ id: "d-9", name: "Attic printer", kind: "printer", status: "active" }]) : { ...devices, next: "next" }
+      : respond(path, init));
+    wrap(<PrinterBindingsSection makerspaceId={4} machineTypeId={8} machines={machines} />);
+    expect(await screen.findByRole("option", { name: "Attic printer" })).toBeInTheDocument();
+  });
+
+  it("does not claim that no printer is enrolled when the device list failed (screens-02b F13b)", async () => {
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/devices")) throw new StructuredApiError(503, { detail: "Try later." });
+      return respond(path, init);
+    });
+    wrap(<PrinterBindingsSection makerspaceId={4} machineTypeId={8} machines={machines} />);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText(/No active printer device is enrolled/)).toBeNull();
+    expect(screen.queryByText("Unknown device")).toBeNull();
+  });
+
+  it("does not say nothing is running when the board failed (screens-02b F19)", async () => {
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/machine-service/board")) throw new StructuredApiError(503, { detail: "Try later." });
+      return respond(path, init);
+    });
+    wrap(<PrinterBindingsSection makerspaceId={4} machineTypeId={8} machines={machines} />);
+    fireEvent.change(await screen.findByLabelText("Printer"), { target: { value: "b-1" } });
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText("Nothing running on this machine")).toBeNull();
+  });
+
   it("lists only this type's connections and toggles, connects and disconnects", async () => {
     wrap(<PrinterBindingsSection makerspaceId={4} machineTypeId={8} machines={machines} />);
     const list = await screen.findByRole("list", { name: "Connected printers" });

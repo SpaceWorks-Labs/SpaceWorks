@@ -90,13 +90,14 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
         {bindings.map(row => <option key={row.id} value={row.id}>{label(row)}</option>)}</select></label>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Running job`}</span>
       <select className="desk-input min-h-11" value={requestId} disabled={!binding} onChange={event => setRequestId(event.target.value)}>
-        <option value="">{binding && !running.length ? t`Nothing running on this machine` : t`Choose a job…`}</option>
+        <option value="">{binding && board.isLoading ? t`Loading…` : binding && board.isSuccess && !running.length ? t`Nothing running on this machine` : t`Choose a job…`}</option>
         {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Printer job name`}</span>
       <input className="desk-input min-h-11" value={externalId} maxLength={120} placeholder={t`File or job name on the printer`}
         onChange={event => setExternalId(event.target.value)} /></label>
     <button type="submit" className="desk-button min-h-11" disabled={!bindingId || !requestId || !externalId.trim() || send.isPending}>
       {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to printer`}</button>
+    {board.error ? <div className="basis-full"><ErrorBlock error={board.error} resource={t`running jobs`} onRetry={isRetryable(board.error) ? () => void board.refetch() : undefined} /></div> : null}
     {send.error ? <div className="basis-full"><ErrorBlock error={send.error} /></div> : null}
   </form>;
 }

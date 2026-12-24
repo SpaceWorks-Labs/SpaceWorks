@@ -1,0 +1,180 @@
+"""scripts/installer/env-file.sh reads and writes the saved settings exactly as Docker Compose does.
+
+Host scripts, scripts/bundled-database-url.py and the containers (through Compose) all read one
+file. If any of them reads another value, a password works in one place and fails in the next.
+"""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+HELPER = ROOT / "scripts/installer/env-file.sh"
+BASH = shutil.which("bash")
+if os.name == "nt" and (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe").is_file():
+    BASH = str(Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe")
+pytestmark = pytest.mark.skipif(BASH is None, reason="bash is required")
+
+# Raw right-hand side in the file -> what Compose gives the container.
+READ = {
+    "plain": "plain",
+    "": "",
+    "''": "",
+    '""': "",
+    "'it\\'s'": "it's",
+    "'\"quoted\"'": '"quoted"',
+    "'a\\b'": "a\\b",
+    "'a\\\\b'": "a\\\\b",
+    "'$HOME ${X} #x'": "$HOME ${X} #x",
+    "'closed' # note": "closed",
+    '"two words"': "two words",
+    '"say \\"hi\\""': 'say "hi"',
+    '"back\\\\slash"': "back\\slash",
+    '"tab\\tend"': "tab\tend",
+    '"cost \\$5"': "cost $5",
+    '"cost $$5"': "cost $5",
+    "cost$$5": "cost$5",
+    "bare # a comment": "bare",
+    "bare#kept": "bare#kept",
+    "it's": "it's",
+    "trailing   ": "trailing",
+    "a\\b": "a\\b",
+    "postgres://u:p%40ss@db.example.org:5432/x?sslmode=require": "postgres://u:p%40ss@db.example.org:5432/x?sslmode=require",
+}
+# Compose would replace these from its own environment, or fail on them: refused, never guessed.
+REFUSED = ("pa$word", '"pa${X}ss"', "'open", '"open', "'closed'tail")
+
+
+def bash(script, cwd, *args, env=None):
+    return subprocess.run([BASH, "--noprofile", "--norc", "-c", f'source "$HELPER"; {script}', "test", *args], cwd=cwd,
+                          env={**os.environ, "HELPER": HELPER.as_posix(), "LC_ALL": "C.UTF-8", **(env or {})},
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+
+
+def url_helper():
+    spec = importlib.util.spec_from_file_location("bundled_database_url", ROOT / "scripts/bundled-database-url.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write(path, text):
+    path.write_bytes(text.encode())
+    return path
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_the_shell_reader_gives_the_value_compose_gives(tmp_path, newline):
+    names = {f"VALUE_{index}": raw for index, raw in enumerate(READ)}
+    write(tmp_path / "saved.conf", "".join(f"{name}={raw}{newline}" for name, raw in names.items()))
+    result = bash('for name; do env_file_value "$name" saved.conf || exit; printf "\\0"; done', tmp_path, *names)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.decode().split("\0")[:-1] == list(READ.values())
+
+
+def test_the_python_reader_agrees_with_the_shell_reader():
+    module = url_helper()
+    assert {raw: module.unquote(raw.strip()) for raw in READ} == READ
+    for raw in REFUSED:
+        with pytest.raises(RuntimeError):
+            module.unquote(raw)
+
+
+@pytest.mark.parametrize("raw", REFUSED)
+def test_a_value_that_compose_would_change_is_refused_with_the_remedy(tmp_path, raw):
+    write(tmp_path / "saved.conf", f"SMTP={raw}\n")
+    result = bash("env_file_value SMTP saved.conf", tmp_path)
+    assert result.returncode == 65 and result.stdout == b""
+    assert b"SMTP" in result.stderr and b"single quotes" in result.stderr
+
+
+def compose_command():
+    for command in (["docker", "compose"], ["docker-compose"]):
+        if shutil.which(command[0]):
+            try:
+                if subprocess.run([*command, "version"], capture_output=True, timeout=30).returncode == 0:
+                    return command
+            except (OSError, subprocess.SubprocessError):
+                continue
+    return None
+
+
+def test_the_expected_values_are_what_the_real_compose_cli_reads(tmp_path):
+    command = compose_command()
+    if command is None:
+        pytest.skip("requires the Docker Compose CLI (config only; no daemon is contacted)")
+    names = {f"SW_VALUE_{index}": raw for index, raw in enumerate(READ)}
+    write(tmp_path / "saved.conf", "".join(f"{name}={raw}\n" for name, raw in names.items()))
+    body = "".join(f"      {name}: ${{{name}}}\n" for name in names)
+    write(tmp_path / "compose.yml", f"services:\n  probe:\n    image: busybox\n    environment:\n{body}")
+    result = subprocess.run([*command, "-p", "settingsprobe", "--env-file", str(tmp_path / "saved.conf"), "-f",
+                             str(tmp_path / "compose.yml"), "config", "--format", "json"], cwd=tmp_path, capture_output=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    seen = json.loads(result.stdout)["services"]["probe"]["environment"]
+    assert [seen[name].replace("$$", "$") for name in names] == list(READ.values())
+
+
+def test_the_last_assignment_wins_and_export_or_spaces_are_understood(tmp_path):
+    write(tmp_path / "saved.conf", "A=first\n  export  A = 'second'\n#A=comment\nAA=other\n")
+    assert bash("env_file_value A saved.conf", tmp_path).stdout == b"second"
+    assert bash("env_file_has A saved.conf && ! env_file_has B saved.conf", tmp_path).returncode == 0
+    assert bash("env_file_value A missing.conf", tmp_path).stdout == b""
+
+
+def test_an_update_replaces_in_place_appends_and_removes_in_one_rename(tmp_path):
+    target = write(tmp_path / "saved.conf", "# note\nexport A='old'\nB=keep\nGONE=1\nA=again\nLAST=x")
+    result = bash("env_file_update saved.conf \"A=it's new\" -GONE C=image", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert target.read_bytes() == b"# note\nA='it\\'s new'\nB=keep\nLAST=x\nC=image\n"
+    assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
+    assert bash("env_file_value A saved.conf", tmp_path).stdout == b"it's new"
+
+
+@pytest.mark.parametrize("fault", ["printf() { return 1; }", "sync() { return 1; }", "mv() { return 1; }", "chmod() { return 1; }"])
+def test_a_failed_update_leaves_the_previous_file_whole(tmp_path, fault):
+    target = write(tmp_path / "saved.conf", "SECRET=keep\nA=1\n")
+    result = bash(f"{fault}; env_file_update saved.conf A=2", tmp_path)
+    assert result.returncode != 0 and b"The previous file is unchanged." in result.stderr
+    assert target.read_bytes() == b"SECRET=keep\nA=1\n"
+    assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
+
+
+@pytest.mark.parametrize("value", ["a\\b", "a\nB=2", "a\r"])
+def test_a_value_that_cannot_be_stored_safely_changes_nothing(tmp_path, value):
+    target = write(tmp_path / "saved.conf", "A=1\n")
+    assert bash('env_file_update saved.conf "A=$NEW"', tmp_path, env={"NEW": value}).returncode != 0
+    assert target.read_bytes() == b"A=1\n"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes and links")
+def test_an_update_keeps_the_mode_and_refuses_a_link(tmp_path):
+    target = write(tmp_path / "saved.conf", "A=1\n")
+    target.chmod(0o640)
+    assert bash("env_file_update saved.conf A=2", tmp_path).returncode == 0
+    assert target.stat().st_mode & 0o777 == 0o640
+    (tmp_path / "link.conf").symlink_to(target)
+    assert bash("env_file_update link.conf A=3", tmp_path).returncode != 0
+    assert target.read_bytes() == b"A=2\n"
+
+
+def test_no_other_script_parses_or_rewrites_the_settings_file_itself():
+    """A second reader or writer is how two values for one setting came back before."""
+    own = {"scripts/installer/env-file.sh"}
+    # The piped bootstrap must work alone, and setup-host-orchestration hands one public key line on raw.
+    allowed = {"scripts/installer/standalone-install.sh", "scripts/setup-host-orchestration.sh"}
+    found = []
+    for path in [ROOT / "setup.sh", *sorted((ROOT / "scripts").rglob("*.sh"))]:
+        name = path.relative_to(ROOT).as_posix()
+        if name in own | allowed or name == "scripts/dev.sh":
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#", 1)[0] if line.lstrip().startswith("#") else line
+            parses = any(tool in code for tool in ("sed -n \"s/^", "sed -n 's/^", "sed '/^", "sed -i", "awk -v key"))
+            if (parses and ".env" in code) or ">> .env" in code or '>> "$ROOT/.env"' in code:
+                found.append(f"{name}:{number}")
+    assert found == []

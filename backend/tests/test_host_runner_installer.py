@@ -25,9 +25,9 @@ def write_script(path, source):
 @pytest.fixture
 def runner_host(tmp_path):
     scripts, bins = tmp_path / "scripts", tmp_path / "bin"
-    scripts.mkdir()
+    (scripts / "installer").mkdir(parents=True)
     bins.mkdir()
-    for name in ("install-owner.sh", "spaceworks-repository.sh", "runner-release.py"):
+    for name in ("install-owner.sh", "spaceworks-repository.sh", "runner-release.py", "installer/env-file.sh"):
         shutil.copy(ROOT / "scripts" / name, scripts / name)
     source = (ROOT / "scripts/install-runner.sh").read_text()
     source = source.replace('[[ ! -d /run/systemd/system ]]', 'false')

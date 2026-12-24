@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
+
 # Read only named configuration values; never execute the private .env as shell code.
-repository_env_value() {
-  local key="$1" value="" file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}"
-  if [[ -f "$file" ]]; then
-    value="$(sed -n "s/^${key}=//p" "$file" | tail -n 1 | tr -d '\r')"
-    if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; fi
-  fi
-  printf '%s' "$value"
-}
+repository_env_value() { env_file_value "$1" "${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}"; }
 
 # Owner decision #107: the GitHub org SpaceWorks-HQ was renamed SpaceWorks-Labs and its
 # images moved to ghcr.io/spaceworks-labs. Print the renamed value for an old official
@@ -25,17 +20,14 @@ renamed_release_value() {
 }
 
 # Rewrite saved and exported release coordinates that still name the old org, persist the
-# saved ones to the env file (content replaced in place so owner and mode are kept), and
-# log each change.
+# saved ones to the env file (one atomic rename that keeps owner and mode), and log each change.
 migrate_renamed_release_owner() {
-  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" key saved renamed current tmp
+  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" key saved renamed current
   for key in SPACEWORKS_REPOSITORY MAKERSPACE_BACKEND_IMAGE MAKERSPACE_FRONTEND_IMAGE; do
-    saved="$(repository_env_value "$key")"
+    saved="$(repository_env_value "$key")" || return
     renamed="$(renamed_release_value "$key" "$saved")"
     if [[ -n "$renamed" && -f "$file" && -w "$file" ]]; then
-      tmp="$(mktemp "${file}.rename.XXXXXX")" || return 1
-      awk -v key="$key" -v value="$renamed"         'index($0, key "=") == 1 { print key "=" value; next } { print }' "$file" > "$tmp"         && cat "$tmp" > "$file"
-      rm -f "$tmp"
+      env_file_update "$file" "$key=$renamed" || return
       printf 'NOTICE: %s changed from %s to %s in %s (GitHub org SpaceWorks-HQ is now SpaceWorks-Labs).
 '         "$key" "$saved" "$renamed" "$file" >&2
     fi

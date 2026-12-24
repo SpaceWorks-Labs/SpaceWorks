@@ -1,7 +1,7 @@
 """line-install-02-r6 F1: every continuity value merge-continuity.py accepts reads back unchanged.
 
 The merged .env is read by Compose (the deployment's real consumer) and by the repository's own
-readers: scripts/bundled-database-url.py (Python, str.splitlines) and the sed readers
+readers: scripts/bundled-database-url.py (Python) and the shell readers
 deployment_value, outside_value and installer_env_value. Each value must come back identical and
 must never add an assignment of another name.
 """
@@ -141,25 +141,12 @@ class HostShellReaders(unittest.TestCase):
                 self.assertEqual(self.read(payload)["MAKERSPACE_BACKEND_IMAGE"],
                                  ("ghcr.io/spaceworks/backend:1.0.0",) * 3)
 
-    def test_outside_value_round_trips_every_allowed_value(self):
-        # outside_value undoes the single-quote escaping, like Compose. deployment_value under it
-        # also strips one pair of double quotes, so a value wrapped in "..." is left out here
-        # (no continuity key is read through outside_value; see the r6 response, lead L1).
-        values = tuple(value for value in GENERATED + PUNCTUATION
-                       if not (len(value) >= 2 and value[0] == value[-1] == '"'))
-        for payload in payloads(values):
+    def test_every_shell_reader_round_trips_every_allowed_value(self):
+        # One decoder (installer/env-file.sh) serves all three readers, and it reads like Compose.
+        for payload in payloads(GENERATED + PUNCTUATION):
             with self.subTest(payload=payload["SECRET_KEY"]):
                 read = self.read(payload)
-                self.assertEqual({key: read[key][2] for key in KEYS}, payload)
-
-    def test_quote_stripping_readers_round_trip_every_generated_value(self):
-        # deployment_value and installer_env_value strip one layer of quotes and do not unescape;
-        # the continuity values they read (key-backfill.sh, setup-state.sh) are generated ones.
-        for payload in payloads(GENERATED):
-            read = self.read(payload)
-            for key in KEYS:
-                with self.subTest(key=key):
-                    self.assertEqual(read[key][:2], (payload[key], payload[key]))
+                self.assertEqual({key: read[key] for key in KEYS}, {key: (value,) * 3 for key, value in payload.items()})
 
 
 def compose_command():

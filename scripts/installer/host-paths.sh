@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Resolve non-secret selectors from committed dotenv, never execute dotenv as shell.
+source "$(dirname "${BASH_SOURCE[0]}")/env-file.sh"
 installer_env_value() {
-  local key="$1" value file="${STATIC_ENV:-$ROOT/.env}"
+  local key="$1" raw file="${STATIC_ENV:-$ROOT/.env}"
   # No saved environment yet (a first setup) means no saved selector, not an error.
   [[ -e "$file" || -L "$file" ]] || return 0
-  value="$(sed -n "s/^$key=//p" "$file" | tr -d '\r')" || return
-  [[ "$value" != *$'\n'* ]] || { echo "Duplicate host selector: $key" >&2; return 64; }
-  value="${value#\'}"; value="${value%\'}"
-  value="${value#\"}"; value="${value%\"}"
-  printf '%s' "$value"
+  raw="$(env_file_raw "$key" "$file")" || return
+  [[ "$raw" != *$'\n'* ]] || { echo "Duplicate host selector: $key" >&2; return 64; }
+  env_value_decode "$key" "$raw"
 }
 
 validate_host_path() {

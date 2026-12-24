@@ -5,12 +5,12 @@ rollback_state_run() {
   local tools="${ROLLBACK_TOOLS:-$UPDATE_SCRIPT_DIR/installer}" mounts=() url='' mode=direct user='' password=''
   local no_pathconv="${MSYS_NO_PATHCONV:-}"
   if [[ "$(deployment_value SPACEWORKS_DATABASE)" == external ]]; then
-    url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL | sed 's/\\\(.\)/\1/g')"
+    url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL)"
     mode="$(deployment_value DATABASE_MAINTENANCE_CONNECTION_MODE)"
     [[ -n "$url" && "${mode:-direct}" =~ ^(direct|session)$ ]] || return 1
   else
     user="$(deployment_value POSTGRES_USER)"
-    password="$(deployment_value POSTGRES_PASSWORD | sed 's/\\\(.\)/\1/g')"
+    password="$(deployment_value POSTGRES_PASSWORD)"
     [[ -n "$password" ]] || return 1
   fi
   if command -v cygpath >/dev/null 2>&1; then

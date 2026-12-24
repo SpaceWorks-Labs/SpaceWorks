@@ -69,9 +69,9 @@ def test_beat_slot_runs_scheduled_tasks_from_a_loop_and_never_enables_the_free_p
 
 def test_selector_adds_the_overlay_for_none_and_names_the_valid_values(tmp_path):
     scripts = tmp_path / "scripts"
-    scripts.mkdir()
-    (scripts / "compose-deployment.sh").write_text(
-        (ROOT / "scripts/compose-deployment.sh").read_text(encoding="utf-8"), newline="\n")
+    (scripts / "installer").mkdir(parents=True)
+    for name in ("compose-deployment.sh", "installer/env-file.sh"):
+        (scripts / name).write_text((ROOT / "scripts" / name).read_text(encoding="utf-8"), newline="\n")
     result = layers(tmp_path, "SPACEWORKS_REDIS='none'\n")
     suffix, *files = result.stdout.splitlines()
     assert result.returncode == 0 and suffix == "-no-redis"

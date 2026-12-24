@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
+
 refuse_single_box_layer() {
   [[ "$1" == single ]] || return 0
   cat >&2 <<'MESSAGE'
@@ -17,14 +19,8 @@ MESSAGE
   return 64
 }
 
-# Read only non-secret topology selectors; never source dotenv as shell code.
-deployment_value() {
-  local value
-  value="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$1=//p" "${STATIC_ENV:-${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}}" 2>/dev/null | head -n 1)"
-  value="${value#\'}"; value="${value%\'}"
-  value="${value#\"}"; value="${value%\"}"
-  printf '%s' "$value"
-}
+# One saved setting, exactly as Compose reads it (installer/env-file.sh); never sourced as shell code.
+deployment_value() { env_file_value "$1" "${STATIC_ENV:-${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}}"; }
 
 bundled_scanner_selected() {
   [[ ",$(deployment_value COMPOSE_PROFILES)," == *,clamav,* ]]

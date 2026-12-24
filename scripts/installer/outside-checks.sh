@@ -13,8 +13,7 @@ outside_check_components() {
   printf '%s' "${components%,}"
 }
 
-# env_setting() escapes a single quote (and refuses a backslash); undo it for values given to the container.
-outside_value() { deployment_value "$1" | sed 's/\\\(.\)/\1/g'; }
+outside_value() { deployment_value "$1"; }
 
 run_outside_checks() {
   local components image name

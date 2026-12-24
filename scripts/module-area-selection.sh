@@ -116,17 +116,14 @@ module_change_one() {
 
 module_refresh_edition() {
   [[ -f "$ROOT/.env" ]] || return 0
-  local edition current temporary
+  local edition current
   edition="$(${COMPOSE[@]+${COMPOSE[@]+"${COMPOSE[@]}"}} run --rm --no-deps -T backend --role management \
     python manage.py apply_setup_areas --deployment-edition)" || return 1
   edition="$(printf '%s\n' "$edition" | tr -d '\r' | tail -n 1)"
   case "$edition" in makerspace|events|bookings|organization) ;; *) module_warn 'Could not derive deployment edition.'; return 1 ;; esac
   current="$(repository_env_value SPACEWORKS_EDITION)"; current="${current:-makerspace}"
   [[ "$edition" != "$current" ]] || return 0
-  temporary="$(mktemp "$ROOT/.area-edition.XXXXXX")" || return 1
-  sed '/^SPACEWORKS_EDITION=/d' "$ROOT/.env" > "$temporary"
-  printf '\nSPACEWORKS_EDITION=%s\n' "$edition" >> "$temporary"
-  chmod 600 "$temporary"; mv -f -- "$temporary" "$ROOT/.env"
+  env_file_update "$ROOT/.env" "SPACEWORKS_EDITION=$edition" && chmod 600 "$ROOT/.env" || return 1
   local OPS_HOST_DIR="${OPS_DIR:-${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}}"
   # Same tag fallbacks as scripts/spaceworks-compose.sh: environment, .env, the
   # pinned version marker, then latest (a bash setup.sh install has no marker).

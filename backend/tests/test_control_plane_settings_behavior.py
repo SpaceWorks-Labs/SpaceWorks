@@ -19,9 +19,9 @@ def write_script(path, source):
 @pytest.fixture
 def questionnaire_installation(tmp_path):
     scripts = tmp_path / "scripts"
-    scripts.mkdir()
+    (scripts / "installer").mkdir(parents=True)
     for name in ("control-plane-settings.sh", "install-owner.sh", "compose-deployment.sh",
-                 "setup-question-input.sh"):
+                 "setup-question-input.sh", "installer/env-file.sh"):
         source = (ROOT / "scripts" / name).read_text()
         (scripts / name).write_text(source.replace("exec 3</dev/tty", "exec 3<&0"), newline="\n")
     library = tmp_path / "frontend/docker/control-plane-allowlist.sh"

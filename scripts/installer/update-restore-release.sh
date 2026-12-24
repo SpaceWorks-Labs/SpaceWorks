@@ -11,14 +11,8 @@ save_release_rollback() {
 }
 
 persist_release_image_tag() {
-  local tag="$1" temporary
-  temporary="$(mktemp "$ROOT/.deploy-image-tag.XXXXXX")" || return
-  if ! {
-    sed '/^MAKERSPACE_IMAGE_TAG=/d' "$ROOT/.env" && { [[ -z "$tag" ]] || printf 'MAKERSPACE_IMAGE_TAG=%s\n' "$tag"; }
-  } > "$temporary" || ! mv -f -- "$temporary" "$ROOT/.env"; then
-    rm -f -- "$temporary"
-    return 1
-  fi
+  if [[ -z "$1" ]]; then env_file_update "$ROOT/.env" -MAKERSPACE_IMAGE_TAG
+  else env_file_update "$ROOT/.env" "MAKERSPACE_IMAGE_TAG=$1"; fi
 }
 
 rollback_record() {
@@ -46,7 +40,7 @@ rollback_check_container() {
 rollback_database_step() {
   local action="$1" url mode volumes=()
   if [[ "$(deployment_value SPACEWORKS_DATABASE)" == external ]]; then
-    url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL | sed 's/\\\(.\)/\1/g')"
+    url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL)"
     mode="$(deployment_value DATABASE_MAINTENANCE_CONNECTION_MODE)"
     [[ -n "$url" ]] || return 1
     [[ "$action" != snapshot ]] || volumes=(-v "$2:/rollback-current.dump")

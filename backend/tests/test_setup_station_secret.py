@@ -45,7 +45,7 @@ def test_fresh_setup_generates_independent_secret_and_rerun_preserves_it(tmp_pat
     first = run_setup(tmp_path)
     assert first.returncode == 0, first.stderr
     original = (tmp_path / ".env").read_bytes()
-    pepper = re.search(rb"^EVENT_STATION_PIN_PEPPER='([A-Za-z0-9]{50})'$", original, re.M)
+    pepper = re.search(rb"^EVENT_STATION_PIN_PEPPER='?([A-Za-z0-9]{50})'?\r?$", original, re.M)
     assert pepper, "station PINs require an independent random secret of at least 32 bytes"
     assert pepper[1] not in re.search(rb"^SECRET_KEY='([^']+)'$", original, re.M)[1]
     assert pepper[1].decode() not in first.stdout + first.stderr

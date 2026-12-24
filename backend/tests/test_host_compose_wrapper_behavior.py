@@ -166,7 +166,7 @@ def test_failed_container_validation_never_runs_compose(wrapper):
 
 @pytest.mark.parametrize("tunnel", [False, True])
 def test_setup_initializes_database_pointer_using_pulled_image_without_host_python(tmp_path, tunnel):
-    for name in ("compose-deployment.sh", "installer/host-paths.sh", "installer/setup-lock.sh"):
+    for name in ("compose-deployment.sh", "installer/env-file.sh", "installer/host-paths.sh", "installer/setup-lock.sh"):
         path = tmp_path / "scripts" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / "scripts" / name, path)

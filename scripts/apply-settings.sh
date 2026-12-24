@@ -79,9 +79,9 @@ done
 command -v flock >/dev/null 2>&1 || refuse 'Host flock is required; run this from Linux or WSL2.'
 source "$APPLY_SCRIPT_DIR/compose-deployment.sh"
 source "$APPLY_SCRIPT_DIR/spaceworks-repository.sh"
-OPS_DIR="${SPACEWORKS_OPS_HOST_DIR:-$(repository_env_value SPACEWORKS_OPS_HOST_DIR)}"
-OPS_DIR="${OPS_DIR:-/var/lib/spaceworks/ops}"
-export SPACEWORKS_OPS_HOST_DIR="$OPS_DIR"
+# The lock below must be the one update, restore and retention take, so a different ambient path is refused.
+source "$APPLY_SCRIPT_DIR/installer/host-paths.sh"
+resolve_host_paths || exit $?
 LOCK_DIR="$ROOT/.spaceworks-update.lock"
 source "$APPLY_SCRIPT_DIR/update-lock.sh"
 APPLY_STARTED=0; ENV_REWRITTEN=0; PROBE_BODY=''; ENV_TEMP=''; ENV_BACKUP=''
@@ -156,28 +156,20 @@ acquire_update_lock
 if [[ -n "$CP_MODE" || -n "$LANDING_MODE" ]]; then
   backup_env before
   prune_env_backups
-  ENV_TEMP="$(umask 077; mktemp "$ROOT/.env.control-plane.XXXXXX")"
   # Decision 300: --landing rewrites only HUB_LANDING_ENABLED; --control-plane only the CONTROL_PLANE_* keys.
-  cp -- "$ROOT/.env" "$ENV_TEMP"
-  [[ -z "$CP_MODE" ]] || sed -i '/^[[:space:]]*\(export[[:space:]]\+\)\?CONTROL_PLANE_\(PROXY\|ALLOW_CIDRS\|TUNNEL_PORT\)=/d' "$ENV_TEMP"
-  [[ -z "$LANDING_MODE" ]] || sed -i '/^[[:space:]]*\(export[[:space:]]\+\)\?HUB_LANDING_ENABLED=/d' "$ENV_TEMP"
-  # A hand-edited .env may lack its final newline; appending would join two settings.
-  [[ ! -s "$ENV_TEMP" || -z "$(tail -c 1 "$ENV_TEMP")" ]] || printf '\n' >> "$ENV_TEMP"
+  changes=()
   if [[ -n "$LANDING_MODE" ]]; then
     landing=true; [[ "$LANDING_MODE" == on ]] || landing=false
-    printf "HUB_LANDING_ENABLED='%s'\n" "$landing" >> "$ENV_TEMP"
+    changes+=("HUB_LANDING_ENABLED=$landing")
   fi
-  proxy=false; [[ "$CP_MODE" != on ]] || proxy=true
-  [[ -z "$CP_MODE" ]] || printf "CONTROL_PLANE_PROXY='%s'\n" "$proxy" >> "$ENV_TEMP"
-  for key in ALLOW_CIDRS TUNNEL_PORT; do
-    [[ -n "$CP_MODE" ]] || break
-    if [[ "$key" == ALLOW_CIDRS ]]; then value="$NEW_CIDRS"; else value="$NEW_PORT"; fi
-    [[ -n "$value" ]] || continue
-    value="${value//\\/\\\\}"; value="${value//\'/\\\'}"
-    printf "CONTROL_PLANE_%s='%s'\n" "$key" "$value" >> "$ENV_TEMP"
-  done
-  chmod 600 "$ENV_TEMP"
-  mv -f -- "$ENV_TEMP" "$ROOT/.env"
+  if [[ -n "$CP_MODE" ]]; then
+    proxy=false; [[ "$CP_MODE" != on ]] || proxy=true
+    changes+=("CONTROL_PLANE_PROXY=$proxy")
+    if [[ -n "$NEW_CIDRS" ]]; then changes+=("CONTROL_PLANE_ALLOW_CIDRS=$NEW_CIDRS"); else changes+=(-CONTROL_PLANE_ALLOW_CIDRS); fi
+    if [[ -n "$NEW_PORT" ]]; then changes+=("CONTROL_PLANE_TUNNEL_PORT=$NEW_PORT"); else changes+=(-CONTROL_PLANE_TUNNEL_PORT); fi
+  fi
+  env_file_update "$ROOT/.env" "${changes[@]}" || die 'The settings were not changed.'
+  chmod 600 "$ROOT/.env"
   ENV_REWRITTEN=1
 fi
 LAYER=none

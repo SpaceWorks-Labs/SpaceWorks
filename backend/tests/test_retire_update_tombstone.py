@@ -41,4 +41,4 @@ def test_private_env_rewrite_keeps_other_settings_and_tombstones(tmp_path):
     result = invoke(tmp_path, "bookings,updates")
     assert result.returncode == 0, result.stderr
     assert result.stdout == "bookings"
-    assert env.read_text() == "PRIVATE=retain\nOTHER=value\n\nTOMBSTONED_APPS=events,presence\n"
+    assert env.read_text() == "PRIVATE=retain\nTOMBSTONED_APPS=events,presence\nOTHER=value\n"

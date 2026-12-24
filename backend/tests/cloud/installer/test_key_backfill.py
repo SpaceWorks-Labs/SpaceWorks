@@ -33,8 +33,8 @@ def test_unused_keys_are_independent_and_seeded_once(tmp_path):
     first = run(tmp_path)
     assert first.returncode == 0, first.stderr
     original = (tmp_path / ".env").read_bytes()
-    master = re.search(rb"^PII_MASTER_KEY='([^']+)'$", original, re.M)[1]
-    search = re.search(rb"^PII_SEARCH_HASH_KEY='([^']+)'$", original, re.M)[1]
+    master = re.search(rb"^PII_MASTER_KEY='?([^'\r\n]+)'?\r?$", original, re.M)[1]
+    search = re.search(rb"^PII_SEARCH_HASH_KEY='?([^'\r\n]+)'?\r?$", original, re.M)[1]
     assert len(base64.urlsafe_b64decode(master)) == len(base64.urlsafe_b64decode(search)) == 32
     assert master != search and master.decode() not in first.stdout + first.stderr
     second = run(tmp_path, "invalid-unused-proof-not-needed-for-configured-keys")

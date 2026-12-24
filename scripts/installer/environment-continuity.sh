@@ -45,7 +45,7 @@ forward_installer_environment() {
   }
   [[ "$(deployment_value SPACEWORKS_DEPLOYMENT_PROFILE)" != free ]] || return 1
   while IFS= read -r name; do
-    grep -q "^$name=" "$ROOT/.env" && continue
+    env_file_has "$name" "$ROOT/.env" && continue
     [[ -v "$name" ]] || continue
     value="${!name}"
     [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || {

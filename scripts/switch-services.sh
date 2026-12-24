@@ -77,14 +77,9 @@ MESSAGE
 
 # Replace the named keys in .env (one atomic rename), keeping the previous file as .env.before-services.
 rewrite_env() {
-  local temp keys=("$@") key pattern=''
   cp -p -- "$ROOT/.env" "$ROOT/.env.before-services"
-  for key in "${keys[@]}"; do pattern+="${pattern:+\\|}$key"; done
-  temp="$(umask 077; mktemp "$ROOT/.env.services.XXXXXX")"
-  sed "/^[[:space:]]*\\(export[[:space:]]\\+\\)\\?\\($pattern\\)=/d" "$ROOT/.env" > "$temp"
-  [[ ! -s "$temp" || -z "$(tail -c 1 "$temp")" ]] || printf '\n' >> "$temp"
-  chmod 600 "$temp"
-  mv -f -- "$temp" "$ROOT/.env"
+  env_file_update "$ROOT/.env" "${@/#/-}"
+  chmod 600 "$ROOT/.env"
 }
 
 # Test the new settings, then apply them with the control-plane applier (refreshes the topology

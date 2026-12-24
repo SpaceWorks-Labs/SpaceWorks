@@ -22,14 +22,7 @@ case "$LAYER" in
   *) refuse 'Control-plane access can be changed here for single-server installs only; build layers and saas are not supported.' ;;
 esac
 [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no || "$LAYER" == tls ]] || refuse 'API-only installs reach the control plane only with automatic HTTPS.'
-# Read these keys with the same syntax apply-settings.sh rewrites (indented or `export`ed lines too).
-control_value() {
-  local value
-  value="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$1=//p" .env | tail -n 1)"
-  value="${value#\'}"; value="${value%\'}"
-  value="${value#\"}"; value="${value%\"}"
-  printf '%s' "$value"
-}
+control_value() { env_file_value "$1" .env; }
 CONTROL_PLANE_PROXY="$(control_value CONTROL_PLANE_PROXY)"
 CONTROL_PLANE_PROXY="${CONTROL_PLANE_PROXY:-false}"
 CONTROL_PLANE_ALLOW_CIDRS="$(control_value CONTROL_PLANE_ALLOW_CIDRS)"

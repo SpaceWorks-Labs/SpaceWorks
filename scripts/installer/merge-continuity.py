@@ -28,7 +28,7 @@ CONTINUITY_KEYS_V2 = CONTINUITY_KEYS[:-2]
 # SECRET_KEY, which every lookup also tries), so the target keeps its own key and its deploy check.
 KEPT_WHEN_EMPTY = ("MESSAGING_RECIPIENT_HASH_KEY",)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=")
+ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 LIMIT = 32768
 
 

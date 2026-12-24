@@ -14,16 +14,12 @@ without_update_tombstone() {
 }
 
 retire_update_tombstone() {
-  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" value cleaned temporary
+  local file="${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}" value cleaned
   if [[ -f "$file" ]]; then
-    value="$(repository_env_value TOMBSTONED_APPS)"
+    value="$(repository_env_value TOMBSTONED_APPS)" || return
     cleaned="$(without_update_tombstone "$value")"
     if [[ "$value" != "$cleaned" ]]; then
-      temporary="$(mktemp "$(dirname "$file")/.retired-app-env.XXXXXX")"
-      sed '/^TOMBSTONED_APPS=/d' "$file" > "$temporary"
-      printf '\nTOMBSTONED_APPS=%s\n' "$cleaned" >> "$temporary"
-      chmod 600 "$temporary"
-      mv -f -- "$temporary" "$file"
+      env_file_update "$file" "TOMBSTONED_APPS=$cleaned" && chmod 600 "$file" || return
     fi
   fi
   if [[ "${TOMBSTONED_APPS+x}" == x ]]; then

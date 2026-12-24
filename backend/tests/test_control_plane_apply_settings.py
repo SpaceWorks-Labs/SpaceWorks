@@ -11,6 +11,12 @@ BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
 
 
+def bash_path(path):
+    """Git Bash mounts drives at /c/...; host paths must be absolute POSIX paths."""
+    text = Path(path).as_posix()
+    return f"/{text[0].lower()}{text[2:]}" if text[1:2] == ":" else text
+
+
 def write_script(path, source):
     path.write_text("#!/bin/bash\n" + source, encoding="utf-8", newline="\n")
     path.chmod(0o755)
@@ -19,9 +25,10 @@ def write_script(path, source):
 @pytest.fixture
 def installation(tmp_path):
     scripts = tmp_path / "scripts"
-    scripts.mkdir()
+    (scripts / "installer").mkdir(parents=True)
     for name in ("apply-settings.sh", "install-owner.sh", "compose-deployment.sh",
-                 "spaceworks-repository.sh", "update-lock.sh"):
+                 "spaceworks-repository.sh", "update-lock.sh", "installer/env-file.sh", "installer/host-paths.sh",
+                 "installer/setup-lock.sh"):
         (scripts / name).write_text((ROOT / "scripts" / name).read_text(), newline="\n")
     lib = tmp_path / "frontend/docker/control-plane-allowlist.sh"
     lib.parent.mkdir(parents=True)
@@ -70,7 +77,7 @@ esac
            if not key.startswith(("SPACEWORKS_", "MAKERSPACE_", "CONTROL_PLANE_", "COMPOSE_"))}
     env.update({"PATH": os.pathsep.join((str(bins), str(Path(BASH).parent), os.environ["PATH"])),
                 "SPACEWORKS_UPDATE_INSTALL_DIR": tmp_path.as_posix(),
-                "SPACEWORKS_OPS_HOST_DIR": ops.as_posix(),
+                "SPACEWORKS_OPS_HOST_DIR": bash_path(ops),
                 "TEST_DOCKER_LOG": (tmp_path / "docker.log").as_posix()})
     return tmp_path, env
 
@@ -226,3 +233,13 @@ def test_settings_backup_retention_counts_both_types_and_preserves_operator_file
     assert unrelated.read_bytes() == b"operator copy"
     if os.name != "nt":
         assert {path.stat().st_mode & 0o777 for path in retained} == {0o600}
+
+
+def test_ambient_state_folder_that_differs_from_the_saved_one_is_refused(installation, tmp_path):
+    saved = tmp_path / "saved-ops"
+    saved.mkdir()
+    result = apply(installation, settings=f"SPACEWORKS_OPS_HOST_DIR={bash_path(saved)}\n")
+    assert result.returncode == 64, result.stdout + result.stderr
+    assert "disagrees with the saved installation" in result.stderr
+    assert not (saved / "operation.lock").exists() and not (tmp_path / "ops/operation.lock").exists()
+    assert_no_refresh(tmp_path)

@@ -237,7 +237,7 @@ def test_a_supplied_hash_key_is_escaped_once_and_round_trips(tmp_path, function)
     assert "MESSAGING_RECIPIENT_HASH_KEY=" not in (root / ".env").read_text()
     (root / ".env").write_text("SECRET_KEY='kept'\n")
     supplied = "recovered-key'with-quote-0123456789-0123456789"
-    reader = "deployment_value MESSAGING_RECIPIENT_HASH_KEY | sed 's/\\\\\\(.\\)/\\1/g'"
+    reader = "deployment_value MESSAGING_RECIPIENT_HASH_KEY"
     result = continuity(root, f"{function}\n{reader}", {"MESSAGING_RECIPIENT_HASH_KEY": supplied})
     assert result.returncode == 0, result.stderr
     assert result.stdout == supplied

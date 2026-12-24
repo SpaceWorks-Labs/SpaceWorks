@@ -24,7 +24,7 @@ shift
 # later Compose invocation on that reproducible tag unless the operator/update
 # process explicitly supplies a different one in the shell.
 if [[ -z "${MAKERSPACE_IMAGE_TAG:-}" && -f "$ROOT/.spaceworks-version" ]] \
-  && { [[ ! -f "$ROOT/.env" ]] || ! grep -q '^MAKERSPACE_IMAGE_TAG=.' "$ROOT/.env"; }; then
+  && [[ -z "$(repository_env_value MAKERSPACE_IMAGE_TAG)" ]]; then
   pinned_tag="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version")"
   [[ "$pinned_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || {
     echo "Invalid image tag in $ROOT/.spaceworks-version." >&2

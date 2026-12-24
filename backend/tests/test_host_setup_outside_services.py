@@ -67,8 +67,9 @@ def layers(root, env_text, layer="none"):
 
 def test_selectors_add_overlays_in_a_fixed_order_and_default_to_none(tmp_path):
     scripts = tmp_path / "scripts"
-    scripts.mkdir()
-    (scripts / "compose-deployment.sh").write_text((ROOT / "scripts/compose-deployment.sh").read_text(encoding="utf-8"), newline="\n")
+    (scripts / "installer").mkdir(parents=True)
+    for name in ("compose-deployment.sh", "installer/env-file.sh"):
+        (scripts / name).write_text((ROOT / "scripts" / name).read_text(encoding="utf-8"), newline="\n")
     none = layers(tmp_path, "SPACEWORKS_RUN_FRONTEND='yes'\n")
     assert none.returncode == 0 and none.stdout.strip() == ""
     result = layers(tmp_path, "SPACEWORKS_STORAGE='external'\nSPACEWORKS_DATABASE='external'\nSPACEWORKS_REDIS='external'\n")

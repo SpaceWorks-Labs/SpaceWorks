@@ -27,23 +27,11 @@ plan_key_backfill() {
 }
 
 apply_key_backfill() {
-  local temporary key
+  local changes=()
   if [[ "${SEED_PII_MASTER:-0}" == 1 || "${SEED_PII_SEARCH:-0}" == 1 ]]; then
     # Empty legacy declarations are removed only after the read-only unused proof.
-    temporary="$(mktemp "$ROOT/.key-backfill.XXXXXX")" || return
-    cp -p "$ROOT/.env" "$temporary" || return
-    for key in PII_MASTER_KEY PII_SEARCH_HASH_KEY; do
-      if [[ "$key" == PII_MASTER_KEY && "${SEED_PII_MASTER:-0}" == 1 \
-         || "$key" == PII_SEARCH_HASH_KEY && "${SEED_PII_SEARCH:-0}" == 1 ]]; then
-        local filtered
-        filtered="$(mktemp "$ROOT/.key-backfill.XXXXXX")" || return
-        sed "/^$key=/d" "$temporary" > "$filtered" || return
-        mv -f "$filtered" "$temporary" || return
-      fi
-    done
-    chmod 600 "$temporary"
-    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || env_setting PII_MASTER_KEY "$(fernet_key)" "$temporary" || return
-    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || env_setting PII_SEARCH_HASH_KEY "$(fernet_key)" "$temporary" || return
-    mv -f "$temporary" "$ROOT/.env" || return
+    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || changes+=("PII_MASTER_KEY=$(fernet_key)")
+    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || changes+=("PII_SEARCH_HASH_KEY=$(fernet_key)")
+    env_file_update "$ROOT/.env" "${changes[@]}" && chmod 600 "$ROOT/.env" || return
   fi
 }

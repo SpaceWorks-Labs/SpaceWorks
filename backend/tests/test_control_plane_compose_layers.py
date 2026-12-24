@@ -24,8 +24,8 @@ def deployment(tmp_path):
         (scripts / name).write_text((ROOT / "scripts" / name).read_text(), newline="\n")
     # The wrapper sources installer/host-paths.sh since 5f5b3a93 (2026-10-18).
     (scripts / "installer").mkdir()
-    (scripts / "installer" / "host-paths.sh").write_text(
-        (ROOT / "scripts/installer/host-paths.sh").read_text(), newline="\n")
+    for name in ("host-paths.sh", "env-file.sh"):
+        (scripts / "installer" / name).write_text((ROOT / "scripts/installer" / name).read_text(), newline="\n")
     bins = tmp_path / "bin"
     bins.mkdir()
     # Force the real wrapper through container validation, itself replaced by the Docker seam.

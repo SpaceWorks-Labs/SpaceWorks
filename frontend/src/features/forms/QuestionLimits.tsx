@@ -20,7 +20,7 @@ export function MegabytesInput({ bytes, onChange }: { bytes?: number; onChange: 
     if (Math.round(Number(text) * MB) !== bytes) setText(asMegabytes(bytes));
   }
   return <Field label={t`Maximum size per file (MB)`} hint={t`Up to ${ph({ maximum: MAX_MB })} MB.`}><input className="desk-input" type="number" required min={0.01} max={MAX_MB} step={0.01}
-    value={text} onChange={event => { setText(event.target.value); onChange(Math.round(Number(event.target.value) * MB)); }} /></Field>;
+    value={text} onChange={event => { setText(event.target.value); if (event.target.value.trim()) onChange(Math.round(Number(event.target.value) * MB)); }} /></Field>;
 }
 
 /** The smallest and largest amount, typed as money. One stored limit applies to every listed currency, so each is shown. */

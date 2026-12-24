@@ -7,6 +7,7 @@ import { ExtraQuestionEditor } from "./ExtraQuestionEditor";
 import { QuizQuestionEditor } from "./QuizQuestionEditor";
 import { PrintableToggle } from "./PrintableToggle";
 import { MegabytesInput, MoneyLimits } from "./QuestionLimits";
+import { CommitNumberBox } from "../../components/ui/CommitNumber";
 
 function CurrencyCodes({ values, onChange }: { values: string[]; onChange: (values: string[]) => void }) {
   const [draft, setDraft] = useState("");
@@ -35,7 +36,7 @@ function CurrencyCodes({ values, onChange }: { values: string[]; onChange: (valu
   </div>;
 }
 
-export function QuestionEditor({ question: q, earlier, onChange, context, memberCard = false, quiz = false }: { question: Question; earlier: Question[]; onChange: (q: Question) => void; context?: FormContext; memberCard?: boolean; quiz?: boolean }) {
+export function QuestionEditor({ question: q, earlier, onChange, context, memberCard = false, badge = false, quiz = false }: { question: Question; earlier: Question[]; onChange: (q: Question) => void; context?: FormContext; memberCard?: boolean; badge?: boolean; quiz?: boolean }) {
   const update = (patch: Partial<Question>) => onChange({ ...q, ...patch });
   const filePurpose = q.file ? filePurposeLabel(q.file.purpose) : "";
   const extra = (EXTRA_TYPES as readonly string[]).includes(q.type) && q.type !== "dropdown";
@@ -50,14 +51,14 @@ export function QuestionEditor({ question: q, earlier, onChange, context, member
     {quiz ? null : <p className="text-xs text-muted">{t`The server checks compatible question types. Mapping never shares a member's other saved details.`}</p>}
     {quiz ? null : <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" disabled={financeFile} checked={q.sensitive ?? false} onChange={e => update({ sensitive: e.target.checked, ...(e.target.checked ? { disclosure: { organizer: false, reviewer: false, judge: false }, printable: undefined } : {}) })} />{t`Sensitive answer`}</label>}
     {q.sensitive && !quiz ? <p className="text-sm text-muted">{t`Only you and finance can see this answer.`}</p> : null}
-    {memberCard ? <PrintableToggle question={q} onChange={printable => update({ printable: printable || undefined })} /> : null}
+    {memberCard || badge ? <PrintableToggle question={q} badge={badge} onChange={printable => update({ printable: printable || undefined })} /> : null}
     <ExtraQuestionEditor question={q} onChange={onChange} />
     {q.type === "money" ? <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="text-sm font-semibold">{t`Money`}</legend>
       <CurrencyCodes values={q.money?.currencies ?? []} onChange={currencies => update({ money: { ...q.money, currencies } })} />
       <MoneyLimits value={q.money} onChange={money => update({ money })} />
     </fieldset> : null}
     {q.type === "file" ? <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="text-sm font-semibold">{t`Files`}</legend><p className="text-sm text-muted sm:col-span-2">{t`File purpose: ${filePurpose}. The current form determines the upload policy.`}</p>
-      <label className="grid gap-1 text-sm">{t`Maximum files`}<input className="desk-input" type="number" min={1} max={5} step={1} value={q.file?.max_files ?? ""} onChange={e => { if (q.file) update({ file: { ...q.file, max_files: Number(e.target.value) } }); }} /></label>
+      <label className="grid gap-1 text-sm">{t`Maximum files`}<CommitNumberBox live className="desk-input" min={1} max={5} value={q.file?.max_files ?? 1} onCommit={next => { if (q.file) update({ file: { ...q.file, max_files: next } }); }} /></label>
       <MegabytesInput bytes={q.file?.max_bytes_each} onChange={max_bytes_each => { if (q.file) update({ file: { ...q.file, max_bytes_each } }); }} />
     </fieldset> : null}
     {q.type === "itinerary" ? <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">{t`Travel modes`}</legend>{TRAVEL_MODES.map(mode => <label key={mode} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={q.itinerary?.modes.includes(mode) ?? false} onChange={e => update({ itinerary: { modes: e.target.checked ? [...q.itinerary?.modes ?? [], mode] : q.itinerary?.modes.filter(item => item !== mode) ?? [] } })} />{mode}</label>)}</fieldset> : null}

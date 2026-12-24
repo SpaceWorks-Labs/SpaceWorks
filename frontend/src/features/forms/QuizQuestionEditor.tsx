@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { QuestionInput } from "./QuestionInput";
 import type { Question, QuestionQuiz } from "./types";
+import { CommitNumberBox } from "../../components/ui/CommitNumber";
 
 /** Types a test offers and can score. The rest (money, files, itineraries, personal details, signatures) never carry points. */
 export const QUIZ_TYPES = ["short_text", "long_text", "number", "date", "single_choice", "multi_choice", "yes_no", "linear_scale", "rating",
@@ -24,8 +25,8 @@ export function QuizQuestionEditor({ question: q, onChange }: { question: Questi
   const shortKey = Array.isArray(rule.correct) ? (rule.correct as string[]).join("\n") : "";
   const [draft, setDraft] = useState<string>();
   return <fieldset className="grid gap-3 rounded-xl border border-line p-3"><legend className="text-sm font-semibold">{t`Test scoring`}</legend>
-    <label className="grid max-w-xs gap-1 text-sm">{t`Points`}<input className="desk-input" type="number" min={0} max={1000} step={1} value={rule.points}
-      onChange={e => set({ points: Math.max(0, Math.min(1000, Math.trunc(Number(e.target.value) || 0))) })} /></label>
+    <label className="grid max-w-xs gap-1 text-sm">{t`Points`}<CommitNumberBox live className="desk-input" min={0} max={1000} value={rule.points}
+      onCommit={points => set({ points })} /></label>
     {rule.points > 0 && !OPEN_ONLY.includes(q.type) ? <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={open}
       onChange={e => set(e.target.checked ? { manual: true, correct: undefined, tolerance: undefined } : { manual: undefined })} />{t`Staff grade this answer by hand`}</label> : null}
     {rule.points > 0 && open ? <p className="text-sm text-muted">{t`There is no answer key. The attempt waits for staff to award points.`}</p> : null}

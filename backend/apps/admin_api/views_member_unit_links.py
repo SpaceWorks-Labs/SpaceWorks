@@ -76,6 +76,11 @@ class MembershipUnitView(APIView):
 class StaffUnitScopeView(APIView):
     permission_classes = [IsActiveStaff]
 
+    def _staff(self, request, space, membership_id):
+        from apps.makerspaces.staff_limits import narrow_staff_rows
+        rows = rbac.scope_by_action(request.user, MANAGE, MakerspaceMembership.staff_tracks.filter(makerspace=space))
+        return get_object_or_404(narrow_staff_rows(rows, request.user, space.pk, MANAGE), pk=membership_id)
+
     @extend_schema(tags=[TAG], summary="Confine a staff member to a unit",
                    description="Requires manage_member_units and membership.unit_scoped_staff. The member's "
                                "register, roster, requests, renewals and reports narrow to that unit and "
@@ -96,8 +101,7 @@ class StaffUnitScopeView(APIView):
                    responses={200: UnitAssignmentResultSerializer, **ERRORS})
     def get(self, request, makerspace_id, membership_id):
         space = staff_space(request.user, makerspace_id, "unit_scoped_staff", MANAGE)
-        staff = get_object_or_404(rbac.scope_by_action(
-            request.user, MANAGE, MakerspaceMembership.staff_tracks.filter(makerspace=space)), pk=membership_id)
+        staff = self._staff(request, space, membership_id)
         row = StaffUnitScope.objects.filter(membership=staff).select_related("unit").first()
         return Response({"membership_id": staff.pk, "unit": _unit_dict(row.unit) if row else None})
 

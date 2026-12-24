@@ -65,9 +65,9 @@ class StaffListCreateView(RecentReauthenticationMixin, generics.ListCreateAPIVie
         if target_role in _SM_DELEGABLE_ROLES:
             if manage_scope is rbac.ALL:
                 return queryset.order_by("user__username")
-            return queryset.filter(makerspace_id__in=manage_scope).order_by(
-                "user__username"
-            )
+            from apps.makerspaces.staff_limits import narrow_staff_across_spaces
+            queryset = queryset.filter(makerspace_id__in=manage_scope)
+            return narrow_staff_across_spaces(queryset, self.request.user, manage_scope).order_by("user__username")
         return queryset.none()
 
     @extend_schema(

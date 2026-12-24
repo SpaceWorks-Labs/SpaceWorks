@@ -27,6 +27,13 @@ describe("StepNotifications", () => {
     expect(screen.getByText("Suggested by the template")).toBeVisible();
   });
 
+  it("is read-only, with the reason, for staff limited to a unit (decision 2252)", async () => {
+    staffRequest.mockImplementation(async () => ({ ...data, can_edit: false }));
+    renderWithQuery(<StepNotifications ctx={context()} />);
+    expect(await screen.findByText("Your access is limited to part of this space, so you can read these settings but not change them.")).toBeVisible();
+    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+  });
+
   it("adds a type-narrowed rule and sends every other rule for the event back unchanged", async () => {
     renderWithQuery(<StepNotifications ctx={context()} />);
     await screen.findByText("Machine Manager");

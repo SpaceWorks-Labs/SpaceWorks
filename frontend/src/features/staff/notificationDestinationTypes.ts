@@ -33,6 +33,8 @@ export type RecipientRule = {
 
 export type RecipientRulesResponse = {
   delegated: boolean;
+  /** False for staff limited to a unit: they read who is told, the server refuses their changes. */
+  can_edit?: boolean;
   features: { key: string; events: string[] }[];
   roles: { id: number; name: string; slug: string }[];
   members: { id: number; username: string; email: string }[];

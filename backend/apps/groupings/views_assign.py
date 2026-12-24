@@ -7,6 +7,7 @@
   (manage_member_units, needs `membership.grouping_scoped_staff`; a scoped caller cannot change scopes).
 """
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -77,7 +78,10 @@ class StaffGroupingScopeView(APIView):
                    description="Requires manage_member_units and membership.grouping_scoped_staff.",
                    responses={200: StaffScopeResultSerializer, **ERRORS})
     def get(self, request, makerspace_id, membership_id):
+        from apps.makerspaces.staff_limits import staff_row_in_scope
         staff = self._staff(request, makerspace_id, membership_id)
+        if not staff_row_in_scope(request.user, staff, MANAGE):
+            raise Http404
         return Response({"membership_id": staff.pk, "value_ids": assign.staff_scope_ids(staff)})
 
     @extend_schema(tags=[TAG], summary="Confine a staff member to grouping values",

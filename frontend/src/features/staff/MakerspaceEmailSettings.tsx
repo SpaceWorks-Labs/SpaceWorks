@@ -12,6 +12,7 @@ import { useEmailSettings } from "../deployment/useEmailSettings";
 import { SpaceEmailSender } from "./SpaceEmailSender";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { useMemberUnits } from "./units/unitsApi";
 
 type NotificationRecipient = {
   id: number;
@@ -35,6 +36,8 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
   const [recipientsDirty, setRecipientsDirty] = useState(false);
   const recipients = useStaffGet<NotificationRecipient[]>(["notification-recipients", makerspace.id],
     `/admin/makerspace/${makerspace.id}/notification-recipients`);
+  // Who gets the space's mail is a whole-space choice: staff limited to a unit read it (decision 2252).
+  const readOnly = useMemberUnits(makerspace.id).data?.scoped === true;
   useEffect(() => {
     if (!recipients.data) return;
     setRecipientChecks(Object.fromEntries(recipients.data.map(recipient => [recipient.id, recipient.receives_notifications])));
@@ -98,6 +101,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
           </div>
           <SettingsEditorActions dirty={recipientsDirty} onDiscard={() => { setRecipientChecks(Object.fromEntries((recipients.data ?? []).map(recipient => [recipient.id, recipient.receives_notifications]))); setRecipientsDirty(false); }} pending={saveRecipients.isPending} disabled={!recipients.isSuccess || !recipientsDirty || saveRecipients.isPending || !recipients.data?.length} onSave={() => saveRecipients.mutate()} />
         </div>
+        {readOnly ? <p className="text-sm text-warn-ink">{t`Your access is limited to part of this space, so you can read these settings but not change them.`}</p> : null}
         {recipients.isLoading ? <LogoLoader label={t`Loading recipients…`} size={48} className="min-h-16 py-3" /> : null}
         <div className="mt-4 grid gap-2">
           {recipients.data?.map((recipient) => (
@@ -108,6 +112,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
               <input
                 className="mt-1 h-4 w-4"
                 type="checkbox"
+                disabled={readOnly}
                 checked={recipientChecks[recipient.id] ?? recipient.receives_notifications}
                 onChange={(event) => {
                   setRecipientChecks({

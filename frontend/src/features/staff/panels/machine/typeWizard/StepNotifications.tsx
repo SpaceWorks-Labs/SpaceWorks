@@ -52,11 +52,13 @@ export function StepNotifications({ ctx }: StepProps) {
   if (data.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   if (data.isError || !data.data) return <p role="alert" className="text-sm text-danger">{data.error?.message}</p>;
   const events = offeredEvents(data.data);
-  return <div className="grid gap-3">
+  const readOnly = data.data.can_edit === false;
+  return <fieldset disabled={readOnly} className="grid min-w-0 gap-3">
+    {readOnly ? <p className="text-sm text-warn-ink">{t`Your access is limited to part of this space, so you can read these settings but not change them.`}</p> : null}
     <p className="text-sm text-muted">{t`Choose who is told about machine events for this type. A rule added here is narrowed to this machine type; events with no rule keep their space-wide recipients.`}</p>
     {events.length ? <ul className="grid gap-2">{events.map(item => <EventRow key={`${item.feature}.${item.event}`} item={item} data={data.data} typeId={typeId}
       suggested={Boolean(item.suggestedBy && flags?.[item.suggestedBy])} save={(body, onSuccess) => save.mutate(body, { onSuccess })} pending={save.isPending} />)}</ul>
       : <p className="text-sm text-muted">{t`None of the machine events can be routed here. The modules they belong to may be off.`}</p>}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-  </div>;
+  </fieldset>;
 }

@@ -74,6 +74,7 @@ class ManagedPolicyMarkerSerializer(serializers.Serializer):
 
 class RecipientRulesResponseSerializer(serializers.Serializer):
     delegated = serializers.BooleanField()
+    can_edit = serializers.BooleanField(help_text="False for staff limited to a unit: they read, not change.")
     features = RecipientFeatureSerializer(many=True)
     roles = RecipientRoleSerializer(many=True)
     members = RecipientMemberSerializer(many=True)

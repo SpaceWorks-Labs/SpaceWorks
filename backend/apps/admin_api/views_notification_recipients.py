@@ -10,8 +10,10 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
 from apps.makerspaces.authority_lock import require_under_lock
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.staff_limits import narrow_staff_rows
 from apps.openapi_errors import errors
 
 # Actions that make a membership eligible for staff lifecycle notifications
@@ -81,12 +83,13 @@ class NotificationRecipientsView(APIView):
             if rbac.actions_for_membership(membership) & NOTIFY_ACTIONS
         ]
         return (
-            base.filter(id__in=eligible_ids)
+            narrow_staff_rows(base.filter(id__in=eligible_ids), self.request.user, makerspace.pk)
             .order_by("role", "user__username", "id")
         )
 
     @extend_schema(
         summary="List staff email recipients",
+        description="Staff limited to a unit see only staff limited inside that unit.",
         responses={
             200: NotificationRecipientSerializer(many=True),
             **errors(401, 403, 404),
@@ -99,6 +102,7 @@ class NotificationRecipientsView(APIView):
 
     @extend_schema(
         summary="Update staff email recipients",
+        description="A whole-space setting: staff limited to a unit are refused (`unit_scope_forbids`, 403).",
         request=NotificationRecipientsPatchSerializer,
         responses={
             200: NotificationRecipientSerializer(many=True),
@@ -108,6 +112,7 @@ class NotificationRecipientsView(APIView):
     @transaction.atomic
     def patch(self, request, *args, **kwargs):
         makerspace = self._makerspace()
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decisions 2188, 2252
         payload = NotificationRecipientsPatchSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         makerspace = require_under_lock(request.user, makerspace.pk, lambda: rbac.can(

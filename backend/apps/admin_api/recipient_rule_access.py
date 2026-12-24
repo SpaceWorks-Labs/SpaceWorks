@@ -4,6 +4,7 @@ from collections import Counter
 
 from django.db.models import Q
 
+from apps.accounts import rbac
 from apps.admin_api.recipient_rule_common import (
     memberships_for,
     row_fully_reachable,
@@ -16,6 +17,7 @@ from apps.integrations.models_recipients import NotificationRecipientKind
 from apps.integrations.recipients_staff_only import selectable_events
 from apps.machines.models import Machine, MachineType
 from apps.makerspaces.models import MakerspaceRole
+from apps.makerspaces.staff_limits import is_limited, visible_user_ids
 
 SELECTABLE = sorted(notification_recipients.SELECTABLE_FEATURES)
 
@@ -140,7 +142,7 @@ def _manageable_identity(makerspace, actor):
     return manageable
 
 
-def _identity_options(makerspace, actor, delegated):
+def _identity_options(makerspace, actor, delegated, visible=None):
     if delegated:
         from .recipient_rule_identities import delegated_identities
 
@@ -150,6 +152,8 @@ def _identity_options(makerspace, actor, delegated):
     else:
         roles = MakerspaceRole.objects.filter(makerspace=makerspace).order_by("name")
         members = memberships_for(makerspace)
+    if visible is not None:
+        members = members.filter(user_id__in=visible)
     return (
         [{"id": row.pk, "name": row.name, "slug": row.slug} for row in roles],
         [
@@ -203,10 +207,17 @@ def payload(makerspace, actor, *, delegated, reach=None):
             hidden.append(row)
     else:
         visible, hidden, projected = rows, [], []
+    action = rbac.Action.MANAGE_MACHINES if delegated else rbac.Action.MANAGE_MAKERSPACE
+    people = visible_user_ids(actor, makerspace.pk, action)
+    if people is not None:
+        # Unit limit (2252): a rule naming someone outside the unit is counted, never shown.
+        hidden += [row for row in visible if row.user_id and row.user_id not in people]
+        visible = [row for row in visible if not row.user_id or row.user_id in people]
     marker_counts = Counter((row.feature, row.event) for row in hidden)
-    roles, members = _identity_options(makerspace, actor, delegated)
+    roles, members = _identity_options(makerspace, actor, delegated, people)
     return {
         "delegated": delegated,
+        "can_edit": not is_limited(actor, makerspace.pk, action),
         "features": _features(makerspace, delegated),
         "roles": roles,
         "members": members,

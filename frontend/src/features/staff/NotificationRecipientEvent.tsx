@@ -78,8 +78,10 @@ export function EventRecipients({
     setError("");
   };
 
+  const readOnly = data.can_edit === false;
   return (
-    <div className="mt-3 grid gap-2 rounded-md border border-line bg-bg p-3">
+    <fieldset disabled={readOnly} className="mt-3 grid min-w-0 gap-2 rounded-md border border-line bg-bg p-3">
+      {readOnly ? <p className="text-sm text-warn-ink">{t`Your access is limited to part of this space, so you can read these settings but not change them.`}</p> : null}
       {rules.length === 0 ? (
         <p className="text-sm text-muted">
           {delegated
@@ -93,7 +95,8 @@ export function EventRecipients({
               Manager's row by construction; a shared requester/members row can now hold
               another maintainer's links too, so claiming a manager wrote it would be a
               statement about a colleague that is often false. */}
-          {t`Another policy also applies to this event, scoped outside your machines. Its recipients and scope are hidden; your changes will not replace it.`}</p>
+          {readOnly ? t`More people are told about this event. They are outside your part of the space, so they are not shown.`
+            : t`Another policy also applies to this event, scoped outside your machines. Its recipients and scope are hidden; your changes will not replace it.`}</p>
       ) : null}
 
       {rules.map((rule, index) => (
@@ -136,7 +139,7 @@ export function EventRecipients({
         <SettingsEditorActions dirty={drafts !== null} onDiscard={() => { setDrafts(null); setError(""); }} pending={save.isPending} disabled={save.isPending || drafts === null || incomplete || hasUnscopedRule || options.loading || Boolean(options.error)} onSave={() => save.mutate(rules)} />
 
       </div>
-    </div>
+    </fieldset>
   );
 }
 

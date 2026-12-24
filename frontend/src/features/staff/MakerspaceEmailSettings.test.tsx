@@ -6,7 +6,8 @@ import { MakerspaceEmailSettings } from "./MakerspaceEmailSettings";
 import { useMakerspaceSettingsSections } from "./makerspaceSettingsSections";
 import type { Makerspace } from "./StaffPanels";
 
-const { query, emailEditor } = vi.hoisted(() => ({ query: vi.fn(), emailEditor: vi.fn() }));
+const { query, emailEditor, units } = vi.hoisted(() => ({ query: vi.fn(), emailEditor: vi.fn(), units: vi.fn() }));
+vi.mock("./units/unitsApi", () => ({ useMemberUnits: units }));
 vi.mock("./StaffPanels", () => ({ useStaffGet: query }));
 vi.mock("../deployment/useEmailSettings", () => ({ useEmailSettings: emailEditor }));
 vi.mock("../deployment/EmailTransportFields", () => ({ EmailTransportFields: () => <p>Transport fields</p> }));
@@ -21,6 +22,7 @@ const sections = (modules: string[]) => renderHook(() => useMakerspaceSettingsSe
 
 beforeEach(() => {
   query.mockReset();
+  units.mockReturnValue({ data: { scoped: false } });
   emailEditor.mockReset();
   emailEditor.mockReturnValue({
     settings: { isSuccess: true, isLoading: false, error: null, refetch: vi.fn(), data: { email_provider_configured: true, smtp_password_set: false } },
@@ -58,4 +60,11 @@ it("shows each manager's own receive state and lets it be toggled", () => {
   expect(screen.getByText(/bo@example.test · Booking manager/)).toBeVisible();
   fireEvent.click(screen.getAllByRole("checkbox")[1]);
   expect(states()).toEqual([true, true]);
+});
+
+it("lets staff limited to a unit read who gets the mail but not change it (decision 2252)", () => {
+  units.mockReturnValue({ data: { scoped: true } });
+  render(<MakerspaceEmailSettings makerspace={space(["email"])} />, { wrapper });
+  for (const box of screen.getAllByRole("checkbox")) expect(box).toBeDisabled();
+  expect(screen.getByText("Your access is limited to part of this space, so you can read these settings but not change them.")).toBeVisible();
 });

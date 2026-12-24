@@ -32,6 +32,7 @@ from apps.integrations import notification_catalog, recipients as notification_r
 from apps.integrations.notification_enums import NotificationFeature
 from apps.integrations.recipient_rule_management import replace_recipient_rules
 from apps.machines import role_scope
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -78,11 +79,15 @@ class NotificationRecipientRulesView(APIView):
             200: RecipientRulesResponseSerializer,
             **errors(401, 404),
             400: OpenApiResponse(description="Invalid recipient rule."),
-            403: OpenApiResponse(description="Recipient-rule permission required."),
+            403: OpenApiResponse(description="Recipient-rule permission required, or staff limited to a unit "
+                                             "(`unit_scope_forbids`)."),
         },
     )
     def put(self, request, makerspace_id, *args, **kwargs):
         makerspace, delegated, reach = _access(request, makerspace_id)
+        # Decision 2252: who gets the space's messages is a whole-space setting.
+        require_space_wide(request.user, makerspace.pk,
+                           rbac.Action.MANAGE_MACHINES if delegated else rbac.Action.MANAGE_MAKERSPACE)
         serializer = RecipientRulesPutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         feature = serializer.validated_data["feature"]

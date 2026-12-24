@@ -17,7 +17,7 @@ export function OrganizerPicker({ selected, onChange, disabled, label = t`Organi
   const rows = useOrganizations({ search, active: true });
   const options = (rows.data?.results ?? []).map((row) => ({ id: row.id, label: row.name, detail: row.slug }));
   return <AsyncSearchPicker label={label} helper={helper} placeholder={t`Search your organizations`} selected={selected}
-    options={options} loading={rows.isFetching && !rows.data} error={message(rows.error)} onSearch={setSearch}
+    options={options} loading={rows.isPlaceholderData || (rows.isFetching && !rows.data)} error={message(rows.error)} onSearch={setSearch}
     onChange={onChange} disabled={disabled} emptyText={t`No more of your organizations match.`} />;
 }
 
@@ -28,7 +28,7 @@ export function AudienceOrganizationPicker({ selected, onChange, disabled, label
   const rows = useOrganizationDirectory(search);
   const options = (rows.data?.results ?? []).map((row) => ({ id: row.id, label: row.name, detail: row.slug }));
   return <AsyncSearchPicker label={label} helper={helper} placeholder={t`Search organizations`} selected={selected}
-    options={options} loading={rows.isFetching && !rows.data} error={message(rows.error)} onSearch={setSearch}
+    options={options} loading={rows.isPlaceholderData || (rows.isFetching && !rows.data)} error={message(rows.error)} onSearch={setSearch}
     onChange={onChange} disabled={disabled} emptyText={t`No listed organization matches. Organizations appear here once they choose to be discoverable.`} />;
 }
 
@@ -39,6 +39,6 @@ export function PartnerMakerspacePicker({ selected, onChange, disabled, hostId, 
   const rows = usePartnerMakerspaces(search, hostId);
   const options = (rows.data?.results ?? []).map((row) => ({ id: row.id, label: row.name, detail: row.slug }));
   return <AsyncSearchPicker label={label} helper={helper} placeholder={t`Search makerspaces`} selected={selected}
-    options={options} loading={rows.isFetching && !rows.data} error={message(rows.error)} onSearch={setSearch}
+    options={options} loading={rows.isPlaceholderData || (rows.isFetching && !rows.data)} error={message(rows.error)} onSearch={setSearch}
     onChange={onChange} disabled={disabled} emptyText={t`No listed makerspace matches.`} />;
 }

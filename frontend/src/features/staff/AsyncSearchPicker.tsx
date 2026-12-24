@@ -21,18 +21,21 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [sent, setSent] = useState("");
   const search = useRef(onSearch);
   search.current = onSearch;
   useEffect(() => {
-    const timer = window.setTimeout(() => search.current(term.trim()), 250);
+    const timer = window.setTimeout(() => { search.current(term.trim()); setSent(term.trim()); }, 250);
     return () => window.clearTimeout(timer);
   }, [term]);
   // P4-F2: while a search is loading the old results are not shown, so nothing can be picked from them,
-  // and the highlight goes back to the top when a new result set arrives.
+  // and the highlight goes back to the top when a new result set arrives. r2 F1: the text typed but not
+  // yet sent counts as loading too, so the results of the previous search cannot be picked in the wait.
+  const searching = loading || term.trim() !== sent;
   const optionIds = options.map((row) => row.id).join(",");
   useEffect(() => { setActive(0); }, [optionIds]);
   const chosen = new Set(selected.map((row) => row.id));
-  const choices = loading ? [] : options.filter((row) => !chosen.has(row.id));
+  const choices = searching ? [] : options.filter((row) => !chosen.has(row.id));
   const expanded = open && !disabled;
   const pick = (row: PickerOption) => { onChange([...selected, row]); setTerm(""); setActive(0); };
   const remove = (row: PickerOption) => onChange(selected.filter((entry) => entry.id !== row.id));
@@ -48,7 +51,7 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
       </li>)}
     </ul> : null}
     <div className="relative">
-      <SearchField id={`${id}-input`} className="desk-input w-full min-w-0" role="combobox" loading={loading && expanded} autoComplete="off"
+      <SearchField id={`${id}-input`} className="desk-input w-full min-w-0" role="combobox" loading={searching && expanded} autoComplete="off"
         aria-expanded={expanded} aria-controls={`${id}-list`} aria-autocomplete="list"
         aria-describedby={helper ? `${id}-helper` : undefined}
         aria-activedescendant={expanded && choices[active] ? `${id}-option-${choices[active].id}` : undefined}
@@ -63,7 +66,7 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
         }} />
       {expanded ? <ul id={`${id}-list`} role="listbox" aria-label={label}
         className="sw-search-pop absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-lg">
-        {loading ? <li className="p-3" role="presentation"><BoxSpinner label={t`Searching…`} /></li>
+        {searching ? <li className="p-3" role="presentation"><BoxSpinner label={t`Searching…`} /></li>
           : !choices.length ? <li className="sw-search-empty p-3 text-sm text-muted" role="presentation">{emptyText}</li>
           : choices.map((row, index) => <li key={row.id} id={`${id}-option-${row.id}`} role="option" aria-selected={index === active}
             style={searchItemStyle(index)} className={`sw-search-item flex min-h-11 cursor-pointer flex-col justify-center rounded-lg px-3 py-2 text-sm ${index === active ? "bg-hover" : ""}`}

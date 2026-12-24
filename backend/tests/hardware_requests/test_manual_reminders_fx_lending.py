@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.hardware_requests import manual_reminder_outcome, manual_reminders
+from apps.hardware_requests import manual_reminders
 from apps.hardware_requests.loan_reminders import reminder_line
 from apps.hardware_requests.notifications import notify_return_due
 from apps.integrations.models_contract import NotificationEnvelope
@@ -21,7 +21,8 @@ def _overdue_loans(space, staff, count):
     for index in range(count):
         loan = make_issued_request(space, staff, [(make_product(space, name=f"Cordless drill {index}"), 1)])
         loan.return_due_at = timezone.now() - timedelta(days=2)
-        loan.save(update_fields=["return_due_at"])
+        loan.requester_contact_email = loan.requester.email  # somewhere the reminder can be received
+        loan.save(update_fields=["return_due_at", "requester_contact_email"])
         loans.append(loan)
     return loans
 
@@ -105,7 +106,7 @@ def test_a_reminder_that_only_reaches_staff_is_not_reported_as_queued():
     assert AuditLog.objects.get(action="request.return_reminder_attempted", actor=staff).meta["queued"] is False
 
 
-def test_an_account_borrower_who_cannot_receive_anything_is_not_reported_as_reminded(monkeypatch):
+def test_an_account_borrower_who_cannot_receive_anything_is_not_reported_as_reminded():
     """B19-r2 F2 and F3: an attempt that reaches nobody says so, and does not start the 24-hour wait."""
     space = make_space("remind-mute")
     staff = make_member("remind-mute-manager", space)
@@ -113,13 +114,16 @@ def test_an_account_borrower_who_cannot_receive_anything_is_not_reported_as_remi
     url = f"/api/v1/admin/makerspace/{space.pk}/requests/send-reminders"
     client = authenticated_client(staff)
 
-    with monkeypatch.context() as patch:
-        patch.setattr(manual_reminder_outcome, "resolve", lambda envelope: [])
-        first = client.post(url, {"request_ids": [loan.pk]}, format="json")
+    address, loan.requester_contact_email = loan.requester_contact_email, ""
+    loan.save(update_fields=["requester_contact_email"])
+    first = client.post(url, {"request_ids": [loan.pk]}, format="json")
 
     assert (first.data["sent"], first.data["waiting"], first.data["not_sent"]) == ([], [], [loan.pk])
+    assert first.data["reasons"] == {str(loan.pk): "cannot_receive"}
     assert AuditLog.objects.get(action="request.return_reminder_attempted", actor=staff).meta["queued"] is False
 
+    loan.requester_contact_email = address
+    loan.save(update_fields=["requester_contact_email"])
     again = client.post(url, {"request_ids": [loan.pk]}, format="json")  # the channel is back
 
     assert again.status_code == 200, again.data

@@ -24,7 +24,9 @@ REQUEST_EVENTS = {"request_pending": {"requested", "awaiting_vouches"},
                   "changes_requested": {"changes_requested"}, "resubmitted": {"requested", "awaiting_vouches"},
                   # Decision 975: request-first form owed, its reminder, a staff hold, and the form handed back.
                   "accepted_awaiting_form": {"accepted_awaiting_form"}, "form_reminder": {"accepted_awaiting_form"},
-                  "held": {"held"}, "form_completed": {"requested", "awaiting_vouches", "active"}}
+                  "held": {"held"}, "form_completed": {"requested", "awaiting_vouches", "active"},
+                  # Decision 2298: money that is to come back.
+                  "refund_due": {"canceled", "expired", "revoked"}}
 
 
 def account_notice(row, event):
@@ -162,7 +164,8 @@ def request_eligible(envelope):
         return False
     if envelope.audience != "staff" and row.user_id != envelope.recipient_id:
         return False
-    if row.expires_at and envelope.event != "declined" and row.expires_at <= timezone.now():
+    if (row.expires_at and envelope.event not in {"declined", "refund_due"}
+            and row.expires_at <= timezone.now()):
         return False
     if envelope.event == "declined":
         return bool(row.decided_by and rbac.can(row.decided_by, rbac.Action.MANAGE_MEMBERS, row.makerspace_id))

@@ -119,6 +119,9 @@ def _case_for_cancelled_capture(payment, flag, *, hold_receipt):
     record_case(None, "payment.refund_case_opened", flag.refund_case, due_amount=str(amount), currency=currency,
                 reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED)
     _notify(flag.refund_case, "refund_due_opened")
+    if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
+        from apps.makerspaces.membership_admission_payments import notify_refund_due
+        notify_refund_due(payment)
 
 
 def _capture_ids(payment):

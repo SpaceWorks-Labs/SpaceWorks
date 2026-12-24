@@ -358919,6 +358919,11 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "refund_from": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -358927,6 +358932,7 @@
                     "edit_schema",
                     "id",
                     "join_fields",
+                    "refund_from",
                     "state",
                     "vouches"
                 ]

@@ -163,8 +163,19 @@ def open_admission_refund(payment, *, actor=None):
         policy_snapshot__shares__contains=[{"reason_code": "membership_cancelled", "unfulfilled_admission": True}],
     ).exists():
         return None
-    return add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
+    case = add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
                          actor=actor, snapshot={"unfulfilled_admission": True})
+    notify_refund_due(payment)
+    return case
+
+
+def notify_refund_due(payment):
+    """Tell the applicant, once per closed application, that their money is to come back."""
+    from apps.makerspaces.membership_admission_notifications import notify_admission
+
+    row = MembershipRequest.objects.filter(admission_payment=payment, makerspace_id=payment.makerspace_id).first()
+    if row is not None and row.state in CLOSED_UNFULFILLED:
+        notify_admission(row, "refund_due")
 
 
 def close_admission(actor, row, state="canceled"):

@@ -100,13 +100,21 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
         model = MembershipRequest
         fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at",
                   "changes_note", "changes_requested_at", "changes_rounds", "edit_schema", "join_fields",
-                  "form_due_at", "form_completed_at", "hold_note", "hold_until")
+                  "form_due_at", "form_completed_at", "hold_note", "hold_until", "refund_from")
 
     # Parity O-F2: what the applicant edits while a request is sent back for changes -- the form the
     # application was made with (staff-only questions removed, as on the join page) and the plan's
     # join-form extras. Null in every other state, so nothing new is exposed outside the edit window.
     edit_schema = serializers.SerializerMethodField()
     join_fields = serializers.SerializerMethodField()
+    # Decision 2298: money that is to come back, and from whom.
+    refund_from = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_refund_from(self, obj):
+        from apps.payments.constants import PAID_PAYMENT_STATUSES
+        paid = obj.admission_payment_id is not None and obj.admission_payment.status in PAID_PAYMENT_STATUSES
+        return obj.makerspace.name if paid and obj.state in ("canceled", "expired", "revoked") else None
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_application_answers(self, obj):

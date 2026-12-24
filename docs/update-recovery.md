@@ -89,11 +89,9 @@ On an upgrade from 0.9.x to 1.0.0, the account split carries those reviewed staf
 machine-type assignments onto staff memberships on the same accounts. Migration output reports
 missing, out-of-scope or incompatible grants by ID. The fixed-role preview remains required.
 
-1. Suspend automatic deployments. Take and verify a database backup, retain the old image/version,
-   encryption keys and deployment configuration, and preserve uploaded objects through the normal backup
-   procedure. An application-image rollback cannot undo this data conversion.
-2. On the server, in the install folder, stop everything that writes. The database keeps running. The site is offline
-   from here until step 5 is done:
+1. Make your copies first: steps 1 to 5 of [Before updating](upgrade-to-1.0.0.md#before-updating). Going back to the old
+   release alone cannot undo this conversion; the copies can.
+2. On the server, in the install folder, make sure that everything that writes is stopped. The database keeps running:
 
    ```bash
    cd /opt/spaceworks
@@ -102,7 +100,9 @@ missing, out-of-scope or incompatible grants by ID. The fixed-role preview remai
 
    Pause external API clients too.
 3. Run the preview from the **new** release against your old database, **before** the update. Put the release you are
-   going to in place of the example. A fork uses its own image name:
+   going to in place of the example: it is the newest tag on the
+   [releases page](https://github.com/SpaceWorks-Labs/SpaceWorks/releases), without the `v` in front. A fork uses its own
+   image name:
 
    ```bash
    docker pull ghcr.io/spaceworks-labs/spaceworks-backend:1.0.0-main.7.abcdef012345
@@ -119,10 +119,29 @@ missing, out-of-scope or incompatible grants by ID. The fixed-role preview remai
    to a surviving built-in or named users, or remove it using the old console. If the console is
    needed, start the old release for those edits (`bash scripts/spaceworks-compose.sh bundled up -d`), then stop all writers again,
    take a fresh backup and rerun the preview. There is no automatic role-to-user conversion.
-5. With a clean, reviewed preview, run the one-line installer and choose **1) Update to this release**. It takes its own
-   backup, runs the migrations and starts the new release. Do not run `migrate` by hand. If the installer says the app must
-   run first, start the old release with `up -d` as in step 4 and run the installer again. Verify role sets, notifications and per-person machine types
-   in Users/Members before reopening access or resuming scheduled jobs and automatic deployments.
+5. The preview is clean and you have read it? Start the old release again. The installer asks the running app which
+   release is the newest, so it cannot work while the app is stopped:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled up -d
+   ```
+
+6. Run the installer **at once**, while nobody uses the site, and choose **1) Update to this release**. It takes its own
+   backup, stops the app, runs the migrations and starts the new release. Do not run `migrate` by hand:
+
+   ```bash
+   curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
+   ```
+
+   **You should see** `Update complete: 1.0.0-main.` and the rest of the release name.
+
+   | You see | Do this |
+   | --- | --- |
+   | `Could not validate an eligible published main release. Start the app, then retry.` | The app is not running yet. Do step 5, wait a minute, and run the installer again. |
+   | `Update failed; rolling application containers back to 0.9.` and then `Rollback complete` | The old release runs again. If the text above it lists notification rules, someone added one after your preview: go back to step 4. For anything else see [Inspect a failed deployment](#inspect-a-failed-deployment). |
+
+7. Check the roles, the notifications and each person's machine types under **Staff & roles**. Then tell people that the site is
+   open, and turn scheduled jobs of your own and automatic deploys on again.
 
 Mapping normally only narrows raw grants. E1 restores the canonical grants of a narrowed Space Manager;
 E2 turns the legacy six handout actions into Handover, adding direct job collection. Preview reports

@@ -38,3 +38,24 @@ def test_the_fixed_role_preview_is_a_command_you_can_run():
     preview = steps[steps.index("MAKERSPACE_IMAGE_TAG="):steps.index("preview_fixed_roles")]
     assert f"{wrapper}run --rm --no-deps backend --role management python manage.py" in preview
     assert "MAKERSPACE_IMAGE_TAG" in read("scripts/spaceworks-compose.sh") and MENU in steps
+
+
+def test_the_app_runs_again_before_the_installer():
+    # The updater asks the running app for the newest release (r3 F2).
+    steps = section("docs/update-recovery.md", "Fixed-role upgrade (2026-10-16)")
+    message = "Could not validate an eligible published main release. Start the app, then retry."
+    assert message in read("scripts/update.sh") and message in steps
+    stop, preview, start, installer = (steps.index(text) for text in (
+        "bundled stop backend", "preview_fixed_roles", "bundled up -d\n   ```", "releases/latest/download/install.sh"))
+    assert stop < preview < start < installer
+    for said in ("Rollback complete", "Update failed; rolling application containers back to"):
+        assert said in steps and said in read("scripts/update-rollback.sh")
+    assert "Update complete: " in steps and 'say "Update complete: $version."' in read("scripts/update.sh")
+
+
+def test_the_copies_before_a_0_9_update_have_commands():
+    steps = section(GUIDE, "Before updating")
+    for command in ("cat .spaceworks-version", "cp .env ", "pg_dump -U", "cp minio:/data ", "scp -r ", "bundled stop backend"):
+        assert command in steps, command
+    assert steps.index("bundled stop backend") < steps.index("pg_dump -U") and "minio_data:/data" in read("docker-compose.prod.yml")
+    assert "backup-now.sh" not in steps and steps.count("**You should see**") >= 2

@@ -1,5 +1,6 @@
 """Decision 2220: an e-mailed borrowing code is used up only when the loan or request goes through."""
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 from django.db import connection
@@ -8,6 +9,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import EmailVerificationChallenge
 from apps.boxes.models import QrCode
+from apps.hardware_requests import contact_identity
 from apps.hardware_requests.contact_identity import confirm_contact
 from apps.hardware_requests.contact_verification import spend_code
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
@@ -125,6 +127,35 @@ def test_two_simultaneous_uses_of_one_code_give_one_loan(monkeypatch):
 
     assert results == [False, True]
     assert PublicToolLoan.objects.filter(makerspace=space, qr_code__in=[qr for qr, _, _ in attempts]).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_submits_with_one_code_give_201_and_400(monkeypatch):
+    space, _, product = _contact_world(monkeypatch)
+    url = f"/api/v1/public/{space.slug}/requests"
+    body = {"items": [{"product_id": product.pk, "quantity": 1}], "requested_for": "A double click",
+            **_code(space, EMAIL)}
+    both_checked = Barrier(2, timeout=30)
+    real = contact_identity.check_code
+
+    def check_then_wait(*args):
+        challenge = real(*args)
+        both_checked.wait()  # both have passed the check before either spends
+        return challenge
+
+    monkeypatch.setattr(contact_identity, "check_code", check_then_wait)
+
+    def submit(_):
+        try:
+            return APIClient().post(url, body, format="json").status_code
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = sorted(pool.map(submit, range(2)))
+
+    assert statuses == [201, 400]
+    assert HardwareRequest.objects.filter(makerspace=space, requested_for="A double click").count() == 1
 
 
 def test_spending_an_unknown_code_is_refused():

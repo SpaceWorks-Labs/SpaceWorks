@@ -85,6 +85,10 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
         )
         due_at = effective_due(makerspace, add_local_days(makerspace, timezone.now(), loan_days(makerspace, product_quantities)))
         due_at = guest_lending.cap_due(makerspace, requester, due_at)  # an on-site guest pass ends the loan
+        if contact:
+            # Before the marker is written: a second use of the code is refused as an invalid code, not by the
+            # marker's unique constraint. Any later refusal rolls the spend back.
+            contact.spend()
         hardware_request = _issued_request(
             makerspace,
             requester,
@@ -141,8 +145,6 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             transaction.on_commit(lambda: loan_payments.on_request_issued(request_id, requester))
         from .notification_loan_lifecycle import notify
         notify(loan, "issued", actor=None if contact else requester, verified_contact=bool(contact))
-        if contact:
-            contact.spend()
         return loan
 
 

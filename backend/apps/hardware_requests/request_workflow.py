@@ -51,6 +51,7 @@ def submit_request(
     pickup_until=None,
     waitlist_entry_id=None,
     submission_key=None,
+    after_locks=None,
 ):
     require_member_account(requester_principal)
     with transaction.atomic():
@@ -67,6 +68,8 @@ def submit_request(
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(makerspace, "hardware_requests_monthly")  # decision 328a: refuses only a NEW request
         requester_principal = lock_obligation_owner(requester_principal)
+        if after_locks is not None:  # the account-less code is spent here, before its marker is written
+            after_locks()
         from apps.hardware_requests.request_submission_locked import submit_locked
         request = submit_locked(
             makerspace, items, requested_for, requester_principal=requester_principal,

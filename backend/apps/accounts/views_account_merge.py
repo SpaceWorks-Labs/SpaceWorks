@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import account_merge, account_merge_proofs as proofs
 from apps.accounts.account_merge_eligibility import PROOF_EXPIRED, MergeRefused, require_survivor
-from apps.accounts.secret_guess import SecretGuessThrottle
+from apps.accounts.secret_guess import MERGE, SecretGuessThrottle
 from apps.accounts.serializers_account_merge import (
     MergeConfirmRequestSerializer, MergeConfirmResponseSerializer, MergeErrorSerializer, MergeIntentSerializer,
     MergePasskeyOptionsRequestSerializer, MergePreviewSerializer, MergeProveRequestSerializer,
@@ -53,6 +53,7 @@ def _no_store(data, status=200):
 class _MergeView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [AccountMergeProveThrottle, SecretGuessThrottle]
+    guess_kind = MERGE
 
 
 class AccountMergeStartView(_MergeView):
@@ -68,8 +69,12 @@ class AccountMergeStartView(_MergeView):
     def post(self, request):
         data = MergeStartRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        intent = proofs.start(request.user, data.validated_data["identifier"], data.validated_data["method"])
-        return _no_store(MergeIntentSerializer(intent).data, status=201)
+        sends = []
+        intent = proofs.start(request.user, data.validated_data["identifier"], data.validated_data["method"],
+                              later=sends.append)
+        response = _no_store(MergeIntentSerializer(intent).data, status=201)
+        response._resource_closers.extend(sends)
+        return response
 
 
 class AccountMergeProveView(_MergeView):
@@ -113,7 +118,11 @@ class AccountMergeResendView(_MergeView):
                    responses={200: MergeIntentSerializer, 410: _REFUSED, **errors(401, 404, 429)},
                    description="Send two new codes (email_codes only); the old codes stop working.")
     def post(self, request, intent_id):
-        return _no_store(MergeIntentSerializer(proofs.resend(request.user, intent_id)).data)
+        sends = []
+        intent = proofs.resend(request.user, intent_id, later=sends.append)
+        response = _no_store(MergeIntentSerializer(intent).data)
+        response._resource_closers.extend(sends)
+        return response
 
 
 class AccountMergePreviewView(_MergeView):

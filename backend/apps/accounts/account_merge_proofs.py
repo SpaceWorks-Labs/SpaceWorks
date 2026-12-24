@@ -41,7 +41,12 @@ _WRONG = {Intent.Method.CREDENTIALS: "The account details are wrong.",
 OPEN = (Intent.State.STARTED, Intent.State.PROVED)
 
 
-def start(survivor, identifier, method):
+def _now(send):
+    send()
+
+
+def start(survivor, identifier, method, *, later=_now):
+    """``later`` takes the mail send, so a view can run it once the answer is written."""
     require_survivor(survivor)
     from apps.accounts.account_merge_eligibility import MERGE_NOT_ALLOWED
     if method == Intent.Method.EMAIL_CODES and not (survivor.email or "").strip():
@@ -58,7 +63,8 @@ def start(survivor, identifier, method):
         codes = _issue(intent, now) if method == Intent.Method.EMAIL_CODES else None
         audit.record(survivor, "account.merge_started", target=survivor, meta={"method": method})
     if codes:
-        _send(intent, codes)
+        # Only an existing account gets a second mail; waiting for it here would tell by the time taken.
+        later(lambda: _send(intent, codes))
     return intent
 
 
@@ -197,7 +203,7 @@ def _check_credentials(source, password, otp):
     return None
 
 
-def resend(survivor, intent_id):
+def resend(survivor, intent_id, *, later=_now):
     now = timezone.now()
     with transaction.atomic():
         intent = locked_intent(survivor, intent_id)
@@ -214,7 +220,7 @@ def resend(survivor, intent_id):
             failure = None
     if failure:
         raise MergeRefused(*failure)
-    _send(intent, codes)
+    later(lambda: _send(intent, codes))
     return intent
 
 

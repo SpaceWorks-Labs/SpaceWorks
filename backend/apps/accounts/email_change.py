@@ -134,6 +134,9 @@ def _take(user, address, now):
     holder = _holder(user, address)
     if holder is not None:
         holder = User.objects.select_for_update().get(pk=holder.pk)
+        if _normalize_email(holder.email) != address:
+            holder = None  # it left the address while we waited for its row
+    if holder is not None:
         if _blocks(holder, now):
             return False
         if _abandoned(holder, now):
@@ -169,7 +172,8 @@ def confirm(user, token, request):
                 or not constant_time_compare(proof, _proof(locked, locked.credential_generation - 1))):
             raise EmailChangeLinkInvalid()
         # Only a proven old address may undo the change: an unproven one could be a stranger's.
-        previous = _normalize_email(locked.email) if locked.email_verified_at else ""
+        left = _normalize_email(locked.email)
+        previous = left if locked.email_verified_at else ""
         if not _take(locked, address, now):
             raise EmailChangeLinkInvalid()
         device_memory.restore(device)
@@ -182,8 +186,10 @@ def confirm(user, token, request):
             security_alerts.email_moved(locked)
         elif previous:
             security_alerts.email_changed(locked, previous)
-        else:  # nobody can be told at the old address, and the account just got a way in it did not have
+        else:  # no undo to offer, and the account just got a way in it did not have
             security_alerts.signin_method_linked(locked)
+        if not previous:
+            email_change_undo.tell(locked, left, email_change_mail.UNPROVEN)
     from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
     adopt_pending_memberships_for_user(locked)
     return address

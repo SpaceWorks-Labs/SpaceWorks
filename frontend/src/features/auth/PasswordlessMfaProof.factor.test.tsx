@@ -28,13 +28,13 @@ describe("PasswordlessMfaProof provider factor", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     render(<QueryClientProvider client={client}><PasswordlessMfaProof /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Verify with oidc:makers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verify with makers" }));
     expect(await screen.findByText("Enter the verification code sent to your email.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use a recovery code instead" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
     await waitFor(() => expect(posted()).toEqual([["/auth/reauth/social/factor", { token: "tok", code: "123456" }]]));
-    expect(await screen.findByText("Identity verified. You can enroll an authenticator now.")).toBeInTheDocument();
+    expect(await screen.findByText("It's you. You can set up your authenticator app now.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Verification code")).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["reauthentication-status"] });
   });
@@ -42,7 +42,7 @@ describe("PasswordlessMfaProof provider factor", () => {
   it("names the phone for an SMS factor", async () => {
     mocks.social.mockResolvedValue({ verified: false, factor_required: "phone", factor_token: "tok", expires_in: 300 });
     render(<QueryClientProvider client={new QueryClient()}><PasswordlessMfaProof /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Verify with oidc:makers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verify with makers" }));
     expect(await screen.findByText("Enter the verification code sent to your phone.")).toBeInTheDocument();
     expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
   });

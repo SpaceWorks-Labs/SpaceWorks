@@ -78,8 +78,8 @@ it("keeps the paused action blocked on a rejected factor and resolves false on C
 it("sends passwordless enrollment email without marking the session verified", async () => {
   request.mockResolvedValueOnce(passwordless).mockResolvedValueOnce({ sent: true });
   const invalidate = mount(<PasswordlessMfaProof />);
-  fireEvent.click(await screen.findByRole("button", { name: "Email enrollment confirmation" }));
-  expect(await screen.findByText("Open the confirmation link in this browser, then return here to enroll.")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "Email me a link" }));
+  expect(await screen.findByText("Check your email. Open the link in this browser, then come back here to set up your authenticator app.")).toBeVisible();
   expect(request.mock.calls).toEqual([["/auth/reauth"], ["/auth/reauth/enrollment/email", post({})]]);
   expect(invalidate).not.toHaveBeenCalled();
 });
@@ -91,20 +91,20 @@ it("waits for a complete passwordless provider proof before claiming success", a
     complete = () => resolve({ verified: false, mfa_required: true, factor_required: "totp", factor_token: "fake-factor-token", expires_in: 300 });
   }));
   mount(<PasswordlessMfaProof />);
-  const verify = await screen.findByRole("button", { name: "Verify with oidc:makers" });
+  const verify = await screen.findByRole("button", { name: "Verify with makers" });
   fireEvent.click(verify);
   await waitFor(() => expect(verify).toBeDisabled());
   expect(social).toHaveBeenCalledExactlyOnceWith("oidc:makers", { client: expect.any(QueryClient), meta: undefined, mutationKey: undefined });
   complete();
   await waitFor(() => expect(verify).toBeEnabled());
-  expect(screen.queryByText("Identity verified. You can enroll an authenticator now.")).toBeNull();
+  expect(screen.queryByText("It's you. You can set up your authenticator app now.")).toBeNull();
 });
 
 it("keeps the passwordless email refusal visible with no Retry", async () => {
   const detail = "A verified email address on a passwordless account is required.";
   request.mockResolvedValueOnce(passwordless).mockRejectedValueOnce(apiError(403, { code: "permission_denied", detail }));
   mount(<PasswordlessMfaProof />);
-  fireEvent.click(await screen.findByRole("button", { name: "Email enrollment confirmation" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Email me a link" }));
   expect((await screen.findByRole("alert")).textContent).toBe(detail);
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });

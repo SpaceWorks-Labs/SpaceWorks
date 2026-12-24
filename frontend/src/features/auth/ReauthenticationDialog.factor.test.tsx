@@ -42,8 +42,8 @@ describe("ReauthenticationDialog provider factor", () => {
     status(STATUS);
     mocks.social.mockResolvedValue({ verified: false, mfa_required: true, factor_required: "totp", factor_token: "tok", expires_in: 300 });
     const verified = await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Verify with oidc:makers" }));
-    expect(await screen.findByText("Your identity provider is verified. Enter a new authenticator code to finish.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Verify with makers" }));
+    expect(await screen.findByText("That account is confirmed. Enter a new code from your authenticator app to finish.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Authenticator code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
@@ -55,7 +55,7 @@ describe("ReauthenticationDialog provider factor", () => {
     status({ ...STATUS, password_available: false });
     mocks.social.mockResolvedValue({ verified: false, factor_required: "totp", factor_token: "tok", expires_in: 300 });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Verify with oidc:makers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verify with makers" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use a recovery code instead" }));
     fireEvent.change(screen.getByLabelText("Recovery code"), { target: { value: "0123456789ABCDEF0123" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
@@ -66,10 +66,17 @@ describe("ReauthenticationDialog provider factor", () => {
     status(STATUS);
     mocks.social.mockResolvedValue({ verified: false, factor_required: "phone", factor_token: "tok", expires_in: 300 });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Verify with oidc:makers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verify with makers" }));
     expect(await screen.findByLabelText("Verification code")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use a recovery code instead" })).not.toBeInTheDocument();
   });
+});
+
+it("names providers as people know them (screens-08 F15)", async () => {
+  status({ ...STATUS, providers: ["google", "github"] });
+  await open();
+  expect(await screen.findByRole("button", { name: "Verify with Google" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Verify with GitHub" })).toBeInTheDocument();
 });
 
 describe("recovery code needs a first factor", () => {

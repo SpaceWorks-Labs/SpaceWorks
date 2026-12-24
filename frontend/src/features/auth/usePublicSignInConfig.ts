@@ -16,9 +16,9 @@ export type PublicSignInConfig = {
 
 type SignInResponse = Omit<Partial<PublicConfig>, "social_auth"> & { social_auth?: SocialConfig };
 
-export function useSignInConfigQuery() {
+export function useSignInConfigQuery(enabled = true) {
   return useQuery({ queryKey: ["public-sign-in-config"], queryFn: () => publicV1Request<SignInResponse>("/config"),
-    staleTime: 60_000, retry: false });
+    enabled, staleTime: 60_000, retry: false });
 }
 
 const OPEN: PublicSignInConfig = { selfServeAccounts: true, passwordLogin: true, passkeysEnabled: false, phoneLogin: false };

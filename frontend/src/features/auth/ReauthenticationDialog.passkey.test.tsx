@@ -52,7 +52,7 @@ describe("ReauthenticationDialog passkey option", () => {
     await open();
     expect(await screen.findByRole("button", { name: "Use a passkey" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Email a confirmation link/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Email me a link/ })).not.toBeInTheDocument();
   });
 
   it("hides the passkey where the browser cannot run it", async () => {

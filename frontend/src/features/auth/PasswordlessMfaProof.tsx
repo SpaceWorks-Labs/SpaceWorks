@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field } from "../../components/ui";
@@ -9,6 +9,8 @@ import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { isRetryable } from "../../lib/api/errors";
 import { codeInputProps } from "./reauthRecoveryCode";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { signInProviderName } from "./signInProviderName";
+import { useSignInConfigQuery } from "./usePublicSignInConfig";
 
 export function PasswordlessMfaProof() {
   const client = useQueryClient();
@@ -17,6 +19,7 @@ export function PasswordlessMfaProof() {
   // provider flow's own token (line-web-03-r4 F1). No authenticator exists yet, so no recovery code.
   const [factor, setFactor] = useState<{ token: string; required: NonNullable<ReauthenticationResult["factor_required"]> } | null>(null);
   const status = useQuery({ queryKey: reauthenticationSessionKey(), queryFn: reauthenticationStatus, retry: false });
+  const providerConfig = useSignInConfigQuery(Boolean(status.data?.providers.length)).data?.social_auth;
   const confirm = useMutation({ mutationFn: (token: string) => confirmSocialFactor(token, code), onSuccess: () => {
     setFactor(null); setCode(""); void client.invalidateQueries({ queryKey: reauthenticationKey });
   } });
@@ -28,23 +31,22 @@ export function PasswordlessMfaProof() {
   const email = useMutation({ mutationFn: requestEnrollmentEmail });
   const error = status.error || social.error || email.error || confirm.error;
   const busy = social.isPending || email.isPending || confirm.isPending;
-  const notice = factor?.required === "totp" ? t`Your identity provider is verified. Enter a new authenticator code to finish.`
+  const notice = factor?.required === "totp" ? t`That account is confirmed. Enter a new code from your authenticator app to finish.`
     : factor?.required === "phone" ? t`Enter the verification code sent to your phone.` : t`Enter the verification code sent to your email.`;
-  return <section className="grid gap-3" aria-label={t`Verify enrollment`}>
-    <p className="text-sm text-muted">{t`Verify a freshly entered linked identity-provider credential, or confirm the emailed one-time link in this browser before enrolling.`}</p>
-    <p className="text-sm text-muted">{t`Google and Apple accounts use the email confirmation option to enroll an authenticator.`}</p>
-    {status.isLoading ? <LogoLoader label={t`Loading identity providers...`} size={48} className="min-h-16 py-3" /> : null}
+  return <section className="grid gap-3" aria-label={t`Confirm it's you`}>
+    <p className="text-sm text-muted">{t`Before you set up an authenticator app, confirm it's you. Sign in again with a linked account, or open a link we email you in this browser.`}</p>
+    {status.isLoading ? <LogoLoader label={t`Loading sign-in accounts…`} size={48} className="min-h-16 py-3" /> : null}
     <div className="grid gap-2">
-      {status.data?.providers.map((provider) => <button key={provider} type="button" className="desk-button w-full" disabled={busy} onClick={() => social.mutate(provider)}>{t`Verify with ${provider}`}</button>)}
-      <button type="button" className="desk-button w-full" disabled={busy} onClick={() => email.mutate()}>{t`Email enrollment confirmation`}</button>
+      {status.data?.providers.map((provider) => <button key={provider} type="button" className="desk-button w-full" disabled={busy} onClick={() => social.mutate(provider)}>{t`Verify with ${ph({ provider: signInProviderName(provider, providerConfig) })}`}</button>)}
+      <button type="button" className="desk-button w-full" disabled={busy} onClick={() => email.mutate()}>{t`Email me a link`}</button>
     </div>
     {factor ? <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (!busy) confirm.mutate(factor.token); }}>
       <LiveStatus className="text-sm text-ink">{notice}</LiveStatus>
       <Field label={t`Verification code`}><input className="desk-input w-full" {...codeInputProps(false)} value={code} onChange={(event) => setCode(event.target.value)} /></Field>
       <button className="desk-button-primary w-full" disabled={busy}>{confirm.isPending ? t`Verifying…` : t`Verify identity`}</button>
     </form> : null}
-    {social.data?.verified || confirm.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Identity verified. You can enroll an authenticator now.`}</LiveStatus> : null}
-    {email.isSuccess ? <LiveStatus className="text-sm text-ink">{t`Open the confirmation link in this browser, then return here to enroll.`}</LiveStatus> : null}
+    {social.data?.verified || confirm.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`It's you. You can set up your authenticator app now.`}</LiveStatus> : null}
+    {email.isSuccess ? <LiveStatus className="text-sm text-ink">{t`Check your email. Open the link in this browser, then come back here to set up your authenticator app.`}</LiveStatus> : null}
     {error ? <ErrorText message={authErrorMessage(error)} onRetry={status.error && isRetryable(status.error) ? () => void status.refetch() : undefined} /> : null}
   </section>;
 }

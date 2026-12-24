@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { Page } from "./parityRequest";
 
-export type ChatTemplate = { id: number; feature: string; event: string; text_body: string; is_active: boolean; updated_at: string };
-export type ChatTemplateBody = Omit<ChatTemplate, "id" | "updated_at">;
+export type ChatTemplate = { id: number; feature: string; event: string; text_body: string; is_active: boolean; updated_at: string;
+  /** Why the stored text cannot be used, so the built-in text is sent instead; empty when it works. */
+  problem?: string };
+export type ChatTemplateBody = Omit<ChatTemplate, "id" | "updated_at" | "problem">;
 /** A feature and event the server accepts a template for. */
 export type ChatTemplateChoice = Pick<ChatTemplate, "feature" | "event">;
 /** "platform": the superadmin console path; "space": a Space Manager's own space (#190 follow-up). */

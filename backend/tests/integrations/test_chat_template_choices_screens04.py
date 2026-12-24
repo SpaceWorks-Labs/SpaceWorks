@@ -23,3 +23,14 @@ def test_personal_only_events_are_never_offered():
 def test_a_typo_is_refused_by_the_server():
     with pytest.raises(ValidationError):
         validate_chat_template_string("hardware_requests", "requst_created", "Hello")
+
+
+def test_a_stored_template_outside_the_allowed_list_reports_its_problem():
+    """Decision 2227: sending falls back to the shipped text, so the editor must be told why."""
+    from apps.integrations.models_chat_templates import ChatTemplate
+    from apps.integrations.views_platform_chat_templates import ChatTemplateSerializer
+
+    row = ChatTemplate(feature="certifications", event="expiring", text_body="{% lorem %}")
+    assert "lorem" in ChatTemplateSerializer(row).data["problem"]
+    row.text_body = "Hello"
+    assert ChatTemplateSerializer(row).data["problem"] == ""

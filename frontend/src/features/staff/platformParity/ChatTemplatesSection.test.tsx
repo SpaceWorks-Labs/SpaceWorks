@@ -45,6 +45,18 @@ describe("ChatTemplatesSection", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith(`${BASE}/4`, { method: "DELETE" }, "platform"));
   });
 
+  it("says when a stored template cannot be used and the built-in text is sent (decision 2227)", async () => {
+    const broken = { ...template, id: 5, event: "rejected", text_body: "{% lorem %}", problem: "Chat template has invalid syntax: Invalid block tag 'lorem'." };
+    request.mockImplementation(async path => (path.startsWith("/admin/platform/space-health")
+      ? page([{ id: 2, name: "North Lab" }]) : { ...page([{ ...template, problem: "" }, broken]), choices: [] }) as never);
+    renderSection();
+    await chooseSpace();
+    expect(await screen.findByText("This template cannot be used, so the built-in text is sent instead.")).toBeInTheDocument();
+    expect(screen.getByText(/Invalid block tag 'lorem'\. Edit the message to fix it\./)).toBeInTheDocument();
+    expect(screen.getByText("Built-in text is sent")).toBeInTheDocument();
+    expect(screen.getAllByText("In use", { selector: "span" })).toHaveLength(1);
+  });
+
   it("shows a server refusal under the event field", async () => {
     renderSection();
     await chooseSpace();

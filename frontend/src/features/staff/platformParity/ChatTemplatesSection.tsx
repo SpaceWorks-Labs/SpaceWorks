@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
-import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
+import { Callout, CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
 import { categoryLabel } from "../../notifications/channelCatalog";
@@ -47,12 +47,14 @@ export function ChatTemplateList({ space, surface = "platform" }: { space: Picke
         <ListRow title={`${categoryLabel(row.feature)} · ${notificationEventLabel(row.event)}`}
           meta={<><ChangedAt at={row.updated_at} /> · {row.text_body.length > 120 ? `${row.text_body.slice(0, 120)}…` : row.text_body}</>}
           right={<div className="flex flex-wrap items-center gap-2">
-            <StatusPill label={row.is_active ? t`In use` : t`Not in use`} tone={row.is_active ? "success" : "neutral"} />
+            <StatusPill label={!row.is_active ? t`Not in use` : row.problem ? t`Built-in text is sent` : t`In use`} tone={!row.is_active ? "neutral" : row.problem ? "warn" : "success"} />
             <button type="button" className="desk-button" aria-label={t`Edit the ${ph({ event: notificationEventLabel(row.event) })} template`} aria-expanded={editing === row.id}
               onClick={() => setEditing(editing === row.id ? null : row.id)}>{t`Edit`}</button>
             <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the ${ph({ event: notificationEventLabel(row.event) })} template`}
               onClick={() => setDeleting(row)}>{t`Delete…`}</button>
           </div>} />
+        {row.problem ? <Callout size="inline" tone="warn" lead={t`This template cannot be used, so the built-in text is sent instead.`}
+          body={t`${ph({ problem: row.problem })} Edit the message to fix it.`} /> : null}
         {editing === row.id ? <div className="rounded-xl border border-line bg-panel">
           <ChatTemplateForm spaceId={space.id} surface={surface} row={row} choices={choices} onDone={() => setEditing(null)} />
         </div> : null}

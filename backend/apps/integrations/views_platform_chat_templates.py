@@ -29,11 +29,22 @@ TAGS = ["Platform messaging"]
 
 
 class ChatTemplateSerializer(serializers.ModelSerializer):
+    problem = serializers.SerializerMethodField(
+        help_text="Why this stored template cannot be used, so the built-in text is sent instead; empty when it works.")
+
     class Meta:
         model = ChatTemplate
-        fields = ("id", "feature", "event", "text_body", "is_active", "updated_at")
+        fields = ("id", "feature", "event", "text_body", "is_active", "updated_at", "problem")
         read_only_fields = ("id", "updated_at")
         extra_kwargs = {"text_body": {"max_length": 10000}}
+
+    def get_problem(self, row) -> str:
+        # Decision 2227: a row saved before the allowed list existed is skipped when sending; say so here.
+        try:
+            validate_chat_template_string(row.feature, row.event, row.text_body)
+        except DjangoValidationError as exc:
+            return " ".join(exc.messages)
+        return ""
 
     def validate(self, attrs):
         feature = attrs.get("feature", getattr(self.instance, "feature", None))

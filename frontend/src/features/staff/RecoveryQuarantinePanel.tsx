@@ -32,6 +32,8 @@ export function RecoveryQuarantinePanel({ state, onAcknowledged }: { state: Reco
       <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
         <input className="mt-1" type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
         {t`I reviewed the restore report where one exists and accept this exact residual risk.`}</label>
+      <p className="text-sm text-muted">{t({ id: "staff.recovery.lockedOutSuperadmin", message: "Another superadmin can't get past the second step afterwards? On the server, run this with their username:" })}
+        {" "}<code className="break-all">bash scripts/recover-superadmin.sh &lt;username&gt;</code></p>
       {acknowledge.error ? <p className="text-sm text-danger" role="alert">{acknowledge.error.message}</p> : null}
     </div>} />;
 }

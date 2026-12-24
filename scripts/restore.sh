@@ -285,7 +285,7 @@ if [[ "$kind" == "disaster" || "$decision" == "reset" ]]; then
   control quarantine "$RESTORE_ID" --reason \
     "Disaster/cross-server restore or operator-selected authority reset." >/dev/null
   quarantined=1
-  say "Restore completed in quarantine. Recover the superadmin and acknowledge the residual risk before starting: ${WORKER_SERVICES[*]}."
+  say "Restore completed in quarantine. Nobody can sign in yet. Run: bash scripts/recover-superadmin.sh <username>, sign in at /admin with the password it prints and press Lift quarantine, before starting: ${WORKER_SERVICES[*]}."
 else
   control complete "$RESTORE_ID" >/dev/null
   say "In-place rollback completed without authority reset after the reviewed diff."

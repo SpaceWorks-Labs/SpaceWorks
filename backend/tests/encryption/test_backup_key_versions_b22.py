@@ -45,9 +45,10 @@ def _history(version, dek, *, reason_field="reopen_reason_envelope"):
 
 
 def test_mapped_values_and_history_name_versions_and_plain_text_does_not():
-    rows = [{"pk": 1, "fields": {"requester_name": "pii:gcm:v1:3:n:c", "requester_contact_email": "",
+    three, twelve = _sealed(3, OTHER), _sealed(12, OTHER)
+    rows = [{"pk": 1, "fields": {"requester_name": three, "requester_contact_email": "",
                                  "requester_contact_phone": None, "remarks": "pii:gcm:v1:8:n:c"}},
-            {"pk": 2, "fields": {"requester_name": "typed pii:gcm:v1:9:n:c", "requester_contact_email": "pii:gcm:v1:12:n:c"}}]
+            {"pk": 2, "fields": {"requester_name": "typed pii:gcm:v1:9:n:c", "requester_contact_email": twelve}}]
     assert [item[:3] for item in envelopes_in(REQUEST, rows)] == [
         (3, 1, "requester_name"), (12, 2, "requester_contact_email")]
     history = [{"pk": 1, "fields": {"source_history": [
@@ -64,7 +65,7 @@ def test_every_type_that_can_name_a_key_is_read_from_the_backup():
 @pytest.fixture
 def keys(monkeypatch):
     """Key rows of the space: version 1 retired, 2 in use, 3 with a wrapping nobody can open."""
-    saved, audited, unwrapped = [], [], []
+    saved, audited, unwrapped, asked, locked = [], [], [], [], []
 
     def row(version, status, dek):
         item = SimpleNamespace(version=version, status=status, disabled_at="then", makerspace_id=5,
@@ -76,13 +77,15 @@ def keys(monkeypatch):
 
     class _Query(list):
         def select_for_update(self):
+            locked.append(len(asked))
             return self
 
         def order_by(self, _name):
             return self
 
-        def filter(self, *, makerspace_id, version__in=(1, 2, 3), status=None):
-            return _Query(item for item in self if item.version in version__in and status in (None, item.status))
+        def filter(self, *, makerspace_id, version__in=(1, 2, 3)):
+            asked.append(sorted(version__in))
+            return _Query(item for item in self if item.version in version__in)
 
     def unwrap(wrapped, _space, version):
         unwrapped.append(version)
@@ -95,7 +98,7 @@ def keys(monkeypatch):
     monkeypatch.setattr(key_reopen, "_audit", lambda action, _space, versions: audited.append((action, versions)))
     # Which rows of a kept type come back is asked of the database; these archives hold none.
     monkeypatch.setattr(space_restore_keys, "returning_rows", lambda model, archive: archive.rows(model._meta.label))
-    return SimpleNamespace(saved=saved, audited=audited, unwrapped=unwrapped)
+    return SimpleNamespace(saved=saved, audited=audited, unwrapped=unwrapped, asked=asked, locked=locked)
 
 
 def _refusal(archive, keys):
@@ -112,6 +115,14 @@ def test_a_restore_reopens_only_the_retired_version_the_backup_names(tmp_path, k
     assert keys.saved == [(1, Status.ROTATED, None, ("status", "disabled_at"))]
     assert keys.audited == [("encryption.dek_reopened", [1])]
     assert space_restore_keys.reopen_archive_keys(SPACE, archive) == [] and len(keys.audited) == 1
+
+
+def test_every_version_the_backup_names_is_locked_also_one_that_looks_usable(tmp_path, keys):
+    """B22-r4 F1: a key retired after the restore's snapshot still reads as rotated there."""
+    archive = _archive(tmp_path, {REQUEST: [{"requester_name": _sealed(1, RETIRED)}], HISTORY: [_history(2, ACTIVE)]})
+    space_restore_keys.reopen_archive_keys(SPACE, archive)
+    assert keys.asked[keys.locked[0]] == [1, 2]
+    assert [saved[0] for saved in keys.saved] == [1]
 
 
 def test_a_key_that_does_not_unwrap_asks_for_the_earlier_master_key(tmp_path, keys):

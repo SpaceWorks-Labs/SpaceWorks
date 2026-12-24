@@ -60,11 +60,18 @@ def reopen_versions(makerspace, versions):
 
     The caller holds the makerspace row lock in its own transaction. The next key rotation moves
     the values off these versions and retires them again.
+
+    Every version is locked, not only the disabled ones. A restore works from a snapshot taken before
+    it had the space lock, so a key retired in between still looks usable there. PostgreSQL refuses to
+    lock a row that changed after the snapshot, and the restore then ends with nothing changed. The
+    order is the one every key change uses: the space first, then its key rows by version.
     """
     rows = MakerspaceEncryptionKey.objects.select_for_update().filter(
-        makerspace_id=makerspace.pk, version__in=versions, status=Status.DISABLED).order_by("version")
+        makerspace_id=makerspace.pk, version__in=versions).order_by("version")
     reopened = []
     for row in rows:
+        if row.status != Status.DISABLED:
+            continue
         row.status, row.disabled_at = Status.ROTATED, None
         row.save(update_fields=["status", "disabled_at"])
         reopened.append(row.version)

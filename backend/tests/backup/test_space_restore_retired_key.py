@@ -2,8 +2,10 @@
 
 Needs PostgreSQL 16.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 
 from apps.audit.models import AuditLog
 from apps.backup.space_restore_apply import apply_space_restore
@@ -14,7 +16,7 @@ from apps.encryption.cache import dek_cache
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.readiness import assert_ready
 from apps.encryption.rotation import start_dek_rotation
-from apps.encryption.services import broker_for_backend
+from apps.encryption.services import broker_for_backend, disable_dek
 from apps.hardware_requests.models import HardwareRequest
 from tests.backup.space_restore_helpers import build_space_archive, fingerprint, make_user, seed_space
 from tests.encryption.conftest import enabled_encryption
@@ -96,3 +98,28 @@ def test_another_key_under_the_same_number_refuses_the_preview_and_the_restore(t
             assert refused.value.code == "archive_key_mismatch"
         assert fingerprint(space.pk) == before and AuditLog.objects.count() == entries
         assert _key(space).status == "disabled"
+
+
+def test_a_key_retired_after_the_restore_took_its_snapshot_refuses_the_restore(tmp_path):
+    """B22-r4 F1: two connections; the retirement commits between the snapshot and the key locks."""
+    with enabled_encryption():
+        space, _request, archive = _archived_then_rotated(tmp_path, "raced-key")
+        # Version 1 is kept by nothing any more, but still counts as usable when the restore starts.
+        MakerspaceEncryptionKey.objects.filter(makerspace=space, version=1).update(status="rotated", disabled_at=None)
+        before = fingerprint(space.pk)
+
+        def retire():
+            try:
+                disable_dek(space.pk, 1)
+            finally:
+                connection.close()
+
+        with pytest.raises(OperationalError):
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                assert _key(space).status == "rotated"  # the snapshot is taken here
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(retire).result(timeout=30)
+                apply_space_restore(lock_makerspace(space.pk, role="lock_only"), archive)
+        assert _key(space).status == "disabled" and fingerprint(space.pk) == before

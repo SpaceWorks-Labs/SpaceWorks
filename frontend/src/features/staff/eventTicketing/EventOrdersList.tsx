@@ -1,7 +1,7 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Download, ShoppingBag } from "lucide-react";
-import { StatusPill } from "../../../components/ui";
+import { ErrorBlock, StatusPill } from "../../../components/ui";
 import { TestModeNotice } from "../paymentTestMode";
 import { money, ORDER_STATUS } from "../../events/ticketing/ticketingApi";
 import { EventPanelPager } from "../EventPanelPager";
@@ -29,15 +29,15 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
     <TestModeNotice makerspaceId={makerspaceId} />
     {reportExport.dialog}
     {orders.isLoading ? <LogoLoader label={t`Loading orders…`} size={48} className="min-h-16 py-3" /> : null}
-    {orders.error ? <p role="alert" className="text-sm text-danger">{orders.error.message}</p> : null}
+    <ErrorBlock error={orders.error} resource={t`Orders`} onRetry={() => void orders.refetch()} />
     {!orders.isLoading && !orders.error && !rows.length ? <p className={panelEmpty}>{t`No orders yet.`}</p> : null}
     <ul className="grid gap-3">{rows.map(order => {
       const unclaimed = order.seats.filter(seat => seat.status === "unclaimed");
       return <li key={order.id} className={panelRow}>
         <div className="grid min-w-0 gap-1">
           <span className="font-semibold text-ink">#{order.id} · {order.buyer_name}</span>
-          <span className="text-sm text-muted">{money(order.total, order.currency)} · {order.seats.length} places
-            {unclaimed.length ? t` · ${ph({ unclaimedCount: unclaimed.length })} not claimed yet` : ""}</span>
+          <span className="text-sm text-muted">{[money(order.total, order.currency), plural(ph({ placeCount: order.seats.length }), { one: "# place", other: "# places" }),
+            unclaimed.length ? t`${ph({ unclaimedCount: unclaimed.length })} not claimed yet` : ""].filter(Boolean).join(" · ")}</span>
           {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${ph({ unclaimed: unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ") })}`}</span> : null}
         </div>
         <span className="flex flex-wrap gap-2">

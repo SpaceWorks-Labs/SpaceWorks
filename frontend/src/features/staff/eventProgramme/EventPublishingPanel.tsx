@@ -38,10 +38,17 @@ export function EventPublishingPanel({ eventId, uploadsPending = false }: { even
   const answers = row ? { is_public: row.is_public, listing: row.listing ?? "listed", page_state: row.page_state ?? "live",
     registration_audience: row.registration_audience } : null;
   const submit = () => {
-    if (signupsDirty) updateEvent.mutate(signupChanges, { onSuccess: () => setSignups(null) });
-    if (draft || release) savePublishing();
+    if (!signupsDirty) { if (row && (draft || release)) savePublishing(row); return; }
+    // Saving the sign-up answers raises the event's version by one. The publishing answers wait for that and name
+    // the raised version, so our own first half is never mistaken for somebody else's change.
+    updateEvent.mutate(signupChanges, { onSuccess: () => {
+      setSignups(null);
+      if (!row || !(draft || release)) return;
+      const next = { ...row, version: row.version + 1 };
+      setDraft(next); savePublishing(next);
+    } });
   };
-  const savePublishing = () => row && answers && save.mutate({
+  const savePublishing = (row: PublishingRow) => answers && save.mutate({
     operation_id: operationId([row, release]), expected_version: row.version, is_public: row.is_public,
     registration_audience: row.registration_audience,
     // A private event is never listed: the server refuses `listing` while it is private.

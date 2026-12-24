@@ -9,7 +9,7 @@ import { ListViewControls } from '../ListViewControls';
 import type { ListPreset } from '../SavedViewsMenu';
 import { useStaffQuery, type CheckInList } from '../eventParticipation/api';
 import { sessionScope } from './sessionScope';
-import { columnLabel, filterLabel, listLabel, listLoadingLabel, listSearchLabel, optionLabel } from './staffListLabels';
+import { columnLabel, filterLabel, listLabel, listLoadingLabel, listSearchLabel, optionLabel, staffListCell } from './staffListLabels';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
@@ -93,7 +93,7 @@ function StaffList({ eventId, makerspaceId, list, canSaveViews, features }: { ev
     {rows.data ? <ScrollRegion label={label}><table className="w-full text-left text-sm"><caption className="sr-only">{label}</caption>
       <thead><tr>{columns.map(column => <th key={column} scope="col">{columnLabel(column)}</th>)}</tr></thead>
       <tbody>{rows.data.results.map((row, index) => <tr key={String(row.id ?? index)}>{columns.map(column =>
-        <td key={column}>{column === 'reply' ? optionLabel('reply', String(row[column] || 'not_asked')) : String(row[column] ?? '')}</td>)}</tr>)}</tbody></table></ScrollRegion> : null}
+        <td key={column}>{staffListCell(column, row[column])}</td>)}</tr>)}</tbody></table></ScrollRegion> : null}
     {rows.data && !rows.data.count ? <p className="text-sm text-muted">{t`No rows match these filters.`}</p> : null}
     <Pagination page={state.page} count={rows.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((rows.data?.count ?? 0) / 24)} onChange={state.setPage} />
   </div>;

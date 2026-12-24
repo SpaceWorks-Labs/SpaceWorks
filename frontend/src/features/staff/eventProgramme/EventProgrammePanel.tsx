@@ -38,7 +38,7 @@ export function EventProgrammePanel({ event, makerspaceId, section, access, feat
   const account = useQuery({ queryKey: ['event-programme-actor', ...sessionScope()], queryFn: () => staffRequest<AuthUserPayload>('/auth/me'), gcTime: 0, retry: false, enabled: programmeSection })
   const mlhPresets = useMlhPresets(event.id, section === 'programme-setup') // EP-9
   if (!programmeSection) return null
-  if (account.error) return <ErrorBlock error={account.error} />
+  if (account.error) return <ErrorBlock error={account.error} onRetry={() => void account.refetch()} />
   if (!account.data) return <LogoLoader label={t`Loading your programme access…`} />
   const scope = { makerspaceId, eventId: event.id, accountId: account.data.id }
   const credentials = eventCredentialTools(event, access, features)

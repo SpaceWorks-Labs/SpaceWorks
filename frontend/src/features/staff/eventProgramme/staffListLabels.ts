@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { formatDateTime } from "../../../lib/format";
 import { opsStatusLabel } from "../opsPresentation";
 
 /** Translated names for the event staff lists, their filters and filter values (label maps are functions). */
@@ -33,6 +34,16 @@ export function optionLabel(filter: string, value: string) {
       under_review: t`Under review`, judged: t`Judged`, disqualified: t`Disqualified`, withdrawn: t`Withdrawn` },
   };
   return labels[filter]?.[value] ?? value.replace(/_/g, " ");
+}
+
+/** One table cell in words: stored states read like the filters, times like everywhere else. */
+export function staffListCell(column: string, value: unknown): string {
+  if (column === "reply") return optionLabel("reply", String(value || "not_asked"));
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "boolean") return value ? t`Yes` : t`No`;
+  if (["status", "state", "triage"].includes(column)) return optionLabel(column, String(value));
+  if (column.endsWith("_at") && !Number.isNaN(Date.parse(String(value)))) return formatDateTime(String(value));
+  return String(value);
 }
 
 /** F-18: translated column headers for the server's fixed column keys (`events/staff_list_specs.py`). Event-specific

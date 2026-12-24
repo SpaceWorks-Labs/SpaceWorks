@@ -1,7 +1,7 @@
 import { formatDate, formatLocale } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "../../../components/ui";
+import { Card, ErrorBlock } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { sessionScope, useClearDeniedQuery } from "./sessionScope";
 import { StageFunnel, type StageFunnelRow } from "./StageFunnel";
@@ -39,11 +39,16 @@ function Bars({ title, rows, summary }: { title: string; rows: Count[]; summary:
 
 const time = (value: string, zone: string) => new Date(value).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit", timeZone: zone });
 
+/** Two counts, so the days part is its own whole sentence. */
+const signupSummary = (count: number, days: number) => [plural(count, { one: "# sign-up in all.", other: "# sign-ups in all." }),
+  plural(days, { one: "# day shown, counted in the event's time zone.", other: "# days shown, counted in the event's time zone." })].join(" ");
+
 export function EventAnalyticsExtras({ makerspaceId, eventId }: { makerspaceId: number; eventId: number }) {
   const key = ["event-analytics-extras", makerspaceId, eventId, ...sessionScope()];
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<AnalyticsExtras>(`/admin/events/${eventId}/analytics/extras/`) });
   useClearDeniedQuery(query.error, key);
   const data = query.data;
+  if (query.error && !data) return <ErrorBlock error={query.error} resource={t`More event analytics`} onRetry={() => void query.refetch()} />;
   if (!data) return query.isLoading ? <LogoLoader label={t`Loading arrivals and answers…`} size={48} className="min-h-16 py-3" /> : null;
   const arrived = data.arrivals.reduce((sum, row) => sum + row.count, 0);
   const busiest = [...data.arrivals].sort((a, b) => b.count - a.count)[0];
@@ -54,14 +59,14 @@ export function EventAnalyticsExtras({ makerspaceId, eventId }: { makerspaceId: 
     <h4 className="font-semibold">{t`Arrivals, answers and reach`}</h4>
     <div className="grid gap-6 lg:grid-cols-2">
       <ColumnChart title={t`Sign-ups over time`} columns={signups.map(row => ({ key: row.day, label: dayLabel(row.day), count: row.count }))}
-        summary={t`${signedUp} sign-ups over ${ph({ signupsCount: signups.length })} days, counted in the event's time zone.`} empty={t`No sign-ups yet.`} />
+        summary={signupSummary(signedUp, signups.length)} empty={t`No sign-ups yet.`} />
       <ColumnChart title={t`Arrivals in ${ph({ windowLabel: windowLabel(data.window_minutes) })} windows`} columns={data.arrivals.map(row => ({ key: row.window_start, label: time(row.window_start, data.timezone_name), count: row.count }))}
-        summary={arrived ? t`${arrived} people checked in; the busiest window started at ${ph({ time: time(busiest.window_start, data.timezone_name) })} with ${ph({ busiestCount: busiest.count })}.` : ""} empty={t`Nobody has checked in yet.`} />
+        summary={arrived ? plural(arrived, { one: `# person checked in; the busiest window started at ${ph({ time: time(busiest.window_start, data.timezone_name) })} with ${ph({ busiestCount: busiest.count })}.`, other: `# people checked in; the busiest window started at ${ph({ time: time(busiest.window_start, data.timezone_name) })} with ${ph({ busiestCount: busiest.count })}.` }) : ""} empty={t`Nobody has checked in yet.`} />
       <Bars title={t`How people checked in`} rows={data.checkin_methods.map(row => ({ label: METHOD()[row.method] ?? row.method, count: row.count }))}
         summary={data.checkin_methods.length ? data.checkin_methods.map(row => `${METHOD()[row.method] ?? row.method}: ${row.count}`).join(" · ") : t`No check-ins to split yet.`} />
     </div>
     {data.answers.map(chart => <Bars key={chart.question_id} title={chart.label || t`Feedback question`} rows={chart.answers}
-      summary={t`${ph({ chartTotal: chart.total })} answers. Only choice questions are charted; written answers never are.`} />)}
+      summary={plural(ph({ answerCount: chart.total }), { one: "# answer. Only choice questions are charted; written answers never are.", other: "# answers. Only choice questions are charted; written answers never are." })} />)}
     <WrittenAnswers rows={data.written_answers ?? []} />
     <dl className="grid gap-3 text-sm sm:grid-cols-3">
       <div><dt className="text-muted">{t`Joined the waitlist`}</dt><dd className="text-xl font-semibold tabular-nums">{data.waitlist.ever_waitlisted}</dd></div>

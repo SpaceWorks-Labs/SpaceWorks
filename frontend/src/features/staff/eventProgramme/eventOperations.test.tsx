@@ -20,7 +20,7 @@ describe("analytics extras (B24)", () => {
       written_answers: [{ question_id: "q1", label: "What should we change?", type: "long_text", answered: 6 }] });
     mount(<EventAnalyticsExtras makerspaceId={9} eventId={1} />);
     expect(await screen.findByText("Sign-ups over time", { selector: "figcaption" })).toBeInTheDocument();
-    expect(screen.getByText(/8 sign-ups over 2 days/)).toBeInTheDocument();
+    expect(screen.getByText(/8 sign-ups in all\. 2 days shown/)).toBeInTheDocument();
     expect(screen.getByText("Arrivals in 2-hour windows", { selector: "figcaption" })).toBeInTheDocument();
     expect(screen.getByText("6 people wrote an answer")).toBeInTheDocument();
     expect(windowLabel(15)).toBe("15-minute");

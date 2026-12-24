@@ -53,7 +53,8 @@ def _effective_expect(key, on):
 
 def _workspace_events(space, key):
     from apps.organizations.workspace_payload import _events
-    result = _events(fresh(space))
+    from apps.organizations.models import Organization
+    result = _events(fresh(space), Organization())  # the switch decides before the organization is read
     return None if result is None else len(result)
 
 

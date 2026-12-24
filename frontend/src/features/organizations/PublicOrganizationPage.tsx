@@ -60,7 +60,8 @@ export function PublicOrganizationPage({ profileSlug, profileOnly = false }: { p
         organizationCollections={<OrganizationPublicEvents slug={slug} token={page.publication_token} />}
         image={(url, alt) => <PageImage url={url} alt={alt} token={page.publication_token} />} />
         : ready ? <><section aria-label={t`Linked makerspaces`} className="grid gap-4"><h2 className="title-panel">{t`Linked makerspaces`}</h2><OrganizationPublicSpaces slug={slug} /></section><section aria-label={t`Organization events`} className="grid gap-4"><h2 className="title-panel">{t`Organization events`}</h2><OrganizationPublicEvents slug={slug} /></section></> : null}
-      {ready && legacy?.workspace && legacy.home_space ? <OrganizationWorkspaceSections workspace={legacy.workspace} spaceSlug={legacy.home_space.slug} /> : null}
+      {ready && legacy?.workspace && legacy.home_space ? <OrganizationWorkspaceSections workspace={legacy.workspace} spaceSlug={legacy.home_space.slug}
+        eventsShown={!page || page.sections.some(section => section.type === "organization_events")} /> : null}
       {ready && legacy ? <OrganizationPlans organization={legacy} workspace={Boolean(legacy.workspace)} /> : null}
       {page ? <PageShare title={page.title} description={page.description} canonicalUrl={page.canonical_url} image={page.cover ? <PageImage url={page.cover.url} alt={page.cover.alt} token={page.publication_token} /> : undefined} /> : null}
     </div>

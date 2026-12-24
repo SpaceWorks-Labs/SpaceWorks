@@ -5,8 +5,10 @@ import pytest
 from django.db import OperationalError
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.models import User
 from apps.events import services_certificates
 from apps.events.certificates.batches import enqueue, project, run_chunk
+from apps.events.certificates.models import CertificateIssueBatchItem
 from tests.events.checkin_helpers import make_event, make_member, make_space, make_staff, register
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -47,3 +49,20 @@ def test_a_database_error_still_rolls_the_chunk_back_for_a_retry(monkeypatch):
     batch.refresh_from_db()
     assert batch.state == "queued"
     assert set(batch.items.values_list("state", flat=True)) == {"queued"}
+
+
+def test_the_count_is_real_and_every_failure_is_reachable(monkeypatch):
+    batch, actor = _batch(monkeypatch, "b01-many", ValidationError({"layout": "Text does not fit."}))
+    CertificateIssueBatchItem.objects.bulk_create(CertificateIssueBatchItem(
+        batch=batch, subject_kind="registration", subject_id=10_000 + index, kind="attendance",
+        state="failed", error_code="certificate_ineligible") for index in range(101))
+    first, second = project(batch, viewer=actor), project(batch, viewer=actor, failures_page=2)
+    assert (first["failed"], len(first["failures"]), len(second["failures"])) == (101, 100, 1)
+
+
+def test_a_superadmin_without_a_data_window_reads_masked_names(monkeypatch):
+    batch, _actor = _batch(monkeypatch, "b01-mask", ValidationError({"layout": "Text does not fit."}))
+    run_chunk(batch.pk)
+    root = User.objects.create_superuser("b01-root", "b01-root@example.test", "pw-b01-root-123456")
+    [failure] = project(batch, viewer=root)["failures"]
+    assert failure["name"] != "Too Long" and failure["pii_masked"] is True

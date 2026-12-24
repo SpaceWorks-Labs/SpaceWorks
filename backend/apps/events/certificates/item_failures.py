@@ -31,13 +31,22 @@ def reason_for(code):
     return gettext("This person is no longer eligible for this certificate.")
 
 
-def describe(batch, *, viewer=None):
-    """The first 100 failed items with the person's name; a unit-limited viewer sees only their own unit."""
+PAGE = 100
+
+
+def describe(batch, *, viewer=None, page=1):
+    """One page of failed items with the person's name.
+
+    A unit-limited viewer sees only their own unit's names, and a superadmin without an open
+    personal-data window sees every name masked.
+    """
+    from apps.accounts.pii_presentation import mask_data, pii_visible
+    from apps.accounts.platform_authority import is_platform_superadmin
     from apps.events import unit_scope
     from apps.events.contributions.models_roles import EventRoleAssignment
     from apps.events.models_registration import EventRegistration
 
-    rows = list(batch.items.filter(state="failed").order_by("pk")[:100])
+    rows = list(batch.items.filter(state="failed").order_by("pk")[(page - 1) * PAGE:page * PAGE])
     if not rows:
         return []
     ids = {kind: [row.subject_id for row in rows if row.subject_kind == kind]
@@ -48,11 +57,15 @@ def describe(batch, *, viewer=None):
                    for row in EventRoleAssignment.objects.filter(
                        event_id=batch.event_id, pk__in=ids["role_assignment"]).select_related("member")})
     allowed = None if viewer is None else unit_scope.allowed_ids(viewer, batch.event.makerspace_id)
+    masked = is_platform_superadmin(viewer) and not pii_visible(viewer, batch.event.makerspace_id)
     result = []
     for row in rows:
         member_id, name = people.get((row.subject_kind, row.subject_id), (None, ""))
         if allowed is not None and member_id not in allowed:
             name = ""
-        result.append({"id": row.pk, "error_code": row.error_code, "reason": reason_for(row.error_code),
-                       "subject_kind": row.subject_kind, "subject_id": row.subject_id, "name": name or ""})
+        item = {"id": row.pk, "error_code": row.error_code, "reason": reason_for(row.error_code),
+                "subject_kind": row.subject_kind, "subject_id": row.subject_id, "name": name or ""}
+        if masked and mask_data(item, ("name",)):
+            item["pii_masked"] = True
+        result.append(item)
     return result

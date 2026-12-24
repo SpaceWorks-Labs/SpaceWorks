@@ -36,6 +36,7 @@ class BatchFailureSerializer(serializers.Serializer):
     subject_kind = serializers.ChoiceField(choices=("registration", "role_assignment"))
     subject_id = serializers.IntegerField()
     name = serializers.CharField(allow_blank=True)
+    pii_masked = serializers.BooleanField(required=False)
 
 
 class BatchSerializer(serializers.Serializer):
@@ -46,6 +47,7 @@ class BatchSerializer(serializers.Serializer):
     allowed_actions = serializers.ListField(child=serializers.CharField())
     total = serializers.IntegerField()
     completed = serializers.IntegerField()
+    failed = serializers.IntegerField(help_text="All failed items; `failures` is one page of 100.")
     failures = BatchFailureSerializer(many=True)
 
 

@@ -2,7 +2,7 @@ from django.utils.translation import gettext
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -55,11 +55,16 @@ class BatchView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(summary="Read a certificate issuance batch",
-                   tags=["Event certificates"], responses={200: BatchSerializer, **ERRORS})
+                   tags=["Event certificates"], responses={200: BatchSerializer, **ERRORS},
+                   parameters=[OpenApiParameter("failures_page", int, required=False)])
     def get(self, request, pk, batch_id):
         event = event_authority.get_event(request.user, pk, None)
         batch = get_object_or_404(CertificateIssueBatch, pk=batch_id, event=event)
-        return private(Response(batches.project(batch, viewer=request.user)))
+        try:
+            page = max(1, min(int(request.query_params.get("failures_page", 1)), 1000))
+        except ValueError:
+            page = 1
+        return private(Response(batches.project(batch, viewer=request.user, failures_page=page)))
 
 
 class PrintCreateView(APIView):

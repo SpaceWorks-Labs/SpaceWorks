@@ -155,8 +155,9 @@ def attended_subjects(event_id):
             .order_by("pk").values_list("pk", flat=True)[:MAX_BATCH+1]]
 
 
-def project(batch, *, viewer=None):
+def project(batch, *, viewer=None, failures_page=1):
     return {"id": batch.pk, "event_id": batch.event_id, "version": batch.version,
             "state": batch.state, "allowed_actions": [],
             "total": batch.items.count(), "completed": batch.items.filter(state="completed").count(),
-            "failures": item_failures.describe(batch, viewer=viewer)}
+            "failed": batch.items.filter(state="failed").count(),
+            "failures": item_failures.describe(batch, viewer=viewer, page=failures_page)}

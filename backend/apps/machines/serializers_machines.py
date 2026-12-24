@@ -186,6 +186,13 @@ class MachineSerializer(serializers.ModelSerializer):
                 Q(makerspace_id=space_id) | Q(makerspace__isnull=True))
         self.fields["machine_type_id"].queryset = queryset
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Decision 2283: the camera address may carry a password, so no personal or app token receives it.
+        if getattr(self.context.get("request"), "person_credential", False):
+            data.pop("camera_feed_url", None)
+        return data
+
     def get_usage_hours(self, obj) -> Decimal:
         if hasattr(obj, 'usage_total'):
             return obj.usage_total

@@ -61,6 +61,7 @@ def admit_person(request, user, mfa_claims, scopes, makerspace_id, *, check_sour
         _admit_session(request, user, mfa_claims)
     person_scopes.admit(request, scopes, makerspace_id)
     request.session_authority = "member"
+    request.person_credential = True  # serializers withhold stored secrets from tokens
 
 
 def _admit_session(request, user, mfa_claims):

@@ -73,7 +73,7 @@ _BY_REASON = {
         events-programme-admin-teams-import-preview received preview_token,
         member-payment-mobile-intent received client_secret""",
     "a value the space publishes for a DNS record": "makerspace-verify-domain received token",
-    "a third-party camera's address as staff typed it, not a SpaceWorks credential": """
+    "MachineSerializer leaves the camera address out of every answer to a token (decision 2283)": """
         admin-machine-detail sent camera_feed_url, admin-machine-detail received camera_feed_url,
         admin-machine-image received camera_feed_url, admin-machine-retire received camera_feed_url,
         admin-machine-set-status received camera_feed_url, admin-machine-unretire received camera_feed_url,

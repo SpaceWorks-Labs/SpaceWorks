@@ -4,6 +4,7 @@ import { Tabs } from "../../components/ui";
 import { useLiveUpdates } from "../../lib/useLiveUpdates";
 import { AnnouncementFeed } from "./AnnouncementFeed";
 import { MyNotificationSettings } from "./MyNotificationSettings";
+import { BrowserAlertsToggle } from "./BrowserAlertsToggle";
 import { FirebaseAlertsSetupLink } from "./firebase/FirebaseAlertsSetupLink";
 import { PersonalInbox } from "./PersonalInbox";
 import { PreferenceCentre } from "./PreferenceCentre";
@@ -22,7 +23,7 @@ export function MemberNotifications({ makerspaceId, features }: { makerspaceId: 
     ...(features.includes("notifications.member_preferences") ? [{ key: "preferences", label: t`Preferences`, href: "#preferences" }] : []),
   ];
   const active = tabs.find(tab => tab.key === section)?.key ?? tabs[0].key;
-  return <div className="grid gap-6"><Tabs tabs={tabs} activeKey={active} onChange={setSection} label={t`Inbox sections`}>
+  return <div className="grid gap-6">{inbox && features.includes("notifications.web_push") ? <BrowserAlertsToggle key={makerspaceId} makerspaceId={makerspaceId} member /> : null}<Tabs tabs={tabs} activeKey={active} onChange={setSection} label={t`Inbox sections`}>
     {active === "announcements" && inbox && features.includes("membership.broadcasts") ? <AnnouncementFeed key={makerspaceId} makerspaceId={makerspaceId} /> : null}
     {active === "notices" && inbox ? <PersonalInbox makerspaceId={makerspaceId} member /> : null}
     {active === "channels" ? <section aria-label={t`Notification channels`} className="desk-panel p-5">

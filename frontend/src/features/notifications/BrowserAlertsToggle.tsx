@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { staffRequest } from "../../lib/api";
+import { memberRequest, staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -16,7 +16,9 @@ function keyBytes(base64url: string) {
 }
 
 /** X38: opt this browser in or out of notifications for this space (needs the deployment's VAPID key). */
-export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) {
+export function BrowserAlertsToggle({ makerspaceId, member = false }: { makerspaceId: number; member?: boolean }) {
+  // Decision 2263e: a member uses the same switch with their own session, never a staff one.
+  const send = member ? memberRequest : staffRequest;
   const [key, setKey] = useState<Key | null>(null);
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,16 +31,16 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
     let live = true;
     // Ask for the per-space state only when the deployment has a push key: without one the
     // state endpoint can only answer 404, which would surface as a console error on every visit.
-    void staffRequest<Key>("/notifications/browser-alerts/key")
+    void send<Key>("/notifications/browser-alerts/key")
       .then(async (value) => {
         if (!value.configured) { if (live) setKey(value); return; }
-        const state = await staffRequest<{ subscribed_browsers: number }>(path);
+        const state = await send<{ subscribed_browsers: number }>(path);
         const registration = await navigator.serviceWorker.getRegistration(SCOPE);
         const existing = await registration?.pushManager.getSubscription();
         if (live) { setKey(value); setSubscribed(Boolean(existing && state.subscribed_browsers > 0)); }
       }).catch(() => { if (live) setKey(null); });
     return () => { live = false; };
-  }, [path, supported]);
+  }, [path, send, supported]);
   // Hidden while unsupported, while the deployment has no key, or while notifications.web_push is off (404).
   if (!supported || !key?.configured || subscribed === null) return null;
   const toggle = async () => {
@@ -47,7 +49,7 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
       const registration = await navigator.serviceWorker.register("/browser-alerts-sw.js", { scope: SCOPE, updateViaCache: "none" });
       const existing = await registration.pushManager.getSubscription();
       if (subscribed && existing) {
-        const left = await staffRequest<Unsubscribed>(path, { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
+        const left = await send<Unsubscribed>(path, { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
         // line-web-03-r2 F4: release the browser's push subscription only when the server says no space
         // still uses this endpoint. An absent field (older server) keeps it, as before. The server opt-out
         // already happened, so a browser that fails to release it does not turn the toggle back on.
@@ -56,7 +58,7 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
       } else {
         if (await Notification.requestPermission() !== "granted") { setMessage(t`Your browser blocked notifications. Allow them in its site settings to turn this on.`); return; }
         const subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key.public_key) });
-        await staffRequest(path, { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+        await send(path, { method: "POST", body: JSON.stringify(subscription.toJSON()) });
         setSubscribed(true); setMessage(t`This browser will show new messages from your inbox.`);
       }
     } catch {

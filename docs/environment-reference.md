@@ -486,7 +486,7 @@ value across those spaces applies. Out-of-range values refuse to start the backe
 | `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile secret key (secret-bearing). Set it together with the site key; setting only one of the two refuses to start. |
 | `TURNSTILE_FAIL_MODE` | `open` | `open` lets a sign-in through when Turnstile cannot be reached; `closed` refuses it. |
 | `TURNSTILE_AFTER_FAILURES` | `3` | Failed sign-ins before the CAPTCHA is shown (1–20). |
-| `TURNSTILE_HOSTNAMES` | empty | Comma-separated hostnames Turnstile runs on (and a token must have been issued for); empty means the request's own verified origin host. A space's custom domain must also be listed here and in the Cloudflare widget for its `security.captcha_on_sign_in` setting to take effect. |
+| `TURNSTILE_HOSTNAMES` | empty | Comma-separated hostnames Turnstile runs on (and a token must have been issued for); empty means the request's own verified origin host. A web sign-in that names no page of ours is asked too, and then needs a token from one of these hosts (empty: the app and staff console addresses). A space's custom domain must also be listed here and in the Cloudflare widget for its `security.captcha_on_sign_in` setting to take effect. |
 | `LOGIN_IP_BLOCK_ENABLED` | `True` | Automatically block a source address that fails sign-in against many different accounts (credential stuffing). Superadmin allow and deny rules in `/control/` always win. |
 | `LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS` | `10` | Distinct accounts one source may fail against inside the window before it is blocked (2–1000). |
 | `LOGIN_IP_BLOCK_WINDOW_SECONDS` | `900` | The counting window (60–86400 seconds). |

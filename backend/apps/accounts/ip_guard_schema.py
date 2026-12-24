@@ -22,7 +22,7 @@ _SCHEMA = {
 }
 IP_TEXT = ("`ip_blocked`: a platform deny rule or an automatic block (many accounts failing from one "
            "address) covers this client; `Retry-After` gives the seconds left when the block ends.")
-CAPTCHA_TEXT = ("`captcha_required` / `captcha_failed`: Cloudflare Turnstile is on for this origin and "
+CAPTCHA_TEXT = ("`captcha_required` / `captcha_failed`: Cloudflare Turnstile is on for this request and "
                 "needs a token in the `X-Turnstile-Token` header (after failed sign-ins, a space's "
                 "`always` setting, or instead of an automatic block).")
 BREACH_TEXT = "`code: password_breached`: the new password appears in a known data breach."

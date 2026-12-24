@@ -96,11 +96,50 @@ def test_cloudflare_outage_follows_the_fail_mode(settings, verdicts, status):
     assert login(token="tok").json()["code"] == "captcha_failed"
 
 
-def test_inactive_without_keys_outside_the_hostname_list_or_without_a_trusted_origin(settings, verdicts):
+@pytest.mark.parametrize("origin", [None, "null", "https://unknown.example"])
+def test_leaving_out_our_origin_is_no_way_around_the_captcha(settings, verdicts, origin):
+    """Decision 2260 (aud-security P2-F17): the token must then come from one of our own pages."""
+    settings.PUBLIC_APP_BASE_URL, settings.PLATFORM_STAFF_ORIGINS = ORIGIN, []
     fail_three()
+    assert login(origin=origin).json()["code"] == "captcha_required"
+    # With a token a script reaches the password check; another site's page is refused there (P2-F19).
+    assert login(origin=origin, token="tok").status_code == (401 if origin is None else 403)
+    verdicts["body"] = {"success": True, "action": "login", "hostname": "evil.example"}
+    assert login(origin=origin, token="tok").json()["code"] == "captcha_failed"
+
+
+def test_no_origin_is_like_any_other_request_before_the_limit(verdicts):
     assert login(origin=None).status_code == 401
-    # Another site's page is refused as such (aud-security P2-F19), still without a CAPTCHA.
-    assert login(origin="https://unknown.example").status_code == 403
+    assert verdicts["calls"] == []
+
+
+def test_the_phone_apps_are_not_asked_on_the_routes_they_share(settings, verdicts):
+    """An app sends no Origin and cannot show the widget; a page we do not serve is still asked."""
+    settings.PUBLIC_APP_BASE_URL = ORIGIN
+    fail_three("erin@example.com")
+    forgot = "/api/v1/auth/forgot-password"
+    sent = {"email": "erin@example.com"}
+    app = APIClient().post(forgot, sent, format="json", REMOTE_ADDR="203.0.113.5")
+    assert app.json().get("code") != "captcha_required"
+    page = APIClient().post(forgot, sent, format="json", REMOTE_ADDR="203.0.113.5",
+                            HTTP_ORIGIN="https://unknown.example")
+    assert page.json()["code"] == "captcha_required"
+    device = APIClient().post("/api/v1/auth/device/login", {"username": "erin@example.com", "password": "x"},
+                              format="json", REMOTE_ADDR="203.0.113.5")
+    assert device.json().get("code") != "captcha_required"
+
+
+def test_a_blocked_source_without_our_page_keeps_the_429(settings, verdicts):
+    settings.LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS = 3
+    for name in ("n1", "n2", "n3"):
+        login(name, address="203.0.113.78")
+    assert IPAutoBlock.objects.exists()
+    refused = login("n4", address="203.0.113.78", token="tok", origin=None)
+    assert refused.status_code == 429 and refused.json()["code"] == "ip_blocked"
+
+
+def test_inactive_without_keys_or_outside_the_hostname_list(settings, verdicts):
+    fail_three()
     settings.TURNSTILE_HOSTNAMES = ["app.example"]
     assert login().status_code == 401
     settings.TURNSTILE_HOSTNAMES = ["localhost"]
@@ -130,6 +169,11 @@ def test_a_space_set_to_always_asks_on_its_verified_domain_only(settings, verdic
     first = login(origin="https://always.example")
     assert first.json()["code"] == "captcha_required"
     assert login(origin=ORIGIN).status_code == 401  # the platform origin keeps the platform rule
+    # A script that calls the space's own address without an Origin gets the space's rule too (decision 2260).
+    settings.ALLOWED_HOSTS, settings.PUBLIC_APP_BASE_URL = ["always.example", "testserver"], ORIGIN
+    direct = APIClient().post("/api/v1/auth/login", {"username": "zoe", "password": "x"}, format="json",
+                              REMOTE_ADDR="203.0.113.9", HTTP_HOST="always.example")
+    assert direct.json()["code"] == "captcha_required"
     Makerspace.objects.filter(pk=space.pk).update(frontend_domain_status=Makerspace.DomainStatus.PENDING)
     assert login(origin="https://always.example").status_code == 403  # not our page any more: no CAPTCHA, no sign-in
 

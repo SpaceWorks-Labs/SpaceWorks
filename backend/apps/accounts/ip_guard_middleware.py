@@ -77,9 +77,9 @@ def _audit_captcha_failure(source):
     audit.record(None, "auth.captcha_failed", target_type="accounts.ipautoblock", meta={"ip_key": key})
 
 
-def _captcha(request, source, action, host):
+def _captcha(request, source, action, hosts):
     """None when the token passes (or Cloudflare is unreachable in open mode), else a 400."""
-    result = turnstile.verify(request, action, host, str(source.address or ""))
+    result = turnstile.verify(request, action, hosts, str(source.address or ""))
     if result == turnstile.OK or (result == turnstile.UNAVAILABLE and settings.TURNSTILE_FAIL_MODE == "open"):
         return None
     if result == turnstile.MISSING:
@@ -88,8 +88,8 @@ def _captcha(request, source, action, host):
     return _captcha_refusal(CAPTCHA_FAILED, action)
 
 
-def _captcha_needed(request, source, host):
-    mode = turnstile.space_mode(host)
+def _captcha_needed(request, source):
+    mode = turnstile.space_mode(turnstile.page_host(request))
     if mode == "always":
         return True
     return ip_guard.failures(source, sign_in_target.counted_name(sign_in_target.body(request), request)) >= settings.TURNSTILE_AFTER_FAILURES
@@ -119,13 +119,14 @@ class LoginIPGuardMiddleware:
         if verdict == IP_DENY:
             return _blocked(route, retry_after)
         action = turnstile.CAPTCHA_ROUTES.get(route)
-        host = turnstile.active_host(request) if action and request.method in _UNSAFE else ""
+        hosts = turnstile.token_hosts(request, route) if action and request.method in _UNSAFE else frozenset()
         if verdict != IP_ALLOW:
             block = ip_guard.active_block(source)
             if block is not None and not ip_guard.device_bypasses_auto_block(request):
-                if host:
-                    return _captcha(request, source, action, host)
+                # A blocked source gets the CAPTCHA instead of the 429 only on a page of ours.
+                if hosts and turnstile.verified_host(request):
+                    return _captcha(request, source, action, hosts)
                 return _blocked(route, max(1, (block.blocked_until - timezone.now()).total_seconds()))
-        if host and _captcha_needed(request, source, host):
-            return _captcha(request, source, action, host)
+        if hosts and _captcha_needed(request, source):
+            return _captcha(request, source, action, hosts)
         return None

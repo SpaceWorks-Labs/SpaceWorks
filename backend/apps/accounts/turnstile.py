@@ -1,10 +1,12 @@
 """Optional Cloudflare Turnstile on sign-in (#62: shown after failures, off until keys).
 
-Active for a request only when BOTH keys are set AND the request comes from an origin this
-deployment verifiably serves (``passkeys.rp_id.is_trusted_origin``: the app URL, a platform
-staff origin, or a space's verified custom domain) whose host is in ``TURNSTILE_HOSTNAMES``
-(empty: that origin's own host). Everything else is never asked for a token, so a native
-app (attestation is its proof) and an unconfigured deployment behave exactly as before.
+Off until BOTH keys are set. A request from an origin this deployment verifiably serves
+(``passkeys.rp_id.is_trusted_origin``: the app URL, a platform staff origin, or a space's
+verified custom domain) is asked when that host is in ``TURNSTILE_HOSTNAMES`` (empty: its own host).
+Leaving the ``Origin`` out, or naming one we do not serve, is no way around it (decision 2260): such a
+request is asked too, for a token solved on one of our own pages. The one exception is a request with
+no ``Origin`` on a route the phone apps share (all but ``WEB_ONLY_ROUTES``): an app cannot show the
+widget, and it signs in at the device doors, which are never asked (attestation is its proof).
 
 When it is active, a token is required on the CAPTCHA routes (``CAPTCHA_ROUTES``: password
 sign-in, sign-up, password reset and emailed-code requests):
@@ -47,6 +49,10 @@ CAPTCHA_ROUTES = {
 }
 
 
+# The password door of the web: the phone apps have ``auth/device/login`` instead.
+WEB_ONLY_ROUTES = frozenset({"auth-login"})
+
+
 def configured():
     return bool(settings.TURNSTILE_SITE_KEY and settings.TURNSTILE_SECRET_KEY)
 
@@ -61,15 +67,27 @@ def verified_host(request):
     return urlsplit(origin).hostname or ""
 
 
-def active_host(request):
-    """The verified host Turnstile runs on for this request, or "" when it is not active."""
-    if not configured():
-        return ""
+def token_hosts(request, route):
+    """The hosts a token may have been solved on for this request; empty when it is not asked for one."""
+    if not configured() or route not in CAPTCHA_ROUTES:
+        return frozenset()
+    allowed = frozenset(name.strip().lower() for name in settings.TURNSTILE_HOSTNAMES if name.strip())
     host = verified_host(request)
-    allowed = {name.strip().lower() for name in settings.TURNSTILE_HOSTNAMES if name.strip()}
-    if not host or (allowed and host not in allowed):
-        return ""
-    return host
+    if host:
+        return frozenset({host}) if not allowed or host in allowed else frozenset()
+    if not request.headers.get("Origin") and route not in WEB_ONLY_ROUTES:
+        return frozenset()
+    from apps.accounts.passkeys.rp_id import is_trusted_origin, static_hosts
+    if allowed:
+        return allowed
+    called = page_host(request)  # a space's own address serves its page too
+    # With no page of ours at all there is no widget to solve, so the rule cannot apply.
+    return static_hosts() | (frozenset({called}) if is_trusted_origin(f"https://{called}") else frozenset())
+
+
+def page_host(request):
+    """The host whose space rule applies: the page's, or the address called when no page of ours is named."""
+    return verified_host(request) or (urlsplit(f"//{request.get_host()}").hostname or "")
 
 
 def space_mode(host):
@@ -101,7 +119,7 @@ def _transport():
     return None
 
 
-def verify(request, action, host, remote_ip):
+def verify(request, action, hosts, remote_ip):
     """``OK``, ``MISSING``, ``INVALID`` or ``UNAVAILABLE`` for this request's token."""
     value = token(request)
     if not value:
@@ -120,6 +138,6 @@ def verify(request, action, host, remote_ip):
         return UNAVAILABLE
     if not isinstance(body, dict) or body.get("success") is not True:
         return INVALID
-    if body.get("action") != action or str(body.get("hostname", "")).lower() != host:
+    if body.get("action") != action or str(body.get("hostname", "")).lower() not in hosts:
         return INVALID
     return OK

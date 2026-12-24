@@ -3869,13 +3869,18 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   bypasses AUTOMATIC blocks only, and only at the sign-in of the account it belongs to (`sign_in_target`
   reads the username, email, phone or challenge the request carries; a request that names no account is refused,
   aud-security P2-F6). Its own failures count per device and 10 in the window suspend the bypass.
-- **Turnstile (`accounts/turnstile.py`; off until both keys).** Active for a request only when its `Origin`
-  is one the deployment verifiably serves (`passkeys.rp_id.is_trusted_origin`) and that host is in
-  `TURNSTILE_HOSTNAMES` (empty: the origin's own host). On the CAPTCHA routes (password sign-in, sign-up,
-  password reset, emailed-code requests) a token (`X-Turnstile-Token` header, or `cf-turnstile-response`)
+- **Turnstile (`accounts/turnstile.py`; off until both keys).** For a request whose `Origin`
+  is one the deployment verifiably serves (`passkeys.rp_id.is_trusted_origin`) it runs when that host is in
+  `TURNSTILE_HOSTNAMES` (empty: the origin's own host). **Leaving the `Origin` out, or naming one we do not
+  serve, is no way around it (decision 2260):** the same rule applies, and the token must have been solved on
+  a page of ours (`TURNSTILE_HOSTNAMES`, else the app and staff console hosts). One exception, because a
+  phone app cannot show the widget: no `Origin` on a route the apps share (every CAPTCHA route but
+  `WEB_ONLY_ROUTES`, the web password sign-in) is not asked; their password door is `auth/device/login`.
+  On the CAPTCHA routes (password sign-in, sign-up, password reset, emailed-code requests) a token
+  (`X-Turnstile-Token` header, or `cf-turnstile-response`)
   is required after `TURNSTILE_AFTER_FAILURES` failures from the source or for the account, always on a
-  space's verified domain set to `always`, and instead of the 429 for an auto-blocked source (a deny rule
-  is never unlocked by a CAPTCHA). Server-side `siteverify` (3 s) checks `success`, `action` and `hostname`;
+  space's verified domain set to `always`, and, on a page of ours only,
+  instead of the 429 for an auto-blocked source (a deny rule is never unlocked by a CAPTCHA). Server-side `siteverify` (3 s) checks `success`, `action` and `hostname`;
   refusals are 400 `captcha_required` / `captcha_failed` carrying `turnstile_site_key` and
   `turnstile_action`; `auth.captcha_failed` is audited once per source per window. Cloudflare unreachable:
   `TURNSTILE_FAIL_MODE=open` (default) lets it through. Native device doors are never asked (attestation is
@@ -4040,6 +4045,10 @@ makerspace's rows. Code lives in `apps/tenant_rls/`.
   and says when `PII_MASTER_KEY_PREVIOUS` can go; until then `LocalMasterKeyBroker.unwrap_dek` reads with either key.
   A DEK version is disabled only when `key_references.reference_to` finds no stored value or history that needs it;
   a new place that embeds envelopes outside a mapped column belongs in its `HISTORY_FIELDS`.
+- **A retired DEK version is normal (decision 2245):** readiness, health and restore validation skip a disabled version
+  unless a stored value names it. A kept one-space backup does not keep a version enabled: its row is never deleted and
+  is re-wrapped, `key_references.versions_named_in` says which versions the backup needs, and the restore sets those
+  back to rotated (`encryption.dek_reopened`) or refuses in the preview (`archive_key_unavailable`).
 - **Rotation and emergency re-key** (`encryption/rotation.py`): `rotate_dek` makes a NEW DEK version the write key
   at once (every process reads the ACTIVE row before encrypting), then a `KeyRotationJob` re-encrypts the space's
   envelopes to it in the background and disables each old version once nothing references it
@@ -5086,6 +5095,9 @@ events, the events adapter calls the services.
   best-effort and only when `online_payments_enabled`. A priced pass does not unlock until its charge is paid or
   waived (`payment_cleared`). With charges off a priced product cannot be sold or created. A paid day pass gives no
   joining credit. Revoking a paid pass opens a refund case through `cancel_or_hold`.
+- **Desk code.** `HolderPassSerializer.code` (`wallet/guest.code_for`) is the wallet QR's own token, so the desk checks one
+  kind of code whether or not wallets are set up. Only holder routes send it, `no-store`, and it is empty once the pass
+  is revoked, over, converted or unpaid. Never add it to the sponsor or staff shapes.
 - **Privacy.** The holder sees their own passes; a sponsor sees only guest display name, date, status and an
   items-outstanding flag; staff (`manage_members`) see the roster. The sponsor route answers the same 202 whether or
   not the e-mail has an account (no enumeration). Audit entries hold ids, kinds and the waiver VERSION, never the
@@ -6824,9 +6836,12 @@ Otherwise the price confirmation digest is required (409 `price_changed` with th
 booking freezes its quote again (only that locked path sets `app.allow_booking_reprice`); a confirmed
 booking's unpaid charge is cancelled and replaced at the next `programme_generation`, because amount,
 tax and pricing snapshot of a charge never change. A settled or waived charge, or one with a live
-checkout, native intent, claim or second-person confirmation, is never touched: the member gets 409
-`price_changed` without a preview and is told to ask staff; staff confirm and move, and
-`booking.rescheduled` records `old_price`, `new_price` and `money` so they can refund or charge. Active-arrival refusal runs in this same locked movement boundary; the model save
+checkout, native intent, claim or second-person confirmation, is never edited: the member gets 409
+`price_changed` without a preview and is told to ask staff; staff confirm and move. A STAFF move of an
+unpaid charge whose only obstacle is a checkout link closes that link and replaces the charge, and keeps
+the old one unless the provider confirms the closure (decision 2222). A kept charge is reported to the
+screen (`price_left_standing`), and
+`booking.rescheduled` records `old_price`, `new_price` and `money` so they can refund the difference in Money; to collect more, cancel this booking and book the new time. Active-arrival refusal runs in this same locked movement boundary; the model save
 guard rotates the credential atomically with the calendar change using the captured
 server clock. Detail edits also refuse arrived and terminal reservations.
 
@@ -7808,10 +7823,12 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   ..., `events.application_stage_advanced`); data is the event, application, registration and stage
   IDs. Answers, scores, notes and reviewer identities never ride it. `applications:read` returns
   counts per event, by status and stage, never applicants.
-- **Reimbursements follow the unit rule and nobody decides their own (decisions 2196, 2212).** Every staff read and
-  command goes through `event_reimbursements/person_scope.narrow` (out-of-unit answers like missing), and awards,
-  claim decisions, attestations, receipt overrides, booked travel and payout entries call
-  `payments/event_payouts/authority.refuse_own` (403 `self_decision`, superadmins included).
+- **Reimbursements follow the unit rule and nobody acts on their own (decisions 2196, 2245).** Every staff read and
+  command goes through `event_reimbursements/person_scope.narrow` (out-of-unit answers like missing). Both `command`
+  boundaries (`event_reimbursements/transactions.py`, `payments/event_payouts/transactions.py`) and the payout export
+  call `payments/event_payouts/authority.refuse_own` for every staff step (403 `self_decision`, superadmins and merged
+  accounts included), and `allowed_actions` offers the payee none. Only filing (`OWN_STAFF_ACTIONS`) is open to the
+  person. A new step names the person in `account_ids` and is listed in `tests/event_reimbursements/own_steps.py`.
 - **A pause gives its time back** to started claims, open offers (`accept_by`, never past the event) and accepted
   awards without a claim (`GrantAward.claim_due_at`; the accepted snapshot is never rewritten).
 - **Stage-aware reimbursement.** `ReimbursementProgramme.min_application_stage`: a request is allowed
@@ -8156,7 +8173,8 @@ PORTABLE/Lane D path.
   that space could ever complete. `space_restore_guards.restoring_space` sets the transaction-local
   `app.space_restore_makerspace_id`; a guard skips its state check only for a row of exactly that space and
   keeps every scope and tenancy check. Nothing else may set it. Pointers a guard requires to be NULL at insert
-  (`DEFERRED_POINTERS`) are inserted empty and set afterwards. A new `BEFORE INSERT` guard on a restorable table
+  (`DEFERRED_POINTERS`) are inserted empty and set afterwards; a table whose guard reads another table that no
+  foreign key links to it goes in after that table (`INSERT_AFTER`). A new `BEFORE INSERT` guard on a restorable table
   must be decided in `tests/backup/restore_insert_guards.py`, or the walk test fails.
 - **A record type missing from an archive is not an empty one.** `SpaceArchive.replaced_labels()` leaves out every
   dataset whose file the archive does not carry: its live rows stay (references into removed rows still follow

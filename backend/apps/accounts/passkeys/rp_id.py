@@ -85,6 +85,11 @@ def _static_origins():
     return {origin for origin in origins if origin}
 
 
+def static_hosts():
+    """The hosts of the pages this deployment itself serves: the app and the platform staff console."""
+    return frozenset(urlsplit(origin).hostname for origin in _static_origins())
+
+
 def _verified_custom_origin(origin):
     parts = urlsplit(origin)
     if parts.scheme != "https" or parts.port is not None:

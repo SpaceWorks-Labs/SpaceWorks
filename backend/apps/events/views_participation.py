@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 
-from . import attendance_confirmation, event_authority
+from . import attendance_confirmation, event_authority, unit_scope
 from .hackathons.api_base import ProgrammeCommandThrottle, ProgrammeView
 from .hackathons.api_schema import ERRORS
 from .models import Event, EventRegistration
@@ -65,15 +65,14 @@ class AttendanceStaffView(ProgrammeView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ProgrammeCommandThrottle]
 
-    def summary(self, event):
+    def summary(self, event, actor):
         replies = EventAttendanceReply.objects.filter(event=event)
         counts = replies.aggregate(asked=Count("pk"), yes=Count("pk", filter=Q(answer="yes")),
                                    no=Count("pk", filter=Q(answer="no")), pending=Count("pk", filter=Q(answer="")),
                                    released=Count("pk", filter=Q(effect__in=("released", "due_case"))),
                                    left_to_staff=Count("pk", filter=Q(effect="left_to_staff")))
         rounds = EventAttendanceRound.objects.filter(event=event).order_by("-created_at")[:10]
-        last = attendance_confirmation.last_counting_round(event)
-        return {**counts, "next_send_at": last.created_at + attendance_confirmation.INTERVAL if last else None,
+        return {**counts, "next_send_at": attendance_confirmation.next_send_at(event, actor),
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no,
                 "rounds": AttendanceRoundSerializer(rounds, many=True).data}
 
@@ -81,16 +80,16 @@ class AttendanceStaffView(ProgrammeView):
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, "manage_registrations")
         attendance_confirmation.require_feature(event)
-        return Response(self.summary(event))
+        return Response(self.summary(event, request.user))
 
     @extend_schema(tags=TAGS, request=AttendanceSendInput, responses={201: AttendanceSummarySerializer, **ERRORS},
-                   summary="Ask registered people whether they are still coming (staff only; 12 hours apart)")
+                   summary="Ask registered people whether they are still coming (staff only; nobody twice within 12 hours)")
     def post(self, request, pk):
         event = event_authority.get_event(request.user, pk, "manage_registrations")
         data = AttendanceSendInput(data=request.data)
         data.is_valid(raise_exception=True)
         attendance_confirmation.send(event, actor=request.user, kind=data.validated_data["kind"])
-        return Response(self.summary(event), status=201)
+        return Response(self.summary(event, request.user), status=201)
 
 
 class AttendanceMemberView(ProgrammeView):
@@ -146,6 +145,7 @@ class RegistrationReacceptView(ProgrammeView):
         from .services_registration_state import reaccept_registration
         event = event_authority.get_event(request.user, pk, "manage_registrations")
         registration = get_object_or_404(EventRegistration, pk=registration_id, event=event)
+        unit_scope.require(request.user, event.makerspace_id, registration.member_id)
         row = reaccept_registration(registration, actor=request.user)
         due = Payment.objects.filter(subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id=row.pk,
                                      status=Payment.Status.PENDING).exists()

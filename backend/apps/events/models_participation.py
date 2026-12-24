@@ -3,7 +3,7 @@
 `EventParticipationSettings` holds the per-event switches this lane adds, every one off by
 default: the `stage_advanced` email, "free the place on No", and the crew sign-up and public
 crew section. Attendance confirmation is sent by staff only (never automatically): each send
-is an `EventAttendanceRound`, at most one every 12 hours per event, and each registered
+is an `EventAttendanceRound` that asks nobody twice within 12 hours, and each registered
 person's answer is one `EventAttendanceReply` with an optional private note.
 """
 from django.utils.translation import gettext_noop

@@ -116,6 +116,15 @@ _add_references(AUDIT_META_REFERENCES, _reference(
 _add_references(AUDIT_META_REFERENCES, _reference(
     S, "integrations.PushDevice", ("push.device_registered", "replaced_device_id"),
 ))
+_add_references(AUDIT_META_REFERENCES, _reference(
+    R, "payments.Payment", ("machine_service.run_free", "payment_id"),
+))
+# A platform alert names another space of the source server.
+_add_references(AUDIT_META_REFERENCES, _reference(
+    S, "makerspaces.Makerspace",
+    ("operations.failure_opened", "about_space_id"),
+    ("operations.failure_alerted", "about_space_id"),
+))
 # The call that writes this row deletes the line, so there is nothing to point at after a move.
 _add_references(AUDIT_META_REFERENCES, _reference(
     S, "operations.StocktakeLine", ("stocktake.line_removed", "line_id"),

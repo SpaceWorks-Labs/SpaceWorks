@@ -17,6 +17,7 @@ EDGES = {
     ("machine_service.agent_report_applied", "device_id"): AuditReference(R, "devices.Device"),
     ("machine_service.agent_report_applied", "service_request_id"): AuditReference(R, "machines.MachineServiceRequest"),
     ("machine_service.agent_report_applied", "printer_job_id"): AuditReference(R, "devices.PrinterJob"),
+    ("machine_service.reported_material_waived", "job_id"): AuditReference(R, "devices.PrinterJob"),
     ("machine_service.agent_report_refused", "device_id"): AuditReference(R, "devices.Device"),
     ("machine_service.agent_report_refused", "service_request_id"): AuditReference(S, "machines.MachineServiceRequest"),
 }

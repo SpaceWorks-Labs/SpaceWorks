@@ -54,6 +54,22 @@ def active_grants(viewer, now=None):
     return PlatformPiiAccessGrant.objects.filter(actor=viewer, opened_at__lte=now, **_open_q(now))
 
 
+def open_windows(viewer):
+    """``(space ids, person ids)`` a platform superadmin may identify people in now; ``None`` for anyone else.
+
+    Search, sort and filters use it, so they never confirm a name the row itself shows masked.
+    """
+    if viewer is None or not is_platform_superadmin(viewer):
+        return None
+    spaces, people = set(), set()
+    for space_id, subject_id in active_grants(viewer).values_list("makerspace_id", "subject_id"):
+        if subject_id is not None:
+            people.add(subject_id)
+        else:
+            spaces.add(space_id)
+    return spaces, people
+
+
 def _audit_spaces(grant):
     """The spaces an audit row is written to: the window's space, or the person's spaces."""
     if grant.makerspace_id is not None:

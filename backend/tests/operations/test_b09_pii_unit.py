@@ -39,7 +39,7 @@ class LedgerHolderTests(SimpleTestCase):
     @override_settings(PII_ENCRYPTION_ENABLED=False)
     def test_search_and_sort_only_reach_borrowers_the_viewer_may_see(self):
         filters = {"search": "asha", "sort": "holder"}
-        with patch.object(ledger_visibility, "active_grants") as grants:
+        with patch("apps.accounts.pii_access.active_grants") as grants:
             grants.return_value.values_list.return_value = [(77, None), (None, 88)]
             limited = str(ordered_queryset(SPACE, filters=filters, viewer=_superadmin()).query)
         with patch.object(ledger_visibility, "narrow_user_queryset", side_effect=lambda rows, *a: rows):

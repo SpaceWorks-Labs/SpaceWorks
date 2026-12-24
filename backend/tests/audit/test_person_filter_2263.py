@@ -15,7 +15,8 @@ from apps.audit.serializers_verification import VerificationRequestSerializer
 READER = SimpleNamespace(pk=77)
 
 
-def _sql(monkeypatch, term, spaces):
+def _sql(monkeypatch, term, spaces, windows=None):
+    monkeypatch.setattr("apps.audit.person_filter.open_windows", lambda actor: windows)
     monkeypatch.setattr(rbac, "makerspaces_for_action", lambda actor, action: spaces)
     return str(filter_person(READER, AuditLog.objects.all(), term).query)
 
@@ -31,6 +32,14 @@ def test_rows_about_a_member_need_the_right_to_manage_members_there(monkeypatch)
     nowhere = _sql(monkeypatch, "Ana", set())
     assert "accounts_user" in nowhere and "makerspacemembership" not in nowhere.replace(
         "makerspaces.makerspacemembership", "").lower()
+
+
+def test_a_platform_superadmin_finds_members_only_through_an_open_window(monkeypatch):
+    closed = _sql(monkeypatch, "Ana", {3}, windows=(set(), set()))
+    assert "makerspacemembership" not in closed.replace("makerspaces.makerspacemembership", "").lower()
+    assert "last_name" in closed  # who did it is a name the row shows
+    opened = _sql(monkeypatch, "Ana", {3}, windows=({3}, {44}))
+    assert '"user_id" IN (44)' in opened and opened.count('"makerspace_id" IN (3)') == 4
 
 
 @pytest.mark.parametrize("term", ["", "   ", None])

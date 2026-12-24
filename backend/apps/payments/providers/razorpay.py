@@ -271,8 +271,7 @@ class RazorpayProvider:
             raise ValueError("Expected a webhook event name and notes object.")
         # Use the delivery header for deduplication, or fall back to the event type and entity id.
         event_id = (
-            headers.get("X-Razorpay-Event-Id")
-            or headers.get("HTTP_X_RAZORPAY_EVENT_ID")
+            headers.get("X-Razorpay-Event-Id") or headers.get("HTTP_X_RAZORPAY_EVENT_ID")
             or f"{event_type}:{refund.get('id') or link.get('id') or payment.get('id') or order.get('id') or ''}"
         )
         event = WebhookEvent(

@@ -85,6 +85,8 @@ PRIVATE_COLUMNS = {
     "makerspaces.MemberProfile": {KEY: "avatar_key"},
     "makerspaces.MemberProject": {KEY: "image_key"},
     "hardware_requests.PublicProblemReport": {STAFF_NOTE: "triage_note"},
+    # Staff write it when they take a loan back. The borrower's own words are in ``ReturnEvent.remark``.
+    "hardware_requests.PublicToolLoan": {STAFF_NOTE: "return_notes"},
     "hardware_requests.RequesterAccountability": {STAFF_NOTE: "description"},
     "integrations.MessagingDelivery": {MIXED_TEXT: "context"},
     "machines.CertificationGrant": {STAFF_NOTE: "notes"},

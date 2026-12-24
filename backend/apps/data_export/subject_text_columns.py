@@ -75,7 +75,7 @@ _READABLE = {
         "requester_name requester_username"),
     "hardware_requests.HardwareRequestItem": "issue_checklist",
     "hardware_requests.PublicProblemReport": "note",
-    "hardware_requests.PublicToolLoan": "asset_ids qr_ids return_notes target_label target_type",
+    "hardware_requests.PublicToolLoan": "asset_ids qr_ids target_label target_type",
     "hardware_requests.ReturnEvent": "kit_checklist",
     "id_programmes.IdProgrammeCard": "answers email id_number name photo_consent_version photo_content_type",
     "integrations.MessagingConsent": "phone_e164",

@@ -253,7 +253,8 @@ certificate contact; Enter keeps plain HTTP on this computer), the makerspace na
 the timezone and your email. Everything else takes the recommended answer: one makerspace, bundled
 storage, the organization named after the makerspace, the admin username `admin` with a generated
 password, no control-plane web access, no runner, and every area follow-up at its default. With Events
-and a domain it also adds the virus scanner, without asking. Online
+and a domain it also adds the virus scanner, but only when at least 5 GiB of memory is free;
+otherwise it says the scanner was left off and [how to turn it on later](hosting/quick-install.md#turn-on-the-virus-scanner-later). Online
 payment keys are added later in Settings. Quick setup is interactive only; an answers file
 (`--non-interactive --answers-file`) always takes the full questionnaire below.
 
@@ -465,7 +466,8 @@ sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<instal
   `restore` command, pass `SPACEWORKS_RESTORE_REPLACE=1` to the launcher through `sudo`, or type the database
   name when asked.
 - **Safety.** The runtime pointer and the owner login must name the same database; a pre-restore dump is written to
-  the private work directory before anything is replaced and is put back if the restore fails or is interrupted.
+  a root-only directory before anything is replaced and is put back if the restore fails or is interrupted. The
+  archive's own dump is used only when its bytes match the archive's signature.
 - **Version.** The client is chosen by the server's major version (16 or 17); a different server major is refused.
 - **Pooler.** Use the direct connection or the session pooler (Supabase port 5432); a transaction pooler is refused.
 - **Provider limits.** If the provider will not let the owner end its own internal sessions, that step is skipped with

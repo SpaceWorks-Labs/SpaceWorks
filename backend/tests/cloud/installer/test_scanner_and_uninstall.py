@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -148,3 +149,30 @@ if [[ -n "$DEPLOYMENT_SUFFIX" ]]; then printf '%s\n' "$DEPLOYMENT_SUFFIX"; fi
         capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == expected
+
+
+@pytest.mark.parametrize(("meminfo", "scanner", "said"), [
+    ("MemTotal: 8000000 kB\nMemAvailable: 5242880 kB\n", True, "File scanning: on."),
+    ("MemTotal: 8000000 kB\nMemAvailable: 5242879 kB\n", False, "it has 5119 MiB free"),
+    ("MemTotal: 8000000 kB\n", False, "its free memory could not be read"),
+])
+def test_quick_setup_adds_the_scanner_only_when_memory_allows(tmp_path, meminfo, scanner, said):
+    (tmp_path / "meminfo").write_text(meminfo, encoding="utf-8")
+    script = (
+        'source "$HELPER"; SETUP_SELECTED_AREAS=inventory,events; HTTPS_MODE=2; SETUP_QUICK=Y; '
+        'ask_setup_scanner; echo "MODE=$SETUP_SCAN_MODE"')
+    result = subprocess.run(
+        [BASH, "-c", "set -euo pipefail; " + script], text=True, capture_output=True, timeout=30,
+        env={**os.environ, "HELPER": (ROOT / "scripts/installer/setup-scan.sh").as_posix(),
+             "SETUP_MEMINFO_FILE": (tmp_path / "meminfo").as_posix()})
+    assert result.returncode == 0, result.stderr
+    assert said in result.stdout
+    assert f"MODE={'bundled' if scanner else 'none'}\n" in result.stdout
+    # Left off is said with the reason and the way back; the guide section must exist.
+    assert ("left off" in result.stdout and "#turn-on-the-virus-scanner-later" in result.stdout) is not scanner
+    guide = (ROOT / "docs/hosting/quick-install.md").read_text(encoding="utf-8")
+    assert "## Turn on the virus scanner later\n" in guide
+    for line in ("UPLOAD_SCAN_POLICY=clamav", "CLAMD_HOST=clamav", "CLAMD_PORT=3310", "COMPOSE_PROFILES=clamav"):
+        assert line in guide
+    image = re.search(r"image: (clamav/\S+)", (ROOT / "docker-compose.scanner.yml").read_text(encoding="utf-8")).group(1)
+    assert f"docker pull {image}" in guide

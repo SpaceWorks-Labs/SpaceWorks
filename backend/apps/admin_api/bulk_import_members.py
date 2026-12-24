@@ -77,6 +77,9 @@ def normalise(row, mapping):
            "notes": _text(row, mapping, "notes")[:4000],
            "record_only": _text(row, mapping, "record_only").lower() in ("yes", "y", "true", "1")}
     errors = []
+    if any(isinstance(value, str) and "\x00" in value for value in out.values()):  # no column stores a NUL
+        errors.append("text_invalid")
+        out = {key: value.replace("\x00", "") if isinstance(value, str) else value for key, value in out.items()}
     if state_code and state_code not in STATE_NAMES:
         errors.append("state_code_invalid")
     if gstin and (not GSTIN_PATTERN.fullmatch(gstin) or gstin[:2] not in STATE_NAMES
@@ -84,6 +87,8 @@ def normalise(row, mapping):
         errors.append("gstin_invalid")
     try:
         validate_email(email)
+        if len(email) > 254:
+            raise DjangoValidationError("")
     except DjangoValidationError:
         errors.append("email_invalid")
     for field in ("starts_on", "ends_on"):

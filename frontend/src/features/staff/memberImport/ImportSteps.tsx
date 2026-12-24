@@ -12,6 +12,7 @@ const REASONS = (): Record<string, string> => ({
   already_member: t`Already an active member here`,
   open_request_exists: t`An invitation or import for this person is already open`,
   state_code_invalid: t`State code not understood`, gstin_invalid: t`GSTIN is not valid`,
+  text_invalid: t`A cell holds a character that cannot be stored`,
 });
 
 export function ImportIntro() {

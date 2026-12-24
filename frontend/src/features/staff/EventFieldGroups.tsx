@@ -52,7 +52,7 @@ export function EventMoreFields({ values, setValues, settings, details, price, a
   const cutoffMode = values.registration_cutoff_at !== null ? "absolute" : values.registration_cutoff_lead_minutes !== null ? "lead" : "none";
   return <>
     <EventField label={t`Event accent`} settings={settings} helper={t`A Space Works colour for this event's decorative accents.`}><select className="desk-input w-full" disabled={details} value={values.accent_preset ?? ""} onChange={event => set("accent_preset", event.target.value as EventFormValues["accent_preset"])}>
-      {[["", "Use site theme"], ["maker_teal", "Maker Teal"], ["workshop_orange", "Workshop Orange"], ["citron", "Citron"], ["sky_blue", "Sky Blue"], ["warm_yellow", "Warm Yellow"]].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      {[["", t`Use site theme`], ["maker_teal", t`Maker Teal`], ["workshop_orange", t`Workshop Orange`], ["citron", t`Citron`], ["sky_blue", t`Sky Blue`], ["warm_yellow", t`Warm Yellow`]].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></EventField>
     <EventField label={t`Description`} settings={settings} wide><textarea className="desk-input w-full min-h-24" value={values.description} onChange={(e) => set("description", e.target.value)} disabled={details} /></EventField>
     <EventField label={t`Tags (comma separated)`} settings={settings}><input className="desk-input w-full" value={(values.tags ?? []).join(",")} disabled={details} onChange={(e) => set("tags", e.target.value.split(","))} /></EventField>

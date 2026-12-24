@@ -12,11 +12,13 @@ import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { BillingContacts } from "./BillingContacts";
 import { PagePager } from "../../../components/ui/PagePager";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** The space's hosting invoices; an open one can be paid online when the platform takes online payments. */
 export function SpaceInvoices({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const invoices = useSpaceInvoices(makerspaceId, page);
+  useStepBackPage(invoices, page, setPage);
   const checkout = useInvoiceCheckout(makerspaceId);
   if (invoices.isLoading) return <LogoLoader size={48} className="min-h-24 py-3" />;
   if (invoices.isError) return <ErrorText resource={t`invoices`} onRetry={isRetryable(invoices.error) ? () => { void invoices.refetch(); } : undefined} />;

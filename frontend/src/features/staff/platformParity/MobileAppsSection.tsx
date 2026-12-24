@@ -8,6 +8,7 @@ import { useNativeApps, type NativeApp } from "./nativeAppsApi";
 import { PAGE_SIZE } from "./parityRequest";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const TONES = { pending: "neutral", approved: "success", revoked: "danger" } as const;
 const environmentLabel = (value: string) => ({ production: t`production`, development: t`development` } as Record<string, string>)[value] ?? value;
@@ -15,7 +16,7 @@ const statusLabel = (value: string) => ({ pending: t`Pending`, approved: t`Appro
 
 /** "<platform> · <environment> · <scope> · changed <when> · approved by <who>"; the relative time stays an element. */
 function AppMeta({ row }: { row: NativeApp }) {
-  const when = <RelativeTime date={row.updated_at} exact />;
+  const when = <RelativeTime date={row.updated_at} inline exact />;
   const approver = row.approved_by;
   return <>{row.platform === "apple" ? t`Apple` : t`Android`} · {environmentLabel(row.environment)} · {row.makerspace ? t`space #${ph({ makerspace: row.makerspace })}` : t`whole deployment`}
     {" · "}<Trans>changed {when}</Trans>{approver ? <> · {t`approved by ${approver}`}</> : null}</>;
@@ -27,6 +28,7 @@ export function MobileAppsSection() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const list = useNativeApps(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{t`Only one approved app per platform and environment serves the whole deployment. Revoking an app ends every device sign-in it issued; the record stays for the audit trail.`}</p>

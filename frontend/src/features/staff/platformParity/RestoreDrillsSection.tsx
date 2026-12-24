@@ -8,6 +8,7 @@ import { useDrillOverview, useDrillReports, type DrillReport } from "./restoreDr
 import { RunDrillForm } from "./RunDrillForm";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** The restore error codes a drill can record (backup SpaceRestoreError); unknown codes show raw. */
 function drillErrorLabel(code: string): string {
@@ -50,6 +51,7 @@ function DrillTimes({ report }: { report: DrillReport }) {
 function Reports() {
   const [page, setPage] = useState(1);
   const list = useDrillReports(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <section className="grid gap-3" aria-labelledby="drill-reports-heading">
     <h3 id="drill-reports-heading" className="title-section">{t`Drill reports`}</h3>

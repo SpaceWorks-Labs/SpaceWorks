@@ -16,6 +16,7 @@ import { getSpaceHealth, healthKey, listSpaceHealth, PAGE_SIZE, percentLevel, ty
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** `/admin/platform-limits/<id>` is one space's limits page; the inbox notice's `/admin/platform/spaces/<id>/limits` lands there too. */
 export const spaceLimitsHref = (id: number) => consoleSessionHref(`/admin/platform-limits/${id}`, "platform");
@@ -54,6 +55,7 @@ function SpacesLimitsList() {
   const [page, setPage] = useState(1);
   const term = useDebouncedValue(search.trim(), 300);
   const list = useQuery({ queryKey: [...healthKey, "", term, page], queryFn: () => listSpaceHealth({ search: term, page }), placeholderData: keepPreviousData });
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
     <Field label={t`Search spaces`}><SearchField className="desk-input" value={search} placeholder={t`Name, slug or code`}

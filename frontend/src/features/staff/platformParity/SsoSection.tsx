@@ -9,6 +9,7 @@ import { SsoProviderForm } from "./SsoProviderForm";
 import { useOidcProviders, useUpdateOidcProvider, type OidcProvider } from "./ssoApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function ToggleDialog({ provider, onClose }: { provider: OidcProvider; onClose: () => void }) {
   const update = useUpdateOidcProvider(provider.id);
@@ -41,6 +42,7 @@ export function SsoSection() {
   const [editing, setEditing] = useState<number | null>(null);
   const [clearing, setClearing] = useState<OidcProvider | null>(null);
   const list = useOidcProviders(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
     <p className="text-sm text-muted">
@@ -52,7 +54,7 @@ export function SsoSection() {
       : <div className="grid gap-3">{rows.map(provider => <div key={provider.id} className="grid gap-2"><ListRow title={provider.display_name}
         meta={<>{t`${ph({ providerSlug: provider.slug })} · ${ph({ issuer: provider.issuer })} · client ${ph({ clientId: provider.client_id })}`}
           {" · "}{provider.allow_auto_link ? t`links verified emails` : t`never links by email`}
-          {" · "}<Trans>changed <RelativeTime date={provider.updated_at} exact /></Trans></>}
+          {" · "}<Trans>changed <RelativeTime date={provider.updated_at} inline exact /></Trans></>}
         right={<div className="flex flex-wrap items-center gap-2">
           <button type="button" className="desk-button" aria-expanded={editing === provider.id} aria-label={t`Edit ${ph({ providerDisplayName: provider.display_name })}`}
             onClick={() => setEditing(editing === provider.id ? null : provider.id)}>{t`Edit`}</button>

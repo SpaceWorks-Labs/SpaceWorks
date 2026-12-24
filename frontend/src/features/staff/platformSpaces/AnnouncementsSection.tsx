@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "./spacesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const STATUS = (): Record<Announcement["status"], [string, Tone]> => ({
   scheduled: [t`Scheduled`, "info"], live: [t`Live`, "success"], ended: [t`Ended`, "neutral"], cancelled: [t`Cancelled`, "neutral"],
@@ -58,6 +59,7 @@ export function AnnouncementsSection() {
   const [cancelling, setCancelling] = useState<Announcement | null>(null);
   const [composing, setComposing] = useState(false);
   const list = useAnnouncements(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
     <CollapsibleSection title={t`New announcement`} open={composing} onToggle={() => setComposing(!composing)}><AnnouncementForm /></CollapsibleSection>
@@ -65,8 +67,8 @@ export function AnnouncementsSection() {
       : list.isError ? <ErrorText resource={t`announcements`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No announcements yet.`} />
       : <div className="grid gap-3">{rows.map(row => <ListRow key={row.id} title={row.title}
-        meta={<>{t`${ph({ severityLabel: severityLabels()[row.severity] ?? row.severity })} · ${ph({ audience: audience(row) })}`} · <Trans>starts <RelativeTime date={row.starts_at} exact /></Trans>
-          {row.ends_at ? <> · <Trans>ends <RelativeTime date={row.ends_at} exact /></Trans></> : null}
+        meta={<>{t`${ph({ severityLabel: severityLabels()[row.severity] ?? row.severity })} · ${ph({ audience: audience(row) })}`} · <Trans>starts <RelativeTime date={row.starts_at} inline exact /></Trans>
+          {row.ends_at ? <> · <Trans>ends <RelativeTime date={row.ends_at} inline exact /></Trans></> : null}
           {extras(row)}</>}
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={STATUS()[row.status][0]} tone={STATUS()[row.status][1]} />

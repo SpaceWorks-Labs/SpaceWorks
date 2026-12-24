@@ -12,6 +12,7 @@ import { PAGE_SIZE } from "./parityRequest";
 import { SingleSpaceSelect, type PickedSpace } from "./SingleSpaceSelect";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Scope = { spaceId: number; surface: ChatTemplateSurface };
 
@@ -24,7 +25,7 @@ function DeleteDialog({ spaceId, surface, row, onClose }: Scope & { row: ChatTem
 
 /** "changed <when>" as one message, the relative time kept as its own element. */
 function ChangedAt({ at }: { at: string }) {
-  const when = <RelativeTime date={at} exact />;
+  const when = <RelativeTime date={at} inline exact />;
   return <Trans>changed {when}</Trans>;
 }
 
@@ -35,6 +36,7 @@ export function ChatTemplateList({ space, surface = "platform" }: { space: Picke
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<ChatTemplate | null>(null);
   const list = useChatTemplates(space.id, page, surface);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   const choices = list.data?.choices ?? [];
   const name = space.name;

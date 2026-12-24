@@ -9,6 +9,7 @@ import { SelfhostMoveDialog } from "./SelfhostMoveDialog";
 import { moveStatusLabels, useMoveDownload, useSelfhostMoves, type MoveAction, type MoveStatus, type SelfhostMove } from "./selfhostMovesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const TONES: Record<MoveStatus, Tone> = {
   requested: "info", approved: "accent", exporting: "warn", exported: "success", rejected: "neutral", failed: "danger", cancelled: "neutral",
@@ -27,9 +28,9 @@ function failureLabel(code: string): string {
 }
 
 function Meta({ move }: { move: SelfhostMove }) {
-  const requested = <RelativeTime date={move.requested_at} exact />;
-  const decided = move.decided_at ? <RelativeTime date={move.decided_at} exact /> : null;
-  const exported = move.exported_at ? <RelativeTime date={move.exported_at} exact /> : null;
+  const requested = <RelativeTime date={move.requested_at} inline exact />;
+  const decided = move.decided_at ? <RelativeTime date={move.decided_at} inline exact /> : null;
+  const exported = move.exported_at ? <RelativeTime date={move.exported_at} inline exact /> : null;
   const { note, decision_note: decisionNote, recipient_fingerprint: fingerprint } = move;
   const digest = move.artifact_sha256.slice(0, 16);
   const failure = failureLabel(move.failure_code);
@@ -67,6 +68,7 @@ export function SelfhostMovesSection() {
   const [page, setPage] = useState(1);
   const [acting, setActing] = useState<{ move: SelfhostMove; action: MoveAction } | null>(null);
   const list = useSelfhostMoves(status, page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
     <p className="text-sm text-muted">

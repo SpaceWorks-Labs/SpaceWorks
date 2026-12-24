@@ -8,6 +8,7 @@ import { PAGE_SIZE } from "../../platformParity/parityRequest";
 import { useRehydrate, useUploads, type Destination, type Upload } from "./offsiteApi";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { isRetryable } from "../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 const STATES = (): Record<string, [string, Tone]> => ({
   pending: [t`Pending`, "neutral"], uploading: [t`Uploading`, "info"], bytes_verified: [t`Verified copy`, "success"],
@@ -34,9 +35,9 @@ export function offsiteErrorLabel(code: string): string {
 
 /** "verified <when>" / "uploaded <when>" / "N attempts", then " · expires <when>"; relative times stay elements. */
 function UploadMeta({ upload }: { upload: Upload }) {
-  const expires = upload.expires_at ? <RelativeTime date={upload.expires_at} exact /> : null;
-  const verified = upload.verified_at ? <RelativeTime date={upload.verified_at} exact /> : null;
-  const uploaded = upload.uploaded_at ? <RelativeTime date={upload.uploaded_at} exact /> : null;
+  const expires = upload.expires_at ? <RelativeTime date={upload.expires_at} inline exact /> : null;
+  const verified = upload.verified_at ? <RelativeTime date={upload.verified_at} inline exact /> : null;
+  const uploaded = upload.uploaded_at ? <RelativeTime date={upload.uploaded_at} inline exact /> : null;
   return <>{verified ? <Trans>verified {verified}</Trans> : uploaded ? <Trans>uploaded {uploaded}</Trans>
     : plural(ph({ attempts: upload.attempts }), { one: "# attempt", other: "# attempts" })}
     {expires ? <Trans> · expires {expires}</Trans> : null}
@@ -57,6 +58,7 @@ export function OffsiteUploads({ destination }: { destination: Destination }) {
   const [page, setPage] = useState(1);
   const [restoring, setRestoring] = useState<Upload | null>(null);
   const list = useUploads(destination.id, page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   if (list.isLoading) return <LogoLoader size={48} className="min-h-20 py-3" />;
   if (list.isError) return <ErrorText resource={t`offsite uploads`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />;

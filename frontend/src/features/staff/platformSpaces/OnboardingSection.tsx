@@ -8,6 +8,7 @@ import { PAGE_SIZE } from "./spacesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export const SELF_HOST_NOTE = () => t`Onboarding requests appear once this install hosts other makerspaces (set the platform domain).`;
 
@@ -20,6 +21,7 @@ export function OnboardingSection() {
   const [openId, setOpenId] = useState<number | null>(null);
   const term = useDebouncedValue(search.trim(), 300);
   const list = useHostingRequests(status, page, kind, term);
+  useStepBackPage(list, page, setPage);
   if (isSelfHost(list.error)) return <p className="text-sm text-muted">{SELF_HOST_NOTE()}</p>;
   // The server filters by `requested_kind`; this repeats it on the page so an older server never mixes kinds in.
   const rows = (list.data?.results ?? []).filter(row => !kind || requestedKind(row) === kind);

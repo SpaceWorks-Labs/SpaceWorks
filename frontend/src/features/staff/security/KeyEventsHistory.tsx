@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorText, Pagination, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export type KeyEvent = {
   id: number; kind: string; status: string; from_version: number | null; to_version: number | null;
@@ -33,6 +34,7 @@ export function KeyEventsHistory({ makerspaceId }: { makerspaceId: number }) {
   const query = useQuery({ queryKey: ["security-key-events", makerspaceId, page], retry: false,
     queryFn: () => staffRequest<Page | KeyEvent[]>(`/admin/makerspaces/${makerspaceId}/security/key-events?page=${page}`) });
   const results = Array.isArray(query.data) ? query.data : query.data?.results ?? [];
+  useStepBackPage({ ...query, data: { results } }, page, setPage);
   const count = Array.isArray(query.data) ? query.data.length : query.data?.count ?? results.length;
   if (query.isLoading) return <LogoLoader label={t`Loading key history…`} size={48} className="min-h-16 py-3" />;
   if (query.error) return <ErrorText message={query.error.message} />;

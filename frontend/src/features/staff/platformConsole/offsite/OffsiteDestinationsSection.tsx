@@ -12,6 +12,7 @@ import { useDestinations, useProbeDestination, usePushNow, useRetireDestination,
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 function RetireDialog({ destination, onClose }: { destination: Destination; onClose: () => void }) {
   const retire = useRetireDestination();
@@ -23,7 +24,7 @@ function RetireDialog({ destination, onClose }: { destination: Destination; onCl
 
 /** " · keeps N days · last copy <when>": each clause one message, the relative time kept as an element. */
 function DestinationMeta({ destination, where }: { destination: Destination; where: string }) {
-  const lastCopy = destination.last_success_at ? <RelativeTime date={destination.last_success_at} exact /> : null;
+  const lastCopy = destination.last_success_at ? <RelativeTime date={destination.last_success_at} inline exact /> : null;
   return <>{where}{plural(ph({ retentionDays: destination.retention_days }), { one: " · keeps # day", other: " · keeps # days" })}
     {lastCopy ? <Trans> · last copy {lastCopy}</Trans> : t` · no copy yet`}</>;
 }
@@ -65,6 +66,7 @@ export function OffsiteDestinationsSection() {
   const [adding, setAdding] = useState(false);
   const [retiring, setRetiring] = useState<Destination | null>(null);
   const list = useDestinations(page);
+  useStepBackPage(list, page, setPage);
   const push = usePushNow();
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">

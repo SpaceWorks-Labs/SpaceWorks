@@ -19,6 +19,7 @@ import { BulkLimitsApply } from "./BulkLimitsApply";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function SpaceDialog({ card, kind, onClose }: { card: HealthCard; kind: DialogKind; onClose: () => void }) {
   if (kind === "transfer") return <TransferOwnershipDialog card={card} onClose={onClose} />;
@@ -38,6 +39,7 @@ export function HealthSection({ managedPlans }: { managedPlans: boolean }) {
   const term = useDebouncedValue(search.trim(), 300);
   const list = useQuery({ queryKey: [...healthKey, state, term, page], queryFn: () => listSpaceHealth({ state, search: term, page }),
     placeholderData: keepPreviousData });
+  useStepBackPage(list, page, setPage);
   const [dialog, setDialog] = useState<{ card: HealthCard; kind: DialogKind } | null>(null);
   const [details, setDetails] = useState<HealthCard | null>(null);
   const rows = list.data?.results ?? [];

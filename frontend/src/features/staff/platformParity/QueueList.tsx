@@ -5,6 +5,7 @@ import { PAGE_SIZE } from "./parityRequest";
 import { useQueue, type QueueKind } from "./requestsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export const QUEUE_TONES: Record<string, Tone> = {
   pending: "info", approved: "success", declined: "neutral", rejected: "neutral", withdrawn: "neutral",
@@ -22,6 +23,7 @@ export function QueueList<T extends { id: number }>({ kind, title, resource, sta
   const [status, setStatus] = useState("pending");
   const [page, setPage] = useState(1);
   const list = useQueue<T>(kind, status, page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   const headingId = `queue-${kind}`;
   return <section className="grid gap-3" aria-labelledby={headingId}>

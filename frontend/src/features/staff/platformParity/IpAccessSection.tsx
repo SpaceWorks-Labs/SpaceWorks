@@ -9,6 +9,7 @@ import { useDeleteIpRule, useIpBlocks, useIpRules, useUnblock, type IpBlock, typ
 import { PAGE_SIZE } from "./parityRequest";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const pages = (count = 0) => Math.max(1, Math.ceil(count / PAGE_SIZE));
 
@@ -29,16 +30,16 @@ function UnblockDialog({ block, onClose }: { block: IpBlock; onClose: () => void
 
 /** "expires <when> · added <when> by <who>": each clause one message, relative times kept as elements. */
 function RuleMeta({ rule }: { rule: IpRule }) {
-  const added = <RelativeTime date={rule.created_at} exact />;
+  const added = <RelativeTime date={rule.created_at} inline exact />;
   const by = rule.created_by;
-  const expires = rule.expires_at ? <RelativeTime date={rule.expires_at} exact /> : null;
+  const expires = rule.expires_at ? <RelativeTime date={rule.expires_at} inline exact /> : null;
   return <>{rule.note ? `${rule.note} · ` : ""}{expires ? <Trans>expires {expires}</Trans> : t`no expiry`}
     {by ? <Trans> · added {added} by {by}</Trans> : <Trans> · added {added}</Trans>}</>;
 }
 
 function BlockMeta({ block }: { block: IpBlock }) {
-  const until = <RelativeTime date={block.blocked_until} exact />;
-  const started = <RelativeTime date={block.created_at} exact />;
+  const until = <RelativeTime date={block.blocked_until} inline exact />;
+  const started = <RelativeTime date={block.created_at} inline exact />;
   return block.active ? <Trans>blocked until {until} · started {started}</Trans> : <Trans>ended {until} · started {started}</Trans>;
 }
 
@@ -47,6 +48,7 @@ function RulesList() {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<IpRule | null>(null);
   const list = useIpRules(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <section className="grid gap-3" aria-labelledby="ip-rules-heading">
     <h3 id="ip-rules-heading" className="title-section">{t`Rules`}</h3>
@@ -71,6 +73,7 @@ function BlocksList() {
   const [page, setPage] = useState(1);
   const [lifting, setLifting] = useState<IpBlock | null>(null);
   const list = useIpBlocks(page);
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <section className="grid gap-3" aria-labelledby="ip-blocks-heading">
     <h3 id="ip-blocks-heading" className="title-section">{t`Automatic blocks`}</h3>

@@ -73,7 +73,9 @@ FEATURE_EVENTS = {
                 # Parity O-B2: a join request sent back for changes (to the applicant) and resubmitted (to staff).
                 "changes_requested", "resubmitted",
                 # Decision 975: request-first form owed / reminder / hold (applicant), form handed back (staff).
-                "accepted_awaiting_form", "form_reminder", "held", "form_completed"),
+                "accepted_awaiting_form", "form_reminder", "held", "form_completed",
+                # Decisions 2298/2314: what happens to a charge, or to money, after a plan closed.
+                "plan_closed", "plan_pay_by", "refund_due"),
     F.API_ACCESS: ("api_key_request_resolved", "subdomain_request_resolved", "email.failed", "scheduled_report",
                    "space_restore_completed", "space_restore_failed"),
     F.DEVICES: ("offline", "recovered",

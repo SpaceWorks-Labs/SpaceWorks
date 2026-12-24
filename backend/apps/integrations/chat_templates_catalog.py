@@ -152,6 +152,7 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     ("members", "changes_requested"), ("members", "resubmitted"),
     # Decision 975: the join-order notices (accepted / form reminder / hold go to the applicant; form_completed to staff).
     ("members", "accepted_awaiting_form"), ("members", "form_reminder"), ("members", "held"), ("members", "form_completed"),
+    ("members", "plan_closed"), ("members", "plan_pay_by"), ("members", "refund_due"),
     # Device Adapter API: the operator told their session is about to end (owner only).
     ("devices", "adapter_session_ending"),
     # Decision 221(f): the reporter's repair-closed notice (owner only; rooms=False, staff=False).

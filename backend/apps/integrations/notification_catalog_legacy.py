@@ -109,6 +109,7 @@ ROWS = (
     *group("members", "membership.application", "resubmitted form_completed", ("staff",)),
     # Decision 975: request-first form owed, its reminder, and a staff hold (owner notices).
     *group("members", "membership.application", "accepted_awaiting_form form_reminder held"),
+    *group("members", "membership.application", "plan_closed plan_pay_by refund_due"),
     *group("members", "membership.term", "renewal_due lapsed renewal_failed renewed grace_started", ("requester",)),
     *group("members", "membership.broadcast", "broadcast", ("requester",)),
     *group("members", "membership.vouch", "vouched", ("requester", "staff")),

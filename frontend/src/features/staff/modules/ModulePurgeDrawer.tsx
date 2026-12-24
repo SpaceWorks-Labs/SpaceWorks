@@ -8,17 +8,12 @@ import { staffRequest } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
 import { post } from "../platformSpaces/spacesApi";
 import { TypedConfirmDialog } from "../platformSpaceKeys/TypedConfirmDialog";
+import { purgeCounts } from "./purgeCounts";
 
 type Plan = { key: string; summary: string; installed: boolean };
 type Preview = { key: string; counts: Record<string, number>; private_keys: number; public_keys: number;
   pending_shop_charges: number };
 type PurgeRead = { plans: Plan[]; preview: Preview | null };
-
-/** "events.EventRegistration" reads as "Event registration"; the preview counts records, not Python classes. */
-function recordName(model: string) {
-  const words = (model.split(".").pop() ?? model).replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
   spaceId: number; name: string; labels: Record<string, string>; onClose: () => void;
@@ -44,7 +39,7 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (selected) heading.current?.focus(); }, [selected]);
   const label = (key: string) => labels[key] ?? key;
-  const counts = Object.entries(preview?.counts ?? {});
+  const counts = purgeCounts(preview?.counts ?? {});
   const hasData = Boolean(counts.length || preview?.private_keys || preview?.public_keys || preview?.pending_shop_charges);
 
   return <DetailDrawer open title={t`Module data of ${name}`} onClose={onClose}>
@@ -60,8 +55,8 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
         {previewQuery.isLoading ? <LogoLoader label={t`Counting rows and files`} size={48} /> : null}
         <ErrorBlock error={previewQuery.error} onRetry={() => void previewQuery.refetch()} />
         {preview && !previewQuery.error ? <>
-          {hasData ? <dl className="grid gap-2">{counts.map(([model, count]) => <div key={model} className="flex flex-wrap justify-between gap-2">
-            <dt className="break-words">{recordName(model)}</dt><dd>{formatNumber(count)}</dd></div>)}
+          {hasData ? <dl className="grid gap-2">{counts.map(({ name: record, count }) => <div key={record} className="flex flex-wrap justify-between gap-2">
+            <dt className="break-words">{record}</dt><dd>{formatNumber(count)}</dd></div>)}
             {preview.private_keys ? <div><dt>{t`Private storage keys`}</dt><dd>{formatNumber(preview.private_keys)}</dd></div> : null}
             {preview.public_keys ? <div><dt>{t`Public storage keys`}</dt><dd>{formatNumber(preview.public_keys)}</dd></div> : null}
             {preview.pending_shop_charges ? <div><dt>{t`Pending shop charges to void`}</dt><dd>{formatNumber(preview.pending_shop_charges)}</dd></div> : null}

@@ -6,6 +6,7 @@ never on OPTIONS. Order of decisions for one request:
 
 1. an ALLOW rule covering the client: no IP refusal at all;
 2. a DENY rule: 429 ``ip_blocked`` (``Retry-After`` when the rule expires);
+   then a body whose account cannot be read here: 413 or 415, before anything is counted (aud-security r3 R1);
 3. an automatic block, unless the named account's own remembered device bypasses it: on a CAPTCHA route where
    Turnstile is active, a valid token lets it through (``captcha_required`` /
    ``captcha_failed`` otherwise); elsewhere 429 ``ip_blocked`` with ``Retry-After``;
@@ -57,6 +58,15 @@ def _blocked(route, retry_after):
     if retry_after:
         response["Retry-After"] = str(int(retry_after))
     return response
+
+
+def _unreadable(route, status):
+    detail, code = ((gettext("This sign-in request is too large."), "payload_too_large")
+                    if status == sign_in_target.TOO_LARGE
+                    else (gettext("Send the sign-in as JSON or as a form."), "unsupported_media_type"))
+    if route == ADMIN_LOGIN:
+        return HttpResponse(detail, status=status, content_type="text/plain; charset=utf-8")
+    return JsonResponse({"detail": detail, "code": code}, status=status)
 
 
 def _captcha_refusal(code, action):
@@ -125,6 +135,8 @@ class LoginIPGuardMiddleware:
         verdict, retry_after = ip_rules.decision(source.address)
         if verdict == IP_DENY:
             return _blocked(route, retry_after)
+        if request.method in _UNSAFE and (unreadable := sign_in_target.refusal(request)):
+            return _unreadable(route, unreadable)
         action = turnstile.CAPTCHA_ROUTES.get(route)
         hosts = turnstile.token_hosts(request, route) if action and request.method in _UNSAFE else frozenset()
         if verdict != IP_ALLOW:

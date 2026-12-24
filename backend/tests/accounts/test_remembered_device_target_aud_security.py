@@ -31,7 +31,7 @@ def _request(route, payload):
 
 
 @pytest.mark.parametrize("payload,expected", [
-    (b'{"username": "ada"}', "ada"), (b'{"username": 7}', ""), (b"[[[]]]", ""), (b"{", ""), (b"", "")])
+    (b'{"username": "ada"}', "ada"), (b'{"username": 7}', "7"), (b'{"username": true}', ""), (b"[[[]]]", ""), (b"{", ""), (b"", "")])
 def test_the_identifier_is_read_from_a_small_json_object_only(payload, expected):
     request = _request("auth-login", payload)
     assert sign_in_target.identifier_in(sign_in_target.body(request), request) == expected
@@ -51,7 +51,11 @@ def test_an_extra_field_never_changes_whose_device_is_asked(monkeypatch, route, 
     others = {name: "caller" for name in ("username", "email", "identifier", "phone", "challenge") if name != field}
 
     def bypasses(payload):
-        return ip_guard.device_bypasses_auto_block(_request(route, json.dumps(payload)))
+        request = _request(route, json.dumps(payload))
+        if route == "admin:login":  # the /control/ page reads a form and never JSON
+            request = RequestFactory().post("/", data=payload)
+            request.resolver_match = SimpleNamespace(view_name=route)
+        return ip_guard.device_bypasses_auto_block(request)
 
     assert bypasses({field: "caller"}) is True
     assert bypasses({field: "victim-value", **others}) is False
@@ -73,11 +77,12 @@ def test_every_guarded_route_that_names_an_account_is_listed_and_the_rest_get_no
     routes = set(walk(get_resolver().url_patterns))
     listed = {name for name in sign_in_target.FIELD_BY_ROUTE if name != "admin:login"}
     assert listed <= routes
-    #: These read no account name: a provider token, a passkey, a claim code, an intent id or the signed-in person.
+    #: These read no account name: a provider token, a passkey, a claim code, a mailed link, an intent id or the signed-in person.
     assert routes - listed == {
         "auth-account-merge-passkey-options", "auth-account-merge-prove", "auth-account-restore-social-complete",
         "auth-claim-redeem", "auth-email-verification-confirm", "auth-email-verification-resend",
-        "auth-passkeys-authenticate-options", "auth-passkeys-authenticate-verify", "auth-staff-invitation-accept",
+        "auth-passkeys-authenticate-options", "auth-passkeys-authenticate-verify", "auth-security-alerts-sign-in",
+        "auth-staff-invitation-accept",
         "device-passkey-login", "device-passkey-options", "social-github-browser-callback",
         "social-github-browser-start", "social-github-device", "social-github-device-start", "social-hosted-exchange",
         "social-apple", "social-google", "social-nonce", "social-oidc", "social-oidc-browser-callback", "social-oidc-browser-start",

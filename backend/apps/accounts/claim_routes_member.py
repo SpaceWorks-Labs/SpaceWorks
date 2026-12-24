@@ -229,6 +229,9 @@ MEMBER_CLAIM_ROUTES = {
         ownership=RowOwnership.MIXED_REFUSED,
     ) for name in ("member-event-ticket", "member-event-ticket-png")
        for method in ("GET", "HEAD")},
+    **{("member-event-registration-answers", method): Refused(gettext_noop("event answers can belong to a foreign-hosted registration"),
+        ownership=RowOwnership.MIXED_REFUSED) for method in ("GET", "HEAD", "PATCH")},
+    **_options("member-event-registration-answers"),
     **{("member-event-equipment", method): Refused(
         gettext_noop("event equipment lists the holder's own loans for a registration"),
         ownership=RowOwnership.MIXED_REFUSED,

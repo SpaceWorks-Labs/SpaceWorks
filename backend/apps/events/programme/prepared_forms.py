@@ -18,6 +18,7 @@ from apps.accounts.saved_details.subject_binding import VerifiedIntentBinding
 from apps.events.answer_derivations.preparation import prepare_derivations, source_dob
 from apps.events.answer_derivations.subjects import require_member, require_owner
 from apps.events.hackathons.api_context import form_descriptor
+from apps.forms_schema.questions import form_questions
 from apps.forms_schema.submission import validate_submission
 
 _binding = ContextVar("validated_event_save_binding", default=None)
@@ -58,6 +59,8 @@ class PreparedForm:
     consent_revision: int | None = None
     # (validated input, choices, versions) of an explicit save, for cross-form conflict checks.
     save_check: tuple | None = field(default=None, repr=False)
+    # The version of the registration whose stored answers an edit was merged with.
+    base_version: int | None = None
 
 
 def saved_dob(*, actor_id, version):
@@ -71,7 +74,8 @@ def saved_dob(*, actor_id, version):
     return open_value(row, "value_envelope")
 
 
-def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers=None):
+def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers=None, keep_ages=False):
+    """`keep_ages`: a stored age that this edit does not send stays as it is, instead of being worked out again."""
     from apps.events.models_event import Event
     event = Event.objects.select_related("makerspace").get(pk=subject.event_id)
     require_member(actor_id)
@@ -111,13 +115,17 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
                                 **supplied_choices}
     if "custom_answers" in data:
         raise ValidationError({"code": "answer_field_conflict", "fields": {"custom_answers": [gettext("Use answers.")]}})
+    kept = {}
     if previous_answers:
+        from .answer_merge import carried_answers, kept_ages
+        if keep_ages:
+            kept = kept_ages(original, previous_answers, data, subject)
+            for question in form_questions(validation_schema):
+                question["required"] = question.get("required", False) and question["id"] not in kept
         prior = json.loads(previous_answers) if isinstance(previous_answers, str) else previous_answers
         questions = original.get("questions", []) if isinstance(original, dict) else (original or [])
         current_ids = {row["id"] for row in questions}
-        values = {row["id"]: row["value"] for row in prior.get("answers", [])
-                  if "value" in row and row["id"] in current_ids}
-        data["answers"] = {**values, **data.get("answers", {})}
+        data["answers"] = {**carried_answers(original, prior), **(data.get("answers") or {})}
         from apps.events.answer_derivations.models import EventAnswerDerivation
         from apps.events.answer_derivations.subjects import subject_filter
         from apps.events.answer_derivations.crypto import decrypt_source
@@ -125,7 +133,7 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
                          if row.get("type") == "age_at_event" and row["id"] in current_ids}
         data.setdefault("derivations", {})
         for question_id, descriptor in prior_sources.items():
-            if question_id in data["derivations"]:
+            if question_id in data["derivations"] or question_id in kept:
                 continue
             source = EventAnswerDerivation.objects.filter(**subject_filter(subject), question_id=question_id,
                 pk=descriptor["derivation_id"]).first()
@@ -144,11 +152,16 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
     provisional = validated.snapshot_with_derivations({qid: 1 for qid in validated.derivations}) if validated.derivations else validated.snapshot
     if provisional is None:
         provisional = {"version": 2, "answers": []}
+    if kept:
+        from .answer_merge import with_kept_ages
+        provisional = with_kept_ages(provisional, kept, original, validated.visible_question_ids)
     sources = prepare_derivations(actor_id=actor_id, subject=subject, derivations=validated.derivations,
         visible_question_ids=validated.visible_question_ids, form_sha256=form_hash,
         canonical_answer_sha256=digest(provisional), saved_dob_loader=saved_dob,
         explicit_dob=(validated.explicit_dob_values or (None,))[0], reopening=reopening)
     snapshot = validated.snapshot_with_derivations({s.question_id: s.pk for s in sources.sources}) if sources else provisional
+    if kept and sources:
+        snapshot = with_kept_ages(snapshot, kept, original, validated.visible_question_ids)
     # Source preparation and saved intent must bind the same final canonical IDs.
     if sources:
         from dataclasses import replace

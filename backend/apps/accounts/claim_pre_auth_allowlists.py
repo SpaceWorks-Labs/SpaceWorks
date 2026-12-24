@@ -96,6 +96,10 @@ POLICY_OVERRIDE_ALLOWLIST = {
     "apps.events.throttles.CollaborativeRegistrationThrottle": {
         "_apply_space_limit", "_tier", "allow_request", "get_cache_key", "_consume_slot", "wait"
     },
+    # A member's own answers: only PATCH spends the scope; the override set is its MemberPrincipalRateThrottle base's.
+    "apps.events.throttles.AnswerChangeThrottle": {
+        "_apply_space_limit", "_tier", "allow_request", "get_cache_key", "_consume_slot", "wait"
+    },
     # Public feedback reads and submissions take separate budgets. The scope is chosen in
     # `allow_request` rather than a view-level `get_throttles()` override precisely BECAUSE
     # this guard forbids a lifecycle-hook override on a pre-auth route; the override set is

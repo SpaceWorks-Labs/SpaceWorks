@@ -1,16 +1,20 @@
 """Ordinary v2 forms prepare F/P state before the registration transaction."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import replace
 from functools import wraps
 from inspect import signature
 from uuid import UUID
 
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from .contracts.subjects import AnswerSubject, SubjectKind
 from .models import EventRegistration
 from .orders_context import current_seat
 
+OWN_EDIT = "edit_own_registration_answers"
+EDITS = ("edit_registration_answers", OWN_EDIT)
 _prepared = ContextVar("ordinary_registration_form", default=None)
 
 
@@ -28,11 +32,11 @@ def ordinary_form(function):
             require_member_account(values["member"])
         target = values.get("event") or values.get("registration").event
         from .services_preflight import preflight
-        preflight(function, values, target,
-            False if function.__name__ == "register" else "manage_registrations")
+        permission = False if function.__name__ in ("register", OWN_EDIT) else "manage_registrations"
+        preflight(function, values, target, permission)
         from apps.events.services_capabilities import admit_capabilities
         def revalidate(fresh):
-            preflight(function, values, fresh, False if function.__name__ == "register" else "manage_registrations")
+            preflight(function, values, fresh, permission)
         admit_capabilities(target, "services_registration_preparation.wrapped", context=values, revalidate=revalidate)
         from .services_registration_receipts import find_receipt, lookup
         if find_receipt(function, values, target) is not None:
@@ -67,10 +71,13 @@ def ordinary_form(function):
             raise ValidationError({"code": "answer_field_conflict"})
         if "answers" not in payload:
             payload["answers"] = values.get("custom_answers")
+            if payload["answers"] is None and function.__name__ in EDITS:
+                payload["answers"] = {}  # nothing is sent, so nothing changes
         try:
             operation = UUID(str(payload["operation_id"]))
         except (ValueError, KeyError, TypeError) as exc:
-            raise ValidationError({"code": "operation_required"}) from exc
+            raise ValidationError({"code": "operation_required", "detail": gettext(
+                "The questions of this event changed. Load the page again and check the answers.")}) from exc
         actor = values.get("actor")
         if not isinstance(payload.get("save_choices", {}), dict) or not isinstance(payload.get("derivations", {}), dict):
             raise ValidationError({"code": "invalid_form_input"})
@@ -84,8 +91,18 @@ def ordinary_form(function):
         subject = AnswerSubject(event_id=target.pk, owner_member_id=member.pk,
             kind=SubjectKind.REGISTRATION, **({"subject_id": existing.pk} if existing else {"creation_operation_id": operation}))
         from .programme.prepared_forms import owning_admission, prepare
+        base, edit = {}, {}
+        if function.__name__ in EDITS:
+            # Only the answers sent change; the rest, and a private birth date, stay as stored (api-contract-r2 F3).
+            def stored():
+                row = EventRegistration.objects.get(pk=existing.pk, event=target)
+                base["base_version"] = row.version
+                return row.custom_answers or {}
+            edit = {"previous_answers": stored, "keep_ages": True}
         with owning_admission(revalidate=revalidate, **values):
-            prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload)
+            prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload, **edit)
+        if base:
+            prepared = replace(prepared, **base)
         token = _prepared.set(prepared)
         try:
             return function(*args, **kwargs)
@@ -107,6 +124,15 @@ def canonical_answers(event, raw):
         raise ValidationError({"code": "form_preparation_required"})
     require_current(prepared, event, event.custom_form)
     return prepared.snapshot
+
+
+def require_same_answers(registration):
+    """An edit was merged with the answers read before the lock; refuse it when they moved since."""
+    prepared = _prepared.get()
+    if prepared is not None and prepared.base_version not in (None, registration.version):
+        from .programme.commands import ProgrammeConflict
+        raise ProgrammeConflict("answers_changed", gettext(
+            "This registration changed while you were editing. Load it again and check the answers."))
 
 
 def attach_answers(event, registration):

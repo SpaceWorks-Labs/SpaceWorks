@@ -70,6 +70,16 @@ EXPECTED.update({
 })
 
 
+# A member's correction of their own answers: `preflight` checks the row is theirs before anything is prepared,
+# and the same write boundary as the staff edit admits it (api-contract-r2 F3).
+EXPECTED.update({
+    'services_registration_own.edit_own_registration_answers': (
+        'services_registration_preparation.ordinary_form', 'services_write_boundary.event_write'),
+    'views_registration_own_answers.MemberEventRegistrationAnswersView.patch': (
+        'services_registration_own.edit_own_registration_answers',),
+})
+
+
 def test_no_unreviewed_key_preparation_entrypoints_or_wrappers():
     assert inventory() == EXPECTED
 

@@ -57,6 +57,7 @@ _BULK = "tests/operations/test_persona_fx_lending_labels.py::test_thirty_selecte
 _PII = "tests/card_designs/test_superadmin_pii_window_cards.py::test_staff_card_outputs_require_platform_pii_window"
 _FACE = _P + "test_fx_o_member_screens.py::test_desk_print_faces_are_reads_and_the_record_call_is_idempotent"
 
+_ANSWERS = "tests/events/test_registration_answer_edit_v2.py::test_the_member_corrects_their_own_answers_and_nobody_elses"
 _MEMBER_ONLY = "Member route: the signed-in member acts on their own record; there is no staff role gate."
 _PUBLIC = "Public route: the single-use token is the gate; there is no role or tenant id."
 _AGGREGATE = "Aggregate route over every eligible space; there is no tenant id in the path."
@@ -159,6 +160,8 @@ EDIT_FLOW_MATRIX = {
         _F + "test_requoting_a_registration_is_refused_to_outsiders_and_when_cancelled",
         _F + "test_requoting_a_registration_is_refused_to_outsiders_and_when_cancelled",
         _F + "test_requoting_a_registration_is_refused_to_outsiders_and_when_cancelled"),
+    ("member-event-registration-answers", "PATCH"): _g(
+        _ANSWERS, _ANSWERS, tenancy=_ANSWERS, na={"roles": _MEMBER_ONLY}),
     ("auth-security-alerts-sign-in", "POST"): _g(
         _F + "test_a_security_sign_in_link_starts_one_session_only",
         _F + "test_a_security_sign_in_link_starts_one_session_only",

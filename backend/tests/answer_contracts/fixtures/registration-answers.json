@@ -1,0 +1,252 @@
+{
+  "member": {
+    "registration_id": 31,
+    "form": {
+      "schema_version": 2,
+      "form_id": "registration-4",
+      "revision": 2,
+      "questions": [
+        {
+          "id": "team",
+          "type": "short_text",
+          "label": "Team name",
+          "required": true,
+          "printable": true,
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "track",
+          "type": "single_choice",
+          "label": "Track",
+          "required": true,
+          "printable": true,
+          "options": [
+            {
+              "id": "hw",
+              "label": "Hardware"
+            },
+            {
+              "id": "sw",
+              "label": "Software"
+            }
+          ],
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "board",
+          "type": "short_text",
+          "label": "Which board?",
+          "required": true,
+          "show_if": {
+            "field_id": "track",
+            "op": "eq",
+            "value": "hw"
+          },
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "school",
+          "type": "short_text",
+          "label": "School",
+          "required": false,
+          "profile_field_key": "institution",
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "allergy",
+          "type": "short_text",
+          "label": "Allergies",
+          "required": false,
+          "sensitive": true,
+          "bounds": {},
+          "disclosure": {
+            "organizer": false,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "age",
+          "type": "age_at_event",
+          "label": "Age at the event",
+          "required": true,
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        }
+      ],
+      "event_context": {
+        "event_id": 4,
+        "event_date_revision": 1,
+        "timezone_name": "UTC",
+        "as_of_date": "2036-11-01"
+      }
+    },
+    "answers": {
+      "team": "Otters",
+      "track": {
+        "option_id": "hw"
+      },
+      "board": "ESP32",
+      "school": "Maker College",
+      "allergy": "Nuts"
+    },
+    "stored": [
+      "age"
+    ],
+    "can_edit": true
+  },
+  "staff": {
+    "registration_id": 31,
+    "form": {
+      "schema_version": 2,
+      "form_id": "registration-4",
+      "revision": 2,
+      "questions": [
+        {
+          "id": "team",
+          "type": "short_text",
+          "label": "Team name",
+          "required": true,
+          "printable": true,
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "track",
+          "type": "single_choice",
+          "label": "Track",
+          "required": true,
+          "printable": true,
+          "options": [
+            {
+              "id": "hw",
+              "label": "Hardware"
+            },
+            {
+              "id": "sw",
+              "label": "Software"
+            }
+          ],
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "board",
+          "type": "short_text",
+          "label": "Which board?",
+          "required": true,
+          "show_if": {
+            "field_id": "track",
+            "op": "eq",
+            "value": "hw"
+          },
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "school",
+          "type": "short_text",
+          "label": "School",
+          "required": false,
+          "profile_field_key": "institution",
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "allergy",
+          "type": "short_text",
+          "label": "Allergies",
+          "required": false,
+          "sensitive": true,
+          "bounds": {},
+          "disclosure": {
+            "organizer": false,
+            "reviewer": false,
+            "judge": false
+          }
+        },
+        {
+          "id": "age",
+          "type": "age_at_event",
+          "label": "Age at the event",
+          "required": true,
+          "sensitive": false,
+          "bounds": {},
+          "disclosure": {
+            "organizer": true,
+            "reviewer": false,
+            "judge": false
+          }
+        }
+      ],
+      "event_context": {
+        "event_id": 4,
+        "event_date_revision": 1,
+        "timezone_name": "UTC",
+        "as_of_date": "2036-11-01"
+      }
+    },
+    "answers": {
+      "team": "Otters",
+      "track": {
+        "option_id": "hw"
+      },
+      "board": "ESP32",
+      "school": "Maker College"
+    },
+    "stored": [
+      "age",
+      "allergy"
+    ],
+    "can_edit": true
+  }
+}

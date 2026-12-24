@@ -2,7 +2,7 @@ import hashlib
 
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.apiclients.throttling import ClientTierRateThrottle, MemberPrincipalRateThrottle
 from apps.makerspaces.station_throttles import (
     StationActorThrottle,
     StationIpThrottle,
@@ -32,6 +32,13 @@ class SpeakerClaimThrottle(CredentialRenderThrottle):
     """Per account; claim tokens are 32 random bytes, this bounds guessing and replays."""
     scope = "event_speaker_claim"
     rate = "10/hour"
+
+
+class AnswerChangeThrottle(MemberPrincipalRateThrottle):
+    """Limits the change of a member's own answers, at the view's scope; reading them keeps the general limits."""
+
+    def allow_request(self, request, view):
+        return request.method != "PATCH" or super().allow_request(request, view)
 
 
 class CollaborativeRegistrationThrottle(ClientTierRateThrottle):

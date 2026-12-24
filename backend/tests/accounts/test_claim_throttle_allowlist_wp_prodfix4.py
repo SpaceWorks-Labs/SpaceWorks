@@ -1,4 +1,4 @@
-"""The four reviewed custom throttle surfaces remain exact and fail closed."""
+"""The five reviewed custom throttle surfaces remain exact and fail closed."""
 import pytest
 from django.utils.module_loading import import_string
 from rest_framework.views import APIView
@@ -13,6 +13,7 @@ pytestmark = pytest.mark.area_auth
     "apps.apiclients.throttling.ClientTierRateThrottle",
     "apps.apiclients.throttling.MemberPrincipalRateThrottle",
     "apps.events.throttles.CollaborativeRegistrationThrottle",
+    "apps.events.throttles.AnswerChangeThrottle",
     "apps.events.throttles.PublicFeedbackRateThrottle",
 ])
 def test_reviewed_throttle_methods_are_exact_and_an_additional_hook_still_fails(path, monkeypatch):

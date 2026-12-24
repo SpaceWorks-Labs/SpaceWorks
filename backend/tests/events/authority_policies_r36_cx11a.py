@@ -11,14 +11,16 @@ CUSTOM = {
     "orders_cancel": {"_cancel_event", "_cancel_series", "_cancel_seats_for_refund", "_cancel_one_for_refund"},
     "orders_checkout": {"place_order"}, "orders_claims": {"_claim"}, "orders_refunds": {"run"},
     # Reviewed: `_note` writes one reason on a seat whose claim standing `_claim` already proved, and `_retry` is
-    # the sweep acting for the buyer who paid; both re-read the locked seat and paid order.
-    "orders_seating": {"_note", "_retry"},
+    # the sweep acting for the buyer who paid; `_keep_reason` and `_confirm_waiting` are the same sweep acting as the
+    # system (no caller can name them). All four re-read the locked seat and paid order.
+    "orders_seating": {"_note", "_retry", "_keep_reason", "_confirm_waiting"},
     "orders_type_change": {"change_type"}, "passes": {"place_pass_order"}, "pay_window": {"_expire"},
     "reminders_payments": {"_expire_event", "_expire_series"},
     "services_checkin": {"mark_attended_with_event"}, "services_checkin_roster": {"issue_roster"},
     "services_event_details": {"update_event"},
     "services_registration": {"register"}, "services_registration_state": {"cancel_registration"},
-    "services_series_update": {"update_series"},
+    # Reviewed: the preflight branch for this module proves the registration belongs to the caller.
+    "services_registration_own": {"edit_own_registration_answers"}, "services_series_update": {"update_series"},
     # Reviewed: the ticket edit keeps its own module and feature gate inside (`_locked_ticket`), and the
     # view already scoped the caller to the ticket's event; the boundary adds only fences and credential prep.
     "ticketing_edit": {"_update_ticket"}, "transfers": {"offer_transfer_once", "_accept", "cancel_transfer"},

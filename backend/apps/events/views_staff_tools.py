@@ -12,7 +12,9 @@ from apps.events.services_clone import duplicate_event
 from apps.events.services_registration_tools import edit_registration_answers, restore_registration
 from apps.events.views_admin_events import _manageable_event, _manageable_registration
 from apps.events.views_admin_registrations import _RegistrationActionView
+from apps.events.registration_answers_read import RegistrationAnswersReadSerializer, editable_answers
 from apps.events.registration_view_errors import REGISTRATION_ACTION_ERRORS
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from rest_framework.views import APIView
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -36,7 +38,17 @@ class EventDuplicateView(APIView):
 class EventRegistrationAnswersView(APIView):
     permission_classes = [IsActiveStaff]
 
+    @extend_schema(tags=["Admin events"], summary="Read a registration's answers to correct them",
+                   description="A sensitive answer and an age are named in `stored`, never returned.",
+                   responses={200: RegistrationAnswersReadSerializer, **ERRORS})
+    def get(self, request, pk):
+        registration = _manageable_registration(request.user, pk, MANAGE_REGISTRATIONS)
+        # A masked form cannot be corrected (decision 2312's rule for badges and rosters).
+        require_pii_access(request.user, registration.event.makerspace_id)
+        return Response(RegistrationAnswersReadSerializer(editable_answers(registration, for_staff=True)).data)
+
     @extend_schema(tags=["Admin events"], summary="Edit validated custom registration answers",
+                   description="For a version 2 form only the answers sent change; an answer sent as null is cleared.",
                    request=RegistrationAnswersSerializer,
                    responses={200: EventRegistrationAdminSerializer, **REGISTRATION_ACTION_ERRORS})
     def patch(self, request, pk):

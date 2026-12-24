@@ -71,6 +71,8 @@ def preflight(function, values, target, permission=False):
                 raise NotFound()
         elif actor is not None:
             event_authority.require(actor, target, "manage_registrations")
+    if module == "services_registration_own" and (actor is None or registration.member_id != actor.pk):
+        raise NotFound()
     if module == "contributions.crew_workflow" and name == "end" and values.get("own"):
         from .contributions.models_crew import EventCrewMember
         get_object_or_404(EventCrewMember, pk=values["crew_id"], event=target, member=actor)

@@ -82,7 +82,8 @@ def has_registration_consumption(registration):
     return consumed
 
 
-def _lock(registration, actor):
+def _lock(registration, actor, *, own=False):
+    """`own`: the member acts on their own registration, so no staff permission is asked."""
     from apps.events import services
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(registration.event.makerspace_id)
@@ -91,23 +92,29 @@ def _lock(registration, actor):
     from .programme_locks import lock_admission_sources
     lock_admission_sources(event, event.registrations.values_list("member_id", flat=True))
     event.makerspace = require_module_locked(event.makerspace, "events")
-    event_authority.require(actor, event, MANAGE_REGISTRATIONS)
+    if not own:
+        event_authority.require(actor, event, MANAGE_REGISTRATIONS)
     ticket_id = EventRegistration.objects.filter(pk=registration.pk).values_list("ticket_type_id", flat=True).get()
     if ticket_id:
         EventTicketType.objects.select_for_update().get(pk=ticket_id, event=event)
     return event, _lock_registration(event, registration.pk)
 
 
-from .services_registration_preparation import ordinary_form, canonical_answers, attach_answers
+from .services_registration_preparation import attach_answers, canonical_answers, ordinary_form, require_same_answers
 
 
 @ordinary_form
 @event_write(permission="manage_registrations")
 @registration_receipt
 def edit_registration_answers(registration, *, actor, custom_answers=None, form_payload=None, operation_id=None):
-    from apps.events import services
     event, locked = _lock(registration, actor)
     require_ordinary_transition(locked)
+    return save_answers_locked(event, locked, actor=actor, custom_answers=custom_answers)
+
+
+def save_answers_locked(event, locked, *, actor, custom_answers):
+    from apps.events import services
+    require_same_answers(locked)
     locked.custom_answers = canonical_answers(event, custom_answers)
     locked.version += 1
     locked.save(update_fields=["custom_answers", "version"])

@@ -10,7 +10,13 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.payments.money import MONEY_DECIMAL_PLACES, MONEY_MAX_DIGITS, trim_money
+from apps.payments.money import (
+    MONEY_DECIMAL_PLACES,
+    MONEY_MAX_DIGITS,
+    exponent_ok,
+    minor_unit_exponent,
+    trim_money,
+)
 
 
 class MoneyField(serializers.DecimalField):
@@ -33,3 +39,36 @@ class MoneyField(serializers.DecimalField):
                 return f"{whole}.{fraction[:2]}"
             return rendered
         return trim_money(rendered) if isinstance(rendered, Decimal) else rendered
+
+
+def currency_text(text, currency):
+    """An amount with exactly its currency's decimals ("1500" yen, "1.500" dinar). Never loses a stored digit."""
+    if text in (None, "") or not currency:
+        return text
+    value = Decimal(text)
+    exact = value.quantize(Decimal(1).scaleb(-minor_unit_exponent(currency)))
+    return format(exact, "f") if exact == value else text
+
+
+class CurrencyAmountsMixin:
+    """Amounts a settings form shows for editing: what the person sees is what they may type (screens-01b-r3 F1)."""
+
+    currency_amounts = ()
+
+    def amounts_currency(self, instance):
+        raise NotImplementedError
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        currency = self.amounts_currency(instance)
+        for name in self.currency_amounts:
+            value = data.get(name)
+            data[name] = ([currency_text(item, currency) for item in value] if isinstance(value, list)
+                          else currency_text(value, currency))
+        return data
+
+
+def finer_and_changed(attrs, names, instance, currency, stored_currency):
+    """The changed amounts with a digit their currency lacks. One stored before that rule may be sent back as it is."""
+    return [name for name in names if attrs.get(name) is not None and not exponent_ok(attrs[name], currency)
+            and not (currency == stored_currency and attrs[name] == getattr(instance, name, None))]

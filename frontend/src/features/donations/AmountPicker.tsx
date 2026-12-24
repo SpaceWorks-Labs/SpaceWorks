@@ -11,13 +11,14 @@ export function AmountPicker({ page, amount, onAmount }: {
 }) {
   const currency = page.currency.toUpperCase();
   const minimum = formatMoney(page.minimum_amount, page.currency);
+  const shown = (value: string) => typedAmount(value, currencyExponent(page.currency));
   const invalid = Boolean(amount && normalizeDecimalAmount(amount, currencyExponent(page.currency)) === null);
   return <fieldset className="grid gap-3">
     <legend className="text-sm font-semibold text-ink">{t`How much`}</legend>
     {page.suggested_amounts.length ? <div className="flex flex-wrap gap-2" role="group" aria-label={t`Suggested amounts`}>
-      {page.suggested_amounts.map(value => <button key={value} type="button" aria-pressed={amount === typedAmount(value)}
-        className={amount === typedAmount(value) ? "desk-button-primary tabular-nums" : "desk-button tabular-nums"}
-        onClick={() => onAmount(typedAmount(value))}>{formatMoney(value, page.currency)}</button>)}
+      {page.suggested_amounts.map(value => <button key={value} type="button" aria-pressed={amount === shown(value)}
+        className={amount === shown(value) ? "desk-button-primary tabular-nums" : "desk-button tabular-nums"}
+        onClick={() => onAmount(shown(value))}>{formatMoney(value, page.currency)}</button>)}
     </div> : null}
     <Field label={t`Amount (${currency})`} hint={t`The smallest gift here is ${minimum}.`}
       error={invalid ? amountProblem(page.currency) : undefined}>

@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
+import { amountProblem, enteredAmount, typedAmount } from "../../lib/decimalAmount";
 import { currencyExponent } from "../../lib/money";
 import { Field, SegmentedControl } from "../../components/ui";
 import type { MembershipPlan, PlanType } from "./membershipPlansApi";
@@ -24,21 +24,24 @@ const TYPES: { value: PlanType; label: string; explain: string }[] = [
 
 export function rulesFromPlan(plan: MembershipPlan): PlanRules {
   const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
+  const price = (value: unknown) => typedAmount(text(value), currencyExponent(plan.currency));
   return {
-    plan_type: plan.plan_type ?? "rolling", fixed_end_date: text(plan.fixed_end_date), renewal_amount: typedAmount(text(plan.renewal_amount)),
-    joining_fee: typedAmount(text(plan.joining_fee)), rejoin_rule: text(plan.rejoin_rule), rejoin_after_days: text(plan.rejoin_after_days),
+    plan_type: plan.plan_type ?? "rolling", fixed_end_date: text(plan.fixed_end_date), renewal_amount: price(plan.renewal_amount),
+    joining_fee: price(plan.joining_fee), rejoin_rule: text(plan.rejoin_rule), rejoin_after_days: text(plan.rejoin_after_days),
     payment_timing: text(plan.payment_timing), join_mode: text(plan.join_mode), late_renewal: plan.late_renewal ?? "backdate",
     is_public: Boolean(plan.is_public), slug: plan.slug ?? "", description: plan.description ?? "", sort_order: text(plan.sort_order ?? 0),
   };
 }
 
 /** A typed plan price as the dot decimal the server takes, read in the plan's own currency. */
-export const planAmount = (typed: string, currency: string) => normalizeDecimalAmount(typed, currencyExponent(currency.trim()));
+export const planAmount = (typed: string, currency: string, plan?: MembershipPlan | null, field: "amount" | "renewal_amount" | "joining_fee" = "amount") =>
+  // A price nobody touched stands, unless the plan now has another currency.
+  enteredAmount(typed, plan && plan.currency.toLowerCase() === currency.trim().toLowerCase() ? plan[field] : null, currencyExponent(currency.trim()));
 
-export function validateRules(rules: PlanRules, currency = "usd"): string | null {
+export function validateRules(rules: PlanRules, currency = "usd", plan?: MembershipPlan | null): string | null {
   if (rules.plan_type === "fixed_end" && !rules.fixed_end_date) return t`A fixed-end plan needs its end date.`;
-  for (const [value, label] of [[rules.renewal_amount, t`Renewal price`], [rules.joining_fee, t`Joining fee`]] as const) {
-    if (value && planAmount(value, currency) === null) return t`${ph({ fieldLabel: label })}: ${ph({ problem: amountProblem(currency.trim()) })}`;
+  for (const [field, label] of [["renewal_amount", t`Renewal price`], ["joining_fee", t`Joining fee`]] as const) {
+    if (rules[field] && planAmount(rules[field], currency, plan, field) === null) return t`${ph({ fieldLabel: label })}: ${ph({ problem: amountProblem(currency.trim()) })}`;
   }
   if (rules.rejoin_rule === "after_lapse" && !/^[1-9]\d*$/.test(rules.rejoin_after_days)) return t`Say how many days away count as a lapse.`;
   if (rules.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rules.slug)) return t`Use lowercase letters, digits and single hyphens in the link name.`;
@@ -46,14 +49,14 @@ export function validateRules(rules: PlanRules, currency = "usd"): string | null
 }
 
 /** Only the fields whose switch is on are sent, so a switched-off space never writes them. */
-export function rulesInput(rules: PlanRules, planRulesOn: boolean, publicPlansOn: boolean, currency = "usd") {
+export function rulesInput(rules: PlanRules, planRulesOn: boolean, publicPlansOn: boolean, currency = "usd", plan?: MembershipPlan | null) {
   const nullable = (value: string) => (value === "" ? null : value);
-  const price = (value: string) => planAmount(value, currency) ?? nullable(value);
+  const price = (field: "renewal_amount" | "joining_fee") => planAmount(rules[field], currency, plan, field) ?? nullable(rules[field]);
   return {
     sort_order: Number(rules.sort_order) || 0,
     ...(planRulesOn ? {
       plan_type: rules.plan_type, fixed_end_date: rules.plan_type === "fixed_end" ? rules.fixed_end_date : null,
-      renewal_amount: price(rules.renewal_amount), joining_fee: price(rules.joining_fee),
+      renewal_amount: price("renewal_amount"), joining_fee: price("joining_fee"),
       rejoin_rule: nullable(rules.rejoin_rule), rejoin_after_days: rules.rejoin_rule === "after_lapse" ? Number(rules.rejoin_after_days) : null,
       payment_timing: nullable(rules.payment_timing), join_mode: nullable(rules.join_mode), late_renewal: rules.late_renewal,
       ...(rules.plan_type === "lifetime" ? { auto_renew: false } : {}),

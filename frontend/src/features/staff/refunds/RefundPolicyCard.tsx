@@ -2,7 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Card, ConfirmDialog, Field, StatusPill } from "../../../components/ui";
-import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
+import { amountProblem, enteredAmount, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
 import { currencyExponent } from "../../../lib/money";
 import { formatMoney } from "../paymentsApi";
 import { caseErrorMessage, formatWindow, type PolicyBody, type RefundPolicy } from "./refundsApi";
@@ -17,11 +17,11 @@ const TERM_START = { full_before_minutes: 0, partial_before_minutes: 0, partial_
 
 /** Validate and shape the form; membership terms are measured in days from their start. */
 export function policyBody(membership: boolean, form: Record<"full" | "partial" | "percent" | "days" | "fee", string>,
-  mode: "percent" | "pro_rata", currency = "usd"): [PolicyBody | null, string | null] {
+  mode: "percent" | "pro_rata", currency = "usd", storedFee?: string): [PolicyBody | null, string | null] {
   const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : NaN);
   // A saved window need not be a whole number of hours (90 minutes shows as 1.5), so it can be saved again as it is.
   const hours = (value: string) => Number(normalizeDecimalAmount(value, 3) ?? NaN);
-  const fee = normalizeDecimalAmount(form.fee.trim() || "0", currencyExponent(currency));
+  const fee = enteredAmount(form.fee.trim() || "0", storedFee, currencyExponent(currency));
   const body: PolicyBody = {
     full_before_minutes: membership ? 0 : Math.round(hours(form.full) * HOURS),
     partial_before_minutes: membership ? 0 : Math.round(hours(form.partial) * HOURS),
@@ -50,7 +50,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
   const asHours = (minutes?: number) => typedAmount(String(Number(((minutes ?? 0) / HOURS).toFixed(3))));
   const fromPolicy = () => ({
     full: asHours(start.full_before_minutes), partial: asHours(start.partial_before_minutes),
-    percent: String(start.partial_percent ?? 0), days: String(start.full_within_days ?? 0), fee: typedAmount(start.cancellation_fee ?? "0.00"),
+    percent: String(start.partial_percent ?? 0), days: String(start.full_within_days ?? 0), fee: typedAmount(start.cancellation_fee ?? "0.00", currencyExponent(policy.currency ?? "usd")),
   });
   const [form, setForm] = useState(fromPolicy);
   const [mode, setMode] = useState<"percent" | "pro_rata">(start.partial_mode ?? "percent");
@@ -62,7 +62,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
     <Field label={label}><input className="desk-input" inputMode={inputMode} value={form[key]}
       onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></Field>;
   const submit = () => {
-    const [body, found] = policyBody(membership, form, mode, policy.currency);
+    const [body, found] = policyBody(membership, form, mode, policy.currency, start.cancellation_fee);
     setProblem(found);
     if (body) onSave(body, () => setEditing(false));
   };

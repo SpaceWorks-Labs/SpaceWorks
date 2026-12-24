@@ -6,12 +6,14 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.payments.models import RefundPolicy
+from apps.payments.money_fields import CurrencyAmountsMixin
 
 MEMBERSHIP_ONLY = ("full_within_days", "partial_mode")
 TIMED_ONLY = ("full_before_minutes", "partial_before_minutes")
 
 
-class RefundPolicySerializer(serializers.ModelSerializer):
+class RefundPolicySerializer(CurrencyAmountsMixin, serializers.ModelSerializer):
+    currency_amounts = ("cancellation_fee",)
     configured = serializers.SerializerMethodField()
     currency = serializers.SerializerMethodField()
     plan_name = serializers.SerializerMethodField()
@@ -26,6 +28,9 @@ class RefundPolicySerializer(serializers.ModelSerializer):
                         "full_before_minutes": {"max_value": 525600},
                         "partial_before_minutes": {"max_value": 525600},
                         "full_within_days": {"max_value": 3660}}
+
+    def amounts_currency(self, policy):
+        return self.context.get("currency", "")
 
     def get_configured(self, policy) -> bool:
         return policy.pk is not None
@@ -55,6 +60,6 @@ class RefundPolicySerializer(serializers.ModelSerializer):
         fee = attrs.get("cancellation_fee")
         if fee is not None:
             from apps.payments.refund_policy import precision_ok
-            if not precision_ok(fee, self.context.get("currency", "")):
+            if fee != getattr(self.instance, "cancellation_fee", None) and not precision_ok(fee, self.context.get("currency", "")):
                 raise serializers.ValidationError({"cancellation_fee": gettext("Too many decimal places for this currency.")})
         return attrs

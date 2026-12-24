@@ -26,6 +26,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.hardware_requests.throttles import DonationCodeClientThrottle
 from apps.makerspaces.platform import feature_enabled
+from apps.payments.money_fields import currency_text
 from apps.tenant_migration.gate_runtime import tenant_write
 
 from . import serializers_public as s
@@ -101,7 +102,7 @@ class DonationPageView(_Read, APIView):
         from .wall import supporters
 
         space = public_space(makerspace_slug)
-        settings = DonationSettings.for_makerspace(space)
+        settings, currency = DonationSettings.for_makerspace(space), space_currency(space)
         today = to_local(space, timezone.now()).date()
         tax = nonprofit.receipts_available(space, settings, today)
         exemptions = nonprofit.receipt_exemptions(settings, today) if tax else []
@@ -111,9 +112,9 @@ class DonationPageView(_Read, APIView):
             "starts_at": row.starts_at, "ends_at": row.ends_at, **supporters(row)}
             for row in open_campaigns(space)[:50]]
         return Response(s.DonationPageSerializer({
-            "makerspace": space.name, "intro": settings.page_intro, "currency": space_currency(space),
+            "makerspace": space.name, "intro": settings.page_intro, "currency": currency,
             "minimum_amount": settings.minimum_amount,
-            "suggested_amounts": [str(value) for value in (settings.suggested_amounts or [])][:8],
+            "suggested_amounts": [currency_text(str(value), currency) for value in (settings.suggested_amounts or [])][:8],
             "campaigns": campaigns, "online_available": online_payments_enabled(space, "donations"),
             "recurring_available": feature_enabled(space, PLEDGES), "tax_receipts_available": bool(tax),
             "tax_registration_number": exemptions[0]["number"] if exemptions else "",

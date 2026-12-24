@@ -13,11 +13,15 @@ from apps.payments.models import (
     PlatformStripeConnectSettings,
     currency_validator,
 )
-from apps.payments.money import exponent_ok
+from apps.payments.money_fields import CurrencyAmountsMixin, finer_and_changed
 from apps.payments.resolution import resolve_payment_source
 
 
-class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
+LOAN_AMOUNTS = ("loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap")
+
+
+class MakerspacePaymentSettingsSerializer(CurrencyAmountsMixin, serializers.ModelSerializer):
+    currency_amounts = LOAN_AMOUNTS
     default_currency = serializers.CharField(required=False, max_length=3)
     confirm_reprice = serializers.BooleanField(
         required=False, write_only=True,
@@ -93,6 +97,9 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
             "test_mode",
         )
 
+    def amounts_currency(self, obj):
+        return obj.default_currency
+
     def get_stripe_secret_key_set(self, obj) -> bool:
         return obj.stripe_secret_key_set
 
@@ -142,9 +149,9 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         self._confirm_reprice = attrs.pop("confirm_reprice", False)
         # An amount finer than the currency's minor unit can never be charged or paid (decision 2272).
-        currency = attrs.get("default_currency", getattr(self.instance, "default_currency", "usd"))
-        finer = [name for name in ("loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap")
-                 if name in attrs and not exponent_ok(attrs[name], currency)]
+        stored_currency = getattr(self.instance, "default_currency", "usd")
+        finer = finer_and_changed(
+            attrs, LOAN_AMOUNTS, self.instance, attrs.get("default_currency", stored_currency), stored_currency)
         if finer:
             raise serializers.ValidationError(
                 {name: [gettext("This amount has more decimals than the currency allows.")] for name in finer})

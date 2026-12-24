@@ -7,7 +7,7 @@ only `donor_pan_masked` (last four), itself masked for that superadmin.
 
 from django.utils.translation import gettext
 from rest_framework import serializers
-from apps.payments.money_fields import MoneyField
+from apps.payments.money_fields import CurrencyAmountsMixin, MoneyField
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.serializers_reconciliation import ManualSettlementSerializer
@@ -42,10 +42,11 @@ class TaxExemptionSerializer(serializers.Serializer):
     valid_until = serializers.CharField(allow_blank=True, required=False, max_length=10, help_text="YYYY-MM-DD or blank.")
 
 
-class DonationSettingsSerializer(serializers.ModelSerializer):
+class DonationSettingsSerializer(CurrencyAmountsMixin, serializers.ModelSerializer):
     """Page text, amounts and the non-profit profile. The single-80G columns are a read-only mirror
     of the list's first India 80G entry (`nonprofit.mirror_legacy_80g`)."""
 
+    currency_amounts = ("suggested_amounts", "minimum_amount")
     suggested_amounts = serializers.ListField(child=MoneyField(max_digits=13, decimal_places=3),
                                               max_length=8, required=False)
     # A ListField (not `many=True`) so ModelSerializer stores it as the JSON column it is.
@@ -59,6 +60,11 @@ class DonationSettingsSerializer(serializers.ModelSerializer):
                   "tax_exempt_valid_until", "tax_exempt_registrant_pan", "tax_exempt_note", "updated_at")
         read_only_fields = ("tax_exempt_registration_number", "tax_exempt_valid_from", "tax_exempt_valid_until",
                             "updated_at")
+
+    def amounts_currency(self, settings):
+        from .services import space_currency
+
+        return space_currency(settings.makerspace)
 
     def validate_tax_exemptions(self, value):
         return clean_exemptions([dict(row) for row in value])

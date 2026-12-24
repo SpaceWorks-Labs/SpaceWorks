@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
-import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
+import { amountProblem, enteredAmount, typedAmount } from "../../lib/decimalAmount";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -44,15 +44,15 @@ const modes = (): [LoanSettings["loan_deposit_mode"], string][] => [
 ];
 
 /** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
-const money = (typed: string, currency: string) => normalizeDecimalAmount(typed, currencyExponent(currency));
+const money = (typed: string, currency: string, stored?: string) => enteredAmount(typed, stored, currencyExponent(currency));
 
 /** Field-level problems, keyed by form field; an empty object means the form is valid. */
-export function validateLoanForm(form: LoanForm, currency = "usd"): Partial<Record<keyof LoanForm, string>> {
+export function validateLoanForm(form: LoanForm, currency = "usd", stored?: LoanSettings): Partial<Record<keyof LoanForm, string>> {
   const problems: Partial<Record<keyof LoanForm, string>> = {};
   for (const key of ["loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap"] as const) {
     // F32: the deposit box is switched off unless the mode is "fixed", so what it holds cannot block Save then.
     if (key === "loan_deposit_amount" && form.loan_deposit_mode !== "fixed") continue;
-    if (money(form[key], currency) === null) problems[key] = amountProblem(currency);
+    if (money(form[key], currency, stored?.[key]) === null) problems[key] = amountProblem(currency);
   }
   if (!/^\d+$/.test(form.loan_grace_days.trim())) problems.loan_grace_days = t`Enter a whole number of days (0 or more).`;
   if (!modes().some(([mode]) => mode === form.loan_deposit_mode)) problems.loan_deposit_mode = t`Choose a deposit mode.`;
@@ -60,11 +60,12 @@ export function validateLoanForm(form: LoanForm, currency = "usd"): Partial<Reco
 }
 
 function toForm(settings: LoanSettings): LoanForm {
+  const shown = (amount: string) => typedAmount(amount, currencyExponent(settings.default_currency ?? "usd"));
   return {
     loan_deposit_mode: settings.loan_deposit_mode,
-    loan_deposit_amount: typedAmount(settings.loan_deposit_amount),
-    loan_late_fee_per_day: typedAmount(settings.loan_late_fee_per_day),
-    loan_late_fee_cap: typedAmount(settings.loan_late_fee_cap),
+    loan_deposit_amount: shown(settings.loan_deposit_amount),
+    loan_late_fee_per_day: shown(settings.loan_late_fee_per_day),
+    loan_late_fee_cap: shown(settings.loan_late_fee_cap),
     loan_grace_days: String(settings.loan_grace_days),
     loan_deposit_blocks_issue: settings.loan_deposit_blocks_issue,
   };
@@ -108,9 +109,9 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
         method: "PATCH",
         body: JSON.stringify({
           loan_deposit_mode: form.loan_deposit_mode,
-          loan_deposit_amount: money(form.loan_deposit_amount, spaceCurrency) ?? settings.data?.loan_deposit_amount,
-          loan_late_fee_per_day: money(form.loan_late_fee_per_day, spaceCurrency),
-          loan_late_fee_cap: money(form.loan_late_fee_cap, spaceCurrency),
+          loan_deposit_amount: money(form.loan_deposit_amount, spaceCurrency, settings.data?.loan_deposit_amount) ?? settings.data?.loan_deposit_amount,
+          loan_late_fee_per_day: money(form.loan_late_fee_per_day, spaceCurrency, settings.data?.loan_late_fee_per_day),
+          loan_late_fee_cap: money(form.loan_late_fee_cap, spaceCurrency, settings.data?.loan_late_fee_cap),
           loan_grace_days: Number(form.loan_grace_days.trim()),
           loan_deposit_blocks_issue: form.loan_deposit_blocks_issue,
         }),
@@ -125,7 +126,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
   };
   const submit = () => {
     if (!settings.data || save.isPending) return;
-    const next = validateLoanForm(form, spaceCurrency);
+    const next = validateLoanForm(form, spaceCurrency, settings.data);
     setProblems(next);
     if (!Object.keys(next).length) save.mutate();
   };

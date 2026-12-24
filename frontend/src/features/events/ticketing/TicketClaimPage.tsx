@@ -1,14 +1,15 @@
 import { Trans } from "@lingui/react/macro";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
 import { CenteredCardLayout } from "../../../components/layouts";
-import { ErrorText } from "../../../components/ui";
-import { getAccessToken, refreshAccessToken, StructuredApiError } from "../../../lib/api";
+import { ErrorBlock, ErrorText } from "../../../components/ui";
+import { getAccessToken, logout, refreshAccessToken, StructuredApiError } from "../../../lib/api";
 import { useTenant, useTenantPath } from "../../../lib/tenant";
+import { forgetOfflineMemberData } from "../../members/memberCard/offlineCard";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { acceptClaim, previewClaim, ticketingKeys } from "./ticketingApi";
 import { isRetryable } from "../../../lib/api/errors";
@@ -33,25 +34,30 @@ function errorText(error: unknown) {
 export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
   const { token = "", slug } = useParams();
   const tenant = useTenant();
-  const makerspaceSlug = tenant.mode === "single" ? tenant.slug : slug ?? "";
-  const tenantPath = useTenantPath(makerspaceSlug);
   const [restoring, setRestoring] = useState(!getAccessToken());
   // eslint-disable-next-line react-hooks/exhaustive-deps -- restoring is read only as its mount-time value: one token restore per mount, and re-running after setRestoring(false) would refresh the token again
   useEffect(() => { if (restoring) refreshAccessToken().finally(() => setRestoring(false)); }, []);
   const preview = useQuery({ queryKey: ticketingKeys.claim(kind, token), queryFn: () => previewClaim(kind, token),
     enabled: !restoring && Boolean(token), retry: false });
+  // Links mailed before 1.0.0 name no space, so the ticket itself says where it belongs (journeys-leads-2 F2).
+  const makerspaceSlug = tenant.mode === "single" ? tenant.slug : slug ?? preview.data?.makerspace_slug ?? "";
+  const tenantPath = useTenantPath(makerspaceSlug);
   const accept = useMutation({
     mutationFn: (body: object) => acceptClaim(kind, token, body),
     // A waiver published since the preview must be shown before it can be accepted.
     onError: (error) => { if (error instanceof StructuredApiError && error.code === "host_waiver_required") void preview.refetch(); },
   });
+  const client = useQueryClient();
+  // The page reloads at its own address, so the next account lands on this same ticket.
+  const switchAccount = useMutation({ mutationFn: () => logout("person"),
+    onSuccess: () => { forgetOfflineMemberData(); client.clear(); window.location.reload(); } });
   const requirements = useTransferRequirements(preview.data, accept.error);
   const copy = COPY[kind];
   if (preview.error instanceof StructuredApiError && preview.error.status === 401) {
     return <MemberAuthPanel makerspaceSlug={makerspaceSlug} onAuthenticated={() => { void preview.refetch(); }} />;
   }
   const data = preview.data;
-  const from = data?.from_name ?? "", title = data?.event_title ?? "", when = data ? formatDateTime(data.starts_at) : "", type = data?.ticket_type ?? "";
+  const from = data?.from_name ?? "", title = data?.event_title ?? "", when = data ? formatEventDateTime(data.starts_at, data.timezone_name) : "", type = data?.ticket_type ?? "";
   const done = accept.data;
   return <CenteredCardLayout width={480} eyebrow={t`Event ticket`} title={copy.title}
     state={restoring || preview.isLoading ? { status: "loading" } : { status: "ready" }}
@@ -61,6 +67,9 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
     content={<div className="grid gap-3">
       {preview.error ? <ErrorText message={errorText(preview.error)} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : null}
       {data && !data.email_matches && !done ? <ErrorText message={t`You are signed in with a different email address than the one this ticket was sent to.`} /> : null}
+      {data && !data.email_matches && !done ? <button type="button" className="desk-button min-h-11" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate()}>
+        {switchAccount.isPending ? t`Signing out…` : t`Sign out and use another account`}</button> : null}
+      <ErrorBlock error={switchAccount.error} />
       {data && !done ? requirements.fields : null}
       {accept.error ? <ErrorText message={errorText(accept.error)} /> : null}
     </div>}
@@ -68,5 +77,5 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
       : { label: copy.verb, pending: accept.isPending, pendingLabel: t`Working…`, onClick: () => { const body = requirements.body(); if (body) accept.mutate(body); },
         disabled: !data || !data.email_matches,
         disabledReason: data && !data.email_matches ? t`Sign in with the address the ticket was sent to.` : undefined }}
-    escape={{ label: t`All events`, href: tenantPath("events") }} />;
+    escape={makerspaceSlug ? { label: t`All events`, href: tenantPath("events") } : { label: t`Back to the start page`, href: "/" }} />;
 }

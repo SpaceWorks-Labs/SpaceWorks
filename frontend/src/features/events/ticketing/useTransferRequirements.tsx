@@ -9,9 +9,10 @@ import type { ClaimPreview } from "./ticketingApi";
 
 const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
 
-/** Decision 2196: a ticket's new holder accepts the current host waiver and answers the event's
+/** Decisions 2196 and 2246: whoever takes a place accepts the host waiver and answers the event's
  * questions themselves. `body()` returns the request body, or null while something is missing. */
-export function useTransferRequirements(preview: ClaimPreview | undefined, error: unknown) {
+export function useTransferRequirements(preview: Pick<ClaimPreview, "email_matches" | "custom_form" | "host_waiver"> | undefined,
+  error: unknown) {
   const waiver = preview?.host_waiver ?? null;
   const schema: VersionedCustomFormSchema = preview?.email_matches ? preview.custom_form ?? null : null;
   const versioned = schema !== null && !Array.isArray(schema);

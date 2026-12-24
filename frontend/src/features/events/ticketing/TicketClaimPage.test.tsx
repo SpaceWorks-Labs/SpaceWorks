@@ -7,9 +7,9 @@ import { StructuredApiError } from "../../../lib/api";
 import { TenantProvider } from "../../../lib/tenant";
 import { TicketClaimPage } from "./TicketClaimPage";
 
-const mocks = vi.hoisted(() => ({ request: vi.fn() }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), logout: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"),
-  memberRequest: mocks.request, getAccessToken: () => "session" }));
+  memberRequest: mocks.request, logout: mocks.logout, getAccessToken: () => "session" }));
 vi.mock("../../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Sign in to claim</p> }));
 
 const preview = { event_id: 5, makerspace_id: 7, event_title: "Robot night", starts_at: "2026-12-01T18:00:00Z",
@@ -41,12 +41,63 @@ describe("ticket claim page", () => {
     expect(await screen.findByText("Sign in to claim")).toBeVisible();
   });
 
+  it("lets the wrong account sign out and stay on this ticket (screens-05 F11)", async () => {
+    mocks.request.mockResolvedValue({ ...preview, email_matches: false, timezone_name: "Asia/Kolkata" });
+    mocks.logout.mockRejectedValueOnce(new StructuredApiError(503, { detail: "Sign-out is unavailable." })).mockResolvedValueOnce(undefined);
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    try {
+      show();
+      const leave = await screen.findByRole("button", { name: "Sign out and use another account" });
+      expect(screen.getByText(/11:30\sPM GMT\+5:30/)).toBeVisible();
+      fireEvent.click(leave);
+      expect(await screen.findByText("Sign-out is unavailable.")).toBeVisible();
+      expect(reload).not.toHaveBeenCalled();
+      fireEvent.click(leave);
+      await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(mocks.logout).toHaveBeenLastCalledWith("person");
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("refuses an account whose email does not match", async () => {
     mocks.request.mockResolvedValue({ ...preview, email_matches: false });
     show("transfer");
     expect(await screen.findByText(/different email address/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAccessibleDescription("Sign in with the address the ticket was sent to.");
+  });
+});
+
+describe("a link that names no space (journeys-leads-2 F2)", () => {
+  function open() {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/member/ticket-transfers/tok"]}><TenantProvider><Routes>
+        <Route path="/member/ticket-transfers/:token" element={<TicketClaimPage kind="transfer" />} />
+      </Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
+  }
+
+  it("still leads to the ticket and the events of its space", async () => {
+    mocks.request.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST"
+      ? { registration_id: 31, event_id: 5, status: "registered" } : { ...preview, makerspace_slug: "lab" }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Accept the ticket" }));
+    expect(await screen.findByRole("link", { name: "View my ticket" })).toHaveAttribute("href", "/m/lab/member/events/31/ticket");
+    expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute("href", "/m/lab/events");
+  });
+
+  it("offers a way out that works when the link is spent", async () => {
+    mocks.request.mockRejectedValue(new StructuredApiError(404, { code: "claim_invalid", detail: "Gone." }));
+    open();
+    expect(await screen.findByRole("link", { name: "Back to the start page" })).toHaveAttribute("href", "/");
+  });
+});
+
+describe("claiming a bought seat (decision 2246)", () => {
+  it("shows the questions on the claim page too", async () => {
+    mocks.request.mockResolvedValue({ ...preview,
+      custom_form: [{ id: "diet", label: "Dietary needs", type: "short_text", options: [], required: true }] });
+    show("claim");
+    expect(await screen.findByRole("textbox", { name: /Dietary needs/ })).toBeVisible();
   });
 });
 

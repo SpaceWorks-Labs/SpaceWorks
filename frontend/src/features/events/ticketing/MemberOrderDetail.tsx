@@ -7,12 +7,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DetailLayout } from "../../../components/layouts";
 import { ErrorText, StatusPill } from "../../../components/ui";
 import { useTenantPath } from "../../../lib/tenant";
+import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
+import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { shopError } from "./EventTicketShop";
 import { buyerSeatProblem, orderPill, paidNotSeated } from "./seatProblems";
+import { useOwnSeatClaim } from "./useOwnSeatClaim";
 import { PayNextStep } from "../../payments/PayNextStep";
 import {
-  assignAttendees, cancelOrder, chaseAttendees, claimOwnSeat, fetchOrder, money, ticketingKeys,
+  assignAttendees, cancelOrder, chaseAttendees, fetchOrder, money, ticketingKeys,
   type TicketOrder,
 } from "./ticketingApi";
 
@@ -45,7 +48,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
   const queryClient = useQueryClient();
   const tenantPath = useTenantPath(makerspaceSlug);
   const key = ticketingKeys.order(makerspaceId, orderId);
-  const order = useQuery({ queryKey: key, enabled: Boolean(makerspaceId), queryFn: () => fetchOrder(makerspaceId, orderId) });
+  const order = useQuery({ queryKey: key, enabled: Boolean(makerspaceId), queryFn: () => fetchOrder(makerspaceId, orderId), retry: false });
   const refresh = (next?: TicketOrder) => {
     if (next) queryClient.setQueryData(key, next); else void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
@@ -55,12 +58,18 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
     assignAttendees(makerspaceId, orderId, { [String(seatId)]: email }), onSuccess: refresh });
   const chase = useMutation({ onMutate: () => setAction("chase"), mutationFn: () => chaseAttendees(makerspaceId, orderId), onSuccess: refresh });
   const cancel = useMutation({ onMutate: () => setAction("cancel"), mutationFn: () => cancelOrder(makerspaceId, orderId), onSuccess: refresh });
-  const claim = useMutation({ onMutate: () => setAction("claim"), mutationFn: (seatId: number) => claimOwnSeat(makerspaceId, orderId, seatId), onSuccess: () => refresh() });
+  const { claim, form: claimForm } = useOwnSeatClaim(makerspaceId, orderId, () => setAction("claim"), () => refresh());
   const current = order.data;
   const checkoutUrl = safeExternalUrl(current?.checkout_url);
   const seating = Boolean(current && paidNotSeated(current));
   const error = action ? { assign, chase, cancel, claim }[action].error : null;
+  const done = action === "chase" && chase.isSuccess ? t`Reminders sent.` : action === "assign" && assign.isSuccess ? t`Attendee saved.`
+    : action === "claim" && claim.isSuccess ? t`This place is now yours.` : "";
   const busy = assign.isPending || chase.isPending || cancel.isPending || claim.isPending;
+  // The order email links here: sign in on this same page, then the order opens (screens-05 F4).
+  if (order.error instanceof StructuredApiError && order.error.status === 401) {
+    return <MemberAuthPanel makerspaceSlug={makerspaceSlug} onAuthenticated={() => { void order.refetch(); }} />;
+  }
   return <DetailLayout standalone back={{ label: t`My orders`, href: tenantPath("member/orders") }} title={current?.event_title ?? t`Order`}
     state={order.isLoading ? { status: "loading" } : order.error ? { status: "error", error: shopError(order.error),
       // Decision 588: only an outage offers Retry; a refusal keeps the "My orders" way back.
@@ -75,9 +84,9 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
       overflow: [{ label: t`Abandon this order`, tone: "danger", onClick: () => cancel.mutate(),
         confirm: { title: t`Abandon this order?`, message: t`Its places go back on sale.`, confirmLabel: t`Abandon` } }] }
-      : current?.status === "paid" ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
+      : current?.status === "paid" && current.seats.some(seat => seat.status === "unclaimed") ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
     main={current ? <div className="grid gap-6">
-      <p role="status" className={action === "chase" && chase.isSuccess ? "text-sm" : "sr-only"}>{action === "chase" && chase.isSuccess ? t`Reminders sent.` : ""}</p>
+      <p role="status" className={done ? "text-sm" : "sr-only"}>{done}</p>
       {error ? <ErrorText message={shopError(error)} /> : null}
       {current.status === "pending" && !checkoutUrl && !seating ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
       <section className="grid gap-2"><h2 className="eyebrow">{t`What you bought`}</h2>
@@ -89,6 +98,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       <section className="grid gap-2"><h2 className="flex items-center gap-2 eyebrow"><Users aria-hidden="true" size={16} />{t`Places`}</h2>
         <ul className="grid gap-2">{current.seats.map(seat => <SeatRow key={seat.id} seat={seat} order={current} busy={busy}
           onAssign={(seatId, email) => assign.mutate({ seatId, email })} onClaim={seatId => claim.mutate(seatId)} />)}</ul>
+        {claimForm}
       </section>
     </div> : null} />;
 }

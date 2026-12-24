@@ -42,6 +42,16 @@ describe("a member's order by state", () => {
     expect(screen.getByText("Claimed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Remind people to claim" })).toBeVisible();
   });
+  it("offers no reminder when every place is claimed (screens-05 F23)", async () => {
+    show(order({ seats: order().seats.slice(0, 1) }));
+    expect(await screen.findByText("Early bird × 2")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Remind people to claim" })).toBeNull();
+  });
+  it("signs a signed-out buyer in on the same page, then opens the order (screens-05 F4)", async () => {
+    mocks.request.mockRejectedValueOnce(new StructuredApiError(401, { detail: "Sign in." }));
+    show(order());
+    expect(await screen.findByText("Sign in")).toBeVisible();
+  });
   it("naming a person for an open place sends that seat's email and reloads the order lists", async () => {
     const invalidate = show(order());
     const input = await screen.findByLabelText("Attendee email");
@@ -51,6 +61,7 @@ describe("a member's order by state", () => {
     expect(String(posts()[0][0])).toBe("/member/makerspaces/7/orders/44/attendees/");
     expect(JSON.parse(posts()[0][1].body)).toEqual({ assignments: { "12": "bo@example.com" } });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member-orders", 7] }));
+    expect(await screen.findByText("Attendee saved.")).toBeVisible();
   });
   it("a claimed place cannot be edited, and a cancelled or expired order offers no seat editing", async () => {
     show(order({ status: "cancelled" }));

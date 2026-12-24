@@ -46,9 +46,9 @@ export type OrderRequest = {
   addons?: { addon_id: number; variant_id?: number | null; quantity: number }[];
   promo_code?: string; access_codes?: string[]; buyer_attends?: boolean; attendees?: string[]; digest?: string;
 };
-export type ClaimPreview = { event_id: number; makerspace_id: number; event_title: string; starts_at: string;
+export type ClaimPreview = { event_id: number; makerspace_id: number; makerspace_slug?: string; event_title: string; starts_at: string; timezone_name?: string;
   ticket_type: string; from_name: string; email_matches: boolean;
-  /** Transfers only: what the new holder still has to accept and answer. */
+  /** What the person taking the place still has to accept and answer. */
   custom_form?: VersionedCustomFormSchema; host_waiver?: { id: number; version: string; body: string } | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body),
@@ -83,8 +83,13 @@ export const assignAttendees = (makerspaceId: number, orderId: number, assignmen
   orderAction(makerspaceId, orderId, "attendees", { assignments });
 export const chaseAttendees = (makerspaceId: number, orderId: number) => orderAction(makerspaceId, orderId, "chase");
 export const cancelOrder = (makerspaceId: number, orderId: number) => orderAction(makerspaceId, orderId, "cancel");
-export const claimOwnSeat = (makerspaceId: number, orderId: number, seatId: number) =>
-  memberRequest<{ registration_id: number }>(`/member/makerspaces/${makerspaceId}/orders/${orderId}/seats/${seatId}/claim/`, json({}));
+const seatClaimPath = (makerspaceId: number, orderId: number, seatId: number) =>
+  `/member/makerspaces/${makerspaceId}/orders/${orderId}/seats/${seatId}/claim/`;
+export type SeatRequirements = Pick<ClaimPreview, "custom_form" | "host_waiver">;
+export const seatRequirements = (makerspaceId: number, orderId: number, seatId: number) =>
+  memberRequest<SeatRequirements>(seatClaimPath(makerspaceId, orderId, seatId));
+export const claimOwnSeat = (makerspaceId: number, orderId: number, seatId: number, body: object = {}) =>
+  memberRequest<{ registration_id: number }>(seatClaimPath(makerspaceId, orderId, seatId), json(body));
 const claimPath = (kind: "claim" | "transfer", token: string) =>
   `/member/${kind === "claim" ? "ticket-claims" : "ticket-transfers"}/${encodeURIComponent(token)}/`;
 export const previewClaim = (kind: "claim" | "transfer", token: string) => memberRequest<ClaimPreview>(claimPath(kind, token));

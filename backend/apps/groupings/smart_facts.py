@@ -5,6 +5,7 @@ The two facts that live inside encrypted columns -- join-form answers and the bi
 `answer_and_age_facts` loads them for a given set of members in two queries; the compiler turns the matching ids into
 `pk__in`, the evaluator reads one member's. Sensitive answers are never loaded, so no condition can match on one.
 """
+from collections import namedtuple
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
@@ -99,6 +100,7 @@ def answer_and_age_facts(space, pairs, today):
     for profile in MinorProfile.objects.filter(makerspace=space, user_id__in=list(by_user)):
         if profile.date_of_birth:
             births[profile.user_id] = profile.date_of_birth
+    stored = _current_answers(space, pairs, latest)
     out = {}
     for user_id, membership_ids in by_user.items():
         answers, born = {}, births.get(user_id)
@@ -115,5 +117,23 @@ def answer_and_age_facts(space, pairs, today):
         except ValueError:
             age = None
         for membership_id in membership_ids:
-            out[membership_id] = (answers, age)
+            current = answers
+            if stored is not None:
+                current = {key: scalar(stored[membership_id][key]) for key in answers if key in stored[membership_id]}
+            out[membership_id] = (current, age)
     return out
+
+
+def _current_answers(space, pairs, latest):
+    """With `membership.member_answers` on: the stored answer of every admission question, withdrawn ones
+    left out. None with the switch off (the application itself is read)."""
+    from apps.member_answers import store
+
+    if not store.feature_on(space):
+        return None
+    member = namedtuple("Member", "pk user_id")
+    keys = {}
+    for membership_id, user_id in pairs:
+        snapshot = store.snapshot_answers(latest.get(user_id))
+        keys[member(membership_id, user_id)] = set(snapshot)
+    return store.batch_stored_answers(space, keys)

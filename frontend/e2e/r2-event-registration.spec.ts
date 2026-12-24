@@ -68,7 +68,7 @@ test("a member registers, opens the ticket, and the desk checks them in", async 
   expect(roster.find((row) => row.id === mine!.registration_id)?.status).toBe("attended");
 });
 
-test("L6 tickets: a free ticket is ordered through the shop, a paid seat is held until paid", async ({ page, request }) => {
+test("L6 tickets: a free ticket is ordered through the shop, a paid seat waits for payment at the desk", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
   await staff.installModules("events", "membership");
   await staff.setFeatures(
@@ -101,17 +101,18 @@ test("L6 tickets: a free ticket is ordered through the shop, a paid seat is held
   const orders = rowsOf(await member.get<Order[] | { results: Order[] }>(`/member/makerspaces/${SEED.makerspaceId}/orders/`));
   expect(orders.length, "the free order is listed for the member").toBeGreaterThan(0);
 
-  await test.step("a paid seat is held with an expiry until it is paid at the desk", async () => {
+  await test.step("with no online payment, a paid seat stays pending without a hold that could cancel it", async () => {
     const lines = { tickets: [{ ticket_type_id: paid.id, quantity: 1 }], buyer_attends: false };
     const { quote } = await member.post<{ quote: { digest: string; total: string } }>(
       `/member/makerspaces/${SEED.makerspaceId}/events/${event.id}/orders/quote/`, lines);
     expect(Number(quote.total)).toBeGreaterThan(0);
     const placed = await member.post<{ order: Order; checkout_url: string }>(
       `/member/makerspaces/${SEED.makerspaceId}/events/${event.id}/orders/`, { ...lines, digest: quote.digest });
-    // No online rail here (payments.events off): the seat is held and the charge waits at the desk.
+    // No online rail here (payments.events off), so decision 2144 applies: a hold only makes sense when the buyer can
+    // pay online inside it. The order stays pending, as money owed at the space, and nothing expires it.
     expect(placed.checkout_url ?? "").toBe("");
-    expect(placed.order.hold_expires_at, "events.seat_holds holds the seat").toBeTruthy();
-    expect(new Date(placed.order.hold_expires_at!).getTime()).toBeGreaterThan(Date.now());
+    expect(placed.order.status).toBe("pending");
+    expect(placed.order.hold_expires_at, "no hold without an online way to pay").toBeNull();
 
     await page.goto(`/m/${SEED.slug}/member/orders/${placed.order.id}`);
     await expect(page.getByText(paid.name).first()).toBeVisible();

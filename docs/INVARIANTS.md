@@ -8240,10 +8240,17 @@ PORTABLE/Lane D path.
   shared with the import). A new `BEFORE INSERT` guard on a restorable table
   must be decided in `tests/backup/restore_insert_guards.py`, or the walk test fails.
 - **A kept payment and what it was for stay together (decision 2239).** `SUBJECT_RECORDS` (ticket orders, prize
-  payouts, membership terms, volunteer credits) stay live with the money. Every other payment that loses its subject
+  payouts, membership terms and their pauses, volunteer credits) stay live with the money. Every other payment that loses its subject
   is named in the preview (`space_restore_subjects`). A new link from a restorable table to a money table must be decided in
   `tests/backup/test_space_restore_subjects.py`. A shop variant whose stock is newer than the backup is unlinked, and
   shop sales since the backup come off the restored count again (`space_restore_stock`); neither refuses the restore.
+- **What rolls back must agree with what stays** (`space_restore_stale`). A ticket whose kept order seat is void comes
+  back cancelled, a promo code keeps its live uses, and an event or booking broadcast that was waiting or being sent
+  comes back cancelled unless its live row still waits unchanged. A shop item whose stock link changed since the backup is
+  named and its sales are left out. Each case is listed in the preview and the report; those lists are stored in plain
+  text, so they never hold a sealed value.
+- **A new SQL function goes into `managed/function_catalog*.py` in the same commit**, or a managed deployment cannot
+  finish its grants. `test_every_function_the_migrations_leave_is_catalogued` replays the migrations without a database.
 - **People merged since the backup are followed as a group.** Rows a guard compares with each other
   (`space_restore_ties.TIES`) go to the survivor together or stay on the merged account together.
 - **An older backup goes only after the newer one was read back** (`archive_integrity.replacement_is_intact`).

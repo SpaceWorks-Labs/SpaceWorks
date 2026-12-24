@@ -68,13 +68,18 @@ class SelfHostMoveRequestView(APIView):
 
     @extend_schema(
         tags=["Tenant migration"], summary="Ask the platform operator to move this space to its own server",
+        description="Staff limited to one unit get 403 `unit_scope_forbids`: the move takes everyone in the space.",
         request=SelfHostMoveCreateSerializer,
         responses={201: SelfHostMoveStatusSerializer, 400: OpenApiResponse(MoveErrorSerializer, description="Invalid note."),
                    409: OpenApiResponse(MoveErrorSerializer, description="move_request_exists: one is already open."),
                    **ERRORS})
     def post(self, request, makerspace_id):
-        space = self._space(request, makerspace_id)
+        from apps.makerspaces.member_unit_scope import require_space_wide
         from apps.tenant_migration.gate_runtime import assert_write_allowed
+
+        space = self._space(request, makerspace_id)
+        # The move carries every member and staff account (decision 2304).
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
         assert_write_allowed(space.pk)
         serializer = SelfHostMoveCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

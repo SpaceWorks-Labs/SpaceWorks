@@ -36,6 +36,13 @@ describe("SelfHostMoveCard", () => {
     expect(screen.getByText(/you do not download anything here/i)).toBeVisible();
   });
 
+  it("explains instead of the form to a manager limited to one unit (decision 2304)", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("member-units") ? { scoped: true, units: [] } : { request: null }));
+    renderCard();
+    expect(await screen.findByText("Your role is limited to one unit, so you can't change this.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Request a move to self-host" })).toBeNull();
+  });
+
   it("says how long changes wait when the export starts, with the server's number", async () => {
     staffRequest.mockResolvedValue({ request: null, upload_pause_minutes: 15 });
     renderCard();

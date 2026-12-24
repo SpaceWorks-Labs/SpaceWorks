@@ -41,6 +41,14 @@ def legacy_staff_feed_space(user, makerspace_id):
     return makerspace
 
 
+def require_shared_read_mark(user, makerspace_id):
+    """`Notification.read_at` is one mark for all staff, so a reader limited to one unit may not set it (2304)."""
+    from apps.makerspaces.member_unit_scope import require_space_wide_any
+
+    require_space_wide_any(user, makerspace_id, (
+        rbac.Action.VIEW_INVENTORY, rbac.Action.MANAGE_PRINTING, rbac.Action.MANAGE_MAKERSPACE))
+
+
 def personal_space(user, makerspace_id, *, preferences=False):
     if not (user.is_active and user.access_status == User.AccessStatus.ACTIVE and not user.is_tenant_dump_stub):
         raise PermissionDenied()

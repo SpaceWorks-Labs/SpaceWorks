@@ -8,6 +8,7 @@ import { getSelfHostMove, requestSelfHostMove, type SelfHostMoveRequest } from "
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { UnitLimitNote, useUnitLimited } from "./units/unitLimit";
 import { UploadPauseNotice } from "./UploadPauseNotice";
 
 const OPEN = new Set(["requested", "approved", "exporting"]);
@@ -22,6 +23,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
   const key = ["selfhost-move", makerspaceId];
   const [note, setNote] = useState("");
   useUnsavedWork(note !== "");
+  const unitLimited = useUnitLimited(makerspaceId);
   const status = useQuery({ queryKey: key, queryFn: () => getSelfHostMove(makerspaceId) });
   const send = useMutation({
     mutationFn: () => requestSelfHostMove(makerspaceId, note.trim()),
@@ -39,7 +41,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
       { label: t`Requested`, value: <RelativeTime date={current.requested_at} /> },
       ...(current.decision_note ? [{ label: t`Operator note`, value: current.decision_note }] : []),
     ]} /> : null}
-    {open ? null : <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); send.mutate(); }}>
+    {open ? null : unitLimited ? <UnitLimitNote /> : <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); send.mutate(); }}>
       <Field label={t`Note for the platform operator`} hint={t`Optional. For example, when you want to move.`}>
         <textarea className="desk-input min-h-20" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>

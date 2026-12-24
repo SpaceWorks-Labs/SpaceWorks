@@ -10,6 +10,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit.services import record
 from apps.hardware_requests.exceptions import ErrorSerializer
+from .member_unit_scope import require_space_wide
 from .models import Makerspace
 from .website_origins import validate_origins
 
@@ -40,10 +41,12 @@ class WebsiteOriginsView(APIView):
 
     @extend_schema(
         summary="Set allowed website origins",
+        description="Staff limited to one unit get 403 `unit_scope_forbids`.",
         tags=["Public websites"], request=WebsiteOriginsSerializer, responses={200: WebsiteOriginsSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
     @transaction.atomic
     def put(self, request, makerspace_id):
         space = self.space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2304
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(space.pk)
         data = WebsiteOriginsSerializer(data=request.data)

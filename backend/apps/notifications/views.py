@@ -12,7 +12,7 @@ from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.admin_api.permissions import IsActiveStaff
-from apps.notifications.access import legacy_staff_feed_space
+from apps.notifications.access import legacy_staff_feed_space, require_shared_read_mark
 from apps.notifications.legacy_feed_scope import scope_feed
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
@@ -114,11 +114,13 @@ class NotificationMarkReadView(LegacyStaffFeedView):
 
     @extend_schema(
         summary="Mark a makerspace notification read",
+        description="The mark is shared by all staff: a reader limited to one unit gets 403 `unit_scope_forbids`.",
         request=None,
         responses={200: NotificationSerializer, **NOTIFICATION_WRITE_RESPONSES},
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
         makerspace = legacy_staff_feed_space(request.user, makerspace_id)
+        require_shared_read_mark(request.user, makerspace.pk)
         with tenant_write(makerspace.pk):
             lock_notification_makerspaces((makerspace.pk,), role="write")
             rows = scope_feed(request.user, makerspace.pk, Notification.objects.filter(makerspace=makerspace))
@@ -137,6 +139,7 @@ class NotificationMarkAllReadView(LegacyStaffFeedView):
 
     @extend_schema(
         summary="Mark all makerspace notifications read",
+        description="The mark is shared by all staff: a reader limited to one unit gets 403 `unit_scope_forbids`.",
         request=None,
         responses={
             200: NotificationMarkAllReadSerializer,
@@ -147,6 +150,7 @@ class NotificationMarkAllReadView(LegacyStaffFeedView):
         from apps.core.lock_order import lock_makerspaces
 
         makerspace = legacy_staff_feed_space(request.user, makerspace_id)
+        require_shared_read_mark(request.user, makerspace.pk)
         with tenant_write(makerspace.pk):
             lock_makerspaces((makerspace.pk,), role="write")
             unread = Notification.objects.filter(makerspace=makerspace, read_at__isnull=True)

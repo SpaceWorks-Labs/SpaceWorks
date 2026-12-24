@@ -62,10 +62,10 @@ function show(action: Action, submit: () => Promise<unknown>, { canRefer = true,
     if (path.endsWith("/waiver")) return Promise.resolve({ has_waiver: true, version: "3", body: "Wear safety glasses." }) as never;
     if (path === "/auth/me") return Promise.resolve({ email_verified: true }) as never;
     if (path === "/member/project-notices") return Promise.resolve({ invites: [], added: [], blocks: [] }) as never;
-    if (path.endsWith("/payments?page=1")) return Promise.resolve([{
+    if (path.endsWith("/payments?page=1")) return Promise.resolve({ count: 1, next: null, previous: null, results: [{
       id: 41, status: "pending", subject_type: "booking", subject_label: "Laser booking", amount: "20.00", currency: "usd",
       checkout_url: "", online_payment_available: rail, refunds: [],
-    }]) as never;
+    }] }) as never;
     if (path === "/member/archived-payments") return Promise.resolve([]) as never;
     return Promise.resolve(null) as never;
   });

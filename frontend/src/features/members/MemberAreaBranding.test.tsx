@@ -23,7 +23,8 @@ it.each(["light", "dark", "invalid"])("renders member support contacts and scope
   memberRequest.mockImplementation(async (path: string) => {
     if (path === "/memberships/me") return { memberships: [], requests: [] };
     if (path === "/memberships/invitations") return { invitations: [] };
-    if (path.endsWith("payments")) return [];
+    if (path === "/member/archived-payments") return [];
+    if (path.includes("/payments?")) return { count: 0, next: null, previous: null, results: [] };
     return {};
   });
   const tokens: Record<string, string> = {

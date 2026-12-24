@@ -141,7 +141,7 @@ it("P4-7 removes the browser action after a legacy endpoint returns a native rai
     if (path === "/memberships/me") return memberships;
     if (path === "/memberships/invitations") return { invitations: [] };
     if (path === "/auth/me") return profile;
-    if (path.endsWith("/payments?page=1")) return [charge];
+    if (path.endsWith("/payments?page=1")) return { count: 1, next: null, previous: null, results: [charge] };
     if (path.endsWith("/payments/19/checkout")) throw new StructuredApiError(409, { code: "payment_rail_conflict" });
     return [];
   });

@@ -38,7 +38,7 @@ function setup(enabled = modules, hasMembership = true, features: string[] = [],
     if (path.endsWith("/current")) return { active: false };
     if (path.endsWith("/activity")) return activity;
     if (path === "/member/archived-payments") return [];
-    if (path.endsWith("/payments?page=1")) return [{ id: 5, amount: "10.00", currency: "usd", status: "pending", subject_label: "Loan deposit", online_payment_available: false }];
+    if (path.endsWith("/payments?page=1")) return { count: 1, next: null, previous: null, results: [{ id: 5, amount: "10.00", currency: "usd", status: "pending", subject_label: "Loan deposit", online_payment_available: false }] };
     if (path === "/auth/me") return { email_verified: true };
     return {};
   });

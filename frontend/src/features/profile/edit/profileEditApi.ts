@@ -72,9 +72,9 @@ export function useTimeline() {
     queryFn: async () => {
       const rows: TimelineEntry[] = [];
       for (let page = 1; page <= 5; page += 1) {
-        const body = await memberRequest<{ next?: string | null; results?: TimelineEntry[] }>(`${ROOT}/timeline?page=${page}`);
-        rows.push(...(Array.isArray(body?.results) ? body.results : []));
-        if (!body?.next) break;
+        const body = await memberRequest<{ next: string | null; results: TimelineEntry[] }>(`${ROOT}/timeline?page=${page}`);
+        rows.push(...body.results);
+        if (!body.next) break;
       }
       return rows;
     },

@@ -56,7 +56,7 @@ describe("ArchivedPayments", () => {
         ]);
       }
       if (path === "/member/makerspaces/7/payments?page=1") {
-        return Promise.resolve([
+        return Promise.resolve({ count: 1, next: null, previous: null, results: [
           {
             id: 41,
             subject_type: "booking",
@@ -69,7 +69,7 @@ describe("ArchivedPayments", () => {
             online_payment_available: true,
             created_at: "2026-08-11T08:00:00Z",
           },
-        ]);
+        ] });
       }
       return Promise.reject(new Error(`Unexpected request: ${path}`));
     });
@@ -88,11 +88,11 @@ describe("ArchivedPayments", () => {
         return Promise.resolve([{ makerspace: { id: 7, slug: "closed-lab", name: "Closed Lab" }, pending_count: 1, total_count: 1 }]);
       }
       if (path === "/member/makerspaces/7/payments?page=1") {
-        return Promise.resolve([{
+        return Promise.resolve({ count: 1, next: null, previous: null, results: [{
           id: 42, subject_type: "booking", subject_label: "Room booking", status: "pending", checkout_url: "",
           online_payment_available: false, created_at: "2026-08-11T08:00:00Z", refunds: [],
           offline_collection: { upi: null, instructions: "Pay by bank transfer.", claim: null, claimable: true },
-        }]);
+        }] });
       }
       return Promise.reject(new Error(`Unexpected request: ${path}`));
     });

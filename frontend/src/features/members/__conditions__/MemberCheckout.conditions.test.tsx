@@ -29,7 +29,7 @@ function show(surface: Surface, submit: () => Promise<unknown>, payment = pendin
   surface.request.mockImplementation((path, options) => {
     if (path === checkout && options?.method === "POST") return submit() as never;
     if (path === archive) return Promise.resolve([archiveRow]) as never;
-    if (path === payments) return Promise.resolve([payment]) as never;
+    if (path === payments) return Promise.resolve({ count: 1, next: null, previous: null, results: [payment] }) as never;
     throw new Error("Unexpected payment request " + path);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

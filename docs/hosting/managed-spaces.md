@@ -45,7 +45,7 @@ With it on you get:
 | --- | --- |
 | Host-your-makerspace requests | A public form on the platform landing page, and invitations from an existing space or organization. Applicants confirm their email before a request reaches review. |
 | Plans and fair-use limits | Plan tiers (limits, optional trial, optional recorded invoices) and per-space limits with current usage. |
-| Stripe Connect and email caps | New Connect onboarding and charges, and the per-space email cap, follow the switch. Existing Connect charges keep settling with it off. SMS, push, WhatsApp, wallet and attestation platform fallbacks do not depend on it: they apply on every install (Decision: platform fallbacks apply on every install). |
+| Stripe Connect and email caps | New Connect onboarding and charges, and the per-space email cap, follow the switch. Existing Connect charges keep settling with it off. SMS, push, WhatsApp, wallet and attestation platform fallbacks do not depend on it: they apply on every install. |
 | Platform subdomains | `<name>.your-domain` for a space, when a platform domain is set. |
 
 Older installs and cloud presets use legacy names that still work. `MANAGED_PLANS_ENABLED` is an optional
@@ -70,7 +70,7 @@ override on a plain install is unrestricted. Out of the box there are no limits.
   listed under **Platform, Spaces, Request rate limits**. The environment variable `THROTTLE_<SCOPE>` stays
   the default; the superadmin may override a scope within ten times either side of it, and "Use default"
   removes the override. Every change is audited.
-- **Overdue invoices** restrict a space (read-only after a grace period) only while Auto-enforce is on.
+- **Overdue invoices** restrict a space (read-only after a grace period) only while **Make a space read-only when an invoice is overdue past its grace period** is ticked.
 
 ## Usage limits on platform credentials
 

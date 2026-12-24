@@ -136,6 +136,10 @@ def _poll_attempt(payment, now):
     result = poll_checkout(payment, source)
     if result is not None and result.paid:
         return _settle(payment.pk, result)
+    if result is not None and result.failed_page and payment.status == Payment.Status.PENDING:
+        from apps.payments.checkout_expiry import release_polled_failure
+
+        return release_polled_failure(payment.pk, result.failed_page, result.capture_id)
     if payment.status == Payment.Status.CANCELED:
         if result is not None and result.closed:
             return _record_confirmed_closure(payment.pk)

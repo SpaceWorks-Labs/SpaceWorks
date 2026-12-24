@@ -15,6 +15,8 @@ from apps.payments_rail.failure_log import log_provider_failure
 
 logger = logging.getLogger(__name__)
 REFUND_PAGE_SIZE = 100
+INTENT_STATUSES = {"succeeded", "canceled", "processing", "requires_action", "requires_capture",
+                   "requires_confirmation", "requires_payment_method"}
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,7 @@ class PolledCapture:
     currency: str = ""
     method_label: str = ""
     closed: bool = False
+    failed_page: str = ""  # a completed page whose delayed debit can never be paid
 
 
 def _status(value, key, allowed):
@@ -78,6 +81,8 @@ def _stripe_checkout(payment, source):
             if _get(session, "status") == "expired" and payment.status == payment.Status.CANCELED:
                 intent = intent or payment.stripe_payment_intent_id
                 return _stripe_intent(source, intent) if intent else PolledCapture(False, closed=True)
+            if _get(session, "status") == "complete" and isinstance(intent, str) and intent:
+                return _delayed_debit(source, session_id, intent)
             return PolledCapture(False, intent if isinstance(intent, str) else "")
         return _capture(session, _get(session, "payment_intent"), "amount_total")
     if payment.stripe_payment_intent_id:
@@ -85,12 +90,24 @@ def _stripe_checkout(payment, source):
     return None
 
 
+def _delayed_debit(source, session_id, intent_id):
+    """A completed, unpaid page: its intent says whether the debit is still coming."""
+    from apps.payments import stripe_client
+
+    intent = stripe_client.retrieve_payment_intent(source, intent_id)
+    status = _status(intent, "status", INTENT_STATUSES)
+    if status == "succeeded":
+        return _capture(intent, intent_id, "amount_received", stripe_label(intent))
+    if status in ("requires_payment_method", "canceled"):
+        return PolledCapture(False, intent_id, closed=True, failed_page=session_id)
+    return PolledCapture(False, intent_id)
+
+
 def _stripe_intent(source, intent_id):
     from apps.payments import stripe_client
 
     intent = stripe_client.retrieve_payment_intent(source, intent_id)
-    status = _status(intent, "status", {"succeeded", "canceled", "processing", "requires_action",
-                                       "requires_capture", "requires_confirmation", "requires_payment_method"})
+    status = _status(intent, "status", INTENT_STATUSES)
     if status != "succeeded":
         return PolledCapture(False, closed=status == "canceled")
     return _capture(intent, intent_id, "amount_received", stripe_label(intent))

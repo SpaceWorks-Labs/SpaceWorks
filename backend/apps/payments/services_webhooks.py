@@ -112,10 +112,13 @@ def apply_webhook_event(
         if not _record_once(makerspace, event_id):
             return None
         if event_type in {"payment_intent.payment_failed", "checkout.session.async_payment_failed"}:
+            page = ""
             if event_type == "checkout.session.async_payment_failed":
                 release_failed_checkout(payment, session_id, intent_id)
+                page = session_id or ""
             from apps.payments.failure_notifications import record_payment_failure
-            return record_payment_failure(payment, event_id=event_id, provider="stripe")
+            return record_payment_failure(payment, event_id=event_id, provider="stripe", page=page,
+                                          intent_id=intent_id or "")
         if event_type == "checkout.session.expired":
             if payment.status != Payment.Status.PENDING:
                 # Flow audit FLOW-MONEY: a late or duplicate "expired" for a charge that has since settled must not

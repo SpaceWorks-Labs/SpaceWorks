@@ -31,7 +31,7 @@ export function UseProfilePhoto({ makerspaceId }: { makerspaceId: number }) {
     <div><button type="button" className="desk-button min-h-11" disabled={!consent || copy.isPending}
       onClick={() => copy.mutate(undefined, { onSuccess: () => setConsent(false) })}>
       {copy.isPending ? <><BoxArt size={16} mono />{t`Copying…`}</> : t`Use my profile photo for my card`}</button></div>
-    <p role="status" aria-live="polite" className="text-xs text-muted">{copy.isSuccess && !copy.isPending ? t`Your card now has a copy of your profile photo.` : ""}</p>
+    <LiveStatus className="text-xs text-muted">{copy.isSuccess && !copy.isPending ? t`Your card now has a copy of your profile photo.` : ""}</LiveStatus>
     {copy.error ? <p role="alert" className="text-sm text-danger">{copy.error instanceof Error ? copy.error.message : t`Could not copy your photo.`}</p> : null}
   </div>;
 }

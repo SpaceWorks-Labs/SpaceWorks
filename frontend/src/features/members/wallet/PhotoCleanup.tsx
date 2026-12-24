@@ -10,6 +10,7 @@ import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { memberRequest } from "../../../lib/api";
 import { cardPath, myCardsKey, type MyCard } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type CleanupJob = { id: number; state: "queued" | "running" | "succeeded" | "failed" | "cancelled"; error_code?: string };
 const POLL_MS = 1500;
@@ -85,7 +86,7 @@ export function PhotoCleanup({ card }: { card: MyCard }) {
       </div>
       <p className="text-xs text-muted">{t`Using the cleaned photo deletes the original.`}</p>
     </div> : null}
-    <p role="status" aria-live="polite" className="text-sm text-success-ink">{done ?? ""}</p>
+    <LiveStatus className="text-sm text-success-ink">{done ?? ""}</LiveStatus>
     <ErrorBlock error={start.error} onRetry={submitStart} />
     {stale ? <p role="alert" className="text-sm text-danger">{t`Your card photo changed. Start a new clean-up to use the current photo.`}</p>
       : !confirming && candidate ? <ErrorBlock error={decide.error} onRetry={() => submitDecision(false)} /> : null}

@@ -7,6 +7,7 @@ import { reasonIsValid, scopeIdentity } from "./format";
 import { usePrivateRequest } from "./usePrivateRequest";
 import { ReasonCodeField } from "./ReasonCodeField";
 import type { FinanceScope } from "./types";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Revealed details hide after this long; a warning comes 10 s before, with "Keep showing" (WCAG 2.2.1). */
 const SHOWN_MS = 30_000;
@@ -45,7 +46,7 @@ export function PayeeReveal({ scope, actorId, obligationId, version, allowed = f
       });
     }}>{t`Reveal for inspection`}</button>
     {request.failed ? <p role="alert">{t`Details could not be revealed. Reauthenticate or reload and try again.`}</p> : null}
-    <p role="status" className={warning ? "text-sm text-warn-ink" : "sr-only"}>{warning ? t`The details hide in 10 seconds.` : ""}</p>
+    <LiveStatus className={warning ? "text-sm text-warn-ink" : "sr-only"}>{warning ? t`The details hide in 10 seconds.` : ""}</LiveStatus>
     {warning ? <button type="button" className="desk-button min-h-11" onClick={() => { setWarn(false); keep(count => count + 1); }}>{t`Keep showing`}</button> : null}
     {request.data ? <><dl className="grid gap-2">{Object.entries(request.data.details).map(([key, value]) =>
       <div key={key}><dt className="text-sm text-muted">{fieldLabel(key)}</dt><dd className="break-all">{value}</dd></div>)}</dl>

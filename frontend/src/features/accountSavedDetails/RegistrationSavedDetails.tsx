@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui/Field";
 import { prefillDetails, saveIntentStatus } from "./api";
 import { savedDetailsKey, type FieldKey, type FormSaveIntent, type FormSlot, type PrefillSelector, type SaveIntent } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** A/C/G call once per server form context; suggestions stay reviewable in memory. */
 export function useRegistrationSavedDetails(actorId: number, selector: PrefillSelector, enabled = true) {
@@ -58,9 +59,10 @@ export function SaveIntentNotice({ actorId, operationId, initialStatus, live = t
     }
   }, [actorId, client, operationId, result.data?.state]);
   const state = result.data?.state;
-  // One root for every state, so a later error or result changes text inside a node that already exists.
-  return <div role={live ? "status" : undefined}>{result.error ? t`Your event submission succeeded. Saved details status is temporarily unavailable.`
-    : state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <Trans>Your event submission succeeded. Some saved details need review. <a className="underline" href="/member/account/saved-details">Review saved details</a></Trans> : t`Your event submission succeeded. Your chosen saved details are being updated.`}</div>;
+  // One root for every state, so a later error or result changes its text; the first text is read too (aud-a11y-r2 F4).
+  const text = result.error ? t`Your event submission succeeded. Saved details status is temporarily unavailable.`
+    : state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <Trans>Your event submission succeeded. Some saved details need review. <a className="underline" href="/member/account/saved-details">Review saved details</a></Trans> : t`Your event submission succeeded. Your chosen saved details are being updated.`;
+  return live ? <LiveStatus as="div">{text}</LiveStatus> : <div>{text}</div>;
 }
 
 /** G/R mount once after canonical submission; each form polls its own child ID. */

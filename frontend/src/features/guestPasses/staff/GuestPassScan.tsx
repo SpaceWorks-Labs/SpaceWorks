@@ -8,13 +8,15 @@ import { formatDateTime } from "../../../lib/format";
 import { guestErrorText, guestStaffApi, type ScanResult } from "../api";
 import { entitlementSummary, passKindLabel, scanReasonLabel } from "../labels";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** A guest-pass QR carries `gp1.<id>.<signature>` (decision 223 L4). */
 export const isGuestPassToken = (value: string) => /^gp1\.\d+\.[A-Za-z0-9_-]+$/.test(value.trim());
 
 /** What one desk scan says about a pass. Reads only: scanning never changes the pass. */
 export function GuestPassScanResult({ result }: { result: ScanResult }) {
-  return <div role="status" className={`grid gap-1 rounded-control border p-3 text-sm ${result.valid ? "border-success" : "border-danger-line"}`}>
+  // aud-a11y-r2 F4: its callers mount it with the answer, so the answer goes to the always-mounted announcer.
+  return <LiveStatus as="div" className={`grid gap-1 rounded-control border p-3 text-sm ${result.valid ? "border-success" : "border-danger-line"}`}>
     <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
       <StatusPill tone={result.valid ? "success" : "danger"} label={result.valid ? t`Valid pass` : t`Not valid`} />
       {result.holder_name || t`Unknown guest`}{result.kind ? <span className="font-normal text-muted"> · {passKindLabel(result.kind)}</span> : null}
@@ -22,7 +24,7 @@ export function GuestPassScanResult({ result }: { result: ScanResult }) {
     {result.valid
       ? <p className="text-muted">{result.valid_until ? t`Valid until ${ph({ validUntil: formatDateTime(result.valid_until) })}.` : null} {entitlementSummary(result.entitlements)}</p>
       : <p className="text-danger">{scanReasonLabel(result.reason)}</p>}
-  </div>;
+  </LiveStatus>;
 }
 
 /** Desk check of a guest pass: type or paste the code from the guest's phone or wallet pass. */

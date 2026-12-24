@@ -18,12 +18,14 @@ describe("OpenNowIndicator", () => {
 
   it("says open now with the closing time", () => {
     render(<OpenNowIndicator now={now} bootstrap={bootstrap({ open_now: true, closes_at: "2026-11-12T17:00:00Z", next_opens_at: null })} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Open now · closes .*5:00/);
+    // aud-a11y-r2 F4: the hours line is page content, read where it sits, not a live status announced on load.
+    expect(screen.getByText(/Open now · closes .*5:00/)).not.toHaveAttribute("role");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says closed now with the next opening", () => {
     render(<OpenNowIndicator now={now} bootstrap={bootstrap({ open_now: false, closes_at: null, next_opens_at: "2026-11-13T09:00:00Z" })} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Closed now · next opens .*9:00/);
+    expect(screen.getByText(/Closed now · next opens .*9:00/)).not.toHaveAttribute("role");
   });
 
   it("drops a status the page has outlived instead of guessing", () => {

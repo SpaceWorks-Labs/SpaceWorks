@@ -7,6 +7,7 @@ import { formatDateTime } from "../../../lib/format";
 import { StructuredApiError } from "../../../lib/api";
 import { guestErrorText, guestKeys, guestStaffApi } from "../api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** The walk-in answer when the space registers non-members on a guest pass (decision 223 i). */
 export type WalkInGuestPass = {
@@ -24,7 +25,7 @@ export function WalkInGuestPassResult({ makerspaceId, result }: { makerspaceId: 
   const accepted = result.waiver_accepted || stamp.isSuccess;
   // The desk stamp needs manage_members; a handover desk without it is told who can.
   const forbidden = stamp.error instanceof StructuredApiError && stamp.error.status === 403;
-  return <div className="mt-3 grid gap-2 rounded border border-line bg-surface p-3" role="status">
+  return <LiveStatus as="div" className="mt-3 grid gap-2 rounded border border-line bg-surface p-3">
     <p className="text-sm font-semibold text-ink">{t`${ph({ displayName: result.display_name || result.username })} has a guest pass until ${ph({ guestPassValidUntil: formatDateTime(result.guest_pass_valid_until) })}.`}</p>
     <p className="text-sm text-muted">{t`This space registers walk-ins as guests, not members. The pass decides what they may borrow or use today.`}</p>
     {accepted ? <p className="text-sm text-success-ink">{t`Waiver accepted.`}</p> : <div className="flex flex-wrap items-center gap-3">
@@ -34,5 +35,5 @@ export function WalkInGuestPassResult({ makerspaceId, result }: { makerspaceId: 
     </div>}
     {stamp.error ? <ErrorText message={forbidden ? t`Ask a member manager to record the waiver under Members › Guests.` : guestErrorText(stamp.error)}
       onRetry={isRetryable(stamp.error) && !accepted ? () => stamp.mutate() : undefined} /> : null}
-  </div>;
+  </LiveStatus>;
 }

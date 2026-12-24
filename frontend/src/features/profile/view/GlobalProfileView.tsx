@@ -6,6 +6,7 @@ import { Avatar } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import type { AccountProfile, SectionKey } from "../accountProfileTypes";
 import { ResumeBlocks } from "./ResumeBlocks";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** What another signed-in member would see: every section whose switch is off is dropped (the server does the same). */
 export function asVisitor(profile: AccountProfile): AccountProfile {
@@ -39,7 +40,7 @@ function ShareButton({ profile }: { profile: AccountProfile }) {
   };
   return <>
     <button type="button" className="desk-button gap-2" onClick={() => { void share(); }}><Share2 aria-hidden="true" className="h-4 w-4" />{t`Share`}</button>
-    <p role="status" className="basis-full text-sm text-muted">{state === "copied" ? t`Link copied.` : state === "failed" ? t`Couldn't share the link. Copy it from the address bar.` : ""}</p>
+    <LiveStatus className="basis-full text-sm text-muted">{state === "copied" ? t`Link copied.` : state === "failed" ? t`Couldn't share the link. Copy it from the address bar.` : ""}</LiveStatus>
   </>;
 }
 

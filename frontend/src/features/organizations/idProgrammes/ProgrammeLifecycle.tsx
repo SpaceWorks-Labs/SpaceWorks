@@ -10,7 +10,7 @@ import { useProgrammeLifecycle, type Programme } from "./api";
 export function ProgrammeArchivedBanner({ programme }: { programme: Programme }) {
   const lifecycle = useProgrammeLifecycle(programme.id);
   if (!programme.archived_at) return null;
-  return <div role="status" className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface p-3 text-sm">
+  return <div className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface p-3 text-sm">
     <StatusPill tone="neutral" label={t`Archived`} />
     <span className="min-w-0 flex-1 text-muted">{t`This programme is closed and archived. Its cards are kept and still check as valid until revoked or expired.`}</span>
     {programme.can_manage ? <button type="button" className="desk-button min-h-11" disabled={lifecycle.isPending}

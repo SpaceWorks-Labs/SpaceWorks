@@ -20,5 +20,5 @@ export function OpenNowIndicator({ bootstrap, now = Date.now() }: { bootstrap: T
   const label = status.open_now
     ? (at ? t`Open now · closes ${at}` : t`Open now`)
     : (at ? t`Closed now · next opens ${at}` : t`Closed now`);
-  return <p className={`w-fit rounded-full border px-3 py-1 text-sm font-semibold text-ink ${tone}`} role="status">{label}</p>;
+  return <p className={`w-fit rounded-full border px-3 py-1 text-sm font-semibold text-ink ${tone}`}>{label}</p>;
 }

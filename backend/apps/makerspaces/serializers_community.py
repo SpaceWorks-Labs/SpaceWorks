@@ -15,10 +15,25 @@ from django.utils.translation import gettext
 
 
 class CommunityPolicySerializer(serializers.ModelSerializer):
+    currency = serializers.SerializerMethodField(help_text="The space currency volunteer_credit_amount is in.")
+
     class Meta:
         model = CommunityPolicy
-        fields = POLICY_FIELDS
+        fields = (*POLICY_FIELDS, "currency")
         extra_kwargs = {name: {"required": False} for name in POLICY_FIELDS}
+
+    def get_currency(self, policy) -> str:
+        from apps.payments.models import MakerspacePaymentSettings
+
+        stored = MakerspacePaymentSettings.objects.filter(makerspace_id=policy.makerspace_id)
+        return stored.values_list("default_currency", flat=True).first() or "usd"
+
+    def validate_volunteer_credit_amount(self, value):
+        from apps.payments.money import exponent_ok
+
+        if not exponent_ok(value, self.get_currency(self.instance)):
+            raise serializers.ValidationError(gettext("This amount has more decimals than the currency allows."))
+        return value
 
 
 class GuardianTermsSerializer(serializers.ModelSerializer):
@@ -62,6 +77,10 @@ class ConsentInputSerializer(serializers.Serializer):
     operation_id = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
 
+class GuardianLinkInputSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=512, help_text="The `#guardian=` part of the e-mailed link.")
+
+
 class ConsentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     terms_version = serializers.CharField()
@@ -90,6 +109,9 @@ class MinorProfileSerializer(serializers.Serializer):
     current_consent_signed_at = serializers.DateTimeField(allow_null=True)
     cleared_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
+    guardian_link_sent = serializers.BooleanField(
+        required=False, help_text="Only after recording: a single-use link to sign online went to the guardian's "
+                                  "e-mail. It never says whether an account exists under that address.")
 
 
 class GuardianDependentSerializer(serializers.Serializer):

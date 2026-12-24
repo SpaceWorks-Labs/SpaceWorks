@@ -73,6 +73,20 @@ describe("CommunityPolicySettings", () => {
       { method: "PATCH", body: JSON.stringify({ minors_admitted: true, join_followup_delay_hours: 48 }) }));
   });
 
+  // Decision 2272: "1,500" was saved as 1.500 whatever the currency.
+  it("refuses a volunteer credit of 1,500 euros and takes 1,50 (screens-01b-r2 F4)", async () => {
+    vi.mocked(staffRequest).mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "PATCH"
+      ? { ...policy, ...JSON.parse(options.body as string) } : { ...policy, currency: "eur" });
+    render(<QueryClientProvider client={new QueryClient()}><CommunityPolicySettings makerspaceId={3} flags={{ minors: false, volunteer: true, joinFunnel: false }} /></QueryClientProvider>);
+    const amount = await screen.findByLabelText("Discount per credit (in the space's currency)");
+    fireEvent.change(amount, { target: { value: "1,500" } });
+    expect(screen.getByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();
+    fireEvent.change(amount, { target: { value: "1,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/community-policy",
+      { method: "PATCH", body: JSON.stringify({ volunteer_credit_amount: "1.50" }) }));
+  });
+
   it("states the 0-or-at-least-15 rule for volunteer minutes and sends nothing below it (paged-lists-r1 F4)", async () => {
     render(<QueryClientProvider client={new QueryClient()}><CommunityPolicySettings makerspaceId={3} flags={{ minors: false, volunteer: true, joinFunnel: false }} /></QueryClientProvider>);
     const minutes = await screen.findByLabelText("Minutes per credit");

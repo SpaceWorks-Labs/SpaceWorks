@@ -98,5 +98,9 @@ describe("RefundPolicyPanel", () => {
     expect(policyBody(true, form, "percent")[0]).toMatchObject({ full_within_days: 10, partial_percent: 50, full_before_minutes: 0 });
     expect(policyBody(true, { ...form, days: "-1" }, "pro_rata")[1]).toMatch(/whole/);
     expect(policyBody(false, { ...form, fee: "1.2345" }, "percent")[1]).toMatch(/decimals/);
+    // Decision 2272: a thousands separator is refused, a decimal comma is read.
+    expect(policyBody(false, { ...form, fee: "1,500" }, "percent", "eur")[1]).toMatch(/like 1500\.00/);
+    expect(policyBody(false, { ...form, fee: "1,50" }, "percent", "eur")[0]).toMatchObject({ cancellation_fee: "1.50" });
+    expect(policyBody(false, { ...form, full: "1,500" }, "percent")[1]).toMatch(/without a thousands separator/);
   });
 });

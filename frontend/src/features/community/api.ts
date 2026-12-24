@@ -8,6 +8,8 @@ export type CommunityPolicy = {
   minors_may_borrow: boolean; minors_may_use_machines: boolean; consent_valid_days: number;
   volunteer_minutes_per_credit: number; volunteer_credit_kind: "discount" | "free_days"; volunteer_credit_amount: string;
   volunteer_credit_days: number; join_followup_enabled: boolean; join_followup_delay_hours: number;
+  /** The space currency `volunteer_credit_amount` is in (read-only). */
+  currency?: string;
 };
 export type MinorProfile = {
   id: number; user_id: number; user_name: string; age: number | null; declared_under_age: boolean;
@@ -16,6 +18,8 @@ export type MinorProfile = {
   /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
   cleared_at: string | null; created_at: string;
+  /** Only in the answer to a save: a single-use link to sign online was sent to the guardian's e-mail. */
+  guardian_link_sent?: boolean;
 };
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;
@@ -95,6 +99,7 @@ export type OwnConsentStatus = {
 export const communityMemberApi = {
   ownConsent: (id: number) => memberRequest<OwnConsentStatus>(`${member(id)}/my-guardian-consent`),
   guardian: (id: number) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents`),
+  claimGuardian: (id: number, token: string) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents`, json("POST", { token })),
   sign: (id: number, profileId: number, input: { signed_name: string; accepted: true; operation_id: string }) =>
     memberRequest<Consent>(`${member(id)}/guardian-consents/${profileId}/sign`, json("POST", input)),
   revoke: (id: number, profileId: number) => memberRequest<Consent[]>(`${member(id)}/guardian-consents/${profileId}/revoke`, json("POST")),

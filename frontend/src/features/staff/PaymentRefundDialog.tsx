@@ -17,19 +17,19 @@ import {
 } from "./paymentsApi";
 import { RefundReceiptFields, useRefundReceipt } from "./RefundReceiptFields";
 import { currencyExponent, paymentMethodLabel } from "../../lib/money";
-import { normalizeDecimalAmount } from "../../lib/decimalAmount";
+import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOperationId } from "./eventProgramme/useOperationId";
 
 /** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
-export const refundAmount = (raw: string, currency?: string) => normalizeDecimalAmount(raw, currency ? currencyExponent(currency) : 3);
+export const refundAmount = (raw: string, currency?: string) => normalizeDecimalAmount(raw, currencyExponent(currency ?? "usd"));
 
 // Client-side mirror of `PaymentRefundRequestSerializer` (positive, at most the currency's decimals) plus the
 // balance rule the service enforces under the row lock. The server is still the authority:
 // two staff refunding at once both pass here and one of them gets `refund_exceeds_balance`.
 export function validateRefundAmount(raw: string, remaining: number, currency?: string): string | null {
   const typed = refundAmount(raw, currency);
-  if (typed === null) return t`Enter an amount with no more decimals than the currency has.`;
+  if (typed === null) return amountProblem(currency ?? "usd");
   const amount = Number(typed);
   if (amount <= 0) return t`Refund amount must be greater than zero.`;
   if (amount > remaining) return t`Refund amount cannot exceed the remaining balance.`;
@@ -51,7 +51,7 @@ export function PaymentRefundDialog({
   const queryClient = useQueryClient();
   const remaining = remainingRefundable(payment);
   const offline = payment.status === "paid_offline";
-  const [amount, setAmount] = useState(remaining.toFixed(currencyExponent(payment.currency)));
+  const [amount, setAmount] = useState(typedAmount(remaining.toFixed(currencyExponent(payment.currency))));
   const [reason, setReason] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const offlineOperationId = useOperationId();

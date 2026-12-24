@@ -1,6 +1,6 @@
 import { plural, t } from "@lingui/core/macro";
 import { formatList } from "../../lib/format";
-import { normalizeDecimalAmount } from "../../lib/decimalAmount";
+import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
 import { currencyExponent, formatMoney } from "../../lib/money";
 import { Card, Field, ProgressBar } from "../../components/ui";
 import { type Campaign, type DonationPage } from "./donationsApi";
@@ -15,12 +15,12 @@ export function AmountPicker({ page, amount, onAmount }: {
   return <fieldset className="grid gap-3">
     <legend className="text-sm font-semibold text-ink">{t`How much`}</legend>
     {page.suggested_amounts.length ? <div className="flex flex-wrap gap-2" role="group" aria-label={t`Suggested amounts`}>
-      {page.suggested_amounts.map(value => <button key={value} type="button" aria-pressed={amount === value}
-        className={amount === value ? "desk-button-primary tabular-nums" : "desk-button tabular-nums"}
-        onClick={() => onAmount(value)}>{formatMoney(value, page.currency)}</button>)}
+      {page.suggested_amounts.map(value => <button key={value} type="button" aria-pressed={amount === typedAmount(value)}
+        className={amount === typedAmount(value) ? "desk-button-primary tabular-nums" : "desk-button tabular-nums"}
+        onClick={() => onAmount(typedAmount(value))}>{formatMoney(value, page.currency)}</button>)}
     </div> : null}
     <Field label={t`Amount (${currency})`} hint={t`The smallest gift here is ${minimum}.`}
-      error={invalid ? t`Enter a valid amount for this currency.` : undefined}>
+      error={invalid ? amountProblem(page.currency) : undefined}>
       <input className="desk-input tabular-nums" inputMode="decimal" required
         value={amount} onChange={event => onAmount(event.target.value)} />
     </Field>

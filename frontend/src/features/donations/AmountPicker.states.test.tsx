@@ -32,10 +32,10 @@ describe("AmountPicker", () => {
   it("accepts a comma decimal and flags more decimals than the currency allows with a field error", () => {
     const { rerender } = render(<AmountPicker page={page} amount="12,50" onAmount={() => {}} />);
     expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByText("Enter a valid amount for this currency.")).toBeNull();
+    expect(screen.queryByText(/^Enter the amount like/)).toBeNull();
     rerender(<AmountPicker page={page} amount="12.505" onAmount={() => {}} />);
     expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/Enter a valid amount for this currency\./);
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/Enter the amount like 1500\.00, without a thousands separator/);
   });
 });
 

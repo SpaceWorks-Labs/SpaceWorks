@@ -84,6 +84,23 @@ describe("MakerspaceLoanSettings", () => {
     expect(body).toMatchObject({ loan_deposit_mode: "none", loan_deposit_amount: "25.00", loan_late_fee_per_day: "1.75" });
   });
 
+  // Decision 2272: in euros "1,500" was saved as 1.50.
+  it("refuses 1,500 instead of saving 1.50, and says how to type it (screens-01b-r2 F4)", async () => {
+    staffRequest.mockImplementation(async () => ({ ...settings, default_currency: "eur" }));
+    renderSettings();
+    await screen.findByDisplayValue("25.00");
+    const fee = screen.getByRole("textbox", { name: /Late fee per day/ });
+    fireEvent.change(fee, { target: { value: "1,500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();
+    expect(staffRequest.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(false);
+    fireEvent.change(fee, { target: { value: "1,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(true));
+    const patch = staffRequest.mock.calls.find(([, options]) => options?.method === "PATCH")![1];
+    expect(JSON.parse(String(patch.body))).toMatchObject({ loan_late_fee_per_day: "1.50" });
+  });
+
   it("refuses negative money, fractional days and does not call the API", async () => {
     renderSettings();
     await screen.findByDisplayValue("25.00");
@@ -92,7 +109,7 @@ describe("MakerspaceLoanSettings", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Grace days/ }), { target: { value: "1.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(screen.getByText("Enter a non-negative amount with no more decimals than the currency has.")).toBeVisible();
+    expect(screen.getByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();
     expect(screen.getByText("Enter a whole number of days (0 or more).")).toBeVisible();
     expect(staffRequest).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "PATCH" }));
 

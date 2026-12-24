@@ -1,4 +1,5 @@
 import copy
+from decimal import Decimal
 
 import pytest
 from django.utils import timezone
@@ -255,3 +256,18 @@ def test_payment_validation_failure_rolls_back_created_row_and_profile(profile, 
     assert lab.country == ""
     assert not MakerspacePaymentSettings.objects.filter(makerspace=lab).exists()
     assert not AuditLog.objects.filter(makerspace=lab, action="makerspace.updated").exists()
+
+
+@pytest.mark.parametrize("currency,finer,fits", [("eur", "1.505", "1.50"), ("jpy", "1.5", "1500"), ("kwd", None, "1.505")])
+def test_amounts_finer_than_the_currency_are_refused(profile, currency, finer, fits):
+    """Decision 2272 (screens-01b-r2 F4): "1,500" once became a deposit of 1.500 in a two-decimal currency."""
+    lab, _, client = profile
+    settings_row = MakerspacePaymentSettings.objects.create(makerspace=lab, default_currency=currency)
+    payment_route = f"/api/v1/admin/makerspace/{lab.pk}/payment-settings"
+    for field in ("loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap"):
+        if finer:
+            refused = client.patch(payment_route, {field: finer}, format="json")
+            assert refused.status_code == 400 and field in refused.data, refused.data
+        assert client.patch(payment_route, {field: fits}, format="json").status_code == 200
+        settings_row.refresh_from_db()
+        assert getattr(settings_row, field) == Decimal(fits)

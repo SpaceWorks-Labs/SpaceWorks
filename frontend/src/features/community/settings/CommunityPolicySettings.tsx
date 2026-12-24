@@ -6,8 +6,10 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type CommunityPolicy } from "../api";
 import { useServerDraft } from "../../../lib/useServerDraft";
-import { normalizeDecimalAmount } from "../../../lib/decimalAmount";
+import { currencyExponent } from "../../../lib/money";
+import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 
 type Flags = { minors: boolean; volunteer: boolean; joinFunnel: boolean };
 /** Mirrors backend `community_policy.MIN_VOLUNTEER_MINUTES_PER_CREDIT`. */
@@ -31,8 +33,9 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const set = <K extends keyof CommunityPolicy>(field: K, value: CommunityPolicy[K]) => draft && setDraft({ ...draft, [field]: value });
   const errors = placeFieldErrors(save.error, changed, save.error ? guestErrorText(save.error) : "");
   const amountChanged = changed.includes("volunteer_credit_amount");
-  const normalizedAmount = normalizeDecimalAmount(draft?.volunteer_credit_amount ?? "", 3);
-  const amountError = amountChanged && normalizedAmount === null ? t`Enter a valid amount with up to three decimal places.` : undefined;
+  const currency = policy.data?.currency ?? "usd";
+  const normalizedAmount = normalizeDecimalAmount(draft?.volunteer_credit_amount ?? "", currencyExponent(currency));
+  const amountError = amountChanged && normalizedAmount === null ? amountProblem(currency) : undefined;
   // The server takes 0 (conversion off) or at least MIN_VOLUNTEER_MINUTES (line-spaces-03-r2 O3); say so here.
   const minutes = Number(draft?.volunteer_minutes_per_credit ?? 0);
   const minutesError = changed.includes("volunteer_minutes_per_credit") && minutes > 0 && minutes < MIN_VOLUNTEER_MINUTES
@@ -44,8 +47,8 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const check = (field: keyof CommunityPolicy, label: string) => <Field label={label} error={errors.on(field)}>
     <input type="checkbox" role="switch" className="h-5 w-5 accent-accent" checked={Boolean(draft?.[field])} onChange={(event) => set(field, event.target.checked as never)} /></Field>;
   const num = (field: keyof CommunityPolicy, label: string, suffix: string, max?: number, error?: string) => <Field label={label} hint={suffix} error={error ?? errors.on(field)}>
-    <input className="desk-input w-28" type="number" min={0} max={max} value={String(draft?.[field] ?? "")}
-      onChange={(event) => set(field, Math.max(0, Math.floor(Number(event.target.value) || 0)) as never)} /></Field>;
+    <CommitNumberBox live className="desk-input w-28" min={0} max={max} value={Number(draft?.[field] ?? 0)}
+      onCommit={(value) => set(field, value as never)} /></Field>;
   return <>
     {policy.isLoading ? <LogoLoader label={t`Loading community settings…`} size={48} className="min-h-16 py-3" /> : null}
     {policy.isError ? <ErrorText message={guestErrorText(policy.error)}
@@ -76,7 +79,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
               <option value="discount">{t`A discount amount`}</option><option value="free_days">{t`Free days on the next term`}</option></select></Field>
           {draft.volunteer_credit_kind === "discount"
             ? <Field label={t`Discount per credit (in the space's currency)`} error={amountError ?? errors.on("volunteer_credit_amount")}>
-              <input className="desk-input w-32" inputMode="decimal" value={draft.volunteer_credit_amount} onChange={(event) => set("volunteer_credit_amount", event.target.value)} /></Field>
+              <input className="desk-input w-32" inputMode="decimal" value={amountChanged ? draft.volunteer_credit_amount : typedAmount(draft.volunteer_credit_amount)} onChange={(event) => set("volunteer_credit_amount", event.target.value)} /></Field>
             : num("volunteer_credit_days", t`Free days per credit`, t`free days per credit`, 366)}
         </div>
       </SettingsRow> : null}

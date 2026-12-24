@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import reverse
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.payments.credential_validation import (
@@ -12,6 +13,7 @@ from apps.payments.models import (
     PlatformStripeConnectSettings,
     currency_validator,
 )
+from apps.payments.money import exponent_ok
 from apps.payments.resolution import resolve_payment_source
 
 
@@ -139,6 +141,13 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         self._confirm_reprice = attrs.pop("confirm_reprice", False)
+        # An amount finer than the currency's minor unit can never be charged or paid (decision 2272).
+        currency = attrs.get("default_currency", getattr(self.instance, "default_currency", "usd"))
+        finer = [name for name in ("loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap")
+                 if name in attrs and not exponent_ok(attrs[name], currency)]
+        if finer:
+            raise serializers.ValidationError(
+                {name: [gettext("This amount has more decimals than the currency allows.")] for name in finer})
         try:
             validate_makerspace_credential_changes(self.instance, attrs)
         except DjangoValidationError as exc:

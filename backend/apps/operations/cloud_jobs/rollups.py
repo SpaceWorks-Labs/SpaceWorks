@@ -28,24 +28,22 @@ def chunk(context):
             context.check()
             next_space = {"space": space.pk + 1, "target": target.isoformat()}
             with fanout_tenant_write(space.pk, operation="report_rollup", counts=counts) as allowed:
-                if not allowed:
-                    checkpoint = next_space
-                    continue
-                with transaction.atomic():
-                    cursor = prepare_cursor(space)
-                zones = segments(cursor)
-                through = boundary_at_or_before(zones, target)
-                day = (datetime.fromisoformat(checkpoint["day"]) if checkpoint.get("space") == space.pk
-                       and checkpoint.get("day") else _rollup_start(space, cursor, through, None))
-                while day < through:
-                    checkpoint = {"space": space.pk, "day": day.isoformat(), "target": target.isoformat()}
-                    context.check()
-                    if processed >= context.limit:
-                        return ChunkResult(False, checkpoint, processed)
-                    end = min(next_boundary(zones, day), through)
-                    finalize_evidence_rollups(space, through=end, start_at=day)
-                    day, processed = end, processed + 1
-                    checkpoint["day"] = day.isoformat()
+                if allowed:
+                    with transaction.atomic():
+                        cursor = prepare_cursor(space)
+                    zones = segments(cursor)
+                    through = boundary_at_or_before(zones, target)
+                    day = (datetime.fromisoformat(checkpoint["day"]) if checkpoint.get("space") == space.pk
+                           and checkpoint.get("day") else _rollup_start(space, cursor, through, None))
+                    while day < through:
+                        checkpoint = {"space": space.pk, "day": day.isoformat(), "target": target.isoformat()}
+                        context.check()
+                        if processed >= context.limit:
+                            return ChunkResult(False, checkpoint, processed)
+                        end = min(next_boundary(zones, day), through)
+                        finalize_evidence_rollups(space, through=end, start_at=day)
+                        day, processed = end, processed + 1
+                        checkpoint["day"] = day.isoformat()
             checkpoint = next_space
         remains = spaces.filter(pk__gte=checkpoint.get("space", 0)).exists()
         return ChunkResult(not remains, checkpoint if remains else {}, processed)

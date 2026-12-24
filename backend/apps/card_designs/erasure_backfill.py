@@ -59,9 +59,11 @@ def clean_erased_accounts():
     for user in erased_accounts().iterator():
         touched = False
         for makerspace_id in _spaces(user):
+            cards = 0
             try:
                 with fanout_tenant_write(makerspace_id, operation="account_purge", counts=counts) as allowed:
-                    cards = _clean_space(aliases(user), makerspace_id) if allowed else 0
+                    if allowed:
+                        cards = _clean_space(aliases(user), makerspace_id)
             except Exception as exc:  # one space's storage failure must not stop the rest; rerun retries it
                 counts["failed"] += 1
                 logger.warning("card_erasure_backfill_failed",

@@ -92,19 +92,21 @@ def notify_expiring(now=None):
         for grant in batch:
             if grant.makerspace_id in blocked:
                 continue
+            admitted = False
             with fanout_tenant_write(grant.makerspace_id, operation="machine_access_expiry", counts=counts) as go:
-                if not go:
-                    blocked.add(grant.makerspace_id)
-                    newly_blocked = True
-                    continue
-                # Claim this expiry so a concurrent renewal retains its own reminder.
-                if not MachineAccessGrant.objects.filter(
-                    pk=grant.pk, expires_at=grant.expires_at, revoked_at__isnull=True,
-                    expiry_notice_sent_at__isnull=True,
-                ).update(expiry_notice_sent_at=moment):
-                    continue
-                notify_access(grant, "expiring")
-                sent += 1
+                if go:
+                    admitted = True
+                    # Claim this expiry so a concurrent renewal retains its own reminder.
+                    if not MachineAccessGrant.objects.filter(
+                        pk=grant.pk, expires_at=grant.expires_at, revoked_at__isnull=True,
+                        expiry_notice_sent_at__isnull=True,
+                    ).update(expiry_notice_sent_at=moment):
+                        continue
+                    notify_access(grant, "expiring")
+                    sent += 1
+            if not admitted:
+                blocked.add(grant.makerspace_id)
+                newly_blocked = True
         if not newly_blocked:
             return sent
 

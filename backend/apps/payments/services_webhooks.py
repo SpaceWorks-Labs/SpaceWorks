@@ -23,6 +23,7 @@ from apps.payments.terminal_settlement import (
 from apps.makerspaces.servability import is_servable
 from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.payments.method_labels import stripe_label
+from apps.payments.debits import record_started_for_session
 from apps.payments.online_settlement import flag_terminal_capture, settle_capture
 
 STRIPE_DISPUTE_EVENT_TYPES = frozenset({
@@ -90,6 +91,8 @@ def apply_webhook_event(
     # always sends it; `no_payment_required` is not accepted either, because a Payment is always a
     # positive amount (DB check), so a session that took nothing can never settle one.
     if event_type == "checkout.session.completed" and _value(obj, "payment_status") != "paid":
+        if _value(obj, "payment_status") == "unpaid" and _value(obj, "id"):
+            record_started_for_session(makerspace.pk, _value(obj, "id"), _value(event, "created") or 0)
         return None
     session_id = (
         _value(obj, "id")

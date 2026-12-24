@@ -1,8 +1,9 @@
 """A price promised while the plan was open (decision 2298).
 
 Closing a plan stops new requests, not charges already raised: the applicant may pay and join
-until the later of 14 days after the charge was raised and the end of its due day on the space's
-clock (decision 2314). A closed space takes no money at all.
+until the end of a day on the space's clock: the later of 14 days after the charge was raised and
+its due day (decisions 2314, 2319). Money committed before then counts, whenever it reaches us.
+A closed space takes no money at all.
 """
 from datetime import datetime, timedelta, timezone as dt_timezone
 
@@ -10,19 +11,24 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.payments import debits
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 PROMISE = timedelta(days=14)
 
 
 def deadline(payment):
-    """The instant the promise ends. A due date may only make it later: on default billing
-    settings a charge is due the moment it is raised."""
-    end = payment.created_at + PROMISE
-    if payment.due_at is None:
-        return end
-    due_day = to_local(payment.makerspace, payment.due_at).date()
-    return max(end, local_day_bounds(payment.makerspace, due_day)[1])
+    """The instant the promise ends: the end of its last local day. The one rule the message, the
+    screen and the checks all use. A due date may only make it later."""
+    day = to_local(payment.makerspace, payment.created_at).date() + PROMISE
+    if payment.due_at is not None:
+        day = max(day, to_local(payment.makerspace, payment.due_at).date())
+    return local_day_bounds(payment.makerspace, day)[1]
+
+
+def last_moment(payment):
+    """The deadline as it is told to people: a time on the last day, not the next midnight."""
+    return deadline(payment) - timedelta(seconds=1)
 
 
 def promise_holds(row, payment=None, *, now=None):
@@ -41,10 +47,9 @@ def pay_by(row):
     payment = row.admission_payment if row.admission_payment_id else None
     if (row.state != "awaiting_payment" or payment is None or payment.status != "pending"
             or row.selected_plan_id is None or row.selected_plan.join_mode != "closed"
-            or space_closed(row.makerspace) or not promise_holds(row, payment)):
+            or space_closed(row.makerspace) or debits.pending(payment) or not promise_holds(row, payment)):
         return None
-    end = deadline(payment) - timedelta(seconds=1)
-    return min(end, row.expires_at) if row.expires_at else end
+    return last_moment(payment)
 
 
 def space_closed(makerspace):
@@ -56,14 +61,17 @@ def space_closed(makerspace):
 
 
 def paid_at(payment, fallback):
-    """When the money was paid: a desk entry's received date, the provider's time, else when the
-    charge was first recorded as settled. Never the row's last write."""
+    """When the money was committed: a desk entry's received date, the start of a bank debit, the
+    provider's time, else when the charge was first recorded as settled. Never the row's last write."""
     from apps.audit.models import AuditLog
     from apps.operations.notifications_p2 import scoped
 
     receipt = payment.manual_settlements.filter(amended_by__isnull=True).first()
     if receipt is not None:
         return receipt.received_at
+    debit = debits.started_at(payment)
+    if debit is not None:
+        return debit
     entry = scoped(AuditLog, payment.makerspace_id).filter(
         action__in=("payment.paid_online", "payment.waived"), target_type=payment._meta.label_lower,
         target_id=str(payment.pk)).order_by("pk").first()
@@ -84,7 +92,8 @@ def lapsed_for(payment, at):
         return False
     if space_closed(payment.makerspace):
         return True
-    return bool(row.selected_plan) and row.selected_plan.join_mode == "closed" and at >= deadline(payment)
+    return (bool(row.selected_plan) and row.selected_plan.join_mode == "closed" and at >= deadline(payment)
+            and not debits.pending(payment))
 
 
 def lapsed_admissions(makerspace_id):
@@ -96,12 +105,13 @@ def lapsed_admissions(makerspace_id):
     space = Makerspace.objects.get(pk=makerspace_id)
     if space_closed(space):
         return MembershipRequest.objects.filter(makerspace_id=makerspace_id, state="awaiting_payment")
-    today = local_day_bounds(space, to_local(space, now).date())[0]
-    return MembershipRequest.objects.filter(
-        Q(admission_payment__due_at__isnull=True) | Q(admission_payment__due_at__lt=today),
-        admission_payment__created_at__lte=now - PROMISE,
+    today = to_local(space, now).date()
+    return MembershipRequest.objects.filter(  # `deadline` as a query: both of its days are over
+        Q(admission_payment__due_at__isnull=True)
+        | Q(admission_payment__due_at__lt=local_day_bounds(space, today)[0]),
+        admission_payment__created_at__lt=local_day_bounds(space, today - PROMISE)[0],
         makerspace_id=makerspace_id, state="awaiting_payment", selected_plan__join_mode="closed",
-    )
+    ).exclude(admission_payment_id__in=debits.pending_ids(makerspace_id))
 
 
 def unpaid_admissions(plan):
@@ -113,7 +123,7 @@ def unpaid_admissions(plan):
     return MembershipRequest.objects.filter(
         makerspace_id=plan.makerspace_id, selected_plan=plan, state="awaiting_payment",
         admission_payment__status="pending",
-    )
+    ).exclude(admission_payment_id__in=debits.pending_ids(plan.makerspace_id))
 
 
 def tell_unpaid_admissions(plan):

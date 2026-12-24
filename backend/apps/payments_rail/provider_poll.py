@@ -29,6 +29,7 @@ class PolledCapture:
     closed: bool = False
     processing: bool = field(default=False, compare=False)  # money on its way: keep following
     failed_page: str = ""  # a completed page whose delayed debit can never be paid
+    paid_at: int = field(default=0, compare=False)  # the provider's own time of the payment
 
 
 def _status(value, key, allowed):
@@ -38,6 +39,13 @@ def _status(value, key, allowed):
     return status
 
 
+def _moment(value):
+    """When the payer's money moved: the charge's time when it is expanded, else the object's own."""
+    charge = _get(value, "latest_charge")
+    created = (None if charge is None or isinstance(charge, str) else _get(charge, "created")) or _get(value, "created")
+    return created if type(created) is int and created > 0 else 0
+
+
 def _capture(value, capture_id, amount_key, method_label=""):
     amount, currency = _get(value, amount_key), _get(value, "currency")
     if (not isinstance(capture_id, str) or not capture_id.strip()
@@ -45,7 +53,7 @@ def _capture(value, capture_id, amount_key, method_label=""):
             or not isinstance(currency, str) or len(currency) != 3 or not currency.isascii()
             or not currency.isalpha()):
         raise ValueError("Invalid provider capture")
-    return PolledCapture(True, capture_id, amount, currency, method_label)
+    return PolledCapture(True, capture_id, amount, currency, method_label, paid_at=_moment(value))
 
 
 def _refund_status(row):
@@ -101,7 +109,7 @@ def _delayed_debit(source, session_id, intent_id):
         return _capture(intent, intent_id, "amount_received", stripe_label(intent))
     if status in ("requires_payment_method", "canceled"):
         return PolledCapture(False, intent_id, closed=True, failed_page=session_id)
-    return PolledCapture(False, intent_id, processing=status == "processing")
+    return PolledCapture(False, intent_id, processing=status == "processing", paid_at=_moment(intent))
 
 
 def _stripe_intent(source, intent_id):
@@ -110,7 +118,8 @@ def _stripe_intent(source, intent_id):
     intent = stripe_client.retrieve_payment_intent(source, intent_id)
     status = _status(intent, "status", INTENT_STATUSES)
     if status != "succeeded":
-        return PolledCapture(False, closed=status == "canceled", processing=status == "processing")
+        return PolledCapture(False, closed=status == "canceled", processing=status == "processing",
+                             paid_at=_moment(intent))
     return _capture(intent, intent_id, "amount_received", stripe_label(intent))
 
 
@@ -126,12 +135,12 @@ def _razorpay_checkout(payment, source):
         link = provider._request(source, "GET", f"/payment_links/{order_id}") or {}
         closed = link.get("status") in {"cancelled", "expired"}
         items = [{"id": row.get("payment_id"), "status": row.get("status"), "amount": row.get("amount"),
-                  "currency": row.get("currency") or link.get("currency")}
+                  "currency": row.get("currency") or link.get("currency"), "created_at": row.get("created_at")}
                  for row in link.get("payments") or []]
     for item in items:
         if item.get("status") == "captured" and item.get("id"):
             return PolledCapture(True, item["id"], int(item.get("amount") or 0), str(item.get("currency") or ""),
-                                 razorpay_label(item))
+                                 razorpay_label(item), paid_at=int(item.get("created_at") or 0))
     return PolledCapture(False, closed=closed)
 
 

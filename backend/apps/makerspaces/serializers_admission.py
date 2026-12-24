@@ -101,7 +101,7 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
         fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at",
                   "changes_note", "changes_requested_at", "changes_rounds", "edit_schema", "join_fields",
                   "form_due_at", "form_completed_at", "hold_note", "hold_until", "payment_lapsed", "refund_from",
-                  "pay_by", "space_closed")
+                  "pay_by", "space_closed", "time_zone")
 
     # Parity O-F2: what the applicant edits while a request is sent back for changes -- the form the
     # application was made with (staff-only questions removed, as on the join page) and the plan's
@@ -113,6 +113,7 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
     refund_from = serializers.SerializerMethodField()
     pay_by = serializers.SerializerMethodField()
     space_closed = serializers.SerializerMethodField()
+    time_zone = serializers.CharField(source="makerspace.timezone", read_only=True)
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_pay_by(self, obj):

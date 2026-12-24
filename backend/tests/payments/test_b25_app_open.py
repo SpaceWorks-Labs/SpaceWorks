@@ -7,7 +7,7 @@ import pytest
 import stripe
 from django.utils import timezone
 
-from apps.payments import app_open, gateway_poll, resolution, stripe_client
+from apps.payments import app_open, debits, gateway_poll, resolution, stripe_client
 from apps.payments.models import Payment
 from apps.payments_rail import provider_poll
 
@@ -26,8 +26,11 @@ def test_a_processing_intent_is_never_given_up(monkeypatch, status, abandoned):
     monkeypatch.setattr(gateway_poll, "_opened_at", lambda _payment: timezone.now() - timedelta(days=8))
     abandon = Mock(return_value=True)
     monkeypatch.setattr(gateway_poll, "_abandon", abandon)
-    gateway_poll._poll_attempt(_row(), timezone.now())
+    started = Mock()  # decision 2319: a running debit is also noted, so nothing else cancels the charge
+    monkeypatch.setattr(debits, "record_started", started)
+    gateway_poll._poll_attempt(_row(makerspace_id=1), timezone.now())
     assert abandon.called == abandoned
+    assert started.called != abandoned
     assert provider_poll.poll_checkout(_row(), SimpleNamespace(provider="raw")).processing != abandoned
 
 

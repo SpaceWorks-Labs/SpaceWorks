@@ -34,6 +34,7 @@ ENTRIES = (
     P("payment.paid_after_terminal", gettext_noop("Payment paid after terminal"),
       ("event_id", "prior_status", "provider", "provider_payment_id", "resolved_status", "stripe_event_id")),
     P(PAYMENT_PAID_OFFLINE_ACTION, gettext_noop("Payment paid offline")),
+    P("payment.debit_started", gettext_noop("Bank payment started"), ("at",)),
     P("payment.paid_online", gettext_noop("Payment paid online")),  # metadata is denied: the emitter builds meta at runtime
     P("payment.refund_failed", gettext_noop("Payment refund failed")),
     P("payment.currency_change_confirmed", gettext_noop("Currency changed with stored prices"),

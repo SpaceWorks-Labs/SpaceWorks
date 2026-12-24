@@ -132,6 +132,9 @@ def _poll_attempt(payment, now):
         return release_polled_failure(payment.pk, result.failed_page, result.capture_id)
     if payment.status != Payment.Status.PENDING:
         return close_settled_page(payment, result)
+    if result is not None and result.processing:
+        from apps.payments.debits import record_started
+        record_started(payment.pk, payment.makerspace_id, result.paid_at)
     if result is not None and not result.processing and now - _opened_at(payment) > ABANDON_AFTER:
         return _abandon(payment.pk, intent_id=result.capture_id)
     return False
@@ -156,7 +159,8 @@ def _settle(payment_id, result):
         else:
             settle_capture(payment, provider=payment.provider, capture_id=result.capture_id,
                            event_id=f"poll:{payment.pk}", polled=True,
-                           minor=result.minor, currency=result.currency, method_label=result.method_label)
+                           minor=result.minor, currency=result.currency, method_label=result.method_label,
+                           paid_at=result.paid_at)
     return True
 
 

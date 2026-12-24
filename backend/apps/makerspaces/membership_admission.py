@@ -257,12 +257,12 @@ def approve_request(actor, request, assigned_role, plan=None):
         return advance(actor, row, policy)
 
 
-def advance(actor, row, policy):
+def advance(actor, row, policy, *, check_expiry=True):
     """Re-evaluate gates under the makerspace/request locks; never grant staff actions."""
     from apps.makerspaces.membership_plan_policy import plan_policy
     policy = plan_policy(row.makerspace, row.selected_plan, policy)
     row.user = lock_obligation_owner(row.user)
-    if row.expires_at and row.expires_at <= timezone.now():
+    if check_expiry and row.expires_at and row.expires_at <= timezone.now():
         raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))
     if vouching_on(row.makerspace, policy):
         from apps.makerspaces.membership_vouching import require_vouches

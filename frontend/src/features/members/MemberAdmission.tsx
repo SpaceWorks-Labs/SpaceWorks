@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime } from "../../lib/format";
+import { formatDate, formatDateTime, formatZonedDateTime } from "../../lib/format";
 import { formatMoney, paymentStatusLabel } from "../staff/paymentsApi";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
@@ -37,7 +37,7 @@ export function MemberAdmission({ makerspaceId, request }: { makerspaceId: numbe
     {held ? <p className="mt-2 text-sm text-muted">{request.hold_note ? t`The team put your application on hold. Their note: “${ph({ holdNote: request.hold_note })}”` : t`The team put your application on hold.`}{request.hold_until ? ` ${t`It resumes ${ph({ holdUntil: formatDateTime(request.hold_until) })}.`}` : ""}</p> : null}
     {request.refund_from ? <p className="mt-2 text-sm text-ink">{t`Your membership could not be started. ${ph({ spaceName: request.refund_from })} is to refund your payment. If it does not arrive, ask them. You can apply again on a plan that is open.`}</p>
       : request.space_closed ? <p className="mt-2 text-sm text-ink">{t`This space is closed to new memberships. Do not pay. Cancel this application, or ask the space to reopen.`}</p>
-      : request.pay_by ? <p className="mt-2 text-sm text-ink">{t`This plan closed to new members. Pay by ${ph({ payBy: formatDateTime(request.pay_by) })} to join.`}</p>
+      : request.pay_by ? <p className="mt-2 text-sm text-ink">{t`This plan closed to new members. Pay by ${ph({ payBy: formatZonedDateTime(request.pay_by, request.time_zone) })} to join.`}</p>
       : request.payment_lapsed ? <p className="mt-2 text-sm text-ink">{t`This plan closed to new members and the time to pay has passed. Do not pay. Cancel this application and choose another plan, or ask the space to reopen it.`}</p>
       : changes ? <ApplicationChanges key={`${request.id}:${request.edit_schema !== undefined}`} makerspaceId={makerspaceId} request={request} /> : formDue || held ? null : <p className="mt-2 text-sm text-muted">{request.state === "awaiting_payment" ? t`Your membership activates when the admission charge is settled. Use the Payments tab, or pay at the space.` : request.state === "awaiting_vouches" ? t`Share application number ${ph({ requestId: request.id })} with an eligible member, who can vouch from their member area.` : request.state === "requested" ? t`Staff will review your request.` : request.state === "revoked" ? t`The team did not accept this application. Ask the space if you want to know why.` : t`This is the latest recorded state of your application.`}</p>}
     {request.admission_payment ? <p className="mt-2 text-sm text-ink">{t`Admission charge: ${ph({ admissionPaymentAmount: formatMoney(request.admission_payment.amount, request.admission_payment.currency) })} · ${ph({ paymentStatusLabel: paymentStatusLabel(request.admission_payment.status) })}`}</p> : null}

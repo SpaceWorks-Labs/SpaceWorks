@@ -1,0 +1,91 @@
+"""Every way to pay, before and after the deadline: money committed in time joins, whenever it reaches us."""
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.makerspaces.membership_admission_payments import sweep_admissions
+from apps.makerspaces.membership_plan_promise import deadline
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.payments import gateway_poll
+from apps.payments.checkout_subject import PaymentPlanClosed
+from apps.payments.debits import record_started
+from apps.payments.models import Payment
+from apps.payments.providers.base import WebhookEvent
+from apps.payments.reconciliation import mark_offline
+from apps.payments.services_webhooks import apply_razorpay_webhook_event, apply_webhook_event
+from apps.payments_rail.provider_poll import PolledCapture
+from tests.makerspaces.test_b05_plan_promise import _charged_then_closed
+from tests.return_helpers import settlement_details
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def _stripe_page(payment, event_id, kind, status, at):
+    return {"id": event_id, "type": kind, "created": int(at.timestamp()),
+            "data": {"object": {"id": "cs_b05", "payment_status": status, "payment_intent": "pi_b05"}}}
+
+
+def _rail(payment, provider):
+    ids = ({"stripe_provider": "raw", "stripe_checkout_session_id": "cs_b05"} if provider == "stripe"
+           else {"external_order_id": "order_b05"})
+    Payment.objects.filter(pk=payment.pk).update(provider=provider, **ids)
+
+
+def _card(space, payment, at):
+    _rail(payment, "stripe")
+    return lambda: apply_webhook_event(space, _stripe_page(payment, "evt_c", "checkout.session.completed", "paid", at))
+
+
+def _bank_debit(space, payment, at):
+    _rail(payment, "stripe")
+    apply_webhook_event(space, _stripe_page(payment, "evt_s", "checkout.session.completed", "unpaid", at))
+    return lambda: apply_webhook_event(space, _stripe_page(
+        payment, "evt_d", "checkout.session.async_payment_succeeded", "paid", timezone.now()))
+
+
+def _polled_debit(space, payment, at):
+    _rail(payment, "stripe")
+    record_started(payment.pk, payment.makerspace_id, int(at.timestamp()))
+    return lambda: gateway_poll._settle(payment.pk, PolledCapture(
+        True, "pi_b05", paid_at=int(timezone.now().timestamp())))
+
+
+def _poll(space, payment, at):
+    _rail(payment, "stripe")
+    return lambda: gateway_poll._settle(payment.pk, PolledCapture(True, "pi_b05", paid_at=int(at.timestamp())))
+
+
+def _late_webhook(space, payment, at):
+    _rail(payment, "razorpay")
+    return lambda: apply_razorpay_webhook_event(space, WebhookEvent(
+        event_id="evt_r", is_paid=True, order_id="order_b05", payment_id="pay_b05", occurred_at=int(at.timestamp())))
+
+
+def _desk(space, payment, at):
+    manager = MakerspaceMembership.objects.get(makerspace=space, user__username="manager").user
+    return lambda: mark_offline(Payment.objects.get(pk=payment.pk), manager,
+                                settlement={**settlement_details(), "received_at": at})
+
+
+@pytest.mark.parametrize("in_time", [True, False])
+@pytest.mark.parametrize("way", [_card, _bank_debit, _polled_debit, _poll, _late_webhook, _desk])
+def test_money_committed_before_the_deadline_joins(monkeypatch, way, in_time):
+    space, applicant, row = _charged_then_closed()
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    end = deadline(payment)
+    committed = end - timedelta(hours=1) if in_time else end + timedelta(hours=1)
+    arrive = way(space, payment, committed)
+    debit = way in (_bank_debit, _polled_debit)
+    # A debit is waited for however long; other news has a week, past the deadline either way.
+    later = end + timedelta(days=30 if debit else 2)
+    monkeypatch.setattr(timezone, "now", lambda: later)
+    sweep_admissions(now=later)
+    assert MembershipRequest.objects.get(pk=row.pk).state == "awaiting_payment", "not cancelled under the payer"
+    if way is _desk and not in_time:
+        with pytest.raises(PaymentPlanClosed):
+            arrive()
+    else:
+        arrive()
+    joined = MakerspaceMembership.objects.filter(makerspace=space, user=applicant, status="active").exists()
+    assert joined is in_time

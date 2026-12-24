@@ -17,10 +17,8 @@ def join_body(row, event):
     name = {"name": row.makerspace.name}
     link = local_link(row.makerspace, "member")
     if event == "plan_pay_by":
-        from datetime import timedelta
-
-        from apps.makerspaces.membership_plan_promise import deadline
-        day = to_local(row.makerspace, deadline(row.admission_payment) - timedelta(seconds=1)).date()
+        from apps.makerspaces.membership_plan_promise import last_moment
+        day = to_local(row.makerspace, last_moment(row.admission_payment)).date()
         return body(gettext("Pay to finish joining"), gettext(
             "The plan you applied for at %(name)s closed to new members. Pay by %(date)s to join.")
             % {**name, "date": day.isoformat()}, link)

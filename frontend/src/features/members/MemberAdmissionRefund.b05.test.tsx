@@ -18,6 +18,10 @@ describe("money after a closed plan (backend-B05-r5 F2)", () => {
     show({ state: "awaiting_payment", pay_by: "2027-01-07T12:00:00Z" });
     expect(screen.getByText(/Pay by .*2027.* to join\./)).toBeVisible();
   });
+  it("shows that date on the space's clock and names the zone", () => {
+    show({ state: "awaiting_payment", pay_by: "2027-01-07T09:59:59Z", time_zone: "Pacific/Kiritimati" });
+    expect(screen.getByText(/Pay by .*Jan 7, 2027.*11:59.*GMT\+14 to join\./)).toBeVisible();
+  });
   it("tells the applicant not to pay a closed space", () => {
     show({ state: "awaiting_payment", space_closed: true, payment_lapsed: true });
     expect(screen.getByText(/This space is closed to new memberships\. Do not pay\./)).toBeVisible();

@@ -4,6 +4,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.operations.cloud_jobs import bounded, rotation
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -19,6 +20,7 @@ from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMEN
 
 logger = logging.getLogger(__name__)
 CLOSED_UNFULFILLED = ("expired", "canceled", "revoked")
+LATE_NEWS = timedelta(days=7)
 
 
 def charge_admission(row, actor, policy):
@@ -138,7 +140,9 @@ def _complete_paid_admission(row, payment, *, now):
     from apps.makerspaces.guards import require_module
     from apps.makerspaces.membership_admission import advance
 
-    expired = row.expires_at and row.expires_at <= now
+    from apps.makerspaces.membership_plan_promise import deadline, paid_at
+    # Decision 2319: judged by when the money was committed, not by when it is processed here.
+    expired = row.expires_at and paid_at(payment, now) >= max(row.expires_at, deadline(payment))
     if expired:
         audit.record(None, "membership.payment_after_expiry", makerspace=row.makerspace, target=row,
                      meta={"payment_id": payment.pk})
@@ -149,7 +153,7 @@ def _complete_paid_admission(row, payment, *, now):
             from apps.makerspaces.membership_plan_promise import promise_holds
             policy = ensure_join_allowed(row.makerspace, plan=row.selected_plan,
                                          check_plan=not promise_holds(row, payment, now=now))
-            return advance(None, row, policy)
+            return advance(None, row, policy, check_expiry=False)
     except (AdmissionError, AccountDeletionPending) as exc:
         if payment.status not in PAID_PAYMENT_STATUSES:
             raise
@@ -182,6 +186,27 @@ def notify_refund_due(payment):
     row = MembershipRequest.objects.filter(admission_payment=payment, makerspace_id=payment.makerspace_id).first()
     if row is not None and row.state in CLOSED_UNFULFILLED:
         notify_admission(row, "refund_due")
+
+
+def _keep_for_payer(row, payment, now):
+    """An application is not expired under somebody who may still pay, or whose debit is coming."""
+    from apps.makerspaces.membership_plan_promise import deadline
+    from apps.payments import debits
+
+    if payment.status != Payment.Status.PENDING:
+        return False
+    end = deadline(payment)
+    if now < end:  # also gives applications open at the update the longer expiry
+        row.expires_at = end
+        row.save(update_fields=["expires_at"])
+        return True
+    if debits.pending(payment):
+        return True
+    # News of money paid in time may still be on its way (a lost webhook, a desk entry): wait a
+    # week where an online page was opened, or where a closed plan already refuses late payment.
+    online = payment.stripe_checkout_session_id or payment.external_order_id or payment.stripe_payment_intent_id
+    closed = row.selected_plan_id is not None and row.selected_plan.join_mode == "closed"
+    return bool(online or closed) and now < end + LATE_NEWS
 
 
 def close_admission(actor, row, state="canceled"):
@@ -247,6 +272,9 @@ def sweep_admissions(*, now=None, limit=200):
                         payment = Payment.objects.select_for_update().filter(
                             pk=row.admission_payment_id, makerspace_id=row.makerspace_id,
                         ).first()
+                        if row.state == "awaiting_payment" and payment is not None and _keep_for_payer(row, payment, now):
+                            counts["skipped"] += 1
+                            continue
                         if row.state == "awaiting_payment" and payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
                             _complete_paid_admission(row, payment, now=now)
                         else:

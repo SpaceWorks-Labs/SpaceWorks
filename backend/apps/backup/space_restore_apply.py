@@ -26,7 +26,7 @@ from .space_restore_plan import (
     prepared_record,
 )
 from .space_restore_skips import ArchiveSkips, planned_skips, returning_rows
-from .space_restore_stock import reapply, shop_sales_reapplied, variants_unlinked
+from .space_restore_stock import reapply, shop_counts_to_check, shop_sales_reapplied, variants_unlinked
 from .space_restore_subjects import payments_without_subject, reopen_cleared_seats
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
 
@@ -63,7 +63,7 @@ def apply_space_restore(makerspace, archive):
     # Named before the rows go, so that the report still knows whose they were.
     before = resolve(makerspace.pk, gone, apply=False)
     subjects = payments_without_subject(makerspace, archive, before.deleted)
-    unlinked = variants_unlinked(before)
+    unlinked, unclear = variants_unlinked(before), shop_counts_to_check(makerspace, archive)
     if unlinked:
         from apps.inventory.availability_shop_restore import unlink_variants
         unlink_variants([row["pk"] for row in unlinked])
@@ -86,6 +86,7 @@ def apply_space_restore(makerspace, archive):
     report.update(outcome.summary())
     report["payments_without_subject"] = subjects
     report["variants_unlinked"] = unlinked
+    report["shop_counts_to_check"] = unclear
     report["shop_sales_reapplied"] = reapply(sales)
     report["seats_reopened"] = reopen_cleared_seats(outcome.nulled.get("events.EventOrderSeat.registration", ()))
     report["removed"] = {label: len(pks) for label, pks in gone.items() if pks}

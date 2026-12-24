@@ -20,7 +20,7 @@ from .space_restore_merges import MergeFollow
 from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
 from .space_restore_skips import planned_skips
-from .space_restore_stock import shop_sales_reapplied, variants_unlinked
+from .space_restore_stock import shop_counts_to_check, shop_sales_reapplied, variants_unlinked
 from .space_restore_subjects import payments_without_subject
 from .space_restore_users import user_fk_names
 
@@ -89,6 +89,7 @@ def compute_preview(makerspace, archive):
         "seats_reopened": len(outcome.nulled.get("events.EventOrderSeat.registration", ())),
         "variants_unlinked": variants_unlinked(outcome),
         "shop_sales_reapplied": shop_sales_reapplied(makerspace, archive),
+        "shop_counts_to_check": shop_counts_to_check(makerspace, archive),
         "not_in_backup": rows_not_in_backup(makerspace, archive),
         "evidence_after_restore_point": len(rows_after_restore_point(makerspace, {"evidence.EvidencePhoto"}, snapshot_at)),
         "archive_references_cleared": dict(planned.cleared),

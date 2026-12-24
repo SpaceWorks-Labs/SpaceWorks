@@ -7,6 +7,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import pii_visible
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import event_authority, unit_scope
 from apps.events.credentials.views import ERRORS
@@ -33,7 +34,8 @@ class IssuedCertificatesView(APIView):
     @extend_schema(summary="List issued certificates",
                    tags=TAGS, responses={200: IssuedCertificatePageSerializer, **ERRORS},
                    parameters=[OpenApiParameter("page", int, required=False),
-                               OpenApiParameter("kind", str, required=False), OpenApiParameter("status", str, required=False)],
+                               OpenApiParameter("kind", str, required=False), OpenApiParameter("status", str, required=False),
+                               OpenApiParameter("q", str, required=False, description="Part of the recipient's name.")],
                    description="Every certificate issued for this event (50 per page), newest first, with kind and status.")
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, None)
@@ -42,6 +44,10 @@ class IssuedCertificatesView(APIView):
         for key in ("kind", "status"):
             if request.query_params.get(key):
                 rows = rows.filter(**{key: request.query_params[key]})
+        term = request.query_params.get("q", "").strip()
+        if term:
+            # A platform admin who sees names masked cannot find them out by searching either.
+            rows = rows.filter(recipient_name__icontains=term) if pii_visible(request.user, event.makerspace_id) else rows.none()
         try:
             page = max(1, int(request.query_params.get("page", 1)))
         except ValueError:

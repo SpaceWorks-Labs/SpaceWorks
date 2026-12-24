@@ -101,4 +101,7 @@ def test_issue_plan_lists_recipients_skips_and_samples():
     assert again.data["recipients"] == [] and again.data["skipped"][0]["reason"] == "Already has this certificate."
     issued = client.get(f"/api/v1/admin/events/{event.pk}/certificates/issued/")
     assert issued.data["count"] == 1 and issued.data["results"][0]["kind_title"] == "Certificate of attendance"
+    # screens-03 F4: staff find a certificate by the recipient's name, not by its number.
+    assert client.get(issued.wsgi_request.path, {"q": "hopper"}).data["count"] == 1
+    assert client.get(issued.wsgi_request.path, {"q": "lovelace"}).data["count"] == 0
     assert _client(attendee).post(url, {"groups": ["attendance"]}, format="json").status_code in (403, 404)

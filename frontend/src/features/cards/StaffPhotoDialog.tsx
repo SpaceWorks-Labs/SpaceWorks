@@ -29,8 +29,9 @@ export async function uploadStaffCardPhoto(photoPath: string, photo: Blob) {
     body: JSON.stringify({ object_key: presign.object_key, content_type: type, holder_consented: true }) });
 }
 
-export function StaffPhotoDialog({ holderName, photoPath, aspect = 18 / 22, photoSet = true, onClose, onSaved }: {
-  holderName: string | null; photoPath: string; aspect?: number; photoSet?: boolean; onClose: () => void; onSaved: () => void;
+export function StaffPhotoDialog({ holderName, photoPath, aspect = 18 / 22, photoSet = true, cutout = true, onClose, onSaved }: {
+  /** `cutout={false}` where the server cannot remove a background (ID programme cards have no such route). */
+  holderName: string | null; photoPath: string; aspect?: number; photoSet?: boolean; cutout?: boolean; onClose: () => void; onSaved: () => void;
 }) {
   const uploading = useRef(false);
   const [consent, setConsent] = useState(false);
@@ -60,7 +61,7 @@ export function StaffPhotoDialog({ holderName, photoPath, aspect = 18 / 22, phot
         <span>{holderName !== null && t`${holderName} agreed to this photo being stored privately and printed on their card.`}</span></label>
       <PhotoPicker aspect={aspect} disabled={!consent} busy={state.busy} onPhoto={(photo) => void upload(photo)} />
       {state.error ? <ErrorText message={state.error} /> : null}
-      {holderName !== null ? <CutoutPanel target={{ scope: "staff", photoPath }} photoSet={photoSet} /> : null}
+      {holderName !== null && cutout ? <CutoutPanel target={{ scope: "staff", photoPath }} photoSet={photoSet} /> : null}
     </div>
   </Modal>;
 }

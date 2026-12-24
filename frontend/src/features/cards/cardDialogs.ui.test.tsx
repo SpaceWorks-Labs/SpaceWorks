@@ -61,6 +61,10 @@ it("offers the background eraser only for a card that has a photo (screens-08 F1
   const first = mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet={false} onClose={vi.fn()} onSaved={vi.fn()} />);
   expect(screen.queryByText("Eraser")).toBeNull();
   first.unmount();
-  mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet onClose={vi.fn()} onSaved={vi.fn()} />);
+  const withPhoto = mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet onClose={vi.fn()} onSaved={vi.fn()} />);
   expect(screen.getByText("Eraser")).toBeVisible();
+  withPhoto.unmount();
+  mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet cutout={false} onClose={vi.fn()} onSaved={vi.fn()} />);
+  expect(screen.queryByText("Eraser")).toBeNull();
+  expect(request).not.toHaveBeenCalledWith(expect.stringContaining("cutout"));
 });

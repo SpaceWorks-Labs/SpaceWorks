@@ -5,7 +5,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { Badge, ConfirmDialog, ErrorBlock, ErrorText, OverflowMenu, PagePager } from "../../../components/ui";
+import { ActionControl, Badge, ConfirmDialog, ErrorBlock, ErrorText, OverflowMenu, PagePager } from "../../../components/ui";
 import { ActionDialog } from "../../staff/platformSpaces/ActionDialog";
 import { useJobSubmissionKey } from "../../machine-jobs/useJobSubmissionKey";
 import { useStartCardJob } from "../../cards/cardJobs";
@@ -21,6 +21,7 @@ import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const STATUS: Record<ProgrammeCardStatus, { label: string; tone: "warn" | "success" | "danger" | "neutral" }> = {
   pending: { label: t`Waiting for approval`, tone: "warn" }, approved: { label: t`Approved`, tone: "success" },
@@ -48,6 +49,7 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
   const client = useQueryClient();
   const query = useDebouncedValue(search.trim(), 300);
   const cards = useProgrammeCards(programme.id, status, query, page);
+  useStepBackPage(cards, page, setPage);
   const decide = useDecide(programme.id);
   const remove = useDeleteProgrammeCard(programme.id);
   const [deleting, setDeleting] = useState<ProgrammeCard | null>(null);
@@ -59,12 +61,17 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
   const manage = programme.can_manage;
   const rows = cards.data?.results ?? [];
   const selected = rows.filter(row => selectedIds.includes(row.id)).map(row => row.id);
+  // The server mails and zips approved cards only, so only those are counted and sent (screens-08-r2 F4).
+  const approved = rows.filter(row => row.status === "approved" && selected.includes(row.id)).map(row => row.id);
+  const leftOut = selected.length - approved.length;
+  const leftOutText = plural(leftOut, { one: "# selected card is not approved. It gets no email and is not in the ZIP.", other: "# selected cards are not approved. They get no email and are not in the ZIP." });
+  const noneApproved = approved.length ? {} : { disabled: true, disabledReason: t`Only approved cards can be emailed or downloaded.` };
   const clearSelection = () => { setSelected([]); setDeciding(null); setEmailing(false); setSheetFor(null); };
   const clearFilters = () => { setStatus(""); setSearch(""); setPage(1); clearSelection(); };
   function queueJob(kind: "email" | "zip") {
-    if (starting.current || !selected.length) return;
+    if (starting.current || !approved.length) return;
     starting.current = true;
-    startJob.mutate({ kind, card_ids: [...selected].sort((a, b) => a - b) }, {
+    startJob.mutate({ kind, card_ids: [...approved].sort((a, b) => a - b) }, {
       onSuccess: () => jobKey.reset(),
       onSettled: () => { starting.current = false; },
     });
@@ -97,10 +104,11 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       {["approve", "reject", "revoke", "renew"].map((action) => <button key={action} type="button" className="desk-button min-h-11"
         disabled={decide.isPending} onClick={() => (needsReason(action) ? ask({ action, ids: selected, name: only }) : run(action, selected))}>
         {action === "approve" ? t`Approve` : action === "reject" ? t`Reject…` : action === "revoke" ? t`Revoke…` : t`Renew`}</button>)}
-      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => setEmailing(true)}>{t`Email…`}</button>
-      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => queueJob("zip")}>{t`Selected cards (ZIP)`}</button>
+      <ActionControl action={{ label: t`Email…`, onClick: () => setEmailing(true), disabled: startJob.isPending, ...noneApproved }} />
+      <ActionControl action={{ label: t`Selected cards (ZIP)`, onClick: () => queueJob("zip"), disabled: startJob.isPending, ...noneApproved }} />
       <button type="button" className="desk-button-ghost min-h-11" onClick={() => setSheetFor(selected)}>{t`Print sheet…`}</button>
       <button type="button" className="desk-button-ghost min-h-11" onClick={clearSelection}>{t`Clear`}</button>
+      {approved.length && leftOut ? <p className="basis-full text-muted">{leftOutText}</p> : null}
     </div> : null}
     {startJob.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Card job queued.`}</LiveStatus> : null}
     {(!deciding && decide.error) || startJob.error || remove.error || erase.error ? <ErrorBlock error={(deciding ? null : decide.error) ?? startJob.error ?? remove.error ?? erase.error} /> : null}
@@ -132,8 +140,8 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       message={deciding.action === "reject" ? t`No card is issued.` : t`The card stops working straight away. You can reinstate it later.`}
       reason={{ label: t`Reason (staff only)`, min: 3, max: 300 }} pending={decide.isPending} error={decide.error}
       onCancel={() => { decide.reset(); setDeciding(null); }} onSubmit={why => run(deciding.action, deciding.ids, why)} /> : null}
-    <ConfirmDialog open={emailing && selected.length > 0} title={plural(ph({ count: selected.length }), { one: "Email # person their card?", other: "Email # people their cards?" })}
-      message={t`Each person gets their card at the email address on it.`} confirmLabel={t`Send emails`}
+    <ConfirmDialog open={emailing && approved.length > 0} title={plural(ph({ count: approved.length }), { one: "Email # person their card?", other: "Email # people their cards?" })}
+      message={[t`Each person gets their card at the email address on it.`, ...(leftOut ? [leftOutText] : [])].join(" ")} confirmLabel={t`Send emails`}
       onCancel={() => setEmailing(false)} onConfirm={() => { setEmailing(false); queueJob("email"); }} />
     <ConfirmDialog open={deleting !== null} tone="danger" pending={remove.isPending} title={t`Delete ${ph({ deletingName: deleting?.name ?? "" })}'s request?`}
       message={t`This card was never issued, so the request and its photo are deleted for good. Issued cards are revoked instead.`}
@@ -144,7 +152,7 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       message={t({ id: "idProgrammes.erase.message", message: "Name, email, answers, photo and card files are deleted for good and the card is revoked. This cannot be undone." })}
       confirmLabel={t({ id: "idProgrammes.erase.confirm", message: "Erase details" })} onCancel={() => setErasing(null)}
       onConfirm={() => { if (erasing) erase.mutate(erasing.id, { onSettled: () => setErasing(null) }); }} />
-    <StaffPhotoDialog holderName={photoFor?.name ?? null} photoPath={`/admin/id-programme-cards/${photoFor?.id}/photo`} photoSet={photoFor?.photo_set}
+    <StaffPhotoDialog holderName={photoFor?.name ?? null} photoPath={`/admin/id-programme-cards/${photoFor?.id}/photo`} photoSet={photoFor?.photo_set} cutout={false}
       onClose={() => setPhotoFor(null)} onSaved={() => { setPhotoFor(null); void client.invalidateQueries({ queryKey: ["id-programme-cards", programme.id] }); }} />
     {cards.data ? <PagePager page={page} setPage={next => { setPage(next); clearSelection(); }} count={cards.data.count} /> : null}
   </div>;

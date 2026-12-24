@@ -8,8 +8,8 @@ import { ProgrammeMembers } from "./ProgrammeMembers";
 const { request, download } = vi.hoisted(() => ({ request: vi.fn(), download: vi.fn() }));
 vi.mock("../../../lib/api", async (original) => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: request, staffRequestBlob: download }));
 vi.mock("../../cards/SheetPreviewDialog", () => ({ SheetPreviewDialog: ({ open, title, filter }: { open: boolean; title: string; filter: object }) => open ? <p>sheet dialog: {title} {JSON.stringify(filter)}</p> : null }));
-vi.mock("../../cards/StaffPhotoDialog", () => ({ StaffPhotoDialog: ({ holderName, photoPath, onSaved }: { holderName: string | null; photoPath: string; onSaved: () => void }) =>
-  holderName ? <div>photo dialog for {holderName} at {photoPath}<button type="button" onClick={onSaved}>photo saved</button></div> : null }));
+vi.mock("../../cards/StaffPhotoDialog", () => ({ StaffPhotoDialog: ({ holderName, photoPath, cutout, onSaved }: { holderName: string | null; photoPath: string; cutout?: boolean; onSaved: () => void }) =>
+  holderName ? <div>photo dialog for {holderName} at {photoPath}{cutout === false ? null : " with the eraser"}<button type="button" onClick={onSaved}>photo saved</button></div> : null }));
 
 const card = (over: Partial<ProgrammeCard> = {}): ProgrammeCard => ({ id: 1, programme: 9, name: "Asha Rao", email: "a@x.test", answers: {}, status: "pending", status_reason: "", source: "form",
   id_number: "", issued_at: null, expires_at: null, revoked_at: null, last_emailed_at: null, linked: true, photo_set: false, created_at: "2026-11-01T00:00:00Z", ...over });
@@ -274,6 +274,20 @@ describe("bulk selection", () => {
     expect(screen.getByText(/sheet dialog: Print sheet: 1 selected cards \{"card_ids":\[2\]\}/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+  });
+  it("counts only the approved cards for emails and the ZIP, and names the rest (screens-08-r2 F4)", async () => {
+    mount();
+    fireEvent.click(await screen.findByLabelText("Select Asha Rao"));
+    const email = screen.getByRole("button", { name: "Email…" });
+    expect(email).toHaveAttribute("aria-disabled", "true");
+    expect(email).toHaveAccessibleDescription("Only approved cards can be emailed or downloaded.");
+    expect(screen.getByRole("button", { name: "Selected cards (ZIP)" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByLabelText("Select Bo Lee"));
+    fireEvent.click(screen.getByRole("button", { name: "Email…" }));
+    const dialog = screen.getByRole("dialog", { name: "Email 1 person their card?" });
+    expect(within(dialog).getByText(/1 selected card is not approved\. It gets no email and is not in the ZIP\./)).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send emails" }));
+    await waitFor(() => expect(writes[0].body).toEqual({ kind: "email", card_ids: [2] }));
   });
   it("with nothing selected and approved cards, offers the print-all sheet", async () => {
     mount();

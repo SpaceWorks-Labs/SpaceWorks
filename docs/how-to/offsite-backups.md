@@ -13,7 +13,7 @@ SpaceWorks makes encrypted archives on a schedule. An **offsite copy** puts a ve
 
 | Layer | When | Restore with |
 | --- | --- | --- |
-| Whole-deployment archive | Nightly at 02:00, or on demand | [Disaster restore](../backup-and-restore.md#disaster-restore-bundled-database) |
+| Whole-deployment archive | Every night from 00:05, or on demand | [Disaster restore](../backup-and-restore.md#disaster-restore-bundled-database) |
 | One-space archive | Nightly, or **Back up now** | In the app: preview, confirm with your password and the space slug |
 | Pre-update dump | Before every update | The documented offline procedure |
 | Offsite copy | Every five minutes while a destination is enabled | Fetch it back, then restore as above |

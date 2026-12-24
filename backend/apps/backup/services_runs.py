@@ -17,6 +17,7 @@ from apps.makerspaces.models import Makerspace
 
 
 logger = logging.getLogger(__name__)
+MISSED_AFTER = timedelta(hours=26)
 
 
 def schedule_deployment_backup():
@@ -25,7 +26,9 @@ def schedule_deployment_backup():
     try:
         return _schedule_locked()
     except OperationLockUnavailable:
-        if PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists():
+        # A try is refused whenever a one-space build runs; only a night without any run is news.
+        if PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exclude(
+                last_scheduled_at__gt=timezone.now() - MISSED_AFTER).exists():
             _alert_not_started()
         raise
 

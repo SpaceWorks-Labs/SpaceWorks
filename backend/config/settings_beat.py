@@ -183,7 +183,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "scheduled-deployment-backup": {
         "task": "apps.backup.tasks.scheduled_deployment_backup_task",
-        "schedule": crontab(hour=2, minute=0),
+        # Tries until the night's run could start: a build holds the one backup lock. The
+        # minutes are never those of the one-space ticks below, and the last try leaves the
+        # 20 hours ``_claim_scheduled_window`` asks for before the next night's second one.
+        "schedule": crontab(hour="0-4", minute="5,35"),
     },
     # Nightly one-space archives (#111 Q4): two due spaces per tick, oldest first, off
     # the same automatic-backups switch; 01:00-07:50 covers 84 spaces a night.

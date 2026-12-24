@@ -86,7 +86,7 @@ def schedule_overview():
     ).order_by("name")
     return {
         "automatic_backups_enabled": row.automatic_backups_enabled,
-        "platform_nightly": "Every night at 02:00",
+        "platform_nightly": "Every night from 00:05, tried again every half hour until 04:35 while another backup runs",
         "spaces_nightly": "Every night between 01:00 and 07:50, a few spaces at a time",
         "spaces_per_tick": SPACES_PER_TICK,
         "daily_keep_days": DAILY_KEEP_DAYS,

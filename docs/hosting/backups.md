@@ -14,7 +14,7 @@ A backup you have not restored is a hope. This page is the short version; the fu
 
 | Layer | What it holds | Made by |
 | --- | --- | --- |
-| Whole-deployment archive | The entire database and the object files, sealed to the platform key | Nightly at 02:00, and on demand |
+| Whole-deployment archive | The entire database and the object files, sealed to the platform key | Every night from 00:05, and on demand |
 | One-space archive | One space's rows and files. Accounts, audit history, money records and evidence photos are append-only and never rolled back | Nightly, and **Back up now** |
 | Pre-update dump | A SQL dump of the active database | Every update, into `backups/` |
 | Offsite copy | A verified copy of any archive on an S3-compatible destination you own | Every five minutes while a destination is enabled |

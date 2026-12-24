@@ -11,6 +11,7 @@ from .source_gate_ast import (
     EntryPoint,
     all_functions as _all_functions,
     calls_gate as _calls_gate,
+    held_by_boundary as _held_by_boundary,
     is_object_mutation as _is_object_mutation,
     is_storage_primitive as _is_storage_primitive,
     owner as _owner,
@@ -65,7 +66,10 @@ def discover_object_mutations(apps_dir=APPS_DIR):
                 continue
             target, owner_node = owner
             full_target = f"{module}.{target}"
-            participates = (
+            # ``delete_keys`` takes every version away and is used between two row steps, so nothing but a boundary
+            # around the call itself (or a declaration) counts for it (aud-security r3 R5).
+            removes_all = (getattr(call.func, "id", None) or getattr(call.func, "attr", None)) == "delete_keys"
+            participates = _held_by_boundary(call, parents) or not removes_all and (
                 _calls_gate(owner_node)
                 or "views" in path.stem
                 or path.stem.startswith("admin")

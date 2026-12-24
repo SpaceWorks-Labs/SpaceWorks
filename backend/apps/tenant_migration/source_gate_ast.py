@@ -9,10 +9,11 @@ import apps
 
 APPS_DIR = Path(apps.__file__).resolve().parent
 OBJECT_MUTATION_NAMES = frozenset({
-    "copy_object", "delete_archive", "delete_failed_upload", "delete_object", "delete_object_strict",
+    "copy_object", "delete", "delete_archive", "delete_failed_upload", "delete_keys", "delete_object",
+    "delete_object_strict",
     "delete_staged_file", "finalize_file",
     "finalize_receipt_upload", "finalize_upload", "presigned_upload",
-    "put_bytes", "release_public_image_on_commit", "upload_archive",
+    "put", "put_bytes", "put_object", "release_public_image_on_commit", "upload_archive",
 })
 
 
@@ -141,7 +142,9 @@ def all_functions(apps_dir):
     return result
 
 
-STORAGE_MODULE_NAMES = frozenset({"storage", "public_image_storage", "service_storage"})
+def names_storage(name):
+    """A module, class or argument that hands files to object storage says so at the end of its name (aud-security r3 R5)."""
+    return name.lower().endswith("storage")
 
 
 def storage_parameters(node, parent_map):
@@ -152,7 +155,21 @@ def storage_parameters(node, parent_map):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             arguments = node.args
             found |= {item.arg for item in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)}
-    return found & STORAGE_MODULE_NAMES
+    return {name for name in found if names_storage(name)}
+
+
+def held_by_boundary(node, parent_map):
+    """The call itself sits inside ``with shared_boundary(...)``; a boundary elsewhere in the function does not count."""
+    while node in parent_map:
+        node = parent_map[node]
+        if isinstance(node, ast.With) and any(
+            isinstance(item.context_expr, ast.Call)
+            and (getattr(item.context_expr.func, "id", None) or getattr(item.context_expr.func, "attr", None))
+            in {"shared_boundary", "boundary_tenant_write"}
+            for item in node.items
+        ):
+            return True
+    return False
 
 
 def storage_imports(tree):
@@ -162,7 +179,7 @@ def storage_imports(tree):
             source = node.module or ""
             for item in node.names:
                 local = item.asname or item.name
-                if item.name in STORAGE_MODULE_NAMES:
+                if names_storage(item.name):
                     modules.add(local)
                 if "storage" in source and item.name in OBJECT_MUTATION_NAMES:
                     direct.add(local)

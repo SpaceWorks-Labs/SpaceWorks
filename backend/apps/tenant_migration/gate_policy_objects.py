@@ -30,7 +30,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     ),
     "apps.evidence.receipt_recovery._file_is_there": "Runs only inside recover_interrupted_expiries, which holds one space's gate at a time.",
     "apps.events.submissions.storage_cleanup.delete_keys": (
-        "Every caller holds the space's shared boundary around it: submission jobs and receipts, staged-form retention, and certificate print cleanup and custody."
+        "The guard checks that every caller holds the space's shared boundary around the call itself, or is declared here with its reason."
     ),
     "apps.bookings.services_gallery.delete_photo": "Photo removal and post-commit storage release run through the tenant-resolved gallery route.",
     "apps.makerspaces.website_assets.delete_object": "Private website rollback/replacement cleanup belongs to the tenant-resolved durable website transaction or post-commit cleanup.",
@@ -132,6 +132,37 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.hardware_requests.replay_prepare._upload_again": (
         "Called inside replay prepare's Station-resolved source-gate boundary."
     ),
+    # Found by the wider guard (aud-security r3 R5): file writes and deletions behind other names.
+    "apps.accounts.saved_details.lifecycle.run_object_cleanup": "Account-global saved resumes and exports, never part of a tenant copy; the durable receipt repeats after erasure.",
+    "apps.card_designs.erasure.erase_card": "The account scrub and the backfill hold the tenant's write locks and transaction around it.",
+    "apps.card_designs.erasure._erase_job_files": "Runs only inside erase_card, under the tenant's write locks.",
+    "apps.card_designs.erasure._erase_batch_files": "Runs only inside erase_card, under the tenant's write locks.",
+    "apps.card_designs.job_outputs.discard_parts": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
+    "apps.card_designs.photo_cleanup._delete_consumed_candidate": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
+    "apps.card_designs.photo_cleanup.discard": "lock_makerspaces(role=write) asserts the space's gate and holds it in the transaction that deletes.",
+    "apps.events.certificates.print_storage.delete": "The certificate print wrapper of delete_keys: every caller is checked for its own boundary or declared here.",
+    "apps.events.certificates.clone_designs.CleanupStorage.delete_object": "Undoes a failed event copy inside clone_preparation.prepare, whose boundaries cover every space it reads or writes.",
+    "apps.events.certificates.clone_designs.prepare_designs": "Runs only inside clone_preparation.prepare, whose boundaries cover every space it reads or writes.",
+    "apps.events.certificates.library.copy_to_event": "Runs inside the tenant-resolved certificate library route, whose boundary the middleware holds for the whole request.",
+    "apps.events.certificates.library_capture.capture": "Runs inside the tenant-resolved certificate library route, whose boundary the middleware holds for the whole request.",
+    "apps.events.certificates.seed_installation.install_to_event": "Runs inside the tenant-resolved certificate seed route, whose boundary the middleware holds for the whole request.",
+    "apps.events.certificates.print_logo.prepare_logo": "Runs only inside print_workflow.render, in the tenant-resolved badge print route.",
+    "apps.events.certificates.print_workflow.prepare_resources": "Runs only inside print_workflow.render, in the tenant-resolved badge print route.",
+    "apps.events.certificates.print_workflow.render": "Runs inside the tenant-resolved badge print route, whose boundary the middleware holds for the whole request.",
+    "apps.events.programme.cover_finalize.convert_to_webp": "Runs inside the tenant-resolved event and series cover routes.",
+    "apps.events.submissions.storage_promotion.promote": "Writes only the locator that its asset row reserved under the space's gate; the step that marks it ready asserts the gate again.",
+    "apps.makerspaces.website_assets._put": "Private website uploads belong to the tenant-resolved website route or to an event copy inside its boundaries.",
+    "apps.operations.management.commands._showcase_evidence.upload_evidence": "Demo data for a development server; the command never runs beside a move.",
+    "apps.operations.report_delivery_storage.store_report_object": "Reached only inside run_report_schedules' skip-and-count tenant boundary.",
+    "apps.payments.event_payouts.cleanup.delete_one": (
+        "Runs outside the space's gate on purpose: the permanent cleanup row names the exact files of a payout receipt that is "
+        "already gone, and it must go on after MIGRATED_OUT and tenant purge. The deployment's recovery fence is checked before "
+        "each file."
+    ),
+    "apps.tenant_migration.object_import.prepare_import_objects": "Target side of a move: writes only the staging files of its own import job.",
+    "apps.tenant_migration.object_import.delete_staging_objects": "Target side of a move: deletes only the staging files of its own import job.",
+    "apps.tenant_migration.object_import.rollback_import_objects": "Target side of a move: deletes only files that its own refused import wrote.",
+    "apps.tenant_migration.object_promotion._clean_failed_promotion": "Target side of a move: deletes only the file that its own failed promotion wrote.",
     # INTEGRATE-2 (JOIN-D, PROFILE-SKILLS-PROJECTS): account-global objects. They live in the person's own `account/<id>/...`
     # namespace, are never part of a tenant dump, and are reached only from the account's own authenticated routes (or the
     # account purge), never from a tenant-resolved source-gate boundary.

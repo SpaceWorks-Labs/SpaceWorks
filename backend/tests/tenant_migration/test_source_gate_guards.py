@@ -229,20 +229,54 @@ def test_a_storage_module_handed_in_as_an_argument_is_still_seen(tmp_path):
     assert found == {"seen", "nested.run"}
 
 
-@pytest.mark.parametrize("module", ["retention_jobs", "asset_jobs", "print_cleanup"])
-def test_a_clean_up_between_two_row_steps_holds_the_gate_around_the_bytes(module):
+def _entries(tmp_path, source):
+    from apps.tenant_migration.source_gate_object_guards import discover_object_mutations
+
+    module = tmp_path / "demo"
+    module.mkdir()
+    (module / "services.py").write_text(source, encoding="utf-8")
+    return {entry.target.rsplit("services.", 1)[-1]: entry.participates for entry in discover_object_mutations(tmp_path)}
+
+
+def test_delete_keys_needs_the_boundary_around_the_call_itself(tmp_path):
     """Rows are locked before and after the storage call, not during it: a freeze could start in between."""
+    found = _entries(tmp_path, (
+        "from apps.events.submissions.storage_cleanup import delete_keys\n\n\n"
+        "def outside(store, keys):\n    delete_keys(store, keys)\n\n\n"
+        "def beside(store, keys):\n    with shared_boundary(1):\n        pass\n    delete_keys(store, keys)\n\n\n"
+        "def asserted(store, keys):\n    assert_write_allowed(1)\n    delete_keys(store, keys)\n\n\n"
+        "def held(store, keys):\n    with shared_boundary(1):\n        delete_keys(store, keys)\n"))
+    assert found == {"outside": False, "beside": False, "asserted": False, "held": True}
+
+
+def test_a_deletion_or_write_behind_any_storage_name_is_seen(tmp_path):
+    found = _entries(tmp_path, (
+        "from apps.events.certificates import print_storage\nfrom apps.x import FinanceStorage, parts\n"
+        "from .storage import delete as remove, put\n\n\n"
+        "def module():\n    print_storage.delete('k')\n\n\n"
+        "def made():\n    FinanceStorage(bucket_name='b').delete('k')\n\n\n"
+        "def handed(photo_storage):\n    photo_storage.put_object('k')\n\n\n"
+        "def direct():\n    put('k', b'')\n\n\n"
+        "def renamed():\n    remove('k')\n\n\n"
+        "def rows(queryset):\n    queryset.delete()\n    parts.delete()\n"))
+    assert found == {"module": False, "made": False, "handed": False, "direct": False, "renamed": False}
+
+
+def test_every_place_that_removes_all_versions_holds_the_boundary_or_says_why():
     import ast
-    import inspect
     from importlib import import_module
 
-    package = "certificates" if module == "print_cleanup" else "submissions"
-    tree = ast.parse(inspect.getsource(import_module(f"apps.events.{package}.{module}")))
+    from apps.tenant_migration.gate_policy import OBJECT_MUTATION_PARTICIPANTS
+    from apps.tenant_migration.source_gate_ast import APPS_DIR, held_by_boundary, parents, trees
 
-    def deletes(node):
-        return [call for call in ast.walk(node) if isinstance(call, ast.Call)
-                and ast.unparse(call.func) in {"delete_keys", "print_storage.delete"}]
-
-    held = [call for block in ast.walk(tree) if isinstance(block, ast.With)
-            and any("shared_boundary(" in ast.unparse(item.context_expr) for item in block.items) for call in deletes(block)]
-    assert deletes(tree) and len(held) == len(deletes(tree))
+    outside = set()
+    for path, module, tree in trees(APPS_DIR):
+        above = parents(tree)
+        outside |= {module for call in ast.walk(tree) if isinstance(call, ast.Call)
+                    and ast.unparse(call.func).split(".")[-1] == "delete_keys" and not held_by_boundary(call, above)}
+    assert outside == {
+        "apps.accounts.saved_details.lifecycle", "apps.events.certificates.print_storage",
+        "apps.events.staged_forms.storage",  # its one caller, retention.cleanup_one, holds the boundary
+    }
+    reason = OBJECT_MUTATION_PARTICIPANTS["apps.payments.event_payouts.cleanup.delete_one"]
+    assert "on purpose" in reason and import_module("apps.payments.event_payouts.cleanup").delete_one

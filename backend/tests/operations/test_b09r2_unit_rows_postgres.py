@@ -20,6 +20,9 @@ from apps.operations import reports_completeness_ops, reports_machine_event, rep
 from apps.operations.reports_finance import build_cash_book, build_payments_ledger, build_revenue_over_time
 from apps.operations.reports_machine_usage_v2 import build_machine_usage_members
 from apps.operations.reports_money_methods import build_money_methods
+from apps.operations.reports_payments import build_payment_reconciliation
+from apps.operations.reports_payments_ageing import build_payments_ageing
+from apps.operations.reports_refunds import build_refunds
 from apps.operations.requests_hub import sources_events, sources_people, sources_programme, sources_work
 from apps.payments.models import Payment, Refund
 from apps.payments.reconciliation import mark_offline, waive
@@ -82,6 +85,9 @@ def test_every_finance_total_holds_only_the_leads_members_money():
         build_cash_book: {"collected_amount": "100.00", "refunded_amount": "4.00"},
         build_payments_ledger: {"collected_amount": "120.00", "refunded_amount": "4.00", "owed_amount": "1.00"},
         build_money_methods: {"collected": "120.00"},
+        build_refunds: {"refunded": "4.00"},
+        build_payment_reconciliation: {"amount_total": "129.00", "refunded_amount": "4.00", "outstanding_amount": "1.00"},
+        build_payments_ageing: {"outstanding_amount": "1.00"},
     }
     for builder, totals in expected.items():
         mine, everyone = (builder(world.space.pk, actor=actor) for actor in (world.lead, world.boss))

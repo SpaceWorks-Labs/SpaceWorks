@@ -47,7 +47,7 @@ export function MembershipAdmissionReview({ row, makerspaceId, manageable, canVi
   return <article className="grid gap-3">
     <ListRow title={name} identity={{ kind: "avatar", name, seed: String(row.id) }}
       meta={<>{row.kind === "invite" ? t`Invitation` : t`Membership application`}{row.expires_at ? <>{" · "}<Trans>Expires <RelativeTime date={row.expires_at} /></Trans></> : null}</>}
-      right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={admissionStateLabel(row.state)} tone={reviewable ? "warn" : row.state === "active" ? "success" : "neutral"} />
+      right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={admissionStateLabel(row.state, row.kind)} tone={reviewable ? "warn" : row.state === "active" ? "success" : "neutral"} />
       {manageable && cancelable ? <div className="flex flex-wrap gap-2">
         {reviewable && (row.state !== "invited" || row.user) ? <ActionControl primary action={{ label: t`Approve`, pending: approvePending, disabled: !selectedRole, disabledReason: t`Loading the member role. Try again in a moment.`, onClick: onApprove }} /> : null}
         {canAsk ? <button className="desk-button" type="button" onClick={() => setAsking(true)}>{t`Ask for changes`}</button> : null}

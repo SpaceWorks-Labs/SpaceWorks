@@ -27,6 +27,12 @@ describe("member admission progress", () => {
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/admission/21/cancel", { method: "POST" }));
     await waitFor(() => expect(client.getQueryState(["member", "memberships"])?.isInvalidated).toBe(true));
   });
+  it("tells a declined applicant that the application was not accepted (journeys-leads-2 F7)", () => {
+    show(<MemberAdmission makerspaceId={7} request={{ id: 21, state: "revoked" }} />);
+    expect(screen.getByRole("heading", { name: "Membership application: Not accepted" })).toBeVisible();
+    expect(screen.getByText(/The team did not accept this application/)).toBeVisible();
+    expect(screen.queryByText(/Revoked/)).toBeNull();
+  });
   it("provides an application number and immutable vouch identity", () => {
     show(<MemberAdmission makerspaceId={7} request={{ id: 21, state: "awaiting_vouches", vouches: [{ voucher_id: 4, voucher_name: "Sam", created_at: "2026-10-10T12:00:00Z", expires_at: "2026-11-10T12:00:00Z" }] }} />);
     expect(screen.getByText(/Share application number 21/)).toBeVisible();

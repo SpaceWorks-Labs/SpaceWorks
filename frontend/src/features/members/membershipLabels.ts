@@ -8,7 +8,7 @@ export function membershipStatusLabel(status: string): string {
 }
 
 /** Translated wording for a `MembershipRequest.state` (admission application) value. */
-export function admissionStateLabel(state: string): string {
+export function admissionStateLabel(state: string, kind?: string): string {
   switch (state) {
     case "requested": return t`Requested`;
     case "invited": return t`Invited`;
@@ -20,7 +20,8 @@ export function admissionStateLabel(state: string): string {
     case "expired": return t`Expired`;
     case "canceled": return t`Cancelled`;
     case "active": return t`Active`;
-    case "revoked": return t`Revoked`;
+    // Closed by staff before anybody joined: nothing was taken away, so never "Revoked" (journeys-leads-2 F7).
+    case "revoked": return kind === "invite" ? t`Withdrawn` : t`Not accepted`;
     default: return state.replace(/_/g, " ");
   }
 }

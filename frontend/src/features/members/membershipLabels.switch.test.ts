@@ -11,8 +11,9 @@ describe("admissionStateLabel", () => {
     ["expired", "Expired"],
     ["canceled", "Cancelled"],
     ["active", "Active"],
-    ["revoked", "Revoked"],
+    ["revoked", "Not accepted"],
   ])("%s reads %s", (code, text) => expect(admissionStateLabel(code)).toBe(text));
+  it("calls an invitation staff took back withdrawn", () => expect(admissionStateLabel("revoked", "invite")).toBe("Withdrawn"));
   it("spells an unknown code with spaces instead of showing it raw", () => expect(admissionStateLabel("zz_unknown_code")).toBe("zz unknown code"));
 });
 

@@ -129,6 +129,18 @@ describe("SupervisedWorkspace", () => {
     await waitFor(() => expect(calls("POST")).toContainEqual(["/member/machines/3/supervised-sessions", JSON.stringify({ event_id: 44 })]));
   });
 
+  it("offers events only once a machine is chosen, and asks for that machine's list (decision 2282)", async () => {
+    api.memberRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/machine-use/events/") ? [{ id: 44, title: "Laser night", starts_at: "2026-11-10T17:00:00Z", ends_at: null }]
+      : path.startsWith("/member/makerspaces/1/machines?") ? page([{ id: 3, name: "Laser A", machine_type: { name: "Laser", icon: "" }, image_url: null, status: "idle", usage_hours: "1.00" }]) : page([])));
+    const eventReads = () => api.memberRequest.mock.calls.map(([path]) => String(path)).filter(path => path.includes("/machine-use/events/"));
+    show();
+    await screen.findByRole("option", { name: "Laser A · Laser" });
+    expect(eventReads()).toEqual([]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Machine" }), { target: { value: "3" } });
+    expect(await screen.findByRole("combobox", { name: "This is for an event" })).toBeInTheDocument();
+    expect(eventReads()).toEqual(["/member/makerspaces/1/machine-use/events/?machine_id=3"]);
+  });
+
   it("forgets the picked machine when the machine list turns a page (screens-09 F14)", async () => {
     const machine = (id: number, name: string) => ({ id, name, machine_type: { name: "Laser", icon: "" }, image_url: null, status: "idle", usage_hours: "1.00" });
     api.memberRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/machine-use/events/") ? []

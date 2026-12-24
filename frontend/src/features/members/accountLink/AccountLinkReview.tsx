@@ -5,6 +5,25 @@ import { formatNumber } from "../../../lib/format";
 import { roleLabel, type MergePreview, type MergeResult, type RoleGrant } from "./accountLinkApi";
 
 
+/** The server names a conflict by its table; a member needs to know what kind of record it is (screens-05 F26). */
+function conflictLabel(model: string) {
+  switch (model.split(".")[0].toLowerCase()) {
+    case "makerspaces": case "memberships": return t`Membership details`;
+    case "events": case "event_reimbursements": return t`Event records`;
+    case "bookings": return t`Booking records`;
+    case "machines": return t`Machine training and access`;
+    case "payments": return t`Payment records`;
+    case "hardware_requests": case "inventory": return t`Borrowing records`;
+    case "notifications": case "notify": return t`Message choices`;
+    default: return t`Profile detail`;
+  }
+}
+/** One line per kind of record and outcome, however many tables are behind it. */
+const conflictKinds = (conflicts: MergePreview["conflicts"]) => [...new Map(conflicts.map(row => {
+  const item = { label: conflictLabel(row.model), kept: Boolean(row.kept_on_shell) };
+  return [`${item.label}:${item.kept}`, item] as const;
+})).values()];
+
 function Grants({ grants, empty }: { grants: RoleGrant[]; empty: string }) {
   if (!grants.length) return <p className="text-sm text-muted">{empty}</p>;
   return <ul className="grid gap-2">{grants.map(grant => <li key={grant.makerspace.id} className="rounded-control border border-line p-3">
@@ -33,6 +52,9 @@ export function ReviewStep({ preview }: { preview: MergePreview }) {
       {source.display_name && source.username ? <> (@{source.username})</> : null} {t` into this account. Nothing has changed yet.`}</p>
     {preview.grace_opens ? <GraceCallout /> : null}
     <Section title={t`Staff roles you gain`}><Grants grants={diff.roles_gained} empty={t`No new staff roles.`} /></Section>
+    {diff.authority_withheld ? <Section title={t`Staff access that will end`}>
+      <p className="text-sm text-muted">{t`The other account has two-step sign-in, so emailed codes can't move its staff roles, grants or API clients. To keep them, go back and use its password with its authenticator or passkey.`}</p>
+      <Grants grants={diff.roles_withheld ?? []} empty="" /></Section> : null}
     {diff.duplicate_staff_rows.length ? <Section title={t`Roles you already hold`}>
       <p className="text-sm text-muted">{t`These appear on both accounts; you keep one copy.`}</p>
       <Grants grants={diff.duplicate_staff_rows} empty="" /></Section> : null}
@@ -46,9 +68,9 @@ export function ReviewStep({ preview }: { preview: MergePreview }) {
       </li>)}</ul>
     </Section> : null}
     <Section title={t`Conflicts`}>
-      {conflicts.length ? <ul className="grid gap-2 text-sm">{conflicts.map(conflict => <li key={`${conflict.model}.${conflict.field}`}
-        className="break-words rounded-control border border-line p-3"><span className="font-semibold text-ink">{conflict.model}</span> · {conflict.field}
-        <span className="text-muted"> — {conflict.kept_on_shell ? t`the old account's value stays with it` : t`this account's value is kept`}</span></li>)}</ul>
+      {conflicts.length ? <ul className="grid gap-2 text-sm">{conflictKinds(conflicts).map(conflict => <li key={`${conflict.label}:${conflict.kept}`}
+        className="break-words rounded-control border border-line p-3"><span className="font-semibold text-ink">{conflict.label}</span>
+        <span className="block text-muted">{conflict.kept ? t`the old account's value stays with it` : t`this account's value is kept`}</span></li>)}</ul>
         : <p className="text-sm text-muted">{t`No conflicts.`}</p>}
     </Section>
   </div>;

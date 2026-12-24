@@ -52,6 +52,19 @@ async function proveCredentials() {
 beforeEach(() => { vi.resetAllMocks(); });
 
 describe("Link your staff account", () => {
+  it("says which staff access emailed codes leave behind and how to keep it", async () => {
+    const held = preview();
+    held.privilege_diff = { roles_gained: [], duplicate_staff_rows: [], authority_withheld: true,
+      roles_withheld: [{ makerspace: lab, roles: ["space_manager"] }] };
+    api({ preview: held });
+    show();
+    await startWith();
+    await proveCredentials();
+    expect(await screen.findByRole("heading", { name: "Staff access that will end" })).toBeVisible();
+    expect(screen.getByText(/use its password with its authenticator or passkey/)).toBeVisible();
+    expect(screen.getByText("Lab Space")).toBeVisible();
+  });
+
   it("starts, proves, previews the roles gained and confirms with the preview hash", async () => {
     api();
     const { invalidate } = show();
@@ -61,7 +74,7 @@ describe("Link your staff account", () => {
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(...post("/i-1/prove", { password: "hunter22", otp: "123456" })));
     expect(await screen.findByText("Lab Space")).toBeVisible();
     expect(screen.getByText("Space manager")).toBeVisible();
-    expect(screen.getByText("MemberProfile")).toBeVisible();
+    expect(screen.getByText("Profile detail")).toBeVisible();
     expect(memberRequest).toHaveBeenCalledWith(`${base}/i-1/preview`);
     fireEvent.click(screen.getByRole("button", { name: "Continue to confirm" }));
     const link = await screen.findByRole("button", { name: "Link accounts" });

@@ -12,7 +12,7 @@ export type MakerspaceRef = { id: number; slug: string; name: string };
 export type RoleGrant = { makerspace: MakerspaceRef; roles: string[] };
 export type MergePreview = {
   source: { id: number; username: string; display_name: string };
-  privilege_diff: { roles_gained: RoleGrant[]; duplicate_staff_rows: RoleGrant[] };
+  privilege_diff: { roles_gained: RoleGrant[]; duplicate_staff_rows: RoleGrant[]; roles_withheld?: RoleGrant[]; authority_withheld?: boolean };
   grace_opens: boolean;
   moves: { repoint: { rows: number }; keep_on_shell: { rows: number }; unique_resolve: { rows: number; kept_on_shell: number } };
   conflicts: { model: string; field: string; kept_on_shell: boolean }[];

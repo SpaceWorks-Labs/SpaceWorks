@@ -8,6 +8,7 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit.services import record
+from apps.events import unit_scope
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
 from . import item_failures
@@ -30,6 +31,7 @@ def preview(event, *, actor, subjects):
     prepared = prepare_issuance(event.pk, subjects, for_issue=False, actor=actor)
     with event_command(event.pk, actor=actor, account_ids=prepared.account_ids,
                        revalidate=prepared.revalidate, command="certificates.batches.preview") as (event, _actor):
+        _require_unit(actor, event, prepared, subjects)
         for item in subjects:
             require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
             eligible.append(item)
@@ -49,7 +51,8 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
         raise ValidationError({"subjects": gettext("Subjects must be unique.")})
     digest = hashlib.sha256(json.dumps([encoded, expected_version, publish_event_details, all_attended, confirmed_count]).encode()).hexdigest()
     if all_attended:
-        subjects = attended_subjects(event_id)
+        allowed = unit_scope.allowed_ids(actor, event.makerspace_id)  # "everyone" is this actor's unit
+        subjects = attended_subjects(event_id, allowed)
     from apps.events.services_capabilities import admit_capabilities
     admit_capabilities(event, "certificates.batches.enqueue", actor=actor,
         revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None))
@@ -63,9 +66,10 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
             return previous
         require_version(event, expected_version)
         if all_attended:
-            if (subjects != attended_subjects(event.pk) or not 1 <= len(subjects) <= MAX_BATCH
+            if (subjects != attended_subjects(event.pk, allowed) or not 1 <= len(subjects) <= MAX_BATCH
                     or confirmed_count != len(subjects)):
                 raise ProgrammeConflict(gettext("Attendance count changed. Preview again."), code="eligibility_changed")
+        _require_unit(actor, event, prepared, subjects)
         for item in subjects:
             require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
         if publish_event_details:
@@ -148,11 +152,21 @@ def run_chunk(batch_id):
         return batch
 
 
-def attended_subjects(event_id):
+def _require_unit(actor, event, prepared, subjects):
+    """A unit-limited manager names only their unit's people (2196): the same 404 as a missing subject."""
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
+    if allowed is not None and any(prepared.recipient(item["subject_kind"], item["subject_id"]).member_id not in allowed
+                                   for item in subjects):
+        raise NotFound()
+
+
+def attended_subjects(event_id, member_ids=None):
     from apps.events.models_registration import EventRegistration
+    rows = EventRegistration.objects.filter(event_id=event_id, status="attended", member__isnull=False)
+    if member_ids is not None:
+        rows = rows.filter(member_id__in=member_ids)
     return [{"subject_kind": "registration", "subject_id": pk, "kind": "attendance"}
-            for pk in EventRegistration.objects.filter(event_id=event_id, status="attended", member__isnull=False)
-            .order_by("pk").values_list("pk", flat=True)[:MAX_BATCH+1]]
+            for pk in rows.order_by("pk").values_list("pk", flat=True)[:MAX_BATCH+1]]
 
 
 def project(batch, *, viewer=None, failures_page=1):

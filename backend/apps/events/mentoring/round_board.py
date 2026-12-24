@@ -2,7 +2,7 @@
 from django.utils import timezone
 from apps.events.contributions.ports import ports
 from . import policy
-from .analytics import prior_notes, stable_due_order
+from .analytics import prior_notes_by_team, stable_due_order
 from .models_rounds import MentorRoundCheckin, MentorRoundLock, MentorConflict
 from .projections import lease
 
@@ -17,9 +17,12 @@ def project(*, actor, event, round):
     conflicted = set(MentorConflict.objects.filter(mentor=mentor, active=True,
         kind__in=["declared", "affiliation"]).values_list("team_id", flat=True))
     leases = {row.team_id: row for row in MentorRoundLock.objects.filter(round=round, expires_at__gt=timezone.now())}
+    rosters = ports().teams.rosters(event_id=event.pk, team_ids=team_ids)
+    aliases = ports().teams.aliases(event_id=event.pk, team_ids=team_ids)
+    notes = prior_notes_by_team(event_id=event.pk, team_ids=team_ids, practice_run_id=round.practice_run_id)
     cards = []
     for team_id in team_ids:
-        own_team = mentor.member_id in ports().teams.member_ids(event_id=event.pk, team_id=team_id)
+        own_team = mentor.member_id in rosters[team_id]
         current = leases.get(team_id)
         has_conflict = own_team or team_id in conflicted
         state = "done" if team_id in completed else "conflict" if has_conflict else (
@@ -28,9 +31,8 @@ def project(*, actor, event, round):
         override = (has_conflict and not own_team and own_visit
                     and round.allow_conflict_override and bool(current.overrides.strip()))
         show_prior_notes = not own_team and (not has_conflict or override) and (not current or own_visit)
-        cards.append({"team_id": team_id, "team_alias": ports().teams.alias(event_id=event.pk, team_id=team_id),
+        cards.append({"team_id": team_id, "team_alias": aliases[team_id],
             "visit_state": state, "lease": lease(current) if own_visit else None,
-            "prior_notes": prior_notes(event_id=event.pk, team_id=team_id,
-                practice_run_id=round.practice_run_id) if show_prior_notes else []})
+            "prior_notes": notes[team_id] if show_prior_notes else []})
     return {"teams": cards, "next_team_ids": stable_due_order([x["team_id"] for x in cards if x["visit_state"] == "due"],
         event_id=event.pk, round_id=round.pk, mentor_id=mentor.pk)}

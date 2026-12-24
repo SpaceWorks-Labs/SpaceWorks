@@ -1,5 +1,6 @@
 """Contributor team operations resolve A's real roster, never contact guesses."""
 from django.utils.translation import gettext
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.events.hackathons.team_models import HackathonTeam, HackathonTeamMember
@@ -16,6 +17,21 @@ class TeamAccess:
         get_object_or_404(HackathonTeam, event_id=event_id, pk=team_id)
         return tuple(HackathonTeamMember.objects.filter(event_id=event_id, team_id=team_id,
             state="active").order_by("member_id").values_list("member_id", flat=True))
+
+    def rosters(self, *, event_id, team_ids):
+        """`member_ids` for many teams in two queries."""
+        found = HackathonTeam.objects.filter(event_id=event_id, pk__in=team_ids).values_list("pk", flat=True)
+        result = {pk: [] for pk in found}
+        if set(team_ids) - set(result):
+            raise Http404
+        for team_id, member_id in HackathonTeamMember.objects.filter(
+                event_id=event_id, team_id__in=result, state="active").order_by("member_id").values_list(
+                "team_id", "member_id"):
+            result[team_id].append(member_id)
+        return {pk: tuple(ids) for pk, ids in result.items()}
+
+    def aliases(self, *, event_id, team_ids):
+        return dict(HackathonTeam.objects.filter(event_id=event_id, pk__in=team_ids).values_list("pk", "name"))
 
     def require_member(self, *, actor_id, event_id, team_id):
         from apps.events.answer_derivations.subjects import require_member

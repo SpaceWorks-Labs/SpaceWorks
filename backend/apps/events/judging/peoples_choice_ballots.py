@@ -11,6 +11,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.audit.services import record
+from apps.events import unit_scope
 from .boundary import command, mutation
 from .errors import ProgrammeError, require_version
 from .feature import PEOPLES_CHOICE, require_capability
@@ -37,6 +38,7 @@ def listing(event_id, *, actor):
                                                   member_id=OuterRef("voter_id"))
     rows = (PeoplesChoiceVote.objects.filter(event=event).select_related("voter", "void_reason")
             .annotate(attended=Exists(attendance)).order_by("handle"))
+    rows = unit_scope.narrow(rows, actor, event.makerspace_id, "voter_id")  # voters are named (2196)
     return event, rows, result_for(event) is not None
 
 
@@ -51,6 +53,7 @@ def void(event_id, handle, *, actor, data):
             vote = PeoplesChoiceVote.objects.select_for_update().filter(event=event, handle=handle).first()
             if vote is None:
                 raise Http404
+            unit_scope.require(actor, event.makerspace_id, vote.voter_id)
             require_version(vote, values["expected_version"])
             if vote.voided_at is not None:
                 raise ProgrammeError("already_voided", gettext("This vote is already voided."))

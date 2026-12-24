@@ -34,11 +34,14 @@ def _criteria(rounds):
     return found
 
 
-def _judge_names(member_ids, *, names_visible):
+def _judge_names(member_ids, *, names_visible, unit_ids=None):
     from apps.accounts.models import User
     shown = {}
     if names_visible:
-        shown = {pk: name for pk, name in User.objects.filter(pk__in=member_ids).values_list("pk", "display_name")}
+        named = User.objects.filter(pk__in=member_ids)
+        if unit_ids is not None:  # a unit-limited reader: the others stay "Judge n" (2196)
+            named = named.filter(pk__in=unit_ids)
+        shown = dict(named.values_list("pk", "display_name"))
     return {pk: shown.get(pk) or f"Judge {index}" for index, pk in enumerate(sorted(member_ids), start=1)}
 
 
@@ -57,7 +60,7 @@ def frozen_calculation(round):
     )
 
 
-def scores_rows(event, *, round_id=None, names_visible=False):
+def scores_rows(event, *, round_id=None, names_visible=False, unit_ids=None):
     """Yield one dict per (round, project), best rank first. Columns match `scores_columns`."""
     rounds = _rounds(event, round_id)
     labels = _criteria(rounds)
@@ -69,7 +72,7 @@ def scores_rows(event, *, round_id=None, names_visible=False):
         for assignment in JudgeAssignment.objects.filter(round=round, state="scored").order_by("pk"):
             judge = runtime().judge(assignment.judge_role_assignment_id)
             scored.setdefault(assignment.submission_snapshot_id, set()).add(judge.member_id)
-        names = _judge_names({m for ids in scored.values() for m in ids}, names_visible=names_visible)
+        names = _judge_names({m for ids in scored.values() for m in ids}, names_visible=names_visible, unit_ids=unit_ids)
         for row in sorted(calculation.get("rows", []), key=lambda r: (r["rank"], r["snapshot_id"])):
             averages = row.get("criterion_averages") or {}
             values = {"round": round.key, "mode": round.mode, "rank": row["rank"],

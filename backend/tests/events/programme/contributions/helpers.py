@@ -79,6 +79,12 @@ class TestPorts:
             raise NotFound()
         return tuple(self.members[team_id])
 
+    def rosters(self, *, event_id, team_ids):
+        return {pk: self.member_ids(event_id=event_id, team_id=pk) for pk in team_ids}
+
+    def aliases(self, *, event_id, team_ids):
+        return {pk: "Team bench" for pk in team_ids}
+
     def require_member(self, *, actor_id, event_id, team_id):
         from rest_framework.exceptions import NotFound
         if actor_id not in self.member_ids(event_id=event_id, team_id=team_id):

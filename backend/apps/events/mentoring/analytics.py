@@ -83,8 +83,16 @@ def summary(*, actor, event, own_mentor_id=None):
 
 
 def prior_notes(*, event_id, team_id, practice_run_id=None):
-    rows = MentorRoundCheckin.objects.filter(event_id=event_id, team_id=team_id,
+    return prior_notes_by_team(event_id=event_id, team_ids=(team_id,), practice_run_id=practice_run_id)[team_id]
+
+
+def prior_notes_by_team(*, event_id, team_ids, practice_run_id=None):
+    rows = MentorRoundCheckin.objects.filter(event_id=event_id, team_id__in=team_ids,
         round__practice_run_id=practice_run_id).select_related("round").order_by("submitted_at")
+    result = {team_id: [] for team_id in team_ids}
     # Ratings are never copied into the next mentor's view.
-    return [{"round_id": row.round_id, "notes": {key: value for key, value in json.loads(row.answers).items()
-        if key in row.round.note_keys and key not in row.round.rating_keys}, "away": row.away} for row in rows]
+    for row in rows:
+        result[row.team_id].append({"round_id": row.round_id, "notes": {
+            key: value for key, value in json.loads(row.answers).items()
+            if key in row.round.note_keys and key not in row.round.rating_keys}, "away": row.away})
+    return result

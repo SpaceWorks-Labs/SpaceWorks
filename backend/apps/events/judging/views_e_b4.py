@@ -44,6 +44,7 @@ class ScoresExport(PrivateView):
                                "Behind events.scores_export; judge names need personal-data access.")
     def get(self, request, pk):
         from apps.accounts.pii_presentation import pii_visible
+        from apps.events import unit_scope
         from apps.operations.report_exports import StreamingCsvResponse
         from apps.tenant_migration.gate_runtime import tenant_write
         event = admin_event(request, pk, "manage_hackathon")
@@ -57,7 +58,8 @@ class ScoresExport(PrivateView):
             raise ValidationError({"round": gettext("Use a round id.")}) from None
         columns = exports.scores_columns(event, round_id)
         rows = list(exports.scores_rows(event, round_id=round_id,
-                                        names_visible=pii_visible(request.user, event.makerspace_id)))
+                                        names_visible=pii_visible(request.user, event.makerspace_id),
+                                        unit_ids=unit_scope.allowed_ids(request.user, event.makerspace_id)))
         with tenant_write(event.makerspace_id):
             audit(event, request.user, "scores_exported", event, event_id=event.pk, round_id=round_id, rows=len(rows))
         response = StreamingCsvResponse(_lines(columns, rows), content_type="text/csv; charset=utf-8")

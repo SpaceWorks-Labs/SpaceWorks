@@ -82,6 +82,7 @@ class AdmissionIntegrations:
     default_attendance_required: Callable
     event_scopes: Callable
     lock_actor: Callable | None = None
+    subject_conflicts: Callable | None = None
 
 
 _ports = None

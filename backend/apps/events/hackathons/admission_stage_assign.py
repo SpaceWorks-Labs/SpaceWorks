@@ -20,8 +20,8 @@ from apps.events.judging.assignment_planner import plan_assignments
 
 from .admission_errors import fail
 from .admission_models import HackathonApplication
-from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReviewer
-from .admission_stages import current_stage, has_reviewer_standing, materialize_entry_locked, require_feature
+from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageEntry, AdmissionStageReviewer
+from .admission_stages import has_reviewer_standing, materialize_entry_locked, require_feature, stages_for
 from .admission_transactions import command
 
 OPEN_STATES = ("submitted", "waitlisted")
@@ -31,7 +31,18 @@ def candidates(stage):
     """Undecided applications that stand in this stage, oldest submission first."""
     rows = HackathonApplication.objects.filter(event_id=stage.event_id, state__in=OPEN_STATES,
                                                cohort__isnull=True).order_by("submitted_at", "pk")
-    return [row for row in rows if (current := current_stage(row)) is not None and current.pk == stage.pk]
+    rows = list(rows)
+    latest = {entry.application_id: entry for entry in
+              AdmissionStageEntry.objects.filter(application__in=rows).select_related("stage").order_by("pk")}
+    first = stages_for(stage.event_id).first()
+
+    def stands(row):  # `current_stage`, without a query per application
+        entry = latest.get(row.pk)
+        if entry is None:
+            return first
+        return None if entry.kind == AdmissionStageEntry.Kind.LEFT else entry.stage
+
+    return [row for row in rows if (current := stands(row)) is not None and current.pk == stage.pk]
 
 
 def random_plan(application_ids, reviewer_ids, *, target, blocked, existing, seed):

@@ -2,8 +2,11 @@
 from statistics import mean
 
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
+
+from apps.events import unit_scope
 
 from . import admission_stage_assign, admission_stages
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment
@@ -18,17 +21,23 @@ from .serializers_stages import (
 TAGS = ["Event programme review stages"]
 
 
-def project(stage):
+def project(stage, actor):
     panel = stage.panel.filter(removed_at__isnull=True).select_related("reviewer")
+    reviewers = [row for row in panel.order_by("reviewer_id")
+                 if admission_stages.has_reviewer_standing(row.reviewer, stage.event)]
+    allowed = unit_scope.allowed_ids(actor, stage.event.makerspace_id)
     return {"id": stage.pk, "event_id": stage.event_id, "position": stage.position, "name": stage.name,
             "state": stage.state, "version": stage.version, "reviews_per_application": stage.reviews_per_application,
             "blind": stage.blind, "criteria": stage.criteria, "guidance": stage.guidance, "opens_at": stage.opens_at,
             "closes_at": stage.closes_at, "assignment_strategy": stage.assignment_strategy,
             "assignment_seed": stage.assignment_seed, "assigned_at": stage.assigned_at,
             "frozen": stage.frozen_at is not None,
-            "panel": [{"reviewer_id": row.reviewer_id, "label": row.reviewer.display_name or row.reviewer.username}
-                      for row in panel.order_by("reviewer_id")
-                      if admission_stages.has_reviewer_standing(row.reviewer, stage.event)],
+            # Every panellist stays (the panel is saved whole); names outside the reader's unit do not (2196).
+            "panel": [{"reviewer_id": row.reviewer_id,
+                       "label": (row.reviewer.display_name or row.reviewer.username)
+                       if allowed is None or row.reviewer_id in allowed
+                       else gettext("Reviewer %(number)s") % {"number": number}}
+                      for number, row in enumerate(reviewers, start=1)],
             "standing": len(admission_stage_assign.candidates(stage))}
 
 
@@ -47,13 +56,13 @@ class StageListView(StageView):
     @extend_schema(summary="List application review stages", tags=TAGS, request=None, responses={200: StageSerializer(many=True), **ERRORS})
     def get(self, request, pk):
         event, _ = self.stage_target(request, pk)
-        return Response([project(stage) for stage in admission_stages.stages_for(event.pk)])
+        return Response([project(stage, request.user) for stage in admission_stages.stages_for(event.pk)])
 
     @extend_schema(summary="Create an application review stage", tags=TAGS, request=StageCreateInput, responses={201: StageSerializer, **ERRORS})
     def post(self, request, pk):
         self.stage_target(request, pk)
         stage = admission_stages.create(event_id=pk, actor=request.user, data=self.command_data(request, StageCreateInput))
-        return Response(project(stage), status=201)
+        return Response(project(stage, request.user), status=201)
 
 
 class StageDetailView(StageView):
@@ -62,7 +71,7 @@ class StageDetailView(StageView):
         self.stage_target(request, pk, stage_id)
         stage = admission_stages.update(event_id=pk, stage_id=stage_id, actor=request.user,
                                         data=self.command_data(request, StageUpdateInput))
-        return Response(project(stage))
+        return Response(project(stage, request.user))
 
 
 class StagePanelView(StageView):
@@ -71,7 +80,7 @@ class StagePanelView(StageView):
         self.stage_target(request, pk, stage_id)
         stage = admission_stages.set_panel(event_id=pk, stage_id=stage_id, actor=request.user,
                                            data=self.command_data(request, PanelInput))
-        return Response(project(stage))
+        return Response(project(stage, request.user))
 
 
 class StagePreviewView(StageView):
@@ -91,22 +100,25 @@ class StageApplyView(StageView):
         self.stage_target(request, pk, stage_id)
         stage, created = admission_stage_assign.apply(event_id=pk, stage_id=stage_id, actor=request.user,
                                                       data=self.command_data(request, ApplyInput))
-        return Response({"stage": project(stage), "created": created})
+        return Response({"stage": project(stage, request.user), "created": created})
 
 
 class StageProgressView(StageView):
     @extend_schema(tags=TAGS, request=None, responses={200: ProgressRowSerializer(many=True), **ERRORS},
                    summary="Per-application review coverage and average score in one stage")
     def get(self, request, pk, stage_id):
-        from .admission_stage_review import coverage
+        from .admission_stage_review import coverage_counts
         _, stage = self.stage_target(request, pk, stage_id)
+        applications = admission_stage_assign.candidates(stage)
+        submitted = list(AdmissionStageAssignment.objects.filter(
+            stage=stage, application__in=applications, state="submitted").select_related("review"))
+        covered = coverage_counts(stage, applications, [row for row in submitted if row.review_id])
         rows = []
-        for application in admission_stage_assign.candidates(stage):
-            scores = [sum(r.review.scores.values()) / max(len(r.review.scores), 1) for r in
-                      AdmissionStageAssignment.objects.filter(stage=stage, application=application, state="submitted")
-                      .select_related("review")]
+        for application in applications:
+            scores = [sum(r.review.scores.values()) / max(len(r.review.scores), 1)
+                      for r in submitted if r.application_id == application.pk]
             rows.append({"application_id": application.pk, "alias": alias(application.event_id, application.pk),
                          "state": application.state, "version": application.version,
-                         "reviews": coverage(stage, application), "needed": stage.reviews_per_application,
+                         "reviews": covered[application.pk], "needed": stage.reviews_per_application,
                          "average": round(mean(scores), 2) if scores else None})
         return Response(rows)

@@ -82,6 +82,22 @@ def is_conflicted(*, member_id, team_id, round_id=None):
                                             state__in=["active", "ended"]).exists())
 
 
+def conflicted_teams(*, member_ids, team_ids):
+    """`is_conflicted` for many people and teams at once: the (member_id, team_id) pairs that are."""
+    member_ids, team_ids = set(member_ids), set(team_ids)
+    if not member_ids or not team_ids:
+        return set()
+    found = set(apps.get_model("events", "HackathonTeamMember").objects.filter(
+        team_id__in=team_ids, member_id__in=member_ids, state="active").values_list("member_id", "team_id"))
+    found |= set(MentorConflict.objects.filter(
+        mentor__member_id__in=member_ids, mentor__role="mentor", team_id__in=team_ids, active=True,
+    ).values_list("mentor__member_id", "team_id"))
+    found |= set(MentorTeamAssignment.objects.filter(
+        mentor_assignment__member_id__in=member_ids, mentor_assignment__role="mentor", team_id__in=team_ids,
+        state__in=["active", "ended"]).values_list("mentor_assignment__member_id", "team_id"))
+    return found
+
+
 def drop_in_allowed(event):
     """Mentor help without a team (#128 C-36, E2-f): any event that is not a team hackathon.
 

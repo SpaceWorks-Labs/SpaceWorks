@@ -28,7 +28,7 @@ def install(monkeypatch, *, names):
     titles = {1: "Robot arm", 2: "Compost bin"}
     monkeypatch.setattr(exports, "runtime", lambda: SimpleNamespace(
         judge=lambda pk: judges[pk], snapshot=lambda pk: SimpleNamespace(title=titles[pk])))
-    monkeypatch.setattr(exports, "_judge_names", lambda ids, names_visible: (
+    monkeypatch.setattr(exports, "_judge_names", lambda ids, names_visible, unit_ids=None: (
         {1: "Asha", 2: "Ben"} if names_visible else {1: "Judge 1", 2: "Judge 2"}))
 
 

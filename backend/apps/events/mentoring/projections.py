@@ -1,26 +1,24 @@
-from datetime import timedelta
-from django.db.models import Q
 from django.utils import timezone
 from apps.events.contributions.api_common import envelope
-from .models_queue import EventHelpRequest
-from . import policy
 from .help_expiry import live_claim, deadline
+from .help_facts import HelpFacts
 
 
-def help_request(row, *, actor, event, detail=False, member=False):
+def help_request(row, *, actor, event, detail=False, member=False, facts=None):
+    facts = facts or HelpFacts(actor=actor, event=event)
     own_claim = False
     if member:
         allowed = ["comment", "cancel"] if row.state in ("open", "claimed") else ["reopen"] if row.state == "resolved" else []
-    elif policy.queue_manager(actor, event):
+    elif facts.queue_manager:
         allowed = ["assign"] if row.state in ("open", "claimed") else ["reopen"] if row.state == "resolved" else []
         if row.state == "claimed":
             allowed.extend(["release", "resolve", "comment"])
     else:
-        mentor, _ = policy.mentor_for(actor, event)
+        mentor, _ = facts.mentor
         own_claim = row.claimed_by_id == mentor.pk and live_claim(row)
         allowed = ["release", "resolve", "comment", "renew"] if own_claim else ["claim"] if row.state == "open" else []
     data = {**envelope(row, allowed), "origin": row.origin,
-        "team_alias": policy.request_alias(row, event),
+        "team_alias": facts.alias(row),
         "category": row.type.label, "priority": row.priority, "zone": row.structured_zone,
         "timezone_name": event.timezone_name}
     if deadline(row, event) <= timezone.now():
@@ -37,19 +35,8 @@ def help_request(row, *, actor, event, detail=False, member=False):
     if member:
         data["position"] = None
         if row.state == "open":
-            ahead_or_current = (
-                Q(priority__gt=row.priority)
-                | Q(priority=row.priority, created_at__lt=row.created_at)
-                | Q(priority=row.priority, created_at=row.created_at, pk__lte=row.pk)
-            )
-            data["position"] = EventHelpRequest.objects.filter(
-                ahead_or_current, event=event, state="open", practice_run_id=row.practice_run_id,
-            ).count()
-        # A measured estimate is omitted until there are five completed responses.
-        completed = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True,
-            first_claimed_at__isnull=False, created_at__gte=timezone.now() - timedelta(hours=4))[:100]
-        waits = [(item.first_claimed_at - item.created_at).total_seconds() for item in completed]
-        data["wait_estimate"] = f"Recent first response: {round(sum(waits) / len(waits) / 60)} min" if len(waits) >= 5 else "Not enough recent data for an estimate"
+            data["position"] = facts.position(row)
+        data["wait_estimate"] = facts.wait_estimate
     return data
 
 

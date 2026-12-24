@@ -54,6 +54,21 @@ def subject_conflict(*, event_id, reviewer_id, application_ids):
     return any(is_conflicted(member_id=reviewer_id, team_id=team_id) for team_id in set(teams))
 
 
+def subject_conflicts(*, event_id, reviewer_ids, application_ids):
+    """`subject_conflict` for every reviewer and application at once, in a fixed number of queries."""
+    from apps.events.hackathons.team_models import HackathonTeamMember
+    from apps.events.mentoring.policy import conflicted_teams
+    owners = dict(HackathonApplication.objects.filter(event_id=event_id, pk__in=application_ids)
+                  .values_list("pk", "member_id"))
+    teams = {}
+    for member_id, team_id in HackathonTeamMember.objects.filter(
+            event_id=event_id, member_id__in=owners.values(), state="active").values_list("member_id", "team_id"):
+        teams.setdefault(member_id, set()).add(team_id)
+    pairs = conflicted_teams(member_ids=reviewer_ids, team_ids={t for ids in teams.values() for t in ids})
+    return {(reviewer, pk) for reviewer in reviewer_ids for pk, owner in owners.items()
+            if any((reviewer, team_id) in pairs for team_id in teams.get(owner, ()))}
+
+
 def reviewer_candidates(*, event_id):
     from django.db.models import Q
     from apps.accounts.staff_identity import staff_holder_q
@@ -143,7 +158,7 @@ def install():
     install_contributors(ContributorPorts())
     install_production(forms=AdmissionForms(), context_gate=context_gate, readiness=readiness,
         public_profile=public_member_card, reviewer_candidates=reviewer_candidates,
-        subject_conflict=subject_conflict, has_submission=has_submission,
+        subject_conflict=subject_conflict, subject_conflicts=subject_conflicts, has_submission=has_submission,
         reopen_submission_locked=reopen_submission_locked, enqueue_notice=enqueue_notice,
         assert_encryption_ready=assert_encryption_ready, storage_budget_used=storage_budget_used,
         storage_budget_limit=storage_budget_limit, upload_policy_supported=upload_policy_supported,

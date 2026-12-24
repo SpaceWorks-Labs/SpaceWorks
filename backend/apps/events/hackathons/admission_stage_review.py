@@ -188,10 +188,17 @@ def submit(*, actor, stage_id, assignment_id, data):
 
 def coverage(stage, application):
     """Distinct live panel reviewers who submitted for this application in this stage."""
-    from .review_workflow import conflicted
     rows = AdmissionStageAssignment.objects.filter(stage=stage, application=application, state="submitted",
                                                    review__isnull=False)
+    return coverage_counts(stage, [application], rows)[application.pk]
+
+
+def coverage_counts(stage, applications, submitted):
+    """`coverage` for many applications: the panel and the conflicts are read once."""
+    from .review_conflicts import conflicted_pairs
     links = AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True).select_related("reviewer")
     panel = {link.reviewer_id for link in links if has_reviewer_standing(link.reviewer, stage.event)}
-    return len({row.reviewer_id for row in rows if row.reviewer_id in panel
-                and not conflicted(stage.event_id, row.reviewer_id, application)})
+    rows = [row for row in submitted if row.reviewer_id in panel]
+    blocked = conflicted_pairs(stage.event_id, {row.reviewer_id for row in rows}, applications)
+    return {a.pk: len({row.reviewer_id for row in rows if row.application_id == a.pk
+                       and (row.reviewer_id, a.pk) not in blocked}) for a in applications}

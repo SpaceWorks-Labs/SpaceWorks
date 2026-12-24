@@ -19,6 +19,7 @@ from .boundary import audit, command, mutation, notice, owned
 from .calculations import Criterion, weighted_value
 from .conflicts import eligible
 from .errors import invalid
+from .people_names import with_people
 from .models_definitions import JudgingRound
 from .models_scoring import JudgeAssignment, JudgeScore
 from .ports import runtime
@@ -94,11 +95,12 @@ def report(event_id, round_id, *, actor):
             entry["submitted"] += 1
         if row.state in ("recused", "skipped"):
             entry["withdrawn"] += 1
-    from apps.accounts.pii_presentation import MASK, pii_visible
-    names = _judge_names(judges) if pii_visible(actor, event.makerspace_id) else {pk: MASK for pk in judges}
-    judge_rows = [{"judge_role_assignment_id": pk, "name": names.get(pk, ""), **counts,
-                   "completion": int(100 * counts["submitted"] / counts["assigned"]) if counts["assigned"] else 0}
-                  for pk, counts in sorted(judges.items())]
+    judge_rows = with_people([
+        {"judge_role_assignment_id": pk, "member_id": runtime().judge(pk).member_id, **counts,
+         "completion": int(100 * counts["submitted"] / counts["assigned"]) if counts["assigned"] else 0}
+        for pk, counts in sorted(judges.items())], actor=actor, event=event, fields={"member_id": "name"})
+    for row in judge_rows:
+        del row["member_id"]
     cutoff = timezone.now() - STALE_AFTER
     stale = [{"assignment_id": row.pk, "judge_role_assignment_id": row.judge_role_assignment_id,
               "snapshot_id": row.submission_snapshot_id, "saved_at": row.score.saved_at}
@@ -107,13 +109,6 @@ def report(event_id, round_id, *, actor):
     return {"round_id": round.pk, "state": round.state, "mode": round.mode, "target": target,
             "below_target": below, "judges": judge_rows,
             "outliers": _outliers(round, [a for a in assignments if a.state == "scored"]), "stale_drafts": stale}
-
-
-def _judge_names(judges):
-    from apps.accounts.models import User
-    members = {pk: runtime().judge(pk).member_id for pk in judges}
-    users = {u.pk: u.display_name or u.username for u in User.objects.filter(pk__in=set(members.values()))}
-    return {pk: users.get(member, "") for pk, member in members.items()}
 
 
 def next_project(event_id, round_id, *, actor, data):

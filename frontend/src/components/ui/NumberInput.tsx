@@ -6,12 +6,12 @@ export const numberFromInput = (raw: string) => raw.trim() === "" ? Number.NaN :
 /**
  * A number box that can be emptied to type a new value. While it is empty the draft holds `NaN`, the box is marked
  * invalid, and because it is `required` the browser refuses to submit its form. A screen that saves without a form
- * must check `Number.isNaN` itself.
+ * checks `hasBlankNumber` through `useBlankNumberCheck`, which finds the box by its `data-number-blank` mark.
  */
 export function NumberInput({ value, onChange, className = "desk-input", ...rest }:
   Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & { value: number; onChange: (value: number) => void }) {
   const blank = Number.isNaN(value);
-  return <input {...rest} className={className} type="number" required aria-invalid={blank || rest["aria-invalid"]}
+  return <input {...rest} className={className} type="number" required aria-invalid={blank || rest["aria-invalid"]} data-number-blank={blank ? "" : undefined}
     value={blank ? "" : value} onChange={event => onChange(numberFromInput(event.target.value))} />;
 }
 

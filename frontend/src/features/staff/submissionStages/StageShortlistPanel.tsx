@@ -11,6 +11,7 @@ import { stageErrorMessage } from "./stageDraft";
 import type { SavedStage, ShortlistPlan } from "./types";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 
 type RoundRow = { id: number; key: string; state: string; submission_stage_id?: number | null };
 
@@ -24,7 +25,7 @@ export function publishWarning(plan: { not_shortlisted: number; email_enabled: b
 
 /** #179: choose who continues after this stage (finalists engine), apply, then publish once. */
 export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage: SavedStage & { id: number } }) {
-  const { query, preview, apply, publish } = useStageShortlist(eventId, stage.id);
+  const { query, preview, apply, publish } = useStageShortlist(eventId, stage.id); const blank = useBlankNumberCheck();
   const scope = { eventId, makerspaceId: 0, actorId: 0, context: "person" };
   const options = useProgrammeOptions(scope);
   const rounds = useQuery({ queryKey: [...stagesKey(eventId), "rounds"], retry: false,
@@ -58,7 +59,9 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
           {eligible.map(row => <label key={row.submission_id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={picked.includes(row.submission_id)}
             onChange={e => setPicked(e.target.checked ? [...picked, row.submission_id] : picked.filter(id => id !== row.submission_id))} />{row.team_name}</label>)}
           {!eligible.length ? <p className="text-sm text-muted">{t`No eligible submissions for this stage yet.`}</p> : null}</fieldset>}
-      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={preview.isPending || (selection === "top_n" && (!round || Number.isNaN(topN)))} onClick={() => preview.mutate(body)}>{t`Preview`}</button>
+      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={preview.isPending || (selection === "top_n" && !round)} aria-describedby={blank.describedBy}
+        onClick={event => { if (blank.ready(selection === "top_n" && Number.isNaN(topN), event)) preview.mutate(body); }}>{t`Preview`}</button>
+      {blank.note}
       {plan ? <div className="grid gap-2 rounded-2xl border border-line p-3">
         <p className="text-sm text-ink">{t`${ph({ entriesCount: plan.entries.length })} of ${ph({ candidates: plan.candidates })} eligible teams continue.`}</p>
         {plan.tied_at_cutoff ? <p className="text-sm text-warn-ink">{t`Teams tied at the cutoff are all included.`}</p> : null}

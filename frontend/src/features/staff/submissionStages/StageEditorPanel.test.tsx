@@ -63,3 +63,18 @@ describe("StageEditorPanel", () => {
     expect(within(item).getByLabelText(/Most links/)).toBeTruthy();
   });
 });
+
+describe("r3 F3: an emptied number box", () => {
+  it("leaves Save usable; a press sends nothing, says which box and moves to it", async () => {
+    renderPanel();
+    await screen.findByText("1. Submission");
+    const grace = screen.getByLabelText("Grace minutes");
+    fireEvent.change(grace, { target: { value: "" } });
+    const save = screen.getByRole("button", { name: "Save stages" });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(vi.mocked(staffRequest).mock.calls.some(([, options]) => options?.method === "PUT")).toBe(false);
+    expect(save).toHaveAccessibleDescription('Fill in "Grace minutes" before saving.');
+    expect(grace).toHaveFocus();
+  });
+});

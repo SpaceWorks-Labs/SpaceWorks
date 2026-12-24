@@ -11,6 +11,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { UnsavedWork } from "../../../lib/unsavedWork";
 import { NumberInput, hasBlankNumber } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 import { draftAfterSave } from "../../../lib/keepTyped";
 
 /**
@@ -19,7 +20,7 @@ import { draftAfterSave } from "../../../lib/keepTyped";
  */
 export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makerspaceId: number; slug: string; area?: string }) {
   const path = useTenantPath(slug, "central");
-  const query = usePublicStatsSettings(makerspaceId);
+  const query = usePublicStatsSettings(makerspaceId); const blank = useBlankNumberCheck();
   const save = useSavePublicStatsSettings(makerspaceId);
   const [draft, setDraft] = useState<Partial<PublicStatsSettings> | null>(null);
   useEffect(() => { setDraft(null); }, [makerspaceId, area]);
@@ -93,9 +94,10 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
     <PublicStatsVisibilityControls makerspaceId={makerspaceId} response={query.data} value={value} area={area}
       onChange={(key, visible) => setDraft(current => ({ ...current, visibility: { ...current?.visibility, [key]: visible } }))} />
     {canEditPage || canEditVisibility ? <div className="flex flex-wrap gap-2 py-4">
-      <button type="button" className="desk-button-primary" disabled={!changed || save.isPending || hasBlankNumber(patch)}
-        onClick={() => changed && !hasBlankNumber(patch) && save.mutate(patch, { onSuccess: () => setDraft(now => draftAfterSave(now, draft, {})) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
+      <button type="button" className="desk-button-primary" disabled={!changed || save.isPending} aria-describedby={blank.describedBy}
+        onClick={event => { if (changed && blank.ready(hasBlankNumber(patch), event)) save.mutate(patch, { onSuccess: () => setDraft(now => draftAfterSave(now, draft, {})) }); }}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
       {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
+      {blank.note}
     </div> : null}
     {save.isSuccess && !changed ? <LiveStatus className="text-sm text-muted">{t`Public stats settings saved.`}</LiveStatus> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}

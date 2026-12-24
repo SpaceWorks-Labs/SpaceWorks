@@ -7,10 +7,11 @@ import { projectName, projectNames } from './projectNames';
 import type { Round, Scope } from './types';
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 
 /** Advance finalists from a finalized round into a draft round, then publish them separately. */
 export function FinalistsPanel({ scope, rounds }: { scope: Scope; rounds: Round[] }) {
-  const { list, preview, apply, publish } = useFinalists(scope, true);
+  const { list, preview, apply, publish } = useFinalists(scope, true); const blank = useBlankNumberCheck();
   const finalized = rounds.filter(round => round.state === 'finalized');
   const drafts = rounds.filter(round => round.state === 'draft');
   const [source, setSource] = useState(0); const [target, setTarget] = useState(0);
@@ -48,8 +49,10 @@ export function FinalistsPanel({ scope, rounds }: { scope: Scope; rounds: Round[
           {candidates.map(row => <label key={row.snapshot_id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={picked.includes(row.snapshot_id)}
             onChange={e => { setPicked(e.target.checked ? [...picked, row.snapshot_id] : picked.filter(id => id !== row.snapshot_id)); setPlan(null); }} />
             <span className="break-words">{row.n ? `#${row.rank} · ` : ''}{projectName(names, row.snapshot_id)}</span></label>)}</fieldset>}
+      {blank.note}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button min-h-11" disabled={!source || !target || (mode === 'manual' && !picked.length) || (mode === 'top_n' && Number.isNaN(topN))} onClick={() => preview.mutate(selection(), { onSuccess: setPlan })}>{t`Preview finalists`}</button>
+        <button type="button" className="desk-button min-h-11" disabled={!source || !target || (mode === 'manual' && !picked.length)} aria-describedby={blank.describedBy}
+          onClick={event => { if (blank.ready(mode === 'top_n' && Number.isNaN(topN), event)) preview.mutate(selection(), { onSuccess: setPlan }); }}>{t`Preview finalists`}</button>
         <button type="button" className="desk-button-primary min-h-11" disabled={!plan || !targetRound || !plan.finalists.length}
           onClick={() => { apply.reset(); setConfirm('advance'); }}>{t`Advance these finalists`}</button>
       </div>

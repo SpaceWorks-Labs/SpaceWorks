@@ -10,12 +10,13 @@ import { projectName, projectNames } from './projectNames';
 import type { Prize, ResultRow, Round, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput, hasBlankNumber } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 
 type PreviewRound = { id: number; rows: ResultRow[] };
 
 const resultStateLabel = (state: string | undefined) => state === 'published' ? t`Announced` : state === 'finalized' ? t`Finalized` : t`Draft`;
 export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope: Scope; rounds: Round[]; galleryEnabled?: boolean }) {
-  const { result, mutate } = useJudging(scope, true, true); const prizes = useAllRows<Prize>(scope, 'prizes');
+  const { result, mutate } = useJudging(scope, true, true); const prizes = useAllRows<Prize>(scope, 'prizes'); const blank = useBlankNumberCheck();
   const [selected, setSelected] = useState<number[]>([]); const [awards, setAwards] = useState<Award[]>([]);
   const [integrity, setIntegrity] = useState(false); const [reason, setReason] = useState('');
   const [preview, setPreview] = useState(''); const [previewRounds, setPreviewRounds] = useState<PreviewRound[]>([]); const [confirm, setConfirm] = useState<'finalize' | 'publish' | 'unpublish' | null>(null);
@@ -72,6 +73,8 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
         <option value={0}>{t`Choose a prize`}</option>{prizes.data?.map(prize => <option key={prize.id} value={prize.id}>{prize.name}</option>)}</select></Field>
       <Field label={t`Winning frozen project`}><select className="desk-input min-h-11" value={row.snapshot_id} onChange={e => update(index, { snapshot_id: Number(e.target.value) })}>
         <option value={0}>{t`Choose a project`}</option>{choices.map(id => <option key={id} value={id}>{projectName(names, id)}</option>)}</select></Field>
+      {before.some(old => old.snapshot_id === row.snapshot_id && old.eligible === false)
+        ? <p className="text-sm text-warn-ink">{t`This project can no longer win. Choose another or remove this award.`}</p> : null}
       <Field label={t`Prize rank`}><NumberInput className="desk-input min-h-11" min={1} max={100} value={row.rank} onChange={next => update(index, { rank: next })} /></Field>
       <Field label={t`Tie selection reason (when tied)`}><textarea className="desk-input min-h-24" maxLength={2000} value={row.tie_reason} onChange={e => update(index, { tie_reason: e.target.value })} /></Field>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={row.public_requested} onChange={e => update(index, { public_requested: e.target.checked })} />{t`Include in the public award list when the team has opted in`}</label>
@@ -81,9 +84,10 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
     <IntegrityFlag scope={scope} snapshotIds={snapshots} />
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={integrity} onChange={e => setIntegrity(e.target.checked)} />{t`I reviewed integrity flags and coverage exceptions`}</label>
     {version > 0 ? <Field label={t`Correction reason`}><textarea className="desk-input min-h-24" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></Field> : null}
+    {blank.note}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !selected.length || hasBlankNumber(awards)} onClick={() => submit('preview')}>{t`Preview calculations`}</button>
-      <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !selected.length || hasBlankNumber(awards) || !integrity || (version > 0 && !reason.trim())} onClick={() => { mutate.reset(); setConfirm('finalize'); }}>{version ? t`Create result correction` : t`Finalize results`}</button>
+      <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !selected.length} aria-describedby={blank.describedBy} onClick={event => { if (blank.ready(hasBlankNumber(awards), event)) submit('preview'); }}>{t`Preview calculations`}</button>
+      <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !selected.length || !integrity || (version > 0 && !reason.trim())} aria-describedby={blank.describedBy} onClick={event => { if (!blank.ready(hasBlankNumber(awards), event)) return; mutate.reset(); setConfirm('finalize'); }}>{version ? t`Create result correction` : t`Finalize results`}</button>
       <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !version || current?.state === 'published'} onClick={() => { mutate.reset(); setConfirm('publish'); }}>{t`Announce results`}</button>
       {current?.state === 'published' ? <button type="button" className="desk-button-danger-outline min-h-11" disabled={mutate.isPending}
         onClick={() => { mutate.reset(); setConfirm('unpublish'); }}>{t`Withdraw announcement`}</button> : null}

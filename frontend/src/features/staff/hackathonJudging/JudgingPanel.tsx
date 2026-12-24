@@ -19,6 +19,7 @@ import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateP
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Round lifecycle in words; the raw state stays the server's. */
@@ -37,7 +38,7 @@ function methodText(round: Round) {
 
 function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, galleryEnabled = false, pairwiseEnabled = false, features = [] }: {
   scope: Scope; timezone?: string; fullManager?: boolean; galleryEnabled?: boolean; pairwiseEnabled?: boolean; features?: readonly string[] }) {
-  const [page, setPage] = useState(1); const { query, mutate, denied } = useJudging(scope, true, false, page);
+  const [page, setPage] = useState(1); const { query, mutate, denied } = useJudging(scope, true, false, page); const blank = useBlankNumberCheck();
   useStepBackPage(query, page, setPage);
   const [judges, setJudges] = useState<number[]>([]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
@@ -82,6 +83,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
       {strategy === 'random' ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Seed ${seed}. Preview again after a re-roll; assigning uses the same seed.`}</p>
         <button type="button" className="desk-button min-h-11" onClick={() => { setSeed(crypto.randomUUID().slice(0, 8)); setPlan(''); }}>{t`Re-roll`}</button></div> : null}
       <Field label={t`Maximum projects per judge`}><NumberInput className="desk-input min-h-11" min={1} max={2000} value={maxLoad} onChange={next => setMaxLoad(next)} /></Field>
+      {blank.note}
       <div className="grid gap-1"><span className="text-sm font-semibold text-ink">{t`Current assignments`}</span>
         <SegmentedControl label={t`Current assignments`} value={existing} onChange={value => setExisting(value as 'keep' | 'replace')}
           options={[{ value: 'keep', label: t`Keep them` }, { value: 'replace', label: t`Re-plan unscored` }]} />
@@ -104,7 +106,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
         {round.state === 'draft' ? <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (round.mode === 'pairwise' && !pairwiseEnabled)} onClick={() => ask(round, 'open')}>{t`Open and freeze rubric`}</button> : null}
         {round.state === 'open' && round.mode === 'pairwise' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !pairwiseEnabled}
           onClick={() => ask(round, 'close')}>{t`Close comparisons`}</button> : null}
-        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.length || Number.isNaN(maxLoad)} onClick={() => run(round, 'assign', true)}>{t`Preview assignments`}</button>
+        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.length} aria-describedby={blank.describedBy} onClick={event => { if (blank.ready(Number.isNaN(maxLoad), event)) run(round, 'assign', true); }}>{t`Preview assignments`}</button>
           <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => ask(round, 'close')}>{t`Close scoring`}</button></> : null}
         {round.state === 'closed' && fullManager ? <><Field label={t`Coverage exception reason (only if needed)`}><textarea className="desk-input min-h-24" maxLength={2000} value={reasons[round.id] ?? ''} onChange={e => setReasons({ ...reasons, [round.id]: e.target.value })} /></Field>
           <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (!round.coverage_complete && !reasonFor(round))} onClick={() => ask(round, 'finalize')}>{t`Finalize round`}</button></> : null}

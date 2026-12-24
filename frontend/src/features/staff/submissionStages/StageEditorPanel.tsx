@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
 import { hasBlankNumber } from "../../../components/ui/NumberInput";
+import { useBlankNumberCheck } from "../../../components/ui/BlankNumberCheck";
 import { useSaveStagePlan, useStagePlan } from "./api";
 import { blankStage, fromPreset, fromSaved, move, saveBody, stageErrorMessage } from "./stageDraft";
 import { StageFields } from "./StageFields";
@@ -18,7 +19,7 @@ const WARNINGS = (): Record<string, string> => ({ ambiguous_deadline_time: t`Thi
 
 /** #178-#180: the organiser's submission stages. Picking a preset only fills the draft; nothing saves until Save. */
 export function StageEditorPanel({ eventId }: { eventId: number }) {
-  const plan = useStagePlan(eventId); const save = useSaveStagePlan(eventId);
+  const plan = useStagePlan(eventId); const save = useSaveStagePlan(eventId); const blank = useBlankNumberCheck();
   const [rows, setRows] = useState<StageDraft[]>([]); const [fingerprint, setFingerprint] = useState(""); const [preset, setPreset] = useState("");
   const [dirty, setDirty] = useState(false); const [pending, setPending] = useState<Preset | null>(null);
   useEffect(() => { if (plan.data && !dirty) { setRows(fromSaved(plan.data.stages)); setFingerprint(plan.data.fingerprint); } }, [plan.data, dirty]);
@@ -64,9 +65,10 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
       : t`${ph({ rowsCount: rows.length })} of up to ${ph({ maxStages: data.max_stages })} stages.`}</p>
     {save.error ? <ErrorText message={stageErrorMessage(save.error)} /> : null}
     {dirty ? <LiveStatus className="text-sm font-semibold text-ink">{t`You have unsaved stage changes.`}</LiveStatus> : null}
+    {blank.note}
     <div className="flex flex-wrap gap-3">
-      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || save.isPending || hasBlankNumber(rows)}
-        onClick={() => save.mutate(saveBody(rows, fingerprint, preset), { onSuccess: () => { setDirty(false); setPreset(""); } })}>
+      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || save.isPending} aria-describedby={blank.describedBy}
+        onClick={event => { if (blank.ready(hasBlankNumber(rows), event)) save.mutate(saveBody(rows, fingerprint, preset), { onSuccess: () => { setDirty(false); setPreset(""); } }); }}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save stages`}</button>
       {dirty ? <button type="button" className="desk-button min-h-11" onClick={() => { setDirty(false); setPreset(""); void plan.refetch(); }}>{t`Discard changes`}</button> : null}
     </div>

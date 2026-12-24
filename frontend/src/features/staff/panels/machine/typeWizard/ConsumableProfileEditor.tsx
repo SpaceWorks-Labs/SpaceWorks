@@ -20,7 +20,7 @@ function RowSummary({ row }: { row: ConsumableDefinition }) {
 /** The consumable profile of one machine type (decision 341): rows are added, edited, reordered and removed live against the API. */
 export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOnly = false }: { makerspaceId: number; typeId: number; currency?: string; readOnly?: boolean }) {
   const profile = useConsumableProfile(makerspaceId, typeId);
-  const { create, update, remove } = useProfileMutations(makerspaceId, typeId);
+  const { create, update, remove, reorder } = useProfileMutations(makerspaceId, typeId);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [removing, setRemoving] = useState<ConsumableDefinition | null>(null);
   const [notice, setNotice] = useState("");
@@ -29,8 +29,9 @@ export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOn
   const move = (index: number, by: -1 | 1) => {
     const a = rows[index]; const b = rows[index + by];
     if (!a || !b) return;
-    update.mutate({ id: a.id, body: { position: index + by } });
-    update.mutate({ id: b.id, body: { position: index } });
+    const order = [...rows];
+    order[index] = b; order[index + by] = a;
+    reorder.mutate({ order, moved: a.id });
   };
   return <section className="grid gap-3" aria-label={t`Consumables`}>
     <p className="text-sm text-muted">{t`The materials and wear a job on this machine type uses. Required rows must be recorded before a job can be completed.`}</p>
@@ -46,13 +47,14 @@ export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOn
           <span className="flex flex-wrap gap-1">{row.required ? <Badge tone="warn">{t`Required`}</Badge> : null}{row.is_active ? null : <Badge tone="neutral">{t`Off`}</Badge>}</span></div>
         <RowSummary row={row} />
         {readOnly ? null : <div className="flex flex-wrap gap-2">
-          <button type="button" className="desk-button-ghost min-h-11" onClick={() => { setNotice(""); setEditing(row.id); }}>{t`Edit`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} up`} disabled={index === 0 || update.isPending} onClick={() => move(index, -1)}>{t`Up`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} down`} disabled={index === rows.length - 1 || update.isPending} onClick={() => move(index, 1)}>{t`Down`}</button>
-          <button type="button" className="desk-button-danger min-h-11" onClick={() => setRemoving(row)}>{t`Remove`}</button></div>}</>}
+          <button type="button" className="desk-button-ghost min-h-11" onClick={() => { setNotice(""); update.reset(); setEditing(row.id); }}>{t`Edit`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} up`} disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)}>{t`Up`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} down`} disabled={index === rows.length - 1 || reorder.isPending} onClick={() => move(index, 1)}>{t`Down`}</button>
+          <button type="button" className="desk-button-danger min-h-11" onClick={() => setRemoving(row)}>{t`Remove`}</button></div>}
+        {reorder.error && reorder.variables && reorder.variables.moved === row.id ? <p role="alert" className="text-sm text-danger">{message(reorder.error)}</p> : null}</>}
     </li>)}</ul>
     {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
-    {!readOnly && editing === "new" ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} isNew currency={currency} saving={create.isPending} error={message(create.error)}
+    {!readOnly && editing === "new" ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} isNew takenKeys={rows.map(row => row.key)} currency={currency} saving={create.isPending} error={message(create.error)}
       onCancel={() => setEditing(null)} onSave={draft => create.mutate(draftBody(draft, rows.length), done)} /> : null}
     {!readOnly && editing === null ? <div><button type="button" className="desk-button min-h-11" onClick={() => { create.reset(); setEditing("new"); }}>{t`Add a custom consumable`}</button></div> : null}
     {remove.error ? <p role="alert" className="text-sm text-danger">{message(remove.error)}</p> : null}

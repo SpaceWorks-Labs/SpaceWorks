@@ -74,4 +74,34 @@ describe("ConsumableProfileEditor", () => {
     expect(screen.getByRole("button", { name: "Save consumable" })).toBeDisabled();
     expect(screen.getByText("Choose who records the amount used.")).toBeVisible();
   });
+
+  it("shows a move that failed half way beside its row, and finishes it on retry (screens-02b F23)", async () => {
+    const stored = ["PLA", "PETG", "TPU"].map((name, index) => ({ id: index + 1, machine_type: 9, key: name.toLowerCase(), name, kind: "material", unit: "g", attributes: {}, required: false,
+      estimate_by: "none", record_by: ["staff"], unit_price: null, consumable_pool: null, product: null, position: index, is_active: true }));
+    let fail = true;
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/consumable-stock")) return stock;
+      if (init?.method !== "PATCH") return [...stored].sort((a, b) => a.position - b.position || a.id - b.id).map(row => ({ ...row }));
+      const id = Number(path.split("/").pop());
+      if (id === 1 && fail) { fail = false; throw new Error("Could not save the order."); }
+      Object.assign(stored.find(row => row.id === id)!, JSON.parse(String(init.body)));
+      return {};
+    });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Move PLA down" }));
+    expect((await screen.findByRole("alert")).closest("li")).toHaveTextContent("PLA");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Move PLA down" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Move PLA down" }));
+    await waitFor(() => expect(new Set(stored.map(row => row.position)).size).toBe(3));
+    expect([...stored].sort((a, b) => a.position - b.position).map(row => row.name)).toEqual(["PETG", "PLA", "TPU"]);
+  });
+
+  it("gives a name without Latin letters a free key (screens-02b F24)", async () => {
+    mockApi();
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a custom consumable" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "ऐक्रिलिक" } });
+    expect(screen.getByLabelText("Key")).toHaveValue("consumable_1");
+    expect(screen.getByRole("button", { name: "Add consumable" })).toBeEnabled();
+  });
 });

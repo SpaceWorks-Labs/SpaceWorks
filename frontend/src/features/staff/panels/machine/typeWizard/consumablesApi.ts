@@ -39,6 +39,10 @@ export function useProfileMutations(makerspaceId: number, typeId: number) {
     create: useMutation({ mutationFn: (body: ConsumableInput) => staffRequest<ConsumableDefinition>(root, send("POST", body)), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, body }: { id: number; body: Partial<ConsumableInput> }) =>
       staffRequest<ConsumableDefinition>(`${root}/${id}`, send("PATCH", body)), onSuccess: refresh }),
+    // One row at a time, and only rows that are out of place, so a retry after a half-finished move finishes it.
+    reorder: useMutation({ mutationFn: async ({ order }: { order: ConsumableDefinition[]; moved: number }) => {
+      for (const [position, row] of order.entries()) if (row.position !== position) await staffRequest(`${root}/${row.id}`, send("PATCH", { position }));
+    }, onSettled: refresh }),
     remove: useMutation({ mutationFn: (id: number) => staffRequest<{ outcome: "deleted" | "deactivated" }>(`${root}/${id}`, send("DELETE")), onSuccess: refresh }),
   };
 }

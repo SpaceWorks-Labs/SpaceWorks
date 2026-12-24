@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { PeoplesChoiceAward } from './PeoplesChoiceAward';
 import { PeoplesChoiceBanner, VoteButton, type PeoplesChoiceVoting } from './PeoplesChoiceVoting';
 import { parsePublic } from './api';
+import { isoToWallTime, wallTimeToIso } from '../../../lib/format';
 
 const ENTRY = '6f1c1d5e-1b7a-4a4f-9b5e-2d1c3b4a5f60';
 const OTHER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -49,5 +50,12 @@ describe("People's choice (#181)", () => {
       winners: [{ title: 'Rover', votes: 1, entry_public_id: ENTRY }] }} projectHref={id => `/p/${id}`} />);
     expect(screen.getByRole('link', { name: 'Rover' }).getAttribute('href')).toBe(`/p/${ENTRY}`);
     expect(screen.getByText(/1 vote in all/)).toBeTruthy();
+  });
+  it('round-trips the staff window through the local datetime input', () => {
+    expect(isoToWallTime(null, 'Asia/Kolkata')).toBe('');
+    expect(wallTimeToIso('', 'Asia/Kolkata') ?? null).toBeNull();
+    const iso = '2026-11-05T10:30:00.000Z';
+    expect(wallTimeToIso(isoToWallTime(iso, 'Asia/Kolkata'), 'Asia/Kolkata')).toBe(iso);
+    expect(wallTimeToIso(isoToWallTime(iso))).toBe(iso);
   });
 });

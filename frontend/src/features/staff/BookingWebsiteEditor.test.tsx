@@ -63,6 +63,7 @@ describe("booking website drafts", () => {
     expect(writes[0]).toMatchObject({ revision: 1, sections: [{ title: "Unsaved draft" }] });
     expect(screen.getByLabelText("Section title")).toHaveValue("Unsaved draft");
     fireEvent.click(screen.getByRole("button", { name: "Reload website (discard draft)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard and reload" }));
     await waitFor(() => expect(screen.getByLabelText("Section title")).toHaveValue("Other operator"));
     await editTitle("Rebased draft");
     fireEvent.click(screen.getByRole("button", { name: "Save content" }));
@@ -99,5 +100,26 @@ describe("booking website drafts", () => {
     client.setQueryData(bookingWebsiteKey(3, 9), website(5, "Another resource"));
     rerender(<QueryClientProvider client={client}><BookingWebsiteEditor space={{ ...space, id: 9 }} /></QueryClientProvider>);
     expect(screen.getByLabelText("Section title")).toHaveValue("Another resource");
+  });
+});
+
+describe("screens-01a F22", () => {
+  it("adds a section with a slug that is not in use", async () => {
+    remote = { ...website(1), sections: [{ ...website(1).sections[0], slug: "section-2" }] };
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Add section" }));
+    expect(screen.getAllByLabelText("Section slug").map((box) => (box as HTMLInputElement).value)).toEqual(["section-2", "section-3"]);
+  });
+  it("asks before deleting an image and before discarding a draft, and shows a readable size", async () => {
+    remote = { ...website(1), assets: [{ id: 4, alt_text: "Bench", size_bytes: 2048 }] as never };
+    show();
+    expect(await screen.findByText("(2 KB)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Bench" }));
+    expect(screen.getByRole("dialog", { name: "Delete the image “Bench”?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await editTitle();
+    fireEvent.click(screen.getByRole("button", { name: "Reload website (discard draft)" }));
+    expect(screen.getByRole("dialog", { name: "Discard your unsaved website draft?" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Section title")).toHaveValue("Unsaved draft");
   });
 });

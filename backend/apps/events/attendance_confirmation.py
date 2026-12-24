@@ -136,10 +136,15 @@ def reply(registration, *, actor, answer, note=""):
         fail("not_found", gettext("Not found."), status=404)
     if timezone.now() >= event.ends_at:
         fail("event_closed", gettext("This event has ended."))
-    if row.effect != EventAttendanceReply.Effect.NONE:
+    # Only a released place is final. A group booking left to staff keeps it, so its answer can change.
+    if row.effect in (EventAttendanceReply.Effect.RELEASED, EventAttendanceReply.Effect.DUE_CASE):
         fail("attendance_final", gettext("Your place was already released."))
+    repeated_no = row.answer == answer == EventAttendanceReply.Answer.NO
     row.answer, row.note, row.replied_at = answer, note[:1000], timezone.now()
-    if answer == EventAttendanceReply.Answer.NO and EventParticipationSettings.for_event(event).attendance_free_on_no:
+    if answer == EventAttendanceReply.Answer.YES:
+        row.effect = EventAttendanceReply.Effect.NONE
+    elif (row.effect == EventAttendanceReply.Effect.NONE
+            and EventParticipationSettings.for_event(event).attendance_free_on_no):
         locked = EventRegistration.objects.get(pk=registration.pk)
         if locked.status == EventRegistration.Status.REGISTERED:
             if _multi_ticket_order(locked):
@@ -151,7 +156,7 @@ def reply(registration, *, actor, answer, note=""):
     row.save()
     audit.record(actor, "event.attendance.replied", makerspace=event.makerspace, target=registration,
                  meta={"event_id": event.pk, "registration_id": registration.pk, "answer": answer, "effect": row.effect})
-    if answer == EventAttendanceReply.Answer.NO:
+    if answer == EventAttendanceReply.Answer.NO and not repeated_no:
         from .notices_r2_l21a import reply_notice
         reply_notice(row)
     return row

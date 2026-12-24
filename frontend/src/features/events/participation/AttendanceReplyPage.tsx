@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -11,7 +11,7 @@ import { Card, ConfirmDialog, ErrorText } from "../../../components/ui";
 // Loaded only when a signed-out reader needs it (these pages are usually opened from an email).
 const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
-type Own = { event_id: number; event_title: string; starts_at: string; registration_id: number;
+type Own = { event_id: number; event_title: string; starts_at: string; timezone_name?: string; registration_id: number;
   answer: "yes" | "no" | null; note: string; replied_at: string | null; effect: string; free_on_no: boolean };
 
 const EFFECTS = (): Record<string, string> => ({
@@ -39,18 +39,21 @@ export function AttendanceReplyPage() {
     : <><ErrorText message={t`This page is not available.`} />
       <a className="desk-button justify-self-start" href={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}>{t`Back to your account`}</a></>}</div>;
   if (!own.data) return <LogoLoader label={t`Loading…`} />;
-  const data = own.data, settled = data.effect !== "none";
+  // Only a released place is final; a group booking left to the organisers can still change its answer.
+  const data = own.data, settled = data.effect === "released" || data.effect === "due_case";
+  const freesPlace = data.free_on_no && data.effect !== "left_to_staff";
   return <div className="mx-auto grid max-w-xl gap-4 p-4">
     <h1 className="font-display text-2xl text-ink">{t`Are you still coming?`}</h1>
-    <p className="text-ink">{data.event_title}, {formatDateTime(data.starts_at)}</p>
+    <p className="text-ink">{data.event_title}, {formatEventDateTime(data.starts_at, data.timezone_name)}</p>
     {reply.error ? <ErrorText message={reply.error.message} /> : null}
     <p role="status" className={data.answer ? "text-ink" : "sr-only"}>{data.answer ? data.answer === "yes" ? t`You answered: still coming.` : t`You answered: not coming.` : ""}</p>
-    {settled ? <Card><p className="text-sm text-ink">{EFFECTS()[data.effect]}</p></Card> : <Card><div className="grid gap-3">
+    {data.effect !== "none" ? <Card><p className="text-sm text-ink">{EFFECTS()[data.effect]}</p></Card> : null}
+    {settled ? null : <Card><div className="grid gap-3">
       <label className="grid gap-1 text-sm text-ink">{t`A note for the organisers (optional)`}<textarea className="desk-input min-h-20" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
-      {data.free_on_no ? <p className="text-sm text-muted">{t`If you answer No, your place goes to someone else.`}</p> : null}
+      {freesPlace ? <p className="text-sm text-muted">{t`If you answer No, your place goes to someone else.`}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={reply.isPending} onClick={() => reply.mutate("yes")}>{t`Yes, I'm coming`}</button>
-        <button type="button" className="desk-button" disabled={reply.isPending} onClick={() => data.free_on_no ? setConfirmNo(true) : reply.mutate("no")}>{t`No, I can't come`}</button>
+        <button type="button" className="desk-button" disabled={reply.isPending} onClick={() => freesPlace ? setConfirmNo(true) : reply.mutate("no")}>{t`No, I can't come`}</button>
       </div>
     </div></Card>}
     {/* Answering No can hand the place to the waitlist and cannot be taken back: say so first. */}

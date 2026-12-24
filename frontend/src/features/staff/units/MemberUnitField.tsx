@@ -31,17 +31,16 @@ export function MemberUnitField({ makerspaceId, membershipId }: { makerspaceId: 
   });
   if (isSurfaceOff(current.error) || (current.error instanceof StructuredApiError && current.error.status === 403)) return null;
   if (current.isPending) return <LogoLoader label={t`Loading unit…`} size={48} className="min-h-16 py-3" />;
-  // Until the server can read the assignment back, the picker starts empty and saving replaces it.
-  const known = current.isSuccess;
-  const saved = current.data?.unit?.id ?? null;
+  // Decision 2194: without the saved unit there is nothing safe to save over.
+  if (!current.data) return <ErrorText message={unitErrorText(current.error)} onRetry={isRetryable(current.error) ? () => { void current.refetch(); } : undefined} />;
+  const saved = current.data.unit?.id ?? null;
   const value = choice === undefined ? saved : choice;
-  const submit = () => { if (!save.isPending && choice !== undefined && (!known || value !== saved)) save.mutate(value); };
+  const submit = () => { if (!save.isPending && value !== saved) save.mutate(value); };
   return <div className="grid gap-2">
     <UnitPicker makerspaceId={makerspaceId} value={value} label={t`Unit`} noneLabel={t`No unit`} disabled={save.isPending}
-      hint={known ? undefined : t`The current unit could not be read. Choosing one here replaces it.`}
       onChange={next => { save.reset(); setChoice(next); }} />
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="desk-button min-h-11" disabled={save.isPending || (known && value === saved) || choice === undefined}
+      <button type="button" className="desk-button min-h-11" disabled={save.isPending || value === saved}
         onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit`}</button>
       {save.isSuccess ? <LiveStatus as="span" className="text-sm text-muted">
         {save.data.unit ? t`Now in ${ph({ unitName: save.data.unit.name })}.` : t`No longer in a unit.`}</LiveStatus> : null}

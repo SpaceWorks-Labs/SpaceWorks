@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { PlanUnitsField } from "./PlanUnitsField";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -38,5 +39,19 @@ describe("PlanUnitsField (plan offered in units)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save units" }));
     expect(await screen.findByText("Plan units saved.")).toBeVisible();
     expect(sent("/membership-plans/8/units")).toEqual([{ unit_ids: [1] }]);
+  });
+
+  it("offers no ticks and no Save while the plan's own units are unknown (decision 2194, screens-02b F1)", async () => {
+    let up = false;
+    staffRequest.mockImplementation((path: string) => path.endsWith("/membership-plans/8/units")
+      ? up ? Promise.resolve({ unit_ids: [3] }) : Promise.reject(new StructuredApiError(503, { detail: "Try later." })) : Promise.resolve(tree));
+    wrap(<PlanUnitsField makerspaceId={4} planId={8} planName="Annual" />);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save units" })).toBeNull();
+    expect(screen.queryByText(/Offered in every unit\./)).toBeNull();
+    up = true;
+    fireEvent.click(screen.getByRole("button", { name: /Try again|Retry/ }));
+    expect(await screen.findByRole("checkbox", { name: /South/ })).toBeChecked();
   });
 });

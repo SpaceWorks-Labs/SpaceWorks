@@ -46,11 +46,13 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
   const submit = () => { if (dirty && !save.isPending) save.mutate([...chosen].filter(id => !coveredBy(id))); };
   return <fieldset className="grid gap-3 rounded-xl border border-line p-4">
     <legend className="px-1 text-sm font-semibold text-ink">{t`Units offering ${planName}`}</legend>
-    <p className="text-sm text-muted">{chosen.size
+    {saved.data ? <p className="text-sm text-muted">{chosen.size
       ? t`Offered only in the ticked units and the units beneath them.`
-      : t`Offered in every unit. Tick units to limit it.`}</p>
+      : t`Offered in every unit. Tick units to limit it.`}</p> : null}
     {failure ? <ErrorText message={unitErrorText(failure)} onRetry={[saved.error, units.error].filter(Boolean).some(isRetryable) ? () => { void saved.refetch(); void units.refetch(); } : undefined} /> : null}
     {saved.isPending || units.isPending ? <LogoLoader label={t`Loading units…`} size={48} className="min-h-16 py-3" /> : null}
+    {/* Decision 2194: nothing to tick or save until the plan's own units are known. */}
+    {saved.data ? <>
     {units.isSuccess && !rows.length ? <p className="text-sm text-muted">{t`This space has no units yet.`}</p> : null}
     <ul className="grid gap-1">{rows.map(unit => {
       const parent = coveredBy(unit.id);
@@ -70,7 +72,7 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
         onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save units`}</button>
       {chosen.size ? <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={() => { save.reset(); setDraft([]); }}>{t`Offer in every unit`}</button> : null}
       {save.isSuccess && !dirty ? <LiveStatus as="span" className="text-sm text-muted">{t`Plan units saved.`}</LiveStatus> : null}
-    </div>
+    </div></> : null}
     {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </fieldset>;
 }

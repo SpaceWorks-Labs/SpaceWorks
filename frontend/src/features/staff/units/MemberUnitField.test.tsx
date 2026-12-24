@@ -53,4 +53,13 @@ describe("MemberUnitField (a member's unit)", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
+
+  it("offers Retry, not a picker, when the saved unit could not be read (decision 2194, screens-02b F1)", async () => {
+    staffRequest.mockImplementation((path: string) => path.endsWith("/memberships/21/unit") ? Promise.reject(new StructuredApiError(503, { detail: "Try later." })) : Promise.resolve(tree));
+    wrap(<MemberUnitField makerspaceId={4} membershipId={21} />);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save unit" })).toBeNull();
+  });
 });

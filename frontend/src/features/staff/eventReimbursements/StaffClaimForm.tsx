@@ -8,7 +8,7 @@ import { formatMinorMoney } from "../../../lib/money";
 import { travelCategoryLabel } from "../../events/reimbursements/labels";
 import { commandError, usePrivateCommand, type EventScope } from "../../events/stagedForms/privateQueries";
 import { MinorAmountInput } from "../../forms/MinorAmountInput";
-import { reimbursementAdminKey, reimbursementAdminPath, useProgramme } from "./api";
+import { reimbursementAdminKey, reimbursementAdminPath, useClaimSettings, useProgramme } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
 
@@ -34,7 +34,9 @@ export function staffClaimError(error: unknown) {
  * It becomes an ordinary request funded from the event's pool, so the pool is the cap and review works as usual.
  */
 export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled: () => void }) {
-  const programme = useProgramme(scope);
+  const programme = useClaimSettings(scope);
+  // The amount left is for whole-space finance staff; without it the form still works (decision 2296).
+  const budget = useProgramme(scope).data;
   const command = usePrivateCommand<StaffClaimCommand>(reimbursementAdminKey(scope), true);
   const [who, setWho] = useState<"self" | "other">("self");
   const [search, setSearch] = useState("");
@@ -46,13 +48,13 @@ export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled:
     queryKey: ["staff-claim-registrations", scope.eventId, search],
     queryFn: () => staffRequest<{ results: Registration[] }>(`/admin/events/${scope.eventId}/registrations/?${new URLSearchParams({ page: "1", ...(search.trim() ? { q: search.trim() } : {}) })}`) });
   const currency = programme.data?.currency ?? "";
-  const categories = programme.data?.settings?.allowed_categories ?? [];
+  const categories = programme.data?.allowed_categories ?? [];
   if (programme.isPending) return <LogoLoader label={t`Loading the reimbursement programme…`} />;
   if (programme.error) return <ErrorBlock error={programme.error} resource={t`The reimbursement programme`} onRetry={() => void programme.refetch()} />;
   if (!programme.data?.initialized) return <p className="text-sm text-muted">{t`Set up the reimbursement programme and its budget before filing claims.`}</p>;
   const people = (registrations.data?.results ?? []).filter(row => !row.status || LIVE.has(row.status));
   // Staff claims draw on the crew pool when the event has one, else the participants' pool (server rule).
-  const pool = programme.data.pools?.find(item => item.audience === "crew") ?? programme.data.pool;
+  const pool = budget?.pools?.find(item => item.audience === "crew") ?? budget?.pool;
   const ready = Boolean(category && amount && amount > 0 && (who === "self" || beneficiary));
   return <form className="grid gap-4 rounded-2xl border border-line bg-panel p-5" aria-label={t`File an expense claim`}
     onSubmit={event => { event.preventDefault(); if (!ready || amount === null) return;

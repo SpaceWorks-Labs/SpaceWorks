@@ -44,6 +44,11 @@ export function useProgramme(scope: EventScope) {
   return useAdapted<Parameters<typeof toProgramme>[0], ProgrammeDetail>([...reimbursementAdminKey(scope), "programme"],
     `${reimbursementAdminPath(scope)}programme/`, toProgramme);
 }
+/** What the staff claim form needs, without any amount; everyone who may file a claim can read it. */
+export function useClaimSettings(scope: EventScope) {
+  return usePrivateQuery<{ initialized: boolean; currency?: string; allowed_categories?: string[] }>(
+    [...reimbursementAdminKey(scope), "claim-settings"], `${reimbursementAdminPath(scope)}staff-claims/`, true);
+}
 export const useAwardCommand = (scope: EventScope) => usePrivateCommand<AwardCommand>(reimbursementAdminKey(scope), true);
 export const useClaimReviewCommand = (scope: EventScope) => usePrivateCommand<RecommendationCommand | DecisionCommand | CorrectDecisionCommand | DeadlineCommand | AttendanceCommand | AllocationCommand>(reimbursementAdminKey(scope), true);
 export const useProgrammeCommand = (scope: EventScope) => usePrivateCommand<ProgrammeCommand>(reimbursementAdminKey(scope), true);

@@ -178,6 +178,14 @@ class DirectBookingCancelView(PrivateView):
 
 class StaffClaimView(PrivateView):
     """Parity C17: staff file a travel claim for themselves or for a speaker or volunteer."""
+    @extend_schema(tags=TAGS, summary="Read what the staff claim form needs",
+                   description="The currency and categories a claim may use, without any budget amount. Same access as "
+                               "filing; 404 feature_disabled when events.staff_claims is off.",
+                   responses={200: reads.StaffClaimSettings, **ERRORS})
+    def get(self, request, pk):
+        event, _finance = admin_event(request, pk)
+        return Response(staff_claims.claim_settings(event))
+
     @extend_schema(tags=TAGS, summary="File an expense claim for staff", parameters=IDEMPOTENCY, request=hm.StaffClaimCommand,
                    description="Host VIEW_FINANCE or the review_reimbursements grant, and a full browser session. "
                                "The claim becomes a `kind=staff` request funded from the event's pool (crew pool when "

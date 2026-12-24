@@ -20,6 +20,7 @@ beforeEach(() => {
     if (path.endsWith("/programme/")) return programme;
     if (path.includes("/registrations/")) return { results: [{ id: 70, name: "Asha (speaker)", status: "registered" }, { id: 71, name: "Gone", status: "cancelled" }] };
     if (options?.method === "POST") return { id: 99, version: 0, state: "requested" };
+    if (path.endsWith("/staff-claims/")) return { initialized: true, currency: "usd", allowed_categories: ["rail", "lodging"] };
     throw new Error(`unexpected ${path}`);
   });
 });

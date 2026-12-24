@@ -165,6 +165,7 @@ REIMBURSEMENT_OPERATIONS = (
     ("admin-event-reimbursement-crew-pool", "POST"),
     ("admin-event-reimbursement-direct-booking", "POST"),
     ("admin-event-reimbursement-direct-booking-cancel", "POST"),
+    ("admin-event-reimbursement-staff-claim", "GET"),
     ("admin-event-reimbursement-staff-claim", "POST"),
     ("admin-event-reimbursement-claim-list", "GET"),
     ("admin-event-reimbursement-claim-detail", "GET"),

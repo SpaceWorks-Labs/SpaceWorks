@@ -50,6 +50,15 @@ def _require_staff_claims(space):
         raise feature_off("events.staff_claims", "Staff expense claims are turned off for this makerspace.")
 
 
+def claim_settings(event):
+    """What the claim form needs and no amount: the budget itself is for whole-space finance staff (decision 2296)."""
+    _require_staff_claims(event.makerspace)
+    row = ReimbursementProgramme.objects.filter(event=event).first()
+    if row is None:
+        return {"initialized": False}
+    return {"initialized": True, "currency": row.currency, "allowed_categories": row.allowed_categories}
+
+
 def file_claim(*, request, event_id, data):
     from apps.events.models import Event
     from .transactions import authorize

@@ -30,6 +30,12 @@ class ProgrammeFinanceDetail(ProgrammeDetail):
     pools = PoolDetail(many=True, required=False)
 
 
+class StaffClaimSettings(s.Serializer):
+    initialized = s.BooleanField(help_text="False: the event has no reimbursement programme yet, and nothing else is sent.")
+    currency = s.CharField(required=False)
+    allowed_categories = s.ListField(child=s.CharField(), required=False)
+
+
 class AwardDetail(s.Serializer):
     id = s.IntegerField()
     uuid = s.UUIDField()

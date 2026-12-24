@@ -14,7 +14,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.payments.price_drop.preview import note_other_currency
-from apps.payments.price_drop.shares import Affected, by_unit
+from apps.payments.price_drop.shares import Affected, after_change, by_unit
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 FIXED = "fixed"
@@ -30,6 +30,17 @@ def list_price(registration, payment):
         return Decimal(str(lines[0]["unit_amount"]))
     from apps.events.service_payments import registration_amount
     return Decimal(registration_amount(registration) or 0)
+
+
+def type_changed(registration, payment):
+    """Whether the seat is held in another ticket type than the one first charged: that type's
+    list price says nothing about what the guest paid for the type they hold now."""
+    seat = getattr(registration, "order_seat", None)
+    if seat is not None:
+        return seat.line.ticket_type_id != registration.ticket_type_id
+    lines = (payment.pricing_snapshot or {}).get("lines") or []
+    detail = (lines[0].get("detail") or {}) if lines else {}
+    return "ticket_type_id" in detail and detail["ticket_type_id"] != registration.ticket_type_id
 
 
 def find_tickets(event, *, ticket_type=None):
@@ -57,7 +68,10 @@ def find_tickets(event, *, ticket_type=None):
         if before is None:
             continue
         item = f"registration:{registration.pk}"
-        result = by_unit(payment, item, before=before, after=after, paid=paid)
+        if type_changed(registration, payment):
+            result = after_change(payment, after=after, paid=paid)
+        else:
+            result = by_unit(payment, item, before=before, after=after, paid=paid)
         if result is None:
             continue
         baseline, owed = result

@@ -82,6 +82,17 @@ def capped(payment, amount):
     return round_down(max(min(Decimal(amount), refundable_balance(payment)), ZERO), payment.currency)
 
 
+def after_change(payment, *, after, paid):
+    """A seat changed to another type: owed is what was really paid for it above the new price,
+    as far as this charge can give it back (the rest sits on the change order's own charge).
+    `paid` already counts every earlier refund and offer, so no old price enters."""
+    after, paid = Decimal(after), Decimal(paid)
+    if after >= paid:
+        return None
+    owed = capped(payment, paid - after)
+    return (paid, owed) if owed > 0 else None
+
+
 def by_total(payment, item, *, before, after, charged_for=None):
     """A whole quote re-priced (bookings, jobs, memberships): `(baseline, owed)` or None.
 

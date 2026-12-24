@@ -74,3 +74,16 @@ def test_a_blocked_preview_names_the_person_on_the_admin_page():
     source = page.template.source
     assert "row.username" in source and "outside this space" not in source
     assert type_name("events.EventRegistration") == "Event registrations"
+
+
+def test_the_missed_backup_alert_says_why(monkeypatch):
+    from apps.integrations import operation_failure_hooks as hooks
+    from apps.integrations import operational_notice_settings as notices
+    sent = []
+    monkeypatch.setattr(hooks, "safely", lambda **kwargs: sent.append(kwargs))
+    monkeypatch.setattr(notices, "current", dict)
+    hooks.scheduled_backup_not_started("backup_busy")
+    receipt = SimpleNamespace(makerspace_id=None, meta={"cause": sent[0]["cause"]})
+    assert "another backup or restore was still running" in notices.render(receipt, "backup_failed")["text"]
+    receipt.meta = {}
+    assert "did not start" not in notices.render(receipt, "backup_failed")["text"]

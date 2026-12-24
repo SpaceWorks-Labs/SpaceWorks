@@ -141,10 +141,15 @@ def test_a_nightly_run_that_cannot_start_alerts_the_operator_once(monkeypatch):
         with pytest.raises(OperationLockUnavailable):
             services_runs.schedule_deployment_backup()
     assert _opened() == 1
+    from apps.integrations.operational_notice_settings import render
+    alert = AuditLog.objects.get(action="operations.failure_alerted")
+    reason = "The nightly backup did not start: another backup or restore was still running."
+    assert reason in render(alert, "backup_failed")["text"]
+    assert PlatformBackupSettings.objects.get(pk=1).last_error == reason
 
 
 def test_one_good_space_backup_does_not_silence_other_failures():
-    hooks.scheduled_backup_not_started()
+    hooks.scheduled_backup_not_started("backup_busy")
     broken, fine = _space("alert-broken"), _space("alert-fine")
     hooks.backup(_archive(broken, days=1, status="failed"))
     assert _opened() == 2

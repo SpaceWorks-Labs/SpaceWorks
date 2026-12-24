@@ -2,7 +2,7 @@
 from datetime import timedelta
 from string import Formatter
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_noop
 from .notification_catalog_operations import LABELS, BODY
 from .notification_catalog_governance import TEMPLATE_EVENTS
 
@@ -72,6 +72,13 @@ def summary_recipient(space_id, user_id):
     return ids is None or user_id in ids
 
 
+CAUSES = {
+    "backup_busy": gettext_noop("The nightly backup did not start: another backup or restore was still running."),
+    "run_not_opened": gettext_noop("The nightly backup did not start: its record could not be created. "
+                                   "The server log says why."),
+}
+
+
 def _about(receipt):
     """The space a platform alert is about, read now so that a renamed or deleted one is never misnamed."""
     from apps.makerspaces.models import Makerspace
@@ -84,6 +91,9 @@ def render(receipt, event, *, subject=None, body=None):
     name = receipt.makerspace.name if receipt.makerspace_id else _about(receipt)
     if event == "space_backup_failed" and name and subject is None:
         subject = gettext("Backup of {makerspace_name} failed")
+    cause = CAUSES.get(receipt.meta.get("cause"))
+    if cause and body is None:
+        body = f"{gettext(cause)} {gettext(BODY)}"
     values = {"makerspace_name": name,
         "threshold": receipt.meta.get("threshold", ""), "quota_key": receipt.meta.get("quota_key", ""),
         "period": receipt.meta.get("period", "")}

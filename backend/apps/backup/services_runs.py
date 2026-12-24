@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.backup.models import BackupArchive, BackupRun, BackupRunCoverage, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
@@ -29,13 +30,16 @@ def schedule_deployment_backup():
         # A try is refused whenever a one-space build runs; only a night without any run is news.
         if PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exclude(
                 last_scheduled_at__gt=timezone.now() - MISSED_AFTER).exists():
-            _alert_not_started()
+            _alert_not_started("backup_busy")
         raise
 
 
-def _alert_not_started():
+def _alert_not_started(cause):
     from apps.integrations.operation_failure_hooks import scheduled_backup_not_started
-    scheduled_backup_not_started()
+    from apps.integrations.operational_notice_settings import CAUSES
+    if cause == "backup_busy":  # the other cause has already left its own error there
+        PlatformBackupSettings.objects.filter(pk=1).update(last_error=gettext(CAUSES[cause]))
+    scheduled_backup_not_started(cause)
 
 
 def _schedule_locked():
@@ -51,7 +55,7 @@ def _schedule_locked():
             PlatformBackupSettings.objects.update_or_create(
                 pk=1, defaults={"last_error": str(exc).strip()[:500]}
             )
-            _alert_not_started()
+            _alert_not_started("run_not_opened")
             return None
         lease_claimed = False
         try:

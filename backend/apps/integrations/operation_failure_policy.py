@@ -35,18 +35,22 @@ def _rows(space, key):
     return rows.filter(meta__incident_key=key)
 
 
-def _queue(incident, *, escalation=False):
+def _queue(incident, *, escalation=False, cause=""):
     from .operation_failure_notifications import queue
     receipt = audit.record(None, "operations.failure_alerted", makerspace=incident.makerspace,
-        meta={**incident.meta, "incident_id": incident.pk, "escalation": escalation})
+        meta={**incident.meta, "incident_id": incident.pk, "escalation": escalation,
+              **({"cause": cause} if cause else {})})
     queue(receipt)
     return receipt
 
 
 @transaction.atomic
 def observe(*, space=None, integration, kind, event="delivery_attention_required", source=None, recovered=False,
-            about_space=None):
-    """``about_space`` names the space a platform alert is about; the space itself is not told."""
+            about_space=None, cause=""):
+    """``about_space`` names the space a platform alert is about; the space itself is not told.
+
+    ``cause`` is a key of ``operational_notice_settings.CAUSES``: why it happened, when no failed row says so.
+    """
     from .notification_catalog_operations import EVENTS, PLATFORM_EVENTS
     if event not in EVENTS + PLATFORM_EVENTS or event == "quota_warning":
         raise ValueError("Unknown operational failure event")
@@ -80,7 +84,7 @@ def observe(*, space=None, integration, kind, event="delivery_attention_required
     from .operational_notice_settings import timing
     cooldown, escalation = timing()
     if previous is None or now - previous.created_at >= cooldown:
-        _queue(opened)
+        _queue(opened, cause=cause)
     if now - opened.created_at >= escalation and not notices.filter(meta__escalation=True).exists():
         _queue(opened, escalation=True)
     return opened

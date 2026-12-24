@@ -74,9 +74,9 @@ def _space_backups_still_failing():
         makerspace__in=servable_queryset()).exists()
 
 
-def scheduled_backup_not_started():
-    """The nightly run could not even open, so there is no failed run row to report."""
-    safely(integration="deployment_backup", kind="backup", event="backup_failed")
+def scheduled_backup_not_started(cause):
+    """The nightly run could not even open, so there is no failed run row to report: ``cause`` says why."""
+    safely(integration="deployment_backup", kind="backup", event="backup_failed", cause=cause)
 
 
 def tenant_import(job):

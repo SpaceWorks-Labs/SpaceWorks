@@ -25,16 +25,17 @@ def test_ticket_previews_name_the_zone(monkeypatch):
 
     from apps.events import orders_claims, services_write_boundary, transfers, views_ticketing_claims as claims
 
-    event = SimpleNamespace(**vars(EVENT), makerspace_id=1)
-    user = SimpleNamespace(email="a@example.com", first_name="Asha", display_name="")
-    seat = SimpleNamespace(pk=1, event=event, event_id=5, attendee_email="a@example.com",
+    event = SimpleNamespace(**vars(EVENT), makerspace_id=1, makerspace=SimpleNamespace(slug="lab"))
+    user = SimpleNamespace(email="other@example.com", first_name="Asha", display_name="")
+    seat = SimpleNamespace(pk=1, registration_id=None, event=event, event_id=5, attendee_email="a@example.com",
                            line=SimpleNamespace(ticket_type_id=None, label="Entry"), order=SimpleNamespace(buyer=user))
-    offer = SimpleNamespace(pk=1, registration=SimpleNamespace(event=event, ticket_type_id=None), from_member=user, to_email="b@example.com")
+    offer = SimpleNamespace(pk=1, status="pending", registration=SimpleNamespace(event=event, ticket_type_id=None), from_member=user, to_email="b@example.com")
     monkeypatch.setattr(orders_claims, "find_claim", lambda token: seat)
     monkeypatch.setattr(transfers, "find_offer", lambda token: offer)
     monkeypatch.setattr(services_write_boundary, "read_boundary", lambda event, **kwargs: nullcontext(event))
     for view in (claims.TicketClaimView, claims.TicketTransferAcceptView):
-        assert view().get(SimpleNamespace(user=user), "tok").data["timezone_name"] == "Asia/Kolkata"
+        data = view().get(SimpleNamespace(user=user), "tok").data
+        assert (data["timezone_name"], data["makerspace_slug"]) == ("Asia/Kolkata", "lab")
 
 
 def test_crew_signup_names_the_zone(settings_row, monkeypatch):

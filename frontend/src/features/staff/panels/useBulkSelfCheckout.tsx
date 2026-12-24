@@ -19,9 +19,13 @@ export function useBulkSelfCheckout({ makerspaceId, selectedIds, rows, invalidat
   const mutation = useMutation({
     mutationFn: async (enabled: boolean) => {
       const ids = [...selectedIds];
-      const results = await Promise.allSettled(ids.map((id) => staffRequest(`/admin/inventory/${String(id)}`, {
-        method: "PATCH", body: JSON.stringify({ public_self_checkout_enabled: enabled }),
-      })));
+      // Five at a time: a few hundred requests at once would flood the server and the browser's own queue (screens-02b S5).
+      const results: PromiseSettledResult<unknown>[] = [];
+      for (let start = 0; start < ids.length; start += 5) {
+        results.push(...await Promise.allSettled(ids.slice(start, start + 5).map((id) => staffRequest(`/admin/inventory/${String(id)}`, {
+          method: "PATCH", body: JSON.stringify({ public_self_checkout_enabled: enabled }),
+        }))));
+      }
       return {
         total: ids.length,
         succeeded: results.filter((result) => result.status === "fulfilled").length,
@@ -34,7 +38,8 @@ export function useBulkSelfCheckout({ makerspaceId, selectedIds, rows, invalidat
     },
     onSuccess: (result) => {
       setConfirm(null);
-      setMessage(t`${ph({ succeeded: result.succeeded })} of ${ph({ total: result.total })} items updated. ${ph({ failuresCount: result.failures.length })} failed.`);
+      const updated = plural(ph({ total: result.total }), { one: `${ph({ succeeded: result.succeeded })} of # item updated.`, other: `${ph({ succeeded: result.succeeded })} of # items updated.` });
+      setMessage(result.failures.length ? t`${ph({ updated })} ${ph({ failuresCount: result.failures.length })} failed.` : updated);
       setFailures(result.failures);
       invalidate();
     },

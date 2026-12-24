@@ -1,5 +1,6 @@
 """Control-plane HTTPS/CSRF contract and deployment configuration drift guards."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -167,7 +168,9 @@ def test_host_bundle_installs_every_selected_overlay_and_bind_mount(tmp_path):
     result = subprocess.run(
         [BASH, "-c", 'set -euo pipefail; ROOT="$1"; say() { :; }; die() { echo "$*" >&2; exit 1; }; '
          'source ./install-host-bundle.sh; install_staged_host_bundle "$2"', "bundle", target.as_posix(), ROOT.as_posix()],
-        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        cwd=tmp_path, capture_output=True, text=True,
+        # The bundle starts about eight small programs for each of 184 files; starting one is slow on Windows.
+        timeout=900 if os.name == "nt" else 30,
     )
     assert result.returncode == 0, result.stderr
     required = {"docker-compose.prod.yml", "docker-compose.cloud.yml", "deploy/Caddyfile.saas",

@@ -47,6 +47,10 @@ EXEMPTIONS = {
     # requires a superuser, a locked pairing, and a verified single-use abort receipt
     # from the target proving it reached ABORTED and can no longer activate.
     ("tenant_migration/cutover.py", "reopen_source"),
+    # The same recovery when the target is gone and can never sign that receipt (decision 2269), and the shared
+    # step that clears `archived_at`. Superuser only, under the exclusive source gate and the locked handoff.
+    ("tenant_migration/cutover.py", "reopen_source_without_receipt"),
+    ("tenant_migration/cutover.py", "_reopen_handoff"),
     # Release 2 L4: these read a MEMBERSHIP PLAN's or TITLE's own `archived_at` (a retired
     # plan or title), never the makerspace's; the tenant is gated elsewhere on each path.
     ("admin_api/bulk_import_members.py", "existing_state"),

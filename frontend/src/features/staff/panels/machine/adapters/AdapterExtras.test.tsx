@@ -222,8 +222,9 @@ describe("device adapters, second round", () => {
     fireEvent.change(screen.getByLabelText("Longest session (minutes)"), { target: { value: "120" } });
     fireEvent.click(screen.getByLabelText("Filter must be healthy before it starts"));
     fireEvent.click(screen.getByRole("button", { name: "Save defaults" }));
-    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/1/machine-types/3/adapter-profile", { method: "PUT",
-      body: JSON.stringify({ auto_off_idle_minutes: 15, max_session_minutes: 120, require_area_clear: true, require_filter_ok: true }) }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/1/machine-types/3/adapter-profile", expect.objectContaining({ method: "PUT" })));
+    expect(JSON.parse(String(staffRequest.mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body)))
+      .toEqual({ auto_off_idle_minutes: 15, max_session_minutes: 120, require_area_clear: true, require_filter_ok: true });
   });
 });
 

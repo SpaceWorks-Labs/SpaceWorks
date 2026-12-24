@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef, useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,10 +77,15 @@ describe("adapter media and data views", () => {
     expect(await screen.findByText(/7 cards/)).toBeVisible();
     expect(await screen.findByText("Version 2")).toBeVisible();
     expect(await screen.findByText("Applied")).toBeVisible();
+    // Nothing changed yet, so there is nothing to push (screens-02b F13).
+    expect(screen.getByRole("button", { name: "Push new version" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/New config/), { target: { value: "not json" } });
     expect(screen.getByRole("button", { name: "Push new version" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/New config/), { target: { value: "{\"poll_seconds\": 30}" } });
     fireEvent.click(screen.getByRole("button", { name: "Push new version" }));
+    const dialog = await screen.findByRole("dialog", { name: "Push this config?" });
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/adapters/a1/config-versions", expect.anything());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Push new version" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapters/a1/config-versions", { method: "POST", body: JSON.stringify({ config: { poll_seconds: 30 } }) }));
   });
 });

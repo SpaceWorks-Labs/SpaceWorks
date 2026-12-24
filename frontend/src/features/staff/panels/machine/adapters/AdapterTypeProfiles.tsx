@@ -22,7 +22,8 @@ function ProfileForm({ makerspaceId, typeId, name }: { makerspaceId: number; typ
     clear: saved.require_area_clear ?? false, filter: saved.require_filter_ok ?? false };
   const bad = (value: string) => value.trim() !== "" && toMinutes(value) === undefined;
   const save = useMutation({ mutationFn: () => adaptersApi.setProfile(makerspaceId, typeId, {
-    ...(toMinutes(form.idle) ? { auto_off_idle_minutes: toMinutes(form.idle) } : {}), ...(toMinutes(form.longest) ? { max_session_minutes: toMinutes(form.longest) } : {}),
+    // The PUT replaces the whole profile, so limits this form does not show are sent back as stored.
+    ...saved, auto_off_idle_minutes: toMinutes(form.idle), max_session_minutes: toMinutes(form.longest),
     require_area_clear: form.clear, require_filter_ok: form.filter }),
   onSuccess: () => { setDraft(null); void client.invalidateQueries({ queryKey: adapterKeys.profile(makerspaceId, typeId) }); } });
   if (profile.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;

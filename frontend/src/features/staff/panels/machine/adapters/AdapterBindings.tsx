@@ -1,9 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusPill } from "../../../../../components/ui";
-import { adapterErrorMessage, capabilityLabel, targetTypeLabel } from "./adapterCopy";
+import { ConfirmDialog, Field, StatusPill } from "../../../../../components/ui";
+import { adapterError, adapterErrorMessage, capabilityLabel, targetTypeLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type AdapterSummary, type Binding, type BindingCreate, type AdapterSwitches, type TargetType } from "./adaptersApi";
 import { FREE_TEXT_TARGETS, TARGET_TYPES, useTargetLabel, useTargetOptions } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
@@ -60,19 +60,16 @@ function BindingRow({ binding, name, makerspaceId, disabled }: { binding: Bindin
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const unbind = useMutation({ mutationFn: () => adaptersApi.unbind(binding.id),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); } });
+    onSuccess: () => { setConfirming(false); void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); } });
   return <li className="grid gap-2 rounded-2xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1"><p className="title-section break-words">{name}</p>
         <p className="text-sm text-muted">{targetTypeLabel(binding.target_type)} · {binding.capabilities.map(capabilityLabel).join(", ")}</p></div>
       {binding.enabled ? null : <StatusPill label={t`Disabled`} tone="warn" />}
-      {confirming ? <span className="flex flex-wrap items-center gap-2" role="group" aria-label={t`Confirm unbind of ${name}`}>
-        <span className="text-sm text-danger">{t`Queued commands for it are dropped.`}</span>
-        <button type="button" className="desk-button" onClick={() => setConfirming(false)}>{t`Keep`}</button>
-        <button type="button" className="desk-button-danger" disabled={unbind.isPending} onClick={() => unbind.mutate()}>{t`Unbind`}</button></span>
-        : <button type="button" className="desk-button" disabled={disabled} aria-label={t`Unbind ${name}`} onClick={() => setConfirming(true)}>{t`Unbind`}</button>}
+      <button type="button" className="desk-button" disabled={disabled} aria-label={t`Unbind ${name}`} onClick={() => { unbind.reset(); setConfirming(true); }}>{t`Unbind`}</button>
     </div>
-    {unbind.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(unbind.error)}</p> : null}
+    <ConfirmDialog open={confirming} tone="danger" title={t`Unbind ${ph({ name })}?`} message={t`Queued commands for it are dropped.`} confirmLabel={t`Unbind`} cancelLabel={t`Keep`}
+      pending={unbind.isPending} error={adapterError(unbind.error)} onCancel={() => setConfirming(false)} onConfirm={() => unbind.mutate()} />
   </li>;
 }
 

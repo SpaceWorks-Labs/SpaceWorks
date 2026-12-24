@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
+import { StructuredApiError } from "../../../../../lib/api/errors";
 import type { IceServer, Signal } from "./adaptersApi";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -10,10 +11,13 @@ export type WatchTransport = {
   signal: (body: { kind: Signal["kind"]; sdp?: string; candidate?: string }) => Promise<unknown>;
   frame: () => Promise<{ content_type: string | null; data: string | null }>;
 };
-type Mode = "connecting" | "live" | "stills" | "ended";
+type Mode = "connecting" | "live" | "stills" | "ended" | "lost";
 const POLL_MS = 1_000;
 const LIVE_WAIT_MS = 10_000;
 const FRAME_MS = 5_000;
+/** Misses in a row before the viewer stops asking. Only 404, 409 and 410 say the watch itself is over (screens-02b F17). */
+const MISSES = 5;
+const isOver = (error: unknown) => error instanceof StructuredApiError && [404, 409, 410].includes(error.status);
 
 const parseCandidate = (raw: string): RTCIceCandidateInit => {
   try { const value = JSON.parse(raw) as RTCIceCandidateInit; if (value && typeof value === "object") return value; } catch { /* a bare candidate line */ }
@@ -44,20 +48,28 @@ export function WatchViewer({ transport, label, audio = "off", muted = true, mic
     let pc: RTCPeerConnection | null = null;
     const timers: number[] = [];
     const later = (fn: () => void, ms: number) => { timers.push(window.setTimeout(fn, ms)); };
+    let misses = 0;
+    /** After a failed request: true when it is worth asking again. */
+    const again = (error: unknown) => {
+      if (stopped) return false;
+      misses += 1;
+      if (isOver(error) || misses >= MISSES) { setMode(isOver(error) ? "ended" : "lost"); return false; }
+      return true;
+    };
     const fallBack = () => {
       if (stopped) return;
       pc?.close(); pc = null; setMode("stills");
       const refresh = async () => {
         if (stopped) return;
-        try { const row = await latest.current.frame(); if (!stopped && row.data) setFrame(`data:${row.content_type ?? "image/jpeg"};base64,${row.data}`); }
-        catch { if (!stopped) setMode("ended"); return; }
+        try { const row = await latest.current.frame(); misses = 0; if (!stopped && row.data) setFrame(`data:${row.content_type ?? "image/jpeg"};base64,${row.data}`); }
+        catch (error) { if (!again(error)) return; }
         later(() => { void refresh(); }, FRAME_MS);
       };
       void refresh();
     };
     const start = async () => {
       let first;
-      try { first = await latest.current.poll(0); } catch { if (!stopped) setMode("ended"); return; }
+      try { first = await latest.current.poll(0); misses = 0; } catch (error) { if (again(error)) later(() => { void start(); }, POLL_MS); return; }
       if (stopped) return;
       if (typeof RTCPeerConnection === "undefined") { fallBack(); return; }
       const connection = new RTCPeerConnection({ iceServers: first.ice_servers });
@@ -106,9 +118,9 @@ export function WatchViewer({ transport, label, audio = "off", muted = true, mic
     <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl border border-line bg-surface">
       <video ref={video} className={mode === "live" ? "size-full object-contain" : "hidden"} autoPlay playsInline muted={audio === "off" || muted} aria-label={label} />
       {mode === "stills" && frame ? <img src={frame} alt={label} className="size-full object-contain" /> : null}
-      {mode === "connecting" || (mode === "stills" && !frame) || mode === "ended"
+      {mode === "connecting" || (mode === "stills" && !frame) || mode === "ended" || mode === "lost"
         ? <LiveStatus className="p-4 text-center text-sm text-muted">{mode === "connecting" ? t`Connecting to the camera…`
-          : mode === "ended" ? t`This watch has ended.` : t`Waiting for the camera to send a picture…`}</LiveStatus> : null}
+          : mode === "ended" ? t`This watch has ended.` : mode === "lost" ? t`The camera cannot be reached. Close this watch and start it again.` : t`Waiting for the camera to send a picture…`}</LiveStatus> : null}
     </div>
     <figcaption className="text-xs text-muted" aria-live="polite">{mode === "live" ? t`Live` : mode === "stills" ? t`Live video is not available, so the picture refreshes every few seconds.` : ""}</figcaption>
   </figure>;

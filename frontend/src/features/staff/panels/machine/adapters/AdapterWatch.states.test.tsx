@@ -81,10 +81,10 @@ describe("AdapterWebhook states", () => {
     respond({ "GET /admin/adapters/a1/webhook": hook(), "POST /admin/adapters/a1/webhook/rotate": hook({ secret: "whsec_new" }) });
     wrap(<AdapterWebhook makerspaceId={1} adapterId="a1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Rotate secret" }));
-    expect(screen.getByText("The old secret stops working at once.")).toBeVisible();
+    expect(screen.getByText(/The old secret stops working at once\./)).toBeVisible();
     expect(sent("POST", "/admin/adapters/a1/webhook/rotate")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
-    expect(screen.queryByText("The old secret stops working at once.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/The old secret stops working at once\./)).toBeNull();
   });
 
   it("offers turning it off only while enabled, and a re-enable once it switched itself off", async () => {

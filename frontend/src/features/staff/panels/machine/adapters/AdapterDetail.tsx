@@ -15,7 +15,7 @@ import { AdapterStatus } from "./AdapterStatus";
 import { AdapterWebhook } from "./AdapterWebhook";
 import { AdapterWatch } from "./AdapterWatch";
 import { ShelfPointer } from "./ShelfPointer";
-import { adapterErrorMessage, capabilityLabel } from "./adapterCopy";
+import { adapterErrorMessage, adapterKindLabel, capabilityLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type AdapterSwitches } from "./adaptersApi";
 
 export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
@@ -44,7 +44,7 @@ export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
     <DetailLayout back={{ label: t`All adapters`, onClick: onBack }} title={data?.name ?? t`Device adapter`}
       state={opsQueryState(adapter, "this adapter")}
       status={data ? <StatusPill label={revoked ? t`Revoked` : online ? t`Online` : t`Offline`} tone={revoked ? "danger" : online ? "success" : "warn"} /> : undefined}
-      meta={data ? [data.adapter_kind ? data.adapter_kind.replace(/_/g, " ") : t`Not introduced yet`, data.vendor || null, data.software_version ? `v${data.software_version}` : null,
+      meta={data ? [data.adapter_kind ? adapterKindLabel(data.adapter_kind) : t`Not introduced yet`, data.vendor || null, data.software_version ? `v${data.software_version}` : null,
         data.offline_since ? <>{t`Offline since `}<RelativeTime date={data.offline_since} /></> : data.last_seen_at ? <>{t`Last seen `}<RelativeTime date={data.last_seen_at} /></> : t`Never seen`].filter(Boolean) as ReactNode[] : undefined}
       tabs={tabs} activeTab={active} onTabChange={key => setParams(current => { const next = new URLSearchParams(current); next.set("adapter_view", key); return next; })}
       banner={revoke.isError ? { size: "inline", tone: "danger", lead: t`Couldn't revoke.`, body: adapterErrorMessage(revoke.error) }

@@ -2,9 +2,10 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Callout, Field, RelativeTime, StatusPill } from "../../../../../components/ui";
-import { StructuredApiError } from "../../../../../lib/api/errors";
-import { adapterErrorMessage } from "./adapterCopy";
+import { Callout, ConfirmDialog, ErrorText, Field, RelativeTime, StatusPill } from "../../../../../components/ui";
+import { LogoLoader } from "../../../../../components/LogoLoader";
+import { isRetryable, StructuredApiError } from "../../../../../lib/api/errors";
+import { adapterError, adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Webhook } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 
@@ -31,18 +32,21 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
   const [url, setUrl] = useState<string | null>(null);
   const [names, setNames] = useState<boolean | null>(null);
   const [secret, setSecret] = useState("");
-  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [asking, setAsking] = useState<"rotate" | "off" | null>(null);
   const current: Webhook | undefined = hook.data;
   const absent = hook.error instanceof StructuredApiError && hook.error.status === 404;
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.webhook(makerspaceId, adapterId) }); void client.invalidateQueries({ queryKey: adapterKeys.deliveries(makerspaceId, adapterId) }); };
   const save = useMutation({ mutationFn: (body: { url: string; include_data: boolean }) => adaptersApi.setWebhook(adapterId, body),
     onSuccess: row => { setUrl(null); setNames(null); if (row.secret) setSecret(row.secret); refresh(); } });
-  const rotate = useMutation({ mutationFn: () => adaptersApi.rotateWebhook(adapterId), onSuccess: row => { setConfirmRotate(false); if (row.secret) setSecret(row.secret); refresh(); } });
-  const remove = useMutation({ mutationFn: () => adaptersApi.removeWebhook(adapterId), onSuccess: refresh });
+  const rotate = useMutation({ mutationFn: () => adaptersApi.rotateWebhook(adapterId), onSuccess: row => { setAsking(null); if (row.secret) setSecret(row.secret); refresh(); } });
+  const remove = useMutation({ mutationFn: () => adaptersApi.removeWebhook(adapterId), onSuccess: () => { setAsking(null); refresh(); } });
   const shownUrl = url ?? current?.url ?? "";
   const shownNames = names ?? current?.include_data ?? false;
   const disabled = Boolean(current && !current.enabled);
-  const error = save.error ?? rotate.error ?? remove.error;
+  const ask = (what: "rotate" | "off") => { rotate.reset(); remove.reset(); setAsking(what); };
+  // Only a 404 means "no webhook yet". Anything else is unknown, and a Create form over an existing webhook would replace it (F19).
+  if (hook.isError && !absent && !current) return <ErrorText message={adapterErrorMessage(hook.error)} onRetry={isRetryable(hook.error) ? () => { void hook.refetch(); } : undefined} />;
+  if (hook.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   return <div className="grid gap-5">
     <p className="text-sm text-muted">{t`A webhook only wakes the bridge up when work is waiting. It carries no member or job details, and the work is still fetched over the bridge's signed connection.`}</p>
     {secret ? <SecretReveal secret={secret} onDone={() => setSecret("")} /> : null}
@@ -56,14 +60,11 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
         <input className="desk-input" type="url" inputMode="url" required maxLength={500} placeholder="https://" value={shownUrl} onChange={event => setUrl(event.target.value)} /></Field>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={shownNames} onChange={event => setNames(event.target.checked)} />
         <span><strong>{t`Include capability and command names`}</strong><span className="block text-muted">{t`Names only, never parameters, members or files. Off by default.`}</span></span></label>
-      {error ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(error)}</p> : null}
+      {save.error ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error)}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="desk-button-primary" disabled={!shownUrl.trim() || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : current ? t`Save webhook` : t`Create webhook`}</button>
-        {current ? confirmRotate ? <span className="flex flex-wrap items-center gap-2"><span className="text-sm text-danger">{t`The old secret stops working at once.`}</span>
-          <button type="button" className="desk-button" onClick={() => setConfirmRotate(false)}>{t`Keep it`}</button>
-          <button type="button" className="desk-button-danger" disabled={rotate.isPending} onClick={() => rotate.mutate()}>{t`Rotate secret`}</button></span>
-          : <button type="button" className="desk-button" onClick={() => setConfirmRotate(true)}>{t`Rotate secret`}</button> : null}
-        {current && !disabled ? <button type="button" className="desk-button" disabled={remove.isPending} onClick={() => remove.mutate()}>{t`Turn off`}</button> : null}
+        {current ? <button type="button" className="desk-button" onClick={() => ask("rotate")}>{t`Rotate secret`}</button> : null}
+        {current && !disabled ? <button type="button" className="desk-button" onClick={() => ask("off")}>{t`Turn off`}</button> : null}
       </div>
       {absent ? <p className="text-sm text-muted">{t`No webhook yet. The bridge polls instead.`}</p> : null}
     </form>
@@ -74,5 +75,9 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
         <StatusPill label={row.status === "delivered" ? t`Delivered` : row.status === "dead" ? t`Gave up` : t`Pending`} tone={row.status === "delivered" ? "success" : row.status === "dead" ? "danger" : "warn"} /></li>)}</ul>
         : <p className="text-sm text-muted">{deliveries.isLoading ? t`Loading…` : t`Nothing has been sent yet.`}</p>}
     </section> : null}
+    <ConfirmDialog open={asking === "rotate"} tone="danger" title={t`Rotate the signing secret?`} message={t`The old secret stops working at once. Put the new one on the bridge right after.`}
+      confirmLabel={t`Rotate secret`} pending={rotate.isPending} error={adapterError(rotate.error)} onCancel={() => setAsking(null)} onConfirm={() => rotate.mutate()} />
+    <ConfirmDialog open={asking === "off"} tone="danger" title={t`Turn off this webhook?`} message={t`The bridge polls for work instead. You can switch it on again here.`}
+      confirmLabel={t`Turn off`} pending={remove.isPending} error={adapterError(remove.error)} onCancel={() => setAsking(null)} onConfirm={() => remove.mutate()} />
   </div>;
 }

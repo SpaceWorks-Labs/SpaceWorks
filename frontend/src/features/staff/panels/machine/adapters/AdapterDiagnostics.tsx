@@ -2,9 +2,10 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Callout, Field, RelativeTime, StatusPill } from "../../../../../components/ui";
+import { Callout, ConfirmDialog, Field, RelativeTime, StatusPill } from "../../../../../components/ui";
 import { ArtifactGallery } from "./ArtifactGallery";
-import { adapterErrorMessage } from "./adapterCopy";
+import { LoadedForm } from "../../../LoadedForm";
+import { adapterError, adapterErrorMessage } from "./adapterCopy";
 import type { AdapterSummary, Binding } from "./adaptersApi";
 import { mediaApi, mediaKeys, type ConfigVersion } from "./adaptersMediaApi";
 import { useTargetLabel } from "./bindingTargets";
@@ -41,7 +42,7 @@ export function AdapterDiagnostics({ makerspaceId, adapter, bundles }: { makersp
       <button type="button" className="desk-button-primary justify-self-start" disabled={ask.isPending || !bundles} onClick={() => ask.mutate()}>{ask.isPending ? <><BoxArt size={16} mono />{t`Asking…`}</> : t`Request log bundle`}</button>
       {ask.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Requested. It appears below when the adapter uploads it.`}</LiveStatus> : null}
       {ask.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(ask.error)}</p> : null}
-      {bundles ? <ArtifactGallery rows={list.data?.results ?? []} getUrl={mediaApi.artifactUrl} /> : null}
+      {bundles ? <LoadedForm query={list} message={adapterErrorMessage}>{page => <ArtifactGallery rows={page.results ?? []} getUrl={mediaApi.artifactUrl} />}</LoadedForm> : null}
     </section> : <p className="text-sm text-muted">{t`No target on this adapter reports diagnostics.`}</p>}
   </div>;
 }
@@ -51,15 +52,31 @@ const parseConfig = (text: string): Record<string, unknown> | null => {
 };
 const ackLabel = (row: ConfigVersion) => row.ack_outcome === "applied" ? t`Applied` : row.ack_outcome === "rejected" ? t`Rejected` : t`Waiting for the adapter`;
 
+/** Starts from the config the adapter has now, so nothing can be pushed by accident: the button waits for a real change and then asks (screens-02b F13). */
+function PushConfig({ adapterId, versions }: { adapterId: string; versions: ConfigVersion[] }) {
+  const client = useQueryClient();
+  const latest = [...versions].sort((a, b) => b.version - a.version)[0];
+  const start = JSON.stringify(latest?.config ?? {}, null, 2);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const push = useMutation({ mutationFn: (config: Record<string, unknown>) => mediaApi.pushConfig(adapterId, config),
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: mediaKeys.configs(adapterId) }); setAsking(false); setDraft(null); } });
+  const text = draft ?? start;
+  const config = parseConfig(text);
+  const changed = config !== null && JSON.stringify(config) !== JSON.stringify(latest?.config ?? {});
+  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed) { push.reset(); setAsking(true); } }}>
+    <Field label={t`New config (JSON object)`} hint={config ? undefined : t`That is not a JSON object.`}><textarea className="desk-input font-mono" rows={5} value={text} onChange={event => setDraft(event.target.value)} aria-invalid={!config} /></Field>
+    <button type="submit" className="desk-button-primary justify-self-start" disabled={!changed || push.isPending}>{push.isPending ? <><BoxArt size={16} mono />{t`Pushing…`}</> : t`Push new version`}</button>
+    <ConfirmDialog open={asking} title={t`Push this config?`} confirmLabel={t`Push new version`} pending={push.isPending} error={adapterError(push.error)}
+      message={t`The adapter fetches it at its next check and replaces its current settings.`} onCancel={() => setAsking(false)} onConfirm={() => { if (config) push.mutate(config); }} />
+  </form>;
+}
+
 /** The offline access cache status of each binding (never the digests) and the versioned config pushed to the adapter (decision 321f, g). */
 export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: number; adapter: AdapterSummary }) {
-  const client = useQueryClient();
   const caches = adapter.bindings.filter(row => row.capabilities.includes("access.cache"));
   const label = useTargetLabel(makerspaceId, caches);
-  const [text, setText] = useState("{}");
   const versions = useQuery({ queryKey: mediaKeys.configs(adapter.id), queryFn: () => mediaApi.configVersions(adapter.id) });
-  const push = useMutation({ mutationFn: (config: Record<string, unknown>) => mediaApi.pushConfig(adapter.id, config), onSuccess: () => { void client.invalidateQueries({ queryKey: mediaKeys.configs(adapter.id) }); } });
-  const config = parseConfig(text);
   return <div className="grid gap-6">
     <section className="grid gap-3" aria-label={t`Offline access`}>
       <h3 className="title-section">{t`Offline access`}</h3>
@@ -73,14 +90,11 @@ export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: 
     <section className="grid gap-3" aria-label={t`Config versions`}>
       <h3 className="title-section">{t`Config versions`}</h3>
       <p className="text-sm text-muted">{t`Settings the adapter fetches and confirms. Do not put passwords or tokens here; keep those on the adapter.`}</p>
-      <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (config) push.mutate(config); }}>
-        <Field label={t`New config (JSON object)`} hint={config ? undefined : t`That is not a JSON object.`}><textarea className="desk-input font-mono" rows={5} value={text} onChange={event => setText(event.target.value)} aria-invalid={!config} /></Field>
-        <button type="submit" className="desk-button-primary justify-self-start" disabled={!config || push.isPending}>{push.isPending ? <><BoxArt size={16} mono />{t`Pushing…`}</> : t`Push new version`}</button>
-      </form>
-      {push.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(push.error)}</p> : null}
-      <ul className="grid gap-2" aria-label={t`Pushed versions`}>{(versions.data ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm">
-        <strong>{t`Version ${ph({ version: row.version })}`}</strong><StatusPill label={ackLabel(row)} tone={row.ack_outcome === "applied" ? "success" : row.ack_outcome === "rejected" ? "danger" : "warn"} />
-        <span className="text-muted"><RelativeTime date={row.created_at} /></span>{row.ack_detail ? <span>{row.ack_detail}</span> : null}</li>)}</ul>
+      <LoadedForm query={versions} message={adapterErrorMessage}>{rows => <>
+        <PushConfig adapterId={adapter.id} versions={Array.isArray(rows) ? rows : []} />
+        <ul className="grid gap-2" aria-label={t`Pushed versions`}>{(Array.isArray(rows) ? rows : []).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm">
+          <strong>{t`Version ${ph({ version: row.version })}`}</strong><StatusPill label={ackLabel(row)} tone={row.ack_outcome === "applied" ? "success" : row.ack_outcome === "rejected" ? "danger" : "warn"} />
+          <span className="text-muted"><RelativeTime date={row.created_at} /></span>{row.ack_detail ? <span>{row.ack_detail}</span> : null}</li>)}</ul></>}</LoadedForm>
     </section>
   </div>;
 }

@@ -67,12 +67,12 @@ describe("AdapterBindings states", () => {
     wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Unbind/ }));
     expect(sent("DELETE", "/admin/adapter-bindings/b1")).toHaveLength(0);
-    const group = screen.getByRole("group", { name: /Confirm unbind/ });
+    const group = screen.getByRole("dialog", { name: /^Unbind/ });
     expect(within(group).getByText("Queued commands for it are dropped.")).toBeVisible();
     fireEvent.click(within(group).getByRole("button", { name: "Keep" }));
-    expect(screen.queryByRole("group", { name: /Confirm unbind/ })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Unbind/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: /Confirm unbind/ })).getByRole("button", { name: "Unbind" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /^Unbind/ })).getByRole("button", { name: "Unbind" }));
     await waitFor(() => expect(sent("DELETE", "/admin/adapter-bindings/b1")).toHaveLength(1));
   });
 
@@ -80,7 +80,7 @@ describe("AdapterBindings states", () => {
     respond({ "DELETE /admin/adapter-bindings/b1": new StructuredApiError(409, { detail: "x", code: "adapter_revoked" }) });
     const { unmount } = wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Unbind/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: /Confirm unbind/ })).getByRole("button", { name: "Unbind" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: /^Unbind/ })).getByRole("button", { name: "Unbind" }));
     expect(await screen.findByText("This adapter has been revoked and can no longer be used.")).toBeVisible();
     unmount();
     wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled switches={switches()} />);
@@ -102,6 +102,10 @@ describe("AdapterConfig states", () => {
     expect(screen.getByText("Use a whole number from 1 to 1440.")).toBeVisible();
     fireEvent.submit(screen.getByRole("form", { name: /Safety settings for Prusa/ }));
     expect(sent("PUT", "/admin/adapter-bindings/b1/config")).toHaveLength(0);
+    const box = screen.getByLabelText("Longest session (minutes)");
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Use a whole number from 1 to 1440.");
   });
 
   it("starts a value on the machine type's setting and sends nothing for a key left inheriting, keeping the pointer caps", async () => {
@@ -112,6 +116,9 @@ describe("AdapterConfig states", () => {
     await waitFor(() => expect(sent("PUT", "/admin/adapter-bindings/b1/config")).toHaveLength(1));
     expect(JSON.parse(sent("PUT", "/admin/adapter-bindings/b1/config")[0][1].body)).toEqual({ laser_max_power_pct: 40 });
     expect(await screen.findByText("Saved.")).toBeVisible();
+    // The message belongs to what was saved, so a new choice takes it away (screens-02b F28).
+    fireEvent.change(screen.getByLabelText("Where the value for Longest session (minutes) comes from"), { target: { value: "override" } });
+    await waitFor(() => expect(screen.queryByText("Saved.")).toBeNull());
   });
 
   it("shows a refused save in the form and disables saving on a revoked adapter", async () => {

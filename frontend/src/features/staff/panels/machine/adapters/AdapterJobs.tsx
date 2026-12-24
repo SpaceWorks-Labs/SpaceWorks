@@ -10,6 +10,7 @@ import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../../lib/useStepBackPage";
 
 type State = BindingJob["state"];
 const STATE: Record<State, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> = {
@@ -27,6 +28,7 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
   const [page, setPage] = useState(1);
   const query = new URLSearchParams({ page: String(page), ...(state ? { state } : {}) }).toString();
   const jobs = useQuery({ queryKey: adapterKeys.bindingJobs(makerspaceId, binding.id, query), queryFn: () => adaptersApi.bindingJobs(binding.id, query) });
+  const leaving = useStepBackPage(jobs, page, setPage);
   const apply = useJobMutation(makerspaceId);
   const [requestId, setRequestId] = useState("");
   const running = board.data?.lanes?.find(lane => lane.machine_id === binding.machine_id)?.running ?? [];
@@ -46,8 +48,8 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
             <option value="">{t`All jobs`}</option>{(Object.keys(STATE) as State[]).map(key => <option key={key} value={key}>{STATE[key].label}</option>)}</select></label>
       </form>
       {send.isError ? <p role="alert" className="text-danger">{adapterErrorMessage(send.error)}</p> : null}
-      {jobs.error ? <ErrorBlock error={jobs.error} resource={t`jobs`} onRetry={isRetryable(jobs.error) ? () => void jobs.refetch() : undefined} /> : null}
-      {jobs.isSuccess && !rows.length ? <p className="text-muted">{t`No jobs match.`}</p> : null}
+      {jobs.error && !leaving ? <ErrorBlock error={jobs.error} resource={t`jobs`} onRetry={isRetryable(jobs.error) ? () => void jobs.refetch() : undefined} /> : null}
+      {jobs.isSuccess && !leaving && !rows.length ? <p className="text-muted">{t`No jobs match.`}</p> : null}
       <ul className="grid gap-2" aria-label={t`Adapter jobs`}>{rows.map(job => <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3">
         <span className="min-w-0 flex-1"><strong className="block text-ink">{job.service_request_name}</strong>
           <span className="text-muted">{job.progress_percent !== null && job.state === "awaiting" ? `${job.progress_percent}%` : job.outcome === "completed" ? t`Completed` : job.outcome === "failed" ? t`Failed` : ""}

@@ -6,6 +6,7 @@ import { Field, RelativeTime, StatusPill } from "../../../../../components/ui";
 import { MultiLineChart } from "../../charts/MultiLineChart";
 import type { ChartData } from "../../charts/chartSpec";
 import { ArtifactGallery, artifactKindLabel } from "./ArtifactGallery";
+import { LoadedForm } from "../../../LoadedForm";
 import { adapterErrorMessage } from "./adapterCopy";
 import type { AdapterSummary, Binding } from "./adaptersApi";
 import { mediaApi, mediaKeys, type Detection, type DetectionKind, type Telemetry } from "./adaptersMediaApi";
@@ -35,7 +36,7 @@ export function AdapterArtifacts({ makerspaceId, adapter }: { makerspaceId: numb
     {select}
     <Field label={t`Kind`}><select className="desk-input" value={kind} onChange={event => setKind(event.target.value)}>
       {KINDS.map(value => <option key={value} value={value}>{value ? artifactKindLabel(value) : t`All kinds`}</option>)}</select></Field>
-    {list.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(list.error)}</p> : <ArtifactGallery rows={list.data?.results ?? []} getUrl={mediaApi.artifactUrl} />}
+    <LoadedForm query={list} message={adapterErrorMessage}>{page => <ArtifactGallery rows={page.results ?? []} getUrl={mediaApi.artifactUrl} />}</LoadedForm>
   </div>;
 }
 
@@ -69,7 +70,8 @@ export function AdapterDetections({ makerspaceId, adapter }: { makerspaceId: num
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{t`Staff and the job owner are notified. SpaceWorks never stops a machine because of a detection; that is your decision.`}</p>
     {select}
-    {list.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(list.error)}</p> : <DetectionList rows={list.data?.results ?? []} />}
+    {list.isError && list.data ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(list.error)}</p> : null}
+    <LoadedForm query={list} message={adapterErrorMessage}>{page => <DetectionList rows={page.results ?? []} />}</LoadedForm>
   </div>;
 }
 

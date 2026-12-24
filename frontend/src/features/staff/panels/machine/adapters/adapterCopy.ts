@@ -29,6 +29,52 @@ export function adapterErrorMessage(error: unknown): string {
   }
 }
 
+/** The same plain words as an Error, for the shared dialogs and lists that take one. */
+export const adapterError = (error: unknown): Error | undefined => error ? new Error(adapterErrorMessage(error)) : undefined;
+
+/** What a bridge says it is (`adapter_kind` in the hello message). */
+export function adapterKindLabel(kind: string): string {
+  switch (kind) {
+    case "fdm_printer": return t`Filament 3D printer`;
+    case "resin_printer": return t`Resin 3D printer`;
+    case "laser": return t`Laser cutter`;
+    case "cnc": return t`CNC machine`;
+    case "generic": return t`Other device`;
+    case "shelf_pointer": return t`Shelf pointer`;
+    case "label_printer": return t`Label printer`;
+    case "scanner": return t`Scanner`;
+    case "door": return t`Door`;
+    case "sensor": return t`Sensor`;
+    case "kiosk": return t`Kiosk`;
+    default: return kind.replace(/_/g, " ");
+  }
+}
+
+/** Every reason an access decision can carry (`REASONS` in `caps/access_authorize.py`), in the words staff use. */
+export const accessReasons = (): Record<string, string> => ({
+  ok: t`Allowed by the rules`, unknown_credential: t`Card, tag or PIN not recognised`, credential_locked: t`Credential locked`, credential_disabled: t`Credential disabled`,
+  pin_required: t`PIN needed with the card`, too_many_attempts: t`Too many wrong tries`, member_restricted: t`Member is restricted`, membership_required: t`Not an active member`,
+  waiver_acceptance_required: t`Waiver not accepted`, presence_required: t`Not checked in`, no_machine_access: t`No access to this machine`, machine_access_expired: t`Machine access expired`,
+  machine_quiz_required: t`Machine quiz not passed`, machine_unavailable: t`Machine not available`, machine_in_use: t`Machine in use`, session_already_live: t`A session is already running`,
+  session_closed: t`Session already closed`, sessions_off: t`Sessions are turned off`, locked_out: t`Machine locked out`, maintenance_lockout: t`Locked for overdue maintenance`, out_of_order: t`Out of order`,
+  booking_required: t`Booking needed`, booked_by_other: t`Booked by someone else`, booking_conflict: t`Clashes with a booking`, outside_opening_hours: t`Outside opening hours`,
+  supervision_required: t`Supervision needed`, area_not_clear: t`Work area not confirmed clear`, clear_confirmation_pending: t`Waiting for the area to be confirmed clear`,
+  interlock_open: t`Safety interlock open`, filter_alert: t`Filter needs attention`, capability_missing: t`Not offered by this target`, unsupported_target: t`Not possible at this target`,
+  internal_error_fail_closed: t`Refused because of an internal error`,
+});
+export const accessReasonLabel = (code: string) => accessReasons()[code] ?? code.replace(/_/g, " ");
+
+export const usageOutcomes = (): Record<string, string> => ({ completed: t`Completed`, failed: t`Failed`, stopped: t`Stopped`, timeout: t`Timed out` });
+
+export function credentialTypeLabel(type: string): string {
+  switch (type) {
+    case "card_qr": return t`Member card`;
+    case "nfc": return t`NFC tag`;
+    case "pin": return t`PIN`;
+    default: return type;
+  }
+}
+
 export function stateLabel(state: BindingState | undefined): string {
   switch (state) {
     case "idle": return t`Idle`;

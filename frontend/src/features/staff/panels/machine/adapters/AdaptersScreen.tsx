@@ -11,6 +11,7 @@ import { AdapterDetail } from "./AdapterDetail";
 import { AdapterCredentials } from "./AdapterCredentials";
 import { AdapterEnroll } from "./AdapterEnroll";
 import { AdapterTypeProfiles } from "./AdapterTypeProfiles";
+import { adapterKindLabel } from "./adapterCopy";
 import { isKioskAdapter } from "./AdapterKiosk";
 import { adapterKeys, adaptersApi, type AdapterSummary, type AdapterSwitches } from "./adaptersApi";
 
@@ -53,7 +54,7 @@ export function AdaptersScreen({ makerspaceId, switches, onBack }: {
           const bound = adapter.bindings.length;
           return <ListRow key={adapter.id} title={adapter.name} onClick={() => change({ adapter: adapter.id })}
             identity={{ kind: "icon", icon: "Settings", tone: "accent" }}
-            meta={<>{adapter.adapter_kind ? adapter.adapter_kind.replace(/_/g, " ") : t`Not introduced yet`}{switches.kiosk && isKioskAdapter(adapter) ? ` · ${t`Kiosk`}` : ""}
+            meta={<>{adapter.adapter_kind ? adapterKindLabel(adapter.adapter_kind) : t`Not introduced yet`}{switches.kiosk && isKioskAdapter(adapter) ? ` · ${t`Kiosk`}` : ""}
               {" · "}{adapter.capabilities.length ? plural(ph({ capabilitiesCount: adapter.capabilities.length }), { one: "# capability", other: "# capabilities" }) : t`no capabilities declared`}
               {" · "}{bound ? plural(bound, { one: "# bound target", other: "# bound targets" }) : t`nothing bound`}
               {" · "}{adapter.offline_since ? <>{t`Offline since `}<RelativeTime date={adapter.offline_since} /></> : adapter.last_seen_at ? <>{t`Last seen `}<RelativeTime date={adapter.last_seen_at} /></> : t`Never seen`}</>}

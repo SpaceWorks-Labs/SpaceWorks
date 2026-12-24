@@ -33,10 +33,10 @@ export function ShelfPointerLimits({ makerspaceId, binding }: { makerspaceId: nu
   return <form className="grid gap-3" aria-label={t`Laser limits`} onSubmit={event => { event.preventDefault(); if (powerNow !== undefined && secondsNow !== undefined) save.mutate(); }}>
     <Callout size="inline" tone="warn" lead={t`Safety.`} body={t`These limits are enforced by the server on everything sent to this pointer. A laser position with no on-time limit still stops after 60 seconds. Clear is never limited.`} />
     <Field label={t`Strongest laser power (percent, 1 to 100)`}>
-      <input className="desk-input w-32" inputMode="numeric" value={power} placeholder={t`No limit`} onChange={event => setPower(event.target.value)} /></Field>
+      <input className="desk-input w-32" inputMode="numeric" value={power} placeholder={t`No limit`} onChange={event => { save.reset(); setPower(event.target.value); }} /></Field>
     {powerNow === undefined ? <p role="alert" className="text-xs text-danger">{t`Use a whole number from 1 to 100, or leave it empty.`}</p> : null}
     <Field label={t`Longest time it may stay on (seconds, 1 to 600)`}>
-      <input className="desk-input w-32" inputMode="numeric" value={seconds} placeholder={t`No limit`} onChange={event => setSeconds(event.target.value)} /></Field>
+      <input className="desk-input w-32" inputMode="numeric" value={seconds} placeholder={t`No limit`} onChange={event => { save.reset(); setSeconds(event.target.value); }} /></Field>
     {secondsNow === undefined ? <p role="alert" className="text-xs text-danger">{t`Use a whole number from 1 to 600, or leave it empty.`}</p> : null}
     {save.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error)}</p> : null}
     {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}

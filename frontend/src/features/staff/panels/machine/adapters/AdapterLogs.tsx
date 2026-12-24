@@ -12,6 +12,8 @@ import { SearchField } from "../../../../../components/ui/SearchField";
 
 type Kind = "commands" | "events" | "access" | "usage";
 
+/** The server answers these two lists with the newest 50 rows and no further pages. */
+const LATEST = 50;
 const commandTone = (status: AdapterCommand["status"]) => status === "succeeded" ? "success" as const : status === "failed" || status === "expired" ? "danger" as const : "warn" as const;
 
 function commandStatusLabels(): Record<AdapterCommand["status"], string> {
@@ -49,6 +51,7 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
         <option value="">{t`All targets`}</option>{adapter.bindings.map(row => <option key={row.id} value={row.id}>{nameOf(row.id)}</option>)}</select></Field>
       <Field label={t`Search`}><SearchField className="desk-input" value={text} onChange={event => setText(event.target.value)} /></Field>
     </div>}
+    {!lists && (query.data?.length ?? 0) >= LATEST ? <p className="text-sm text-muted">{t`Only the latest ${ph({ count: LATEST })} are listed, and the search covers those.`}</p> : null}
     {!lists && query.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(query.error)}</p> : null}
     {!lists && query.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     {lists ? null : kind === "commands" ? <ul className="grid gap-2" aria-label={t`Commands`}>{commandRows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">

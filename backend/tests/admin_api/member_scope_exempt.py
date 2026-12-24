@@ -578,7 +578,6 @@ integrations.delivery_views.DeliveryTestView.post
 integrations.messaging.views_settings.MessagingSettingsView.get
 integrations.messaging.views_templates.WhatsAppTemplateCatalogView.get
 integrations.messaging.views_templates.WhatsAppTemplateListView.get
-integrations.messaging.views_templates.WhatsAppTemplateListView.post
 integrations.messaging.views_test.MessagingTestView.post
 integrations.reminder_views.ReminderPreviewView.post
 inventory.equipment_kit_views.KitArchiveView.post

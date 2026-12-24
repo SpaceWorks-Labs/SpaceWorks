@@ -17,7 +17,7 @@ class StocktakeCancelView(APIView):
 
     @extend_schema(tags=["Stocktake"], summary="Cancel a stocktake that has not been applied",
                    description="Changes no stock. Allowed for the person who started it or a manage_makerspace approver.",
-                   request=EmptySerializer, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES})
+                   request=None, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES})
     def post(self, request, pk, *args, **kwargs):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
         return Response(StocktakeSerializer(cancel_stocktake(request.user, stocktake)).data)

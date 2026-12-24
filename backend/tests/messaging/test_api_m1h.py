@@ -87,10 +87,11 @@ def test_all_messaging_routes_have_openapi_operations():
     paths = schema["paths"]
     assert "get" in paths["/api/v1/me/messaging"]
     assert "post" in paths["/api/v1/me/messaging/consent"]
-    for suffix, methods in {"messaging-settings": {"get", "patch"}, "whatsapp-templates": {"get", "post"},
+    for suffix, methods in {"messaging-settings": {"get", "patch"}, "whatsapp-templates": {"get"},
                             "whatsapp-templates/catalog": {"get"}}.items():  # decision 1129(c): the detail route lost PATCH/DELETE
         path = f"/api/v1/admin/makerspace/{{makerspace_id}}/{suffix}"
         assert methods <= paths[path].keys()
+    assert "post" not in paths["/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates"]  # the retired writer
 
 
 def test_member_session_allowlist_is_exact_for_messaging():

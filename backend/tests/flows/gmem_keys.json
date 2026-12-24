@@ -1252,10 +1252,6 @@
 "POST"
 ],
 [
-"whatsapp-template-list",
-"POST"
-],
-[
 "whatsapp-twilio-inbound",
 "POST"
 ],

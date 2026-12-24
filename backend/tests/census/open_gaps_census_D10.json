@@ -2888,7 +2888,6 @@
 "POST /api/v1/admin/makerspace/<int:makerspace_id>/tenant-migration/pairings/<uuid:pairing_id>/archive-source [apps.tenant_migration.views_cutover.SourceArchiveView.post]",
 "POST /api/v1/admin/makerspace/<int:makerspace_id>/tenant-migration/pairings/<uuid:pairing_id>/recover [apps.tenant_migration.views_cutover.SourceRecoverView.post]",
 "POST /api/v1/admin/makerspace/<int:makerspace_id>/verify-domain [apps.admin_api.views_domain_verification.MakerspaceVerifyDomainView.post]",
-"POST /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates [apps.integrations.messaging.views_templates.WhatsAppTemplateListView.post]",
 "POST /api/v1/admin/makerspaces [apps.admin_api.views_makerspaces.MakerspaceListCreateView.post]",
 "POST /api/v1/admin/makerspaces/<int:makerspace_id>/card-designs [apps.card_designs.views_designs.SpaceCardDesignListView.post]",
 "POST /api/v1/admin/makerspaces/<int:makerspace_id>/card-photo-batches [apps.card_designs.views_photo_batch.PhotoBatchCreateView.post]",

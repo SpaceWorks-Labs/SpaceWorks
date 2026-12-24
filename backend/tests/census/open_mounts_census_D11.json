@@ -11951,13 +11951,6 @@
 "declared"
 ],
 [
-"api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates",
-"whatsapp-template-list",
-"POST",
-"apps.integrations.messaging.views_templates.WhatsAppTemplateListView",
-"declared"
-],
-[
 "api/v1/integrations/messaging/twilio/platform/status",
 "messaging-twilio-platform-status",
 "POST",

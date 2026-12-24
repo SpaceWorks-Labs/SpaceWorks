@@ -175,6 +175,7 @@ def test_all_discovered_tenant_locations_receive_transport_parameters():
     # Decision 1129(c): whatsapp-templates PATCH/DELETE declare no method any more (the view is create/list/catalog only).
     retired = {f"{method}:/api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/<int:pk>:path:makerspace_id"
                for method in ("PATCH", "DELETE")}
+    retired.add("POST:/api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates:path:makerspace_id")
     assert confirmed_browser_cases() - retired <= {f"{op.method}:{op.path}:{location}:{key}" for op, location, key in candidates()}
     assert actual == expected
     live = {f"{op.method}:{op.path}:{location}:{key}-{transport}"

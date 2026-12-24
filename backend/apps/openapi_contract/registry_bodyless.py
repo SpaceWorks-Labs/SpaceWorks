@@ -30,8 +30,8 @@ BODYLESS_POSTS = {
     "apps.admin_api.views_email_templates_space": ("EmailTemplateResetView",),
     "apps.admin_api.views_email_templates_types": ("MachineTypeEmailTemplateResetView",),
     "apps.admin_api.views_invitation_requests": ("InvitationRequestDeclineView",),
-    "apps.admin_api.views_machine_jobs": ("QueueNowView", "UncollectedView",),
-    "apps.admin_api.views_machine_service_actions": ("MachineServiceCloseFailedView", "MachineServiceReprintView",),
+    "apps.admin_api.views_machine_jobs": ("UncollectedView",),
+    "apps.admin_api.views_machine_service_actions": ("MachineServiceCloseFailedView",),
     "apps.admin_api.views_machine_sessions": ("MachineSessionConfirmView", "MachineSessionStopView",),
     "apps.admin_api.views_machines_actions": ("MachineRetireView", "MachineUnretireView",),
     "apps.admin_api.views_member_capabilities": ("AdminMembershipUnverifyView", "AdminMembershipVerifyView",),
@@ -93,10 +93,9 @@ BODYLESS_POSTS = {
     # Image adapter: "test" is a signed health check against the SAVED settings.
     "apps.card_designs.views_image_adapter": ("SpaceImageAdapterTestView", "PlatformImageAdapterTestView"),
     "apps.devices.views_identity": ("DeviceEnrollmentCreateView", "DeviceRevokeView",),
-    "apps.devices.views_printers": ("PrinterJobApplyView",),
     "apps.events.certificates.library_artwork_views": ("LibraryArtworkFinalizeView",),
     "apps.events.contributions.views_crew": ("CrewRemoveView", "CrewWithdrawView",),
-    "apps.events.id_cards_views": ("EventIdCardListView",),
+    "apps.events.id_cards_views": ("EventIdCardListView", "EventIdCardReissueView",),
     "apps.events.submissions.views_fees": ("EntryFeeView",),
     "apps.events.views_admin_event_detail": ("EventCancelView", "EventCompleteView",),
     "apps.events.views_admin_registrations": (
@@ -105,7 +104,6 @@ BODYLESS_POSTS = {
     ),
     "apps.events.views_calendar_feeds_r2": ("PersonalFeedSettingsView",),
     "apps.events.views_certificate_templates": ("EventCertificateArtworkFinalizeView",),
-    "apps.events.views_checkin_station_admin": ("EventStationRotateView",),
     "apps.events.views_collaborators": ("EventCollaborationRemoveView",),
     "apps.events.views_feedback_admin": (
         "EventCertificateReissueView", "EventFeedbackSurveyCloseView", "EventFeedbackSurveyOpenView",
@@ -126,7 +124,6 @@ BODYLESS_POSTS = {
     "apps.events.views_staff_grants": ("EventStaffGrantRevokeView", "EventStaffInviteRevokeView",),
     "apps.events.views_staff_tools": ("EventRegistrationRestoreView",),
     "apps.events.views_ticketing": ("EventPromoRevokeView",),
-    "apps.events.views_ticketing_claims": ("TicketTransferAcceptView",),
     "apps.events.views_ticketing_money": ("EventVenueFeeChargeView",),
     "apps.events.views_ticketing_orders": ("MemberOrderCancelView", "MemberOrderChaseView",),
     "apps.hardware_requests.cron_views": ("ReturnReminderCronView",),
@@ -136,6 +133,7 @@ BODYLESS_POSTS = {
         "HostingRequestResendLinkView", "MakerspaceHostingInvitationCancelView", "OrganizationHostingInvitationCancelView",
     ),
     "apps.id_programmes.views_archive": ("ProgrammeArchiveView", "ProgrammeUnarchiveView",),
+    "apps.id_programmes.views_card_erase": ("ProgrammeCardEraseView",),
     "apps.id_programmes.views_cards": ("ProgrammeCardEmailView",),
     "apps.integrations.notification_slack_views": ("SlackInstallStartView",),
     "apps.inventory.views_watch": ("PublicInventoryWatchView",),
@@ -165,6 +163,7 @@ BODYLESS_POSTS = {
         "ReportExportJobTicketView", "AggregateReportExportJobTicketView",
     ),
     "apps.operations.views_platform_tenant_reports": ("PlatformTenantReportJobView", "PlatformTenantReportTicketView"),
+    "apps.operations.views_stocktake_cancel": ("StocktakeCancelView",),
     "apps.operations.views_stocktake": (
         "StocktakeApplyAdjustmentsView", "StocktakeApproveView", "StocktakeCompleteView",
     ),
@@ -182,7 +181,6 @@ BODYLESS_POSTS = {
     "apps.payments_rail.views_member_mobile": ("MemberMobilePaymentIntentView",),
     "apps.payments_rail.views_pay_link_checkout": ("PublicPayLinkCheckoutView",),
     "apps.presence.views": ("PresenceEndView",),
-    "apps.admin_api.views_machine_access": ("MachineAccessRevokeView",),
     "apps.admin_api.views_member_unit_links": ("MemberImportReviewApproveView", "MemberImportReviewRejectView"),
     "apps.admin_api.views_member_units": ("MemberUnitArchiveView", "MemberUnitRestoreView"),
     "apps.groupings.views_structure": (

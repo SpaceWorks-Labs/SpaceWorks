@@ -35,10 +35,6 @@ def facts_for(operation, world):
     # 1290 sweep: use a registered staff chat projection; backend/apps/integrations/chat_templates.py:44-62
     if name == "admin-chat-templates" and method == "POST":
         return {"feature": "hardware_requests", "event": "overdue_escalated", "text_body": "A loan is overdue."}
-    # 1290 sweep: reach the retired writer with a valid, reviewed template binding; backend/apps/integrations/messaging/projections.py:39-42 and views_templates.py:40-48
-    if name == "whatsapp-template-list" and method == "POST":
-        return {"feature": "hardware_requests", "event": "deposit_raised", "audience": "staff",
-                "template_name": "d07_deposit_raised", "language": "en", "parameters": ["request.id"]}
     # 1290 sweep: hide a real skill on a visible local community membership; backend/apps/makerspaces/showcase_views_space.py:178-191
     if name == "admin-showcase-hides" and method == "POST":
         from apps.makerspaces.models_account_profile import AccountProfile

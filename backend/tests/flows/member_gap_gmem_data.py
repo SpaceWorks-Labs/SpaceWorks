@@ -247,7 +247,6 @@ ROLES_TENANCY = [
     ('telegram-test-alert', 'POST', 'ANON', 'SELF'),
     ('token', '*', 'PUB', 'PUBT'),
     ('whatsapp-meta-webhook', 'POST', 'PUB', 'PUBT'),
-    ('whatsapp-template-list', 'POST', 'ANON', 'SELF'),
     ('whatsapp-twilio-inbound', 'POST', 'PUB', 'PUBT'),
     ('whatsapp-twilio-status', 'POST', 'PUB', 'PUBT'),
     ('whatsapp-twilio-template-refresh', 'POST', 'ANON', 'SELF'),

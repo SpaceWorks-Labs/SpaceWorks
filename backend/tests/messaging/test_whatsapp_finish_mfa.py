@@ -1,12 +1,11 @@
-"""MEMBER-FINISH-A (decisions 1208, 1220): the WhatsApp Meta webhook closed, and the template-list POST live and closed.
+"""MEMBER-FINISH-A (decisions 1208, 1220): the WhatsApp Meta webhook closed, and the template list without its retired POST.
 
 The Meta webhook is provider-authenticated, so "closed" is every way a callback can fail to authenticate for its URL:
 the wrong generation, the wrong phone-number id, the wrong body signature, no signature, or another space's URL. Each is
 exactly 403 `invalid_webhook` and leaves no receipt; the signed, correctly addressed callback is the home control (200).
 
-The template-list POST goes through `save_binding`, which is the retired legacy writer (decision 1129(c)): with the
-notification reconciliation complete it is 410 `legacy_messaging_retired`, while it is still
-reconciling it is 503 `notification_cutover_closed`; either way no binding is written. An archived space is closed to its own manager.
+The template-list POST only ever called the retired legacy writer, so it is gone (decision 1129(c)): 405 in every
+reconciliation state, and no binding is written. An archived space is closed to its own manager.
 """
 import hashlib
 import hmac
@@ -77,39 +76,34 @@ def test_the_meta_handshake_refuses_a_wrong_verify_token_and_a_wrong_mode_with_t
         assert (refused.status_code, refused.data["code"]) == (403, "invalid_webhook")
 
 
-def test_the_template_list_post_is_the_retired_writer_410_when_reconciled_and_503_while_reconciling_and_writes_nothing(space, manager, client):
+@pytest.mark.parametrize("reconciled", [True, False])
+def test_the_template_list_post_is_gone_405_whatever_the_reconciliation_state_and_writes_nothing(space, manager, client, reconciled):
     client.force_authenticate(manager)
-    url = reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk})
-    body = dict(binding(is_active=True))
     cutover = state()
-    cutover.reconciled_at = timezone.now()
+    cutover.reconciled_at = timezone.now() if reconciled else None
     cutover.save(update_fields=["reconciled_at"])
-    reconciled = client.post(url, body, format="json")
-    assert (reconciled.status_code, reconciled.data["code"]) == (410, "legacy_messaging_retired")
-    cutover.reconciled_at = None
-    cutover.save(update_fields=["reconciled_at"])
-    reconciling = client.post(url, body, format="json")
-    assert (reconciling.status_code, reconciling.data["code"]) == (503, "notification_cutover_closed")
-    assert not WhatsAppTemplateBinding.objects.exists()
-
-
-def test_the_template_list_post_refuses_an_invalid_body_400_before_the_writer_and_a_member_with_404(space, manager, member, client):
     url = reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk})
-    client.force_authenticate(manager)
-    invalid = client.post(url, {**binding(), "language": "en-AU"}, format="json")
-    assert (invalid.status_code, set(invalid.data)) == (400, {"language"})
-    client.force_authenticate(member)
-    refused = client.post(url, binding(), format="json")
-    missing = client.post(reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk + 9999}), binding(), format="json")
-    assert refused.status_code == missing.status_code == 404
+    for body in (binding(is_active=True), {**binding(), "language": "en-AU"}):
+        assert client.post(url, body, format="json").status_code == 405
+    assert client.get(url).status_code == 200
     assert not WhatsAppTemplateBinding.objects.exists()
 
 
-def test_the_template_list_post_on_an_archived_space_is_closed_to_its_own_manager_exactly_404(space, manager, client):
+def test_the_template_list_post_says_the_same_405_to_a_member_and_about_a_missing_space(space, member, client):
+    client.force_authenticate(member)
+    for pk in (space.pk, space.pk + 9999):
+        url = reverse("whatsapp-template-list", kwargs={"makerspace_id": pk})
+        assert client.post(url, binding(), format="json").status_code == 405
+        assert client.get(url).status_code == 404
+    assert not WhatsAppTemplateBinding.objects.exists()
+
+
+def test_the_template_list_of_an_archived_space_is_closed_to_its_own_manager_exactly_404(space, manager, client):
     client.force_authenticate(manager)
     Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
     url = reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk})
-    closed = client.post(url, binding(), format="json")
-    unknown = client.post(reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk + 9999}), binding(), format="json")
+    closed = client.get(url)
+    unknown = client.get(reverse("whatsapp-template-list", kwargs={"makerspace_id": space.pk + 9999}))
     assert closed.status_code == unknown.status_code == 404
+    assert client.post(url, binding(), format="json").status_code == 405
     assert not WhatsAppTemplateBinding.objects.exists()

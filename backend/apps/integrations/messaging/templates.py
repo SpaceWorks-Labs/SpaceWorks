@@ -48,8 +48,3 @@ def binding_for(makerspace, sender, feature, event, audience):
     owner = makerspace if sender.provider_source == "own" else None
     return WhatsAppTemplateBinding.objects.filter(makerspace=owner, business_account_id=sender.business_account_id,
         feature=feature, event=event, audience=audience, is_active=True, needs_review=False).first()
-
-
-def save_binding(actor, space, values, pk=None, *, delete=False):
-    from apps.integrations.notification_legacy_api import deny_legacy_write
-    deny_legacy_write()

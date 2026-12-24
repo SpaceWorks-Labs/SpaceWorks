@@ -213,7 +213,6 @@ REVIEWED_OPERATIONS = [
     "PATCH /api/v1/integrations/makerspace/{makerspace_id}/channels/{channel}",
     "POST /api/v1/admin/makerspace/{makerspace_id}/messaging-settings/test",
     "POST /api/v1/admin/makerspace/{makerspace_id}/reminder-messaging/preview",
-    "POST /api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates",
     "POST /api/v1/integrations/makerspace/{makerspace_id}/channels-test",
     "POST /api/v1/integrations/makerspace/{makerspace_id}/discord/inbound",
     "POST /api/v1/integrations/makerspace/{makerspace_id}/discord/installation",
@@ -237,7 +236,7 @@ REVIEWED_OPERATIONS = [
 ]
 
 
-def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_success():
+def test_reviewed_messaging_operations_have_titles_and_the_legacy_write_is_gone():
     from apps.integrations.messaging.urls import member_urlpatterns, staff_urlpatterns
 
     patterns = [path("api/v1/", include(member_urlpatterns)), path("api/v1/admin/", include(staff_urlpatterns))]
@@ -258,7 +257,3 @@ def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_succe
             assert operation.get("summary"), operation["operationId"]
     # A new messaging route fails here by name until someone has reviewed it and listed it.
     assert sorted(reviewed) == REVIEWED_OPERATIONS
-
-    post = paths["/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates"]["post"]
-    assert {"410", "503"} <= set(post["responses"])
-    assert not any(code.startswith("2") for code in post["responses"])

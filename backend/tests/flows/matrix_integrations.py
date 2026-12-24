@@ -218,9 +218,6 @@ EDIT_FLOW_MATRIX = {
         "generic",
         states={"live": ["tests/census/test_provider_webhooks_census_D02.py::test_whatsapp_meta_stop_redelivery_keeps_one_ingress_receipt", "tests/integrations/test_reconciliation_signed_webhooks.py::test_signed_meta_alias_only_stop_is_durable_without_sms_identity", "tests/p3_wire/test_whatsapp.py::test_mounted_meta_webhook_enforces_handshake_signature_and_generation"]},
     ),
-    ("whatsapp-template-list", "POST"): E(
-        "generic",
-    ),
     ("whatsapp-twilio-inbound", "POST"): E(
         "generic",
         states={"live": ["tests/integrations/test_fm_callback_urls.py::test_recreated_channel_keeps_old_callback_identity_and_expiry", "tests/integrations/test_reconciliation_signed_webhooks.py::test_bad_twilio_signature_does_not_create_receipt_or_suppression", "tests/integrations/test_reconciliation_signed_webhooks.py::test_signed_twilio_stop_is_stored_while_channel_is_disabled"], "closed_or_archived": ["tests/integrations/test_reconciliation_signed_webhooks.py::test_retired_twilio_secret_authenticates_only_its_old_generation"]},

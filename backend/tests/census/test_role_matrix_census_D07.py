@@ -953,8 +953,8 @@ def assert_role_matrix(op, world, settings, transport, *, committed=False):
         _assert_role_matrix(op, world, settings, transport, committed=committed, fixture_storage=fixture_storage)
 
 
-def assert_retired_whatsapp_writer(world, clients, prepared, clauses):
-    # 1290 sweep: preserve the role gate and prove the exact compatibility refusal on both sides of reconciliation; backend/apps/integrations/messaging/views_templates.py:40-48, templates.py:60-62 and backend/apps/integrations/notification_legacy_api.py:7-16
+def assert_retired_messaging_writer(world, clients, prepared, clauses):
+    # 1290 sweep: preserve the role gate and prove the exact compatibility refusal on both sides of reconciliation; backend/apps/integrations/notification_legacy_api.py:7-16
     from django.utils import timezone
     from apps.integrations.models_cutover import NotificationCutover
     from tests.census.adapters.d07_authority import ADMITTED, recorded_authority, verdict, verify_policy
@@ -1243,8 +1243,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         assert verdict(clauses, control_slug, held(control_slug)) == ADMITTED
         assert "approve_card_designs" not in held(control_slug)
     # 1290 sweep: no deployment state can write through this compatibility endpoint; backend/apps/integrations/messaging/templates.py:60-62 and notification_legacy_api.py:13-16
-    if case in {("whatsapp-template-list", "POST"), ("messaging-settings", "PATCH")}:  # 1290 sweep: verify both reconciliation states for the documented retired settings writer; backend/apps/integrations/messaging/settings_service.py:69-71 and notification_legacy_api.py:13-16
-        assert_retired_whatsapp_writer(world, clients, prepared, clauses)
+    if case == ("messaging-settings", "PATCH"):  # 1290 sweep: verify both reconciliation states for the documented retired settings writer; backend/apps/integrations/messaging/settings_service.py:69-71 and notification_legacy_api.py:13-16
+        assert_retired_messaging_writer(world, clients, prepared, clauses)
         return
     if committed and op.bare_name == "finance-event-payout-export-download":  # 1290 sweep: retain the exact admitted response check and use the reviewed CSV witness; backend/apps/payments/event_payouts/views_finance.py:138-146
         from tests.census.inv_lane_c_09_D07 import WITNESSES  # 1290 sweep: retain the exact admitted response check and use the reviewed CSV witness; backend/apps/payments/event_payouts/views_finance.py:138-146

@@ -3,7 +3,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.integrations.messaging.projections import PROJECTION_KEYS, project_context
 from apps.integrations.messaging.serializers import WhatsAppBindingSerializer
-from apps.integrations.messaging.templates import save_binding, validate_binding
+from apps.integrations.messaging.templates import validate_binding
 from tests.messaging.canonical_helpers import whatsapp_channel
 
 pytestmark = pytest.mark.django_db
@@ -32,11 +32,8 @@ def own_meta(business_account_id):
 
 def test_binding_and_sender_waba_change_requires_review(space, manager):
     from apps.integrations.models_endpoints import WhatsAppTemplate
-    from apps.integrations.notification_legacy_api import LegacyMessagingRetired
-    # D1: the duplicate legacy binding writer is retired; canonical templates bind to
+    # D1: the duplicate legacy binding writer is gone; canonical templates bind to
     # the configured installation and a sender/WABA change requires fresh review.
-    with pytest.raises(LegacyMessagingRetired):
-        save_binding(manager, space, binding())
     config = whatsapp_channel(space, manager, credentials=own_meta("456"))
     assert config.sender_key == "meta:456:321"
     row = WhatsAppTemplate.objects.create(configuration=config, feature="hardware_requests", event="accepted",

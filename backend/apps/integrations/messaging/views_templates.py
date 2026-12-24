@@ -8,11 +8,12 @@ from apps.integrations.models import WhatsAppTemplateBinding
 from apps.openapi_errors import errors
 from .projections import PROJECTION_KEYS
 from .serializers import MessagingCatalogEntrySerializer, WhatsAppBindingSerializer, WhatsAppBindingPageSerializer
-from .templates import WHATSAPP_LANGUAGES, save_binding
-from .views_settings import settings_space, staff_space
+from .templates import WHATSAPP_LANGUAGES
+from .views_settings import settings_space
 
 
 class WhatsAppTemplateListView(APIView):
+    """Read only. Decision 1129(c) also covers creating a binding here: the POST could only answer that the writer is retired."""
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=["Messaging"], summary="List WhatsApp template bindings", responses={200: WhatsAppBindingPageSerializer, **errors(401, 403, 404)})
@@ -22,15 +23,6 @@ class WhatsAppTemplateListView(APIView):
         paginator.page_size = 24
         rows = WhatsAppTemplateBinding.objects.filter(makerspace=space).order_by("pk")
         return paginator.get_paginated_response(WhatsAppBindingSerializer(paginator.paginate_queryset(rows, request), many=True).data)
-
-    @extend_schema(tags=["Messaging"], summary="Check legacy WhatsApp template write availability",
-                   description="Template writes are retired after reconciliation. Use notification channel settings.",
-                   request=WhatsAppBindingSerializer, responses=errors(400, 401, 403, 404, 410, 423, 503))
-    def post(self, request, makerspace_id):
-        space = staff_space(request.user, makerspace_id)
-        serializer = WhatsAppBindingSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        save_binding(request.user, space, serializer.validated_data)
 
 
 class WhatsAppTemplateDetailView(APIView):

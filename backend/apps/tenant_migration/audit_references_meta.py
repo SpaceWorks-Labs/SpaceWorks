@@ -77,8 +77,9 @@ _add_references(AUDIT_META_REFERENCES, _reference(
 _add_references(AUDIT_META_REFERENCES, _reference(
     S, None,
     ("event.stage_form.draft_bound", "creation_operation_id"),
-    ("problem_report.triaged", "quantities[].item_id"),
 ))
+from .audit_references_wrapped import EDGES as WRAPPED_AUDIT_EDGES  # noqa: E402
+_add_references(AUDIT_META_REFERENCES, WRAPPED_AUDIT_EDGES)
 
 _add_references(AUDIT_META_REFERENCES, _reference(
     R, "events.Event",

@@ -11,10 +11,9 @@ import apps
 from apps.audit import constants as audit_constants
 from apps.data_export.models import EXPORTED_MODELS
 
-from .audit_references import (
-    AUDIT_META_REFERENCES,
-    AuditReferenceDisposition,
-)
+from .audit_reference_values import NOT_ROW_IDS, looks_like_audit_id, queried_id_columns
+from .audit_reference_wrappers import wrapper_calls
+from .audit_references import AUDIT_META_REFERENCES, AuditReferenceDisposition
 
 
 APPS_DIR = Path(apps.__file__).resolve().parent
@@ -39,22 +38,6 @@ class AuditMetaDiscovery:
     meta_paths: frozenset[tuple[str, str]]
     id_paths: frozenset[tuple[str, str]]
     unresolvable: tuple[UnresolvableAuditCall, ...]
-
-
-def looks_like_audit_id(key, value):
-    """Narrow ID rule: id/_id/_ids names, ``.pk``, or values_list("pk")."""
-    name_match = key == "id" or key.endswith(("_id", "_ids"))
-    pk_attribute = isinstance(value, ast.Attribute) and value.attr == "pk"
-    pk_values_list = any(
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "values_list"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-        and node.args[0].value == "pk"
-        for node in ast.walk(value)
-    )
-    return name_match or pk_attribute or pk_values_list
 
 
 def audit_action_literals(tree):
@@ -108,11 +91,11 @@ def _is_context_audit(node):
 
 
 def discover_audit_meta_references(apps_dir=APPS_DIR):
-    actions, meta_paths, id_paths, unresolved = set(), set(), set(), []
+    actions, meta_paths, id_paths, unresolved, trees = set(), set(), set(), [], {}
     for path in sorted(Path(apps_dir).rglob("*.py")):
         if "migrations" in path.parts:
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+        trees[path] = tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         module_aliases, direct_names = _audit_record_imports(tree)
         action_literals = audit_action_literals(tree)
         for node in ast.walk(tree):
@@ -145,6 +128,19 @@ def discover_audit_meta_references(apps_dir=APPS_DIR):
                 continue
             if action is not None:
                 _discover_dict(action, meta, "", meta_paths, id_paths, unresolved, path, node)
+    for path, node, names, meta in wrapper_calls(trees, apps_dir):
+        if not isinstance(meta, ast.Dict):
+            unresolved.append(_unresolved(path, node, "non-literal meta"))
+            continue
+        actions |= names
+        for action in names or {None}:  # an unread action matters only when the metadata names an id
+            paths, ids = set(), set()
+            _discover_dict(action, meta, "", paths, ids, unresolved, path, node)
+            if action is not None:
+                meta_paths |= paths
+                id_paths |= ids
+            elif ids:
+                unresolved.append(_unresolved(path, node, "dynamic action"))
     return AuditMetaDiscovery(
         frozenset(actions), frozenset(meta_paths), frozenset(id_paths), tuple(unresolved)
     )
@@ -154,7 +150,7 @@ def validate_audit_meta_references(declarations=AUDIT_META_REFERENCES, *, discov
     from .reference_guards import ReferenceRegistryError
 
     discovery = discovery or discover_audit_meta_references()
-    missing = discovery.id_paths - set(declarations)
+    missing = discovery.id_paths - set(declarations) - NOT_ROW_IDS
     if missing:
         raise ReferenceRegistryError(
             f"audit meta ID paths drifted; missing={sorted(missing)}"
@@ -207,6 +203,7 @@ def _discover_dict(action, mapping, prefix, meta_paths, id_paths, unresolved, pa
         meta_paths.add((action, current))
         if looks_like_audit_id(key, value):
             id_paths.add((action, current))
+        id_paths |= {(action, f"{current}[].{column}") for column in queried_id_columns(value)}
         if isinstance(value, ast.Dict):
             _discover_dict(action, value, current, meta_paths, id_paths, unresolved, path, call)
         elif isinstance(value, ast.DictComp) and _dict_key_looks_like_id(value.key):

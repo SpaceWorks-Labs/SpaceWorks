@@ -9044,6 +9044,8 @@ change with chunked upload. It accommodates an 8 MiB chunk, not the legacy whole
   its subject becomes an id reserved from that model's sequence, so no live or future row can match it, and an
   `ExternalTenantReference` (`payments.Payment`, `subject_id`, state `purged`) marks it
   (`purged_payment_subjects.py`). Never drop or refuse a payment for a missing subject.
+- **Every id in audit metadata is declared, whichever helper writes it.** The source scan follows helper functions
+  (`audit_reference_wrappers.py`) and looks at values, not only at names (`audit_reference_values.py`).
 - **A row that names a deleted record by a plain number never stops a move.** A number in an ordinary column or in
   JSON goes through `tenant_migration/soft_references.py`: when the archive does not hold that record, the row gets
   a number no record will ever have (a link is left empty), and the import report counts it in

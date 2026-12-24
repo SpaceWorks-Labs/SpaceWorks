@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from apps.events import unit_scope
 from apps.audit.services import record
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError, check_version, require_state
@@ -119,7 +120,15 @@ def create(*, actor, event_id, payload, mentor_origin=False):
         permission="mentor_queue" if mentor_origin else False, authorize=authorize, mutate=mutate, status=201, capability_command="mentoring.help_workflow.create")
 
 
+def _require_asker(actor, event, row):
+    """A teamless request names its asker: another unit's is as absent as a missing one (2196)."""
+    if row.team_id is None:
+        unit_scope.require(actor, event.makerspace_id, row.raised_by_id)
+
+
 def _detail_access(actor, event, row, *, member_surface=False):
+    if not member_surface:
+        _require_asker(actor, event, row)
     if member_surface:
         _asker(actor, event, row)
     elif not policy.queue_manager(actor, event):
@@ -137,6 +146,8 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
 
     def authorize(event):
         current = get_object_or_404(EventHelpRequest, pk=help_id, event=event)
+        if not member_surface:
+            _require_asker(actor, event, current)
         if member_surface:
             _asker(actor, event, current)
         elif action in ("reopen", "assign"):

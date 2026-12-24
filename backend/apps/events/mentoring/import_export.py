@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 import csv
 import io
+from apps.events import unit_scope
 from apps.accounts.rbac import Action, can
 from apps.events import event_authority
 from apps.events.contributions.errors import ProgrammeError
@@ -56,10 +57,14 @@ def export_teams(*, actor, event, format, practice_run_id=None):
     ids = ports().teams.ids(event_id=event.pk, practice_run_id=practice_run_id)
     if len(ids) > 500:
         raise ProgrammeError("export_too_large", gettext("Export at most 500 teams at a time."), status=413)
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)  # decision 2196: an export names people
     rows = []
     for pk in ids:
         ports().teams.require_practice(event_id=event.pk, team_id=pk, practice_run_id=practice_run_id)
-        rows.append({"team_id": pk, "member_ids": ports().teams.member_ids(event_id=event.pk, team_id=pk),
+        members = ports().teams.member_ids(event_id=event.pk, team_id=pk)
+        if allowed is not None:
+            members = type(members)(person for person in members if person in allowed)
+        rows.append({"team_id": pk, "member_ids": members,
             "alias": ports().teams.alias(event_id=event.pk, team_id=pk)})
     result = encode(rows, format=format)
     from django.db import transaction

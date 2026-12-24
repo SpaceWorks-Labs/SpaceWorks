@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
+from apps.events import unit_scope
 from apps.events.contributions.api_common import AdminView, envelope, paginated, page_schema
 from apps.events.contributions.serializers import AggregateSerializer, ERRORS
 from .serializers_configuration import (MentorProfileWriteSerializer, MentorProfileSerializer,
@@ -28,6 +29,7 @@ class MentorProfileView(AdminView):
         from apps.events import event_authority
         if row.assignment.member_id != request.user.pk:
             event_authority.require(request.user, event, "manage_team")
+            unit_scope.require(request.user, event.makerspace_id, row.assignment.member_id)
         return Response(profile(row))
 
     @extend_schema(summary="Update a mentor profile", request=MentorProfileWriteSerializer, responses={200: MentorProfileSerializer, **ERRORS})

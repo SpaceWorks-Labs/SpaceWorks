@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from dataclasses import dataclass
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from apps.events import unit_scope
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError
 from apps.events.contributions.models_roles import EventRoleAssignment
@@ -72,6 +73,7 @@ def preview(*, actor, event, payload, locked_accounts=None):
     require_preview_teams(event, team_ids)
     candidates = []
     roles = EventRoleAssignment.objects.filter(event=event, role="mentor", state="approved", imported_inert=False)
+    roles = unit_scope.narrow(roles, actor, event.makerspace_id, "member_id")
     for role in roles.select_related("member").order_by("pk"):
         if locked_accounts is not None and role.member_id not in locked_accounts:
             raise ProgrammeError("scope_changed", gettext("The mentor roster changed; refresh the preview."))
@@ -123,6 +125,7 @@ def transition(*, actor, event_id, assignment_id, payload, action):
     initial = get_object_or_404(MentorTeamAssignment, pk=assignment_id, event_id=event_id)
     def mutate(event, locks):
         row = get_object_or_404(MentorTeamAssignment.objects.select_for_update(), pk=assignment_id, event=event)
+        unit_scope.require(actor, event.makerspace_id, initial.mentor_assignment.member_id)  # decision 2237
         check_version(row, payload["expected_version"])
         if action == "activate":
             require_state(row, "proposed")

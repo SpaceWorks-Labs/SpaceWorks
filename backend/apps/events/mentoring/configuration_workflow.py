@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
+from apps.events import unit_scope
 from apps.events import event_authority
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError, check_version
@@ -24,6 +25,7 @@ def save_profile(*, actor, event_id, assignment_id, payload):
             policy.mentor_for(actor, event, on_shift=False)
         else:
             event_authority.require(actor, event, "manage_team")
+            unit_scope.require(actor, event.makerspace_id, initial.member_id)
 
     def mutate(event, locks):
         role = get_object_or_404(EventRoleAssignment.objects.select_for_update(), pk=assignment_id,

@@ -36,7 +36,7 @@ export function ReimbursementRequests({ scope }: { scope: EventScope }) {
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{row.owner_label}</h2>
         <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div><p>{t`Estimated ${ph({ estimatedTotalMinor: formatMinorMoney(row.estimated_total_minor, row.currency) })}`}</p>
-      <p>{t`Categories: ${ph({ categories: row.categories.map(travelCategoryLabel).join(", ") })}`}</p>{row.budget ? <p>{t`Available in this pool: ${ph({ availableMinor: formatMinorMoney(row.budget.available_minor, row.currency) })}.`}</p> : null}
+      <p>{t`Categories: ${ph({ categories: row.categories.map(travelCategoryLabel).join(", ") })}`}</p>{row.budget?.available_minor !== undefined ? <p>{t`Available in this pool: ${ph({ availableMinor: formatMinorMoney(row.budget.available_minor, row.currency) })}.`}</p> : null}
       {row.allowed_actions?.includes("request_decide") ? <button type="button" className="desk-button-primary justify-self-start" onClick={() => setSelected(row)}>{t`Review request`}</button>
         : <p className="text-sm text-muted">{t`No decision needed from you.`}</p>}
       <BookedTravelActions scope={scope} row={row as unknown as ScreeningRow} /></article>) }}
@@ -59,7 +59,8 @@ function AwardDecision({ scope, row, onClose }: { scope: EventScope; row: Reques
           ...(outcome === "award" ? { amount_minor: amount ?? Number.NaN, currency: row.currency, ...(tier ? { tier } : {}), accept_by: utcInstant(due) } : {}) };
         setError(""); mutation.mutate({ path: `${reimbursementAdminPath(scope)}requests/${row.id}/decide/`, body }, { onSuccess: onClose });
       } catch { setError(t`Enter a valid award deadline.`); }
-    }}><p>{t`Available: ${ph({ availableMinor: formatMinorMoney(row.budget?.available_minor ?? 0, row.currency) })}. An offer reserves budget; accepting it does not confirm event admission.`}</p>
+    }}><p>{row.budget && row.budget.available_minor === undefined ? t`An offer reserves budget; accepting it does not confirm event admission.`
+      : t`Available: ${ph({ availableMinor: formatMinorMoney(row.budget?.available_minor ?? 0, row.currency) })}. An offer reserves budget; accepting it does not confirm event admission.`}</p>
       <fieldset disabled={mutation.isPending} className="grid gap-4"><legend className="sr-only">{t`Award decision`}</legend>
         <Field label={t`Outcome`}><select className="desk-input" value={outcome} onChange={event => setOutcome(event.target.value as AwardCommand["outcome"])}><option value="waitlist">{t`Waitlist`}</option><option value="decline">{t`Decline`}</option><option value="award">{t`Offer award`}</option></select></Field>
         {outcome === "award" ? <><Field label={t`Award cap (${ph({ currency: row.currency })})`}><MinorAmountInput required currency={row.currency} value={amount} onChange={setAmount} /></Field>

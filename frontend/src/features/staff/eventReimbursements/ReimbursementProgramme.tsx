@@ -15,10 +15,13 @@ import { CrewPoolPanel } from "./TravelAndCrewPool";
 import type { ProgrammeDetail } from "./types";
 import { ReasonSelect } from "./reasonCodes";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, isUnitLimited } from "../../../lib/api/errors";
+import { UnitLimitNote } from "../units/unitLimit";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 export function ReimbursementProgramme({ scope, currency, onDirtyChange }: { scope: EventScope; currency?: string; onDirtyChange?: (dirty: boolean) => void }) {
   const query = useProgramme(scope);
+  // Decision 2296: the event's budget belongs to the whole space.
+  if (isUnitLimited(query.error)) return <UnitLimitNote />;
   if (!query.data) return <div>{query.error ? <p role="alert">{commandError(query.error)}</p> : <LogoLoader label={t`Loading reimbursement programme…`} size={48} className="min-h-16 py-3" />}
     {query.error ? (isRetryable(query.error) ? <button type="button" className="desk-button" onClick={() => void query.refetch()}>{t`Retry`}</button> : null) : null}</div>;
   return <div className="grid gap-6"><ProgrammeEditor key={query.data.version ?? 0} scope={scope} row={query.data} spaceCurrency={currency} onDirtyChange={onDirtyChange} />

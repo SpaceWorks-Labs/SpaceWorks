@@ -3,7 +3,8 @@ import type { ReasonCode } from "./reasonCodes";
 export type Pool = { id: number; version: number; currency: string; total_minor: number; available_minor: number; reserved_minor: number; committed_minor: number };
 export type RequestReviewRow = { id: number; version: number; state: string; owner_label: string; estimated_total_minor: number;
   currency: string; categories: Category[]; allowed_actions: string[]; expected_award_version: number | null; kind?: string;
-  budget?: { pool_id: number; pool_version: number; available_minor: number };
+  /** `available_minor` is left out for staff limited to one unit (decision 2296). */
+  budget?: { pool_id: number; pool_version: number; available_minor?: number };
   award: { version: number; state: string; reason_code: string } | null;
   tiers: { key: string; label: string; amount_minor: number }[] };
 export type ClaimQueueRow = { id: number; version: number; state: string; owner_label: string; currency: string; claimed_minor: number;

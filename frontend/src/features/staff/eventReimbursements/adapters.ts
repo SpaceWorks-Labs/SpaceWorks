@@ -11,7 +11,7 @@ type RawPool = Pool & { audience?: string };
 type RawRequest = { id: number; version: number; state: string; currency: string; estimated_total_minor: number;
   category_estimates?: { category: Category }[]; owner_label?: string; allowed_actions?: string[];
   tiers?: { key: string; label: string; amount_minor: number }[]; kind?: string;
-  budget?: { pool_id: number; pool_version: number; available_minor: number };
+  budget?: { pool_id: number; pool_version: number; available_minor?: number };
   award?: { version: number; state: string; reason_code: string } | null };
 type RawClaim = { id: number; uuid: string; version: number; state: string; display_state?: string; owner_label?: string;
   currency?: string; claimed_minor?: number; effective_due_at: string; info_due_at: string | null; due_revision: number;

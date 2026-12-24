@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fetchSessionSettings, saveSessionSettings, sessionErrorMessage, sessionKeys } from "../../../../machine-sessions/api";
+import { useServerDraft } from "../../../../../lib/useServerDraft";
 import { errorCode } from "../machineJobsApi";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
@@ -21,15 +22,14 @@ export function SessionSettingsEditor({ makerspaceId, machineTypeId, visible = t
     queryFn: () => fetchSessionSettings(makerspaceId, machineTypeId) });
   const save = useMutation({ mutationFn: (minutes: number) => saveSessionSettings(makerspaceId, machineTypeId, minutes),
     onSuccess: data => client.setQueryData(sessionKeys.settings(makerspaceId, machineTypeId), data) });
-  const [minutes, setMinutes] = useState("");
-  useEffect(() => { if (query.data) setMinutes(String(query.data.session_max_minutes)); }, [query.data]);
+  const { value: minutes, set: setMinutes, saved } = useServerDraft(query.data ? String(query.data.session_max_minutes) : "");
   if (!visible) return null;
   const lock = READ_ONLY()[errorCode(save.error) ?? ""];
   return <section className="rounded-xl border border-line bg-panel p-3" aria-labelledby={`${id}-title`}>
     <h3 id={`${id}-title`} className="title-panel">{t`Machine sessions`}</h3>
     <p className="my-2 text-sm text-muted">{t`A session nobody stops ends by itself after this long, at check-out or at closing time, and waits for a staff check.`}</p>
     {query.isLoading ? <LogoLoader label={t`Loading session settings…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.data ? <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); save.mutate(Number(minutes)); }}>
+    {query.data ? <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); save.mutate(Number(minutes), { onSuccess: () => saved(minutes) }); }}>
       <label className="grid gap-1 text-sm">{t`Longest session (minutes)`}<input className="desk-input w-40" type="number" min={5} max={1440} required value={minutes}
           onChange={event => setMinutes(event.target.value)} disabled={save.isPending || Boolean(lock)} /></label>
       {!lock ? <button className="desk-button-primary" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button> : null}

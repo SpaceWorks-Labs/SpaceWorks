@@ -34,7 +34,8 @@ export function PasswordlessMfaProof() {
   const notice = factor?.required === "totp" ? t`That account is confirmed. Enter a new code from your authenticator app to finish.`
     : factor?.required === "phone" ? t`Enter the verification code sent to your phone.` : t`Enter the verification code sent to your email.`;
   return <section className="grid gap-3" aria-label={t`Confirm it's you`}>
-    <p className="text-sm text-muted">{t`Before you set up an authenticator app, confirm it's you. Sign in again with a linked account, or open a link we email you in this browser.`}</p>
+    <p className="text-sm text-muted">{status.data && !status.data.providers.length ? t`Before you set up an authenticator app, confirm it's you. Open a link we email you in this browser.`
+      : t`Before you set up an authenticator app, confirm it's you. Sign in again with a linked account, or open a link we email you in this browser.`}</p>
     {status.isLoading ? <LogoLoader label={t`Loading sign-in accounts…`} size={48} className="min-h-16 py-3" /> : null}
     <div className="grid gap-2">
       {status.data?.providers.map((provider) => <button key={provider} type="button" className="desk-button w-full" disabled={busy} onClick={() => social.mutate(provider)}>{t`Verify with ${ph({ provider: signInProviderName(provider, providerConfig) })}`}</button>)}

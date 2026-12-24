@@ -30,6 +30,22 @@ def actor(settings):
                                     email_verified_at=timezone.now())
 
 
+def test_status_offers_only_providers_that_can_confirm_this_person(actor, monkeypatch):
+    """screens-08-r2 F9: every offered button must be able to work, or the person is sent round in circles."""
+    monkeypatch.setattr("apps.accounts.login_methods.social_login_enabled", lambda: True)
+    monkeypatch.setattr("apps.accounts.login_methods.provider_login_enabled", lambda provider: True)
+    _configured(github_client_id="github", github_client_secret="stored")
+    OidcProvider.objects.create(slug="supabase", display_name="Supabase", kind="supabase", client_id="supabase",
+                                hosted_project="https://project.supabase.co",
+                                issuer="https://project.supabase.co/auth/v1", jwks_url="https://project.supabase.co/keys")
+    for provider in ["github", "google", "oidc:supabase", "oidc:gone"]:
+        SocialIdentity.objects.create(user=actor, provider=provider, provider_sub="linked")
+    monkeypatch.setattr("apps.accounts.reauthentication_factors.second_factor", lambda user: None)
+    assert _status(actor).data["providers"] == []
+    monkeypatch.setattr("apps.accounts.reauthentication_factors.second_factor", lambda user: "totp")
+    assert _status(actor).data["providers"] == ["github"]
+
+
 @pytest.mark.parametrize("provider", ["google", "apple"])
 def test_unconfigured_builtin_refuses_before_creating_intent(actor, provider):
     SocialIdentity.objects.create(user=actor, provider=provider, provider_sub="linked")
@@ -45,13 +61,28 @@ def test_unconfigured_builtin_refuses_before_creating_intent(actor, provider):
         service.require_recent_reauth(req)
 
 
-def test_status_advertises_linked_builtin_and_oidc_verification(actor):
-    for provider in ["google", "apple", "oidc:staff"]:
-        SocialIdentity.objects.create(user=actor, provider=provider, provider_sub="linked")
+def _status(actor):
     client = APIClient()
     client.force_authenticate(actor, token=request(actor).auth)
     response = client.get("/api/v1/auth/reauth", HTTP_ORIGIN=ORIGIN)
     assert response.status_code == 200
+    return response
+
+
+def _configured(**values):
+    from apps.accounts.models_social import PlatformSocialAuthSettings
+    PlatformSocialAuthSettings.objects.update_or_create(pk=1, defaults=values)
+
+
+def test_status_advertises_linked_builtin_and_oidc_verification(actor, monkeypatch):
+    monkeypatch.setattr("apps.accounts.login_methods.social_login_enabled", lambda: True)
+    monkeypatch.setattr("apps.accounts.login_methods.provider_login_enabled", lambda provider: True)
+    _configured(google_web_client_id="google", apple_service_id="apple")
+    OidcProvider.objects.create(slug="staff", display_name="Staff", issuer="https://identity.example.test",
+                                jwks_url="https://identity.example.test/keys", client_id="staff-browser")
+    for provider in ["google", "apple", "oidc:staff"]:
+        SocialIdentity.objects.create(user=actor, provider=provider, provider_sub="linked")
+    response = _status(actor)
     assert set(response.data["providers"]) == {"google", "apple", "oidc:staff"}
     assert not response.data["password_available"]
     assert not response.data["mfa_enabled"]

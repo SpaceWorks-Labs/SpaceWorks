@@ -8,6 +8,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import mfa_policy, reauthentication as services, reauthentication_intents as intents
+from apps.accounts.reauthentication_methods import usable_providers
 from apps.accounts.serializers_reauthentication import (
     EmptySerializer, ReauthenticationEmailConfirmSerializer, ReauthenticationEmailConfirmedSerializer,
     ReauthenticationEmailSentSerializer, ReauthenticationResultSerializer, ReauthenticationSerializer,
@@ -66,8 +67,7 @@ class ReauthenticationView(APIView):
         return response({"verified": verified, "password_available": request.user.has_usable_password(),
                          "mfa_enabled": bool(credential and credential.enabled_at),
                          "passkey_available": _passkey_available(request.user),
-                         "providers": list(request.user.social_identities.values_list("provider", flat=True))
-                         if is_person(request.user) else []})
+                         "providers": usable_providers(request.user) if is_person(request.user) else []})
 
     @extend_schema(summary="Reauthenticate this session", tags=["Reauthentication"], request=ReauthenticationSerializer,
                    responses={200: ReauthenticationResultSerializer, **ERRORS})

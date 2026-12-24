@@ -265,12 +265,16 @@ class CutoverReceiptRequestSerializer(serializers.Serializer):
 
 
 class PairingSerializer(serializers.ModelSerializer):
+    # Both come from import_expiry.with_abort_state.
+    abort_signed = serializers.BooleanField(read_only=True)
+    target_here = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = MigrationPairing
         fields = (
             "id", "migration_id", "source_tenant_id", "archive_digest",
             "source_deployment_id", "source_fingerprint", "target_deployment_id",
-            "target_fingerprint", "approved_at",
+            "target_fingerprint", "approved_at", "abort_signed", "target_here",
         )
 
 

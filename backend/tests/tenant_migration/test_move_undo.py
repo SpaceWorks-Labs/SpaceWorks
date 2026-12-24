@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from cryptography.fernet import Fernet
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -159,9 +160,30 @@ def test_a_kept_import_never_blocks_the_next_ones_and_goes_once_its_receipt_exis
     assert TenantImportJob.objects.filter(pk=kept.pk).exists()
     assert not TenantImportJob.objects.filter(pk=other.pk).exists()
     cutover.abort_target(pairing=pairing, import_job=kept, actor=actor)
+    # The operator has the normal retention time to fetch the receipt from the card (backend-B07-r3 F3).
     PeriodicTaskRun.objects.all().delete()
-    assert cleanup_expired_import_jobs(now=now) == 1
+    assert cleanup_expired_import_jobs(now=now + timedelta(minutes=5)) == 0
+    kept.refresh_from_db()
+    assert (kept.status, kept.archive_path, kept.identity_decisions.count()) == (Status.ABANDONED, "", 0)
+    PeriodicTaskRun.objects.all().delete()
+    later = timezone.now() + timedelta(seconds=settings.DATA_EXPORT_RETENTION_SECONDS + 60)
+    assert cleanup_expired_import_jobs(now=later) == 1
     assert not TenantImportJob.objects.filter(pk=kept.pk).exists()
+
+
+def test_the_pairing_list_says_where_an_abort_receipt_can_be_signed_or_shown():
+    actor = superadmin("undo-list")
+    here, _source, _key = target_pairing(actor)
+    away, _target, _key = source_pairing(actor, Makerspace.objects.create(name="Away", slug="undo-list"))
+    client = _client(actor)
+
+    def shown():
+        rows = client.get(reverse("tenant-migration-pairings")).data
+        return {str(row["id"]): (row["target_here"], row["abort_signed"]) for row in rows}
+
+    assert shown() == {str(here.pk): (True, False), str(away.pk): (False, False)}
+    cutover.abort_target(pairing=here, import_job=None, actor=actor)
+    assert shown()[str(here.pk)] == (True, True)
 
 
 def test_an_import_deleted_before_it_was_paired_can_still_be_aborted():

@@ -5,12 +5,12 @@ reopens it. The archive and the per-person decisions go at expiry as for any imp
 stays, as given up, until its abort receipt exists.
 """
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import BooleanField, Exists, ExpressionWrapper, OuterRef, Q
 from django.utils.translation import gettext
 
 from .archive_retention import schedule_import_archive_unlink
 from .models_import_job import TenantImportJob
-from .models_protocol import MigrationPairing, MigrationReceipt
+from .models_protocol import DeploymentSigningKey, MigrationPairing, MigrationReceipt
 
 GIVEN_UP = Q(status__in=TenantImportJob.TERMINAL_STATUSES, archive_path="")
 
@@ -20,6 +20,16 @@ def awaiting_abort_receipt():
     signed = MigrationReceipt.objects.filter(
         pairing=OuterRef("pk"), operation=MigrationReceipt.Operation.TARGET_ABORT, issued_here=True)
     return Exists(MigrationPairing.objects.filter(~Exists(signed), migration_id=OuterRef("pk")))
+
+
+def with_abort_state(pairings):
+    """What the switch-over screen needs to offer the receipt, also when the import is not listed any more."""
+    signed = MigrationReceipt.objects.filter(
+        pairing=OuterRef("pk"), operation=MigrationReceipt.Operation.TARGET_ABORT, issued_here=True)
+    here = DeploymentSigningKey.objects.values_list("deployment_id", flat=True).first()
+    return pairings.annotate(
+        abort_signed=Exists(signed),
+        target_here=ExpressionWrapper(Q(target_deployment_id=str(here or "")), output_field=BooleanField()))
 
 
 def give_up(job, now):

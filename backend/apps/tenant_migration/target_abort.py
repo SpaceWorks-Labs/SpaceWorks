@@ -12,10 +12,12 @@ from django.utils.translation import gettext
 from apps.audit import services as audit
 
 from .archive_abort import lock_archive, require_no_other_copy
+from .import_expiry import give_up
 from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
 from .protocol_errors import TransitionConflictError
 from .receipts import issue_local_receipt, persisted_envelope
+from .services_import_run import extend_import_retention
 
 RUNNING = (TenantImportJob.Status.MATERIALIZING, TenantImportJob.Status.FINALIZING)
 
@@ -36,10 +38,15 @@ def abort_unfinished_import(*, pairing, actor):
     if existing is not None:
         return persisted_envelope(existing)
     _require_never_live(pairing, job)
-    if job is not None and job.status != TenantImportJob.Status.ABANDONED:
+    if job is not None:
+        now = timezone.now()
         job.status = TenantImportJob.Status.ABANDONED
-        job.terminal_at = job.terminal_at or timezone.now()
-        job.save(update_fields=("status", "terminal_at", "updated_at"))
+        job.terminal_at = job.terminal_at or now
+        # The card stays for the normal retention, so the receipt can still be fetched from it. The
+        # archive and the personal decisions have no use any more and go now.
+        extend_import_retention(job)
+        job.save(update_fields=("status", "terminal_at", "expires_at", "updated_at"))
+        give_up(job, now)
     receipt = issue_local_receipt(pairing, MigrationReceipt.Operation.TARGET_ABORT)
     audit.record(
         actor, "tenant_migration.target_aborted", target=receipt,

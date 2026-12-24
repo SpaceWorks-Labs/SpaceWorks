@@ -18,6 +18,7 @@ from .serializers import (
     PairingCreateSerializer,
     PairingSerializer,
 )
+from .import_expiry import with_abort_state
 from .services_export_job import claim_completed_export
 from .views_admission_export import MigrationAPIView
 from .views_common import AUTH_ERRORS, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
@@ -52,7 +53,7 @@ class DeploymentIdentityView(MigrationAPIView):
 class MigrationPairingListCreateView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="List pinned migration pairings", responses={200: PairingSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
-        rows = MigrationPairing.objects.all()[:20]
+        rows = with_abort_state(MigrationPairing.objects.all())[:20]
         audit.record(
             request.user, "tenant_migration.pairings_read", target=request.user,
             meta={"pairing_count": len(rows), "format_version": 1},
@@ -67,6 +68,7 @@ class MigrationPairingListCreateView(MigrationAPIView):
             row = pairing.approve_pairing(actor=request.user, **serializer.validated_data)
         except Exception as exc:
             return protocol_error(exc)
+        row = with_abort_state(MigrationPairing.objects.filter(pk=row.pk)).get()
         return Response(PairingSerializer(row).data, status=201)
 
 

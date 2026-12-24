@@ -29,3 +29,10 @@ it("shows a retry after a load failure and lists events after retrying", async (
   expect(onChange).toHaveBeenCalledExactlyOnceWith("7");
   expect(fetch.mock.calls).toEqual([[9], [9]]);
 });
+
+it("asks for the machine's induction events too when a supervised session names a machine", async () => {
+  const fetch = vi.mocked(fetchMyEvents).mockReset().mockResolvedValue([{ id: 8, title: "Laser induction", starts_at: "2026-12-01T10:00:00Z", ends_at: null }]);
+  render(<QueryClientProvider client={new QueryClient()}><EventPurposePicker makerspaceId={9} machineId={4} value="" onChange={vi.fn()} /></QueryClientProvider>);
+  expect(await screen.findByRole("option", { name: "Laser induction" })).toHaveValue("8");
+  expect(fetch.mock.calls).toEqual([[9, 4]]);
+});

@@ -37,3 +37,20 @@ def eligible_events(user, makerspace):
         Q(pk__in=registered.values("event_id")) | Q(pk__in=teams.values("event_id"))
         | Q(pk__in=crew.values("event_id")) | Q(pk__in=staff.values("pk"))
     ).order_by("starts_at", "id")
+
+
+def supervised_events(user, makerspace, machine_id):
+    """`eligible_events`, plus the open induction events of a machine this person may instruct on.
+
+    `machines.supervised.open_session` accepts those from any instructor, so its picker offers them. Every other
+    picker keeps the plain list (screens-09-r2 F11)."""
+    from apps.machines.models import EventInductionLink, Machine
+    from apps.machines.supervised import may_instruct
+    rows = eligible_events(user, makerspace)
+    machine = Machine.objects.select_related("makerspace", "machine_type").filter(
+        pk=machine_id, makerspace=makerspace).first()
+    if machine is None or not may_instruct(user, machine):
+        return rows
+    inductions = EventInductionLink.objects.filter(certification_type__machine_type_id=machine.machine_type_id)
+    return linkable_events(makerspace).filter(
+        Q(pk__in=rows.order_by().values("pk")) | Q(pk__in=inductions.values("event_id"))).order_by("starts_at", "id")

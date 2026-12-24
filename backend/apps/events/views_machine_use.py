@@ -5,7 +5,7 @@
   within machine scope only; every change is audited with before and after.
 """
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
@@ -20,7 +20,7 @@ from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
 from . import machine_use_services as services
-from .machine_use_eligibility import eligible_events, linkable_events
+from .machine_use_eligibility import eligible_events, linkable_events, supervised_events
 
 TAGS = ["Machine use for events"]
 LIMIT = 100
@@ -49,10 +49,17 @@ def _options(rows):
     return [{"id": e.pk, "title": e.title, "starts_at": e.starts_at, "ends_at": e.ends_at} for e in rows[:LIMIT]]
 
 
+class MachineUseEventsQuery(serializers.Serializer):
+    machine_id = serializers.IntegerField(min_value=1, required=False)
+
+
 class MemberMachineUseEventsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="Events I may log machine use for", responses={
+    @extend_schema(tags=TAGS, summary="Events I may log machine use for", parameters=[
+        OpenApiParameter("machine_id", int, description=(
+            "Opening a supervised session on this machine: its open induction events are listed too, "
+            "if you may instruct on it."))], responses={
         200: MachineUseEventOptionSerializer(many=True), **PUBLIC_ERROR_RESPONSES})
     def get(self, request, makerspace_id):
         user = request.user
@@ -62,7 +69,11 @@ class MemberMachineUseEventsView(APIView):
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
         if not MakerspaceMembership.objects.filter(user=user, makerspace=space, status="active").exists():
             raise NotFound()
-        response = Response(_options(eligible_events(user, space)))
+        query = MachineUseEventsQuery(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        machine_id = query.validated_data.get("machine_id")
+        rows = supervised_events(user, space, machine_id) if machine_id else eligible_events(user, space)
+        response = Response(_options(rows))
         response["Cache-Control"] = "no-store"
         return response
 

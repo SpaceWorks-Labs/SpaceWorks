@@ -17,14 +17,15 @@ export type MachineUse = {
 };
 
 export const eventUseKeys = {
-  mine: (makerspaceId: number) => ["member", "machine-use-events", makerspaceId] as const,
+  mine: (makerspaceId: number, machineId?: number) => ["member", "machine-use-events", makerspaceId, ...(machineId ? [machineId] : [])] as const,
   link: (makerspaceId: number, kind: UseKind, id: number) => ["machine-use-event", makerspaceId, kind, id] as const,
   staffOptions: (makerspaceId: number) => ["machine-use-event-options", makerspaceId] as const,
   event: (makerspaceId: number, eventId: number) => ["event-machine-use", makerspaceId, eventId] as const,
 };
 
-export const fetchMyEvents = (makerspaceId: number) =>
-  memberRequest<EventOption[]>(`/member/makerspaces/${makerspaceId}/machine-use/events/`);
+/** With a machine the person may instruct on, its open induction events are listed too. */
+export const fetchMyEvents = (makerspaceId: number, machineId?: number) =>
+  memberRequest<EventOption[]>(`/member/makerspaces/${makerspaceId}/machine-use/events/${machineId ? `?machine_id=${machineId}` : ""}`);
 
 const linkUrl = (makerspaceId: number, kind: UseKind, id: number) => `/admin/makerspace/${makerspaceId}/machine-use/${kind}/${id}/event`;
 export const fetchStaffEventOptions = (makerspaceId: number) =>

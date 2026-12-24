@@ -222,3 +222,32 @@ def test_a_member_sees_only_their_own_link_on_their_session():
     other = community_member(w.space, "other")
     from apps.machines.models import MachineSession
     assert not MachineSession.objects.filter(member=other.user, event_link__isnull=False).exists()
+
+
+def test_a_supervised_session_offers_the_machines_induction_events_to_its_instructor_only():
+    """screens-09-r2 F11: `open_session` accepts them, so the picker lists them when a machine is named."""
+    from apps.machines.models import EventInductionLink
+    from tests.machines.certification_helpers import _certification, _manager
+    w = world("mu-induct")
+    machine = w.machines[0]
+    instructor, _ = _manager(w.space, "mu-induct-mgr", machine.machine_type)
+    cert = _certification(w.space, machine.machine_type)
+    closed = make_event(w.space, "Past induction", status=Event.Status.COMPLETED)
+    for event in (w.event, closed):
+        EventInductionLink.objects.create(makerspace=w.space, event=event, certification_type=cert)
+    url = f"/api/v1/member/makerspaces/{w.space.pk}/machine-use/events/"
+
+    def listed(user, **query):
+        client = APIClient()
+        client.force_authenticate(user)
+        response = client.get(url, query)
+        assert response.status_code == 200
+        return [row["id"] for row in response.json()]
+
+    assert listed(instructor) == []
+    assert listed(instructor, machine_id=machine.pk) == [w.event.pk]
+    assert listed(instructor, machine_id=999_999) == []
+    # A member who may use the machine but not instruct on it never sees it.
+    from apps.machines.supervised import may_instruct
+    assert not may_instruct(w.member, machine)
+    assert listed(w.member, machine_id=machine.pk) == []

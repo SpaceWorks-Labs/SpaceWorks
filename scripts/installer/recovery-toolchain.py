@@ -14,8 +14,18 @@ from tempfile import TemporaryDirectory
 
 BASE = Path("/usr/local/lib/spaceworks/recovery")
 RELEASE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-main\.[0-9]+\.[0-9a-f]{12})?")
-COMMANDS = {"restore": "restore.sh", "import-backup": "import-backup.sh"}
+COMMANDS = {"restore": "restore.sh", "import-backup": "import-backup.sh",
+            "retention": "installer/retention-run.sh"}
 SCANNER_LAYER = "docker-compose.scanner.yml"
+# Added to the set after the first protected generations were installed. A generation that names
+# one of these in its own copy of this file must hold it; an older generation stays usable.
+LATER_FILES = {
+    "scripts/installer/env-file.sh": "env-file.sh",
+    "scripts/installer/retention-run.sh": "retention-run.sh",
+    "scripts/installer/restore-private.sh": "restore-private.sh",
+    "scripts/installer/verify-archive-dump.py": "verify-archive-dump.py",
+    "scripts/installer/root-files.py": "root-files.py",
+}
 FILES = {
     "docker-compose.prod.yml", SCANNER_LAYER,
     *(f"docker/compose.{name}.yml" for name in (
@@ -33,7 +43,8 @@ FILES = {
         "capacity-metrics.py", "external-restore-db.py", "retention.sh", "retention.py",
         "retention-receipts.py", "host-paths.sh", "import-environment.sh", "import-journal.py",
         "record-snapshot.py", "setup-lock.sh", "recovery-toolchain.py", "work-path.py",
-        "merge-continuity.py",
+        "merge-continuity.py", "env-file.sh", "retention-run.sh",
+        "restore-private.sh", "verify-archive-dump.py", "root-files.py",
     )),
 }
 
@@ -133,8 +144,12 @@ def install(base, root, release, archive, digest, repository, backend_image="", 
 
 def verified_generation(base, root, release):
     code = generation(base, root, release)
-    for relative in (FILES - {SCANNER_LAYER}) | {"coordinates.json"}:
+    for relative in (FILES - {SCANNER_LAYER} - set(LATER_FILES)) | {"coordinates.json"}:
         trusted(code / relative)
+    named = (code / "scripts/installer/recovery-toolchain.py").read_text(encoding="utf-8")
+    for relative, name in LATER_FILES.items():
+        if (code / relative).exists() or (code / relative).is_symlink() or f'"{name}"' in named:
+            trusted(code / relative)
     # A protected generation installed before scanner support remains usable after
     # rollback. The current launcher still requires the overlay for newer code.
     scanner = code / SCANNER_LAYER
@@ -156,6 +171,7 @@ def recovery_command(base, command, root, args):
         release = source.read(128).strip()
     code, coordinates = verified_generation(base, root, release)
     entry = code / "scripts" / COMMANDS[command]
+    trusted(entry)
     environment = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                    "SPACEWORKS_UPDATE_INSTALL_DIR": str(root),
                    "SPACEWORKS_RECOVERY_CODE_ROOT": str(code),

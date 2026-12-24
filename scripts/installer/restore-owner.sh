@@ -13,7 +13,7 @@ require_trusted_restore_helpers() {
     path="$(dirname "$path")"
   done
   for helper in "$@" spaceworks-compose.sh spaceworks-repository.sh compose-deployment.sh \
-    validate-compose-wrapper.py installer/host-paths.sh installer/capacity.sh installer/capacity.py \
+    validate-compose-wrapper.py installer/host-paths.sh installer/env-file.sh installer/capacity.sh installer/capacity.py \
     installer/capacity-metrics.py installer/external-restore-db.py installer/restore-terminal.py \
     installer/retention.sh installer/retention.py installer/retention-receipts.py installer/work-path.py; do
     path="$scripts/$helper"
@@ -32,9 +32,9 @@ require_restore_root() {
   }
   if [[ "$(id -u)" != 0 ]]; then
     command -v sudo >/dev/null 2>&1 || { echo 'Run this restore/import with sudo as root.' >&2; exit 64; }
-    if [[ "$(stat -c %u -- "$ROOT")" != 0 && ( "$entrypoint" == */restore.sh || "$entrypoint" == */import-backup.sh ) ]]; then
-      local command="${entrypoint##*/}"
-      exec sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py "${command%.sh}" "$ROOT" "$@"
+    if [[ "$(stat -c %u -- "$ROOT")" != 0 && ( "$entrypoint" == */restore.sh || "$entrypoint" == */import-backup.sh || "$entrypoint" == */retention-run.sh ) ]]; then
+      local command="${entrypoint##*/}"; command="${command%.sh}"
+      exec sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py "${command%-run}" "$ROOT" "$@"
     fi
     local key forwarded=("SPACEWORKS_UPDATE_INSTALL_DIR=$ROOT")
     for key in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR SPACEWORKS_STATIC_ENV_FILE \

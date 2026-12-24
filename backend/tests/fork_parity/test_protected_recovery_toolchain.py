@@ -55,6 +55,9 @@ def test_restore_and_import_use_the_verified_code_for_a_nonroot_install():
             assert env["MAKERSPACE_IMAGE_TAG"] == RELEASE
             # The protected entry authenticates its helpers and then reaches normal argument validation.
             completed = subprocess.run(command, env=env, capture_output=True, text=True, check=False, timeout=10)
+            if operation == "retention":  # takes no arguments; it stops at the missing settings instead
+                assert "protected" not in completed.stderr and str(user_scripts) not in completed.stderr
+                continue
             assert completed.returncode == 1
             assert f"Usage: scripts/{entry}" in completed.stderr
 
@@ -71,7 +74,7 @@ def test_current_recovery_launcher_accepts_a_protected_pre_scanner_generation():
         root = Path(directory) / "install"
         root.mkdir()
         generation = api["generation"](base, root, RELEASE)
-        for relative in api["FILES"] - {api["SCANNER_LAYER"]}:
+        for relative in api["FILES"] - {api["SCANNER_LAYER"]} - set(api["LATER_FILES"]):
             target = generation / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("# verified previous release\n", encoding="utf-8")
@@ -81,6 +84,15 @@ def test_current_recovery_launcher_accepts_a_protected_pre_scanner_generation():
 
         selected, _ = api["verified_generation"](base, root, RELEASE)
         assert selected == generation
+        with pytest.raises(FileNotFoundError):  # an older release has no protected retention entry yet
+            (root / ".spaceworks-version").write_text(RELEASE, encoding="utf-8")
+            api["recovery_command"](base, "retention", root, [])
+        own_copy = generation / "scripts/installer/recovery-toolchain.py"
+        for relative, name in api["LATER_FILES"].items():
+            own_copy.write_text(f'FILES = {{"{name}"}}\n', encoding="utf-8")
+            with pytest.raises(FileNotFoundError, match=name.replace(".", r"\.")):
+                api["verified_generation"](base, root, RELEASE)
+        own_copy.write_text("# verified previous release\n", encoding="utf-8")
 
         (generation / "scripts/compose-deployment.sh").write_text(
             "CONFIG_FILE=docker-compose.scanner.yml\n", encoding="utf-8"

@@ -4,7 +4,7 @@ configure_retention_maintenance() {
   # Container-mode acceptance has no init system. Do not pretend installing a unit
   # there schedules anything; the real Ubuntu VM gate verifies the daily timer.
   if [[ "$(uname -s)" != Linux || ! -d /run/systemd/system ]]; then
-    [[ "$action" == remove ]] || echo 'No systemd scheduler: arrange a daily root invocation of scripts/installer/retention-run.sh; operation locking and terminal receipts remain mandatory.' >&2
+    [[ "$action" == remove ]] || echo 'No systemd scheduler: arrange a daily run as root of: python3 -I /usr/local/lib/spaceworks/recovery/run.py retention <install directory>' >&2
     return 0
   fi
   if [[ "$(id -u)" == 0 ]]; then

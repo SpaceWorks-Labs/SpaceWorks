@@ -189,6 +189,26 @@ class CapacityRetention(unittest.TestCase):
         self.assertTrue(all(not (directory / filename).exists() for filename in units))
         self.assertIn(["systemctl", "disable", "--now", name + ".timer"], calls)
 
+    def test_the_daily_timer_never_runs_a_script_from_the_install_folder(self):
+        schedule = load("retention-schedule.py")
+        directory = self.root / "units"
+        directory.mkdir()
+        name, units = schedule.units(self.root)
+        starts = [line for line in units[name + ".service"].splitlines() if line.startswith("ExecStart=")]
+        self.assertEqual(starts, ["ExecStart=/usr/bin/python3 -I /usr/local/lib/spaceworks/recovery/run.py retention "
+                                  + schedule.quote(self.root)])
+        # An update replaces the unit older releases wrote; uninstall accepts it too.
+        service = directory / (name + ".service")
+        for action in ("install", "remove"):
+            service.write_text(schedule.legacy_service(self.root))
+            schedule.apply(self.root, directory, action, run=lambda *a, **k: None)
+            if action == "install":
+                self.assertEqual(service.read_text(), units[name + ".service"])
+        self.assertFalse(service.exists())
+        service.write_text(schedule.legacy_service(self.root) + "ExecStartPost=/bin/true\n")
+        with self.assertRaises(ValueError):
+            schedule.apply(self.root, directory, "install", run=lambda *a, **k: self.fail("systemctl"))
+
     def test_modified_daily_timer_is_never_overwritten_or_removed(self):
         schedule = load("retention-schedule.py")
         directory = self.root / "units"

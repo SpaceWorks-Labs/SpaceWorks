@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Card, ErrorBlock, Field } from '../../../components/ui'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import type { Aggregate, EventScope, Shift } from '../../events/contributions/types'
-import { SetupText, Toggle, ids, iso, localDate, tags, edited } from './setupFields'
+import { SetupText, Toggle, ids, iso, localDate, tags, edited, useStartingRow } from './setupFields'
 import { mentorTitle } from './mentorNames'
 import { useWholeList } from './useWholeList'
 import { BoxArt } from '../../../components/BoxSpinner'
@@ -22,7 +22,10 @@ function Choice({ label, empty, value, onChange, choices, kept }: {
     {value && !choices.some(row => String(row.id) === value) ? <option value={value}>{kept}</option> : null}
     {choices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></Field>
 }
-export function ShiftEditor({ scope, initial, onSaved }: { scope: EventScope; initial?: ShiftConfig; onSaved: () => void }) {
+const newShift = { version: 0 } as ShiftConfig
+export function ShiftEditor({ scope, initial: latest, onSaved }: { scope: EventScope; initial?: ShiftConfig; onSaved: () => void }) {
+  const [startingRow] = useStartingRow(latest ?? newShift)
+  const initial = latest ? startingRow : undefined
   const command = useProgrammeCommand(scope, 'admin')
   const [posting, setPosting] = useState(String(initial?.posting_id ?? ''))
   const [kind, setKind] = useState(initial?.kind ?? 'volunteer')

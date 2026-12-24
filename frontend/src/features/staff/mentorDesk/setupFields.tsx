@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EventTimeInput } from '../../events/EventTimeInput'
 import { Field } from '../../../components/ui'
 
@@ -48,7 +48,8 @@ export function edited(initial: object | undefined, fields: Record<string, unkno
  */
 export function useStartingRow<T extends { version: number }>(row: T) {
   const [start, setStart] = useState(row)
-  const saved = useRef(false)
-  useEffect(() => { if (saved.current && row.version > start.version) { saved.current = false; setStart(row) } }, [row, start])
-  return [start, () => { saved.current = true }] as const
+  // State, not a ref: the saved row usually arrives before this is called, and must still be taken over.
+  const [saved, setSaved] = useState(false)
+  useEffect(() => { if (saved && row.version > start.version) { setSaved(false); setStart(row) } }, [saved, row, start])
+  return [start, () => setSaved(true)] as const
 }

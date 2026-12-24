@@ -29,7 +29,7 @@ export function ContributorSetupPanel({ scope, renderFormBuilder }: { scope: Eve
       {selected !== null ? <div className="mb-4"><ActionControl action={{ label: t`Close editor`, onClick: () => setSelected(null) }} /></div> : null}
       {tab === 'postings' && selected !== null && (selected === 'new' || posting) ? <PostingEditor key={selected} scope={scope} initial={posting} renderFormBuilder={renderFormBuilder} onSaved={() => setSelected(null)} /> : null}
       {tab === 'shifts' && selected !== null ? selected === 'new' ? <ShiftEditor key="new" scope={scope} onSaved={() => setSelected(null)} />
-        : shift.data ? <ShiftEditor key={`${selected}:${shift.data.version}`} scope={scope} initial={shift.data} onSaved={() => setSelected(null)} />
+        : shift.data ? <ShiftEditor key={selected} scope={scope} initial={shift.data} onSaved={() => setSelected(null)} />
           : shift.error ? <p role="alert">{errorText(shift.error)}</p> : <LogoLoader label={t`Loading shift…`} size={48} className="min-h-16 py-3" /> : null}
       {query.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="title-section">{'title' in row ? row.title : row.task}</h2>

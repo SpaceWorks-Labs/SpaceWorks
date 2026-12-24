@@ -70,7 +70,11 @@ def unbind_request_id(task=None, **_kwargs):
 
 
 @task_postrun.connect
-def record_scheduled_completion(task=None, state=None, **_kwargs):
+def record_scheduled_completion(task=None, state=None, retval=None, **_kwargs):
     from apps.operations.scheduler_telemetry import record_periodic_completion
 
+    # A sweep that returns a failed count did not succeed. This runs after ``task_success`` marked it
+    # failed, so passing SUCCESS here would clear that mark.
+    if state == "SUCCESS" and isinstance(retval, dict) and retval.get("failed"):
+        state = "FAILURE"
     record_periodic_completion(getattr(task, "name", None), state)

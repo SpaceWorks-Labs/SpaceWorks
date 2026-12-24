@@ -34,7 +34,7 @@ const monthYear = (value: string) => {
 
 /** Timeline dates are calendar dates (no time zone); an open end reads "Present". */
 export function timelineRange(start: string, end: string | null) {
-  return `${monthYear(start)} – ${end ? monthYear(end) : t`Present`}`;
+  return `${monthYear(start)} – ${end ? monthYear(end) : t({ id: "profile.timeline.present", message: "Present" })}`;
 }
 
 /**
@@ -71,5 +71,11 @@ export function domainIcon(domain: string): LucideIcon {
 }
 
 /** Level names, lazily: a module-level `t` would run before the catalogue loads and stay English. */
-export const SKILL_LEVELS = () => [t`Familiar`, t`Comfortable`, t`Fluent`] as const;
+// Own ids (line-web-04a-r2 F3): Lingui gives equal text one id, and "Comfortable" is also the list-density option
+// ("generous" in German), so a shared id would show the wrong word.
+export const SKILL_LEVELS = () => [
+  t({ id: "profile.skillLevel.familiar", message: "Familiar" }),
+  t({ id: "profile.skillLevel.comfortable", message: "Comfortable" }),
+  t({ id: "profile.skillLevel.fluent", message: "Fluent" }),
+] as const;
 export const skillLevelLabel = (level: number) => SKILL_LEVELS()[Math.min(Math.max(level, 1), 3) - 1];

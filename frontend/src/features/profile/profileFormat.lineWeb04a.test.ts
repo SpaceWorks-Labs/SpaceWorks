@@ -1,4 +1,4 @@
-/** line-web-04a P2-F1 (skill levels and "Present" translatable), P2-F4 (event day in the event's zone),
+/** line-web-04a P2-F1 (skill levels and "Present" translatable, own ids in r2 F3), P2-F4 (event day in the event's zone),
  *  P2-F5 (no sentence ending in "at" when the event title is missing). */
 process.env.TZ = "UTC";
 import { i18n } from "@lingui/core";
@@ -12,11 +12,19 @@ afterEach(() => { i18n.activate(english); });
 
 it("translates the skill level names and the open timeline end", () => {
   i18n.loadAndActivate({ locale: "fr", messages: {
-    [generateMessageId("Familiar")]: "Notions", [generateMessageId("Comfortable")]: "À l'aise",
-    [generateMessageId("Fluent")]: "Courant", [generateMessageId("Present")]: "Aujourd'hui" } });
+    "profile.skillLevel.familiar": "Notions", "profile.skillLevel.comfortable": "À l'aise",
+    "profile.skillLevel.fluent": "Courant", "profile.timeline.present": "Aujourd'hui" } });
   expect(SKILL_LEVELS()).toEqual(["Notions", "À l'aise", "Courant"]);
   expect(skillLevelLabel(3)).toBe("Courant");
   expect(timelineRange("2023-03-01", null)).toMatch(/Aujourd'hui$/);
+});
+
+it("does not borrow the list-density translation of \"Comfortable\" (line-web-04a-r2 F3)", () => {
+  // The density option in ListColumns has the source-text id; a German catalogue translates it "Großzügig".
+  i18n.loadAndActivate({ locale: "de", messages: { [generateMessageId("Comfortable")]: "Großzügig",
+    [generateMessageId("Present")]: "Anwesend" } });
+  expect(SKILL_LEVELS()[1]).toBe("Comfortable");
+  expect(timelineRange("2023-03-01", null)).not.toMatch(/Anwesend/);
 });
 
 it("shows an event's calendar day in the event's zone, not the viewer's", () => {

@@ -9,6 +9,7 @@ from apps.makerspaces.membership_admission import approve_request, request_membe
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
 from apps.payments.checkout_subject import PaymentPlanClosed, cancelled_pending_payment_ids, require_payable_subject
 from apps.payments.models import Payment
+from apps.payments.models_billing import MakerspaceBillingSettings
 from apps.payments.reconciliation import mark_offline
 from tests.makerspaces.test_membership_admission_matrix import _setup
 from tests.makerspaces.test_membership_j1 import member_role
@@ -17,8 +18,11 @@ from tests.return_helpers import settlement_details
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def _charged_then_closed():
+def _charged_then_closed(terms=0):
+    """A charge made by the real approval path; `terms` is the space's billing setting (0 = its default)."""
     makerspace, manager, applicant, plan, _ = _setup("approval", paid=True, timing="before_activation")
+    if terms:
+        MakerspaceBillingSettings.objects.update_or_create(makerspace=makerspace, defaults={"payment_terms_days": terms})
     request_membership(applicant, makerspace)
     row = MembershipRequest.objects.get(makerspace=makerspace, user=applicant)
     approve_request(manager, row, member_role(makerspace))
@@ -27,25 +31,29 @@ def _charged_then_closed():
     return makerspace, applicant, row
 
 
+def _later(monkeypatch, **delta):
+    then = timezone.now() + timedelta(**delta)
+    monkeypatch.setattr(timezone, "now", lambda: then)
+
+
 def _pay(row):
     manager = MakerspaceMembership.objects.get(makerspace=row.makerspace, user__username="manager").user
     mark_offline(Payment.objects.get(pk=row.admission_payment_id), manager, settlement=settlement_details())
 
 
-@pytest.mark.parametrize("age,due,joins", [(1, None, True), (15, None, False), (30, 1, True), (1, -1, False)])
-def test_payment_joins_until_the_due_date_or_fourteen_days(age, due, joins):
-    makerspace, applicant, row = _charged_then_closed()
-    now = timezone.now()
-    Payment.objects.filter(pk=row.admission_payment_id).update(
-        created_at=now - timedelta(days=age), due_at=None if due is None else now + timedelta(days=due))
+@pytest.mark.parametrize("terms,day,joins", [(0, 0, True), (0, 13, True), (0, 15, False), (7, 10, True),
+                                             (20, 20, True), (20, 21, False)])
+def test_the_promise_lasts_the_later_of_fourteen_days_and_the_due_day(monkeypatch, terms, day, joins):
+    makerspace, applicant, row = _charged_then_closed(terms)
+    _later(monkeypatch, days=day, minutes=1)
     _pay(row)
     assert MakerspaceMembership.objects.filter(makerspace=makerspace, user=applicant, status="active").exists() is joins
 
 
-def test_a_lapsed_charge_is_not_payable_until_the_plan_reopens():
-    makerspace, _, row = _charged_then_closed()
-    Payment.objects.filter(pk=row.admission_payment_id).update(due_at=timezone.now() - timedelta(days=1))
+def test_a_lapsed_charge_is_not_payable_until_the_plan_reopens(monkeypatch):
+    _, _, row = _charged_then_closed()
     payment = Payment.objects.get(pk=row.admission_payment_id)
+    _later(monkeypatch, days=15)
     with pytest.raises(PaymentPlanClosed) as refused:
         require_payable_subject(payment)
     assert refused.value.detail["code"] == "membership_plan_closed_unpaid"

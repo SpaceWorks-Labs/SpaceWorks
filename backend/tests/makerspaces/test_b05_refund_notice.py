@@ -33,7 +33,8 @@ def _pay(row):
 
 def test_a_payment_after_the_time_has_passed_tells_the_applicant_it_will_be_refunded(monkeypatch):
     makerspace, _, row = _charged_then_closed()
-    Payment.objects.filter(pk=row.admission_payment_id).update(due_at=timezone.now() - timedelta(days=1))
+    later = timezone.now() + timedelta(days=15)
+    monkeypatch.setattr(timezone, "now", lambda: later)
     sent = []
     monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
                         lambda target, event: sent.append((target.pk, event)))

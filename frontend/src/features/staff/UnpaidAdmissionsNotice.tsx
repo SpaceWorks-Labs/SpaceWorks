@@ -13,7 +13,7 @@ export function UnpaidAdmissionsNotice({ plan, onChanged }: { plan: MembershipPl
   const count = plan.unpaid_admissions ?? 0;
   if (!count) return null;
   return <div className="mt-2 text-sm text-ink">
-    <p>{t`${ph({ planName: plan.name })} is closed to new members.`} {plural(count, { one: "# approved person has not paid yet.", other: "# approved people have not paid yet." })} {t`They can still pay and join until their charge is due, or for 14 days if it has no due date.`}</p>
+    <p>{t`${ph({ planName: plan.name })} is closed to new members.`} {plural(count, { one: "# approved person has not paid yet.", other: "# approved people have not paid yet." })} {t`They can still pay and join for 14 days after the charge was raised, or until its due date if that is later.`}</p>
     <button type="button" className="desk-button-danger mt-2" disabled={cancel.isPending} onClick={() => setConfirming(true)}>{t`Cancel unpaid charges`}</button>
     <ConfirmDialog open={confirming} title={t`Cancel the unpaid charges?`} tone="danger"
       message={t`Each application is closed with its charge, and each person is told why and what they can do.`}

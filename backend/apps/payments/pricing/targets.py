@@ -46,7 +46,14 @@ def load(target_type, target_id, makerspace_id):
 
 
 def can_price(actor, target_type, target):
-    """Whether `actor` may change prices on this item."""
+    """Whether `actor` may change prices on this item. Every unit's members pay a room's price (decision 2301)."""
+    if not _edits(actor, target_type, target):
+        return False
+    from apps.makerspaces.member_unit_scope import is_narrowed
+    return target_type != T.BOOKABLE_SPACE or not is_narrowed(actor, target.makerspace_id, ACTIONS[target_type])
+
+
+def _edits(actor, target_type, target):
     action = ACTIONS.get(target_type)
     if action is None or target is None or not rbac.can(actor, action, target.makerspace_id):
         return False
@@ -65,7 +72,7 @@ def can_view(actor, target_type, target):
     """Reading an item's effective price follows the same scope as editing it, or finance."""
     if target is None:
         return False
-    return can_price(actor, target_type, target) or rbac.can(actor, rbac.Action.VIEW_FINANCE, target.makerspace_id)
+    return _edits(actor, target_type, target) or rbac.can(actor, rbac.Action.VIEW_FINANCE, target.makerspace_id)
 
 
 def _covers_pool(actor, pool):

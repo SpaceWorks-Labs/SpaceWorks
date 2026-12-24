@@ -21,6 +21,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.payments.models_pricing import PriceOverride, PricingDefault, PricingDefaultLine
 from apps.payments.pricing import components as registry
 from apps.payments.pricing import targets as target_registry
@@ -122,6 +123,8 @@ def _target(actor, makerspace, target_type, target_id):
 def set_override(actor, makerspace, target_type, target_id, component, *, mode, amount=None, cap=None):
     space = _lock_space(makerspace)
     target = _target(actor, space, target_type, target_id)
+    if target_type == PriceOverride.TargetType.BOOKABLE_SPACE:  # as the room form itself (decision 2301)
+        require_space_wide(actor, space.pk, target_registry.ACTIONS[target_type])
     if not target_registry.can_price(actor, target_type, target):
         raise PermissionDenied(gettext("Only staff who edit this item may change its price."))
     domain = target_registry.DOMAINS[target_type]

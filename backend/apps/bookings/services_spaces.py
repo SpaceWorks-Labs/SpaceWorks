@@ -125,6 +125,13 @@ def _type_booking_defaults(makerspace, machine_type):
     return booking_defaults(makerspace.pk, machine_type.pk)
 
 
+def _require_price_authority(actor, makerspace_id):
+    """Decision 2301: every unit's members pay a room's price; the room's other fields stay area work."""
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import require_space_wide
+    require_space_wide(actor, makerspace_id, rbac.Action.MANAGE_BOOKINGS)
+
+
 @transaction.atomic
 def create_space(
     *, makerspace, actor, name, kind, description, capacity, location, is_public,
@@ -136,6 +143,8 @@ def create_space(
     locked_makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     from .booking_authority import require_tenant
     require_tenant(actor, locked_makerspace)
+    if payment_amount:
+        _require_price_authority(actor, locked_makerspace.pk)
     from apps.managed_hosting.extra_quotas import check_extra_quota
     check_extra_quota(locked_makerspace, "bookable_spaces")  # decision 284: typed 409
     machine = _machine(locked_makerspace, machine)
@@ -186,6 +195,8 @@ def update_space(space, *, actor, audit_service, **changes):
         raise PermissionDenied(gettext("Resource grants allow descriptive fields only."))
     if not locked.is_active:
         raise BookingInvalidTransition(gettext("Inactive spaces cannot be updated."), code="space_inactive")
+    if "payment_amount" in changes and changes["payment_amount"] != locked.payment_amount:
+        _require_price_authority(actor, locked.makerspace_id)
     unknown = set(changes) - SPACE_FIELDS
     if unknown:
         raise serializers.ValidationError(

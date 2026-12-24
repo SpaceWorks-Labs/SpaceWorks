@@ -13,7 +13,8 @@ one transaction:
 - turns the password off (``set_unusable_password``) and requests a reset code to the
   account email through the ordinary recovery queue; where password sign-in is off and
   nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``);
-- from an ``email_changed`` alert, first brings the old address back, so the code goes there (2263d);
+- when the address was changed after this alert, or by the change the alert is about, first brings the old
+  address back, so the code goes there (2263d, 2307; ``email_change_undo.undo_link``);
 - marks this alert used and expires every other outstanding alert of the person, except the
   earlier ``email_changed`` ones (``expire_outstanding``).
 
@@ -145,16 +146,17 @@ def preview(token):
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
+    from apps.accounts.email_change_undo import undo_link
     found = plan(user, row)
     return {"preview": True, "removed": summary(found),
             "sign_in_link": security_sign_in_link.needed(user, found),
-            "email_restored": bool(row.previous_email)}
+            "email_restored": undo_link(row) is not None}
 
 
 def use(token, request):
     alert_id, nonce = _payload(token)
     row = _live(alert_id, nonce)  # cheap refusal before any lock
-    from apps.accounts import audit_events, device_memory, email_change
+    from apps.accounts import audit_events, device_memory, email_change, email_change_undo
     from apps.accounts.credential_revocation import revoke_all_credentials
     from apps.accounts.models import User
     user = User.objects.filter(pk=row.user_id).first()
@@ -170,13 +172,14 @@ def use(token, request):
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)
         device_memory.revoke_all(locked, now=now)
-        email_restored = email_change.restore(locked, row)
+        undo = email_change_undo.undo_link(row, lock=True)
+        email_restored = email_change.restore(locked, undo) if undo else None
         found = remove_added_methods(locked, row)
         removed = summary(found)
         link_needed = security_sign_in_link.needed(locked, found)
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
-        expire_outstanding(locked, now=now, used=row)
+        expire_outstanding(locked, now=now, used=undo or row)
         audit_events.record_auth_event(locked, "auth.not_me_used", target=locked,
                                        meta={"kind": row.kind, "removed": removed})
         email = (locked.email or "").strip()
@@ -188,7 +191,7 @@ def use(token, request):
             transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw)))
         else:
             transaction.on_commit(lambda: _request_reset(email, platform, request))
-    return {"signed_out": True, "email_restored": email_restored if row.previous_email else None,
+    return {"signed_out": True, "email_restored": email_restored,
             "password_reset_requested": bool(email) and not link_needed, "removed": removed,
             "sign_in_link": ("sent" if any(link_sent) else "failed") if link_needed else None,
             "mfa_reset": mfa_reset_contacts(locked) if not platform else {"superadmin": True, "space_managers_of": []}}

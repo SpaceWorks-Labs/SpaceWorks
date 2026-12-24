@@ -92,3 +92,22 @@ def test_the_admin_form_reports_only_a_real_change(monkeypatch, address, told):
     obj = User(pk=7, username="u", email=address)
     Admin.save_model.__wrapped__(Admin(), None, obj, None, True)
     assert len(seen) == told
+
+
+def test_an_older_alert_stands_for_the_first_undo_link_after_it():
+    from apps.accounts.models import SecurityAlert
+
+    own = SecurityAlert(pk=4, user_id=7, previous_email="old@example.test")
+    assert email_change_undo.undo_link(own) is own
+
+
+def test_only_an_open_undo_link_made_after_the_alert_counts(monkeypatch):
+    from apps.accounts.models import SecurityAlert
+
+    queries = []
+    monkeypatch.setattr("django.db.models.query.QuerySet.first", lambda rows: queries.append(str(rows.query)))
+    email_change_undo.undo_link(SecurityAlert(pk=41, user=User(pk=7), previous_email=""))
+    (query,) = queries
+    where = query.split("WHERE", 1)[1]
+    assert '"id" > 41' in where and '"used_at" IS NULL' in where and '"expires_at" >' in where
+    assert where.rstrip().endswith('"id" ASC')

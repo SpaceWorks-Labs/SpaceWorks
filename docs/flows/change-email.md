@@ -43,7 +43,9 @@ flowchart TD
     Q -- yes, and it proved it --> E[Leave this account without an address] --> H[The page says to ask the platform administrator]
 ```
 
-The reset code is requested only after the address moved back. An intruder's address never receives it.
+The reset code or sign-in link is sent only after the address moved back. An address set after the alert never receives it.
+
+This holds for every security alert, not only the one about the address. An alert that is older than the change was sent to the old mailbox too, so using it also brings the old address back, by the first undo link made after it. An alert that is newer than the change went to the new address; it brings nothing back and leaves the undo link alive.
 
 ## Which undo links still work
 

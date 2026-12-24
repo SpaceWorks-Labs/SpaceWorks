@@ -92,3 +92,47 @@ def test_a_change_in_control_ends_every_link_and_session(client, mail, django_ca
     assert all("http" not in m["text_body"] for m in _notices(mail))
     row = AuditLog.objects.get(action="auth.email_changed", actor=root)
     assert row.target_id == str(user.pk) and row.meta["via"] == "control" and old not in str(row.meta)
+
+
+@pytest.mark.parametrize("password_on", [True, False])
+def test_an_alert_older_than_the_change_brings_the_address_back_first(
+        mail, django_capture_on_commit_callbacks, monkeypatch, password_on):  # noqa: F811
+    from apps.accounts import security_alerts, security_sign_in_link
+
+    resets = []
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset",
+                        lambda email, **kw: resets.append(email))
+    monkeypatch.setattr(security_sign_in_link, "needed", lambda user, found: not password_on)
+    user = person("undo-older")
+    old = user.email
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.new_device(user)
+    older = _token(mail, "security_login_new_device")
+    _change(user, mail, django_capture_on_commit_callbacks)
+    undo = _token(mail, "security_email_changed")
+    preview = APIClient().post("/api/v1/auth/security-alerts/not-me", {"token": older, "preview": True}, format="json")
+    assert preview.data["email_restored"] is True
+    used = _not_me(older, django_capture_on_commit_callbacks)
+    assert used.status_code == 200 and used.data["email_restored"] is True, used.data
+    user.refresh_from_db()
+    assert user.email == old
+    links = [m["to_email"] for m in mail if m["event"] == "security_sign_in_link"]
+    assert (resets, links) == (([old], []) if password_on else ([], [old]))
+    assert _not_me(undo, django_capture_on_commit_callbacks).status_code == 400
+
+
+def test_an_alert_newer_than_the_change_leaves_the_undo_link_alive(
+        mail, django_capture_on_commit_callbacks, monkeypatch):  # noqa: F811
+    from apps.accounts import security_alerts
+
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
+    user = person("undo-newer")
+    _change(user, mail, django_capture_on_commit_callbacks)
+    user.refresh_from_db()
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.new_device(user)
+    used = _not_me(_token(mail, "security_login_new_device"), django_capture_on_commit_callbacks)
+    assert used.data["email_restored"] is None
+    user.refresh_from_db()
+    assert user.email == NEW
+    assert SecurityAlert.objects.filter(user=user, kind="email_changed", used_at__isnull=True).count() == 1

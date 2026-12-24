@@ -17,6 +17,20 @@ def _open(user):
     return SecurityAlert.objects.filter(user_id=user.pk, used_at__isnull=True)
 
 
+def undo_link(alert, *, lock=False):
+    """The undo link that using ``alert`` stands for: its own, or the first one made after it. ``None`` without one.
+
+    An ordinary alert went to the address the account had then. If that address was changed later, the first
+    undo link after the alert belongs to the same mailbox, so the address comes back before any link or reset
+    code is sent. An alert made after the change was sent to the new address and brings nothing back.
+    """
+    if alert.previous_email:
+        return alert
+    rows = (_open(alert.user).filter(pk__gt=alert.pk, expires_at__gt=timezone.now())
+            .exclude(previous_email="").order_by("pk"))
+    return (rows.select_for_update(of=("self",)) if lock else rows).first()
+
+
 def returned_to(user, address, *, now):
     """End the undo link of ``address`` and every later alert of a locked account. True when there was one."""
     first = (_open(user).filter(previous_email=address, expires_at__gt=now).exclude(previous_email="")

@@ -33,17 +33,18 @@ def build_event_attendance(makerspace_id, *, limit=None, date_range=None, subjec
         if end is not None:
             queryset = queryset.filter(starts_at__lt=end)
     statuses = EventRegistration.Status
+    guests = Q(registrations__is_crew=False)  # guest numbers leave crew out (decision 2299)
     queryset = queryset.values(
         "id", "makerspace_id", "series_id", "series__title",
         "series_occurrence_key", "title", "starts_at", "status", "capacity"
     ).annotate(
-        total=Count("registrations", distinct=True),
-        pending_approval_count=Count("registrations", filter=Q(registrations__status=statuses.PENDING_APPROVAL), distinct=True),
-        registered_count=Count("registrations", filter=Q(registrations__status=statuses.REGISTERED), distinct=True),
-        waitlisted_count=Count("registrations", filter=Q(registrations__status=statuses.WAITLISTED), distinct=True),
-        rejected_count=Count("registrations", filter=Q(registrations__status=statuses.REJECTED), distinct=True),
-        cancelled_count=Count("registrations", filter=Q(registrations__status=statuses.CANCELLED), distinct=True),
-        attended_count=Count("registrations", filter=Q(registrations__status=statuses.ATTENDED), distinct=True),
+        total=Count("registrations", filter=guests, distinct=True),
+        pending_approval_count=Count("registrations", filter=guests & Q(registrations__status=statuses.PENDING_APPROVAL), distinct=True),
+        registered_count=Count("registrations", filter=guests & Q(registrations__status=statuses.REGISTERED), distinct=True),
+        waitlisted_count=Count("registrations", filter=guests & Q(registrations__status=statuses.WAITLISTED), distinct=True),
+        rejected_count=Count("registrations", filter=guests & Q(registrations__status=statuses.REJECTED), distinct=True),
+        cancelled_count=Count("registrations", filter=guests & Q(registrations__status=statuses.CANCELLED), distinct=True),
+        attended_count=Count("registrations", filter=guests & Q(registrations__status=statuses.ATTENDED), distinct=True),
         feedback_response_count=Count("feedback_survey__responses", distinct=True),
         active_certificate_count=Count(
             "registrations__attendance_certificates",

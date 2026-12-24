@@ -33,9 +33,11 @@ def organization_insights(spaces):
             .values("organization_id", "organization__name")
             .annotate(events=Count("event", distinct=True),
                       registrations=Count("event__registrations", distinct=True,
-                                          filter=Q(event__registrations__status__in=("registered", "attended"))),
+                                          filter=Q(event__registrations__is_crew=False,
+                                                   event__registrations__status__in=("registered", "attended"))),
                       attended=Count("event__registrations", distinct=True,
-                                     filter=Q(event__registrations__status="attended")))
+                                     filter=Q(event__registrations__is_crew=False,
+                                              event__registrations__status="attended")))
             .order_by("-events", "organization_id")[:LIMIT])
     result = []
     for row in rows:

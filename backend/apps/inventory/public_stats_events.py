@@ -46,7 +46,7 @@ def events_section(makerspace, window):
     upcoming = listed_upcoming(makerspace).select_related("series")
     held = in_window(_listed(makerspace).filter(
         status__in=(Event.Status.PUBLISHED, Event.Status.COMPLETED)), "starts_at", window)
-    attendees = EventRegistration.objects.filter(event__in=held, status=EventRegistration.Status.ATTENDED)
+    attendees = EventRegistration.objects.filter(event__in=held, is_crew=False, status=EventRegistration.Status.ATTENDED)
     return {
         "upcoming": [{
             "public_token": str(event.public_token), "title": event.title,

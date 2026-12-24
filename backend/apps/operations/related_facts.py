@@ -49,19 +49,20 @@ def _finish(subject, sections):
 
 def _registrations(event):
     from apps.events.models import EventRegistration
-    counts = dict(EventRegistration.objects.filter(event=event).order_by().values_list("status").annotate(n=Count("pk")))
+    counts = dict(EventRegistration.objects.filter(event=event, is_crew=False).order_by().values_list("status").annotate(n=Count("pk")))
     return {"source": REGISTRATION_SOURCE,
             "by_status": {status: counts.get(status, 0) for status in EventRegistration.Status.values}}
 
 
 def _attendance(event):
     from apps.events.models import EventCheckInEvent, EventRegistration
-    records = EventCheckInEvent.objects.filter(event=event, makerspace_id=event.makerspace_id)
+    records = EventCheckInEvent.objects.filter(event=event, makerspace_id=event.makerspace_id,
+                                             registration__is_crew=False)
     by_source = dict(records.order_by().values_list("source").annotate(n=Count("pk")))
     return {
         "source": ATTENDANCE_SOURCE,
         "attended_registrations": EventRegistration.objects.filter(
-            event=event, status=EventRegistration.Status.ATTENDED).count(),
+            event=event, is_crew=False, status=EventRegistration.Status.ATTENDED).count(),
         "check_in_records": sum(by_source.values()),
         "registrations_with_check_in": records.order_by().values("registration_id").distinct().count(),
         "check_in_records_by_source": by_source,

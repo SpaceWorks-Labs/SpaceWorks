@@ -54,7 +54,8 @@ def _event_counts(makerspace, actor):
         "pending_event_registrations": registration_rows.count(),
         # EB12: today's events (local calendar day) and today's check-ins across them.
         "today_events": today_rows.count(),
-        "today_check_ins": EventCheckInEvent.objects.filter(event__in=today_rows).count(),
+        "today_check_ins": EventCheckInEvent.objects.filter(event__in=today_rows,
+                                                           registration__is_crew=False).count(),
     }
 
 

@@ -50,14 +50,15 @@ class OrganizedEventAttendanceView(APIView):
         tags=["Events"],
         summary="Attendance of the events the actor's organizations organize, across venues",
         description=("Counts only. Registered = registered plus attended; the rate divides attended by "
-                     "registered. Same organizer authority as the organized-events list."),
+                     "registered; crew are not counted. Same organizer authority as the organized-events list."),
         request=None, responses={200: OrganizedAttendanceSerializer, **ERRORS},
     )
     def get(self, request, *args, **kwargs):
         rows = event_authority.organized_events_for(request.user, Event.objects.all()).select_related("makerspace")
         rows = rows.annotate(
-            attended_count=Count("registrations", filter=Q(registrations__status=EventRegistration.Status.ATTENDED)),
-            registered_count=Count("registrations", filter=Q(registrations__status__in=(
+            attended_count=Count("registrations", filter=Q(registrations__is_crew=False,
+                                                              registrations__status=EventRegistration.Status.ATTENDED)),
+            registered_count=Count("registrations", filter=Q(registrations__is_crew=False, registrations__status__in=(
                 EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED))),
         ).order_by("-starts_at", "-id")
         page = list(rows[:LIMIT + 1])

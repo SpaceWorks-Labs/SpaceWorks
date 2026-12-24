@@ -31,7 +31,7 @@ def arrivals(event):
     corrected = EventAttendanceCorrection.objects.filter(event=event, registration_id=OuterRef("registration_id"),
         invalidated_through_checkin_id__gte=OuterRef("pk"))
     rows = EventCheckInEvent.objects.filter(event=event, registration__event=event,
-        registration__status="attended").filter(~Exists(corrected)).order_by("registration_id", "attended_at", "pk").distinct(
+        registration__status="attended", registration__is_crew=False).filter(~Exists(corrected)).order_by("registration_id", "attended_at", "pk").distinct(
             "registration_id").values_list("attended_at", "source")
     methods, instants = {}, []
     for at, source in rows:
@@ -109,8 +109,10 @@ def series_turnout(event, *, actor=None):
         scope = event_authority.events_for(actor, MANAGE_REGISTRATIONS, scope)
     rows = (scope
             .order_by("starts_at", "pk")[:24]
-            .annotate(registered=Count("registrations", filter=Q(registrations__status__in=("registered", "attended"))),
-                      attended=Count("registrations", filter=Q(registrations__status="attended"))))
+            .annotate(registered=Count("registrations", filter=Q(registrations__is_crew=False,
+                                                             registrations__status__in=("registered", "attended"))),
+                      attended=Count("registrations", filter=Q(registrations__is_crew=False,
+                                                           registrations__status="attended"))))
     return [{"event_id": row.pk, "title": row.title, "starts_at": row.starts_at,
              "registered": row.registered, "attended": row.attended} for row in rows]
 

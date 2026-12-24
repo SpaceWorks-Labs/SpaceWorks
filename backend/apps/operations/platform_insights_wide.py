@@ -27,8 +27,10 @@ def _activity(spaces, start, now):
     broadcasts = EventBroadcast.objects.filter(makerspace__in=spaces, status="sent", **span("completed_at"))
     return {
         "events_held": Event.objects.filter(makerspace__in=spaces, **span("starts_at")).count(),
-        "registrations": EventRegistration.objects.filter(event__makerspace__in=spaces, **span("created_at")).count(),
+        "registrations": EventRegistration.objects.filter(event__makerspace__in=spaces, is_crew=False,
+                                                          **span("created_at")).count(),
         "check_ins": EventCheckInEvent.objects.filter(registration__event__makerspace__in=spaces,
+                                                     registration__is_crew=False,
                                                      **span("recorded_at")).count(),
         "feedback_responses": EventFeedbackResponse.objects.filter(survey__event__makerspace__in=spaces,
                                                                    **span("created_at")).count(),

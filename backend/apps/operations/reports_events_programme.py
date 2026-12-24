@@ -23,7 +23,7 @@ def percentage(numerator, denominator):
 
 
 def _registrants(event, *, since=None, until=None):
-    rows = EventRegistration.objects.filter(event=event)
+    rows = EventRegistration.objects.filter(event=event, is_crew=False)
     if since:
         rows = rows.filter(created_at__gte=since)
     if until:
@@ -57,14 +57,15 @@ def project_funnel(event, *, actor=None, now=None):
     # A returns real submitted applications, never virtual drafts or practice data.
     is_hackathon, applications = domain if domain is not None else (False, ())
     responded = _dedupe([*ordinary, *applications] if is_hackathon else ordinary)
-    going_rows = event.registrations.filter(status__in=("registered", "attended"))
+    going_rows = event.registrations.filter(is_crew=False, status__in=("registered", "attended"))
     going = _dedupe(Respondent(key=("member", member) if member else ("registration", pk), submitted_at=created)
                     for pk, member, created in going_rows.values_list("pk", "member_id", "created_at"))
-    attended_rows = event.registrations.filter(status="attended")
+    attended_rows = event.registrations.filter(is_crew=False, status="attended")
     checked = _dedupe(Respondent(key=("member", member) if member else ("registration", pk), submitted_at=created)
                       for pk, member, created in attended_rows.values_list("pk", "member_id", "created_at"))
     feedback = EventFeedbackResponse.objects.filter(
         survey__event=event, registration__event=event, registration__status="attended",
+        registration__is_crew=False,
     ).values("registration_id").distinct().count()
     # AN-c1: L21a's application stages sit between responding and going, in stage order.
     from apps.events.hackathons.admission_stage_funnel import stage_counts
@@ -92,7 +93,7 @@ def project_funnel(event, *, actor=None, now=None):
                 "remaining": spots_left(event),
                 "state": "unlimited" if not event.capacity else (
                     "over_capacity" if occupancy > event.capacity else "full" if occupancy == event.capacity else "available")}
-    caveat = "Current registration states; anonymous feedback cannot be attributed and is excluded. Shares are capped at 100%."
+    caveat = "Current registration states; anonymous feedback cannot be attributed and is excluded. Shares are capped at 100%. Crew are not counted."
     if domain is None:
         caveat += " Application funnel integration is unavailable; responded currently counts registrations only."
     return {"event_id": event.pk, "generated_at": now, "timezone_name": event.timezone_name,

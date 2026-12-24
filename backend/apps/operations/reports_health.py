@@ -105,13 +105,14 @@ def _event_rows(ids, date_range):
 
     period = _period_q("events__starts_at", date_range)
     completed = period & Q(events__status=Event.Status.COMPLETED)
-    attended = Q(events__registrations__status=EventRegistration.Status.ATTENDED)
-    registered = Q(events__registrations__status=EventRegistration.Status.REGISTERED)
+    guests = Q(events__registrations__is_crew=False)
+    attended = guests & Q(events__registrations__status=EventRegistration.Status.ATTENDED)
+    registered = guests & Q(events__registrations__status=EventRegistration.Status.REGISTERED)
     # Annotation names must not shadow the `events` relation: an `events=` annotation
     # turns every later `events__registrations` into a lookup on an IntegerField.
     rows = list(Makerspace.objects.filter(id__in=ids).values("id").annotate(
         event_count=Count("events", filter=period, distinct=True),
-        registration_count=Count("events__registrations", filter=period),
+        registration_count=Count("events__registrations", filter=period & guests),
         attended=Count("events__registrations", filter=period & attended),
         completed_attended=Count("events__registrations", filter=completed & attended),
         completed_registered=Count("events__registrations", filter=completed & registered),

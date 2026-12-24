@@ -215,6 +215,8 @@ def promote_prepaid(service_request, *, actor=None, free_reason=""):
         free_reason = str(free_reason or "").strip()
         if free_reason and locked.status == Status.ACCEPTED and refunded(locked):
             run_free(locked, actor, free_reason)  # refunded after it queued: it stays in its place
+            _lock_scope(locked)
+            reevaluate_head(locked, initiator=initiator_for(actor))
             return locked
         if locked.status != Status.QUOTED or not locked.prepay or locked.quote_approved_at is None:
             return None

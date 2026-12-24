@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from django.db.models import Q
 
+from apps.machines.job_money_gate import held_ids
 from apps.machines.job_order import ordering
 from apps.machines.models import MachineServiceRequest
 
@@ -66,9 +67,12 @@ def _waiting_rows(keys):
             Q(queue_id__in=ids["queue"], bucket_id__isnull=True) | Q(bucket_id__in=ids["bucket"])
         )
     rows = MachineServiceRequest.objects.filter(scope, status__in=WAITING_STATUSES).only(
-        "id", "status", "makerspace_id", "queue_id", "bucket_id", "created_at", "queued_at", "urgent",
+        "id", "status", "makerspace_id", "queue_id", "bucket_id", "created_at", "queued_at", "urgent", "prepay",
     ).order_by(*ordering())
+    rows = list(rows)
+    prepaid = [row.pk for row in rows if row.prepay and row.status == MachineServiceRequest.Status.ACCEPTED]
+    held = held_ids(MachineServiceRequest.objects.filter(pk__in=prepaid)) if prepaid else set()
     grouped = defaultdict(list)
-    for row in rows:
+    for row in (row for row in rows if row.pk not in held):
         grouped[_scope_key(row)].append(row)
     return grouped

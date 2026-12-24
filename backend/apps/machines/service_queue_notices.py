@@ -41,11 +41,11 @@ def valid_owner(row):
 
 
 def head_queryset(row):
+    from .job_money_gate import held_ids
     from .job_order import ordering
     scope = {"queue_id": row.queue_id} if row.queue_id else {"bucket_id": row.bucket_id}
-    return MachineServiceRequest.objects.filter(
-        makerspace_id=row.makerspace_id, status__in=WAITING, **scope,
-    ).order_by(*ordering())
+    rows = MachineServiceRequest.objects.filter(makerspace_id=row.makerspace_id, status__in=WAITING, **scope)
+    return rows.exclude(pk__in=held_ids(rows)).order_by(*ordering())
 
 
 def _context(row, initiator):

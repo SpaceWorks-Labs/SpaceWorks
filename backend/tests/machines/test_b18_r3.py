@@ -5,13 +5,18 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.integrations.models import NotificationEnvelope
 from apps.machines import role_scope, service_workflow_review as review, supervised, supervised_close
 from apps.machines.models import CertificationGrant, MachineAccessGrant, MachineServiceRequest
 from apps.machines.serializers_jobs import MemberJobSerializer
+from apps.machines.job_money_gate import reevaluate_held_heads
 from apps.machines.service_errors import ServiceInvalidTransition
+from apps.machines.service_queue_eta import queue_snapshot_for
+from apps.machines.service_queue_position import queue_positions_for
 from apps.machines.service_reprint_money import covers_rerun
 from apps.machines.service_workflow import create_reprint, fail, start
 from tests.machines.b18_money import build
+from tests.machines.eta_helpers import job, owner
 from tests.machines.test_induction_supervised_l3a import _member, _world
 
 pytestmark = pytest.mark.django_db
@@ -96,3 +101,24 @@ def test_closing_time_ends_a_session_and_its_running_use(monkeypatch):
     session.refresh_from_db()
     use.refresh_from_db()
     assert session.closed_at is not None and use.ended_at is not None
+
+
+def test_a_refunded_job_does_not_hold_the_head_of_its_queue():
+    w, first, _ = build("b18r4-head", "refunded", "accepted")
+    second = job(w, member=owner("b18r4-next"))
+    MachineServiceRequest.objects.filter(pk=second.pk).update(status=S.ACCEPTED, urgent=False)
+    MachineServiceRequest.objects.filter(pk=first.pk).update(urgent=True)  # first in line if not held
+    first.refresh_from_db()
+    second.refresh_from_db()
+
+    reevaluate_held_heads()
+
+    assert NotificationEnvelope.objects.filter(source_id=second.pk, event="next").count() == 1
+    assert not NotificationEnvelope.objects.filter(source_id=first.pk, event="next").exists()
+    assert queue_positions_for([first, second]) == {second.pk: 1}
+    snapshot = queue_snapshot_for([first, second])
+    assert snapshot.counts(first) is None
+    assert snapshot.counts(second)["position"] == 1
+
+    review.promote_prepaid(first, actor=w.staff, free_reason="Our mistake")
+    assert queue_positions_for([first, second]) == {first.pk: 1, second.pk: 2}

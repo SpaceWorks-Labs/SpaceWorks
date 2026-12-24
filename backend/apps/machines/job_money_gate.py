@@ -27,6 +27,49 @@ def refunded(job):
     return settled(payment) and not money_still_held(payment) and not ran_free(job)
 
 
+def held_ids(rows):
+    """Accepted prepaid jobs in ``rows`` that a refund holds back: the queue goes on without them."""
+    from django.db.models import Q
+
+    from apps.payments.models import Payment
+
+    from .job_charges import SUBJECT
+
+    jobs = list(rows.filter(prepay=True, status="accepted").select_related("makerspace", "reprint_of"))
+    if not jobs:
+        return set()
+    # Only a charge with a refund, a refund case or a capture flag can have been given back.
+    moved = set(Payment.objects.filter(
+        Q(refunds__isnull=False) | Q(refund_cases__isnull=False) | Q(capture_flags__isnull=False),
+        subject_type=SUBJECT, subject_id__in=[job.reprint_of_id or job.pk for job in jobs],
+    ).values_list("subject_id", flat=True))
+    return {job.pk for job in jobs if (job.reprint_of_id or job.pk) in moved and refunded(job)}
+
+
+def reevaluate_held_heads():
+    """A refund changes no job row, so the job flow tick tells the next member they are first."""
+    from django.db import transaction
+
+    from apps.accounts import rbac
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    from . import job_policy
+    from .models import MachineServiceRequest
+    from .service_queue_notices import initiator_for, reevaluate_head
+    from .service_workflow_helpers import _lock_scope
+
+    rows = rbac.scope_for_scheduled_work(MachineServiceRequest.objects.filter(
+        makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS)))
+    held = held_ids(rows)
+    for row in rows.filter(pk__in=held).select_related("queue", "bucket"):
+        with fanout_tenant_write(row.makerspace_id, operation="held_queue_heads", counts={}) as go:
+            if go:
+                with transaction.atomic():
+                    _lock_scope(row)
+                    reevaluate_head(row, initiator=initiator_for(None))
+
+
 def require_runnable(job):
     if refunded(job):
         raise ServiceInvalidTransition(gettext(NOT_RUNNABLE))

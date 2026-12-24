@@ -19,6 +19,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.machines.job_money_gate import held_ids
 from apps.machines.job_order import order_key
 from apps.machines.job_policy import resolve_runs_unattended
 from apps.machines.models import Machine, MachineServiceRequest, ServiceQueue
@@ -163,14 +164,20 @@ class _TenantSnapshot:
             self.running.append(JobRecord(pk, scope, RUNNING, order_key(False, None, created),
                                           _minutes(run_minutes, minutes), started_at=started, machine_id=mid,
                                           batch_id=batch))
-        for pk, status, qid, bid, minutes, created, queued, urgent, preassigned in rows.filter(
-                typed, status__in=WAITING).values_list(
+        waiting = rows.filter(typed, status__in=WAITING)
+        prepaid = []
+        for pk, status, qid, bid, minutes, created, queued, urgent, preassigned, prepay in waiting.values_list(
                 "id", "status", "queue_id", "bucket_id", "estimated_minutes", "created_at", "queued_at", "urgent",
-                "preassigned_machine_id"):
+                "preassigned_machine_id", "prepay"):
             scope = ("bucket", bid) if bid else ("queue", qid)
             # `created_at` carries the queue order key (#142 OQ-6): urgent first, then the anchor.
             self.waiting.append(JobRecord(pk, scope, status, order_key(urgent, queued, created), _minutes(minutes),
                                           machine_id=preassigned))
+            if prepay and status == "accepted":
+                prepaid.append(pk)
+        if prepaid:
+            held = held_ids(rows.filter(pk__in=prepaid))
+            self.waiting = [job for job in self.waiting if job.id not in held]
 
 
 class QueueSnapshot:

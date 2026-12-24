@@ -153,7 +153,8 @@ def test_release_note_names_the_backup_the_guided_control_plane_apply_keeps():
 
 def test_deployment_contract_migration_heads_match_dependency_graph():
     heads = json.loads(read("deploy/contracts/models.json"))["migration_heads"]
-    for app, head in heads.items():
+    actual = {}
+    for app in heads:
         directory = ROOT / "backend/apps" / app / "migrations"
         migrations = {path.stem for path in directory.glob("[0-9]*.py")}
         parents = set()
@@ -169,7 +170,14 @@ def test_deployment_contract_migration_heads_match_dependency_graph():
                         parent_app, parent = dependency.elts
                         if isinstance(parent_app, ast.Constant) and parent_app.value == app:
                             parents.add(ast.literal_eval(parent))
-        assert migrations - parents == {head}, app
+        actual[app] = sorted(migrations - parents)
+    forked = {app: leaves for app, leaves in actual.items() if len(leaves) != 1}
+    assert not forked, f"these apps have more than one last migration; join them first: {forked}"
+    stale = {app: leaves[0] for app, leaves in actual.items() if leaves != [heads[app]]}
+    assert not stale, (
+        "a migration was added. In deploy/contracts/models.json, under migration_heads, set: "
+        + ", ".join(f'"{app}": "{head}"' for app, head in stale.items())
+    )
 
 
 def test_operator_escrow_contract_covers_archive_and_setup_continuity_keys():

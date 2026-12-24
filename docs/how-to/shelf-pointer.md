@@ -44,7 +44,7 @@ eye. **Skip this shelf** moves on; **Stop guiding** switches the pointer off.
 ## 4. Check shelves
 
 In **Stocktake**, open the menu and choose **Check shelves**. Filter to one shelf prefix if you like, then mark each
-location **OK** or **Needs attention** (add a note) and press **Save shelf check**. The walk is saved with your name and the
+location **OK** or **Needs attention** (add a note) and press **Save shelf check** (it also shows how many you marked). The walk is saved with your name and the
 time. **Past shelf checks** lists the earlier ones. The Inventory control report has one row counting the walks, the
 locations needing attention and the share that were fine.
 

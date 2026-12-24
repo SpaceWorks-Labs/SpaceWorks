@@ -22,7 +22,7 @@ SMS (Twilio) and WhatsApp (Twilio or Meta Cloud API) deliver **personal** messag
 1. Buy an SMS-capable **notification** number in Twilio. Keep it separate from any number used for sign-in codes: provider STOP replies must never disable login or recovery.
 2. Open **Settings > Communication > Chat alerts > SMS**. Enter the **Account SID**, **Auth token** and **Sender phone number** (E.164, such as `+14155550100`).
 3. In Twilio, point the number's inbound and status callbacks at the URLs the settings page displays, and enable Advanced Opt-Out so STOP requests reach SpaceWorks.
-4. Save, then press **Send a test**.
+4. Save, then press **Send test**.
 
 ## WhatsApp
 

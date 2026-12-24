@@ -54,7 +54,7 @@ Switching off hides and keeps data. Purging is the platform administrator's step
 
 ## How do I add and manage staff?
 
-1. **Staff & roles** (the menu entry is **Users**), **Add staff**.
+1. Open **Staff & roles** in the menu, then press **Add staff**.
 2. Under **Add by** choose **A member of this space** or **Invite by email**.
 3. Tick roles. For a Machine Manager or Technician choose what they cover; a Machine Manager with no machine types sees no machines.
 4. **Grant roles** or **Send invitation**.

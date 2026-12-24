@@ -42,7 +42,7 @@ Your member area lives at `/member` (on a shared site `/m/<space>/member`). Tabs
 
 1. Open **Inventory**, search or pick a category.
 2. Press **+** on each item; it goes into **Your request** (on a phone, **Review request**).
-3. Describe the use under **Request purpose**, choose **When will you collect?** if asked, **Submit request**.
+3. Describe the use under **Request purpose**, fill in **When will you collect? (optional)** if you see it, **Submit request**.
 4. When it is accepted, collect it at the desk: staff scan the box and photograph the handover.
 5. **Renew:** **Loans**, **Out now**, **Renew loan** (not possible if someone is waiting or your membership lapsed).
 6. **Return:** bring it to the desk. Returns are never refused.

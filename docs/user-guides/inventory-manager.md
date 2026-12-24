@@ -75,7 +75,7 @@ Damaged items go to the repair shelf; missing items stay on the borrower's recor
 
 ## How do I keep counts honest?
 
-- **Stocktake:** **Start count**, choose a container, choose **Show expected** or blind counting, count, **Complete count**, review differences, **Approve** and **Apply adjustments**.
+- **Stocktake:** **Start count**, choose a container, choose **Show expected quantities** or **Blind (hide expected quantities)**, count, **Complete count**, review differences, **Approve** and **Apply adjustments**.
 - **Transfers:** **New transfer**, choose from and to (a space and container each side), add products and quantities and a reason, **Move stock**.
 - **Consumables:** **Log use**; **Running low** opens **To-Buy** with a draft waiting.
 - **Repair shelf:** **Repaired** returns units to stock; **Scrap** removes them for good. Bigger fixes can go to a technician.

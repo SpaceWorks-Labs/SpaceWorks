@@ -38,12 +38,12 @@ Forgot the password? **Forgot password?** works if the platform's email is confi
 2. A banner says you are acting as the platform superadmin and that every change is audited in that space.
 3. Use any screen as the Space Manager would. **Switch makerspace** moves you on.
 
-**Personal data is masked** (names, emails, phone numbers) until you open a window: press **Open PII access** on the banner, type a reason of 10 to 300 characters, and press **Open for 30 minutes**. **Close now** ends it early. The space's managers can read every window and its reason under **Recent platform access**. Personal-data exports are refused without an open window.
+**Personal data is masked** (names, emails, phone numbers) until you open a window: press **Open personal data access** on the banner, type a reason of 10 to 300 characters, and press **Open for 30 minutes**. **Close now** ends it early. The space's managers can read every window and its reason under **Recent platform access**. Personal-data exports are refused without an open window.
 
 ## How do I create a space and a Space Manager?
 
 1. Press **Create makerspace**. On a multi-organization site it needs an owning organization: pick one or create it.
-2. Open **Users** (shown as **Staff & roles**), pick the space, and use **Grant roles** for an existing account or **Invite by email**.
+2. Open **Staff & roles**, pick the space, and use **Grant roles** for an existing account or **Invite by email**.
 3. Tick **Space Manager** on its own (it cannot be combined) and press **Save roles**.
 
 Only you give or remove Space Manager. A space always keeps at least one active Space Manager, and nobody manages their own roles.

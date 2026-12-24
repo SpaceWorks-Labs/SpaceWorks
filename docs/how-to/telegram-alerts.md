@@ -26,7 +26,7 @@ Telegram is an **outbound** channel: SpaceWorks posts staff alerts into a group,
    - **Telegram chat ID**: the group's chat ID.
 5. Optionally narrow the room to certain machines, machine types or inventory categories. A room with nothing selected receives everything; selections add up ("all the 3D printers, plus the laser").
 6. Choose which events are sent in the notification matrix on the same page. Turning the channel on never starts sending by itself.
-7. Back in **Chat alerts**, use **Send a test** and pick the room.
+7. Back in **Chat alerts**, pick the room under **Send a test to** and press **Send test**.
 
 > **Tip** All Telegram rooms in a space share that space's one bot. Add the same bot to every group and paste each group's own chat ID.
 

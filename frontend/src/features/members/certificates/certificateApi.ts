@@ -17,7 +17,10 @@ export function useMyCertificates(makerspaceId: number, page = 1) {
   return useQuery({ queryKey: [...holderKey(makerspaceId), page], retry: false, queryFn: async (): Promise<HolderPage> => {
     // The endpoint answers a page when asked for one, and a plain list otherwise.
     const data = await memberRequest<HolderPage | HolderCertificate[]>(`${base(makerspaceId)}?page=${page}`);
-    return Array.isArray(data) ? { count: data.length, results: data } : data;
+    if (Array.isArray(data)) return { count: data.length, results: data };
+    // An answer of any other shape is a failed read, not an empty list, and must not break the page around it.
+    if (!Array.isArray(data?.results)) throw new Error("certificates_unreadable");
+    return data;
   } });
 }
 

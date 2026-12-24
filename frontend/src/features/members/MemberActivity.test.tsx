@@ -70,7 +70,8 @@ it("shows the server's cancellation cutoff when cancellation is allowed", () => 
 
 it("shows the server ETA and an owner Cancel that confirms, posts and refetches activity", async () => {
   const { memberRequest } = await import("../../lib/api");
-  vi.mocked(memberRequest).mockResolvedValue({ status: "cancelled" });
+  vi.mocked(memberRequest).mockImplementation(async (path: string) =>
+    path.includes("/certificates") ? { count: 0, results: [] } : { status: "cancelled" });
   const { fireEvent, waitFor } = await import("@testing-library/react");
   const { expectNoA11yViolations } = await import("../../test/axe");
   const withEta: MemberActivity = { ...activity, machine_service_requests: [

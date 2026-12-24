@@ -36,3 +36,11 @@ it("pages past the first fifty certificates", async () => {
   fireEvent.click(screen.getByRole("button", { name: /next/i }));
   expect(await screen.findByText("Oldest one")).toBeVisible();
 });
+
+it("offers a retry, and keeps the page, when the answer is not a list of certificates", async () => {
+  vi.mocked(memberRequest).mockImplementation(async () => ({ status: "cancelled" }));
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><MyCertificates makerspaceId={7} /></QueryClientProvider>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your certificates could not be loaded.");
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+});

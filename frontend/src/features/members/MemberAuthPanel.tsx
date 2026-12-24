@@ -265,7 +265,7 @@ export function MemberAuthPanel({
         <label className="text-sm font-semibold" htmlFor="member-password">{t`Password`}</label>
         <PasswordInput id="member-password" autoComplete={mode === "login" ? "current-password" : "new-password"}
           value={password} onChange={(event) => setPassword(event.target.value)} required />
-        {mode === "signup" ? <PasswordStrength password={password} /> : <a className="inline-flex min-h-11 items-center justify-self-end text-sm font-semibold text-accent-ink underline underline-offset-2" href="/reset-password">{t`Forgot password?`}</a>}
+        {mode === "signup" ? <PasswordStrength password={password} /> : <a className="inline-flex min-h-11 items-center justify-self-end text-sm font-semibold text-accent-ink underline underline-offset-2" href={`/reset-password?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}>{t`Forgot password?`}</a>}
       </> : null}
       {mode === "signup" ? <UsernameField id="member-username" value={username} onChange={setUsername} onStatus={onUsernameStatus} seed={{ displayName, email }} /> : null}
       {mode === "signup" ? <label className="grid gap-2 text-sm font-semibold" htmlFor="member-phone">{t`Phone (optional)`}<input id="member-phone" className="desk-input w-full" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />

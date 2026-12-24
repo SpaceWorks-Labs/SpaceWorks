@@ -23,6 +23,6 @@ it("shows descriptive security labels and a neutral fallback for unknown actions
   expect(screen.queryByText(/future.action/i)).not.toBeInTheDocument();
   expect(memberRequest).toHaveBeenCalledWith("/member/security-activity/?page=1");
   // screens-08 F31: the remedies are on the screen a worried person opens.
-  expect(screen.getByRole("link", { name: "Change your password" })).toHaveAttribute("href", "/reset-password");
+  expect(screen.getByRole("link", { name: "Change your password" })).toHaveAttribute("href", "/reset-password?return=%2F"); // and back here (screens-08-r2 F2)
   expect(screen.getByRole("link", { name: "Sign out other devices" })).toHaveAttribute("href", "/mfa");
 });

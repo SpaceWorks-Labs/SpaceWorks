@@ -65,6 +65,16 @@ describe("password recovery", () => {
     expect(screen.getByLabelText("Six-digit code")).toHaveValue("");
   });
 
+  it.each([
+    ["/reset-password", "/member"],
+    ["/reset-password?return=%2Fm%2Flab%2Fadmin", "/m/lab/admin"],
+    ["/reset-password?return=https%3A%2F%2Fevil.example%2Fadmin", "/member"],
+    ["/reset-password?return=%2F%2Fevil.example", "/member"],
+  ])("%s goes back to %s, never outside this site (screens-08-r2 F2)", (route, target) => {
+    renderPage(route);
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", target);
+  });
+
   it("advances through all three steps while carrying email outside the URL", async () => {
     publicV1Request
       .mockResolvedValueOnce({ detail: ACKNOWLEDGEMENT })
@@ -84,7 +94,7 @@ describe("password recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
 
     expect(await screen.findByRole("heading", { name: "Password updated" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to sign in" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Go to sign in" })).toHaveAttribute("href", "/member");
     expect(JSON.parse(publicV1Request.mock.calls[1][1].body)).toEqual({
       email: EMAIL,
       code: "123456",

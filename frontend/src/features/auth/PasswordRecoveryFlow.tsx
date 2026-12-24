@@ -16,7 +16,7 @@ import {
 } from "./passwordRecovery";
 type RecoveryStep = "request" | "confirm" | "success" | "unavailable";
 
-export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", initialStep = "request" }: {
+export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/member", initialStep = "request" }: {
   recoveryContext?: RecoveryContext;
   signInHref?: string;
   initialStep?: "request" | "confirm";

@@ -17,10 +17,12 @@ const mount = () => render(<QueryClientProvider client={new QueryClient({ defaul
 describe("MemberAuthPanel recovery entry", () => {
   beforeEach(() => { publicV1Request.mockReset(); staffRequest.mockReset(); });
 
-  it("offers Forgot password? on password sign-in, leading to recovery", async () => {
+  it("offers Forgot password? on password sign-in, and recovery returns to this page (screens-08-r2 F2)", async () => {
+    window.history.replaceState(null, "", "/m/lab/admin?section=events");
     publicV1Request.mockResolvedValue({});
     mount();
-    expect(await screen.findByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/reset-password");
+    expect(await screen.findByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/reset-password?return=%2Fm%2Flab%2Fadmin%3Fsection%3Devents");
+    window.history.replaceState(null, "", "/");
   });
 
   it("hides recovery and never submits a password sign-in when the space has none", async () => {

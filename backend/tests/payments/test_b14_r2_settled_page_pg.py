@@ -1,5 +1,7 @@
 """B14 r2 F1 and F9 (decision 2268): a page left open on a settled charge is closed until the
 provider confirms it, money found on it is flagged, and no request waits for more than one page."""
+from datetime import timedelta
+
 import pytest
 from django.db import connection, transaction
 from django.utils import timezone
@@ -106,3 +108,19 @@ def test_cancelling_two_charges_never_calls_the_provider_in_a_transaction(monkey
 
     assert in_transaction == [False]  # one in the request, the other from the poll
     assert list(gateway_poll.settled_attempts([space]).order_by("pk")) == rows
+
+
+def test_old_native_orders_do_not_hold_up_a_page_left_open_today(monkeypatch):
+    space, staff = stripe_space("fair-turns", monkeypatch, [])
+    old = [paid_deposit(space, staff, status=Payment.Status.WAIVED) for _ in range(7)]
+    for n, row in enumerate(old):
+        Payment.objects.filter(pk=row.pk).update(
+            provider=Payment.Provider.RAZORPAY, external_order_id=f"order_old{n}",
+            updated_at=timezone.now() - timedelta(days=30))
+    fresh = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_fresh")
+    asked = []
+    monkeypatch.setattr(gateway_poll, "_poll_attempt", lambda row, now: asked.append(row.pk) or False)
+
+    gateway_poll.run_gateway_poll(makerspace_id=space.pk)
+
+    assert fresh.pk in asked and len(asked) == 5

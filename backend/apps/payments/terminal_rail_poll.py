@@ -7,6 +7,8 @@ money found on it is flagged for staff exactly as its webhook would, otherwise i
 Nothing here is done under a row lock while the provider is being called.
 """
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
@@ -14,9 +16,11 @@ from django.db.models.functions import Cast
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_audited_rows
+from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment
 
 SETTLED = (Payment.Status.CANCELED, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED)
+RECENT_FOR = timedelta(days=7)
 
 
 def confirmed_closures(makerspace_id, payment_id):
@@ -35,6 +39,17 @@ def settled_attempts(spaces):
     closures = confirmed_closures(OuterRef("makerspace_id"), Cast(OuterRef("pk"), output_field=CharField()))
     return (Payment.objects.filter(makerspace__in=spaces, status__in=SETTLED)
             .exclude(provider=Payment.Provider.UNCLAIMED).filter(live, ~Exists(closures)))
+
+
+def settled_turn(key, attempts, now, limit):
+    """Whom to ask about this sweep. Some pages can never be confirmed closed (a native order has
+    no cancel call; credentials get removed) and are asked about for good, so charges settled
+    lately take their turn first and the older ones share what is left, never less than one."""
+    since = now - RECENT_FOR
+    older = attempts.filter(updated_at__lt=since)
+    waiting = older.exists()
+    ids = page(key, attempts.filter(updated_at__gte=since), limit=limit - 1 if waiting else limit)
+    return ids + page(f"{key}:older", older, limit=limit - len(ids)) if waiting else ids
 
 
 def flag_settled_capture(payment, result, event_id):

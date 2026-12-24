@@ -77,14 +77,14 @@ def _record(row, generation, result, sent):
     current = WalletPass.objects.select_for_update().get(pk=row.pk)
     if current.generation != generation:
         return sent  # a newer publish marked every device again; its own push records them
-    meta = {"pass_id": row.pk, "platform": row.platform}
     devices = WalletDeviceRegistration.objects.filter(wallet_pass_id=row.pk)
     if result is not None:
         devices.filter(pk__in=result.delivered).update(push_pending=False)
         removed, _ = devices.filter(pk__in=result.gone).delete()
         if removed:
             audit.record(None, "wallet_pass.device_unregistered", makerspace=row.makerspace, target=row,
-                         meta={**meta, "reason": "push_gone", "count": removed})
+                         meta={"pass_id": row.pk, "platform": row.platform,
+                               "reason": "push_gone", "count": removed})
     rows = WalletPass.objects.filter(pk=row.pk)
     if not sent:
         attempts = min(current.push_attempts + 1, MAX_PUSH_ATTEMPTS + 1)
@@ -98,9 +98,14 @@ def _record(row, generation, result, sent):
         rows.update(push_attempts=attempts, last_push_failed_at=None if gave_up else timezone.now())
         logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
         audit.record(None, "wallet_pass.push_failed", makerspace=row.makerspace, target=row,
-                     meta={**meta, "attempts": attempts, "gave_up": gave_up, "void_open": void_open})
+                     meta={"pass_id": row.pk, "platform": row.platform, "attempts": attempts,
+                           "gave_up": gave_up, "void_open": void_open})
         return False
     rows.update(push_attempts=0, last_push_failed_at=None)
-    audit.record(None, "wallet_pass.voided" if current.voided_at else "wallet_pass.updated",
-                 makerspace=row.makerspace, target=row, meta=meta)
+    if current.voided_at:  # two literal writers, so the audit catalogue can read what each one records
+        audit.record(None, "wallet_pass.voided", makerspace=row.makerspace, target=row,
+                     meta={"pass_id": row.pk, "platform": row.platform})
+    else:
+        audit.record(None, "wallet_pass.updated", makerspace=row.makerspace, target=row,
+                     meta={"pass_id": row.pk, "platform": row.platform})
     return True

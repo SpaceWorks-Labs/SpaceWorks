@@ -32,6 +32,7 @@ export const registry: AreaRegistry = {
     "features/staff/panels/useQrBatchBuilder.ts",
     "features/staff/panels/useStaffScanner.ts",
     "features/staff/panels/useStockTransfer.ts",
+    "features/staff/panels/useStockWrites.ts",
     "features/inventory/NotifyWhenBack.tsx",
     "features/inventory/WaitlistJoin.tsx",
     "features/inventory/useContactRequest.ts",
@@ -681,6 +682,18 @@ export const registry: AreaRegistry = {
         ],
         "validation 400": [
           "features/staff/__conditions__/fieldErrors400.inventoryMembers.conditions.test.tsx > VendorsPanel puts a refused email on the vendor's Email field"
+        ]
+      }
+    },
+    "features/staff/panels/useStockWrites.ts": {
+      "flow": "Correct the stock count and move units to the repair shelf",
+      "states": {
+        "stale count": [
+          "features/staff/panels/InventoryWorkspace.staleCount.test.tsx > sends a correction again with the new counts and keeps what was typed",
+          "features/staff/panels/InventoryWorkspace.staleCount.test.tsx > moves units to the repair shelf after showing the new count"
+        ],
+        "item refetched while typing": [
+          "features/staff/panels/InventoryWorkspace.staleCount.test.tsx > sends the counts first seen when the item is refetched while a correction is typed"
         ]
       }
     },

@@ -35,6 +35,7 @@ export function inventoryRefusalText(error: unknown): string | undefined {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong.`;
   const blockers = refusalBlockers(error).map(blockerText).join(" ");
   switch (error.code) {
+    case "stale_count": return t`The stock changed. The new numbers are shown; check and try again.`;
     case "conversion_blocked": return t`This can't be converted yet. Resolve these first: ${blockers}`;
     case "archive_blocked": return t`This item can't be archived yet. Resolve these first: ${blockers}`;
     case "already_target_mode": return t`This item is already tracked that way. The page has been refreshed.`;

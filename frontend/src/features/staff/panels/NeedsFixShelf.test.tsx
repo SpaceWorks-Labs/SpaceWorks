@@ -56,3 +56,42 @@ it("shows a refused scrap inside the dialog and forgets it on the next one (scre
  dialog = await open();
  expect(within(dialog).queryByText("Stock changed. Reload.")).toBeNull();
 });
+
+it("scraps with the new count after a colleague changed the shelf (screens-02a-r2 F1)", async () => {
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ let onShelf = 3;
+ request.mockReset().mockImplementation(async (_path, init) => {
+   if (init?.method !== "POST") return { results: [{ id: 4, name: "Drill", needs_fix_quantity: onShelf, available_quantity: 5, total_quantity: 8 }] };
+   if (JSON.parse(String(init.body)).expected_needs_fix !== onShelf) throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
+   return {};
+ });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: "2" } });
+ fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
+ fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
+ onShelf = 2;
+ const dialog = screen.getByRole("dialog", { name: "Scrap 2 × Drill?" });
+ fireEvent.click(within(dialog).getByRole("button", { name: "Scrap" }));
+ expect(await within(dialog).findByText("The stock changed. The new numbers are shown; check and try again.")).toBeInTheDocument();
+ fireEvent.click(within(dialog).getByRole("button", { name: "Scrap" }));
+ await waitFor(() => expect(JSON.parse(String(request.mock.calls.filter(([, init]) => init?.method === "POST").at(-1)![1].body)))
+   .toEqual({ action: "scrap", quantity: 2, expected_available: 5, expected_needs_fix: 2 }));
+});
+
+it("closes the scrap dialog and says why when fewer units are left than typed (screens-02a-r2 F1)", async () => {
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ let onShelf = 3;
+ request.mockReset().mockImplementation(async (_path, init) => {
+   if (init?.method === "POST") throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
+   return { results: [{ id: 4, name: "Drill", needs_fix_quantity: onShelf, available_quantity: 5, total_quantity: 8 }] };
+ });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: "2" } });
+ fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
+ fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
+ onShelf = 1;
+ fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scrap" }));
+ expect(await screen.findByText("The stock changed. The new numbers are shown; check and try again.")).toBeInTheDocument();
+ await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+ expect(screen.getByRole("spinbutton")).toHaveValue(2);
+});

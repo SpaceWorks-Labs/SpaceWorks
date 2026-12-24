@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { toast } from "../../../components/ui/toastStore";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
 import { ConfirmDialog, ErrorText, ListRow, OverflowMenu, StatusPill } from "../../../components/ui";
@@ -12,6 +12,7 @@ import { QuantityStepper } from "../QuantityStepper";
 import { type Makerspace, useStaffGet } from "./shared";
 import type { ProblemReportsNav } from "./ProblemReportsQueue";
 import { inventoryRefusalText } from "./inventoryRefusals";
+import { isStaleCount } from "./useStockWrites";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 
@@ -23,7 +24,7 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   const shelf = useStaffGet<{ count?: number; results: ShelfItem[] }>(["needs-fix-shelf", makerspace.id, page], `/admin/inventory/needs-fix?makerspace=${makerspace.id}${page > 1 ? `&page=${page}` : ""}`);
   const leaving = useStepBackPage(shelf, page, setPage);
   const [qty, setQty] = useState<Record<number, string>>({});
-  const [scrapTarget, setScrapTarget] = useState<ShelfItem | null>(null);
+  const [scrapId, setScrapId] = useState<number | null>(null);
   const act = useMutation({
     mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) =>
       staffRequest(`/admin/inventory/${item.id}/needs-fix`, {
@@ -31,17 +32,24 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
           expected_available: item.available_quantity, expected_needs_fix: item.needs_fix_quantity }),
       }),
     onSuccess: (_data, variables) => {
-      setScrapTarget(null);
+      setScrapId(null);
       const { item } = variables;
       setQty(({ [item.id]: _done, ...rest }) => rest);
       toast(variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`);
       invalidateInventoryViews(client, makerspace.id, makerspace.slug);
     },
+    // screens-02a-r2 F1: load the new counts before the refusal is shown, so the next press sends them.
+    onError: error => isStaleCount(error) ? invalidateInventoryViews(client, makerspace.id, makerspace.slug) : undefined,
   });
   const rows = shelf.data?.results ?? [];
   const link = useCrossLink();
   const quantity = (item: ShelfItem) => Number(qty[item.id] ?? item.needs_fix_quantity);
   const valid = (item: ShelfItem) => Number.isInteger(quantity(item)) && quantity(item) >= 1 && quantity(item) <= item.needs_fix_quantity;
+  // Always the row as it is now. When it left the shelf, or holds less than was typed, the dialog closes and the page says why.
+  const scrapRow = rows.find(item => item.id === scrapId);
+  const scrapTarget = scrapRow && valid(scrapRow) ? scrapRow : null;
+  const scrapGone = scrapId !== null && !scrapTarget && !act.isPending;
+  useEffect(() => { if (scrapGone) setScrapId(null); }, [scrapGone]);
   const run = (item: ShelfItem, action: "repair" | "scrap") => { if (valid(item)) act.mutate({ item, action, quantity: quantity(item) }); };
   return <ListLayout header={{ title: t`Repair shelf`, subtitle: t`Units returned broken. Repair them back into stock, or scrap them.` }} {...nav}
     state={leaving ? { status: "loading" } : inventoryQueryState(shelf, "the repair shelf")} isEmpty={!rows.length}
@@ -60,10 +68,10 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
         <label className="grid gap-1 text-sm">{t`Quantity`}<QuantityStepper label={t`quantity`} min={1} max={item.needs_fix_quantity}
           value={qty[item.id] ?? String(item.needs_fix_quantity)} onValueChange={value => setQty(current => ({ ...current, [item.id]: value }))} /></label>
         <button className="desk-button self-end" disabled={act.isPending || !valid(item)} onClick={() => run(item, "repair")}>{act.isPending && act.variables?.item.id === item.id ? t`Repairing…` : t`Repaired`}</button>
-        <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Scrap`, confirms: true, tone: "danger", onClick: () => { act.reset(); setScrapTarget(item); }, disabled: act.isPending || !valid(item), disabledReason: act.isPending || !valid(item) ? t`Choose an eligible quantity.` : undefined }]} />
+        <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Scrap`, confirms: true, tone: "danger", onClick: () => { act.reset(); setScrapId(item.id); }, disabled: act.isPending || !valid(item), disabledReason: act.isPending || !valid(item) ? t`Choose an eligible quantity.` : undefined }]} />
       </div>} />) }}
     detail={<><ErrorText message={scrapTarget ? undefined : inventoryRefusalText(act.error)} />
       <ConfirmDialog open={Boolean(scrapTarget)} title={scrapTarget ? t`Scrap ${ph({ quantity: quantity(scrapTarget) })} × ${ph({ scrapTargetName: scrapTarget.name })}?` : t`Scrap units?`}
         message={t`They're removed from inventory for good.`} confirmLabel={t`Scrap`} tone="danger" pending={act.isPending} error={act.error ? new Error(inventoryRefusalText(act.error)) : undefined}
-        onCancel={() => { setScrapTarget(null); act.reset(); }} onConfirm={() => { if (scrapTarget) run(scrapTarget, "scrap"); }} /></>} />;
+        onCancel={() => { setScrapId(null); act.reset(); }} onConfirm={() => { if (scrapTarget) run(scrapTarget, "scrap"); }} /></>} />;
 }

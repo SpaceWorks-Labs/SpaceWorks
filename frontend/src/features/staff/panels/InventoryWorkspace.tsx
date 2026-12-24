@@ -33,21 +33,19 @@ import { inventoryRefusalText } from "./inventoryRefusals";
 import { categoryResults, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 import { allowancesKey, useLimitReached } from "../allowances/allowancesApi";
 import {
-  adjustPayload,
   defaultToBuyQuantity,
-  emptyAdjust,
   emptyForm,
   formFromProduct,
   itemChanges,
   payloadFromForm,
   rebaseEdit,
-  type AdjustmentForm,
   type AdminProduct,
   type ItemForm,
 } from "./InventoryPanelShared";
 import { IndividualAssets, ItemModal } from "./InventoryPanelParts";
 import { useBulkSelfCheckout } from "./useBulkSelfCheckout";
 import { useBulkLabelBatch } from "./useBulkLabelBatch";
+import { useStockWrites } from "./useStockWrites";
 export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = false, canEditInventory = false }: { makerspace: Makerspace; canViewAudit?: boolean; canUseToBuy?: boolean; canEditInventory?: boolean }) {
   const [equipmentKitsOpen, setEquipmentKitsOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -58,7 +56,6 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
   const search = list.values.q;
   const [selectedIds, setSelectedIds] = useState<Key[]>([]);
   const [form, setForm] = useState<ItemForm>(emptyForm);
-  const [adjustForm, setAdjustForm] = useState<AdjustmentForm>(emptyAdjust);
   const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [editSnapshot, setEditSnapshot] = useState<AdminProduct | null>(null);
   const [toBuyTarget, setToBuyTarget] = useState<AdminProduct | null>(null);
@@ -72,26 +69,30 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
     makerspace.public_site_enabled ?? false);
   const loanPayments = useAreaPaymentsDrawer(makerspace.id, "lending");
   useQuickCreate("item", () => { if (!canEditInventory) return; setForm(emptyForm); setAddOpen(true); });
-  const [fixTarget, setFixTarget] = useState<AdminProduct | null>(null);
   const [assetFixTarget, setAssetFixTarget] = useState<AdminProduct | null>(null);
-  const [fixQty, setFixQty] = useState("1");
   const showArchived = list.values.archived === "true";
   const showLowStock = list.values.low_stock === "true";
   const outOfStock = list.values.out_of_stock === "true";
   const archivedFilter = list.values.archived === "all" ? "all" : String(showArchived);
   const debouncedSearch = useDebouncedValue(search);
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: allowancesKey(makerspace.id) });
+    void queryClient.invalidateQueries({ queryKey: ["categories", makerspace.id] });
+    return invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
+  };
+  const stock = useStockWrites({ makerspaceId: makerspace.id, editing, invalidate,
+    onAdjusted: updated => { setEditing(updated); keepDraft(updated); invalidate(); } });
   useEffect(() => {
     setSelectedIds([]);
     setForm(emptyForm);
-    setAdjustForm(emptyAdjust);
+    stock.clearAdjust();
     setEditing(null);
     setToBuyTarget(null);
     setToBuyQty("1");
     setToBuyMessage("");
     setAddOpen(false);
-    setFixTarget(null);
+    stock.openFix(null);
     setAssetFixTarget(null);
-    setFixQty("1");
   }, [makerspace.id]);
   const filters = new URLSearchParams({ archived: archivedFilter, q: debouncedSearch });
   if (showLowStock) filters.set("low_stock", "true");
@@ -103,11 +104,6 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
   const leaving = useStepBackPage(products, list.page, list.replacePage);
   useEffect(() => { setSelectedIds([]); }, [makerspace.id, list.query]);
   const categories = useStaffGet<CategoryListResponse>(["categories", makerspace.id], `/admin/makerspace/${makerspace.id}/categories`);
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: allowancesKey(makerspace.id) });
-    invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
-    queryClient.invalidateQueries({ queryKey: ["categories", makerspace.id] });
-  };
   const create = useMutation({
     mutationFn: () => staffRequest<AdminProduct>(`/admin/makerspace/${makerspace.id}/inventory`, { method: "POST", body: JSON.stringify(payloadFromForm(form, true)) }),
     // The image uploader needs an existing product id.
@@ -117,35 +113,10 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
     mutationFn: () => editSnapshot ? staffRequest(`/admin/inventory/${editSnapshot.id}`, { method: "PATCH",
       body: JSON.stringify({ ...itemChanges(form, formFromProduct(editSnapshot, kitEnabled)), expected_updated_at: editSnapshot.updated_at }),
     }) : Promise.resolve(),
-    onSuccess: () => { closeEdit(); setAdjustForm(emptyAdjust); invalidate(); },
+    onSuccess: () => { closeEdit(); stock.clearAdjust(); invalidate(); },
     onError: error => isVersionConflict(error) ? queryClient.invalidateQueries({ queryKey: ["inventory", makerspace.id] }) : undefined,
   });
-  const adjust = useMutation({
-    mutationFn: (item: AdminProduct) => staffRequest<AdminProduct>(`/admin/inventory/${item.id}/adjust-quantity`, {
-      method: "POST", body: JSON.stringify({
-        ...adjustPayload(adjustForm), expected_available: item.available_quantity,
-        expected_damaged: item.damaged_quantity, expected_lost: item.lost_quantity,
-        expected_needs_fix: item.needs_fix_quantity,
-      }),
-    }),
-    onSuccess: (updated) => { setEditing(updated); keepDraft(updated); setAdjustForm(emptyAdjust); invalidate(); },
-  });
   const { archive, unarchive } = useInventoryArchive(invalidate, () => {});
-  const moveToFix = useMutation({
-    mutationFn: () => {
-      if (!fixTarget) return Promise.reject(new Error(t`Select an item first.`));
-      return staffRequest(`/admin/inventory/${fixTarget.id}/needs-fix`, {
-        method: "POST",
-        body: JSON.stringify({ action: "shelve", quantity: Number(fixQty) || 1,
-          expected_available: fixTarget.available_quantity, expected_needs_fix: fixTarget.needs_fix_quantity }),
-      });
-    },
-    onSuccess: () => {
-      setFixTarget(null);
-      setFixQty("1");
-      invalidate();
-    },
-  });
   const exportInventory = useMutation({
     mutationFn: (format: "csv" | "xlsx") => {
       const base = `/admin/makerspace/${makerspace.id}/inventory/export?format=${format}`;
@@ -160,8 +131,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
       setAssetFixTarget(product);
       return;
     }
-    setFixTarget(product);
-    setFixQty(product.available_quantity > 0 ? "1" : "0");
+    stock.openFix(product);
   };
   const openToBuy = (product: AdminProduct) => {
     setToBuyTarget(product);
@@ -194,7 +164,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
     setEditing(product);
     setParams(current => { current.set("item", String(product.id)); return current; });
     resetDraft(product);
-    setAdjustForm(emptyAdjust);
+    stock.clearAdjust();
   };
   const closeEdit = () => { setEditing(null); setParams(current => { current.delete("item"); current.delete("itemTab"); return current; }); };
   useEffect(() => {
@@ -252,7 +222,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
         pending={update.isPending} error={inventoryRefusalText(update.error)} fieldErrors={fieldErrors(update.error)} canEdit={canEditInventory} onSave={() => update.mutate()}
         editSnapshot={editSnapshot ?? undefined} onDiscard={() => resetDraft(editing)} saveError={update.error}
         onConverted={converted => { setEditing(converted); keepDraft(converted); setForm(current => ({ ...current, tracking_mode: converted.tracking_mode })); toast(converted.tracking_mode === "individual" ? t`${ph({ convertedName: converted.name })} is now tracked as individual units.` : t`${ph({ convertedName: converted.name })} is now tracked as a count.`); }} onArchive={() => { archive.mutate(editing); closeEdit(); }}
-        adjustForm={adjustForm} setAdjustForm={setAdjustForm} adjustPending={adjust.isPending} adjustError={inventoryRefusalText(adjust.error)} onAdjust={() => adjust.mutate(editing)} invalidate={invalidate} /> : itemId ? <DetailLayout presentation="drawer" open onClose={closeEdit} title={t`Inventory item`} state={inventoryQueryState(linkedItem, "this item")} isEmpty={!linkedItem.data?.results.length} empty={{ message: t`This item isn't available in this makerspace. Close this drawer to return to inventory.` }} main={null} /> : null}
+        adjustForm={stock.adjustForm} setAdjustForm={stock.changeAdjust} adjustPending={stock.adjust.isPending} adjustError={inventoryRefusalText(stock.adjust.error)} onAdjust={() => stock.adjust.mutate(editing)} invalidate={invalidate} /> : itemId ? <DetailLayout presentation="drawer" open onClose={closeEdit} title={t`Inventory item`} state={inventoryQueryState(linkedItem, "this item")} isEmpty={!linkedItem.data?.results.length} empty={{ message: t`This item isn't available in this makerspace. Close this drawer to return to inventory.` }} main={null} /> : null}
       {canUseToBuy ? (
         <Modal open={Boolean(toBuyTarget)} onClose={() => setToBuyTarget(null)} title={t`Add to To buy`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={toBuy.isPending} onClick={() => setToBuyTarget(null)}>{t`Cancel`}</button><button className="desk-button-primary" type="button" disabled={toBuy.isPending} onClick={() => toBuy.mutate()}>{toBuy.isPending ? t`Adding…` : t`Add`}</button></div>}>
           <div className="grid gap-3 text-sm">
@@ -262,12 +232,12 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
           </div>
         </Modal>
       ) : null}
-      <Modal open={Boolean(fixTarget)} onClose={() => setFixTarget(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={moveToFix.isPending} onClick={() => setFixTarget(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={moveToFix.isPending || !fixTarget || Number(fixQty) < 1 || Number(fixQty) > (fixTarget?.available_quantity ?? 0)} onClick={() => moveToFix.mutate()}>{moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
+      <Modal open={Boolean(stock.fixTarget)} onClose={() => stock.openFix(null)} title={t`Move to repair shelf`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={stock.moveToFix.isPending} onClick={() => stock.openFix(null)}>{t`Cancel`}</button><button className="desk-button-warn" type="button" disabled={stock.moveToFix.isPending || !stock.fixTarget || Number(stock.fixQty) < 1 || Number(stock.fixQty) > (stock.fixTarget?.available_quantity ?? 0)} onClick={() => stock.moveToFix.mutate()}>{stock.moveToFix.isPending ? t`Moving…` : t`Move to repair shelf`}</button></div>}>
         <div className="grid gap-3 text-sm">
-          <p className="font-semibold text-ink">{fixTarget?.name}</p>
+          <p className="font-semibold text-ink">{stock.fixTarget?.name}</p>
           <p className="text-muted">{t`Move available units out of circulation for repair.`}</p>
-          <Field label={t`Quantity (${ph({ availableQuantity: fixTarget?.available_quantity ?? 0 })} available)`}><QuantityStepper label={t`quantity`} min={1} max={fixTarget?.available_quantity ?? 1} value={fixQty} onValueChange={setFixQty} /></Field>
-          <ErrorText message={inventoryRefusalText(moveToFix.error)} />
+          <Field label={t`Quantity (${ph({ availableQuantity: stock.fixTarget?.available_quantity ?? 0 })} available)`}><QuantityStepper label={t`quantity`} min={1} max={stock.fixTarget?.available_quantity ?? 1} value={stock.fixQty} onValueChange={stock.setFixQty} /></Field>
+          <ErrorText message={inventoryRefusalText(stock.moveToFix.error)} />
         </div>
       </Modal>
       <Modal open={Boolean(assetFixTarget)} onClose={() => setAssetFixTarget(null)} title={assetFixTarget ? t`Choose an asset to repair · ${ph({ assetFixTargetName: assetFixTarget.name })}` : t`Choose an asset to repair`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" onClick={() => setAssetFixTarget(null)}>{t`Close`}</button></div>}>

@@ -39,7 +39,7 @@ def _cases(world):
     pay = {"method": "bank_transfer", "reference": "RCM-TX-1", "received_on": date.today().isoformat()}
     return {
         "hosting-plans POST": ("post", f"{PLATFORM}/hosting-plans",
-                               {"key": "rcm-two", "name": "Two", "limits": {"members": 9}, "allowed_modules": []}, 201),
+                               {"key": "rcm-two", "name": "Two", "price_minor": 0, "limits": {"members": 9}, "allowed_modules": []}, 201),
         "hosting-plan PATCH": ("patch", f"{PLATFORM}/hosting-plans/{world.plan.pk}", {"name": "Renamed"}, 200),
         "hosting-billing-settings PATCH": ("patch", f"{PLATFORM}/hosting-billing-settings", {"grace_days": 7}, 200),
         "hosting-invoices POST": ("post", f"{PLATFORM}/hosting-invoices", {

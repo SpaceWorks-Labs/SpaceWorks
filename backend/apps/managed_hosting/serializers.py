@@ -19,8 +19,10 @@ class HostingPlanSerializer(serializers.ModelSerializer):
         fields = ("id", "key", "name", "description", "is_active", "trial_days", "price_minor", "currency",
                   "billing_period", "limits", "allowed_modules", "space_count", "created_at", "updated_at")
         read_only_fields = ("id", "space_count", "created_at", "updated_at")
+        # Decision 2322: a new plan must name its price (0 is a free plan); a PATCH that leaves it out keeps it.
         extra_kwargs = {"limits": {"validators": [MaxItemsValidator(100)]},
-                        "allowed_modules": {"validators": [MaxItemsValidator(200)]}}
+                        "allowed_modules": {"validators": [MaxItemsValidator(200)]},
+                        "price_minor": {"required": True}}
 
     def get_space_count(self, obj) -> int:
         return obj.assignments.count()

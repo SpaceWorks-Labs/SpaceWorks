@@ -65,9 +65,9 @@ def test_every_plan_route_is_a_404_while_plans_are_switched_off(managed):
 
 
 def test_a_plan_key_is_unique_and_a_bad_limit_changes_nothing(root):
-    assert root.post(PLATFORM + "/hosting-plans", {"key": "dup", "name": "One"}, format="json").status_code == 201
-    assert root.post(PLATFORM + "/hosting-plans", {"key": "dup", "name": "Two"}, format="json").status_code == 400
-    assert root.post(PLATFORM + "/hosting-plans", {"key": "x", "name": "X", "limits": {"nope": 1}},
+    assert root.post(PLATFORM + "/hosting-plans", {"key": "dup", "name": "One", "price_minor": 0}, format="json").status_code == 201
+    assert root.post(PLATFORM + "/hosting-plans", {"key": "dup", "name": "Two", "price_minor": 0}, format="json").status_code == 400
+    assert root.post(PLATFORM + "/hosting-plans", {"key": "x", "name": "X", "price_minor": 0, "limits": {"nope": 1}},
                      format="json").status_code == 400
     assert HostingPlan.objects.count() == 1 and _audited("managed_hosting.plan_created") == 1
 

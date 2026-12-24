@@ -181,10 +181,10 @@ def test_platform_routes_are_superadmin_only_and_audited(world):
     world.settings.MANAGED_PLANS_ENABLED = True
     assert api(world.boss).get(PLATFORM + "/hosting-plans").status_code == 403
     created = api(world.root).post(PLATFORM + "/hosting-plans", {
-        "key": "pro", "name": "Pro", "limits": {"members": 500, "sms_monthly": 100}, "allowed_modules": []},
+        "key": "pro", "name": "Pro", "price_minor": 0, "limits": {"members": 500, "sms_monthly": 100}, "allowed_modules": []},
         format="json")
     assert created.status_code == 201, created.content
-    assert api(world.root).post(PLATFORM + "/hosting-plans", {"key": "bad", "name": "Bad",
+    assert api(world.root).post(PLATFORM + "/hosting-plans", {"key": "bad", "name": "Bad", "price_minor": 0,
                                                               "limits": {"nonsense": 1}}, format="json").status_code == 400
     put = api(world.root).put(f"{PLATFORM}/spaces/{world.lab.pk}/plan", {"plan_id": created.json()["id"]},
                               format="json")

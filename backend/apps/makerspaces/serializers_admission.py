@@ -100,7 +100,8 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
         model = MembershipRequest
         fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at",
                   "changes_note", "changes_requested_at", "changes_rounds", "edit_schema", "join_fields",
-                  "form_due_at", "form_completed_at", "hold_note", "hold_until", "payment_lapsed", "refund_from")
+                  "form_due_at", "form_completed_at", "hold_note", "hold_until", "payment_lapsed", "refund_from",
+                  "pay_by", "space_closed")
 
     # Parity O-F2: what the applicant edits while a request is sent back for changes -- the form the
     # application was made with (staff-only questions removed, as on the join page) and the plan's
@@ -110,6 +111,18 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
     # Decision 2298: a charge that can no longer be paid, and money that is to come back (from whom).
     payment_lapsed = serializers.SerializerMethodField()
     refund_from = serializers.SerializerMethodField()
+    pay_by = serializers.SerializerMethodField()
+    space_closed = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_pay_by(self, obj):
+        from apps.makerspaces.membership_plan_promise import pay_by
+        end = pay_by(obj)
+        return serializers.DateTimeField().to_representation(end) if end else None
+
+    def get_space_closed(self, obj) -> bool:
+        from apps.makerspaces.membership_plan_promise import space_closed
+        return obj.state == "awaiting_payment" and space_closed(obj.makerspace)
 
     def get_payment_lapsed(self, obj) -> bool:
         from apps.makerspaces.membership_plan_promise import lapsed_admissions
@@ -119,7 +132,10 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_refund_from(self, obj):
         from apps.payments.constants import PAID_PAYMENT_STATUSES
-        paid = obj.admission_payment_id is not None and obj.admission_payment.status in PAID_PAYMENT_STATUSES
+        payment = obj.admission_payment if obj.admission_payment_id else None
+        # A late capture leaves a cancelled charge cancelled; its refund case says money came in.
+        paid = payment is not None and (payment.status in PAID_PAYMENT_STATUSES
+                                        or payment.refund_cases.exclude(status="declined").exists())
         return obj.makerspace.name if paid and obj.state in ("canceled", "expired", "revoked") else None
 
     @extend_schema_field(serializers.JSONField(allow_null=True))

@@ -50,7 +50,7 @@ def request_body(row, event, audience):
     if event in ("changes_requested", "resubmitted"):  # parity O-B2
         from .notifications_p2_members_changes import changes_body
         return changes_body(row, event)
-    if event in ("accepted_awaiting_form", "form_reminder", "held", "form_completed", "plan_closed", "refund_due"):  # decision 975
+    if event in ("accepted_awaiting_form", "form_reminder", "held", "form_completed", "plan_closed", "plan_pay_by", "refund_due"):  # decision 975
         from .notifications_p2_members_join import join_body
         return join_body(row, event)
     if audience == "staff":

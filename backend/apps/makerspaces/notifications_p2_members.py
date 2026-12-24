@@ -26,7 +26,7 @@ REQUEST_EVENTS = {"request_pending": {"requested", "awaiting_vouches"},
                   "accepted_awaiting_form": {"accepted_awaiting_form"}, "form_reminder": {"accepted_awaiting_form"},
                   "held": {"held"}, "form_completed": {"requested", "awaiting_vouches", "active"},
                   # Decision 2298: what happens to a charge, or to money, after a plan closed.
-                  "plan_closed": {"canceled"}, "refund_due": {"canceled", "expired", "revoked"}}
+                  "plan_closed": {"canceled"}, "plan_pay_by": {"awaiting_payment"}, "refund_due": {"canceled", "expired", "revoked"}}
 
 
 def account_notice(row, event):

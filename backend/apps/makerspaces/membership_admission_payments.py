@@ -67,7 +67,10 @@ def charge_admission(row, actor, policy):
         pricing_snapshot=current.to_snapshot(),
     )
     row.admission_payment = payment
-    row.save(update_fields=["admission_payment"])
+    from apps.makerspaces.membership_plan_promise import deadline
+    if row.expires_at:  # decision 2314: the application outlives the time promised for paying
+        row.expires_at = max(row.expires_at, deadline(payment))
+    row.save(update_fields=["admission_payment", "expires_at"])
     if rail_allowed(plan) and online_payments_enabled(row.makerspace, "membership"):
         from apps.makerspaces.membership_payments import _schedule_checkout
         _schedule_checkout(payment)

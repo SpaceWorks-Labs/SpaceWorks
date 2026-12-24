@@ -2,7 +2,7 @@
 
 Closing a plan stops new requests, not charges already raised: the applicant may pay and join
 until the later of 14 days after the charge was raised and the end of its due day on the space's
-clock (decision 2314). A closed space keeps its own rule.
+clock (decision 2314). A closed space takes no money at all.
 """
 from datetime import datetime, timedelta, timezone as dt_timezone
 
@@ -36,6 +36,25 @@ def promise_holds(row, payment=None, *, now=None):
     return at < deadline(payment)
 
 
+def pay_by(row):
+    """The last moment to pay while the plan is closed; None when there is nothing to be told."""
+    payment = row.admission_payment if row.admission_payment_id else None
+    if (row.state != "awaiting_payment" or payment is None or payment.status != "pending"
+            or row.selected_plan_id is None or row.selected_plan.join_mode != "closed"
+            or space_closed(row.makerspace) or not promise_holds(row, payment)):
+        return None
+    end = deadline(payment) - timedelta(seconds=1)
+    return min(end, row.expires_at) if row.expires_at else end
+
+
+def space_closed(makerspace):
+    """Activation refuses a closed space, so it must take no money either."""
+    from apps.makerspaces.membership_admission_settings import settings_for
+    from apps.makerspaces.platform import module_enabled
+
+    return module_enabled(makerspace, "membership") and settings_for(makerspace).join_mode == "closed"
+
+
 def paid_at(payment, fallback):
     """When the money was paid: a desk entry's received date, the provider's time, else when the
     charge was first recorded as settled. Never the row's last write."""
@@ -58,18 +77,25 @@ def lapsed_for(payment, at):
     """Whether `payment` is an admission charge of a closed plan whose time had passed at `at`."""
     from apps.makerspaces.models import MembershipRequest
 
-    closed = MembershipRequest.objects.filter(
+    row = MembershipRequest.objects.filter(
         admission_payment=payment, makerspace_id=payment.makerspace_id, state="awaiting_payment",
-        selected_plan__join_mode="closed").exists()
-    return closed and at >= deadline(payment)
+    ).select_related("selected_plan").first()
+    if row is None:
+        return False
+    if space_closed(payment.makerspace):
+        return True
+    return bool(row.selected_plan) and row.selected_plan.join_mode == "closed" and at >= deadline(payment)
 
 
 def lapsed_admissions(makerspace_id):
-    """Applications whose plan closed and whose time to pay has passed. Reopening the plan restores them."""
+    """Applications that must not be paid now: the space is closed, or the plan closed and the time to
+    pay has passed. Reopening restores them."""
     from apps.makerspaces.models import Makerspace, MembershipRequest
 
     now = timezone.now()
-    space = Makerspace.objects.only("timezone").get(pk=makerspace_id)
+    space = Makerspace.objects.get(pk=makerspace_id)
+    if space_closed(space):
+        return MembershipRequest.objects.filter(makerspace_id=makerspace_id, state="awaiting_payment")
     today = local_day_bounds(space, to_local(space, now).date())[0]
     return MembershipRequest.objects.filter(
         Q(admission_payment__due_at__isnull=True) | Q(admission_payment__due_at__lt=today),
@@ -88,6 +114,14 @@ def unpaid_admissions(plan):
         makerspace_id=plan.makerspace_id, selected_plan=plan, state="awaiting_payment",
         admission_payment__status="pending",
     )
+
+
+def tell_unpaid_admissions(plan):
+    """Sent when `plan` closes, to everyone who can still pay and join."""
+    from apps.makerspaces.membership_admission_notifications import notify_admission
+
+    for row in unpaid_admissions(plan):
+        notify_admission(row, "plan_pay_by")
 
 
 def cancel_unpaid_admissions(actor, plan):

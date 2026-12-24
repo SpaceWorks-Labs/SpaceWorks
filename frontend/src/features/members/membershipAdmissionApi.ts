@@ -59,6 +59,10 @@ export type AdmissionVouch = { voucher_id: number; voucher_name: string; created
 export type AdmissionRequest = {
   /** Decision 2298: the time to pay has passed on a closed plan. */
   payment_lapsed?: boolean;
+  /** Decision 2314: the last moment to pay while the plan is closed. */
+  pay_by?: string | null;
+  /** The whole space stopped taking members, so nothing may be paid. */
+  space_closed?: boolean;
   /** Who is to refund a payment that bought no membership. */
   refund_from?: string | null;
   id: number;

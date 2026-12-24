@@ -2,6 +2,10 @@
 import pytest
 
 from apps.accounts.models import User
+from apps.integrations.notification_catalog import FEATURE_EVENTS, F
+from apps.makerspaces.membership_admission_payments import close_admission
+from apps.payments.models import RefundCase
+from apps.payments.services_refund_partial import add_due_share
 from apps.makerspaces.membership_admission import approve_request, request_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
 from apps.makerspaces.serializers_admission import AdmissionRequestSerializer
@@ -40,3 +44,19 @@ def test_a_payment_that_buys_no_membership_tells_the_applicant_it_will_be_refund
     assert row.state == "canceled"
     assert sent == [(row.pk, "refund_due")]
     assert AdmissionRequestSerializer(row).data["refund_from"] == makerspace.name
+
+
+def test_a_late_capture_on_a_cancelled_charge_still_names_who_refunds():
+    makerspace, applicant, row = _charged_then_closed()
+    close_admission(None, row)
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    open_case = add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.MEMBERSHIP_CANCELLED,
+                              actor=None, snapshot={"unfulfilled_admission": True})
+    row.refresh_from_db()
+    assert open_case is not None
+    assert AdmissionRequestSerializer(row).data["refund_from"] == makerspace.name
+
+
+def test_the_notice_events_are_declared():
+    for event in ("plan_closed", "plan_pay_by", "refund_due"):
+        assert event in FEATURE_EVENTS[F.MEMBERS]

@@ -7,8 +7,9 @@ from rest_framework.test import APIClient
 
 from apps.audit import services as audit
 from apps.makerspaces.membership_admission import approve_request, request_membership
-from apps.makerspaces.membership_plan_promise import promise_holds
-from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
+from apps.makerspaces.membership_plan_promise import deadline, promise_holds
+from apps.makerspaces.serializers_admission import AdmissionRequestSerializer
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceMembershipSettings, MembershipPlan, MembershipRequest
 from apps.payments.checkout_subject import PaymentPlanClosed, cancelled_pending_payment_ids, require_payable_subject
 from apps.payments.models import Payment
 from apps.payments.models_billing import MakerspaceBillingSettings
@@ -95,6 +96,25 @@ def test_an_online_payment_counts_at_the_providers_time(monkeypatch):
     Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_ONLINE)
     payment.refresh_from_db()
     assert promise_holds(row, payment)
+
+
+def test_the_applicant_is_shown_the_date_and_the_application_lasts_that_long(monkeypatch):
+    makerspace, _, row = _charged_then_closed(terms=60)
+    shown = AdmissionRequestSerializer(row).data["pay_by"]
+    assert shown is not None
+    assert row.expires_at >= deadline(row.admission_payment)
+
+
+def test_a_closed_space_takes_no_money():
+    makerspace, _, row = _charged_then_closed()
+    MembershipPlan.objects.filter(pk=row.selected_plan_id).update(join_mode="")
+    MakerspaceMembershipSettings.objects.filter(makerspace=makerspace).update(join_mode="closed", configured=True)
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    with pytest.raises(PaymentPlanClosed):
+        require_payable_subject(payment)
+    with pytest.raises(PaymentPlanClosed):
+        _pay(row)
+    assert AdmissionRequestSerializer(row).data["space_closed"] is True
 
 
 def test_staff_see_who_has_not_paid_and_may_cancel_those_charges(monkeypatch):

@@ -47,7 +47,7 @@ def test_json_formatter_serialises_non_json_extras_and_exceptions():
 def test_build_logging_selects_formatter_and_levels():
     config = build_logging("DEBUG", json_output=True)
     assert config["handlers"]["console"]["formatter"] == "json"
-    assert config["root"]["level"] == "DEBUG"
+    assert config["root"]["level"] == "WARNING"
     assert config["loggers"]["django.request"]["level"] == "WARNING"
     plain = build_logging("INFO", json_output=False)
     assert plain["handlers"]["console"]["formatter"] == "plain"

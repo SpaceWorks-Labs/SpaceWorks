@@ -41,11 +41,12 @@ class RequestIdFilter(logging.Filter):
             record.task_id, record.task_name = task.request.id, task.name
         # Django logs 4xx responses inside the handler, before middleware unwinds
         # and replaces request.path for Gunicorn. Cover those earlier records too.
+        # A record holding a capability is rewritten for every other reader, but only after the cut-down:
+        # the plain formatted text still carries what Celery's arguments and errors said.
         try:
             message = record.getMessage()
-            redacted = redact(message)
-            if redacted != message:
-                record.msg, record.args = redacted, ()
+            if redact(message) != message:
+                record.msg, record.args = safe_message(record), ()
         except Exception:  # noqa: BLE001 - the handler owns formatting failures
             pass
         request = getattr(record, 'request', None)
@@ -97,6 +98,9 @@ class JsonFormatter(RedactingFormatter):
 
 def build_logging(level: str, *, json_output: bool) -> dict:
     formatter = "json" if json_output else "plain"
+    # ``level`` is for our own code. A library below WARNING writes request and response bodies (a KMS
+    # answer holds the plaintext data key, a payment request the payer), which no scrubber can know.
+    floor = level if logging.getLevelNamesMapping().get(level, 0) >= logging.WARNING else "WARNING"
     return {
         "version": 1,
         "disable_existing_loggers": False,
@@ -117,7 +121,7 @@ def build_logging(level: str, *, json_output: bool) -> dict:
                 "formatter": formatter,
             },
         },
-        "root": {"handlers": ["console"], "level": level},
+        "root": {"handlers": ["console"], "level": floor},
         "loggers": {
             # Django's own request/security loggers are noisy at DEBUG; hold them at the
             # configured level but never below WARNING for the request logger, which
@@ -127,14 +131,10 @@ def build_logging(level: str, *, json_output: bool) -> dict:
             "django.security": {"level": "WARNING", "propagate": True},
             "celery": {"level": level, "propagate": True},
             "apps": {"level": level, "propagate": True},
+            "config": {"level": level, "propagate": True},
             # The HTTP client logs every full request URL at INFO, and some URLs carry a secret
             # (Apple and mobile push tokens). Failures are logged by the callers.
-            "httpx": {"level": "WARNING", "propagate": True},
-            "httpcore": {"level": "WARNING", "propagate": True},
-            # At DEBUG, HTTP/2 logs every header (the provider's bearer token, the push token in the
-            # path) and urllib3 logs every request path.
-            "hpack": {"level": "WARNING", "propagate": True},
-            "h2": {"level": "WARNING", "propagate": True},
-            "urllib3": {"level": "WARNING", "propagate": True},
+            **{name: {"level": floor, "propagate": True} for name in (
+                "httpx", "httpcore", "hpack", "h2", "urllib3", "botocore", "boto3", "s3transfer", "stripe")},
         },
     }

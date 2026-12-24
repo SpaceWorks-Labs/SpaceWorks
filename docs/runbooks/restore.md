@@ -44,6 +44,12 @@ then start at step 4.
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh -s -- --version 1.0.0-main.7.abcdef012345
    ```
 
+   Was the old server installed from a fork? Add `--repo owner/name` at the end, with the fork's own name.
+
+   You do not know the release? A backup downloaded from 1.0.0 or later has it in its file name. Otherwise install the
+   newest one and do steps 2 to 4. The refusal in step 4 names the release and changes nothing. Then start again on an
+   empty server. Is the backup from 0.9.x? Read [A backup from 0.9.x](#a-backup-from-09x) first.
+
    Give the same web address as before, and point your domain at this server first. The makerspace name and the areas
    do not matter: the restore replaces them.
 
@@ -131,7 +137,20 @@ can sign in until you do this:
 
    **You should see** the normal console.
 
-8. **Start the background services.** The restore leaves them stopped, so no email, reminder or backup goes out yet:
+### Spaces that moved to or from this server
+
+8. **Did a space move to or from this server after this backup was made?** The restored server has forgotten that move,
+   so the space could be open twice. No such move? Go on with step 9.
+
+   - **It moved away.** Archive the space here at once. It lives on the other server.
+   - **A move to this server was stopped.** Choose **Stop the import of (space name) for good** again. If the import is
+     not listed, do not use the old file: ask for a new export.
+
+   **You should see** no open copy here of a space that lives on another server.
+
+### Start the services again
+
+9. **Start the background services.** The restore leaves them stopped, so no email, reminder or backup goes out yet:
 
    ```bash
    bash scripts/spaceworks-compose.sh bundled up -d --no-deps worker beat live
@@ -143,8 +162,8 @@ can sign in until you do this:
 
 ### Finish
 
-9. Set up two-step sign-in again for this account, and choose a password of your own.
-10. Tell everyone to press **Forgot password?** once. Their old passwords do not work. Their second step after that:
+10. Set up two-step sign-in again for this account, and choose a password of your own.
+11. Tell everyone to press **Forgot password?** once. Their old passwords do not work. Their second step after that:
 
     | They use | It works again when |
     | --- | --- |
@@ -152,10 +171,11 @@ can sign in until you do this:
     | A passkey | The web address is the same as before. Under a new address they use the authenticator or a recovery code. |
 
     Is another superadmin shut out? Run `bash scripts/recover-superadmin.sh <username>` again for that account. It
-    now prints a one-time sign-in link. For staff and members, see
+    now prints a one-time sign-in link. If it says the account has no password, answer nothing, set one with the
+    `changepassword` command it shows, and run it again. For staff and members, see
     [Reset someone's second factor](../how-to/staff-and-superadmin-mfa.md#reset-someones-second-factor).
-11. Connect again what holds its own key: API clients, displays, devices and kiosk stations.
-12. **Only on a new server,** let it make backups again, then copy its keys off the server, because it has a new platform
+12. Connect again what holds its own key: API clients, displays, devices and kiosk stations.
+13. **Only on a new server,** let it make backups again, then copy its keys off the server, because it has a new platform
     key:
 
     ```bash
@@ -164,7 +184,7 @@ can sign in until you do this:
 
     Then open **Platform > Data & recovery > Backup & restore**, choose **Whole platform** and press
     **Create full deployment archive**. After that, follow [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server).
-13. Remove the files you no longer need from this server:
+14. Remove the files you no longer need from this server:
 
     ```bash
     rm ~/spaceworks-age-identity.txt ~/spaceworks-restore-key.txt ~/spaceworks-env.txt ~/archive.tar.age
@@ -173,6 +193,37 @@ can sign in until you do this:
 The restore takes its own snapshot first and puts it back if a step fails. An outside database needs the
 [owner login and a confirmation](../backup-and-restore.md#disaster-restore-outside-database-supabase-neon-rds-and-similar)
 as well.
+
+### A backup from 0.9.x
+
+A whole-server backup made on 0.9.x **cannot be restored on 1.0.0 or newer**. The restore refuses it, because it takes
+only the exact release that made the backup, and a 0.9.x backup does not name its release. The 1.0.0 installer cannot
+install 0.9.x either. Make a new backup right after you update to 1.0.0.
+
+- **You updated and want to go back to before the update.** Do not use the whole-server backup. Use the folder
+  `spaceworks-before-1.0.0` from the [upgrade guide](../upgrade-to-1.0.0.md#before-updating), or the copy the installer
+  saved in `/opt/spaceworks/backups`. See [A failed upgrade](failed-upgrade.md).
+- **The 0.9.x server is gone and this backup is all you have.** The last 0.9.x release whose images still exist is
+  `0.9.3-main.29.c1f9518a5eed`. A backup made on exactly that release can come back this way. **We have not tried these
+  steps**, so work on an empty spare server, keep the backup file safe, and ask for help if a step looks different:
+
+  1. Get that release and set it up:
+
+     ```bash
+     git clone --branch v0.9.3-main.29.c1f9518a5eed https://github.com/SpaceWorks-Labs/SpaceWorks.git spaceworks-0.9.3
+     cd spaceworks-0.9.3
+     MAKERSPACE_IMAGE_TAG=0.9.3-main.29.c1f9518a5eed bash setup.sh
+     ```
+
+  2. Give it the old signing pair from your copy of the old `.env`, as in step 3 above, then restore with its own script:
+
+     ```bash
+     sudo env BACKUP_AGE_IDENTITY_FILE="$HOME/spaceworks-age-identity.txt" bash scripts/import-backup.sh "$HOME/archive.tar.age" admin
+     ```
+
+  3. When your data is back, [update to 1.0.0](../upgrade-to-1.0.0.md) and make a new backup.
+
+  A backup from another 0.9.x release is refused there too. [Get help](#get-help-when) before you try anything else.
 
 ### A moved space failed to import
 

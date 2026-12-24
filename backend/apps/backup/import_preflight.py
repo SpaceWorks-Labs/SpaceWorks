@@ -115,6 +115,8 @@ def validate_import_preflight(
     manifest = _read_json_file(manifest_file, "manifest")
     _validate_format(manifest)
     _validate_signature(manifest)
+    # Before the key names, which another release may have changed: this refusal names the release.
+    _validate_source_build(manifest)
     continuity_secrets = _read_json_file(
         continuity_secrets_file, "continuity-secret"
     )
@@ -212,7 +214,7 @@ def _validate_continuity_secrets(values):
         ) from None
 
 
-def _validate_target_compatibility(manifest):
+def _validate_source_build(manifest):
     try:
         archived_build = manifest["build_identity"]["build"]["source_hash"]
         current_build = build_info()["source_hash"]
@@ -232,6 +234,8 @@ def _validate_target_compatibility(manifest):
             "source_build", f"archive and target source builds differ. {refusal(manifest)}"
         )
 
+
+def _validate_target_compatibility(manifest):
     postgres = manifest.get("postgres")
     if not isinstance(postgres, dict):
         raise ImportPreflightError(

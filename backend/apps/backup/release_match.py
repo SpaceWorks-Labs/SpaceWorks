@@ -59,11 +59,14 @@ def refusal(manifest):
     release, command = made_with(manifest), command_for(manifest)
     if not release:
         return gettext("A backup restores only on the exact release that made it. This one does not name its "
-                       "release; look for it in your copy of .spaceworks-version.")
+                       "release; look for it in your copy of .spaceworks-version. Backups made before 1.0.0 do not name it "
+                       "and cannot be restored on 1.0.0 or newer; see \"A backup from 0.9.x\" in docs/runbooks/restore.md.")
     text = gettext("This backup was made with release %(release)s and restores only on exactly that release.") % {
         "release": release}
     if command.startswith("bash"):
         return f"{text} " + gettext("Update this server to it first: %(command)s") % {"command": command}
     if command:
-        return f"{text} " + gettext("Install it on a new, empty server: %(command)s") % {"command": command}
+        return f"{text} " + gettext(
+            "Install it on a new, empty server: %(command)s (installed from a fork? Add --repo owner/name)") % {
+            "command": command}
     return text

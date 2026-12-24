@@ -97,3 +97,23 @@ def test_the_broken_site_page_quotes_real_messages(message, source):
 
 def test_the_installer_error_table_and_the_broken_site_page_agree():
     assert "The app did not become ready in time" in section(INSTALL, "Troubleshooting")
+
+
+def test_a_0_9_backup_is_never_promised_on_1_0():
+    """superadmin-recovery-r2 F2, F4, F6: which backup fits, how to find its release, and a fork's own images."""
+    page = " ".join(section(RESTORE, "A backup from 0.9.x").split())
+    assert "cannot be restored on 1.0.0 or newer" in page and "have not tried" in page
+    assert "0.9.3-main.29.c1f9518a5eed" in page and "spaceworks-before-1.0.0" in page
+    upgrade = " ".join(read("docs/upgrade-to-1.0.0.md").split())
+    assert "Make a new backup right after the update" in upgrade and "runbooks/restore.md#a-backup-from-09x" in upgrade
+    step = " ".join(section(RESTORE, "Prepare a new server").split())
+    assert "--repo owner/name" in step and "The refusal in step 4 names the release and changes nothing" in step
+
+
+def test_a_restored_server_is_checked_for_spaces_that_moved():
+    page, move = read(RESTORE), read("docs/how-to/move-a-space.md")
+    heading = "### Spaces that moved to or from this server"
+    assert page.index("press **Lift quarantine**") < page.index(heading) < page.index("**Start the background services.**")
+    assert "runbooks/restore.md#spaces-that-moved-to-or-from-this-server" in move
+    steps = [int(number) for number in re.findall(r"^(\d+)\. ", page[page.index("## What to do"):], re.M)]
+    assert steps == list(range(1, len(steps) + 1))

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.backup import services, storage
 from apps.backup.services_access import open_download
+from apps.backup.release_match import made_with
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
 from apps.backup.serializers import (
     BackupArchiveCreateSerializer,
@@ -94,7 +95,10 @@ class BackupArchiveDownloadView(APIView):
         except (services.DownloadTokenError, storage.BackupStorageError):
             return Response({"detail": gettext("The backup download is unavailable."), "code": "not_found"}, status=404)
         response = StreamingHttpResponse(body.iter_chunks(), content_type="application/octet-stream")
-        response["Content-Disposition"] = f'attachment; filename="spaceworks-{archive.scope}-{archive.id}.tar.age"'
+        # The needed release, outside the encrypted file (superadmin-recovery-r2 F4).
+        release = made_with(archive.manifest) if archive.scope == BackupArchive.Scope.DEPLOYMENT else ""
+        name = "-".join(part for part in ("spaceworks", archive.scope, release, str(archive.id)) if part)
+        response["Content-Disposition"] = f'attachment; filename="{name}.tar.age"'
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"

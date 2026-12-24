@@ -1,4 +1,5 @@
 """A whole-server backup names the one release that restores it (superadmin-recovery F3); no database."""
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -35,6 +36,42 @@ def test_an_unknown_build_never_guesses(value):
     assert release_match.command_for(value) == "" and ".spaceworks-version" in release_match.refusal(value)
 
 
+def test_a_backup_from_before_1_0_is_told_it_cannot_come_back_here():
+    text = release_match.refusal(manifest("unknown"))
+    assert "before 1.0.0" in text and "docs/runbooks/restore.md" in text
+
+
+def test_a_server_from_a_fork_is_told_how_to_install_its_own_release():
+    assert "--repo owner/name" in release_match.refusal(manifest(OLD))
+    assert "--repo" not in release_match.refusal(manifest(NEW))
+
+
+def test_the_release_is_refused_before_the_key_names_are_read(monkeypatch, tmp_path):
+    """Another release may name its keys differently, and only this refusal says which release to install."""
+    for name in ("_validate_format", "_validate_signature"):
+        monkeypatch.setattr(import_preflight, name, lambda _manifest: None)
+    files = {"encrypted_file": b"x", "bundle": b"x", "manifest_file": json.dumps({"build_identity": manifest(OLD), **manifest(OLD)}).encode(),
+             "continuity_secrets_file": b'{"A_NAME_FROM_ANOTHER_RELEASE": "x"}'}
+    paths = {key: tmp_path / key for key in files}
+    for key, body in files.items():
+        paths[key].write_bytes(body)
+    with pytest.raises(import_preflight.ImportPreflightError) as refused:
+        import_preflight.validate_import_preflight(**paths)
+    assert refused.value.reason == "source_build" and OLD in str(refused.value)
+
+
+@pytest.mark.parametrize("scope,build,expected", [
+    (BackupArchive.Scope.DEPLOYMENT, OLD, f"spaceworks-deployment-{OLD}-7.tar.age"),
+    (BackupArchive.Scope.DEPLOYMENT, 'x"; evil', "spaceworks-deployment-7.tar.age"),
+    (BackupArchive.Scope.MAKERSPACE, OLD, "spaceworks-makerspace-7.tar.age")])
+def test_a_downloaded_backup_carries_its_release_in_its_name(monkeypatch, scope, build, expected):
+    from apps.backup import views_archives
+    row = SimpleNamespace(scope=scope, id=7, manifest=manifest(build))
+    monkeypatch.setattr(views_archives, "open_download", lambda *_a: (row, SimpleNamespace(iter_chunks=lambda: iter(()))))
+    response = views_archives.BackupArchiveDownloadView().get(None, 7, "token")
+    assert response["Content-Disposition"] == f'attachment; filename="{expected}"'
+
+
 def test_a_crafted_release_never_reaches_a_command():
     assert release_match.command_for(manifest("1.0.0-main.7.abcdef012345; rm -rf /")) == ""
 
@@ -42,7 +79,7 @@ def test_a_crafted_release_never_reaches_a_command():
 def test_the_import_refusal_names_the_release_and_the_command():
     facts = {"build_identity": manifest(OLD), "build": manifest(OLD)["build"]}
     with pytest.raises(import_preflight.ImportPreflightError) as refused:
-        import_preflight._validate_target_compatibility(facts)
+        import_preflight._validate_source_build(facts)
     assert refused.value.reason == "source_build"
     assert f"made with release {OLD}" in str(refused.value) and f"--version {OLD}" in str(refused.value)
 

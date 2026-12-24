@@ -37,6 +37,7 @@ def _request(actor, makerspace_id, request_id, *actions, before=None):
     its 404 ahead of the refusal (448, 673).
     """
     from apps.admin_api.permissions import deny_local
+    from apps.makerspaces.member_unit_scope import require_user_in_scope
     from apps.hardware_requests.models import HardwareRequest
 
     loan = HardwareRequest.objects.select_related("makerspace").filter(makerspace_id=makerspace_id, pk=request_id).first()
@@ -44,6 +45,9 @@ def _request(actor, makerspace_id, request_id, *actions, before=None):
         raise Http404
     if not any(rbac.can(actor, action, loan.makerspace_id) for action in (actions or READ_ACTIONS)):
         deny_local(actor, loan.makerspace_id, before=(lambda _pk: before(loan)) if before else None)
+    elif not actions and not any(rbac.can(actor, action, loan.makerspace_id) for action in READ_ACTIONS[:2]):
+        # A finance-only reader limited to a unit reads only that unit's borrowers (decision 2297).
+        require_user_in_scope(actor, loan.makerspace_id, loan.requester_id, rbac.Action.VIEW_FINANCE)
     return loan
 
 

@@ -10227,7 +10227,8 @@ articles. A text with no German translation shows in English. The contributor ho
 - **A guardian known only by e-mail signs through a single-use link** (`makerspaces/guardian_link.py`). Saving the record mails it; the
   answer to staff says only that a link went out, never whether an account exists. The link is bound to the saved state of the record, so using it
   or any later staff change ends it, and it connects only an account whose VERIFIED e-mail is the recorded one and which is not a minor here. It
-  never signs: the guardian signs in their own account like any other.
+  never signs: the guardian signs in their own account like any other. Staff send it again (`guardian_link.resend`) only while the guardian has an
+  e-mail, no connected account and no current consent; the earlier link ends and a record gets at most five resends a day.
 - **A wrongly connected guardian account can always leave** (decision 2291, `makerspaces/guardian_change.py`). Staff see whose account is
   connected (`guardian_account_name`, `guardian_account_email`; the address only as far as they may read that person's member data). A new
   address over a connected account needs `guardian_change`: a `correction` to an address that is not the account's disconnects it and ends the

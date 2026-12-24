@@ -172,6 +172,24 @@ class MinorClearView(APIView):
         return Response(*with_guardian_accounts(request.user, space, [row]))
 
 
+class MinorGuardianLinkView(APIView):
+    permission_classes = [IsActiveStaff]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "minor_person_lookup"
+
+    @extend_schema(tags=[TAG], summary="Send the guardian their link again",
+                   description="For a guardian recorded by e-mail with no connected account and no current consent (409 "
+                               "`guardian_link_not_needed` otherwise). Every earlier link ends. At most five a day per "
+                               "record (429 `guardian_link_limit`). `guardian_link_sent` says whether the mail went out. "
+                               "Audited as membership.minor_guardian_link_resent.",
+                   request=None, responses={200: MinorProfileSerializer, **ERRORS})
+    def post(self, request, makerspace_id, profile_id):
+        space = staff_space(request.user, makerspace_id, "minors")
+        profile, sent = guardian_link.resend(request.user, space, _profile(request.user, space, profile_id).pk)
+        payload, = with_guardian_accounts(request.user, space, [profile])
+        return Response({**payload, "guardian_link_sent": sent})
+
+
 class ConsentHistorySerializer(ConsentSerializer):
     """One consent of a minor's history, live, expired or revoked (staff view)."""
     terms_version = serializers.CharField()

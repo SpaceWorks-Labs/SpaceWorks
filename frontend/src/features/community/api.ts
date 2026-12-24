@@ -72,6 +72,7 @@ export const communityStaffApi = {
   minors: (id: number, page: number, only?: number | null) => staffRequest<Paged<MinorProfile>>(`${admin(id)}/minors?page=${page}${only ? `&id=${only}` : ""}`),
   recordMinor: (id: number, input: MinorInput) => staffRequest<MinorProfile>(`${admin(id)}/minors`, json("POST", input)),
   clearMinor: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/clear`, json("POST")),
+  sendGuardianLink: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/guardian-link`, json("POST")),
   consents: (id: number, profileId: number) => staffRequest<ConsentHistoryRow[]>(`${admin(id)}/minors/${profileId}/consents`),
   recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string }) =>
     staffRequest<Consent>(`${admin(id)}/minors/${profileId}/consents`, json("POST", input)),

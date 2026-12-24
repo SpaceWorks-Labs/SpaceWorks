@@ -163,3 +163,19 @@ it("asks who an unnamed guardian's new e-mail belongs to before saving", async (
   fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
   expect(within(dialog).getByText("Saving ends any consent on file.")).toBeVisible();
 });
+
+// screens-07 r3 F3: a lost or expired link could only be replaced by changing the record for show.
+it("sends the guardian's link again and says whether it went out", async () => {
+  await openEdit({ consent_state: "none", current_consent_id: null });
+  const list = vi.mocked(staffRequest).getMockImplementation()!;
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => String(path).endsWith("/minors/6/guardian-link")
+    ? { ...minor, consent_state: "none", guardian_link_sent: true } : list(path, options));
+  fireEvent.click(screen.getByRole("button", { name: "Send link again", hidden: true }));
+  expect(await screen.findByText(/We sent pat@example.org a link/)).toBeInTheDocument();
+});
+
+it.each([["a consent is on file", {}], ["an account is connected", { ...connected, consent_state: "none" }], ["no e-mail is recorded", { consent_state: "none", guardian_email: "" }]])(
+  "offers no link when %s", async (_why, changes) => {
+    await openEdit(changes);
+    expect(screen.queryByRole("button", { name: "Send link again", hidden: true })).toBeNull();
+  });

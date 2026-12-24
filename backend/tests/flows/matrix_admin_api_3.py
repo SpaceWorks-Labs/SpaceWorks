@@ -49,6 +49,13 @@ EDIT_FLOW_MATRIX = {
     ("admin-minor-consent-record", "POST"): E(
         "generic",
     ),
+    ("admin-minor-guardian-link", "POST"): E(
+        "generic",
+        states={"live": ["tests/makerspaces/test_guardian_link_http_screens07.py::test_staff_send_the_link_again_and_the_old_one_ends"],
+                "closed_or_archived": ["tests/makerspaces/test_guardian_link_http_screens07.py::test_a_resend_is_refused_when_no_link_is_needed_or_too_often"]},
+        roles=["tests/makerspaces/test_guardian_link_http_screens07.py::test_staff_of_another_unit_or_space_cannot_send_the_link"],
+        tenancy=["tests/makerspaces/test_guardian_link_http_screens07.py::test_staff_of_another_unit_or_space_cannot_send_the_link"],
+    ),
     ("admin-minors", "POST"): E(
         "generic",
         states={"live": ["tests/makerspaces/test_minors_consent.py::test_minor_record_route_does_not_resolve_unconnected_accounts", "tests/makerspaces/test_minors_consent.py::test_staff_and_guardian_routes_round_trip"]},

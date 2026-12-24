@@ -253,7 +253,7 @@ MEMBERSHIP_ROUTES |= frozenset({"admin-wallet-credentials", "admin-guest-pass-sc
 # organization bookings. Each view re-checks its own action (manage_members, manage_makerspace for the policy
 # and the consent text, manage_reservations for bookings) and its capability switch; none is delegable.
 MEMBERSHIP_ROUTES |= frozenset("""admin-community-policy admin-minors admin-minor-clear admin-minor-consent-record
-admin-guardian-consent-revoke admin-guardian-terms admin-volunteer-hours admin-volunteer-hours-import
+admin-minor-guardian-link admin-guardian-consent-revoke admin-guardian-terms admin-volunteer-hours admin-volunteer-hours-import
 admin-volunteer-hours-decide admin-volunteer-credits admin-volunteer-credit-void
 admin-space-organization-booking admin-space-organization-booking-choices""".split())
 # Parity O-B1, member units: each view re-checks its own action (view_member_units, manage_member_units,

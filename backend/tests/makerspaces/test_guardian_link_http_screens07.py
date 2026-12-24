@@ -110,3 +110,43 @@ def test_the_connected_account_can_say_it_is_not_the_guardian(mails):
     assert _staff(stranger).post(url).status_code == 404
     assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_disconnected").count() == 1
     assert NotificationEnvelope.objects.filter(makerspace=space, event="guardian_declined", audience="staff").exists()
+
+
+def _by_mail(slug):
+    space, staff, child = _setup(slug)
+    _connect(space, child)
+    return space, staff, minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_name="Pat",
+                                             guardian_email="pat@example.org")
+
+
+def test_staff_send_the_link_again_and_the_old_one_ends(mails):
+    space, staff, profile = _by_mail("guardian-again")
+    old = guardian_link.make_token(profile)
+    sent = _staff(staff).post(_url("admin-minor-guardian-link", space, profile.pk))
+    assert sent.status_code == 200 and sent.data["guardian_link_sent"] is True and len(mails) == 1
+    pat, url = _account("gl-again", "pat@example.org"), _url("member-guardian-consents", space)
+    late = _staff(pat).post(url, {"token": old}, format="json")
+    assert (late.status_code, str(late.data["code"])) == (404, "guardian_link_invalid")
+    fresh = unquote(mails[0]["text_body"].split("#guardian=")[1].split()[0])
+    assert _staff(pat).post(url, {"token": fresh}, format="json").status_code == 200
+    assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_link_resent").count() == 1
+
+
+def test_a_resend_is_refused_when_no_link_is_needed_or_too_often(mails):
+    space, staff, profile = _by_mail("guardian-often")
+    url = _url("admin-minor-guardian-link", space, profile.pk)
+    assert [_staff(staff).post(url).status_code for _ in range(6)] == [200] * 5 + [429]
+    minors.clear_minor(staff, profile)
+    refused = _staff(staff).post(url)
+    assert (refused.status_code, str(refused.data["code"])) == (409, "guardian_link_not_needed")
+
+
+def test_staff_of_another_unit_or_space_cannot_send_the_link(mails):
+    from tests.admin_api.test_member_scope_b15 import World, _minor, authenticated_client
+    world = World("guardian-unit")
+    theirs = _minor(world, world.far)
+    url = world.url("admin-minor-guardian-link", profile_id=theirs.pk)
+    assert authenticated_client(world.lead).post(url).status_code == 404
+    space, staff, _profile = _by_mail("guardian-elsewhere")
+    assert _staff(staff).post(_url("admin-minor-guardian-link", space, theirs.pk)).status_code == 404
+    assert _staff(world.far.user).post(url).status_code in (403, 404) and mails == []

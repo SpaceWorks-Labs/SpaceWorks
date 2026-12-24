@@ -60,6 +60,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
   const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: () => { setClearing(null); return refresh(); } });
   const revoke = useMutation({ mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
     onSuccess: () => { setLastConsent(null); setRevoking(null); void refresh(); } });
+  const sendLink = useMutation({ mutationFn: (profileId: number) => communityStaffApi.sendGuardianLink(makerspaceId, profileId),
+    onMutate: () => setRecorded(null), onSuccess: (profile) => { setRecorded(profile); void refresh(); } });
   const confirmRevoke = (minor: MinorProfile, consentId: number) => { revoke.reset(); setRevoking({ minor, consentId }); };
   const nextStep = recorded ? guardianNextStep(recorded) : null;
   const rows = minors.isError ? [] : minors.data?.results ?? [];
@@ -93,6 +95,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
             {!row.cleared_at ? <>
               <button type="button" className="desk-button min-h-11" onClick={() => setEditing(row)}>{t`Edit record`}</button>
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
+              {row.guardian_email && row.guardian_user_id === null && row.consent_state === "none" ? <button type="button" className="desk-button min-h-11" disabled={sendLink.isPending}
+                onClick={() => sendLink.mutate(row.id)}>{sendLink.isPending && sendLink.variables === row.id ? t`Sending…` : t`Send link again`}</button> : null}
               {row.current_consent_id !== null && lastConsent?.profile !== row.id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
                 onClick={() => { if (row.current_consent_id !== null) confirmRevoke(row, row.current_consent_id); }}>{t`Revoke consent`}</button> : null}
               <button type="button" className="desk-button-ghost min-h-11" disabled={clear.isPending} onClick={() => { clear.reset(); setClearing(row); }}>{t`No longer a minor`}</button>
@@ -100,6 +104,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
             <button type="button" className="desk-button-ghost min-h-11" aria-expanded={historyFor === row.id}
               onClick={() => setHistoryFor(historyFor === row.id ? null : row.id)}>{historyFor === row.id ? t`Hide consent history` : t`Consent history`}</button>
           </div>
+          {sendLink.error && sendLink.variables === row.id ? <div className="w-full"><ErrorText message={guestErrorText(sendLink.error)}
+            onRetry={isRetryable(sendLink.error) ? () => sendLink.mutate(row.id) : undefined} /></div> : null}
           {lastConsent?.profile === row.id ? <LiveStatus as="div" className="flex w-full flex-wrap items-center gap-3 text-sm text-success-ink">
             {t`Consent recorded on version ${ph({ termsVersion: lastConsent.consent.terms_version })}.`}
             <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending} onClick={() => confirmRevoke(row, lastConsent.consent.id)}>{t`Undo: revoke this consent`}</button>
@@ -107,7 +113,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
           {historyFor === row.id ? <MinorConsentHistory makerspaceId={makerspaceId} profileId={row.id} /> : null}
         </li>)}
       </ul>
-      <MembershipPagination label="minors" page={page} next={minors.data?.next} previous={minors.data?.previous} fetching={minors.isFetching} onPage={setPage} />
+      <MembershipPagination label="minors" page={page} count={minors.data?.count} next={minors.data?.next} previous={minors.data?.previous} fetching={minors.isFetching} onPage={setPage} />
     </section>
     {minors.isSuccess ? <GuardianTermsPanel makerspaceId={makerspaceId} canPublish={canManageMakerspace} /> : null}
     <ConfirmDialog open={minors.isSuccess && Boolean(clearing)} tone="danger" title={t`No longer a minor`}

@@ -20,7 +20,7 @@ class _Profile(SimpleNamespace):
         return self.guardian_user.pk if self.guardian_user else None
 
     def save(self, update_fields):
-        assert set(update_fields) == {"guardian_user", "updated_at"}
+        assert set(update_fields) <= {"guardian_user", "updated_at"} and "updated_at" in update_fields
         self.updated_at += timedelta(seconds=1)
 
 
@@ -43,7 +43,7 @@ def world(monkeypatch):
         return SimpleNamespace(status=state.status)
 
     monkeypatch.setattr(guardian_link, "MinorProfile", SimpleNamespace(
-        objects=SimpleNamespace(select_for_update=lambda: SimpleNamespace(filter=rows))))
+        objects=SimpleNamespace(select_for_update=lambda: SimpleNamespace(filter=rows, get=lambda **wanted: rows(**wanted).first()))))
     monkeypatch.setattr(guardian_link, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(guardian_link, "lock_makerspace", lambda *args, **kw: None)
     monkeypatch.setattr(guardian_link, "policy_for", lambda space: None)
@@ -158,3 +158,40 @@ def test_the_guardian_on_record_is_kept_without_a_lookup(monkeypatch):
     monkeypatch.setattr(minors, "profile_for", lambda space, user: None)
     with pytest.raises(NotFound):  # a NEW guardian is still looked up inside the staff member's reach
         views_community_minors.MinorProfileListView().post(request, 1)
+
+
+# screens-07 r3 F3
+def _resends(monkeypatch, count):
+    monkeypatch.setattr("apps.audit.models.AuditLog.objects", SimpleNamespace(
+        filter=lambda **kw: SimpleNamespace(count=lambda: count)))
+
+
+def test_sending_the_link_again_ends_the_old_one(world, monkeypatch):
+    _resends(monkeypatch, 0)
+    old = guardian_link.make_token(world.profile)
+    profile, sent = guardian_link.resend(_account(pk=9), SPACE, 6)
+    assert sent is True and len(world.sent) == 1 and world.audited == [(9, "membership.minor_guardian_link_resent")]
+    with pytest.raises(CommunityError) as refused:
+        guardian_link.claim(_account(), SPACE, old)
+    assert refused.value.error_code == "guardian_link_invalid"
+    fresh = unquote(world.sent[0]["text_body"].split("#guardian=")[1].split()[0])
+    assert guardian_link.claim(_account(), SPACE, fresh).guardian_user_id == 5
+
+
+@pytest.mark.parametrize("why", ["connected", "no-email", "consent", "cleared", "limit"])
+def test_no_link_is_sent_again_when_none_is_needed_or_too_often(world, monkeypatch, why):
+    _resends(monkeypatch, 5 if why == "limit" else 0)
+    if why == "connected":
+        world.profile.guardian_user = _account()
+    elif why == "no-email":
+        world.profile.guardian_email = ""
+    elif why == "consent":
+        world.consent = object()
+    elif why == "cleared":
+        monkeypatch.setattr(guardian_link, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
+            select_for_update=lambda: SimpleNamespace(get=lambda **kw: world.profile))))
+        world.profile.cleared_at = SAVED
+    with pytest.raises(CommunityError) as refused:
+        guardian_link.resend(_account(pk=9), SPACE, 6)
+    assert refused.value.error_code == ("guardian_link_limit" if why == "limit" else "guardian_link_not_needed")
+    assert world.sent == [] and world.audited == []

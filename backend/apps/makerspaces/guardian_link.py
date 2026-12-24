@@ -9,10 +9,12 @@ the record, and so does every later correction, removal or clearing by staff: ea
 The link never signs a consent. The guardian still reads the text and signs it in their own account.
 """
 import logging
+from datetime import timedelta
 from urllib.parse import quote
 
 from django.core import signing
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
@@ -23,6 +25,7 @@ from apps.makerspaces.models import MinorProfile
 logger = logging.getLogger(__name__)
 SALT = "makerspaces.guardian_link.v1"
 MAX_AGE = 14 * 24 * 3600
+RESENDS_PER_DAY = 5
 
 
 def make_token(profile):
@@ -68,6 +71,29 @@ def send_link(profile):
     except Exception as exc:  # the record is saved; staff are told that no link went out
         logger.error("guardian_link_email_failed", extra={"minor_profile_id": profile.pk, "error_class": type(exc).__name__})
         return False
+
+
+def resend(actor, makerspace, profile_id):
+    """Send a fresh link for the same guardian; every earlier link ends. Returns (profile, was it sent)."""
+    from apps.audit.models import AuditLog
+    from apps.makerspaces.minors import _write_gate, current_consent
+
+    _write_gate(makerspace)
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        profile = MinorProfile.objects.select_for_update().get(pk=profile_id, makerspace=makerspace)
+        if (profile.cleared_at is not None or profile.guardian_user_id is not None or not profile.guardian_email
+                or current_consent(profile) is not None):
+            raise CommunityError("guardian_link_not_needed", gettext(
+                "There is no one to send a link to: the guardian is connected, has no e-mail, or the consent is on file."), 409)
+        recent = AuditLog.objects.filter(makerspace=makerspace, action="membership.minor_guardian_link_resent", target_id=str(profile.pk),
+                                         created_at__gt=timezone.now() - timedelta(days=1)).count()
+        if recent >= RESENDS_PER_DAY:
+            raise CommunityError("guardian_link_limit", gettext(
+                "The link was sent several times today. Check the guardian's e-mail address, or try again tomorrow."), 429)
+        profile.save(update_fields=["updated_at"])  # the token names the saved state, so this ends earlier links
+        audit.record(actor, "membership.minor_guardian_link_resent", makerspace=makerspace, target=profile)
+    return profile, send_link(profile)
 
 
 def claim(user, makerspace, token):

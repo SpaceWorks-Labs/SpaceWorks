@@ -52,6 +52,9 @@ it("shows queued, preparing and failed exports and hides unavailable download co
   expect(screen.getByText("Preparing")).toBeVisible();
   expect(screen.getByText("Failed")).toBeVisible();
   expect(screen.getByText("Could not prepare your records.")).toBeVisible();
+  expect(screen.getByText("Expired")).toBeVisible();
+  expect(screen.queryByText("Ready")).toBeNull();
+  expect(screen.getByText("This file is no longer available. Request a new export.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Prepare download link" })).toBeNull();
 });
 

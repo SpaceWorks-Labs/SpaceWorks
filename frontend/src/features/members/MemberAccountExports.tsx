@@ -9,6 +9,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 
 const exportStatusLabel = (status: string) => {
   switch (status) {
+    case "expired": return t`Expired`;
     case "pending": return t`Queued`;
     case "running": return t`Preparing`;
     case "available": return t`Ready`;
@@ -25,7 +26,11 @@ function exportFailureLabel(code?: string) {
   }
 }
 
-const exportStatusTone = (status: string) => (status === "available" ? "success" : status === "failed" ? "danger" : "warn");
+const exportStatusTone = (status: string) => (status === "available" ? "success" : status === "failed" ? "danger" : status === "expired" ? "neutral" : "warn");
+
+/** The server keeps saying "available" after the file is gone; the expiry time decides (screens-05 F20). */
+const shownStatus = (job: { status: string; expires_at: string }) =>
+  job.status === "available" && new Date(job.expires_at).getTime() <= Date.now() ? "expired" : job.status;
 
 export function MemberAccountExports({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
@@ -43,11 +48,12 @@ export function MemberAccountExports({ makerspaceId }: { makerspaceId: number })
     <ErrorBlock error={rows.error} onRetry={() => void rows.refetch()} />
     <ErrorBlock error={create.error} onRetry={dailyLimit ? undefined : () => { if (!create.isPending) create.mutate(); }} />
     <ErrorBlock error={download.error} onRetry={() => { if (!download.isPending && download.variables) download.mutate(download.variables); }} />
-    {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${ph({ createdAt: formatDateTime(job.created_at) })}`}<StatusPill tone={exportStatusTone(job.status)} label={exportStatusLabel(job.status)} /></p>
+    {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${ph({ createdAt: formatDateTime(job.created_at) })}`}<StatusPill tone={exportStatusTone(shownStatus(job))} label={exportStatusLabel(shownStatus(job))} /></p>
       {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{exportFailureLabel(job.failure_code)}</p> : null}
-      {job.status === "available" && new Date(job.expires_at).getTime() > Date.now() ? <button type="button" className="desk-button mt-2" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Prepare download link`}</button> : null}
+      {shownStatus(job) === "expired" ? <p className="text-sm text-muted">{t`This file is no longer available. Request a new export.`}</p> : null}
+      {shownStatus(job) === "available" ? <button type="button" className="desk-button mt-2" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Prepare download link`}</button> : null}
     </div>)}
     {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a><span>{t`This link expires at ${ph({ expiresAt: formatTime(download.data.expires_at) })}.`}</span></p> : null}
-    <Pagination page={page} totalPages={rows.data?.next ? page + 1 : page} onChange={setPage} />
+    <Pagination page={page} hasNext={Boolean(rows.data?.next)} onChange={setPage} />
   </div>;
 }

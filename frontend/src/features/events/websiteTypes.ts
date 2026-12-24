@@ -79,6 +79,7 @@ export type EventWebsite = Omit<Api.Website, "sections" | "sessions" | "editoria
   timezone_name?: string;
   /** People a team section may link (screens-07 F19). */
   member_choices?: import("../publicPages/TeamMemberPicker").MemberChoice[];
+  member_choices_cut?: boolean;
 };
 export type WebsiteTarget = { kind: "events" | "event-series"; id: number; makerspaceId: number };
 

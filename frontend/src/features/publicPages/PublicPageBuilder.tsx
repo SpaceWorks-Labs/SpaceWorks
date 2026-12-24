@@ -12,7 +12,7 @@ import { PagePreview } from "./PagePreview";
 import { PageRevisionHistory } from "./PageRevisionHistory";
 import { PageSectionsEditor } from "./PageSectionsEditor";
 import { PageTemplatePicker } from "./PageTemplatePicker";
-import { PageMemberChoices } from "./TeamMemberPicker";
+import { PageMemberChoices, PageMemberChoicesCut } from "./TeamMemberPicker";
 import { usePageEditor, usePageOperation, type PageOperation } from "./pageApi";
 import type { EditorState, PageDocument, PageOwner, PreviewProjection } from "./pageTypes";
 import { isRetryable } from "../../lib/api/errors";
@@ -82,7 +82,7 @@ function Builder({ owner }: { owner: PageOwner }) {
     <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
       <PagePresentationForm document={document} assets={state.assets} choices={caps.palette_choices} disabled={disabled} onChange={change} />
       <PageTemplatePicker document={document} allowed={caps.allowed_section_types} maxSections={state.limits.sections} disabled={disabled} onChange={change} />
-      <PageMemberChoices.Provider value={state.member_choices ?? []}><PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} /></PageMemberChoices.Provider>
+      <PageMemberChoices.Provider value={state.member_choices ?? []}><PageMemberChoicesCut.Provider value={state.member_choices_cut ?? false}><PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} /></PageMemberChoicesCut.Provider></PageMemberChoices.Provider>
     </form>
     <ConfirmDialog open={unpublishVersion !== null} title={t`Unpublish this page?`} tone="danger"
       message={t`The public page will be hidden. Your draft and history are kept, and you can publish the page again.`}

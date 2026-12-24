@@ -15,7 +15,13 @@ class MemberChoice(s.Serializer):
 
 
 def member_choices(spaces, actor=None, action=None):
-    """Active members of `spaces` whose profile anyone on the web can already open, by name.
+    return choices_state(spaces, actor, action)["member_choices"]
+
+
+def choices_state(spaces, actor=None, action=None):
+    """The people, and whether more than LIMIT qualify so the picker can say that it is not everyone.
+
+    Active members of `spaces` whose profile anyone on the web can already open, by name.
 
     The same rule as `profile_is_public`, which saving and publishing check again.
     """
@@ -42,7 +48,8 @@ def member_choices(spaces, actor=None, action=None):
         membership__user__account_profile__is_visible=True,
         membership__user__account_profile__public_visible=True,
         membership__user__account_profile__public_consented_at__isnull=False,
-    ).select_related("membership__user__public_handle").order_by("membership__user__display_name", "pk")[:LIMIT]) if ids else []
+    ).select_related("membership__user__public_handle").order_by("membership__user__display_name", "pk")[:LIMIT + 1]) if ids else []
+    cut, rows = len(rows) > LIMIT, rows[:LIMIT]
     accounts = {row.user_id: row for row in open_web_profiles().filter(
         user_id__in={row.membership.user_id for row in rows})} if rows else {}
     result = []
@@ -51,13 +58,13 @@ def member_choices(spaces, actor=None, action=None):
         if account_is_open_web(user, has_handle=True, account=accounts.get(user.pk)):
             handle = user.public_handle.handle
             result.append({"profile_id": row.pk, "name": public_display_name_for_user(user, handle), "handle": handle})
-    return result
+    return {"member_choices": result, "member_choices_cut": cut}
 
 
-def owner_member_choices(kind, owner, actor=None):
+def owner_choices_state(kind, owner, actor=None):
     from apps.accounts import rbac
     if kind == "makerspace":
-        return member_choices([owner], actor, rbac.Action.MANAGE_MAKERSPACE)
+        return choices_state([owner], actor, rbac.Action.MANAGE_MAKERSPACE)
     from .models import Makerspace
-    return member_choices(Makerspace.objects.filter(organization_links__organization=owner).distinct(), actor,
-                          rbac.Action.MANAGE_MAKERSPACE)
+    return choices_state(Makerspace.objects.filter(organization_links__organization=owner).distinct(), actor,
+                         rbac.Action.MANAGE_MAKERSPACE)

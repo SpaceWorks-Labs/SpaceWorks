@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { emptyDocument, newSection } from "./documentDefaults";
 import { PageSectionsEditor } from "./PageSectionsEditor";
-import { PageMemberChoices } from "./TeamMemberPicker";
+import { PageMemberChoices, PageMemberChoicesCut, TeamMemberPicker } from "./TeamMemberPicker";
 import type { PageAsset, PageDocument, PageOwner, PageSection, SectionType } from "./pageTypes";
 
 const assets = [{ id: 4, alt_text: "Workshop photo" }, { id: 5, alt_text: "Team photo" }] as unknown as PageAsset[];
@@ -231,5 +231,25 @@ describe("stable callbacks", () => {
     const onChange = vi.fn();
     render(<MemoryRouter><PageSectionsEditor document={{ ...emptyDocument(), sections: [section("about")] }} assets={assets} allowed={ALL} required={[]} kind="makerspace" disabled={false} onChange={onChange} /></MemoryRouter>);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("team member picker (screens-07 r2 F8)", () => {
+  it("stops the save on an entry without a member and says so on that picker", () => {
+    const save = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const form = (profileId: number) => <form onSubmit={save}><TeamMemberPicker profileId={profileId} onChange={vi.fn()} /><button>Save</button></form>;
+    const view = render(form(0));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a member, or remove this person.");
+    expect(screen.getByRole("combobox", { name: "Member" })).toBeInvalid();
+    view.rerender(form(12));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("says when the list was cut", () => {
+    render(<PageMemberChoicesCut.Provider value><TeamMemberPicker profileId={0} onChange={vi.fn()} /></PageMemberChoicesCut.Provider>);
+    expect(screen.getByText(/only the first 500 people/)).toBeVisible();
   });
 });

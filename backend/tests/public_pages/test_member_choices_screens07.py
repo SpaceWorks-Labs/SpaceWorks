@@ -47,3 +47,17 @@ def test_the_editor_answer_carries_the_choices(page_owner, client):
     api.force_authenticate(manager)
     body = api.get(f"/api/v1/admin/makerspaces/{space.pk}/public-page/").json()
     assert "Asha" in [row["name"] for row in body["member_choices"]]
+    assert body["member_choices_cut"] is False
+
+
+def test_a_list_that_is_not_everyone_says_so(monkeypatch):
+    """screens-07 r2 F8: member 501 read as "No member with a public profile matches"."""
+    from apps.makerspaces import public_page_member_choices as choices
+    space = Makerspace.objects.create(name="Big", slug="choices-big")
+    person(space, "Asha")
+    person(space, "Ben")
+    monkeypatch.setattr(choices, "LIMIT", 1)
+    state = choices.choices_state([space])
+    assert [row["name"] for row in state["member_choices"]] == ["Asha"] and state["member_choices_cut"] is True
+    monkeypatch.setattr(choices, "LIMIT", 2)
+    assert choices.choices_state([space])["member_choices_cut"] is False

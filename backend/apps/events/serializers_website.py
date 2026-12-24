@@ -112,6 +112,7 @@ class WebsiteSerializer(WebsitePageFields):
     presentation = Presentation(required=False)
     capabilities = WebsiteCapabilities(required=False)
     member_choices = MemberChoice(many=True, required=False)
+    member_choices_cut = serializers.BooleanField(required=False)
     section_enabled = WebsiteGroupVisibility(required=False)
     draft_revision_id = serializers.UUIDField(allow_null=True, required=False)
     published_revision_id = serializers.UUIDField(allow_null=True, required=False)
@@ -131,6 +132,7 @@ class PublicWebsiteSerializer(WebsiteSerializer):
     editorial_document = PublicEventEditorialDocument(allow_null=True, required=False)
     capabilities = None
     member_choices = None
+    member_choices_cut = None
     draft_revision_id = None
     published_revision_id = None
     delay_targets = None

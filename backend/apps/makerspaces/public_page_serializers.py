@@ -64,6 +64,7 @@ class EditorState(s.Serializer):
     document = Document()
     assets = Asset(many=True)
     member_choices = MemberChoice(many=True, help_text="People with a public profile a team section may link, up to 500.")
+    member_choices_cut = s.BooleanField(help_text="More than 500 people qualify, so `member_choices` is not everyone.")
     capabilities = EditorCapabilities()
     limits = PageLimits()
 

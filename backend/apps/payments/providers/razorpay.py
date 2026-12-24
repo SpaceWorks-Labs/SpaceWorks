@@ -20,6 +20,7 @@ import urllib.request
 from base64 import b64encode
 from urllib.parse import quote, urlencode
 
+from apps.local_standins import standin
 from apps.payments.method_labels import razorpay_label
 from apps.payments.providers.base import (
     CheckoutRequest,
@@ -94,7 +95,7 @@ class RazorpayProvider:
         ).decode()
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(
-            f"{API_ROOT}{path}",
+            f"{standin('RAZORPAY_API_ROOT') or API_ROOT}{path}",
             data=data,
             method=method,
             headers={

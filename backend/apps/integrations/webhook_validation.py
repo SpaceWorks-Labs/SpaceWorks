@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from urllib.parse import SplitResult, urlsplit
 
 from rest_framework import serializers
+from apps.local_standins import standin
 from apps.outbound_policy import refusal
 
 
@@ -30,13 +31,25 @@ class ResolvedWebhookTarget:
     addresses: tuple[ResolvedAddress, ...]
 
 
+def is_test_receiver(raw: str) -> bool:
+    """True only for the one exact local origin a DEBUG stack names (decision 2263g); never in production."""
+    receiver = standin("WEBHOOK_TEST_RECEIVER")
+    if not receiver:
+        return False
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return False
+    return not parts.fragment and f"{parts.scheme}://{parts.netloc}" == receiver
+
+
 def _parse_url(raw: str) -> tuple[SplitResult, int]:
     try:
         parts = urlsplit(raw)
         hostname = parts.hostname
     except ValueError as exc:
         raise UnsafeWebhookUrl("Enter a valid absolute https:// webhook URL.") from exc
-    if parts.scheme != "https" or not hostname:
+    if (parts.scheme != "https" and not is_test_receiver(raw)) or not hostname:
         raise UnsafeWebhookUrl("Enter an absolute https:// webhook URL.")
     if parts.username or parts.password or "@" in parts.netloc:
         raise UnsafeWebhookUrl("Webhook URL must not embed credentials.")
@@ -59,6 +72,7 @@ def resolve_webhook_target(value: str) -> ResolvedWebhookTarget:
     if not raw:
         raise UnsafeWebhookUrl("Webhook URL is blank.")
     parts, port = _parse_url(raw)
+    local = is_test_receiver(raw)
 
     try:
         answers = socket.getaddrinfo(
@@ -77,7 +91,7 @@ def resolve_webhook_target(value: str) -> ResolvedWebhookTarget:
         if family not in (socket.AF_INET, socket.AF_INET6):
             raise UnsafeWebhookUrl("Webhook hostname returned an invalid address.")
         try:
-            forbidden = _is_forbidden_address(sockaddr[0])
+            forbidden = not local and _is_forbidden_address(sockaddr[0])
         except ValueError as exc:
             raise UnsafeWebhookUrl(
                 "Webhook hostname returned an invalid address."

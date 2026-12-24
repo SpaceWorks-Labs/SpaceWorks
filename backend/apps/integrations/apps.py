@@ -6,6 +6,7 @@ class IntegrationsConfig(AppConfig):
     name = "apps.integrations"
 
     def ready(self):
+        from apps import local_standins  # noqa: F401  (registers the check that keeps test stand-ins out of production)
         from .messaging import checks  # noqa: F401  (registers the hash-key system checks)
         from .governance_notice_delivery import register as register_governance
         register_governance()

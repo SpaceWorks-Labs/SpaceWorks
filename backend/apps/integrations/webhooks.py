@@ -12,6 +12,7 @@ from apps.integrations.notification_enums import trim_for_channel
 from apps.integrations.webhook_validation import (
     ResolvedAddress,
     ResolvedWebhookTarget,
+    is_test_receiver,
     resolve_webhook_target,
 )
 
@@ -53,6 +54,17 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise
 
 
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Plain HTTP to one resolved IP: only for the DEBUG-only test receiver (decision 2263g)."""
+
+    def __init__(self, target: ResolvedWebhookTarget, address: ResolvedAddress):
+        super().__init__(target.hostname, target.port, timeout=_TIMEOUT_SECONDS)
+        self._pinned_address = address
+
+    def connect(self):
+        self.sock = socket.create_connection(self._pinned_address.sockaddr[:2], self.timeout)
+
+
 def _resolve_url(makerspace, channel):
     if channel == "slack":
         return makerspace.get_slack_webhook_url()
@@ -65,8 +77,9 @@ def _post_to_target(
     target: ResolvedWebhookTarget, payload: bytes, extra_headers=None
 ) -> tuple[int, str | None]:
     last_error = None
+    connect = _PinnedHTTPConnection if is_test_receiver(target.url) else _PinnedHTTPSConnection
     for address in target.addresses:
-        connection = _PinnedHTTPSConnection(target, address)
+        connection = connect(target, address)
         try:
             try:
                 connection.connect()

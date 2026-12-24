@@ -268,6 +268,18 @@ Start the dev stack with `MANAGED_PLANS_ENABLED=True` and `PUBLIC_SPACE_REQUESTS
 managed hosting cases. Run `E2E_OVERLAP_MANAGED=1 ./scripts/dev.sh e2e ui-overlap` to enable Playwright's
 `managed-overlap` project and include those cases.
 
+Journeys J19 (online payment) and J28 (signed webhooks) talk to stand-ins that the specs start on your machine.
+Start the dev stack with both addresses and `DEBUG=True` (the worker needs it too):
+
+```bash
+DEBUG=True RAZORPAY_API_ROOT=http://host.docker.internal:5199/v1 \
+  WEBHOOK_TEST_RECEIVER=http://host.docker.internal:5198 ./scripts/dev.sh up --build
+```
+
+`RAZORPAY_API_ROOT` replaces the payment provider's address, so no call reaches a real provider.
+`WEBHOOK_TEST_RECEIVER` allows that one exact origin besides public https. Both accept only a local address, and with
+`DEBUG` off the settings refuse to load (`config/settings_standins.py`), so a server that names one does not start.
+
 Unit-level accessibility checks use `frontend/src/test/axe.ts` (jsdom cannot compute
 colour contrast; `e2e/a11y.spec.ts` covers that in Chromium).
 

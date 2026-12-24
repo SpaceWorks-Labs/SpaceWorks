@@ -59,6 +59,9 @@ services:
       CONTROL_PLANE_PROXY: "true"
       MANAGED_PLANS_ENABLED: "${MANAGED_PLANS_ENABLED:-}"
       PUBLIC_SPACE_REQUESTS_ENABLED: "${PUBLIC_SPACE_REQUESTS_ENABLED:-False}"
+      # Test stand-ins for journeys J19 and J28; DEBUG only (docs/DEV-WORKFLOW.md, "End-to-end tests").
+      RAZORPAY_API_ROOT: ${RAZORPAY_API_ROOT:-}
+      WEBHOOK_TEST_RECEIVER: ${WEBHOOK_TEST_RECEIVER:-}
       # The browser Origin is the Vite dev server. It must be allowed or the
       # staff-console refresh/logout CSRF check 403s and a page reload drops the
       # session back to the login screen.
@@ -109,6 +112,9 @@ services:
       TRUSTED_PROXY_COUNT: "0"
       MANAGED_PLANS_ENABLED: "${MANAGED_PLANS_ENABLED:-}"
       PUBLIC_SPACE_REQUESTS_ENABLED: "${PUBLIC_SPACE_REQUESTS_ENABLED:-False}"
+      # Signed webhooks and refund polls leave from here too. Set DEBUG=True with these, or the worker refuses to start.
+      RAZORPAY_API_ROOT: ${RAZORPAY_API_ROOT:-}
+      WEBHOOK_TEST_RECEIVER: ${WEBHOOK_TEST_RECEIVER:-}
     volumes:
       - ./backend:/app
 

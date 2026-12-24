@@ -23,6 +23,9 @@ from config import settings_delivery as _delivery
 from config.settings_delivery import cache_config
 _publish(_delivery)
 
+from config import settings_standins as _standins
+_publish(_standins)
+
 from config import settings_recovery as _recovery
 _publish(_recovery)
 

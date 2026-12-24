@@ -170,6 +170,14 @@ class PhoneLoginConfirmThrottle(SimpleRateThrottle):
         }
 
 
+class DoorRateThrottle(ScopedRateThrottle):
+    """A view's scoped budget counted per client network, also when the caller sends an access token: a route that
+    works on the account its body names must not hand every token a budget of its own (aud-security R1)."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
 class DeviceLoginThrottle(SimpleRateThrottle):
     scope = "device_login"
 

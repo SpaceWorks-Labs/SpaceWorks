@@ -21,6 +21,7 @@ from apps.accounts.services_registration import (
     register_member,
 )
 from apps.accounts.throttles import (
+    DoorRateThrottle,
     MemberSignUpEmailThrottle,
     MemberVerificationEmailThrottle,
 )
@@ -34,7 +35,7 @@ GenericAckSerializer = inline_serializer(
 class MemberSignUpView(APIView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [ScopedRateThrottle, MemberSignUpEmailThrottle]
+    throttle_classes = [DoorRateThrottle, MemberSignUpEmailThrottle]
     throttle_scope = "member_sign_up"
 
     @extend_schema(

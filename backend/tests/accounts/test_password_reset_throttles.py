@@ -27,15 +27,14 @@ def test_request_and_guess_budgets_are_distinct_and_never_cache_raw_email():
 
 
 def test_both_endpoints_apply_ip_and_distinct_email_budgets():
-    from rest_framework.throttling import ScopedRateThrottle
-
+    from apps.accounts.throttles import DoorRateThrottle
     from apps.accounts.views import ForgotPasswordView, ResetPasswordConfirmView
 
     assert ForgotPasswordView.throttle_classes == [
-        ScopedRateThrottle,
+        DoorRateThrottle,
         PasswordResetEmailThrottle,
     ]
     assert ResetPasswordConfirmView.throttle_classes == [
-        ScopedRateThrottle,
+        DoorRateThrottle,
         PasswordResetConfirmEmailThrottle,
     ]

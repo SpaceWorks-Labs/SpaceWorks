@@ -3,7 +3,6 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from django.utils.translation import gettext
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
@@ -12,6 +11,7 @@ from apps.accounts.serializers_account_restore import (
     AccountRestoreSocialStartSerializer, AccountRestoreSocialCompleteSerializer, AccountRestoreSocialResultSerializer,
 )
 from apps.accounts.throttles import (
+    DoorRateThrottle,
     PasswordResetConfirmEmailThrottle,
     PhoneLoginConfirmThrottle, PhoneConfirmNumberThrottle, DeviceLoginThrottle, DeviceLoginUserThrottle,
 )
@@ -36,7 +36,7 @@ class RestoreView(APIView):
 
 
 class AccountRestoreEmailView(RestoreView):
-    throttle_classes = [ScopedRateThrottle, PasswordResetConfirmEmailThrottle]
+    throttle_classes = [DoorRateThrottle, PasswordResetConfirmEmailThrottle]
     throttle_scope = "password_reset_confirm"
 
     @extend_schema(summary="Restore an account by email", tags=["Accounts"], auth=[], request=AccountRestoreEmailSerializer,

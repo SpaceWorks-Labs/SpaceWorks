@@ -6,7 +6,6 @@ from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, e
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts import audit_events, device_memory
@@ -20,16 +19,18 @@ from apps.accounts.schemas_auth import (
     LoginRequestSerializer,
     LoginResponseSerializer,
 )
-from apps.accounts.secret_guess import SecretGuessThrottle
+from apps.accounts.secret_guess import DOOR, SecretGuessThrottle
 from apps.accounts.serializers import LoginSerializer
 from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer
+from apps.accounts.throttles import DoorRateThrottle
 from apps.openapi import LOGIN_EXAMPLE
 
 
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [ScopedRateThrottle, SecretGuessThrottle]
+    throttle_classes = [DoorRateThrottle, SecretGuessThrottle]
+    guess_kind = DOOR
     throttle_scope = "login"
     serializer_class = LoginSerializer
     # SimpleJWT's token view disables authentication entirely. Keep anonymous login,

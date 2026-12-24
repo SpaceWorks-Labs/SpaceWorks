@@ -9,7 +9,8 @@ never on OPTIONS. Order of decisions for one request:
 3. an automatic block, unless the named account's own remembered device bypasses it: on a CAPTCHA route where
    Turnstile is active, a valid token lets it through (``captcha_required`` /
    ``captcha_failed`` otherwise); elsewhere 429 ``ip_blocked`` with ``Retry-After``;
-4. Turnstile's own rule on CAPTCHA routes (after failures, or a space's ``always``).
+4. Turnstile's own rule on CAPTCHA routes (after failures, a space's ``always``, or a network that spent its
+   hourly wrong guesses: the CAPTCHA is asked before ``SecretGuessThrottle`` refuses; decision 2275).
 
 It sits before ``AxesMiddleware`` so a refused request never reaches a credential check.
 """
@@ -22,7 +23,7 @@ from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
-from apps.accounts import ip_guard, ip_rules, sign_in_target, turnstile
+from apps.accounts import ip_guard, ip_rules, secret_guess, sign_in_target, turnstile
 from apps.accounts.login_security_contract import CAPTCHA_FAILED, CAPTCHA_REQUIRED, IP_ALLOW, IP_BLOCKED, IP_DENY
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,7 @@ def guarded(view_func, route):
 
 def _identifier(request):
     """The account a CAPTCHA-route body names, as typed."""
-    return sign_in_target.identifier_in(sign_in_target.body(request))
+    return sign_in_target.identifier_in(sign_in_target.body(request), request)
 
 
 def _blocked(route, retry_after):
@@ -80,7 +81,10 @@ def _audit_captcha_failure(source):
 def _captcha(request, source, action, hosts):
     """None when the token passes (or Cloudflare is unreachable in open mode), else a 400."""
     result = turnstile.verify(request, action, hosts, str(source.address or ""))
-    if result == turnstile.OK or (result == turnstile.UNAVAILABLE and settings.TURNSTILE_FAIL_MODE == "open"):
+    if result == turnstile.OK:
+        setattr(request, secret_guess.CAPTCHA_SOLVED, True)
+        return None
+    if result == turnstile.UNAVAILABLE and settings.TURNSTILE_FAIL_MODE == "open":
         return None
     if result == turnstile.MISSING:
         return _captcha_refusal(CAPTCHA_REQUIRED, action)
@@ -92,7 +96,10 @@ def _captcha_needed(request, source):
     mode = turnstile.space_mode(turnstile.page_host(request))
     if mode == "always":
         return True
-    return ip_guard.failures(source, sign_in_target.counted_name(sign_in_target.body(request), request)) >= settings.TURNSTILE_AFTER_FAILURES
+    body = sign_in_target.body(request)
+    if ip_guard.failures(source, sign_in_target.counted_name(body, request)) >= settings.TURNSTILE_AFTER_FAILURES:
+        return True
+    return secret_guess.network_spent(request) and not ip_guard.device_bypasses_auto_block(request)
 
 
 class LoginIPGuardMiddleware:

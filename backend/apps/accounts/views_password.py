@@ -17,7 +17,6 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import device_memory, security_alerts
@@ -53,6 +52,7 @@ from apps.accounts.services_password_reset_confirmation import (
 from apps.accounts.credential_locks import lock_credentials
 from apps.accounts.credential_revocation import revoke_sessions_only
 from apps.accounts.throttles import (
+    DoorRateThrottle,
     PasswordResetConfirmEmailThrottle,
     PasswordResetEmailThrottle,
 )
@@ -152,7 +152,7 @@ class ChangePasswordView(APIView):
 class ForgotPasswordView(APIView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [ScopedRateThrottle, PasswordResetEmailThrottle]
+    throttle_classes = [DoorRateThrottle, PasswordResetEmailThrottle]
     throttle_scope = "password_reset_request"
 
     @extend_schema(
@@ -192,7 +192,7 @@ class ForgotPasswordView(APIView):
 class ResetPasswordConfirmView(APIView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [ScopedRateThrottle, PasswordResetConfirmEmailThrottle]
+    throttle_classes = [DoorRateThrottle, PasswordResetConfirmEmailThrottle]
     throttle_scope = "password_reset_confirm"
 
     @extend_schema(

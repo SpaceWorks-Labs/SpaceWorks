@@ -62,6 +62,20 @@ def test_a_refunded_ticket_stays_cancelled(restore):
                                            {"pk": 105, "name": "Workshop", "person": ""}]
 
 
+def test_a_spent_promo_code_stays_spent(restore):
+    def code(pk, uses):
+        return SimpleNamespace(pk=pk, uses=uses, event=SimpleNamespace(title="Workshop"))
+
+    report, back = restore("events.EventPromoCode", {
+        1: {"uses": 0, "max_uses": 1}, 2: {"uses": 2, "max_uses": 5}, 3: {"uses": 1, "max_uses": 1},
+        4: {"uses": 1, "max_uses": 1}, 5: {"uses": 1, "max_uses": 2}},
+        [code(1, 1), code(2, 0), code(3, 4), code(4, 1)])  # code 5 was deleted live
+    assert {pk: (row["uses"], row["max_uses"]) for pk, row in back.items()} == {
+        1: (1, 1), 2: (0, 5), 3: (4, 4), 4: (1, 1), 5: (1, 2)}
+    assert [(row["pk"], row["backup"], row["uses"], row["limit"]) for row in report["promo_uses_kept"]] == [
+        (1, 0, 1, 1), (2, 2, 0, 5), (3, 1, 4, 4)]
+
+
 @pytest.fixture
 def world(tmp_path):
     from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space

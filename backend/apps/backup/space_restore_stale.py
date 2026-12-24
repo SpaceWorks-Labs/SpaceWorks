@@ -23,14 +23,16 @@ LIVE_REGISTRATION = ("pending_approval", "registered", "waitlisted")
 class StaleRows:
     changes: dict = field(default_factory=lambda: defaultdict(dict))  # label -> pk -> fields
     tickets_cancelled: list = field(default_factory=list)
+    promo_uses_kept: list = field(default_factory=list)
 
     def report(self):
-        return {"tickets_cancelled": self.tickets_cancelled}
+        return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept}
 
 
 def stale_rows(makerspace, archive):
     found = StaleRows()
     _refunded_tickets(makerspace, archive, found)
+    _spent_codes(makerspace, archive, found)
     return found
 
 
@@ -61,6 +63,23 @@ def _refunded_tickets(makerspace, archive, found):
         found.tickets_cancelled.append({
             "pk": pk, "name": seat.event.title,
             "person": (member.display_name or member.username) if member else ""})
+
+
+def _spent_codes(makerspace, archive, found):
+    label = "events.EventPromoCode"
+    archived = _fields(archive, label)
+    if not archived:
+        return
+    codes = apps.get_model(label)._base_manager.filter(makerspace_id=makerspace.pk, pk__in=list(archived))
+    for code in codes.select_related("event").order_by("pk"):
+        backup, limit = int(archived[code.pk]["uses"]), int(archived[code.pk]["max_uses"])
+        if code.uses == backup:
+            continue
+        # The limit may have been raised since; it can never be below the uses.
+        limit = max(limit, code.uses)
+        found.changes[label][code.pk] = {"uses": code.uses, "max_uses": limit}
+        found.promo_uses_kept.append({"pk": code.pk, "name": code.event.title, "backup": backup,
+                                      "uses": code.uses, "limit": limit})
 
 
 __all__ = ("StaleRows", "stale_rows")

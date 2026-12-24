@@ -112,6 +112,15 @@ beforeEach(() => {
 });
 
 describe("OrganizedEventsPanel", () => {
+  it("leaves crew places out of the guest numbers", async () => {
+    const full = { ...event, capacity: 10, crew_counts: { going: 2, attended: 1 },
+      registration_counts: { ...event.registration_counts, registered: 8, attended: 4 } } as EventAdmin;
+    renderPanel(response({ results: [full] }));
+
+    expect(await screen.findByText("10 / 10 going")).toBeVisible();
+    expect(screen.getByText("7 registered · 3 attended")).toBeVisible();
+  });
+
   it("requests the paginated endpoint with the server page size", async () => {
     renderPanel();
 

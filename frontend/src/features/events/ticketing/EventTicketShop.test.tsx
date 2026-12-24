@@ -7,8 +7,12 @@ import { EventTicketShop } from "./EventTicketShop";
 import type { TicketShop } from "./ticketingApi";
 
 const mocks = vi.hoisted(() => ({ member: vi.fn(), tenant: vi.fn() }));
+const refresh = vi.hoisted(() => ({ value: true }));
 vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"),
-  memberRequest: mocks.member, tenantPublicRequest: mocks.tenant }));
+  memberRequest: mocks.member, tenantPublicRequest: mocks.tenant,
+  // Signed in unless a test says otherwise; persona-fx-public r2 F6 shows the account notice to a signed-out buyer.
+  getAccessToken: () => null, refreshAccessToken: () => Promise.resolve(refresh.value) }));
+vi.mock("../../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Member sign in panel</p> }));
 
 const shop: TicketShop = {
   event_id: 5, orders_enabled: true, currency: "inr", booking_fee_fixed: "1.00", booking_fee_bps: 0, max_tickets_per_order: 4,
@@ -33,7 +37,7 @@ function show() {
     ordersHref={id => `/member/orders/${id}`} /></QueryClientProvider>);
 }
 
-beforeEach(() => { vi.clearAllMocks(); mocks.tenant.mockResolvedValue(shop); });
+beforeEach(() => { vi.clearAllMocks(); refresh.value = true; mocks.tenant.mockResolvedValue(shop); });
 
 describe("event ticket shop", () => {
   it("shows tiers, the next-tier hint, the policy and sold-out variants", async () => {
@@ -63,6 +67,32 @@ describe("event ticket shop", () => {
     expect(JSON.parse(mocks.member.mock.calls[1][1].body).digest).toBe("abc");
   });
 
+  it("steps from 0 to the smallest order and back (screens-05 F10)", async () => {
+    mocks.tenant.mockResolvedValue({ ...shop, ticket_types: [{ ...shop.ticket_types[0], min_quantity: 2 }] });
+    show();
+    const count = () => screen.getByRole("group", { name: "Early bird" }).querySelector("output");
+    fireEvent.click(await screen.findByRole("button", { name: "More Early bird" }));
+    expect(count()).toHaveTextContent("2");
+    fireEvent.click(screen.getByRole("button", { name: "Fewer Early bird" }));
+    expect(count()).toHaveTextContent("0");
+  });
+
+  it("asks for the add-on's option at its select, before any price is asked", async () => {
+    mocks.member.mockResolvedValue(quote);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "More Early bird" }));
+    fireEvent.click(screen.getByRole("button", { name: "More T-shirt" }));
+    const option = screen.getByLabelText("Option");
+    expect(option).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    expect(option).toHaveAccessibleDescription("Choose an option for T-shirt.");
+    expect(mocks.member).not.toHaveBeenCalled();
+    fireEvent.change(option, { target: { value: "3" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    expect(await screen.findByText("Your order")).toBeVisible();
+  });
+
   it("explains a sold-out refusal", async () => {
     mocks.member.mockRejectedValue(new StructuredApiError(409, { detail: "x", code: "sold_out" }));
     show();
@@ -70,5 +100,16 @@ describe("event ticket shop", () => {
     expect(screen.getByLabelText(/Amount per ticket/)).toHaveValue("20.00");
     fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     expect(await screen.findByText("Not enough places are left for that choice.")).toBeVisible();
+  });
+});
+
+describe("persona-fx-public r2 F6", () => {
+  it("tells a signed-out buyer about the account before any quote is requested", async () => {
+    refresh.value = false;
+    show();
+    expect(await screen.findByText("You'll need a free account to order tickets (about 2 minutes).")).toBeVisible();
+    expect(mocks.member).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Sign in or create an account" })).toHaveFocus());
   });
 });

@@ -1,4 +1,5 @@
 import { t, ph } from "@lingui/core/macro";
+import { useId } from "react";
 import { Minus, Plus, Ticket } from "lucide-react";
 import { money, type ShopAddon, type ShopTicket } from "./ticketingApi";
 
@@ -10,13 +11,15 @@ export type Basket = {
 
 export const emptyBasket = (): Basket => ({ tickets: {}, amounts: {}, addons: {} });
 
-function Stepper({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (next: number) => void }) {
+/** `min` is the smallest order the server takes: the steps go from 0 straight to it, and back (screens-05 F10). */
+function Stepper({ label, value, max, min = 1, onChange }: { label: string; value: number; max: number; min?: number; onChange: (next: number) => void }) {
+  const more = Math.max(value + 1, min);
   return <div className="flex items-center gap-2" role="group" aria-label={label}>
     <button type="button" className="desk-button px-2" aria-label={t`Fewer ${label}`} disabled={value <= 0}
-      onClick={() => onChange(Math.max(value - 1, 0))}><Minus aria-hidden="true" size={16} /></button>
+      onClick={() => onChange(value <= min ? 0 : value - 1)}><Minus aria-hidden="true" size={16} /></button>
     <output className="w-8 text-center font-semibold tabular-nums" aria-live="polite">{value}</output>
-    <button type="button" className="desk-button px-2" aria-label={t`More ${label}`} disabled={value >= max}
-      onClick={() => onChange(Math.min(value + 1, max))}><Plus aria-hidden="true" size={16} /></button>
+    <button type="button" className="desk-button px-2" aria-label={t`More ${label}`} disabled={more > max}
+      onClick={() => onChange(more)}><Plus aria-hidden="true" size={16} /></button>
   </div>;
 }
 
@@ -29,13 +32,16 @@ function ticketMax(ticket: ShopTicket, orderMax: number) {
 
 /** Ticket types and add-ons with quantity steppers. Prices are the server's; nothing is priced here.
  * `free` (#184: event charges off in this space) shows no price at all; everything is free. */
-export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, onChange, free = false }: {
+export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, onChange, free = false, checkOptions = false }: {
   tickets: ShopTicket[]; addons: ShopAddon[]; currency: string; orderMax: number;
   basket: Basket; onChange: (next: Basket) => void; free?: boolean;
+  /** After a try to review: mark each chosen add-on that still needs its size or option. */
+  checkOptions?: boolean;
 }) {
   const setTicket = (id: number, quantity: number) => onChange({ ...basket, tickets: { ...basket.tickets, [id]: quantity } });
   const setAddon = (id: number, patch: Partial<{ quantity: number; variantId: number | null }>) => onChange({
     ...basket, addons: { ...basket.addons, [id]: { ...(basket.addons[id] ?? { quantity: 0, variantId: null }), ...patch } } });
+  const errorPrefix = useId();
   return <div className="grid gap-4">
     <ul className="grid gap-3" aria-label={t`Tickets`}>
       {tickets.map(ticket => <li key={ticket.id} className="grid gap-2 rounded-card border border-line p-3">
@@ -51,7 +57,7 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
             {ticket.next_tier && !free ? <span className="text-xs text-muted">{t`Next: ${ph({ name: ticket.next_tier.name })} at ${ph({ money: money(ticket.next_tier.amount, currency) })}`}</span> : null}
           </div>
           {ticket.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span>
-            : <Stepper label={ticket.name} value={basket.tickets[ticket.id] ?? 0} max={ticketMax(ticket, orderMax)}
+            : <Stepper label={ticket.name} value={basket.tickets[ticket.id] ?? 0} max={ticketMax(ticket, orderMax)} min={ticket.min_quantity}
               onChange={next => setTicket(ticket.id, next)} />}
         </div>
         {!free && ticket.pricing_mode === "pwyw" && (basket.tickets[ticket.id] ?? 0) > 0 ? <label className="grid gap-1 text-sm font-semibold">
@@ -64,21 +70,29 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
       <legend className="eyebrow">{t`Add-ons`}</legend>
       {addons.map(addon => {
         const current = basket.addons[addon.id] ?? { quantity: 0, variantId: null };
+        const errorId = `${errorPrefix}-${addon.id}`, missing = checkOptions && needsOption(addon, current);
         return <div key={addon.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line p-3">
           <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.name}</span>
             <span className="text-sm text-muted">{free ? t`Free` : money(addon.amount, currency)}{addon.description ? ` · ${addon.description}` : ""}</span></span>
           {addon.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span> : <div className="flex items-center gap-2">
-            {addon.variants.length ? <label className="text-sm">{t`Option`}<select className="desk-input ml-2" value={current.variantId ?? ""} onChange={event => setAddon(addon.id, { variantId: event.target.value ? Number(event.target.value) : null })}>
+            {addon.variants.length ? <label className="text-sm">{t`Option`}<select className="desk-input ml-2" value={current.variantId ?? ""}
+                aria-invalid={missing || undefined} aria-describedby={missing ? errorId : undefined} onChange={event => setAddon(addon.id, { variantId: event.target.value ? Number(event.target.value) : null })}>
                 <option value="">{t`Choose`}</option>
                 {addon.variants.map(variant => <option key={variant.id} value={variant.id} disabled={variant.sold_out}>{variant.label}{variant.sold_out ? ` ${t`(sold out)`}` : ""}</option>)}
               </select></label> : null}
             <Stepper label={addon.name} value={current.quantity} max={addon.per_order_limit || 10} onChange={next => setAddon(addon.id, { quantity: next })} />
           </div>}
+          {missing ? <p id={errorId} role="alert" className="basis-full text-sm text-danger">{t`Choose an option for ${ph({ name: addon.name })}.`}</p> : null}
         </div>;
       })}
     </fieldset> : null}
   </div>;
 }
+
+const needsOption = (addon: ShopAddon, item?: { quantity: number; variantId: number | null }) =>
+  Boolean(addon.variants.length && item && item.quantity > 0 && item.variantId === null);
+/** The server refuses an add-on with sizes or options until one is chosen; the shops check before asking for a price. */
+export const basketNeedsOption = (basket: Basket, addons: ShopAddon[]) => addons.some(addon => needsOption(addon, basket.addons[addon.id]));
 
 export function basketRequest(basket: Basket, tickets: ShopTicket[]) {
   return {

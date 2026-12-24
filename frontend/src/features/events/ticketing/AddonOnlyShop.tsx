@@ -9,7 +9,7 @@ import { StructuredApiError, tenantPublicRequest } from "../../../lib/api";
 import type { PublicEventDetail } from "../eventTicketTypes";
 import { shopError } from "./EventTicketShop";
 import { OrderSummary } from "./OrderSummary";
-import { basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
+import { basketNeedsOption, basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
 import { fetchShop, placeOrder, policyLine, quoteOrder, ticketingKeys, type OrderQuote } from "./ticketingApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -25,6 +25,7 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
 }) {
   const [basket, setBasket] = useState<Basket>(emptyBasket);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
+  const [checkOptions, setCheckOptions] = useState(false);
   const client = useQueryClient();
   const key = useRef<string | null>(null);
   const inFlight = useRef(false);
@@ -51,6 +52,7 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
     },
     onSettled: () => { inFlight.current = false; },
   });
+  const reviewBasket = () => { setCheckOptions(true); if (shop && !basketNeedsOption(basket, shop.addons)) review.mutate(); };
   function clearQuote() { key.current = null; setQuote(null); }
   // Events without review sell add-ons with a ticket in the ordinary shop; nothing to add here.
   if (!approval || !shop || !shop.addons.length) return null;
@@ -59,7 +61,7 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
     <h2 id="addon-only-title" className="title-section flex items-center gap-2"><ShoppingBag className="text-accent-ink" aria-hidden="true" />{t`Add-ons for your place`}</h2>
     <p className="text-sm text-muted">{t`Your place is confirmed. Add extras to it; you are not buying another seat.`}</p>
     <TicketShopPicker tickets={[]} addons={shop.addons} currency={shop.currency} orderMax={0} basket={basket}
-      onChange={next => { if (!inFlight.current && !review.isPending) { setBasket(next); clearQuote(); } }} free={free} />
+      onChange={next => { if (!inFlight.current && !review.isPending) { setBasket(next); clearQuote(); } }} free={free} checkOptions={checkOptions} />
     {!quote ? <p className="text-sm text-muted">{policyLine(shop.policy)}</p> : <OrderSummary quote={quote} />}
     {review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} /> : null}
     {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={() => {
@@ -69,7 +71,7 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
       pay.mutate(key.current);
     }}>
       {pay.isPending ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
-      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={() => review.mutate()}>
+      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={reviewBasket}>
         {review.isPending ? <><BoxArt size={16} mono />{t`Pricing…`}</> : t`Review add-ons`}</button>}
   </section>;
 }

@@ -9,7 +9,9 @@ import { ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { OrderSummary } from "./OrderSummary";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
-import { basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
+import { AccountNotice, AccountPanelSection, type AuthMode } from "../../members/AccountNotice";
+import { useMemberSession } from "../../shop/useShopSpace";
+import { basketNeedsOption, basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
 import {
   fetchShop, placeOrder, policyLine, quoteOrder, ticketingKeys, unlockShop, type OrderQuote, type OrderRequest, type TicketShop,
 } from "./ticketingApi";
@@ -49,6 +51,10 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const [others, setOthers] = useState("");
   const [buyerAttends, setBuyerAttends] = useState(true);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
+  const [checkOptions, setCheckOptions] = useState(false);
+  // persona-fx-public r2 F6: a signed-out buyer is told about the account before filling the basket, not after Review order.
+  const [session, setSession] = useMemberSession();
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [unlocked, setUnlocked] = useState<TicketShop | null>(null);
   const shopQuery = useQuery({ queryKey: ticketingKeys.shop(makerspaceSlug, publicToken),
     queryFn: () => fetchShop(makerspaceSlug, publicToken) });
@@ -72,6 +78,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
     },
     onSettled: () => { inFlight.current = false; },
   });
+  const reviewBasket = () => { setCheckOptions(true); if (shop && !basketNeedsOption(basket, shop.addons)) review.mutate(); };
   function clearQuote() { attempt.current = null; setQuote(null); }
   const submit = () => {
     if (inFlight.current || !quote) return;
@@ -92,7 +99,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const change = (next: Basket) => { setBasket(next); clearQuote(); };
   return <fieldset className="grid min-w-0 gap-4" disabled={pay.isPending || review.isPending}>
     <TicketShopPicker tickets={shop.ticket_types} addons={shop.addons} currency={shop.currency}
-      orderMax={shop.max_tickets_per_order} basket={basket} onChange={change} free={free} />
+      orderMax={shop.max_tickets_per_order} basket={basket} onChange={change} free={free} checkOptions={checkOptions} />
     <details className="grid gap-2"><summary className="cursor-pointer text-sm font-semibold">{t`Have a code?`}</summary>
       <div className="grid gap-1 text-sm"><label htmlFor={accessCodeId}>{t`Access code`}</label>
         <span className="flex gap-2"><input id={accessCodeId} className="desk-input flex-1" value={codes} onChange={event => { setCodes(event.target.value); clearQuote(); }} />
@@ -106,13 +113,14 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
       onChange={event => { setBuyerAttends(event.target.checked); clearQuote(); }} />{t`One of these is for me`}</label>
     <label className="grid gap-1 text-sm">{t`Emails of the other people (optional; you can add them later)`}<textarea className="desk-input" rows={2} value={others} onChange={event => { setOthers(event.target.value); clearQuote(); }} /></label>
     {!quote ? <p className="text-sm text-muted">{policyLine(shop.policy)}</p> : <OrderSummary quote={quote} />}
-    {needsSignIn ? <MemberAuthPanel embedded makerspaceSlug={makerspaceSlug}
+    {needsSignIn || authMode ? <AccountPanelSection focus={Boolean(authMode)}><MemberAuthPanel embedded makerspaceSlug={makerspaceSlug} key={authMode ?? "login"} initialMode={authMode ?? "login"}
       context={<p className="text-sm text-muted">{t`Sign in to buy tickets. Your choices stay on this page.`}</p>}
-      onAuthenticated={() => { review.reset(); pay.reset(); }} />
-      : review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} /> : null}
+      onAuthenticated={() => { review.reset(); pay.reset(); setAuthMode(null); setSession("authenticated"); }} /></AccountPanelSection>
+      : review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} />
+      : session === "anonymous" ? <AccountNotice action="order" onOpen={setAuthMode} /> : null}
     {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={submit}>
       {pay.isPending ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
-      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={() => review.mutate()}>
+      : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={reviewBasket}>
         {review.isPending ? <><BoxArt size={16} mono />{t`Pricing…`}</> : t`Review order`}</button>}
   </fieldset>;
 }

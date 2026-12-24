@@ -129,6 +129,9 @@ def _push_one(upload_id, holder):
                 extra={"archive_id": str(row.archive_id_snapshot)},
             )
             raise offsite_client.OffsiteDestinationError("source_digest_mismatch")
+        # The whole archive is there now. If it cannot be read back yet, the copy is suspect, never given up.
+        row.uploaded_at = row.uploaded_at or timezone.now()
+        BackupDestinationUpload.objects.filter(pk=row.pk, holder=holder).update(uploaded_at=row.uploaded_at)
         offsite_client.put_index(s3, destination.bucket, row.remote_locator, _index_facts(row))
         size, sha256 = offsite_client.read_back(
             s3, destination.bucket, row.remote_locator,

@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.accounts import rbac
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.boxes.access import inventory_qr_codes
@@ -57,13 +58,14 @@ def return_direct_loan(
     if is_return_replay(loan, actor, operation):
         loan.refresh_from_db()
         return loan
-    evidence = EvidencePhoto.objects.filter(
+    evidence = EvidencePhoto.objects.select_related("uploaded_by").filter(
         pk=evidence_id,
         makerspace_id=loan.makerspace_id,
         evidence_type=EvidencePhoto.EvidenceType.RETURN,
-        uploaded_by=actor,  # the person recording the return vouches for their own photo
     ).first()
-    if evidence is None:
+    # Any colleague with the upload right here may have taken it (decisions 2261, 2276), never the borrower.
+    if evidence is None or evidence.uploaded_by_id != actor.pk and not rbac.can(
+            evidence.uploaded_by, rbac.Action.UPLOAD_EVIDENCE, loan.makerspace_id):
         raise RequestValidationError(gettext("Invalid return evidence."), replay_code="evidence_invalid")
     if loan.status != PublicToolLoan.Status.CHECKED_OUT:
         raise InvalidTransition(gettext("Direct loan is not currently checked out."), replay_code="loan_state_changed")
@@ -141,7 +143,8 @@ def return_direct_loan(
             "evidence.attached",
             makerspace=locked.makerspace,
             target=evidence,
-            meta={"request_id": locked.request_id, "return_event_id": event.pk},
+            meta={"request_id": locked.request_id, "return_event_id": event.pk,
+                  "uploaded_by_id": evidence.uploaded_by_id},
         )
         from .notification_loan_lifecycle import notify
         notify(locked, locked.request.status, actor=actor)

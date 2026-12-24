@@ -84,7 +84,7 @@ def test_issue_locks_the_space_attaches_the_evidence_and_audits_exact_meta(store
     assert issued.issue_evidence_id == evidence.pk and issued.issued_by_id == staff.pk
     on_issued.assert_called_once_with(request.pk, staff)
     attached = AuditLog.objects.get(action="evidence.attached", target_id=str(evidence.pk))
-    assert attached.meta == {"request_id": request.pk}
+    assert attached.meta == {"request_id": request.pk, "uploaded_by_id": evidence.uploaded_by_id}
     audit_issued = AuditLog.objects.get(action="request.issued", target_id=str(request.pk))
     assert audit_issued.meta == {"box_id": box.pk, "evidence_id": evidence.pk, "rejects": []}
     product = InventoryProduct.objects.get(pk=product.pk)

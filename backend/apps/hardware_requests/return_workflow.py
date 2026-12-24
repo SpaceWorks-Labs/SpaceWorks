@@ -170,7 +170,7 @@ def _audit_return(actor, locked, box, evidence, scan, request_action, capture_so
         "evidence.attached",
         makerspace=locked.makerspace,
         target=evidence,
-        meta={"request_id": locked.pk},
+        meta={"request_id": locked.pk, "uploaded_by_id": evidence.uploaded_by_id},
     )
     if scan is not None:
         audit.record(actor, "box.scanned", makerspace=locked.makerspace,

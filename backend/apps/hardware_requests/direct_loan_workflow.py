@@ -31,10 +31,7 @@ from apps.hardware_requests.self_checkout_workflow import (
     _issued_request,
     qr_has_active_loan,
 )
-from apps.hardware_requests.workflow_errors import (
-    InvalidTransition,
-    RequestValidationError,
-)
+from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.inventory import availability
 from apps.inventory.availability_stock import stock_changes
@@ -209,7 +206,8 @@ def issue_direct_loan(
             "evidence.attached",
             makerspace=makerspace,
             target=request,
-            meta={"evidence_id": evidence.id, "type": evidence.evidence_type, "stage": "issue"},
+            meta={"evidence_id": evidence.id, "type": evidence.evidence_type, "stage": "issue",
+                  "uploaded_by_id": evidence.uploaded_by_id},
         )
         try:
             with transaction.atomic():

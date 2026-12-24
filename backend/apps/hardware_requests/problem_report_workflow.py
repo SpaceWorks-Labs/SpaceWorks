@@ -95,6 +95,7 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
                 "loan_id": locked.loan_id,
                 "request_id": locked.request_id,
                 "evidence_id": evidence.id if evidence else None,
+                "uploaded_by_id": evidence.uploaded_by_id if evidence else None,
             },
         )
         if idempotent:

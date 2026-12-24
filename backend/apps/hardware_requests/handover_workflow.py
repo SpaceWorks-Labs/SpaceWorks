@@ -201,7 +201,7 @@ def issue_request(
             "evidence.attached",
             makerspace=locked.makerspace,
             target=evidence,
-            meta={"request_id": locked.pk},
+            meta={"request_id": locked.pk, "uploaded_by_id": evidence.uploaded_by_id},
         )
         for reject in reject_summary:
             audit.record(

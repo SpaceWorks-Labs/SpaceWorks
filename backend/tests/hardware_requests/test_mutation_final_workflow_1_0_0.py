@@ -191,7 +191,8 @@ def test_issue_request_locks_request_makerspace(stored_photo):
     request.refresh_from_db()
     assert (request.status, request.issue_evidence_id) == (HardwareRequest.Status.ISSUED, evidence.pk)
     assert_audit_row("request.issued", space, request, staff, {"box_id": box.pk, "evidence_id": evidence.pk, "rejects": []})
-    assert_audit_row("evidence.attached", space, evidence, staff, {"request_id": request.pk})
+    assert_audit_row("evidence.attached", space, evidence, staff,
+                     {"request_id": request.pk, "uploaded_by_id": evidence.uploaded_by_id})
 
 
 def test_set_return_due_locks_request_makerspace_and_returns_the_updated_request():

@@ -134,6 +134,8 @@ CORE_AUDIT_META_REFERENCES = _merge_references(
         S, "evidence.EvidencePhoto", ("evidence.abandoned_upload_deleted", "evidence_id"),
     ),
     _reference(R, "hardware_requests.ReturnEvent", ("evidence.attached", "return_event_id")),
+    # Who took the photo, beside the actor who recorded the handover (decision 2276).
+    _reference(S, "accounts.User", ("evidence.attached", "uploaded_by_id"), ("problem_report.triaged", "uploaded_by_id")),
     _reference(
         R,
         "events.EventRegistration",

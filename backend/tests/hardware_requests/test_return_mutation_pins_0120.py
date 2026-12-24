@@ -72,7 +72,7 @@ def test_a_full_return_audits_exact_meta_scans_the_box_and_closes_the_loan(store
                              "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0}}],
     }
     assert AuditLog.objects.get(action="evidence.attached", target_id=str(evidence.pk)).meta == {
-        "request_id": request.pk}
+        "request_id": request.pk, "uploaded_by_id": evidence.uploaded_by_id}
     assert AuditLog.objects.get(action="box.scanned", target_id=str(scan.pk)).meta == {
         "box_id": box.pk, "request_id": request.pk}
     product = InventoryProduct.objects.get(pk=product.pk)

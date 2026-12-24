@@ -15,9 +15,26 @@ const eventLabels = (): Record<string, string> => ({
   payout: t`Payout recorded`, fixed: t`Fixed`, closed: t`Closed`, service_state: t`Service state`,
 });
 
+const STUCK_MS = 3_600_000;
+
+/** What staff should do about a message that is not settled (decision 2257). */
+function sendAdvice(row: IssueDetail["dispatches"][number]) {
+  if (row.status === "sending" || row.failure_code === "email_pending") {
+    return t({ id: "staff.repairs.send.unconfirmed_advice", message: "The message may have arrived. Ask the technician before you send it again." });
+  }
+  if (row.status === "queued" && Date.now() - Date.parse(row.sent_at) > STUCK_MS) {
+    return row.channel === "email"
+      ? t({ id: "staff.repairs.send.stuck_email", message: "This has waited for more than an hour. The email log shows what holds it back." })
+      : t({ id: "staff.repairs.send.stuck", message: "This has waited for more than an hour. Nothing has left yet." });
+  }
+  if (row.failure_code === "not_sent") return t({ id: "staff.repairs.send.not_sent", message: "It never left. You can send it again." });
+  return "";
+}
+
 /** Only a real failure is red: a message still on its way, or one with no answer yet, says so. */
 function sendStatus(row: IssueDetail["dispatches"][number]) {
   if (row.status === "delivered") return { tone: "success" as const, label: t`Sent` };
+  if (row.status === "queued" && sendAdvice(row)) return { tone: "warn" as const, label: t({ id: "staff.repairs.send.stuck_label", message: "Stuck" }) };
   if (row.status === "queued") return { tone: "warn" as const, label: t({ id: "staff.repairs.send.waiting", message: "Waiting to be sent" }) };
   // "email_pending" is on rows written before a waiting message had its own state.
   if (row.status === "sending" || row.failure_code === "email_pending") {
@@ -64,6 +81,7 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
       {issue.dispatches.map(row => <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
         <span>{row.contact_name} · {CHANNEL_LABELS()[row.channel as Channel] ?? row.channel} · {when(row.sent_at)}</span>
         <StatusPill {...sendStatus(row)} />
+        {sendAdvice(row) ? <span className="basis-full text-muted">{sendAdvice(row)}</span> : null}
       </p>)}
     </section> : null}
     <section aria-label={t`History`} className="grid gap-2">

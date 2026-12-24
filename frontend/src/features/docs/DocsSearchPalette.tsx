@@ -5,8 +5,8 @@ import { SearchField, searchItemStyle } from "../../components/ui/SearchField";
 import { useTransitionNavigate } from "../../lib/motion";
 import { searchDocs } from "./docsIndex";
 import type { DocsSearchHit } from "./docsTypes";
-import { LiveStatus } from "../../components/ui/LiveStatus";
 import { LiveAnnouncer } from "../../components/ui/EmptyState";
+import { SpokenAfterPause } from "../../components/ui/SpokenAfterPause";
 
 export function docsSearchShortcut() {
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -88,7 +88,9 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
             </li>;
           })}
         </ul>
-        : <LiveStatus className="sw-search-empty px-5 py-8 text-center text-muted">{t`Nothing matches “${ph({ query: query.trim() })}”. Try a shorter word.`}</LiveStatus>
+        : <><p className="sw-search-empty px-5 py-8 text-center text-muted">{t`Nothing matches “${ph({ query: query.trim() })}”. Try a shorter word.`}</p>
+          {/* Spoken once typing pauses, not on every letter (aud-a11y-r3 F3). */}
+          <SpokenAfterPause text={t`Nothing matches “${ph({ query: query.trim() })}”. Try a shorter word.`} /></>
         : <p className="px-5 py-8 text-center text-muted">{t`Type to search every page, section and API endpoint.`}</p>}
       <p className="sw-doc-palette-foot"><span><kbd className="sw-doc-kbd">↑</kbd> <kbd className="sw-doc-kbd">↓</kbd> {t`to move`}</span>
         <span><kbd className="sw-doc-kbd">↵</kbd> {t`to open`}</span></p>

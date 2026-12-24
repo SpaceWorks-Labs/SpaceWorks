@@ -70,7 +70,8 @@ describe("FeaturesPage", () => {
     expect(document.querySelector('[data-module="machines"]')).not.toBeNull();
     expect(document.querySelector('[data-module="shop"]')).toBeNull();
     fireEvent.change(box, { target: { value: "zzzz-nothing" } });
-    expect(screen.getByRole("status")).toHaveTextContent("No module matches");
+    // The visible line shows at once; its spoken copy waits for a pause in typing (aud-a11y-r3 F3, SpokenAfterPause.test).
+    expect(screen.getByText(/No module matches/)).toBeVisible();
     expect(document.querySelectorAll("[data-module]").length).toBe(0);
   });
 

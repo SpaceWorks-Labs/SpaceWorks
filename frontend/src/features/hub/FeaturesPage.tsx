@@ -19,7 +19,7 @@ import { ProductGuide } from "./landing/ProductGuide";
 import "./hub.css";
 import "./featuresPage/features.css";
 import { SearchField } from "../../components/ui/SearchField";
-import { LiveStatus } from "../../components/ui/LiveStatus";
+import { SpokenAfterPause } from "../../components/ui/SpokenAfterPause";
 
 /**
  * /features (decisions 306 and 328 b): every module as a card, grouped like the module switch screens, each
@@ -79,7 +79,9 @@ export function FeaturesPage() {
           </div>
           <ul className="sw-features-grid" data-count={Math.min(group.modules.length, 3)}>{group.modules.map(key => <ModuleCard key={key} module={key} solo={group.modules.length === 1} />)}</ul>
         </section>)}
-        {visible.length ? null : <LiveStatus className="sw-features-empty">{t`No module matches "${query}". Try a shorter word.`}</LiveStatus>}
+        {/* Spoken once typing pauses, not on every letter (aud-a11y-r3 F3). */}
+        {visible.length ? null : <><p className="sw-features-empty">{t`No module matches "${query}". Try a shorter word.`}</p>
+          <SpokenAfterPause text={t`No module matches "${query}". Try a shorter word.`} /></>}
       </div>
       {needle ? null : <section className="sw-hub-wrap" aria-labelledby="features-guide-title">
         <h2 id="features-guide-title" className="title-section">{t`One connected makerspace`}</h2>

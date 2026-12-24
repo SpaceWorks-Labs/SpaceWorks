@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../lib/api/errors";
 import { PrinterServiceConsole } from "./PrinterServiceConsole";
 import { blankServiceDraft } from "./serviceDrafts";
 
@@ -32,6 +33,21 @@ beforeEach(() => {
 });
 
 describe("PrinterServiceConsole", () => {
+  it("says why staff limited to a unit see no printer report (unit-scope-4 F5)", async () => {
+    staffRequest.mockImplementation(async (url: string) => {
+      if (url.includes("machine-service-report")) throw new StructuredApiError(403, { code: "unit_scope_forbids", detail: "server words" });
+      return [];
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <PrinterServiceConsole makerspaceId={1} canManage printingEnabled reportsEnabled
+        machineType={{ id: 1, slug: "3d_printer", name: "3D Printer", icon: "", is_builtin: true, managing_action: "manage_printing", makerspace: null }}
+        machines={[]} pools={[]} draft={blankServiceDraft()} setDraft={vi.fn()} />
+    </QueryClientProvider>);
+    fireEvent.click(screen.getByRole("tab", { name: "Printer reports" }));
+    expect(await screen.findByText(/This report covers the whole space, and your access is limited to part of it/)).toBeVisible();
+    expect(screen.queryByText("server words")).not.toBeInTheDocument();
+  });
+
   it("lets printer type managers enable the public queue and reflects the saved state", async () => {
     const path = "/admin/makerspaces/1/machine-service/public-printer-queue";
     let enabled = false;

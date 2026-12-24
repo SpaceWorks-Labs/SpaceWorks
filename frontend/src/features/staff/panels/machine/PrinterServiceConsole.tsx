@@ -8,6 +8,7 @@ import type { MachineServiceRequest, PrinterPool, PrinterServiceReport } from ".
 import { ErrorBlock, ListRow, StatusBadge, OverflowMenu, EmptyState, PagePager } from "../../../../components/ui";
 import { ServiceConsoleSections, ServiceQueueTabs, serviceQueueStatusKeys, serviceStatusParam, type ServiceJobCounts } from "./ServiceConsoleSections";
 import { staffRequest } from "../../../../lib/api";
+import { isUnitLimited } from "../../../../lib/api/errors";
 import type { Paginated } from "../../../../lib/usePaginatedQuery";
 import { useStepBackPage } from "../../../../lib/useStepBackPage";
 import { useJobInvalidation } from "./machineJobsApi";
@@ -90,6 +91,8 @@ export function PrinterServiceConsole({ makerspaceId, canManage, printingEnabled
   );
   const leavingRequests = useStepBackPage(requests, requestPage, setRequestPage);
   const leavingManual = useStepBackPage(manualUsage, manualPage, setManualPage);
+  // The report's figures cover every unit, so the server refuses it to staff limited to one (decision 2219).
+  const reportRefused = isUnitLimited(report.error);
   const closeAction = () => setDraft(current => ({ ...current, action: null }));
   const manualPools = usablePools(pools, "grams", draft.manual.machine_id, machines, makerspaceId);
 
@@ -135,12 +138,13 @@ export function PrinterServiceConsole({ makerspaceId, canManage, printingEnabled
             pools={machineId => usablePools(pools, "grams", machineId, machines, makerspaceId)} unitLabel={unitLabels().weight} hasPool printer onClose={closeAction} />
         </Subsection>) : undefined} manualForm={<ManualUsageForm draft={draft} setDraft={setDraft} printers={machines} pools={manualPools} pending={submitManual.isPending} error={submitManual.error} onSubmit={() => submitManual.mutate()} />} manualRows={<div className="mt-3 grid gap-2">{manualUsage.data && !printerUsage.length ? <EmptyState message={t`No manual usage logged yet. Log the first entry.`} /> : null}<ManualUsageRows entries={printerUsage} machines={machines} amount={entry => t`${ph({ grams: entry.consumed_grams })} g`} />
           <PagePager page={manualPage} setPage={setManualPage} count={manualUsage.data?.count} next={manualUsage.data?.next} disabled={manualUsage.isFetching} /></div>} reports={printingEnabled && reportsEnabled ? (<Subsection title={t`Printer reports`}>
+          {reportRefused ? <p className="text-sm text-muted">{t`This report covers the whole space, and your access is limited to part of it. Ask a manager of the whole space.`}</p> : null}
           <div className="grid gap-2 md:grid-cols-2">
             {report.data?.printer_metrics.map((metric) => <p className="rounded-md border border-line p-3 text-sm" key={`${metric.makerspace_id ?? makerspaceId}:${metric.machine_id}`}><strong>{metric.machine_name}</strong><span className="mt-1 block text-xs text-muted">{t`${ph({ completedHours: metric.completed_hours })}h complete - ${ph({ failedPartialHours: metric.failed_partial_hours })}h failed - ${ph({ manualHours: metric.manual_hours })}h manual - ${ph({ consumedGrams: metric.consumed_grams })}g used`}</span></p>)}
             {report.data && report.data.printer_metrics.length === 0 ? <p className="text-sm text-muted">{t`No completed printer activity yet.`}</p> : null}
           </div>
         </Subsection>) : undefined} logging={logging} onLogging={setLogging} />
-      <ErrorBlock error={[leavingRequests ? null : requests.error, leavingManual ? null : manualUsage.error, report.error].find((item) => item instanceof Error)} />
+      <ErrorBlock error={[leavingRequests ? null : requests.error, leavingManual ? null : manualUsage.error, reportRefused ? null : report.error].find((item) => item instanceof Error)} />
     </div>
   );
 }

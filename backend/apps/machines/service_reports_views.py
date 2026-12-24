@@ -12,6 +12,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines.service_reports import build_machine_service_report, build_printer_service_report, report_sections
 from apps.machines.service_reports_serializers import MachineServiceReportSerializer, PrinterServiceReportSerializer
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.operations.views_report_helpers import _date_range
 
@@ -51,6 +52,8 @@ class MakerspaceMachineServiceReportView(APIView):
         # Decision 627 rule 2: the report days are the SPACE's calendar days, never the platform zone.
         date_range = _date_range(request, Makerspace.objects.get(pk=makerspace_id))
         if request.query_params.get("machine_type") == "3d_printer":
+            # Money of every unit, like the "printer-service" report (decisions 2204 and 2219).
+            require_space_wide(request.user, makerspace_id, rbac.Action.MANAGE_MACHINES)
             result = build_printer_service_report(
                 makerspace_id, date_range=date_range, machine_scope=machine_scope
             )

@@ -13,6 +13,8 @@ import { BoxArt } from "../../../components/BoxSpinner";
 type Props = {
   makerspaceId: number; makerspaceSlug: string; registrationId: number; status: string;
   event: { public_token: string; starts_at: string; timezone_name?: string }; currentTicketTypeId?: number | null;
+  /** From the ticket: the server decides, so nobody types an address only to be refused (journeys-leads-2 F5). */
+  transfer?: "allowed" | "payment_due" | "unavailable";
 };
 
 function errorMessage(error: unknown) {
@@ -22,12 +24,16 @@ function errorMessage(error: unknown) {
 
 /** Release 2 L6 (G32, X39): pass my ticket to someone else, or switch to another ticket type.
  * Only for a confirmed place at an event that has not started; the server decides the money. */
-export function TicketManageActions({ makerspaceId, makerspaceSlug, registrationId, status, event, currentTicketTypeId }: Props) {
+export function TicketManageActions({ makerspaceId, makerspaceSlug, registrationId, status, event, currentTicketTypeId, transfer }: Props) {
+  const tenantPath = useTenantPath(makerspaceSlug);
   const confirmed = status === "registered" || status === "attended";
   const upcoming = Date.parse(event.starts_at) > Date.now();
   if (!confirmed || !upcoming || !makerspaceId) return null;
   return <div className="grid gap-4">
-    <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} timeZone={event.timezone_name} />
+    {transfer === "allowed" ? <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} timeZone={event.timezone_name} /> : null}
+    {transfer === "payment_due" ? <Card><h2 className="title-section">{t`Transfer this ticket`}</h2>
+      <p className="mt-2 text-sm text-muted">{t`Something is still owed on this ticket. Pay it first, then you can pass the ticket on.`}</p>
+      <a className="desk-button mt-3 w-fit" href={tenantPath("member/payments")}>{t`See what you owe`}</a></Card> : null}
     <ChangeTypeCard makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={registrationId}
       publicToken={event.public_token} currentTicketTypeId={currentTicketTypeId ?? null} />
   </div>;

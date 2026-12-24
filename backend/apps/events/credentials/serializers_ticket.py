@@ -23,3 +23,5 @@ class ProgrammeTicketSerializer(MemberEventTicketSerializer):
     # persona-fx-public F3: the same cancel rule the member activity uses (`cancellation_policy`).
     can_cancel = serializers.BooleanField(read_only=True)
     cancellation_cutoff_at = serializers.DateTimeField(read_only=True)
+    transfer = serializers.ChoiceField(choices=("allowed", "payment_due", "unavailable"), read_only=True,
+                                       help_text="Whether the holder may pass this ticket on now (same checks as the offer).")

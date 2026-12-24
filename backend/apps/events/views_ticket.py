@@ -85,6 +85,8 @@ class MemberEventTicketView(APIView):
         from .cancellation_policy import cancellation_cutoff, member_can_cancel
         data["can_cancel"] = member_can_cancel(registration)
         data["cancellation_cutoff_at"] = cancellation_cutoff(registration.event).isoformat()
+        from .transfers import transfer_state
+        data["transfer"] = transfer_state(registration)
         response = Response(data)
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response

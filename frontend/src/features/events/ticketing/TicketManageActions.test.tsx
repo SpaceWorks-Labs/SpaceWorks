@@ -27,7 +27,7 @@ function show(props: Partial<Parameters<typeof TicketManageActions>[0]> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/member/events/31/ticket"]}><TenantProvider>
     <TicketManageActions makerspaceId={7} makerspaceSlug="lab" registrationId={31} status="registered"
-      event={{ public_token: "tok", starts_at: future }} currentTicketTypeId={1} {...props} />
+      event={{ public_token: "tok", starts_at: future }} currentTicketTypeId={1} transfer="allowed" {...props} />
   </TenantProvider></MemoryRouter></QueryClientProvider>);
 }
 
@@ -53,6 +53,17 @@ async function confirmChange() {
 }
 
 describe("ticket transfer and type change", () => {
+  it("offers a transfer only when the server says it is allowed (journeys-leads-2 F5)", async () => {
+    show({ transfer: "unavailable" });
+    expect(await screen.findByRole("heading", { name: "Change ticket type" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Transfer this ticket" })).toBeNull();
+  });
+  it("says what is owed before a ticket can be passed on", () => {
+    show({ transfer: "payment_due" });
+    expect(screen.getByText(/Something is still owed on this ticket/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "See what you owe" })).toHaveAttribute("href", "/m/lab/member/payments");
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+  });
   it("shows the offer's end on the event's clock (screens-05 F14)", async () => {
     mocks.member.mockResolvedValue({ id: 9, status: "offered", expires_at: "2026-12-01T18:30:00Z" });
     show({ event: { public_token: "tok", starts_at: future, timezone_name: "Asia/Kolkata" } });

@@ -15,7 +15,7 @@ vi.mock("../inventory/usePublicInventory", () => ({ useTenantBootstrap: () => ({
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => null }));
 
 const future = new Date(Date.now() + 7 * 86400000).toISOString();
-const ticket = { registration_id: 4, status: "registered", ticket_png_available: false, ticket_type_id: 1,
+const ticket = { registration_id: 4, status: "registered", ticket_png_available: false, ticket_type_id: 1, transfer: "allowed",
   event: { status: "published", title: "Workshop", description: "", starts_at: future, ends_at: future, location: "Lab",
     public_token: "public-token", timezone_name: "UTC" } };
 const type = (id: number, name: string) => ({ id, name, amount: "10.00", audience: "public", pricing_mode: "fixed", min_amount: "0",

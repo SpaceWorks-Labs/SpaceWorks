@@ -49,6 +49,20 @@ def require_transfers(registration, *, flag="transfers_allowed"):
         raise OrderRefused("transfer_not_allowed", gettext("This ticket cannot be transferred or changed now."))
 
 
+def transfer_state(registration):
+    """What the ticket page may offer, by the same checks that decide an offer: a person is never
+    asked for an address and then refused (journeys-leads-2 F5)."""
+    from apps.makerspaces.guards import SurfaceOff
+    try:
+        require_transfers(registration)
+        require_nothing_owed(registration)
+    except OrderRefused as exc:
+        return "payment_due" if exc.code == "payment_settlement_pending" else "unavailable"
+    except SurfaceOff:
+        return "unavailable"
+    return "allowed"
+
+
 def accept_url(token, space):
     from apps.makerspaces.website_directory import public_url
     return public_url(space, "member", f"ticket-transfers/{token}")

@@ -26,7 +26,7 @@ function manage(props: Partial<Parameters<typeof TicketManageActions>[0]> = {}) 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/member/events/31/ticket"]}><TenantProvider>
-    <TicketManageActions makerspaceId={7} makerspaceSlug="lab" registrationId={31} status="registered"
+    <TicketManageActions makerspaceId={7} makerspaceSlug="lab" registrationId={31} status="registered" transfer="allowed"
       event={{ public_token: "tok", starts_at: future }} currentTicketTypeId={1} {...props} />
   </TenantProvider></MemoryRouter></QueryClientProvider>);
   return invalidate;

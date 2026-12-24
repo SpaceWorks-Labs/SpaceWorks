@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { isoToWallTime, wallTimeToIso } from "../../../lib/format";
 import { blankStage, BLANK_RULES, cleanForMode, fromPreset, fromSaved, modeAllows, move, saveBody, stageErrorMessage } from "./stageDraft";
 import type { StageDraft } from "./types";
 
@@ -107,5 +108,29 @@ describe("stageErrorMessage", () => {
   it("falls back to the error's own message for an unknown code", () => { const e = err("mystery", { detail: "Server said" }); expect(stageErrorMessage(e)).toBe(e.message); });
 });
 
+// The stage window inputs (EventTimeInput) convert with these two, on the event's clock instead of UTC.
 describe("datetime-local conversion", () => {
+  const read = isoToWallTime;
+  const write = (value: string, zone: string) => wallTimeToIso(value, zone) ?? null;
+  it("reads an instant as minutes on the event's clock, and blank as empty", () => {
+    expect(read("2026-05-01T10:30:45Z", "Asia/Kolkata")).toBe("2026-05-01T16:00");
+    expect(read("2026-05-01T10:30:45Z", "UTC")).toBe("2026-05-01T10:30");
+    expect(read(null, "Asia/Kolkata")).toBe("");
+  });
+  it("writes the input back as a UTC instant, and blank as null", () => {
+    expect(write("2026-05-01T16:00", "Asia/Kolkata")).toBe("2026-05-01T10:30:00.000Z");
+    expect(write("2026-05-01T10:30", "UTC")).toBe("2026-05-01T10:30:00.000Z");
+    expect(write("", "Asia/Kolkata")).toBeNull();
+    expect(write(read(null, "Asia/Kolkata"), "Asia/Kolkata")).toBeNull();
+  });
+  it.each(["Asia/Kolkata", "America/New_York", "Pacific/Kiritimati", "UTC"])("returns the same instant after a round trip in %s", zone => {
+    for (const iso of ["2026-05-01T10:30:00.000Z", "2026-12-31T23:45:00.000Z"]) expect(write(read(iso, zone), zone)).toBe(iso);
+  });
+  it.each([
+    ["2026-03-08T01:30", "2026-03-08T06:30:00.000Z"], ["2026-03-08T03:30", "2026-03-08T07:30:00.000Z"],
+    ["2026-11-01T00:30", "2026-11-01T04:30:00.000Z"], ["2026-11-01T03:30", "2026-11-01T08:30:00.000Z"],
+  ])("keeps the clock time across a daylight-saving change: %s in New York", (wall, iso) => {
+    expect(write(wall, "America/New_York")).toBe(iso);
+    expect(read(iso, "America/New_York")).toBe(wall);
+  });
 });

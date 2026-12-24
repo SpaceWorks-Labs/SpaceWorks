@@ -53,10 +53,15 @@ This holds for every security alert, not only the one about the address. An aler
 
 - Each proven address the account leaves gets its own undo link.
 - Going back to an earlier address counts as using its link, whether the person presses the link or changes the address back in the normal way. That link and every later alert end. The address left behind gets a plain mail without a link.
-- A change made by a superadmin in `/control/` ends every open alert and every session. The old address (if it was proven) and the new one get a plain mail without a link, and `auth.email_changed` is audited with `via: control`.
+- A change made by a superadmin in `/control/` ends every open alert and every session. The old address and the new one get a plain mail without a link, and `auth.email_changed` is audited with `via: control`. Setting an address back that an open undo link would bring back does everything that link does, and the page says what was removed. Any other change leaves the ways in as they are, and the page asks the superadmin to check them.
 - An undo tells the address it removes, if that address was proven: a plain mail without a link. It asks to contact the platform administrator at once if the undo was not expected, because the old mailbox may be the one in the wrong hands.
-- Every change, undo and return also alerts the person's other confirmed channels (push, SMS, chat). An account whose old address was never confirmed gets the ordinary "how you sign in changed" alert instead of an undo link.
+- Every change also alerts the person's other confirmed channels: SMS and chat. No push message goes out, because every phone is signed out first and a signed-out phone gets none. An undo reaches none of these channels, since it also ends linked chats and unlinks the phone number.
 - A password reset or an ordinary alert never ends an undo link.
+- An old address that was never confirmed gets no undo link, but a plain mail that it no longer belongs to the account.
+
+## What an undo removes
+
+Every phone number and sign-in provider, and the passkeys, authenticator, recovery codes and calendar links added since the first alert the person has not dealt with. Alerts that ended after the address changed count as not dealt with. Every browser stops getting notifications, and an account merge in progress is cancelled. `account_access_kinds.py` lists every kind of thing that lets somebody in or acts for a person, with what happens to it; a test fails for a new kind without a row there.
 
 ## Attacks considered
 
@@ -72,7 +77,7 @@ This holds for every security alert, not only the one about the address. An aler
 | An intruder changes the address, then resets the password to kill the owner's alert | A password reset and other alerts do not end an `email_changed` link. Only that link, or the link of an even earlier address, does. |
 | A chain of changes (A to B to C) | Each proven address gets its own link. Using the link of A ends the later ones; using the link of B leaves A's alive. |
 | Holding an address without confirming it | An account that never confirmed an address gives it up to the person who does, in a change and in an undo. A confirmed holder and an account with staff authority keep it. |
-| Undoing from an address the account never proved | An unproven old address gets no link. |
+| Undoing from an address the account never proved | An unproven old address gets a plain mail without a link. |
 | A personal access token, a connected app or a guest session | Refused on both routes. The person's own sessions may do it: the browser, and an approved phone app signed in as them. |
 | A manager changes somebody's address | There is no such route; only a superadmin can, in `/control/`. Platform, walk-in and anonymous accounts are refused. |
 

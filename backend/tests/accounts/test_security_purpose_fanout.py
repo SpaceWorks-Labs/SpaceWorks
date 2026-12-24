@@ -118,6 +118,26 @@ def test_security_transport_keeps_revocation_suppression_and_module_limits(secur
     assert [target.channel for target in resolve(envelope)] == expected
 
 
+def test_a_changed_address_goes_by_sms_and_chat_and_an_undo_by_neither(security_world):
+    """Signing out everywhere switches push off first; an undo also ends chats and unlinks the phone."""
+    from apps.accounts import security_alerts
+    from apps.accounts.credential_revocation import revoke_all_credentials, revoke_sessions_only
+    from apps.accounts.security_not_me_methods import remove_added_methods
+
+    w = security_world
+
+    def envelope(alert):
+        return NotificationEnvelope.objects.get(source_kind=policy.ALERT_SOURCE, source_id=str(alert.pk))
+
+    revoke_sessions_only(w.user, reason="account.email_changed", actor=w.user)
+    alert = security_alerts.email_changed(w.user, w.user.email)
+    assert [target.channel for target in resolve(envelope(alert))] == ["sms", "whatsapp"]
+    revoke_all_credentials(w.user, reason="account.not_me", actor=w.user)
+    moved = security_alerts.email_moved(w.user)
+    remove_added_methods(User.objects.get(pk=w.user.pk), alert, undo=alert)
+    assert resolve(envelope(moved)) == []
+
+
 def test_no_forged_or_historical_receipt_or_reconnected_device_can_acquire_security_work(security_world):
     w = security_world
     _, envelope = medium(w)

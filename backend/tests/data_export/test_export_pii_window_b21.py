@@ -29,7 +29,7 @@ def closed(monkeypatch):
     monkeypatch.setattr("apps.accounts.pii_presentation.pii_visible", lambda *_a, **_k: False)
     monkeypatch.setattr(pii_window, "pii_visible", lambda *_a, **_k: False)
     monkeypatch.setattr(pii_window, "record_refusal",
-                        lambda actor, space, stage, target=None: refusals.append(stage))
+                        lambda actor, space, stage, target=None, code="": refusals.append(stage))
     return refusals
 
 
@@ -71,11 +71,24 @@ def test_the_worker_stops_before_it_reads_or_stores_anything(closed, monkeypatch
 
 
 def test_a_link_stops_working_when_the_window_closes(closed, monkeypatch):
+    monkeypatch.setattr("apps.operations.cloud_jobs.authority.allowed", lambda *_a: True)
+    monkeypatch.setattr(pii_window, "_limited", lambda *_a: False)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.http_boundary_tenant_write", lambda _id: nullcontext())
     job = SimpleNamespace(download_issued_to=object(), makerspace_id=7, makerspace=object(), fidelity="REDACTED")
     assert pii_window.download_refused(job) is True and closed == ["download"]
     job.fidelity = "PORTABLE"
     assert pii_window.download_refused(job) is False
+
+
+def test_a_link_stops_working_when_its_holder_loses_the_role(monkeypatch):
+    """r2 F8: `pii_visible` limits only a superadmin, so it says yes to somebody who no longer is one."""
+    codes = []
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.http_boundary_tenant_write", lambda _id: nullcontext())
+    monkeypatch.setattr("apps.operations.cloud_jobs.authority.allowed", lambda *_a: False)
+    monkeypatch.setattr(pii_window, "pii_visible", lambda *_a, **_k: True)
+    monkeypatch.setattr(pii_window, "record_refusal", lambda *_a, code="", **_k: codes.append(code))
+    job = SimpleNamespace(download_issued_to=object(), makerspace_id=7, makerspace=object(), fidelity="REDACTED")
+    assert pii_window.download_refused(job) is True and codes == ["requester_authority_changed"]
 
 
 # --- PostgreSQL ---------------------------------------------------------------------------------------
@@ -129,3 +142,17 @@ def test_an_issued_link_is_refused_and_audited_after_the_window_closes(world, mo
     answer = APIClient().get(reverse("data-export-download", kwargs={"job_id": job.pk, "token": raw}))
     assert answer.status_code == 404
     assert AuditLog.objects.get(action="data_export.refused").meta["stage"] == "download"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_issued_link_is_refused_after_the_role_is_taken_away(world, monkeypatch):
+    space, root = world
+    pii_access.open_grant(root, space, REASON)
+    job = DataExportJob.objects.create(makerspace=space, requested_by=root, fidelity="REDACTED", status="available",
+                                       object_key="data-exports/r.zip", expires_at=timezone.now() + timedelta(days=1))
+    raw, _ = services.issue_download_token(job, root)
+    User.objects.filter(pk=root.pk).update(is_superuser=False, is_staff=False, role=User.Role.REQUESTER)
+    monkeypatch.setattr(storage, "open_archive", Mock(side_effect=AssertionError("opened a refused export")))
+    answer = APIClient().get(reverse("data-export-download", kwargs={"job_id": job.pk, "token": raw}))
+    assert answer.status_code == 404
+    assert AuditLog.objects.get(action="data_export.refused").meta["code"] == "requester_authority_changed"

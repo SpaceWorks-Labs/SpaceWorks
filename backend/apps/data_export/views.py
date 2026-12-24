@@ -25,10 +25,11 @@ from apps.data_export.serializers import (
 )
 from apps.data_export.tasks import run_data_export_task
 from apps.data_export.throttles import DataExportCreateThrottle
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.constants import PRIVATE_NO_STORE
 
-WINDOW_403 = ("MANAGE_MAKERSPACE is required, and a platform superadmin needs an open PII window on this "
+WINDOW_403 = ("MANAGE_MAKERSPACE is required for the whole space (`unit_scope_forbids`), and a platform superadmin needs an open PII window on this "
               "makerspace (`pii_access_required`).")
 
 
@@ -38,6 +39,7 @@ def _authorized_makerspace(actor, makerspace_id):
             raise NotFound()
     makerspace = get_object_or_404(Makerspace, pk=makerspace_id)
     require_action(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
+    require_space_wide(actor, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2240: it holds every unit
     return makerspace
 
 

@@ -10,16 +10,18 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts import rbac
 from apps.accounts.pii_presentation import pii_visible, require_pii_access
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.makerspaces.member_unit_scope import is_narrowed
 
 
-def record_refusal(actor, makerspace, stage, target=None):
+def record_refusal(actor, makerspace, stage, target=None, code="pii_access_required"):
     with transaction.atomic():
         lock_makerspaces((makerspace.pk,), role="write")
         audit.record(actor, "data_export.refused", makerspace=makerspace, target=target or makerspace,
-                     meta={"stage": stage, "code": "pii_access_required"})
+                     meta={"stage": stage, "code": code})
 
 
 def require_export_window(actor, makerspace, stage, target=None):
@@ -32,13 +34,31 @@ def require_export_window(actor, makerspace, stage, target=None):
 
 
 class ExportWindowClosed(RuntimeError):
-    """The requester's window closed while the job waited for a worker."""
+    """The requester lost the window, or the whole-space role, while the job waited for a worker."""
+
+
+def _limited(user, makerspace_id):
+    """Decision 2240: a space export needs a whole-space role, also when the limit came after the request."""
+    return is_narrowed(user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
 
 
 def require_requester_window(job):
     """Run before the worker reads a row, so a refused job stores no file."""
     if not pii_visible(job.requested_by, job.makerspace_id):
         raise ExportWindowClosed(gettext("Open a PII access window on this space first."))
+    if _limited(job.requested_by, job.makerspace_id):
+        raise ExportWindowClosed(gettext("The person who asked for this export is now limited to one part of the space."))
+
+
+def _download_refusal(user, makerspace_id):
+    from apps.operations.cloud_jobs.authority import allowed
+
+    # A lost role comes first: `pii_visible` limits only a superadmin, so it says yes to somebody who no longer is one.
+    if not allowed(user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id):
+        return "requester_authority_changed"
+    if _limited(user, makerspace_id):
+        return "unit_scope_forbids"
+    return "" if pii_visible(user, makerspace_id) else "pii_access_required"
 
 
 def download_refused(job):
@@ -48,8 +68,11 @@ def download_refused(job):
     """
     from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
-    if job.fidelity != "REDACTED" or pii_visible(job.download_issued_to, job.makerspace_id):
+    if job.fidelity != "REDACTED":
+        return False
+    code = _download_refusal(job.download_issued_to, job.makerspace_id)
+    if not code:
         return False
     with http_boundary_tenant_write(job.makerspace_id):
-        record_refusal(job.download_issued_to, job.makerspace, "download", job)
+        record_refusal(job.download_issued_to, job.makerspace, "download", job, code=code)
     return True

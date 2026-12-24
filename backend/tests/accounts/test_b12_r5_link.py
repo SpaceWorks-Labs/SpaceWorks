@@ -58,6 +58,15 @@ def test_the_link_mail_has_its_own_source_and_needs_its_body():
     assert source.prepare(SimpleNamespace(text_body="", source_id=1)) is False
 
 
+def test_one_alert_never_makes_more_than_ten_links(monkeypatch):
+    links = [SimpleNamespace(pk=index, consumed_at=None, context={}) for index in range(10)]
+    monkeypatch.setattr(security_sign_in_link, "_links", lambda user, alert: links)
+    monkeypatch.setattr(security_sign_in_link, "_unchanged", lambda link, user: True)
+    monkeypatch.setattr(security_sign_in_link, "_undelivered", lambda found: {link.pk for link in found})
+
+    assert security_sign_in_link.renewable(object(), 1) is False
+
+
 @pytest.mark.django_db
 def test_a_reset_mails_one_link_that_signs_the_person_in(mail, django_capture_on_commit_callbacks):
     policy = PlatformLoginMethods.load()
@@ -75,6 +84,19 @@ def test_a_reset_mails_one_link_that_signs_the_person_in(mail, django_capture_on
     assert len(links) == 1
     answer = APIClient().post(SIGN_IN, {"sign_in_token": links[0]}, format="json", HTTP_ORIGIN=ORIGIN)
     assert answer.status_code == 200 and answer.data["access"]
+
+
+@pytest.mark.django_db
+def test_a_retry_never_sends_a_link_that_has_ended():
+    user = person("b12-r5-retry")
+    security_sign_in_link.create(user)
+    link = MFAChallenge.objects.get(user=user)
+    log = SimpleNamespace(text_body="the link", source_id=link.pk)
+    source = delivery_sources.SOURCES[security_sign_in_link.SOURCE]
+
+    assert source.prepare(log) is True
+    MFAChallenge.objects.filter(pk=link.pk).update(consumed_at=timezone.now())
+    assert source.prepare(log) is False
 
 
 @pytest.mark.django_db

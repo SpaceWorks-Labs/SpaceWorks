@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 PURPOSE = "sign_in_link"
 TTL = timedelta(hours=24)
 MAX_LINKS = 3  # per used alert: a lost mail never locks the owner out, and the mailbox is not flooded
+MAX_ALL_LINKS = 10  # per used alert, whatever became of their mails
 EVENT = "security_sign_in_link"
 SOURCE = "accounts.sign_in_link"  # survives PII encryption, which stores a generic event name
 
@@ -149,7 +150,7 @@ def renewable(user, alert_id):
     links = list(_links(user, alert_id))
     latest = links[0] if links else None
     return (latest is not None and _unfinished(latest) and _unchanged(latest, user)
-            and len(links) - len(_undelivered(links)) < MAX_LINKS)
+            and len(links) < MAX_ALL_LINKS and len(links) - len(_undelivered(links)) < MAX_LINKS)
 
 
 def _undelivered(links):
@@ -177,8 +178,11 @@ def register():
 
 
 def _may_send(log):
-    """The body is never stored, so only the copy still in memory or in its sealed task can go."""
-    return bool(log.text_body)
+    """Only a copy still in memory or in its sealed task can go, and only while its link still works."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    return bool(log.text_body) and MFAChallenge.objects.filter(
+        pk=log.source_id, consumed_at__isnull=True, expires_at__gt=timezone.now()).exists()
 
 
 def _unfinished(link):

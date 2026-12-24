@@ -132,5 +132,6 @@ def public_offers(space, token):
         products.append(payload)
     from apps.payments.models import MakerspacePaymentSettings
 
-    return {"event": {"id": event.pk, "title": event.title, "starts_at": event.starts_at},
+    # The zone goes with the event, so the remembered pickup keeps the event's time (line-web-04a-r2 F5).
+    return {"event": {"id": event.pk, "title": event.title, "starts_at": event.starts_at, "timezone_name": event.timezone_name},
             "currency": MakerspacePaymentSettings.for_makerspace(space).default_currency, "products": products}

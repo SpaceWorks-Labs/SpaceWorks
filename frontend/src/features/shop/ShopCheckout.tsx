@@ -1,5 +1,4 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { formatLocale } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";

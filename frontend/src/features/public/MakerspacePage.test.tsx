@@ -111,7 +111,8 @@ describe("makerspace page", () => {
     const rail = await screen.findByRole("list", { name: "Upcoming events" });
     const card = within(rail).getByRole("article", { name: "Hacktoberfest Meetup" });
     // line-web-04a P2-F3: the reader's locale words it (en-US here), not a fixed en-GB date with en-US time.
-    expect(within(card).getByText((_, node) => node?.tagName === "TIME" && node.textContent?.replace(/\s/g, " ") === "Oct 17 · 10:00 AM – 1:30 PM")).toBeVisible();
+    expect(within(card).getByText((_, node) => node?.tagName === "TIME" && /^Oct 17 · 10:00 AM – 1:30 PM( GMT\+5:30)?$/.test(node.textContent?.replace(/\s/g, " ") ?? ""))).toBeVisible();
+    // The zone (Asia/Kolkata here) is named only when it differs from the reader's (decision 2236).
     expect(within(card).getByText("TinkerSpace, Kochi")).toBeVisible();
     expect(within(card).getAllByRole("listitem").map((chip) => chip.textContent)).toEqual(["Bootcamp", "Public", "offline"]);
     expect(within(card).getByText("₹250.00")).toBeVisible();

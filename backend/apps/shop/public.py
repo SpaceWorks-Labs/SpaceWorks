@@ -108,7 +108,9 @@ def pickup_events(space):
     from apps.events.website_visibility import listed_events
 
     events = listed_events(space).filter(ends_at__gt=timezone.now()).order_by("starts_at")[:10]
-    return [{"id": event.pk, "title": event.title, "starts_at": event.starts_at} for event in events]
+    # The event's own zone travels with it, so the checkout shows the time the event page shows (line-web-04a-r2 F5).
+    return [{"id": event.pk, "title": event.title, "starts_at": event.starts_at, "timezone_name": event.timezone_name}
+            for event in events]
 
 
 def page_cards(space, limit=6):

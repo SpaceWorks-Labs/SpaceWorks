@@ -12,7 +12,7 @@ import { eventActionLabel } from "../inventory/PublicEventCard";
 import { MakerspaceSection } from "./MakerspaceSection";
 import { deliveryLabel } from "../events/publicSurface";
 import { isRetryable } from "../../lib/api/errors";
-import { formatLocale } from "../../lib/format";
+import { formatLocale, knownZone, otherZone } from "../../lib/format";
 
 const PUBLIC_EVENTS_PATH: ApiPath = "/api/v1/public/{makerspace_slug}/events/";
 export const FEATURED_LIMIT = 6;
@@ -28,17 +28,24 @@ export function useFeaturedEvents(slug: string, enabled: boolean) {
   });
 }
 
-/** "17 Oct · 10:00 AM – 1:30 PM" in the makerspace's zone; a multi-day event names both dates. */
+/** An event shows in its own zone, else the space's (decision 2236), as on the events page (line-web-04a-r2 F5). */
+export function eventZone(event: Pick<PublicEventDetail, "timezone_name">, timeZone?: string) {
+  return knownZone(event.timezone_name) ?? knownZone(timeZone);
+}
+
+/** "17 Oct · 10:00 AM – 1:30 PM" in the event's zone, named when it is not the reader's; a multi-day event names both dates. */
 export function eventWhen(event: PublicEventDetail, timeZone?: string) {
-  const zone = timeZone || undefined;
-  // The reader's locale words the date and picks 12- or 24-hour time; the zone stays the space's.
+  const zone = eventZone(event, timeZone);
+  // The reader's locale words the date and picks 12- or 24-hour time; the zone stays the event's.
   const day = new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short", timeZone: zone });
   const time = new Intl.DateTimeFormat(formatLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone });
+  const named = new Intl.DateTimeFormat(formatLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone,
+    timeZoneName: otherZone(zone) ? "short" : undefined });
   const start = new Date(event.starts_at);
   const end = new Date(event.ends_at);
   const sameDay = day.format(start) === day.format(end);
-  return sameDay ? `${day.format(start)} · ${time.format(start)} – ${time.format(end)}`
-    : `${day.format(start)} · ${time.format(start)} – ${day.format(end)} · ${time.format(end)}`;
+  return sameDay ? `${day.format(start)} · ${time.format(start)} – ${named.format(end)}`
+    : `${day.format(start)} · ${time.format(start)} – ${day.format(end)} · ${named.format(end)}`;
 }
 
 function chips(event: PublicEventDetail) {
@@ -54,7 +61,7 @@ function FeaturedEventCard({ event, href, timeZone, showPrice, ordersEnabled }: 
     <article aria-labelledby={titleId} className="desk-panel flex w-full min-w-0 flex-col overflow-hidden">
       <div className="grid flex-1 content-start gap-3 p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <DateChip date={event.starts_at} seed={event.public_token} />
+          <DateChip date={event.starts_at} seed={event.public_token} timeZone={eventZone(event, timeZone)} />
           <h3 id={titleId} className="min-w-0 flex-1 break-words">
             <RouteLink className="title-panel rounded-control hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={href}>{event.title}</RouteLink>
           </h3>

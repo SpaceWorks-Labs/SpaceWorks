@@ -50,6 +50,17 @@ export function formatPercent(value: number, options?: Intl.NumberFormatOptions)
 /** Use this name at call sites that render a calendar day. */
 export const formatCalendarDate = formatDate;
 
+/** A known IANA zone, or undefined (the viewer's zone) when the row has none or the name is invalid. */
+export function knownZone(timeZone?: string | null): string | undefined {
+  if (!timeZone) return undefined;
+  try { new Intl.DateTimeFormat("en", { timeZone }); return timeZone; } catch { return undefined; }
+}
+
+/** True when `timeZone` is set and is not the reader's own, so a time shown in it must name the zone (decision 2236). */
+export function otherZone(timeZone?: string): boolean {
+  return Boolean(timeZone) && timeZone !== new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 /** Today as YYYY-MM-DD on the clock of `timeZone` (the space's zone), not the browser's or UTC. */
 export function localDateIn(timeZone?: string, now: Date = new Date()): string {
   try {

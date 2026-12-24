@@ -45,6 +45,8 @@ class ShopPickupEventSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
+    # The event's own zone, so the checkout names its time as the event page does (decision 2236, line-web-04a-r2 F5).
+    timezone_name = serializers.CharField(required=False)
 
 
 class ShopSummarySerializer(serializers.Serializer):

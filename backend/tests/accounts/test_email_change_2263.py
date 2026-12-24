@@ -10,7 +10,8 @@ from apps.audit.models import AuditLog
 from tests.accounts.login_risk_helpers import ORIGIN, PASSWORD, login, mail, person  # noqa: F401
 
 pytestmark = pytest.mark.django_db
-ASK, CONFIRM = "/api/v1/auth/email-change", "/api/v1/auth/email-change/confirm"
+ASK = "/api/v1/auth/email-change"
+CONFIRM = "/api/v1/auth/email-change/confirm"
 NOT_ME = "/api/v1/auth/security-alerts/not-me"
 NEW = "brand-new@example.test"
 

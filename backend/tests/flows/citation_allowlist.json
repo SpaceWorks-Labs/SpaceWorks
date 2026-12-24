@@ -13,5 +13,76 @@
    "control-action operations.qrprintbatch.mark_printed_selected"
   ],
   "reason": "The test loops over model_admin.actions and calls each action on a batch in every saved status; for mark_printed_selected it asserts the draft row is printed with one audit row and every other status is refused with one error message and no write."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_withdraw_then_recreate_is_limited_by_per_space_cooldown",
+  "routes": [
+   "admin-makerspace-archive-request-withdraw POST"
+  ],
+  "reason": "MakerspaceArchiveRequestWithdrawView does nothing but call archive_requests.withdraw, which the test calls before asserting what a second request then gets."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_approve_archives_and_decline_keeps_space_live",
+  "routes": [
+   "admin-platform-archive-request-approve POST",
+   "admin-platform-archive-request-decline POST"
+  ],
+  "reason": "The platform queue view (views_platform_queues) decides by calling archive_requests.approve or decline, which the test calls, asserting the space's state after each."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_decline_requires_a_resolution_note",
+  "routes": [
+   "admin-platform-archive-request-decline POST"
+  ],
+  "reason": "The platform queue view declines by calling archive_requests.decline with the request's note; the test calls it with a blank note and asserts the request stays pending."
+ },
+ {
+  "node": "tests/devices/test_printer_results.py::test_report_cannot_finish_unacknowledged_or_rotated_command",
+  "routes": [
+   "device-printer-job-result POST"
+  ],
+  "reason": "DevicePrinterResultView calls report_result_acknowledgement, which records through report_result; the test calls report_result for an unacknowledged and a rotated command and asserts both refusals."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_accept_and_reject_each_write_exactly_one_literal_audit_row",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept for each row (hosting_requests/admin.py); the test calls workflow.accept and asserts its one audit row."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_accept_from_any_other_state_is_a_409",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept for each row; the test calls it from every other status and asserts the 409."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_decisions_need_a_superadmin",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept with the signed-in user; the test calls it as a space manager and asserts PermissionDenied."
+ },
+ {
+  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_application_commands_apply_on_a_closed_event",
+  "routes": [
+   "events-programme-member-application-withdraw POST"
+  ],
+  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
+ },
+ {
+  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_gallery_consent_commands_apply_on_a_closed_event",
+  "routes": [
+   "events-programme-member-gallery-consent-withdraw POST"
+  ],
+  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
+ },
+ {
+  "node": "tests/events/test_closed_event_member_programme_evtgd.py::test_team_commands_apply_on_a_closed_event",
+  "routes": [
+   "events-programme-member-teams-accept POST"
+  ],
+  "reason": "The test runs the route tests of test_member_programme_routes_cx11a, which send this command through its route, with the event already closed."
  }
 ]

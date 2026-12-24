@@ -206,7 +206,7 @@ class MachineConsumable(models.Model):
         max_digits=12, decimal_places=2, null=True, blank=True
     )
     # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
-    restock_declined = models.BooleanField(default=False, editable=False)
+    restock_declined = models.BooleanField(default=False, editable=False, db_default=False)
     note = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

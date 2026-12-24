@@ -130,7 +130,7 @@ class Machine(models.Model):
     is_public = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     # Decision 319: when on, every active member may use this machine with no grant.
-    open_to_all_members = models.BooleanField(default=False)
+    open_to_all_members = models.BooleanField(default=False, db_default=False)
     required_quiz = models.ForeignKey(
         "forms_quiz.Quiz", null=True, blank=True, editable=False, on_delete=models.RESTRICT, related_name="+",
     )

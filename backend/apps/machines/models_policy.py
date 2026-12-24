@@ -35,23 +35,23 @@ class MakerspaceMachineTypePolicy(models.Model):
         FULL = "full", gettext_noop("Full charge")
 
     # #140: on/off per machine type (default on: today every active queue accepts jobs).
-    accepts_job_requests = models.BooleanField(default=True)
-    quote_mode = models.CharField(max_length=8, choices=QuoteMode.choices, default=QuoteMode.AUTO)
+    accepts_job_requests = models.BooleanField(default=True, db_default=True)
+    quote_mode = models.CharField(max_length=8, choices=QuoteMode.choices, default=QuoteMode.AUTO, db_default=QuoteMode.AUTO)
     quote_above_amount = MoneyDecimalField(max_digits=13, decimal_places=3, null=True, blank=True)
     payment_timing = models.CharField(max_length=12, choices=PaymentTiming.choices,
-                                      default=PaymentTiming.COMPLETION)
+                                      default=PaymentTiming.COMPLETION, db_default=PaymentTiming.COMPLETION)
     # #142 OQ-8: what a member/file fault costs (a space or machine fault is always free).
     member_fault_charge = models.CharField(max_length=16, choices=FailureCharge.choices,
-                                           default=FailureCharge.NONE)
+                                           default=FailureCharge.NONE, db_default=FailureCharge.NONE)
     # #142 OQ-10: off by default (null).
     max_open_jobs = models.PositiveSmallIntegerField(null=True, blank=True)
     max_job_minutes = models.PositiveIntegerField(null=True, blank=True)
     # #142 OQ-11: null = the built-in default (printers run unattended, everything else not).
     runs_unattended = models.BooleanField(null=True, blank=True)
     # #142 OQ-12: maker_formats groups accepted; empty = the type's built-in default.
-    file_groups = models.JSONField(default=list, blank=True)
+    file_groups = models.JSONField(default=list, blank=True, db_default=[])
     # Lane L23 (#158.5): a live session stops itself after this many minutes (flagged).
-    session_max_minutes = models.PositiveIntegerField(default=240)
+    session_max_minutes = models.PositiveIntegerField(default=240, db_default=240)
 
     class Meta:
         constraints = [models.UniqueConstraint(

@@ -23,8 +23,8 @@ class MachineConsumablePool(models.Model):
         related_name="consumable_pools",
     )
     unit_cost = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(0)])
-    cost_currency = models.CharField(max_length=3, blank=True)
-    cost_unit = models.CharField(max_length=16, blank=True)
+    cost_currency = models.CharField(max_length=3, blank=True, default="", db_default="")
+    cost_unit = models.CharField(max_length=16, blank=True, default="", db_default="")
     material = models.CharField(max_length=100)
     color = models.CharField(max_length=100, blank=True)
     color_hex = models.CharField(max_length=7, blank=True, default="")
@@ -35,7 +35,7 @@ class MachineConsumablePool(models.Model):
     remaining_grams = models.DecimalField(max_digits=12, decimal_places=2)
     low_threshold_grams = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
-    restock_declined = models.BooleanField(default=False, editable=False)
+    restock_declined = models.BooleanField(default=False, editable=False, db_default=False)
     is_active = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
     opened_at = models.DateTimeField(null=True, blank=True)

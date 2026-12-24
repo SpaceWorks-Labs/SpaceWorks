@@ -55,8 +55,8 @@ from .models_watch import InventoryWatch  # noqa: F401
 
 class InventoryProduct(models.Model):
     unit_cost = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(0)])
-    cost_currency = models.CharField(max_length=3, blank=True)
-    cost_unit = models.CharField(max_length=16, blank=True)
+    cost_currency = models.CharField(max_length=3, blank=True, default="", db_default="")
+    cost_unit = models.CharField(max_length=16, blank=True, default="", db_default="")
     borrowing_terms = models.TextField(blank=True, max_length=2000)
     loan_days = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(365)])
     max_renewals = models.PositiveIntegerField(null=True, blank=True, validators=[MaxValueValidator(100)])
@@ -89,15 +89,15 @@ class InventoryProduct(models.Model):
     reorder_quantity = models.PositiveIntegerField(default=0)
     # Take-and-go stock (screws, glue): logged as used, never lent, auto-restocked at
     # its reorder point. Quantity-tracked only (CHECK below).
-    is_consumable = models.BooleanField(default=False)
+    is_consumable = models.BooleanField(default=False, db_default=False)
     # Public expected-back date while none is free (inventory.expected_back, D16): the
     # earliest due date only, never who holds it or how many are out.
-    public_show_expected_back = models.BooleanField(default=False)
+    public_show_expected_back = models.BooleanField(default=False, db_default=False)
     # Decision 221b: lendable only through an event context (an event-linked contextual
     # request); ordinary requests, self-checkout and direct handouts refuse it.
-    event_only = models.BooleanField(default=False)
+    event_only = models.BooleanField(default=False, db_default=False)
     # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
-    restock_declined = models.BooleanField(default=False, editable=False)
+    restock_declined = models.BooleanField(default=False, editable=False, db_default=False)
     kit_components = models.JSONField(default=list, blank=True, validators=[validate_kit_definition])
     description = models.TextField(blank=True)
     image_key = models.CharField(max_length=300, blank=True, default="")

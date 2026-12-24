@@ -12,12 +12,20 @@ from django.db.migrations.loader import MigrationLoader
 
 # The batches identified by the audit. The release-baseline check also covers
 # applications outside these batches.
-AUDITED_BATCHES = {"accounts": 65, "integrations": 61, "makerspaces": 161, "shop": 7}
+AUDITED_BATCHES = {
+    "accounts": 65, "integrations": 61, "inventory": 15, "machines": 27, "makerspaces": 161, "shop": 7,
+}
 
 
 def test_audited_nonnullable_added_fields_have_persistent_database_defaults():
     loader = MigrationLoader(None, load=False)
     loader.load_disk()
+    # The last word on a column counts: a later migration may repair one that was released without a default.
+    final = {}
+    for (app, _name), migration in sorted(loader.disk_migrations.items()):
+        for operation in migration.operations:
+            if isinstance(operation, (migrations.AddField, migrations.AlterField)):
+                final[app, operation.model_name.lower(), operation.name] = operation.field
     missing = []
     for (app, name), migration in loader.disk_migrations.items():
         if app not in AUDITED_BATCHES or int(name.split("_", 1)[0]) < AUDITED_BATCHES[app]:
@@ -26,7 +34,8 @@ def test_audited_nonnullable_added_fields_have_persistent_database_defaults():
             if not isinstance(operation, migrations.AddField) or operation.field.null:
                 continue
             current = apps.get_model(app, operation.model_name)._meta.get_field(operation.name)
-            if not operation.field.has_db_default() or not current.has_db_default():
+            migrated = final[app, operation.model_name.lower(), operation.name]
+            if not migrated.has_db_default() or not current.has_db_default():
                 missing.append(f"{app}.{name}: {operation.model_name}.{operation.name}")
     assert not missing, f"Add a database default for rollback compatibility: {sorted(missing)}"
 

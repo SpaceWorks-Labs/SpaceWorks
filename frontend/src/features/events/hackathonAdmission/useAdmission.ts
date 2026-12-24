@@ -41,7 +41,7 @@ export function useAdmission(publicToken: string, accountId: number) {
       queryClient.invalidateQueries({ queryKey: ["team-finder", accountId] })])
   }, onError: error => {
     if (error instanceof StructuredApiError && ['host_waiver_required', 'coc_revision_changed',
-      'form_revision_changed', 'event_date_revision_changed', 'event_date_changed', 'stale_version'].includes(error.code ?? '')) {
+      'form_revision_changed', 'event_date_changed', 'stale_version'].includes(error.code ?? '')) {
       void queryClient.invalidateQueries({ queryKey: key })
     }
   } })

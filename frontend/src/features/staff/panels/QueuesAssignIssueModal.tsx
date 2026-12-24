@@ -11,18 +11,20 @@ import { BoxCodeField, ShelfLine, submitForm } from "./QueuesModalShared";
 import type { AssignIssueValues, FormModalProps, IssueReject } from "./QueuesModalTypes";
 import { ShowOnShelf } from "../shelf/ShowOnShelf";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type UnitDisposition = "needs_fix" | "damaged";
 type ScannedAsset = { payload: string; label: string; itemId: number; disposition?: UnitDisposition };
 type CountedRejects = Record<number, { broken: number; disposition: "needs_fix" | "remove" }>;
 
 export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit, makerspaceId, kitEnabled = false }: FormModalProps<AssignIssueValues> & { makerspaceId: number; kitEnabled?: boolean }) {
-  const [boxCode, setBoxCode] = useState(row?.assigned_box?.code ?? "");
+  const [boxCode, setBoxCode] = useState("");
   const [evidenceId, setEvidenceId] = useState<number | null>(null);
   const [remark, setRemark] = useState(t`Issued from staff app.`);
   const [rejects, setRejects] = useState<CountedRejects>({});
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [shortReason, setShortReason] = useState("");
+  useUnsavedWork(open && shortReason !== "");
   const [scanned, setScanned] = useState<ScannedAsset[]>([]);
   const [showScanner, setShowScanner] = useState(false);
   const [validationError, setValidationError] = useState("");
@@ -53,7 +55,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
 
   useEffect(() => {
     if (open) {
-      setBoxCode(row?.assigned_box?.code ?? "");
+      setBoxCode("");
       setEvidenceId(null);
       setRemark(t`Issued from staff app.`);
       setQuantities({});

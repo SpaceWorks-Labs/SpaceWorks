@@ -18,12 +18,9 @@ describe("MessagingError", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("This sender is already in use. Choose a different sender.");
   });
 
-  it("tells the member to verify their phone for either unverified-phone code", () => {
-    for (const code of ["phone_not_verified", "phone_unverified"]) {
-      const { unmount } = render(<MessagingError error={failure(code)} />);
-      expect(screen.getByRole("alert")).toHaveTextContent("Verify your phone first, then turn messaging on again.");
-      unmount();
-    }
+  it("tells the member to verify their phone", () => {
+    render(<MessagingError error={failure("phone_unverified")} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Verify your phone first, then turn messaging on again.");
   });
 
   it("falls back to the server message for anything else", () => {

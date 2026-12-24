@@ -12,6 +12,7 @@ import type { AssetReturnOutcome, FormModalProps, ReturnRequestValues } from "./
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 import { DeclareLostDialog } from "./DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type PendingOutcome = AssetReturnOutcome | "pending";
 
@@ -19,9 +20,10 @@ type AssetOutcomeState = Record<number, Record<number, PendingOutcome>>;
 
 export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmit, makerspaceId }: FormModalProps<ReturnRequestValues> & { makerspaceId: number }) {
   const [evidenceId, setEvidenceId] = useState<number | null>(null);
-  const [boxCode, setBoxCode] = useState(row?.assigned_box?.code ?? "");
+  const [boxCode, setBoxCode] = useState("");
   const [captureSource, setCaptureSource] = useState<ReturnRequestValues["captureSource"]>("list");
   const [remark, setRemark] = useState("");
+  useUnsavedWork(open && remark !== "");
   const [resolutions, setResolutions] = useState<ReturnRequestValues["resolutions"]>([]);
   const [assetOutcomes, setAssetOutcomes] = useState<AssetOutcomeState>({});
   const [validationError, setValidationError] = useState("");
@@ -40,7 +42,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
       return;
     }
     setEvidenceId(null);
-    setBoxCode(row.assigned_box?.code ?? "");
+    setBoxCode("");
     setCaptureSource("list");
     setRemark("");
     setValidationError("");

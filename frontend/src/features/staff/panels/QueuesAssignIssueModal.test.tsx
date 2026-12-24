@@ -21,9 +21,15 @@ vi.mock("../../../components/ui/QrScanner", () => ({
   </>,
 }));
 
+/** The server never sends the box's code, so staff scan or type it every time (api-contract F10). */
+function enterBox() {
+  fireEvent.click(screen.getByRole("button", { name: "Enter code manually" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Container code" }), { target: { value: "box-label" } });
+}
+
 function openModal(tracked = false) {
   const row = {
-    id: 42, assigned_box: { code: "box-label", label: "Box A" },
+    id: 42, assigned_box_id: 5, assigned_box_label: "Box A",
     items: [{ id: 11, product_id: 3, product_name: "Drill", accepted_quantity: tracked ? 2 : 3, requires_asset_qr: tracked }],
   } as HardwareRequest;
   const submit = vi.fn();
@@ -31,6 +37,7 @@ function openModal(tracked = false) {
     <AssignIssueModal row={row} open pending={false} error="" onClose={vi.fn()} onSubmit={submit} makerspaceId={7} />
   </QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Upload test photo" }));
+  enterBox();
   return submit;
 }
 
@@ -79,10 +86,13 @@ it("submits the broken unit QR separately and issues the working unit", async ()
 it("keeps the evidence requirement when an intentional short issue is entered", () => {
   const submit = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}>
-    <AssignIssueModal row={{ id: 42, assigned_box: { code: "box-label", label: "Box A" }, items: [
+    <AssignIssueModal row={{ id: 42, assigned_box_id: 5, assigned_box_label: "Box A", items: [
       { id: 11, product_id: 3, product_name: "Drill", accepted_quantity: 3 },
     ] } as HardwareRequest} open pending={false} error="" onClose={vi.fn()} onSubmit={submit} makerspaceId={7} />
   </QueryClientProvider>);
+  confirmIssue();
+  expect(screen.getByText("Box QR code is required.")).toBeVisible();
+  enterBox();
   fireEvent.change(screen.getByRole("spinbutton", { name: "Issue quantity for Drill" }), { target: { value: "2" } });
   confirmIssue();
   expect(screen.getByText("Upload an issue photo before issuing.")).toBeVisible();

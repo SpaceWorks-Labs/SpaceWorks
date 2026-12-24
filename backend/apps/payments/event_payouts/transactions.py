@@ -9,7 +9,7 @@ from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_co
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole, MembershipAdditionalRole
 from apps.organizations.models import Organization, OrganizationMembership, OrganizationMakerspace
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, assert_write_allowed
-from .authority import authorize
+from .authority import authorize, refuse_own
 from .errors import require
 from .obligation_models import EventPayoutObligation
 from .command_models import EventPayoutCommandReceipt
@@ -91,4 +91,6 @@ def command(*, request, obligation_id, data, action, payout=False, owner=False, 
         if receipt:
             require(receipt.actor_id == request.user.pk and receipt.obligation_id == row.pk
                     and receipt.command_digest == digest, "idempotency_conflict")
+        elif not owner:
+            refuse_own(request.user, row.owner_member_id)
         yield CoreContext(row, request.user, data, digest, receipt.response_reference if receipt else None)

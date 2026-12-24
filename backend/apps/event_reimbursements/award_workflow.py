@@ -3,7 +3,6 @@ from datetime import timedelta
 from django.utils import timezone
 from apps.accounts import rbac
 from apps.events import event_authority
-from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.validation import minor
 from .award_models import GrantAward, GrantAwardRevision
@@ -55,7 +54,6 @@ def decide(*, request, event_id, request_id, data):
         account_ids=(seed.member_id,)) as ctx:
         if ctx.replay:
             return ctx.replay
-        refuse_own(ctx.actor, seed.member_id)
         programme = ReimbursementProgramme.objects.select_for_update().get(event=ctx.event)
         pools = lock_pools(programme)
         row = GrantRequest.objects.select_for_update().get(pk=request_id, programme=programme)

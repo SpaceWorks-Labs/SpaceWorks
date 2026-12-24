@@ -50,7 +50,10 @@ def allowed_actions(obligation, *, request, owner=False, effective_paid=None):
                 actions.append("payee_delete")
         return actions
     from apps.accounts import rbac
+    from .authority import is_own
     from .eligibility_workflow import active_holds
+    if is_own(request.user, obligation.owner_member_id):
+        return ["read"]  # every other step belongs to a colleague (decision 2245)
     actions = ["read", "hold", "release_hold"]
     if payee is not None:
         actions.append("payee_reveal")

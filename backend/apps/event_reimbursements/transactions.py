@@ -20,9 +20,13 @@ from apps.events.staged_forms.transactions import Context, changed, require_oute
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
+from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from apps.presence.guard import require_active_principal
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, assert_write_allowed
+
+# Asking for money is the member's own act, also through the staff form; a colleague decides it.
+OWN_STAFF_ACTIONS = frozenset({"staff_claim.file"})
 
 
 def require_reimbursement_locked(space):
@@ -84,6 +88,7 @@ def prepared_boundary(makerspace_id):
 @contextmanager
 def command(*, event_id, actor, data, action, permission=None, owner=False,
             finance=False, request=None, account_ids=(), additional_event_ids=()):
+    """``account_ids``: the people whose money this is. Staff steps must name them; see ``refuse_own``."""
     seed = Event.objects.select_related("makerspace").get(pk=event_id)
     event_ids = tuple(sorted({event_id, *additional_event_ids}))
     seeds = list(Event.objects.filter(pk__in=event_ids, makerspace_id=seed.makerspace_id).order_by("pk"))
@@ -140,6 +145,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         receipt = EventCommandReceipt.objects.filter(event=event, actor=actor,
             operation_uuid=data["operation_id"]).first()
         require(receipt is None or receipt.request_sha256 == digest, "idempotency_conflict")
+        if receipt is None and not owner and action not in OWN_STAFF_ACTIONS:
+            refuse_own(actor, *account_ids)
         clock_management = action.startswith("programme.") or extend_clock
         if not clock_management and receipt is None:
             from .config_models import ReimbursementProgramme

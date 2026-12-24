@@ -8,7 +8,7 @@ from apps.audit.services import record
 from apps.encryption.account_write_fence import account_fences
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
-from .authority import authorize
+from .authority import authorize, refuse_own
 from .errors import require
 from .export_models import PayoutExportBatch, PayoutExportBatchItem
 from .obligation_models import EventPayoutObligation
@@ -62,6 +62,7 @@ def create(*, request, makerspace_id, data):
                     and prior.command_digest == digest, "idempotency_conflict")
             return {"id": str(prior.pk), "expires_at": prior.expires_at.isoformat(),
                     "allowed_actions": ["masked_export"]}
+        refuse_own(request.user, *(row.owner_member_id for row in seed))
         require(data["expected_version"] == 0, "stale_version")
         rows = list(EventPayoutObligation.objects.select_for_update().filter(pk__in=ids, makerspace=space).order_by("pk"))
         require([(row.pk, row.owner_member_id) for row in rows] == [(row.pk, row.owner_member_id) for row in seed], "scope_changed")

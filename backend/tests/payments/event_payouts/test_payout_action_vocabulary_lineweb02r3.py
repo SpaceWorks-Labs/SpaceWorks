@@ -45,7 +45,7 @@ def stand_ins(monkeypatch):
 
 def _obligation(state, *, has_entries=True):
     return SimpleNamespace(pk=1, makerspace_id=1, state=state, approved_minor=1000, eligibility_status="eligible",
-                           hold_reason_code="", entries=_Rows(has_entries))
+                           hold_reason_code="", entries=_Rows(has_entries), owner_member_id=None)
 
 
 def test_allowed_actions_returns_exactly_the_published_vocabulary(stand_ins):

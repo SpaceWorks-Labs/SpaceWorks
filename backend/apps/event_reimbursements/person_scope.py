@@ -2,7 +2,7 @@
 
 Unit-limited staff see and act on their own unit's people only (decision 2196). Anyone else, a
 person with no membership included, answers exactly like a missing row. The rule that nobody
-approves money for themselves is ``payments.event_payouts.authority.refuse_own``.
+acts on their own reimbursement is ``payments.event_payouts.authority.refuse_own``.
 """
 from apps.accounts import rbac
 from apps.events.unit_scope import ACTION as MANAGE_EVENTS

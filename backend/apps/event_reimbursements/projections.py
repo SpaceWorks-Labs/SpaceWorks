@@ -37,7 +37,7 @@ def programme_detail(row, *, finance=False):
     return value
 
 
-def request_detail(row, *, sensitive=False, screening=False):
+def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset()):
     value = {"id": row.pk, "uuid": str(row.uuid), "version": row.version, "state": row.state, "kind": row.kind,
         "member_id": row.member_id, "currency": row.currency, "estimated_total_minor": row.estimated_total_minor,
         "category_estimates": row.category_estimates, "submitted_at": row.submitted_at, "reason_code": row.reason_code}
@@ -53,6 +53,8 @@ def request_detail(row, *, sensitive=False, screening=False):
             award=award_detail(award) if award else None)
         from .staff_projection import request_extras
         value.update(request_extras(row, award))
+        if row.member_id in own_ids:
+            value["allowed_actions"] = []  # a colleague decides it (decision 2245)
     return value
 
 
@@ -64,7 +66,7 @@ def award_detail(row):
         "accepted_at": row.accepted_at, "reason_code": row.reason_code}
 
 
-def claim_detail(row, *, owner=False, finance=False, detail=True):
+def claim_detail(row, *, owner=False, finance=False, detail=True, own_ids=frozenset()):
     obligation = EventPayoutObligation.objects.filter(source_kind="event_reimbursement", source_uuid=row.uuid,
         makerspace_id=row.event.makerspace_id).first()
     payout = payout_summary(obligation) if obligation else None
@@ -87,6 +89,8 @@ def claim_detail(row, *, owner=False, finance=False, detail=True):
             actions.append("correct_decision")
     elif not owner and row.state in ("submitted", "under_review"):
         actions.append("recommend")
+    if not owner and row.member_id in own_ids:
+        actions = []  # every staff step belongs to a colleague (decision 2245)
     value = {"id": row.pk, "uuid": str(row.uuid), "version": row.version, "state": row.state,
         "display_state": display_state, "member_id": row.member_id, "award_id": row.award_id,
         "current_revision": row.current_revision_id, "current_decision": row.current_decision_id,

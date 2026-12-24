@@ -2,6 +2,7 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
+from apps.accounts.staff_identity import actor_ids_for
 from .http import PrivateView, body, paginated, admin_event
 from . import serializers as s, serializers_finance as f, serializers_read as reads
 from .api_schema import ERRORS, TAGS, IDEMPOTENCY, REVIEW, CLAIM_DETAIL, REQUEST_PAGE, FINANCE
@@ -50,7 +51,8 @@ class RequestListView(PrivateView):
         event, finance = admin_event(request, pk)
         rows, counts = filtered(request, _visible_requests(request, event, finance).exclude(state="draft")
             .order_by("submitted_at", "pk"), REQUEST_QUEUE_STATES)
-        response = paginated(request, rows, lambda row: request_detail(row, sensitive=finance, screening=True))
+        own_ids = actor_ids_for(request.user)
+        response = paginated(request, rows, lambda row: request_detail(row, sensitive=finance, screening=True, own_ids=own_ids))
         response.data["state_counts"] = counts
         return response
 
@@ -70,7 +72,8 @@ class ClaimListView(PrivateView):
         event, finance = admin_event(request, pk)
         rows, counts = filtered(request, _visible_claims(request, event, finance).exclude(state__in=("draft", "open"))
             .order_by("submitted_at", "pk"), CLAIM_QUEUE_STATES)
-        response = paginated(request, rows, lambda row: claim_detail(row, finance=finance, detail=False))
+        own_ids = actor_ids_for(request.user)
+        response = paginated(request, rows, lambda row: claim_detail(row, finance=finance, detail=False, own_ids=own_ids))
         response.data["state_counts"] = counts
         return response
 
@@ -80,7 +83,7 @@ class ClaimDetailView(PrivateView):
     def get(self, request, pk, claim_id):
         event, finance = admin_event(request, pk)
         row = get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
-        return Response(claim_detail(row, finance=finance))
+        return Response(claim_detail(row, finance=finance, own_ids=actor_ids_for(request.user)))
 
 
 class ClaimReviewView(PrivateView):

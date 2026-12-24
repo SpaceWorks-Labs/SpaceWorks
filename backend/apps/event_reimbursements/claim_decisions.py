@@ -2,7 +2,6 @@
 from datetime import timedelta
 from uuid import uuid4
 from django.utils import timezone
-from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from .budget_models import BudgetReservation
 from .budget_service import commit_locked
@@ -26,7 +25,6 @@ def decide(*, request, event_id, claim_id, data, correction=False):
         account_ids=(seed.member_id,)) as ctx:
         if ctx.replay:
             return ctx.replay
-        refuse_own(ctx.actor, seed.member_id)
         programme, pool, award, claim = lock_claim_parents(ctx.event, claim_id=claim_id)
         ctx.cas(claim)
         require(pool.version == data["expected_pool_version"], "stale_pool_version")

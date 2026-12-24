@@ -12,10 +12,19 @@ from .errors import require
 from django.utils import timezone
 
 
-def refuse_own(actor, member_id):
-    """Nobody awards, approves, attests or pays money to themselves, superadmins included (the rule of
-    decision 2187; merged accounts count as the same person). Another finance holder decides."""
-    require(member_id is None or member_id not in actor_ids_for(actor), "self_decision", status=403)
+def is_own(actor, *member_ids):
+    """One of these people is the actor, or an account merged into the actor's."""
+    people = {member_id for member_id in member_ids if member_id is not None}
+    return bool(people) and not people.isdisjoint(actor_ids_for(actor))
+
+
+def refuse_own(actor, *member_ids):
+    """Nobody acts as staff at any step of their own reimbursement, superadmins included (decision 2245).
+
+    Both ``command`` boundaries (here in ``transactions`` and in ``event_reimbursements.transactions``)
+    call this for every step that is not the member's own, so a new step is covered without asking.
+    """
+    require(not is_own(actor, *member_ids), "self_decision", status=403)
 
 
 def require_payout_session(request):

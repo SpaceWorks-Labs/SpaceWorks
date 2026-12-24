@@ -26,9 +26,11 @@ def finalize_terminal_locked(ctx, claim, *, force=False):
 
 
 def finalize_terminal(*, request, event_id, claim_id, data):
+    from .claim_models import ReimbursementClaim
     from .claim_workflow import lock_claim_parents
+    seed = ReimbursementClaim.objects.get(pk=claim_id, event_id=event_id)
     with command(event_id=event_id, actor=request.user, request=request, data=data,
-        action=f"claim.finalize:{claim_id}", finance=True) as ctx:
+        action=f"claim.finalize:{claim_id}", finance=True, account_ids=(seed.member_id,)) as ctx:
         if ctx.replay:
             return ctx.replay
         _, _, _, claim = lock_claim_parents(ctx.event, claim_id=claim_id)

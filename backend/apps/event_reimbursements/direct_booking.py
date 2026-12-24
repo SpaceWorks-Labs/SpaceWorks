@@ -15,7 +15,6 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.payments.currencies import supported_minor_unit_exponent
-from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.validation import minor
 from .award_models import GrantAward, GrantAwardRevision
@@ -55,7 +54,6 @@ def record(*, request, event_id, request_id, data):
                  action=f"request.direct_booking:{request_id}", finance=True, account_ids=(seed.member_id,)) as ctx:
         if ctx.replay:
             return ctx.replay
-        refuse_own(ctx.actor, seed.member_id)
         programme, pools, row, award = _locked(ctx, request_id)
         ctx.cas(row)
         require(data["currency"] == programme.currency, "pool_currency_mismatch", status=400)

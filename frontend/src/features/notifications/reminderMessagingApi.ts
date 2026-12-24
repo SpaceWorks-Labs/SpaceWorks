@@ -7,7 +7,9 @@ export type ReminderKind = { key: string; label: string; event: string; defaults
 export type ReminderRouting = { fallback_order: string[]; grace_ending_enabled: boolean;
   payment_pending_after_hours: number; application_waiting_after_days: number };
 export type ReminderSettings = { routing: ReminderRouting; available_channels: string[]; placeholders: string[];
-  kinds: ReminderKind[]; whatsapp_note: string };
+  kinds: ReminderKind[]; whatsapp_note: string;
+  /** False for staff limited to a unit: they read these settings, the server refuses their changes. */
+  can_edit?: boolean };
 export type ReminderSettingsWrite = { routing?: Partial<ReminderRouting>; wording?: Record<string, ReminderWording> };
 export type ReminderPreview = { subject: string; body: string; short_text: string;
   sms: { segments: number; encoding: "gsm7" | "ucs2"; sent_text: string; truncated: boolean } };

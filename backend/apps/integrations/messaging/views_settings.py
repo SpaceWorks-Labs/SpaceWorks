@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.accounts.reauthentication import require_recent_reauth
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.openapi_errors import errors
@@ -46,6 +47,7 @@ class MessagingSettingsView(APIView):
                    responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404, 409, 410, 423, 503)})
     def patch(self, request, makerspace_id):
         space = settings_space(request.user, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2240
         require_recent_reauth(request)
         serializer = MessagingSettingsSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

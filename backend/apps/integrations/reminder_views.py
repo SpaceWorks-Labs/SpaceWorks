@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.audit.services import record
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.openapi_errors import errors
@@ -106,6 +107,7 @@ class KindOutput(serializers.Serializer):
 
 
 class SettingsOutput(serializers.Serializer):
+    can_edit = serializers.BooleanField(help_text="False for staff limited to a unit: they read, not change.")
     routing = serializers.DictField()
     available_channels = serializers.ListField(child=serializers.CharField())
     placeholders = serializers.ListField(child=serializers.CharField())
@@ -120,7 +122,7 @@ class PreviewOutput(serializers.Serializer):
     sms = serializers.DictField()
 
 
-def payload(space):
+def payload(space, actor):
     routing = ReminderRoutingSettings.objects.filter(makerspace=space).first()
     custom = {row.kind: row for row in ReminderWording.objects.filter(makerspace=space)}
     kinds = []
@@ -131,7 +133,8 @@ def payload(space):
                          "short_text": gettext(kind.short)},
             "custom": {"email_subject": row.email_subject, "email_body": row.email_body,
                        "short_text": row.short_text} if row else None})
-    return {"routing": {"fallback_order": list(routing.fallback_order) if routing and routing.fallback_order else list(DEFAULT_ORDER),
+    return {"can_edit": not is_narrowed(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE),
+            "routing": {"fallback_order": list(routing.fallback_order) if routing and routing.fallback_order else list(DEFAULT_ORDER),
                         **{name: getattr(routing, name) if routing else default for name, default in SETTINGS_DEFAULTS.items()}},
             "available_channels": list(ROUTABLE), "placeholders": list(PLACEHOLDERS), "kinds": kinds,
             "whatsapp_note": gettext("WhatsApp reminders outside the 24-hour reply window use the template your "
@@ -176,15 +179,16 @@ class ReminderMessagingView(APIView):
 
     @extend_schema(summary="Read reminder settings", tags=["Messaging"], responses={200: SettingsOutput, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        return Response(SettingsOutput(payload(staff_space(request.user, makerspace_id))).data)
+        return Response(SettingsOutput(payload(staff_space(request.user, makerspace_id), request.user)).data)
 
     @extend_schema(summary="Change reminder settings", tags=["Messaging"], request=SettingsInput, responses={200: SettingsOutput, **errors(400, 401, 403, 404, 423)})
     def patch(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2240
         serializer = SettingsInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         save(request.user, space, serializer.validated_data)
-        return Response(SettingsOutput(payload(space)).data)
+        return Response(SettingsOutput(payload(space, request.user)).data)
 
 
 class ReminderPreviewView(APIView):

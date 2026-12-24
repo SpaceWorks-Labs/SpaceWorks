@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -70,7 +71,7 @@ class SecretEmailTests(unittest.TestCase):
                 Path(path).write_text(json.dumps(value))
             def read(path):
                 return json.loads(Path(path).read_text())
-            with patch("cloud_setup.secrets.write_json", side_effect=write), patch("cloud_setup.secrets.read_json", side_effect=read), patch("cloud_setup.secrets.age_identity", side_effect=[SetupError("age_failed", "Retry with same state."), None]):
+            with patch("cloud_setup.secrets.write_json", side_effect=write), patch("cloud_setup.secrets.read_json", side_effect=read), patch("cloud_setup.secrets.restore_key"), patch("cloud_setup.secrets.age_identity", side_effect=[SetupError("age_failed", "Retry with same state."), None]):
                 with self.assertRaises(SetupError):
                     ensure_secrets(root, {"version": 1, "values": {}}, free=True)
                 previous = read(root / "secrets.json")["values"]
@@ -78,6 +79,45 @@ class SecretEmailTests(unittest.TestCase):
             self.assertEqual(previous, current)
             self.assertNotEqual(current["PII_MASTER_KEY"], current["PII_SEARCH_HASH_KEY"])
             self.assertNotEqual(current["API_CLIENT_ENC_KEY"], current["AUDIT_MAC_MASTER_KEY"])
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography"), "Backend cryptography dependency unavailable locally")
+    def test_wizard_makes_the_restore_pair_once_and_never_shows_the_private_half(self):
+        from cloud_setup import private_files, secrets
+        made = []
+
+        def keygen(command, **_):
+            # Stand-in for age-keygen: the public half is derived from the private one, as in the real tool.
+            if command == ["age-keygen"]:
+                made.append(f"{len(made) + 1:058d}".replace("0", "q"))
+                return SimpleNamespace(stdout=f"AGE-SECRET-KEY-{made[-1]}\n".encode())
+            private = Path(command[-1]).read_text().strip()
+            return SimpleNamespace(stdout=("age1" + private.removeprefix("AGE-SECRET-KEY-") + "\n").encode())
+
+        def write(path, text):
+            Path(path).parent.mkdir(exist_ok=True)
+            Path(path).write_text(text)
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(secrets.subprocess, "run", side_effect=keygen), \
+                patch.object(secrets, "write_private", side_effect=write), \
+                patch.object(secrets, "write_json", side_effect=lambda path, value: write(path, json.dumps(value))), \
+                patch.object(secrets, "read_json", side_effect=lambda path: json.loads(Path(path).read_text())), \
+                patch.object(private_files, "check_private"):
+            root = Path(directory)
+            first = ensure_secrets(root, {"version": 1, "values": {}}, free=False)
+            private = (root / "restore-key/identity.txt").read_text().strip()
+            self.assertEqual(first["TENANT_MIGRATION_AGE_RECIPIENT"], "age1" + private.removeprefix("AGE-SECRET-KEY-"))
+            self.assertEqual(first["TENANT_MIGRATION_AGE_IDENTITY_FILE"], "/run/spaceworks-restore-key/identity.txt")
+            self.assertNotEqual(first["TENANT_MIGRATION_AGE_RECIPIENT"], first["BACKUP_AGE_RECIPIENT"])
+            self.assertEqual(ensure_secrets(root, {"version": 1, "values": {}}, free=False), first)
+            self.assertEqual((root / "restore-key/identity.txt").read_text().strip(), private)
+            self.assertEqual(len(made), 2)
+            named = secrets.files_to_copy_off(root)
+            self.assertEqual([Path(item).name for item in named], ["recovery-age-identity.txt", "identity.txt", "secrets.json"])
+            self.assertNotIn("AGE-SECRET-KEY-", json.dumps(first) + json.dumps(named))
+            with self.assertRaises(SetupError):
+                secrets.restore_key(root, {"TENANT_MIGRATION_AGE_RECIPIENT": "age1only"})
+            with self.assertRaises(SetupError):
+                secrets.restore_key(root, {**first, "TENANT_MIGRATION_AGE_RECIPIENT": "age1" + "z" * 58})
 
 
 if __name__ == "__main__":

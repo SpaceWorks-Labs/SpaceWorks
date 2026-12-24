@@ -276,7 +276,7 @@ def test_cloud_wizard_generates_extra_keys_once_and_refuses_bad_recovery(tmp_pat
     from unittest.mock import patch
     from cloud_setup.errors import SetupError
     from cloud_setup.secrets import ensure_secrets, validate_secrets
-    with patch("cloud_setup.secrets.age_identity"):
+    with patch("cloud_setup.secrets.age_identity"), patch("cloud_setup.secrets.restore_key"):
         first = ensure_secrets(tmp_path, {"version": 1, "values": {}}, free=True)
         second = ensure_secrets(tmp_path, {"version": 1, "values": {}}, free=True)
     assert first == second

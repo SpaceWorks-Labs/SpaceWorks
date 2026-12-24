@@ -27,6 +27,7 @@ def plain_files(monkeypatch):
     monkeypatch.setattr(cloud_secrets, "write_json", lambda path, value: Path(path).write_text(json.dumps(value)))
     monkeypatch.setattr(cloud_secrets, "read_json", lambda path: json.loads(Path(path).read_text()))
     monkeypatch.setattr(cloud_secrets, "age_identity", lambda directory, values: None)
+    monkeypatch.setattr(cloud_secrets, "restore_key", lambda directory, values: None)
 
 
 def _ensure(root):

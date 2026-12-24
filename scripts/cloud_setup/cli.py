@@ -106,6 +106,9 @@ def run(argv=None):
                 sync_directory(root)
                 owns_answers = False
             write_json(state, {"version": 1, "answers_sha256": digest, "status": report["status"], "owns_answers": owns_answers})
+        if args.action != "validate":
+            from .secrets import files_to_copy_off
+            report = {**report, "copy_off_this_computer": files_to_copy_off(root)}
         print(json.dumps(report, sort_keys=True))
         return 0 if report["status"] in {"passed", "rendered", "released", "complete"} else 78
 

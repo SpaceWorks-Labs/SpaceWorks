@@ -16,6 +16,19 @@ materializer and the same fixed role interface as runtime. The exact release inv
 `--role migrate python -m scripts.run_cloud_role release`. Only that finite job receives maintenance credentials.
 Existing databases require explicit adoption; changing one environment variable is insufficient.
 
+The output names the files to copy off this computer (`copy_off_this_computer`). Keep them in a password
+manager; without them nobody can open the backups. `restore-key/identity.txt` is also needed by the app:
+restoring one space and receiving a moved space read it at `/run/spaceworks-restore-key/identity.txt`. Give it to the
+web and worker (or cron) containers only, read-only, readable by user or group 10001:
+
+- **Docker Compose** (managed, brokerless, free): copy the `restore-key` folder to the server, run
+  `sudo chown -R 0:10001 restore-key && sudo chmod 750 restore-key && sudo chmod 440 restore-key/identity.txt`,
+  and set `SPACEWORKS_RESTORE_KEY_DIR` to that folder.
+- **Kubernetes, Cloud Run, ECS and other hosts with secret files**: store the file in the host's secret store and
+  mount it at that path.
+- **A host that can only set variables**: leave it out. Everything else works; restoring one space refuses
+  and changes nothing.
+
 | Variable | Contract |
 | --- | --- |
 | SPACEWORKS_DEPLOYMENT_MODE / PROFILE | host/full defaults; free requires explicit managed |

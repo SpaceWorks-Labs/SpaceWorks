@@ -26,6 +26,10 @@ CONTINUITY_EXTRA = ("PUSH_TOKEN_HMAC_KEY", "ACCOUNT_PII_MASTER_KEY",
                     "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS",
                     "MESSAGING_RECIPIENT_HASH_KEY")
 
+PLATFORM_KEY_FILE = "recovery-age-identity.txt"
+RESTORE_KEY_FILE = "restore-key/identity.txt"  # The folder the compose files mount (SPACEWORKS_RESTORE_KEY_DIR).
+RESTORE_KEY_IN_CONTAINER = "/run/spaceworks-restore-key/identity.txt"
+
 
 def _standard_key():
     return base64.b64encode(os.urandom(32)).decode("ascii")
@@ -158,6 +162,7 @@ def ensure_secrets(directory, supplied, *, free):
         "action": "Keep private, require first-login change for generated credentials, then remove after successful login.",
     })
     age_identity(directory, values)
+    restore_key(directory, values)
     write_json(path, {"version": 1, "values": values})
     return values
 
@@ -183,12 +188,9 @@ def signing(values):
     values["BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY"] = public
 
 
-def age_identity(directory, values):
-    path = Path(directory) / "recovery-age-identity.txt"
+def key_pair_file(path, *, escape=""):
+    """Public half of the age key pair in PATH, made there once. An existing file is never replaced."""
     if not path.exists():
-        if values.get("BACKUP_AGE_RECIPIENT"):
-            # Existing operator-managed recipient: do not pretend to hold its identity.
-            return
         try:
             result = subprocess.run(["age-keygen"], capture_output=True, timeout=15, check=True)
             text = result.stdout.decode("ascii")
@@ -196,7 +198,7 @@ def age_identity(directory, values):
                 raise ValueError
             write_private(path, text)
         except (OSError, ValueError, subprocess.SubprocessError):
-            raise SetupError("age_keygen_required", "Install age-keygen in the setup job, or supply an escrowed BACKUP_AGE_RECIPIENT.") from None
+            raise SetupError("age_keygen_required", f"Install age-keygen in the setup job{escape}.") from None
     from .private_files import check_private
     check_private(path)
     try:
@@ -205,7 +207,38 @@ def age_identity(directory, values):
         if not re.fullmatch(r"age1[0-9a-z]{58}", recipient):
             raise ValueError
     except (OSError, ValueError, subprocess.SubprocessError):
-        raise SetupError("age_identity_invalid", "Verify the protected recovery identity with age-keygen; never replace it automatically.") from None
+        raise SetupError("age_identity_invalid", f"Verify the protected {path.name} with age-keygen; never replace it automatically.") from None
+    return recipient
+
+
+def age_identity(directory, values):
+    path = Path(directory) / PLATFORM_KEY_FILE
+    if not path.exists() and values.get("BACKUP_AGE_RECIPIENT"):
+        # Existing operator-managed recipient: do not pretend to hold its identity.
+        return
+    recipient = key_pair_file(path, escape=", or supply an escrowed BACKUP_AGE_RECIPIENT")
     if values.get("BACKUP_AGE_RECIPIENT", recipient) != recipient:
         raise SetupError("age_recipient_mismatch", "Recover the matching age recipient and private identity.")
     values["BACKUP_AGE_RECIPIENT"] = recipient
+
+
+def restore_key(directory, values):
+    """This deployment's own pair, as scripts/installer/restore-key.sh makes on a server: restoring one
+    space and receiving a moved space need it. The private half is a file the app reads, never a setting."""
+    recipient, identity = values.get("TENANT_MIGRATION_AGE_RECIPIENT"), values.get("TENANT_MIGRATION_AGE_IDENTITY_FILE")
+    if bool(recipient) != bool(identity):
+        raise SetupError("restore_key_incomplete", "Supply both TENANT_MIGRATION_AGE_RECIPIENT and TENANT_MIGRATION_AGE_IDENTITY_FILE, or neither.")
+    path = Path(directory) / RESTORE_KEY_FILE
+    if recipient and not path.exists():
+        return  # The operator's own pair, or one already moved off this computer.
+    public = key_pair_file(path)
+    if recipient and recipient != public:
+        raise SetupError("restore_key_mismatch", "Recover the restore key file that matches TENANT_MIGRATION_AGE_RECIPIENT.")
+    values["TENANT_MIGRATION_AGE_RECIPIENT"] = public
+    values.setdefault("TENANT_MIGRATION_AGE_IDENTITY_FILE", RESTORE_KEY_IN_CONTAINER)
+
+
+def files_to_copy_off(directory):
+    """Without these nobody can open the backups; the report names them, never their contents."""
+    return [str(Path(directory) / name) for name in (PLATFORM_KEY_FILE, RESTORE_KEY_FILE, "secrets.json")
+            if (Path(directory) / name).exists()]

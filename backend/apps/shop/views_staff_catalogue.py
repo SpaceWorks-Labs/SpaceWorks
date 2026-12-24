@@ -77,6 +77,7 @@ class ShopProductListView(APIView):
         return page(request, rows, ShopProductSerializer)
 
     @extend_schema(tags=TAGS, summary="Create a shop product", request=ShopProductSerializer,
+                   description="Sets a price, so staff limited to one unit get 403 `unit_scope_forbids`.",
                    responses={201: ShopProductSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         from .services_catalogue import save_product
@@ -95,6 +96,8 @@ class ShopProductDetailView(APIView):
         return Response(ShopProductSerializer(product_for(request, pk), context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Update a shop product", request=ShopProductSerializer,
+                   description="Staff limited to one unit may change everything but prices, the tax rate and new "
+                               "variants (403 `unit_scope_forbids`); sending the saved values back is no change.",
                    responses={200: ShopProductSerializer, **ERRORS})
     def patch(self, request, pk):
         from .services_catalogue import save_product

@@ -9,6 +9,7 @@ module. Every write is audited with a literal action.
 
 from django.utils.translation import gettext
 import re
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -23,6 +24,7 @@ from apps.payments.money import exponent_ok
 
 from .errors import ShopRefused
 from .models import ShopKitComponent, ShopProduct, ShopVariant
+from .unit_scope import require_price_change
 
 PRODUCT_FIELDS = ("kind", "name", "description", "category", "is_public", "is_active", "sort_order", "unit",
                   "max_per_order", "members_only", "show_exact_stock", "tax_rate_bps", "hsn_code", "bundle_mode")
@@ -82,6 +84,8 @@ def _save_variant(space, product, data, actor, variant=None):
     else:  # fix839: re-read under lock so a stale copy never overwrites on_hand/archive columns
         variant = ShopVariant.objects.select_for_update().get(pk=variant.pk)
     previous_price = None if created else str(variant.price)
+    if "price" in data:
+        require_price_change(actor, space.pk, None if created else variant.price, Decimal(str(data["price"])))
     for name in touched:
         setattr(variant, name, data[name])
     _check_options(variant.options or {})
@@ -148,6 +152,8 @@ def save_product(space, data, *, actor, product=None):
         from .bundle_guard import require_bundle_shape_free
         require_bundle_shape_free(space, product, values, data.get("components"))
     _check_product(product, values)
+    if "tax_rate_bps" in values:
+        require_price_change(actor, space.pk, product.tax_rate_bps, values["tax_rate_bps"])
     touched = list(values)
     for name, value in values.items():
         setattr(product, name, value)

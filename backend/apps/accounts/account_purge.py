@@ -14,7 +14,8 @@ from django.utils import timezone
 
 from apps.accounts.account_deletion_discovery import _model, alias_tenant_ids
 from apps.accounts.account_purge_aliases import purge_alias_globals, shred_account_keys
-from apps.accounts.account_purge_scrub import only_theirs, scrub_email_logs, scrub_tenant
+from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
+from apps.accounts.address_records import confirmed_address
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.accounts.repeating_ends import end_for_deleted_accounts, end_repeating
@@ -91,7 +92,7 @@ def _scrub(user_id, tenant):
         lock_account_deliveries(aliases, tenant, purge_push=True)
         clear_presentations(None)
         address = recorded_address(user)
-        end_repeating(aliases, (tenant,), actor=None, address=address if only_theirs(user, address) else "")
+        end_repeating(aliases, (tenant,), actor=None, address=confirmed_address(user))
         scrub_tenant(user, tenant, username=deleted_username(user), address=address)
         progress.get_or_create(user=user, makerspace=space)
         audit.record(None, "account.tenant_identity_scrubbed", makerspace=space, target=user)

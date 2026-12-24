@@ -30,7 +30,8 @@ class AccountDeletionView(APIView):
 
     @extend_schema(summary="Preview account deletion", tags=["Accounts"], responses={200: AccountDeletionPreviewSerializer,
                                                **errors(401, 403, 429, 503)},
-                   description="Preview global obligations and available fresh identity verification methods.")
+                   description="Preview global obligations and available fresh identity verification methods. `guest_records` "
+                               "counts records made without signing in under the confirmed address; they are cleared too.")
     def get(self, request):
         return _response(account_deletion.preview(request))
 

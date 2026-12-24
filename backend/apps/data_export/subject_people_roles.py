@@ -118,7 +118,7 @@ def _is_theirs(row, path, subject_ids):
 def allowed_columns(label, row, subject_ids):
     """The columns this person may have of this row; ``None`` means all of them."""
     parts = PARTS.get(label)
-    if not parts:
+    if not parts or getattr(row, "by_own_address", False):
         return None
     from .subject_selectors import SUBJECT_PATHS
     if any(_is_theirs(row, path, subject_ids) for path in SUBJECT_PATHS[label] if path not in parts):

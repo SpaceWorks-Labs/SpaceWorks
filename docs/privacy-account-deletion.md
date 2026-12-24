@@ -24,8 +24,8 @@ no usable verification method must contact their makerspace.
 What repeats in your name ends at the same moment: gift pledges are cancelled, membership renewals stop, and
 report schedules you made are switched off and your address is taken off the others (decision 2264, code:
 `apps/accounts/repeating_ends.py`). Gifts and payments already made stay. For accounts deleted before this rule,
-the daily purge job does the same after the update. A pledge given as a guest, without the account, is ended from
-its own link. When one space erases your records, your pledges in that space are cancelled too; leaving the space
+the daily purge job does the same after the update. A pledge given without signing in ends too when it carries the
+account's confirmed address; any other one is ended from its own link. When one space erases your records, your pledges in that space are cancelled too; leaving the space
 does not cancel them.
 
 The account becomes inactive immediately. All sessions end, memberships are revoked,
@@ -75,6 +75,13 @@ The purge also blanks what you wrote or what identifies you on these records; th
 - The name of the person who collected a machine job goes when the owner of the job deletes their account.
 - ID cards of every kind, their photos, files and wallet passes. Uploaded files of events and machine jobs
   follow their own file retention.
+
+**Records made without signing in (decision 2287).** Donations, pledges, shop orders and issue reports that name no
+account are cleared by the same rules when their address is one the account has confirmed. So are invitation requests,
+and the address leaves report schedules. This also holds in a space the person has no other tie to. An address that was
+never confirmed changes nothing, because it may belong to somebody else. Amounts, payments and a donor's name on a tax
+receipt stay. The deletion screen shows how many such records there are, and the person's own data export holds the same
+rows. Code: `apps/accounts/address_records.py`.
 
 These stay, with the reason:
 

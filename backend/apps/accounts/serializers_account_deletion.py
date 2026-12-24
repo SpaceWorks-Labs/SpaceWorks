@@ -20,11 +20,21 @@ class AccountDeletionReauthSerializer(serializers.Serializer):
     methods = serializers.ListField(child=serializers.CharField())
 
 
+class AccountDeletionGuestRecordsSerializer(serializers.Serializer):
+    """Records made without signing in, with the address this account has confirmed."""
+
+    donations = serializers.IntegerField(min_value=0)
+    pledges = serializers.IntegerField(min_value=0)
+    shop_orders = serializers.IntegerField(min_value=0)
+    issue_reports = serializers.IntegerField(min_value=0)
+
+
 class AccountDeletionPreviewSerializer(serializers.Serializer):
     deletable = serializers.BooleanField()
     restorable = serializers.BooleanField()
     restore_reason = serializers.CharField()
     blockers = AccountDeletionBlockerSerializer(many=True)
+    guest_records = AccountDeletionGuestRecordsSerializer()
     reauth = AccountDeletionReauthSerializer()
 
 

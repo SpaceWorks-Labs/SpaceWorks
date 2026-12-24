@@ -23,7 +23,7 @@ from apps.accounts.account_deletion_discovery import organization_ids, tenant_id
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.encryption.write_fence import lock_shared_pii_fences
-from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
 from apps.organizations.models import Organization
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -63,6 +63,10 @@ def _gates(ids):
             assert_write_allowed(pk)
         except SourceMigrationGateClosed:
             gated.add(pk)
+    # Nothing may be written in a space that is still being imported, or whose import was cancelled.
+    # Name it as a blocker; the locks below would only answer "not found".
+    unopened = (Makerspace.LifecycleState.IMPORTING, Makerspace.LifecycleState.ABORTED)
+    gated.update(Makerspace.objects.filter(pk__in=ids, lifecycle_state__in=unopened).values_list("pk", flat=True))
     return gated
 
 
@@ -70,18 +74,21 @@ def preview(request):
     from apps.accounts.account_kind_guards import require_member_account
     require_member_account(request.user)
     from apps.accounts.account_restore import restore_disclosure
+    from apps.accounts.address_records import address_counts
     from apps.accounts.reauthentication_methods import methods
     with transaction.atomic():
         gated = _gates(tenant_ids(request.user))
         organizations = list(Organization.objects.select_for_update().filter(
             pk__in=organization_ids(request.user)).order_by("pk"))
         blockers = collect(request.user, gated=gated, organizations=organizations)
+        guest_records = address_counts(request.user)
     required = False
     try:
         reauthentication.require_recent_reauth(request)
     except (PermissionDenied, AuthenticationFailed):
         required = True
     return {"deletable": not blockers, "blockers": blockers, **restore_disclosure(request.user),
+            "guest_records": guest_records,
             "reauth": {"required": required, "methods": methods(request.user)}}
 
 
@@ -148,10 +155,10 @@ def _attempt(request):
             raise DeletionBlocked(blockers)
         writable = {space.pk for space in spaces if space.archived_at is None}
         list(lock_makerspace_rows(writable, role="write"))
-        from apps.accounts.account_purge_scrub import only_theirs
+        from apps.accounts.address_records import confirmed_address
         from apps.accounts.repeating_ends import end_repeating
         from apps.accounts.staff_identity import actor_ids_for
-        end_repeating(actor_ids_for(user), ids, actor=user, address=user.email if only_theirs(user, user.email) else "")
+        end_repeating(actor_ids_for(user), ids, actor=user, address=confirmed_address(user))
         _depart(user, spaces, organizations, now)
         user.is_active = False
         user.set_unusable_password()

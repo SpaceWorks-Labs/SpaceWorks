@@ -43,18 +43,21 @@ NOT_THEIRS = {
 def end_repeating(user_ids, makerspace_ids, *, actor, address=""):
     """End it in these spaces. The caller holds the space rows; running it twice changes nothing.
 
-    ``address`` is the person's own e-mail address, given only when no other account uses it.
+    ``address`` is the person's own e-mail address in sign-in form, given only when they confirmed it. Pledges made
+    with it without signing in end too: their contact details go, so nobody could be asked to pay (decision 2287).
     """
-    end_pledges(user_ids, makerspace_ids, actor=actor)
-    _end_report_schedules(user_ids, makerspace_ids, actor, (address or "").strip().lower())
+    end_pledges(user_ids, makerspace_ids, actor=actor, address=address)
+    _end_report_schedules(user_ids, makerspace_ids, actor, address)
 
 
-def end_pledges(user_ids, makerspace_ids, *, actor):
+def end_pledges(user_ids, makerspace_ids, *, actor, address=""):
+    from apps.accounts.address_records import address_pks
     from apps.payments.donations.pledges import cancel_locked
     from apps.payments.models import DonationPledge
 
+    typed = {pk for space in makerspace_ids for pk in address_pks("payments.DonationPledge", address, space)}
     rows = DonationPledge.objects.select_for_update(of=("self",)).filter(
-        donor_id__in=user_ids, makerspace_id__in=makerspace_ids).exclude(status=DonationPledge.Status.CANCELLED)
+        Q(donor_id__in=user_ids) | Q(pk__in=typed), makerspace_id__in=makerspace_ids).exclude(status=DonationPledge.Status.CANCELLED)
     for pledge in rows.order_by("makerspace_id", "pk"):
         cancel_locked(pledge, actor=actor)
 

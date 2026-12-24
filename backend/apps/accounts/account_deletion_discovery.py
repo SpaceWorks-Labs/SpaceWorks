@@ -60,6 +60,7 @@ EXTRA_OWNERS = (
     ("events.EventSpeaker", "user", "makerspace"),
     # The child's record is not the guardian's to export, but their own contact details in it are theirs to erase.
     ("makerspaces.MinorProfile", "guardian_user", "makerspace"),
+    ("operations.ReportSchedule", "created_by", "makerspace"),
 )
 
 
@@ -88,8 +89,8 @@ def tenant_ids(user):
     if model is not None:
         result.update(every_row(model).filter(member__isnull=True, requester=user)
                       .values_list("makerspace_id", flat=True))
-    # Address-only rows: e-mail logs that predate recipient FKs, and public "invite me" forms. Mapped PII must be read
-    # through the model boundary; SQL equality would compare ciphertext.
+    # E-mail logs that predate recipient FKs. Mapped PII must be read through the model boundary; SQL equality would
+    # compare ciphertext.
     address = user.email.strip().lower()
     if getattr(user, "deletion_email_ciphertext", ""):
         from apps.makerspaces.secrets import decrypt_value
@@ -103,14 +104,29 @@ def tenant_ids(user):
         ).iterator():
             if row.to_email.strip().lower() == address:
                 result.add(row.makerspace_id)
-    invitations = _model("makerspaces.InvitationRequest")
-    if invitations is not None and exclusive:
-        for row in every_row(invitations).only("makerspace_id", "email").iterator():
-            if row.email.strip().lower() == address:
-                result.add(row.makerspace_id)
+    result |= _confirmed_address_tenants(user)
     from apps.accounts.models_account_purge import AccountPurgeObject
     result.update(AccountPurgeObject.objects.filter(user=user).values_list("makerspace_id", flat=True))
     return result - {None}
+
+
+def _confirmed_address_tenants(user):
+    """Spaces that know the person only by an address: records made without signing in, "invite me" forms and
+    recipients of report schedules. Only a confirmed address counts (decision 2287)."""
+    from apps.accounts.address_records import address_tenants, confirmed_address
+    address = confirmed_address(user)
+    if not address:
+        return set()
+    result = address_tenants(address)
+    invitations = _model("makerspaces.InvitationRequest")
+    if invitations is not None:
+        result.update(row.makerspace_id for row in every_row(invitations).only("makerspace_id", "email").iterator()
+                      if row.email.strip().lower() == address)
+    schedules = _model("operations.ReportSchedule")
+    if schedules is not None:
+        result.update(space for space, emails in every_row(schedules).values_list("makerspace_id", "recipient_emails")
+                      if address in {str(email).strip().lower() for email in emails or []})
+    return result
 
 
 def organization_ids(user):

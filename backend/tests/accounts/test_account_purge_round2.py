@@ -53,6 +53,8 @@ def test_a_guardians_contacts_go_and_the_childs_record_stays(archived, signed): 
 
 def test_an_invitation_request_is_blanked_without_any_other_tie_to_the_space(archived):  # noqa: F811
     tenant = f.space()
+    type(archived).objects.filter(pk=archived.pk).update(email_verified_at=timezone.now())  # decision 2287
+    archived.refresh_from_db()
     row = InvitationRequest.objects.create(makerspace=tenant, name="Private", email=archived.email.upper(), phone="1",
                                            message="Private")
     assert run(archived)["purged"] == 1
@@ -60,7 +62,7 @@ def test_an_invitation_request_is_blanked_without_any_other_tie_to_the_space(arc
     assert row.name == row.email == row.phone == row.message == ""
 
 
-def test_an_invitation_request_stays_when_another_account_uses_the_address(archived):  # noqa: F811
+def test_an_invitation_request_stays_when_the_address_was_never_confirmed(archived):  # noqa: F811
     tenant, other = f.space(), f.identity()
     type(other).objects.filter(pk=other.pk).update(email=archived.email)
     InvitationRequest.objects.create(makerspace=tenant, name="Someone", email=archived.email)

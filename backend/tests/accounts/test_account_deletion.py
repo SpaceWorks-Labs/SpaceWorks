@@ -92,6 +92,7 @@ def test_empty_account_preview_requires_proof_and_never_offers_email(actor):
         "deletable": True, "blockers": [], "reauth": {"required": True, "methods": ["password"]},
         "restorable": True,
         "restore_reason": "Use password recovery or phone sign-in before the purge deadline.",
+        "guest_records": {"donations": 0, "pledges": 0, "shop_orders": 0, "issue_reports": 0},
     }
     actor.set_unusable_password()
     actor.save(update_fields=["password"])

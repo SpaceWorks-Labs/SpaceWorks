@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db.models import Q
 
 from apps.accounts.account_deletion_discovery import _model
+from apps.accounts.address_records import confirmed_address
 from apps.accounts.erasure_catalog import scrub_catalogued
 from apps.accounts.models_account_purge import AccountPurgeObject
 from apps.backup.capture_managers import every_row
@@ -30,7 +31,7 @@ def _scrub(rows, values):
 
 
 def only_theirs(user, address):
-    """The recorded address belongs to this account and to no other one."""
+    """The recorded address belongs to this account and to no other one. Enough only for the mails we sent to it."""
     from apps.accounts.models import User
     return bool(address and not User.objects.exclude(pk=user.pk).filter(email__iexact=address).exists())
 
@@ -56,12 +57,12 @@ def _minor_records(user, makerspace_id):
     })
 
 
-def _invitation_requests(user, makerspace_id, address):
-    """Public "invite me" forms name no account; match the deleted address as the e-mail logs do."""
-    if not only_theirs(user, address):
+def _invitation_requests(makerspace_id, confirmed):
+    """Public "invite me" forms name no account; only an address the person confirmed is theirs (decision 2287)."""
+    if not confirmed:
         return
     rows = _rows("makerspaces.InvitationRequest", makerspace_id=makerspace_id)
-    _scrub([row for row in rows if row.email.strip().lower() == address.lower()],
+    _scrub([row for row in rows if row.email.strip().lower() == confirmed],
            {"name": "", "email": "", "phone": "", "message": ""})
 
 
@@ -167,8 +168,9 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
         erase_space_records(membership)
     _imported_rows(user, makerspace_id)
     _minor_records(user, makerspace_id)
-    _invitation_requests(user, makerspace_id, address)
-    scrub_catalogued(user, makerspace_id)
+    confirmed = confirmed_address(user) if address else ""
+    _invitation_requests(makerspace_id, confirmed)
+    scrub_catalogued(user, makerspace_id, address=confirmed)
     from apps.card_designs.erasure import erase_for_user  # ID cards, their files and wallet passes
     erase_for_user(user, makerspace_id)
     scrub_email_logs(user, makerspace_id, address)

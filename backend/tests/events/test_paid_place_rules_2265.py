@@ -47,7 +47,7 @@ def test_every_refusal_has_a_reason(exc, form, email, problem):
 
 def test_a_failed_buyer_place_is_kept_on_the_seat_and_audited_once(monkeypatch):
     saved, audits = [], []
-    seat = NS(pk=5, order_id=7, makerspace="space", seating_problem="", event=NS(custom_form=None),
+    seat = NS(pk=5, order_id=7, makerspace="space", seating_problem="", buyer_seat=False, event=NS(custom_form=None),
               order=NS(buyer=NS(email="a@example.test")), save=lambda update_fields: saved.append(update_fields))
     monkeypatch.setattr(orders_seating, "transaction", NS(atomic=nullcontext))
     monkeypatch.setattr(orders_seating, "record", lambda actor, action, **kw: audits.append((action, kw["meta"])))
@@ -55,7 +55,8 @@ def test_a_failed_buyer_place_is_kept_on_the_seat_and_audited_once(monkeypatch):
     for _ in range(2):
         assert orders_seating.fill_buyer_seat(seat, actor=None) == "try_again"
     assert seat.seating_problem == "try_again" and seat.seating_checked_at is not None
-    assert saved == [["seating_problem", "seating_checked_at"]] * 2
+    assert saved == [["seating_problem", "seating_checked_at", "buyer_seat"]] * 2
+    assert seat.buyer_seat is True  # so the sweep tries it again, also on an order from before 1.0.0
     assert audits == [("event.seat_not_filled", {"order_id": 7, "seat_id": 5, "reason": "try_again"})]
 
 

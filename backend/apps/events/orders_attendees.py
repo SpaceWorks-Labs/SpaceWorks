@@ -17,6 +17,7 @@ from datetime import timedelta
 from contextlib import contextmanager
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -75,7 +76,23 @@ def is_buyer_seat(seat):
     if seat.buyer_seat:
         return True  # their address may have changed since the order
     email = (seat.order.buyer.email or "").strip().lower()
-    return bool(email) and seat.attendee_email.strip().lower() == email
+    return bool(email) and seat.attendee_email.strip().lower() == email or _sold_as_buyer_seat(seat)
+
+
+def _sold_as_buyer_seat(seat):
+    """An order from before 1.0.0 did not mark the buyer's place, and their address may have changed since.
+
+    Such an order says that the buyer comes too, and their place was made first (every place of a series
+    pass is theirs). Once the buyer named somebody for it, it is that person's.
+    """
+    from apps.audit.models import AuditLog
+    order = seat.order
+    if order.kind != EventOrder.Kind.PASS and (
+            not (order.pricing_snapshot or {}).get("buyer_attends")
+            or order.seats.filter(Q(pk__lt=seat.pk) | Q(buyer_seat=True)).exists()):
+        return False
+    return not AuditLog.objects.filter(makerspace_id=order.makerspace_id, action="event.order_attendees_updated",
+                                       meta__order_id=order.pk, meta__seats__contains=[seat.pk]).exists()
 
 
 def send_invite(seat, *, actor=None, chase=False):

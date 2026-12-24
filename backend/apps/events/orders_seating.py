@@ -72,10 +72,14 @@ def problem_code(exc, seat, member):
     return "try_again"
 
 
-def mark(seat, problem, *, actor):
-    """Keep why the place is empty. The audit trail gets one entry per change of reason, not one per retry."""
+def mark(seat, problem, *, actor, buyers=False):
+    """Keep why the place is empty. The audit trail gets one entry per change of reason, not one per retry.
+
+    `buyers` also remembers that the place was tried for the buyer: only such a place is tried again.
+    """
     changed, seat.seating_problem, seat.seating_checked_at = seat.seating_problem != problem, problem, timezone.now()
-    seat.save(update_fields=["seating_problem", "seating_checked_at"])
+    seat.buyer_seat = seat.buyer_seat or buyers
+    seat.save(update_fields=["seating_problem", "seating_checked_at", "buyer_seat"])
     if changed and problem:
         record(actor, "event.seat_not_filled", makerspace=seat.makerspace, target=seat.order,
                meta={"order_id": seat.order_id, "seat_id": seat.pk, "reason": problem})
@@ -92,7 +96,7 @@ def fill_buyer_seat(seat, *, actor):
         problem = problem_code(exc, seat, seat.order.buyer) or "try_again"
         logger.log(logging.WARNING if problem == "try_again" else logging.INFO, "event_order_seat_not_filled",
                    extra={"seat_id": seat.pk, "reason": problem, "failure_type": type(exc).__name__})
-    mark(seat, problem, actor=actor)
+    mark(seat, problem, actor=actor, buyers=True)
     return problem
 
 
@@ -161,10 +165,7 @@ def _retry(event, *, member, actor, seat_id):
     if not is_buyer_seat(seat):  # someone else's place waits for them to claim it
         mark(seat, seat.seating_problem, actor=actor)
         return False
-    if not seat.buyer_seat:
-        seat.buyer_seat = True
-        seat.save(update_fields=["buyer_seat"])
     if money_back(seat.order, partly=True):  # a person may still take it after a part refund; the sweep never does
-        mark(seat, "refunded", actor=actor)
+        mark(seat, "refunded", actor=actor, buyers=True)
         return False
     return not fill_buyer_seat(seat, actor=actor)

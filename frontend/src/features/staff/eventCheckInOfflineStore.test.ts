@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { openEncryptedDatabase, transactionDone, encryptBytes, requestValue } from "../../lib/encryptedIndexedDb";
-import { UnsentCheckInsError, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
+import { UnsentCheckInsError, countUnsentOfOtherAccounts, refuseOfflineState, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
 import type { OfflineRoster } from "./eventCheckInOfflineApi";
 
 const roster: OfflineRoster = {
@@ -113,5 +113,52 @@ describe("unsent check-ins (screens-01b F2)", () => {
     await applySyncResults(scope, [{ operation_id: "b", outcome: "applied" }], "2026-10-10T02:00:00Z");
     await Promise.allSettled([saveOfflineRoster(scope, newer), queueOfflineCheckIn(scope, op("c"))]);
     expect(await ids()).toEqual(["c"]);
+  });
+});
+
+describe("unsent work outlives the roster and the session (screens-01b-r2 F1, decision 2271)", () => {
+  const scope = "session:person:5%3Aone%3Aweb:staff:7";
+  const op = { operation_id: "a", checkin_token: "private-qr", reported_occurred_at: "2026-10-10T01:00:00Z" };
+  const at = (time: string) => vi.setSystemTime(new Date(time));
+  const lease = { ...roster, expires_at: "2026-10-10T08:00:00Z", sync_deadline: "2026-10-11T00:00:00Z" };
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); at("2026-10-10T01:00:00Z");
+    await saveOfflineRoster(scope, lease);
+    await queueOfflineCheckIn(scope, op);
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("keeps the check-in and drops every attendee name when the roster expires", async () => {
+    at("2026-10-10T09:00:00Z");
+    await pruneExpiredOfflineStates();
+    const state = await loadOfflineState(scope);
+    expect(state?.operations).toEqual([op]);
+    expect(state?.roster.lease_token).toBe("legacy-lease");
+    expect(JSON.stringify(state)).not.toContain("Person");
+    await expect(saveOfflineRoster(scope, roster)).rejects.toBeInstanceOf(UnsentCheckInsError);
+    await expect(queueOfflineCheckIn(scope, { ...op, operation_id: "b" })).rejects.toThrow("The offline roster expired.");
+    await applySyncResults(scope, [{ operation_id: "a", outcome: "applied" }], "2026-10-10T09:01:00Z");
+    expect(await loadOfflineState(scope)).toBeNull();
+  });
+  it("does not delete it at the server's deadline: the person removes it", async () => {
+    at("2026-10-12T00:00:00Z");
+    await pruneExpiredOfflineStates();
+    expect((await loadOfflineState(scope))?.operations).toEqual([op]);
+  });
+  it("a refusal keeps the check-in with the reason", async () => {
+    expect(await refuseOfflineState(scope, "Lease revoked")).toMatchObject({ operations: [op], refusal: "Lease revoked", roster: { registrations: [] } });
+  });
+  it("signing out removes the names, and the same person finds the check-in in the next session", async () => {
+    await wipeOfflineScopes("session:person:");
+    const other = "session:person:6%3Atwo%3Aweb:staff:7";
+    expect(await loadOfflineState(other)).toBeNull();
+    expect(await countUnsentOfOtherAccounts(other)).toBe(1);
+    const next = "session:person:5%3Athree%3Aweb:staff:7";
+    const state = await loadOfflineState(next);
+    expect(state?.operations).toEqual([op]);
+    expect(JSON.stringify(state)).not.toContain("Person");
+    expect(await loadOfflineState("session:person:5%3Athree%3Aweb:staff:8")).toBeNull();
+    expect(await countUnsentOfOtherAccounts(other)).toBe(1);
+    expect(await loadOfflineState(scope)).toMatchObject({ operations: [op] });
   });
 });

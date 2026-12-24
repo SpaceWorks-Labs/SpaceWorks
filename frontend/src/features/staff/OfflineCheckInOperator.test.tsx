@@ -6,7 +6,7 @@ import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInO
 import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 // The encrypted store is covered by its own tests; here it is a plain in-memory map keyed by scope.
-const { store, record } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn() }));
+const { store, record, elsewhere } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 } }));
 vi.mock("./eventCheckInOfflineStore", async () => ({
   ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
   pruneExpiredOfflineStates: async () => undefined,
@@ -19,6 +19,11 @@ vi.mock("./eventCheckInOfflineStore", async () => ({
     const done = new Set(results.map((r) => r.operation_id)); const sentIds = new Set(sent.map((r) => r.operation_id));
     const n = { ...s, operations: s.operations.filter((o) => !done.has(o.operation_id)), badgeReceipts: (s.badgeReceipts ?? []).filter((r) => !sentIds.has((r as { operation_id?: string }).operation_id)), conflicts: results.filter((r) => r.outcome !== "applied"), lastSyncedAt: at }; store.set(scope, n); return n; },
   wipeOfflineState: async (scope: string) => { store.delete(scope); },
+  countUnsentOfOtherAccounts: async () => elsewhere.count,
+  refuseOfflineState: async (scope: string, refusal: string) => {
+    const s = store.get(scope) as OfflineCheckInState | undefined;
+    if (!s?.operations.length) { store.delete(scope); return null; }
+    const n = { ...s, namesRemoved: true, refusal, roster: { ...s.roster, registrations: [] } }; store.set(scope, n); return n; },
 }));
 vi.mock("../../components/card-print", () => ({ usePrintReceipts: () => ({ record }) }));
 vi.mock("./eventBadges/DeskPrintSheet", () => ({ DeskPrintSheet: ({ badge, onSkip, onPrinted }: { badge: { registration_id: number }; onSkip: () => void; onPrinted: (i: { stock: string; role: string }) => void }) =>
@@ -50,7 +55,7 @@ async function scan(value: string) {
 const setOnline = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value });
 
 beforeEach(() => {
-  store.clear(); record.mockReset(); setOnline(true);
+  elsewhere.count = 0; store.clear(); record.mockReset(); setOnline(true);
   download = vi.fn(async () => roster());
   synchronize = vi.fn(async (): Promise<SyncResponse> => ({ recorded_at: "2026-11-02T00:00:00Z", results: [] }));
 });
@@ -144,10 +149,19 @@ describe("scanning", () => {
     expect(screen.queryByText("Asha Rao")).toBeNull();
   });
   it("rejects an expired roster before looking anything up", async () => {
-    seed({}, { expires_at: "2000-01-01T00:00:00Z" });
+    seed();
     await mount();
-    await scan("TOKEN-ONE");
-    expect(await screen.findByRole("alert")).toHaveTextContent("The offline roster expired. Download it again.");
+    fireEvent.click(screen.getByRole("button", { name: "Scan offline" }));
+    const box = await screen.findByLabelText("Find an offline check-in code");
+    // The roster runs out while the scanner is open.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("3000-01-01T00:00:00Z") });
+    try {
+      fireEvent.change(box, { target: { value: "TOKEN-ONE" } });
+      fireEvent.click(screen.getByRole("button", { name: "Find" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The offline roster expired. Download it again.");
+      expect(screen.queryByText("Asha Rao")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
   it("refreshes the roster online for a code it does not know, finding someone added later", async () => {
     seed();
@@ -309,13 +323,16 @@ describe("synchronize", () => {
     expect(screen.getByText(/Last sync/)).not.toHaveTextContent("never");
   });
   it.each([[403, "permission_denied"], [410, "checkin_lease_expired"], [409, "checkin_lease_window_changed"]])(
-    "a %s %s on sync wipes the device", async (status, code) => {
+    "a %s %s on sync removes the names, never the unsent check-in (decision 2271)", async (status, code) => {
     seed({ operations: [queued] });
     synchronize.mockRejectedValue(new StructuredApiError(status as number, { detail: "Lease unavailable", code: code as string }));
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Lease unavailable 1 check-in that was not sent was removed from this device.");
-    expect(store.has(SCOPE)).toBe(false);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lease unavailable");
+    expect(store.get(SCOPE)).toMatchObject({ operations: [queued], roster: { registrations: [] } });
+    expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
+    expect(screen.getByText("The server refused the last attempt: Lease unavailable")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
   });
   it("a 400 on sync keeps the queue and shows the message", async () => {
     seed({ operations: [queued] });
@@ -377,5 +394,38 @@ describe("wipe", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(store.has(SCOPE)).toBe(false));
     expect(await screen.findByText("No attendee data is stored on this device.")).toBeInTheDocument();
+  });
+});
+
+describe("after the roster expired (screens-01b-r2 F1)", () => {
+  const op: QueuedCheckIn = { operation_id: "late", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T10:00:00Z" };
+  const past = "2026-11-02T00:00:00Z";
+
+  it("offers only Synchronize for what is unsent, until the server's deadline", async () => {
+    seed({ operations: [op] }, { expires_at: past });
+    synchronize.mockResolvedValue({ recorded_at: "2026-11-03T00:00:00Z", results: [{ operation_id: "late", outcome: "applied" }] });
+    await mount();
+    expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
+    expect(screen.queryByText("No attendee data is stored on this device.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    expect(await screen.findByText("Everything on this device was sent. Download the roster to scan again.")).toBeVisible();
+    expect(synchronize.mock.calls[0][1]).toEqual([op]);
+  });
+  it("keeps showing them after the deadline until the person removes them", async () => {
+    seed({ operations: [op, { ...op, operation_id: "late-2" }] }, { expires_at: past, sync_deadline: past });
+    await mount();
+    expect(screen.getByText("2 records were not sent in time, and the server no longer takes them.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Synchronize" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove unsent check-ins…" }));
+    expect(store.has(SCOPE)).toBe(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove unsent check-ins" }));
+    expect(await screen.findByText("No attendee data is stored on this device.")).toBeVisible();
+    expect(store.has(SCOPE)).toBe(false);
+  });
+  it("says when another account's check-ins wait on this device", async () => {
+    elsewhere.count = 3;
+    await mount();
+    expect(await screen.findByText(/^3 check-ins recorded under another account are still on this device\./)).toBeVisible();
   });
 });

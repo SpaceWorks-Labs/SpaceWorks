@@ -22,6 +22,10 @@ export type OfflineCheckInState = {
   lastSyncedAt: string | null;
   /** Badge prints made offline, sent with the next sync (idempotent by operation_id). */
   badgeReceipts?: BadgeReceipt[];
+  /** The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271). */
+  namesRemoved?: true;
+  /** The server's last refusal of this unsent work, kept so a reload still says why. */
+  refusal?: string;
 };
 
 function openDatabase() {
@@ -34,6 +38,19 @@ function openDatabase() {
 export function unsentCount(state: OfflineCheckInState | null) {
   return (state?.operations.length ?? 0) + (state?.badgeReceipts?.length ?? 0);
 }
+
+/** No attendee list to scan against: the unsent work can only be sent or removed. */
+export function isSendOnly(state: OfflineCheckInState) {
+  return Boolean(state.namesRemoved) || isExpired(state.roster.expires_at);
+}
+
+export function isPastSyncDeadline(state: OfflineCheckInState) {
+  return isExpired(state.roster.sync_deadline);
+}
+
+const withoutNames = (state: OfflineCheckInState): OfflineCheckInState => ({
+  ...state, namesRemoved: true, roster: { ...state.roster, registrations: [], badges: undefined },
+});
 
 /** A new roster was refused because this device still holds work recorded under the old one. */
 export class UnsentCheckInsError extends Error {
@@ -79,14 +96,34 @@ async function replace(db: IDBDatabase, scope: string, state: OfflineCheckInStat
   return written;
 }
 
+/**
+ * Take the attendee list off this device but keep what was never sent: the server takes a check-in until
+ * `sync_deadline`, and after that only the person at the door may remove it (decision 2271). Without unsent
+ * work the whole record goes. Null when nothing is left.
+ */
+async function removeNames(db: IDBDatabase, scope: string, refusal?: string): Promise<OfflineCheckInState | null> {
+  for (;;) {
+    const blob = await blobIn(db, scope);
+    // A record that cannot be read back (key gone, altered) holds nothing that could still be sent.
+    const state = blob ? await decode(db, scope, blob).catch(() => undefined) : undefined;
+    if (!state || !unsentCount(state)) {
+      await deleteScopes(db, [BLOB_STORE], [scope]);
+      return null;
+    }
+    if (state.namesRemoved && refusal === undefined) return state;
+    const next = { ...withoutNames(state), ...(refusal === undefined ? {} : { refusal }) };
+    if (await replace(db, scope, next, blob)) return next;
+  }
+}
+
 /** Read, change and write back as one step, repeated when another tab wrote in between. Null when nothing is stored. */
-async function update(scope: string, change: (state: OfflineCheckInState) => void): Promise<OfflineCheckInState | null> {
+async function update(scope: string, change: (state: OfflineCheckInState) => void, sendOnlyToo = false): Promise<OfflineCheckInState | null> {
   const db = await openDatabase();
   try {
     for (;;) {
       const blob = await blobIn(db, scope);
-      const state = blob && !isExpired(blob.expiresAt) ? await decode(db, scope, blob) : undefined;
-      if (!state) return null;
+      const state = blob ? await decode(db, scope, blob) : undefined;
+      if (!state || (!sendOnlyToo && isSendOnly(state))) return null;
       change(state);
       if (await replace(db, scope, state, blob)) return state;
     }
@@ -104,8 +141,8 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster) {
   try {
     for (;;) {
       const blob = await blobIn(db, scope);
-      const stored = blob && !isExpired(blob.expiresAt) ? await decode(db, scope, blob) : undefined;
-      if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
+      const stored = blob ? await decode(db, scope, blob) : undefined;
+      if (stored && unsentCount(stored)) throw new UnsentCheckInsError(isSendOnly(stored) ? withoutNames(stored) : stored);
       if (await replace(db, scope, next, blob)) return next;
     }
   } finally { db.close(); }
@@ -115,16 +152,65 @@ export async function loadOfflineState(scope: string): Promise<OfflineCheckInSta
   const db = await openDatabase();
   try {
     const blob = await blobIn(db, scope);
-    if (!blob) return null;
-    if (!isExpired(blob.expiresAt)) {
+    if (blob) {
       const key = await requestValue(db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope));
-      if (!key) return null;
+      if (!key && !isExpired(blob.expiresAt)) return null;
       const state = await decode(db, scope, blob);
-      if (state) return state;
+      if (state && !isSendOnly(state)) return state;
+      const left = await removeNames(db, scope);
+      if (left) return left;
     }
+    return await adoptUnsent(db, scope);
   } finally { db.close(); }
-  await wipeOfflineState(scope);
-  return null;
+}
+
+/** A console scope is `session:<context>:<user>%3A<session>%3A<surface>:<resource>`; a station has no account. */
+function accountParts(scope: string) {
+  const match = /^(session:[^:]+:)([^:%]+%3A)[^:]*(:.+)$/.exec(scope);
+  return match ? { context: match[1], account: match[1] + match[2], resource: match[3] } : null;
+}
+
+async function unsentInOtherSessions(db: IDBDatabase, scope: string, sameAccount: boolean) {
+  const own = accountParts(scope);
+  if (!own) return [];
+  const blobs = await requestValue(db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll()) as StoredBlob[];
+  const found: Array<{ scope: string; state: OfflineCheckInState }> = [];
+  for (const blob of blobs) {
+    if (blob.scope === scope || !blob.scope.startsWith(own.context) || !blob.scope.endsWith(own.resource)) continue;
+    if (blob.scope.startsWith(own.account) !== sameAccount) continue;
+    const state = await decode(db, blob.scope, blob).catch(() => undefined);
+    if (state && unsentCount(state)) found.push({ scope: blob.scope, state });
+  }
+  return found;
+}
+
+/**
+ * Each sign-in has its own scope, but the server ties a lease to the person, so work left behind by an ended
+ * session of the same account is taken over. A crash between the two writes only repeats operation ids, which
+ * the server ignores.
+ */
+async function adoptUnsent(db: IDBDatabase, scope: string): Promise<OfflineCheckInState | null> {
+  const [left] = await unsentInOtherSessions(db, scope, true);
+  if (!left) return null;
+  const state = withoutNames(left.state);
+  if (!await replace(db, scope, state)) return null;
+  await deleteScopes(db, [BLOB_STORE], [left.scope]);
+  return state;
+}
+
+/** Unsent work of this event that only another account on this device can send. */
+export async function countUnsentOfOtherAccounts(scope: string) {
+  const db = await openDatabase();
+  try {
+    return (await unsentInOtherSessions(db, scope, false)).reduce((sum, item) => sum + unsentCount(item.state), 0);
+  } finally { db.close(); }
+}
+
+/** The server refused this device: remove the attendee list, keep unsent work with the reason. */
+export async function refuseOfflineState(scope: string, reason: string) {
+  const db = await openDatabase();
+  try { return await removeNames(db, scope, reason); }
+  finally { db.close(); }
 }
 
 const rosterExpired = () => new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));
@@ -136,7 +222,7 @@ export async function queueOfflineCheckIn(scope: string, operation: QueuedCheckI
 }
 
 export async function queueBadgeReceipt(scope: string, receipt: BadgeReceipt) {
-  const state = await update(scope, current => { current.badgeReceipts = [...(current.badgeReceipts ?? []), receipt]; });
+  const state = await update(scope, current => { current.badgeReceipts = [...(current.badgeReceipts ?? []), receipt]; }, true);
   if (!state) throw rosterExpired();
   return state;
 }
@@ -149,7 +235,8 @@ export async function applySyncResults(scope: string, outcomes: SyncOutcome[], r
     state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
     state.conflicts = outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome));
     state.lastSyncedAt = recordedAt;
-  });
+    delete state.refusal;
+  }, true);
 }
 
 export async function wipeOfflineState(scope: string) {
@@ -159,14 +246,14 @@ export async function wipeOfflineState(scope: string) {
   } finally { db.close(); }
 }
 
+/** Sign-out and session expiry: attendee names go, unsent work waits for the same account (decision 2271). */
 export async function wipeOfflineScopes(prefix: string) {
   const db = await openDatabase();
   try {
     const blobs = await requestValue(
       db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll(),
     ) as StoredBlob[];
-    const matching = blobs.filter((blob) => blob.scope.startsWith(prefix));
-    await deleteScopes(db, [BLOB_STORE], matching.map((blob) => blob.scope));
+    for (const blob of blobs) if (blob.scope.startsWith(prefix)) await removeNames(db, blob.scope);
   } finally { db.close(); }
 }
 
@@ -176,8 +263,6 @@ export async function pruneExpiredOfflineStates() {
     const blobs = await requestValue(
       db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll(),
     ) as StoredBlob[];
-    const expired = blobs.filter((blob) => isExpired(blob.expiresAt));
-    if (!expired.length) return;
-    await deleteScopes(db, [BLOB_STORE], expired.map((blob) => blob.scope));
+    for (const blob of blobs) if (isExpired(blob.expiresAt)) await removeNames(db, blob.scope);
   } finally { db.close(); }
 }

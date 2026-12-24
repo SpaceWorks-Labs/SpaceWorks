@@ -19,10 +19,14 @@ import type {
 } from "./eventCheckInOfflineApi";
 import {
   applySyncResults,
+  countUnsentOfOtherAccounts,
+  isPastSyncDeadline,
+  isSendOnly,
   loadOfflineState,
   pruneExpiredOfflineStates,
   queueBadgeReceipt,
   queueOfflineCheckIn,
+  refuseOfflineState,
   saveOfflineRoster,
   UnsentCheckInsError,
   unsentCount,
@@ -63,6 +67,7 @@ export function OfflineCheckInOperator({
   const [autoAttempted, setAutoAttempted] = useState(false);
   // False until the stored state has been read once: auto-download must not mistake "not loaded yet" for "nothing stored".
   const [loaded, setLoaded] = useState(false);
+  const [others, setOthers] = useState(0);
   const confirming = useRef(false);
   const resolvedRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
@@ -74,11 +79,11 @@ export function OfflineCheckInOperator({
     await pruneExpiredOfflineStates();
     setState(await loadOfflineState(scope));
     setLoaded(true);
+    setOthers(await countUnsentOfOtherAccounts(scope));
   }, [scope]);
 
   const downloadNow = useCallback(async () => {
     setBusy(true); setError(null);
-    let lost = "";
     try {
       // Another tab may have queued work this page has not read yet, so ask the store, not the screen.
       const stored = await loadOfflineState(scope);
@@ -87,15 +92,21 @@ export function OfflineCheckInOperator({
     } catch (cause) {
       if (cause instanceof UnsentCheckInsError) setState(cause.state);
       else if (cause instanceof StructuredApiError && [400, 403, 410].includes(cause.status)) {
-        lost = lostMessage(await loadOfflineState(scope));
-        await wipeOfflineState(scope); setState(null);
+        setState(await refuseOfflineState(scope, cause.message));
       }
-      setError([cause instanceof Error ? cause.message : t`Could not download roster.`, lost].filter(Boolean).join(" "));
+      setError(cause instanceof Error ? cause.message : t`Could not download roster.`);
     }
     finally { setBusy(false); }
   }, [download, scope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  // A page left open past the roster's expiry drops the names then, and offers only to send what is left.
+  const expiresAt = state && !isSendOnly(state) ? state.roster.expires_at : null;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = window.setTimeout(() => { setResolved(null); setScanning(false); void refresh(); }, Math.min(Math.max(Date.parse(expiresAt) - Date.now() + 1000, 0), 2 ** 31 - 1));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, refresh]);
   useEffect(() => {
     const visibility = () => { if (!document.hidden) void refresh(); };
     const connection = () => setOnline(navigator.onLine);
@@ -117,8 +128,8 @@ export function OfflineCheckInOperator({
 
   async function handleScan(value: string) {
     setScanning(false); setError(null);
-    if (!state || Date.now() > Date.parse(state.roster.expires_at)) {
-      setError(t`The offline roster expired. Download it again.`); return;
+    if (!state || isSendOnly(state)) {
+      setError(t`The offline roster expired. Download it again.`); void refresh(); return;
     }
     const find = (roster: OfflineRoster) => roster.registrations.find(
       (row) => row.checkin_token.toLowerCase() === value.trim().toLowerCase(),
@@ -177,7 +188,6 @@ export function OfflineCheckInOperator({
     setBusy(true); setError(null);
     const results: SyncResponse["results"] = [];
     const sentReceipts: BadgeReceipt[] = [];
-    let lost = "";
     try {
       // The stored queue also holds what a second tab recorded.
       const queued = await loadOfflineState(scope);
@@ -198,36 +208,42 @@ export function OfflineCheckInOperator({
     } catch (cause) {
       // Only a revoked or expired lease invalidates the whole device; a refused batch (400) keeps the queue.
       if (cause instanceof StructuredApiError && ([403, 410].includes(cause.status) || cause.code === "checkin_lease_window_changed")) {
-        lost = lostMessage(await loadOfflineState(scope));
-        await wipeOfflineState(scope); setState(null); setResolved(null); setScanning(false); setPrinting(null);
+        setState(await refuseOfflineState(scope, cause.message)); setResolved(null); setScanning(false); setPrinting(null);
       }
-      setError([cause instanceof Error ? cause.message : t`Could not synchronize check-ins.`, lost].filter(Boolean).join(" "));
+      setError(cause instanceof Error ? cause.message : t`Could not synchronize check-ins.`);
       if (results.length || sentReceipts.length) void onSynchronized?.();
     } finally { setBusy(false); }
   }
 
   async function wipe() {
     await wipeOfflineState(scope);
-    setState(null); setResolved(null); setScanning(false); setError(null);
+    setResolved(null); setScanning(false); setError(null);
+    await refresh();
   }
 
   const unsent = unsentCount(state);
+  const sendOnly = state !== null && isSendOnly(state);
+  const tooLate = state !== null && isPastSyncDeadline(state);
   return <section className="mt-3 rounded-lg border border-line bg-panel p-3" aria-labelledby={`${scope}-offline-title`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h4 id={`${scope}-offline-title`} className="font-semibold text-ink">{t`Offline-ready check-in`}</h4><p className="text-xs text-muted">{online ? t`Online · attendee names are encrypted on this device.` : t`Offline · attendee names are encrypted on this device.`}</p></div>
-      <ActionControl className={FOCUS} action={{ label: state ? t`Refresh roster` : t`Download roster`, onClick: () => { void downloadNow(); }, disabled: busy || unsent > 0,
-        disabledReason: unsent && !busy ? t`Synchronize first. Check-ins saved on this device have not been sent yet.` : undefined }} />
+      <ActionControl className={FOCUS} action={{ label: state && !sendOnly ? t`Refresh roster` : t`Download roster`, onClick: () => { void downloadNow(); }, disabled: busy || unsent > 0,
+        disabledReason: !unsent || busy ? undefined : tooLate ? t`Remove the unsent check-ins from this device first.` : t`Synchronize first. Check-ins saved on this device have not been sent yet.` }} />
     </div>
     {state ? <div className="mt-3 grid gap-2 text-sm">
-      <RosterStatus expiresAt={state.roster.expires_at} queued={state.operations.length} lastSyncedAt={state.lastSyncedAt} />
-      <p className="text-xs text-muted">{t`Keep this page open while disconnected. Closing or reloading cannot reopen it offline in this release.`}</p>
+      {sendOnly ? <UnsentWork state={state} tooLate={tooLate} /> : <>
+        <RosterStatus expiresAt={state.roster.expires_at} queued={state.operations.length} lastSyncedAt={state.lastSyncedAt} />
+        <p className="text-xs text-muted">{t`Keep this page open while disconnected. Closing or reloading cannot reopen it offline in this release.`}</p></>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={`desk-button-primary ${FOCUS}`} onClick={() => setScanning(true)}>{t`Scan offline`}</button>
-        <button type="button" className={`desk-button ${FOCUS}`} disabled={!online || busy || !(state.operations.length || state.badgeReceipts?.length)} onClick={syncNow}>{t`Synchronize`}</button>
+        {sendOnly ? null : <button type="button" className={`desk-button-primary ${FOCUS}`} onClick={() => setScanning(true)}>{t`Scan offline`}</button>}
+        {tooLate || (sendOnly && !unsent) ? null : <button type="button" className={`desk-button ${FOCUS}`} disabled={!online || busy || !(state.operations.length || state.badgeReceipts?.length)} onClick={syncNow}>{t`Synchronize`}</button>}
       </div>
       <p aria-live="polite" className="sr-only">{plural(ph({ queuedCount: state.operations.length }), { one: "# queued check-in.", other: "# queued check-ins." })} {plural(ph({ conflictCount: state.conflicts.length }), { one: "# conflict.", other: "# conflicts." })}</p>
       {state.conflicts.length ? <div role="alert" className="rounded-md border border-warn bg-warn-soft p-2 text-warn-ink"><strong>{plural(ph({ conflictsCount: state.conflicts.length }), { one: "# synchronization conflict", other: "# synchronization conflicts" })}</strong><ul className="mt-1 list-disc pl-5">{state.conflicts.map((item) => <li key={item.operation_id}>{offlineSyncOutcomeLabel(item.outcome)}</li>)}</ul></div> : null}
     </div> : <p className="mt-3 text-sm text-muted">{t`No attendee data is stored on this device.`}</p>}
+    {others ? <p className="mt-3 rounded-md border border-warn bg-warn-soft p-2 text-sm text-warn-ink">{plural(ph({ othersCount: others }), {
+      one: "# check-in recorded under another account is still on this device. Sign in with that account to send it.",
+      other: "# check-ins recorded under another account are still on this device. Sign in with that account to send them." })}</p> : null}
     {/* The guest is standing at the door: name large, Confirm full-width on a phone, and the card
         scrolled into view because the scan happens further down the page. */}
     {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirmOnce(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
@@ -235,15 +251,24 @@ export function OfflineCheckInOperator({
       onPrinted={(info) => receipts.record({ registration_id: printing.badge.registration_id, method: "offline", ...info })} /> : null}
     {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
     {scanning ? <div ref={workbenchRef} className="mt-3"><ScanWorkbench onFind={handleScan} onScan={handleScan} searchLabel={t`Find an offline check-in code`} controls={<button className="desk-button" type="button" onClick={() => setScanning(false)}>{t`Done`}</button>} /></div> : null}
-    {state ? <DangerZone title={t`Remove offline attendee data`} consequence={t`The roster and unsynchronized attendance on this device will be removed.`} action={{ label: t`Wipe attendee data`, onClick: wipe, confirm: { title: t`Wipe attendee data from this device?`, message: t`The roster and any check-ins not yet synced are removed from this device. This can't be undone.` } }} /> : null}
+    {state && !sendOnly ? <DangerZone title={t`Remove offline attendee data`} consequence={t`The roster and unsynchronized attendance on this device will be removed.`} action={{ label: t`Wipe attendee data`, onClick: wipe, confirm: { title: t`Wipe attendee data from this device?`, message: t`The roster and any check-ins not yet synced are removed from this device. This can't be undone.` } }} /> : null}
+    {sendOnly && unsent ? <DangerZone title={t`Remove unsent check-ins`} consequence={t`These check-ins were never recorded on the server. Check those guests in again before you remove them.`} action={{ label: t`Remove unsent check-ins`, onClick: wipe, confirm: { title: t`Remove the unsent check-ins from this device?`, message: t`The server never received them, so those guests do not count as checked in. This can't be undone.` } }} /> : null}
   </section>;
 }
 
-/** Added to the error, so nobody believes these guests were recorded. */
-function lostMessage(state: OfflineCheckInState | null) {
-  const lost = state?.operations.length ?? 0;
-  return lost ? plural(ph({ lost }), { one: "# check-in that was not sent was removed from this device. Check that guest in again.",
-    other: "# check-ins that were not sent were removed from this device. Check those guests in again." }) : "";
+/** What is left once the attendee list is gone: never removed without a word (decision 2271). */
+function UnsentWork({ state, tooLate }: { state: OfflineCheckInState; tooLate: boolean }) {
+  const deadline = new Date(state.roster.sync_deadline).toLocaleString(formatLocale());
+  if (!unsentCount(state)) return <p className="text-muted">{t`Everything on this device was sent. Download the roster to scan again.`}</p>;
+  return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
+    <p className="font-semibold">{tooLate
+      ? plural(ph({ unsentWork: unsentCount(state) }), { one: "# record was not sent in time, and the server no longer takes it.", other: "# records were not sent in time, and the server no longer takes them." })
+      : plural(ph({ unsentWork: unsentCount(state) }), { one: "# record on this device has not been sent yet.", other: "# records on this device have not been sent yet." })}</p>
+    <p>{tooLate ? t`Check those guests in again, then remove the records here.` : t`The attendee list was removed from this device. Synchronize before ${ph({ deadline })}.`}</p>
+    {state.refusal ? <p>{t`The server refused the last attempt: ${ph({ refusal: state.refusal })}`}</p> : null}
+    {state.operations.length ? <details><summary className="cursor-pointer">{t`Times these check-ins were recorded`}</summary>
+      <ul className="mt-1 list-disc pl-5">{state.operations.map(item => <li key={item.operation_id}>{new Date(item.reported_occurred_at).toLocaleString(formatLocale())}</li>)}</ul></details> : null}
+  </div>;
 }
 
 /** Roster expiry, queued count (bold) and last sync, each as one whole message. */

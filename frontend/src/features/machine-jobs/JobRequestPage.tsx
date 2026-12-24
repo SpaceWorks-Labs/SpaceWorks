@@ -25,6 +25,7 @@ import { machineIntakeAvailable } from "../inventory/machineIntakeAvailability";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { agreeToLeave } from "../../lib/unsavedWork";
 
 /** Where to send a member a refusal names; the member area holds check-in, the waiver and joining. */
 function refusalAction(error: unknown, memberPath: string): Action | undefined {
@@ -51,7 +52,7 @@ export function JobRequestPage() {
   const member = useMemberIdentity();
   const available = machineIntakeAvailable(bootstrap, makerspaceSlug) && !!bootstrap?.features.includes("machines.job_requests");
   const printingAvailable = bootstrap?.makerspace.slug === makerspaceSlug && Boolean(bootstrap?.modules.includes("machine_service"));
-  const flow = useJobRequest(makerspaceSlug, bootstrap?.features ?? [], search, id => navigate(tenantPath(`member/machine-jobs/${id}`)), available, printingAvailable);
+  const flow = useJobRequest(makerspaceSlug, bootstrap?.features ?? [], search, id => { agreeToLeave(); navigate(tenantPath(`member/machine-jobs/${id}`)); }, available, printingAvailable);
   const { types, type, step, draft, submit } = flow;
 
   if (tenant.mode === "central" && bootstrapQuery.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;

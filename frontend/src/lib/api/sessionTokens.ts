@@ -10,6 +10,7 @@ import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type
 import { browserSessionIdentity } from "./reauthentication";
 import { deskToSignOut, holdDeskSignOut, pendingDeskSignOut, releaseDeskSignOut } from "./deskSignOut";
 import { apiError } from "./errors";
+import { releaseUnsavedWork } from "../unsavedWork";
 
 type Session = { token: string; owner?: string; generation: number; refresh: Promise<boolean> | null };
 const sessions = new Map<SessionContext, Session>();
@@ -60,6 +61,8 @@ export function setAccessToken(token: string, context = currentSessionContext())
 export function clearAccessToken(context = currentSessionContext()) {
   queuePrivacyFreeze(); markSessionUnknown();
   const state = session(context);
+  // A signed-out person can no longer save, so a sign-out or an expired session is never held by "Leave without saving?".
+  if (state.token || state.owner) releaseUnsavedWork();
   state.generation++;
   state.token = "";
   state.owner = undefined;

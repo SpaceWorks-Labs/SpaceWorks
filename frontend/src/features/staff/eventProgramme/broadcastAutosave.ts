@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 import { formatTime } from "../../../lib/format";
 import { communicationKeys } from "../eventCommunicationsApi";
 import type { BroadcastCampaign, BroadcastDraft } from "./broadcastApi";
@@ -84,12 +85,7 @@ export function useDraftDiscard(tenant: number, event: number) {
   });
 }
 
-/** Ask before the tab closes while work is unsaved. */
+/** Ask before the page is left while work is unsaved. */
 export function useUnsavedGuard(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [active]);
+  useUnsavedWork(active);
 }

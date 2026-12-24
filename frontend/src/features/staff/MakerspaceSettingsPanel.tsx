@@ -12,6 +12,7 @@ import { ErrorBlock, Modal } from "../../components/ui";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { staffRequest } from "../../lib/api";
 import { MakerspaceArchiveRequestPanel } from "./MakerspaceArchiveRequestPanel";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { SettingsHub } from "./SettingsHub";
 import { SettingsSectionNav } from "./SettingsSectionNav";
@@ -45,7 +46,7 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
   const location = useLocation();
   const [archiveOpen, setArchiveOpen] = useState(false);
   // Every editor keeps its own unsaved draft; leaving the page would drop it silently, so it asks first (UX-PRO N3).
-  const { content, canLeave, dialog: leaveDialog } = useUnsavedSettingsGuard();
+  const { canLeave } = useUnsavedSettingsGuard();
   const settings = useStaffGet<Makerspace>(
     ["makerspace-settings", makerspace.id],
     `/admin/makerspaces/${makerspace.id}`,
@@ -82,7 +83,7 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
   const section = sections.find(item => item.id === requested);
   const titles = Object.fromEntries(ids.map(id => [id, sections.find(item => item.id === id)?.title ?? id]));
   const shown: SettingsLayoutSection = section
-    ? { ...section, description: section.description ?? settingsSectionHelp(section.id), rows: <div ref={content} className="min-w-0">
+    ? { ...section, description: section.description ?? settingsSectionHelp(section.id), rows: <div className="min-w-0">
       <AreaConsoleLink section={section.id} allowedTabs={allowedTabs} tabHref={tabHref} />{section.rows as ReactNode}</div> }
     // A permission, module or async gate (e.g. hosting availability) hides it right now.
     : { id: requested, title: t`Settings`, rows: <EmptyState title={t`This settings page isn't available`}
@@ -103,8 +104,9 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
           : t`Request archival for this makerspace. A superadmin must confirm before staff access is removed.`,
         action: { label: archivePending ? t`View pending request` : t`Request archival`, onClick: () => setArchiveOpen(true) } }] : []} />
     <Modal open={archiveOpen} onClose={() => setArchiveOpen(false)} title={t`Archive this ${noun}`} size="xl">
-      <MakerspaceArchiveRequestPanel makerspaceId={makerspace.id} canManageMakerspace={canManageMakerspace} />
+      <WholeSpaceFieldset makerspaceId={makerspace.id}>
+        <MakerspaceArchiveRequestPanel makerspaceId={makerspace.id} canManageMakerspace={canManageMakerspace} />
+      </WholeSpaceFieldset>
     </Modal>
-    {leaveDialog}
   </>}</>;
 }

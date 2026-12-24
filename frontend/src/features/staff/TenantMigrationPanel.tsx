@@ -43,6 +43,7 @@ function reachedStage({ approvals, closureDigest, pairings, exports, imports }: 
 export function TenantMigrationPanel({ makerspace }: { makerspace: Makerspace }) {
   const [step, setStep] = useState<number | null>(null);
   const [visited, setVisited] = useState(0);
+  const [typed, setTyped] = useState(false);
   const closure = useQuery({ queryKey: tenantMigrationKeys.closure(makerspace.id), queryFn: () => getDisclosureClosure(makerspace.id) });
   const pairings = useQuery({ queryKey: tenantMigrationKeys.pairings, queryFn: listPairings });
   // Same keys as the stage components, so these share their cache rather than refetching.
@@ -62,7 +63,7 @@ export function TenantMigrationPanel({ makerspace }: { makerspace: Makerspace })
     state={step === null ? { status: "loading" } : { status: "ready" }} current={stages[current].key}
     steps={stages.map((stage, index) => ({ ...stage, state: index === current ? "current" : index <= furthest ? "done" : "todo" }))}
     onStepSelect={key => go(stages.findIndex(stage => stage.key === key))}
-    work={<div className="@container grid gap-6">
+    work={<div className="@container grid gap-6" onChange={() => setTyped(true)}>
       <Callout size="panel" tone="danger" lead={t`This is one-way.`} body={t`Switch-over archives the source space; it isn't deleted, and archives sit outside the purge guarantee.`} />
       {/* A failed list stays inline: the other stages keep working without it. */}
       {pairings.isError ? <ErrorText resource={t`server links`} onRetry={isRetryable(pairings.error) ? () => { void pairings.refetch(); } : undefined} /> : null}
@@ -75,5 +76,5 @@ export function TenantMigrationPanel({ makerspace }: { makerspace: Makerspace })
     </div>}
     footer={{ back: current > 0 ? { label: t`Previous step`, onClick: () => go(current - 1) } : undefined,
       next: { label: current === stages.length - 1 ? t`Review what moves again` : t`Continue to ${ph({ stageLabel: stages[current + 1].label })}`, onClick: () => go((current + 1) % stages.length) } }}
-    onCancel={() => window.history.back()} leaveGuard={t`Your saved migration records stay on the server. Unsaved fields will be lost if you leave this task.`} />}</>;
+    onCancel={() => window.history.back()} leaveGuard={typed ? t`Your saved migration records stay on the server. Unsaved fields will be lost if you leave this task.` : undefined} />}</>;
 }

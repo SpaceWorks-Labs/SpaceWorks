@@ -1,3 +1,4 @@
+import { hasUnsavedWork } from "../unsavedWork";
 import { prefersReducedMotion } from "./motion";
 
 // Route changes use View Transitions where they exist. Only the element marked [data-sw-main]
@@ -34,6 +35,8 @@ export function canTransitionRoute(from: string, to: string): boolean {
   if (typeof document === "undefined" || prefersReducedMotion()) return false;
   if (typeof (document as TransitionDocument).startViewTransition !== "function") return false;
   if (parse(to).origin !== parse(from).origin || isSamePage(from, to)) return false;
+  // Unsaved work may hold this move (LeaveGuard): the page must not freeze for a transition that then waits for an answer.
+  if (hasUnsavedWork()) return false;
   // A theme switch in flight owns the page snapshot.
   return !/\bsw-theme-reveal/.test(document.documentElement.className);
 }

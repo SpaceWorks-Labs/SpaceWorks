@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { guardedRouter } from "../../test/guardedRouter";
 import { PlatformSettingsPanel } from "./PlatformSettingsPanel";
 
 vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../lib/api")>()), staffRequest: vi.fn(() => new Promise(() => {})), publicV1Request: vi.fn(async () => ({})) }));
@@ -13,10 +14,9 @@ function Where() {
 
 function renderPanel(url: string, platformHosting = false, unavailableApps: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}>
+  return render(<QueryClientProvider client={client}>{guardedRouter(
     <Routes><Route path="/admin/platform" element={<PlatformSettingsPanel platformHosting={platformHosting} unavailableApps={unavailableApps} />} />
-      <Route path="*" element={<Where />} /></Routes>
-  </MemoryRouter></QueryClientProvider>);
+      <Route path="*" element={<Where />} /></Routes>, [url]).ui}</QueryClientProvider>);
 }
 
 describe("PlatformSettingsPanel", () => {
@@ -100,9 +100,10 @@ it("asks before any link leaves unsaved platform settings (screens-01b F7)", asy
   fireEvent.change(fee, { target: { value: "50" } });
   const nav = within(screen.getByRole("navigation", { name: "Settings pages" }));
   fireEvent.click(nav.getByRole("link", { name: "Email" }));
-  fireEvent.click(within(screen.getByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Keep editing" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByRole("spinbutton", { name: "Application fee (basis points, 100 = 1%)" })).toHaveValue(50);
   fireEvent.click(nav.getByRole("link", { name: /Data & recovery.*opens its own page/ }));
-  fireEvent.click(within(screen.getByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Leave page" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Leave page" }));
   expect(await screen.findByTestId("where")).toHaveTextContent("/admin/platform-data");
 });

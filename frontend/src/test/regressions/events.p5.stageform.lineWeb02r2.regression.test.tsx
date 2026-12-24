@@ -1,9 +1,12 @@
 // line-web-02 round 2, P5-F7 and F8: the staged form editor keeps pending edits, and the unsaved-changes guard prompts only for real navigation.
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
 
 import { StageForm } from "../../features/events/stagedForms/StageForm";
 import { useUnsavedChanges } from "../../features/events/stagedForms/UnsavedChanges";
+import { guardedRouter } from "../guardedRouter";
 import type { StageResponse } from "../../features/events/stagedForms/types";
 
 const mocked = vi.hoisted(() => ({ response: {} as StageResponse }));
@@ -42,24 +45,24 @@ describe("P5-F7 staged form editor identity", () => {
 });
 
 describe("P5-F8 unsaved-changes link guard", () => {
+  const page = (tree: ReactNode) => {
+    const { router, ui } = guardedRouter(tree, ["/edit"]);
+    render(ui);
+    return router;
+  };
   function Guard() {
     useUnsavedChanges(true);
-    return <div onClick={event => event.preventDefault()}>
-      <a href="/elsewhere">Elsewhere</a>
-      <a href="#section">Same page</a>
-      <a href="/elsewhere" target="_blank">New tab</a>
-      <a href="/file.pdf" download>Download</a>
-    </div>;
+    return <><Link to="/elsewhere">Elsewhere</Link><Link to="#section">Same page</Link><Link to="/elsewhere" target="_blank">New tab</Link><a href="/file.pdf" download onClick={event => event.preventDefault()}>Download</a></>;
   }
-  afterEach(() => vi.restoreAllMocks());
   const click = (name: string, init: MouseEventInit = {}) => fireEvent.click(screen.getByRole("link", { name }), { button: 0, ...init });
 
-  it("P5-F8 asks before leaving through an ordinary link, and cancels the navigation on refusal", () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    render(<Guard />);
-    const notCancelled = click("Elsewhere");
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(notCancelled).toBe(false); // the guard stopped the click before the page could handle it
+  it("P5-F8 asks before leaving through an ordinary link, and cancels the navigation on refusal", async () => {
+    const router = page(<Guard />);
+    click("Elsewhere");
+    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/edit");
   });
   it.each([
     ["a hash link to the same page", "Same page", {}],
@@ -68,10 +71,10 @@ describe("P5-F8 unsaved-changes link guard", () => {
     ["a ctrl-click", "Elsewhere", { ctrlKey: true }],
     ["a meta-click", "Elsewhere", { metaKey: true }],
     ["a shift-click", "Elsewhere", { shiftKey: true }],
-  ])("P5-F8 does not prompt for %s", (_label, name, init) => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    render(<Guard />);
+  ])("P5-F8 does not prompt for %s", async (_label, name, init) => {
+    page(<Guard />);
     click(name, init);
-    expect(confirm).not.toHaveBeenCalled();
+    await act(() => new Promise(done => setTimeout(done, 120)));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

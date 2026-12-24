@@ -7,6 +7,7 @@ import { ErrorText } from "./ErrorText";
 import { GALLERY_ACCEPT } from "./galleryUpload";
 import type { GalleryPhoto } from "./Gallery";
 import { BoxArt } from "../BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export type GalleryEditorProps = {
   photos: GalleryPhoto[];
@@ -96,6 +97,7 @@ function CaptionField({ photo, index, disabled, onSave }: { photo: GalleryPhoto;
   const [value, setValue] = useState(photo.caption ?? "");
   const id = useId();
   const dirty = value.trim() !== (photo.caption ?? "");
+  useUnsavedWork(dirty);
   return (
     <form className="grid gap-1" onSubmit={event => { event.preventDefault(); if (dirty) onSave(value); }}>
       <label htmlFor={id} className="text-sm">{t`Caption for photo ${ph({ number: index + 1 })}`}</label>

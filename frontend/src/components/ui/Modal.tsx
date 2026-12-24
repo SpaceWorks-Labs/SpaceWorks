@@ -12,6 +12,7 @@ import {
 } from "./dialogFocus";
 import { LiveAnnouncer } from "./EmptyState";
 import { usePresence } from "../../lib/motion";
+import { agreeToLeave, useUnsavedWork } from "../../lib/unsavedWork";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -22,6 +23,8 @@ export type ModalProps = {
   onClose: () => void;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   title: string;
+  /** Set the title in the accent face, as `PageHeader` does. */
+  accentTitle?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
   size?: "md" | "xl";
@@ -39,6 +42,7 @@ export function Modal({
   onClose,
   onKeyDown,
   title,
+  accentTitle = false,
   children,
   footer,
   size = "md",
@@ -67,6 +71,8 @@ export function Modal({
   const downOnBackdrop = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // A dirty dialog is unsaved work too: Back, a reload or a closed tab asks as its X does.
+  useUnsavedWork(open && Boolean(confirmDiscard));
   const [discarding, setDiscarding] = useState(false);
   useEffect(() => { if (!open) setDiscarding(false); }, [open]);
   // Escape, a backdrop click and the X all come through here; an explicit footer button calls onClose itself.
@@ -146,7 +152,7 @@ export function Modal({
       >
         <LiveAnnouncer independent>
         <div className="shrink-0 border-b border-line py-4 pr-16 pl-[max(1.25rem,env(safe-area-inset-left))] sm:pl-5">
-          <h2 id={titleId} className="title-panel break-words">
+          <h2 id={titleId} className={`title-panel break-words${accentTitle ? " font-accent" : ""}`}>
             {title}
           </h2>
         </div>
@@ -161,7 +167,7 @@ export function Modal({
     </div>
     {confirmDiscard ? <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={confirmDiscard}
       confirmLabel={t`Discard`} cancelLabel={t`Keep editing`} onCancel={() => setDiscarding(false)}
-      onConfirm={() => { setDiscarding(false); onCloseRef.current(); }} /> : null}
+      onConfirm={() => { setDiscarding(false); agreeToLeave(); onCloseRef.current(); }} /> : null}
     </OverlayPortal>
   );
 }

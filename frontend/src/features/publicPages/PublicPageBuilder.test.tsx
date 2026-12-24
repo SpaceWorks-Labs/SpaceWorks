@@ -6,6 +6,8 @@ import { PublicPageBuilder } from "./PublicPageBuilder";
 import { editorBase, editorKey } from "./pageApi";
 import { editorFixture } from "./pageFixtures";
 import type { EditorState, PageOwner } from "./pageTypes";
+import { Link } from "react-router-dom";
+import { guardedRouter } from "../../test/guardedRouter";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async (original) => ({ ...await original<typeof import("../../lib/api")>(), staffRequest: request }));
@@ -29,7 +31,7 @@ let writes: Array<{ path: string; method: string; body: Record<string, unknown> 
 
 function mount(who: PageOwner = owner) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><PublicPageBuilder owner={who} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}>{guardedRouter(<><PublicPageBuilder owner={who} /><Link to="/elsewhere">Elsewhere</Link></>).ui}</QueryClientProvider>);
   return { client, ...view };
 }
 const edit = async () => fireEvent.click(await screen.findByRole("button", { name: /edit presentation/ }));
@@ -237,13 +239,9 @@ describe("screens-07 F10 and X1", () => {
     expect(await within(bar).findByRole("alert")).toBeVisible();
   });
   it("asks before a link leaves unsaved edits", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     mount();
     await edit();
-    const link = document.createElement("a");
-    link.href = "/elsewhere"; document.body.append(link);
-    fireEvent.click(link);
-    expect(confirm).toHaveBeenCalled();
-    link.remove(); confirm.mockRestore();
+    fireEvent.click(screen.getByRole("link", { name: "Elsewhere" }));
+    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
   });
 });

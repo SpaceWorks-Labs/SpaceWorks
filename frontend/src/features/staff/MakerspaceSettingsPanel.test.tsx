@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MakerspaceSettingsPanel } from "./MakerspaceSettingsPanel";
 import type { Makerspace } from "./StaffPanels";
+import { guardedRouter } from "../../test/guardedRouter";
 const { query, retry } = vi.hoisted(() => ({ query: vi.fn(), retry: vi.fn() }));
 vi.mock("./StaffPanels", () => ({ useStaffGet: query }));
 vi.mock("./ApiClientsTelegramSettings", () => ({ ApiClientsTelegramSettings: () => <label>Telegram bot token<input type="password" /></label> }));
@@ -57,10 +58,10 @@ beforeEach(() => { hosting.available = false; hosting.calls = []; query.mockRetu
 const BASE = "/m/lab/admin/settings";
 function Where() { const location = useLocation(); return <output data-testid="where">{location.pathname}</output>; }
 function mount({ path = `${BASE}/overview`, canManageMakerspace = true, space = makerspace, allowedTabs = [] as string[], isSuperadmin = false } = {}) {
-  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}>
+  return render(<QueryClientProvider client={new QueryClient()}>{guardedRouter(<>
     <MakerspaceSettingsPanel makerspace={space} isSuperadmin={isSuperadmin} canManageMakerspace={canManageMakerspace} allowedTabs={allowedTabs} />
     <Where />
-  </MemoryRouter></QueryClientProvider>);
+  </>, [path]).ui}</QueryClientProvider>);
 }
 const where = () => screen.getByTestId("where").textContent;
 const nav = () => within(screen.getByRole("navigation", { name: "Settings pages" }));
@@ -146,6 +147,7 @@ it("asks before leaving a page whose editor holds unsaved changes", async () => 
     fireEvent.click(nav().getByRole("link", { name: "Payments & billing" }));
     expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(where()).toBe(`${BASE}/general`);
     fireEvent.click(nav().getByRole("link", { name: "Payments & billing" }));
     fireEvent.click(await screen.findByRole("button", { name: "Leave page" }));

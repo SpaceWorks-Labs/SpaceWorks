@@ -1,0 +1,9 @@
+{% load i18n %}{% autoescape off %}{% translate "Someone signed in to a Space Works account asked to use this address for it." %}
+
+{% if link %}{% translate "If that was you, open this link in the browser where you are signed in, and confirm:" %}
+{{ link }}
+
+{% blocktranslate trimmed with minutes=minutes %}It works for {{ minutes }} minutes. If you did not ask for this, ignore this e-mail: nothing changes.{% endblocktranslate %}{% else %}{% translate "This address already belongs to another account, so nothing was changed." %}
+
+{% translate "If that was you, sign in with this address, or keep the address you have. If it was not you, there is nothing to do." %}{% endif %}
+{% endautoescape %}

@@ -5,27 +5,21 @@ import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { PageHelp } from "../help/PageHelp";
 import { previewNotMe, reportNotMe, type NotMeResult } from "./notMeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { SignInLinkPanel } from "./SignInLinkPanel";
+import { useNoReferrer } from "./useNoReferrer";
 
 // The token survives a second render (React's strict mode runs state initialisers twice) but
 // never the address bar: it is read from `#token=` and the fragment is dropped at once.
 let heldToken = "";
-function takeFragmentToken() {
+let heldSignIn = "";
+function takeFragment() {
   if (window.location.hash) {
-    heldToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token") ?? "";
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    heldToken = fragment.get("token") ?? "";
+    heldSignIn = fragment.get("signin") ?? "";
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }
-  return heldToken;
-}
-
-/** Keep this page's address (and so any token) out of every request's Referer. */
-function useNoReferrer() {
-  useEffect(() => {
-    const meta = document.createElement("meta");
-    meta.name = "referrer";
-    meta.content = "no-referrer";
-    document.head.prepend(meta);
-    return () => meta.remove();
-  }, []);
+  return { token: heldToken, signIn: heldSignIn };
 }
 
 /** Who the MFA-reset rule lets reset two-step sign-in for this person, from the server's answer. */
@@ -68,30 +62,37 @@ function plannedLines(removed: NonNullable<NotMeResult["removed"]>) {
 export function NotMePage() {
   useNoReferrer();
   const help = <PageHelp article="member/security-alerts" topic="security alerts" className="flex justify-center" />;
-  const [token] = useState(takeFragmentToken);
+  const [{ token, signIn }] = useState(takeFragment);
   const [state, setState] = useState<"ready" | "sending">("ready");
   const [result, setResult] = useState<NotMeResult>();
   const [error, setError] = useState("");
   const [planned, setPlanned] = useState<NotMeResult["removed"]>();
+  const [byLink, setByLink] = useState(false);
+  const [restores, setRestores] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
     if (!token || asked.current) return;
     asked.current = true;
     // A refused or failed preview leaves the general list; the button then says why.
-    previewNotMe(token).then(answer => setPlanned(answer.removed), () => undefined);
+    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored === true); }, () => undefined);
   }, [token]);
   const send = async () => {
     setState("sending"); setError("");
     try { setResult(await reportNotMe(token)); heldToken = ""; }
     catch (failure) { setState("ready"); setError(authErrorMessage(failure, t`We couldn't secure your account just now. Try again, or reset your password.`)); }
   };
+  if (signIn) return <SignInLinkPanel token={signIn} />;
   if (result) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
       body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
-        <p>{result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
-          : t`Choose a new password from the reset page to sign in again.`}</p>
+        {result.email_restored === true ? <p>{t`Your account uses this e-mail address again.`}</p>
+          : result.email_restored === false ? <p>{t`Another account uses this e-mail address by now, so we couldn't bring it back. Your account has no address. Ask the platform administrator to help you.`}</p> : null}
+        <p>{result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSent", message: "Password sign-in is switched off here, so we emailed you a link that signs you in once. It works for 24 hours." })
+          : result.sign_in_link === "failed" ? t({ id: "auth.notMe.linkFailed", message: "Password sign-in is switched off here and we couldn't email you a sign-in link. Ask the platform administrator to help you back in." })
+          : result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
+          : result.email_restored === false ? null : t`Choose a new password from the reset page to sign in again.`}</p>
         {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}<p>{resetRule(result)}</p></LiveStatus>}
-      primary={{ label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
+      primary={result.sign_in_link ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
   }
   if (!token) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }} title={t`This link is incomplete`}
@@ -101,8 +102,9 @@ export function NotMePage() {
   return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }} eyebrow={t`Security alert`}
     title={t`Didn't do this?`}
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
-      <ul className="grid list-disc gap-1 pl-5"><li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
-        <li>{t`turn off your current password and email you a code to choose a new one.`}</li>
+      <ul className="grid list-disc gap-1 pl-5">{restores ? <li>{t`bring back this e-mail address;`}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
+        <li>{byLink ? t({ id: "auth.notMe.willSendLink", message: "turn off your current password and email you a link that signs you in once;" })
+          : t`turn off your current password and email you a code to choose a new one.`}</li>
         {planned ? plannedLines(planned).map(line => <li key={line}>{line}</li>) : <>
           <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>
           <li>{t({ id: "auth.notMe.willRemoveNew", message: "remove passkeys, authenticator apps and recovery codes added since this activity." })}</li></>}</ul>

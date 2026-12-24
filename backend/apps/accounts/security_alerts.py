@@ -1,7 +1,8 @@
 """Security alert emails with a single-use "this wasn't me" link (#62; lane S-B).
 
 Kinds (``login_security_contract.ALERT_KINDS``): a sign-in from a new device, a password
-change, a second-factor change, an account lockout (at most one an hour). Each is a
+change, a second-factor change, an account lockout (at most one an hour), a changed e-mail
+address (sent to the OLD address, decision 2263d). Each is a
 ``SecurityAlert`` row plus platform mail (``makerspace=None``, stream ``account``, never
 persisted, exempt from every opt-out). The emailed code of the unusual-login check is the
 same kind of mail without a row or link.
@@ -26,7 +27,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from apps.accounts.login_security_contract import (
-    ALERT_LOCKOUT, ALERT_MFA_CHANGED, ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED,
+    ALERT_EMAIL_CHANGED, ALERT_LOCKOUT, ALERT_MFA_CHANGED, ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED,
 )
 
 logger = logging.getLogger(__name__)
@@ -38,10 +39,12 @@ SUBJECTS = {
     ALERT_PASSWORD_CHANGED: gettext_noop("Your Space Works password was changed"),
     ALERT_MFA_CHANGED: gettext_noop("How you sign in to your account changed"),
     ALERT_LOCKOUT: gettext_noop("Sign-in to your Space Works account was paused"),
+    ALERT_EMAIL_CHANGED: gettext_noop("The e-mail address of your Space Works account was changed"),
 }
 EVENTS = {
     ALERT_NEW_DEVICE: "security_login_new_device", ALERT_PASSWORD_CHANGED: "security_password_changed",
     ALERT_MFA_CHANGED: "security_mfa_changed", ALERT_LOCKOUT: "security_account_locked",
+    ALERT_EMAIL_CHANGED: "security_email_changed",
 }
 LOGIN_CODE_EVENT = "security_login_code"
 
@@ -51,7 +54,7 @@ def nonce_digest(nonce):
 
 
 @transaction.atomic
-def create(user, kind, *, network_label=None, ua_label=None):
+def create(user, kind, *, network_label=None, ua_label=None, previous_email=""):
     """Queue one security fact; mailbox first, then other proven personal media."""
     from apps.accounts.models import SecurityAlert
     if getattr(user, "pk", None) is None or user.is_tenant_dump_stub:
@@ -60,6 +63,7 @@ def create(user, kind, *, network_label=None, ua_label=None):
     row = SecurityAlert.objects.create(
         user_id=user.pk, kind=kind, nonce_digest=PLACEHOLDER + secrets.token_hex(31),
         network_label=(network_label or None) and network_label[:120], ua_label=(ua_label or None) and ua_label[:120],
+        previous_email=previous_email,
         sent_at=now, expires_at=now + timedelta(days=settings.SECURITY_ALERT_LINK_TTL_DAYS))
     pk = row.pk
     from apps.accounts import audit_events
@@ -80,6 +84,11 @@ def new_device(user, *, network_label=None, ua_label=None):
 
 def password_changed(user):
     return create(user, ALERT_PASSWORD_CHANGED)
+
+
+def email_changed(user, previous_email):
+    """Told at the address the account had, which is the only one its owner is sure to read."""
+    return create(user, ALERT_EMAIL_CHANGED, previous_email=previous_email)
 
 
 @transaction.atomic

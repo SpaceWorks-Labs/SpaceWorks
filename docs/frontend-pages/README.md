@@ -212,6 +212,7 @@ The console uses `/admin` on a single-space host, `/m/:slug/admin` for a selecte
 | `/admin/reset-password`, `/m/:slug/admin/reset-password` | Console password recovery | Anonymous / recipient with reset proof | [Guide](password-reset.md) |
 | `/account/restore` | Restore an archived account | Former account holder | [Guide](account-restore.md) |
 | `/mfa` | Two-step sign-in settings | Signed-in person / platform account | [Guide](mfa.md) |
+| `/security/email` | Confirm a new e-mail address | Signed-in person who asked for the change | [Guide](security-email.md) |
 | `/security/not-me` | Report an unrecognized sign-in | Security alert recipient | [Guide](security-not-me.md) |
 | `/reauth/callback` | Verification callback | Signed-in person / platform account in a verification flow | [Guide](reauthentication.md) |
 | `/reauth/confirm` | Verification confirmation | Signed-in person / platform account in a verification flow | [Guide](reauthentication.md) |

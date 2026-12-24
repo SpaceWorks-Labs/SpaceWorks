@@ -14,6 +14,7 @@ import { MfaAuthenticatorSection, type MfaStatus } from "./MfaAuthenticatorSecti
 import { MfaRecoveryCodes } from "./MfaRecoveryCodes";
 import { MfaFlow } from "./MfaFlow";
 import type { MfaChallenge } from "./mfaApi";
+import { ChangeEmail } from "./ChangeEmail";
 import { KnownDevicesList } from "./KnownDevicesList";
 import { LinkedSignInList } from "./LinkedSignInList";
 import { PasskeyList } from "./passkeys/PasskeyList";
@@ -79,7 +80,7 @@ export function MfaAccountPage() {
   // Staff enrol here (the console sends them with ?return=); the guide's two-step article covers staff too.
   const helpSpace = tenant?.mode === "single" ? { slug: tenant.slug, enabled_features: tenant.bootstrap?.features ?? [] } : undefined;
   return <SettingsLayout standalone state={status.isLoading || !data ? { status: "loading" } : { status: "ready" }}
-    header={{ title: t`Account security`, subtitle: person ? t`Two-step sign-in, passkeys and the devices you sign in from.` : t`Two-step sign-in for the platform account.`,
+    header={{ title: t`Account security`, subtitle: person ? t`Your e-mail address, two-step sign-in, passkeys and the devices you sign in from.` : t`Two-step sign-in for the platform account.`,
       meta: <HelpLink article="member/two-step-sign-in" makerspace={helpSpace} singleTenant platform={context === "platform"} className="-ml-2" /> }}
     sections={[
       { id: "two-step", title: t`Authenticator app`, rows: data ? <div className="grid gap-4">
@@ -90,6 +91,7 @@ export function MfaAccountPage() {
       ...(person ? [
         { id: "passkeys", title: t`Passkeys`, rows: <PasskeyList onRecoveryCodes={setCodes} onSignedOut={() => signedOut(t`You removed the passkey this browser signed in with. Sign in again to continue.`)} /> },
         { id: "devices", title: t`Remembered devices`, rows: <KnownDevicesList /> },
+        { id: "email", title: t`E-mail address`, rows: <ChangeEmail /> },
         { id: "linked", title: t`Linked sign-in accounts`, rows: <LinkedSignInList /> },
       ] : []),
       { id: "sessions", title: t`Sessions`, rows: <div className="grid gap-4">

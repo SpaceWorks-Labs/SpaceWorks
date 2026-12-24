@@ -70,9 +70,9 @@ CEREMONY_TTL = timedelta(minutes=5)
 NETWORK_IPV4_24, NETWORK_IPV6_64 = "ipv4_24", "ipv6_64"
 NETWORK_GRANULARITIES = (NETWORK_IPV4_24, NETWORK_IPV6_64)
 DEVICE_COOKIE = "sw_device"
-ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED, ALERT_MFA_CHANGED, ALERT_LOCKOUT = (
-    "new_device", "password_changed", "mfa_changed", "lockout")
-ALERT_KINDS = (ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED, ALERT_MFA_CHANGED, ALERT_LOCKOUT)
+ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED, ALERT_MFA_CHANGED, ALERT_LOCKOUT, ALERT_EMAIL_CHANGED = (
+    "new_device", "password_changed", "mfa_changed", "lockout", "email_changed")
+ALERT_KINDS = (ALERT_NEW_DEVICE, ALERT_PASSWORD_CHANGED, ALERT_MFA_CHANGED, ALERT_LOCKOUT, ALERT_EMAIL_CHANGED)
 
 # --- IP access ---------------------------------------------------------------------------
 IP_ALLOW, IP_DENY = "allow", "deny"
@@ -99,6 +99,11 @@ AUDIT_ACTIONS = {
     "auth.passkey_login_failed": "Passkey sign-in failed",
     "auth.security_alert_sent": "Security alert sent",
     "auth.not_me_used": "\"This wasn't me\" used",
+    "auth.sign_in_link_sent": "Sign-in link emailed",
+    "auth.sign_in_link_used": "Signed in with an emailed link",
+    "auth.email_change_requested": "E-mail change requested",
+    "auth.email_changed": "E-mail address changed",
+    "auth.email_change_undone": "E-mail change undone from the old address",
     "auth.ip_auto_blocked": "Address blocked automatically",
     "auth.ip_unblocked": "Address unblocked",
     "auth.captcha_failed": "CAPTCHA failed",
@@ -114,7 +119,7 @@ RETENTION = {
     "accounts.KnownNetwork": ("last_seen", timedelta(days=90), "delete"),
     "accounts.KnownDevice": ("last_verified_at", timedelta(days=180), "delete"),
     "accounts.IPAutoBlock": ("blocked_until", timedelta(days=7), "delete"),
-    "accounts.SecurityAlert": ("expires_at", timedelta(0), "clear network_label and ua_label"),
+    "accounts.SecurityAlert": ("expires_at", timedelta(0), "clear network_label, ua_label and previous_email"),
     "accounts.SecurityAlert#row": ("expires_at", timedelta(days=30), "delete"),
     "accounts.WebAuthnCeremony": ("expires_at", timedelta(days=1), "delete"),
 }

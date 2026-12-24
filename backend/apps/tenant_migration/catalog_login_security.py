@@ -22,7 +22,7 @@ FIELD_NAMES = {
     "accounts.KnownDevice": frozenset("id user device_hmac ua_label created_at last_verified_at revoked_at".split()),
     "accounts.KnownNetwork": frozenset("id user granularity prefix_hmac created_at last_seen".split()),
     "accounts.SecurityAlert": frozenset(
-        "id user kind nonce_digest network_label ua_label sent_at expires_at used_at "
+        "id user kind nonce_digest network_label ua_label previous_email sent_at expires_at used_at "
         "attempt_id delivery_attempts delivery_retry_at delivery_state".split()),
     "accounts.IPAccessRule": frozenset("id cidr action note expires_at created_by created_at".split()),
     "accounts.IPAutoBlock": frozenset("id ip_key network blocked_until created_at".split()),

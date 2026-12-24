@@ -27,7 +27,7 @@ auth-reauth-enrollment-email auth-reauth-enrollment-confirm auth-login auth-mfa 
 auth-mfa-confirm auth-mfa-verify auth-mfa-recovery auth-mfa-disable auth-passkeys-register-options
 auth-passkeys-register-verify auth-passkeys-authenticate-options auth-passkeys-authenticate-verify
 auth-mfa-passkey-options auth-reauth-passkey-options auth-reauth-passkey auth-login-code-resend
-auth-security-alerts-not-me auth-refresh auth-logout auth-logout-all auth-change-password auth-forgot-password
+auth-security-alerts-not-me auth-email-change auth-email-change-confirm auth-refresh auth-logout auth-logout-all auth-change-password auth-forgot-password
 auth-reset-password auth-member-sign-up auth-email-verification-resend auth-email-verification-confirm
 auth-phone-login-start auth-phone-login-confirm auth-phone-link-start auth-phone-link-confirm
 social-nonce social-google social-apple social-oidc social-oidc-browser-start social-oidc-browser-callback

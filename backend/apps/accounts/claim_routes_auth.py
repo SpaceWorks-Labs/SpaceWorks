@@ -122,6 +122,8 @@ AUTH_CLAIM_ROUTES = {
     # Release 2 S-B: remembered devices and the unusual-login code belong to a person's own sign-in.
     **_refused("auth-devices", ("GET", "HEAD"), "claim sessions have no remembered devices"),
     **_refused("auth-device-detail", ("DELETE",), "claim sessions have no remembered devices"),
+    **_refused("auth-email-change", ("POST",), "claim sessions have no e-mail address to change"),
+    **_refused("auth-email-change-confirm", ("POST",), "claim sessions have no e-mail address to change"),
     # Token-only (no authentication classes): a presented claim token is never read.
     ("auth-login-code-resend", "POST"): ControlRoute(),
     ("auth-login-code-resend", "OPTIONS"): AnonymousRead(),

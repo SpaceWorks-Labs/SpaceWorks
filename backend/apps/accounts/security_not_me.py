@@ -11,8 +11,11 @@ one transaction:
   the e-mail address and can link them again), and removes authenticators, passkeys and
   recovery codes added since the earliest alert still unused (decision 2244);
 - turns the password off (``set_unusable_password``) and requests a reset code to the
-  account email through the ordinary recovery queue;
-- marks this alert used and expires every other outstanding alert of the person.
+  account email through the ordinary recovery queue; where password sign-in is off and
+  nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``);
+- from an ``email_changed`` alert, first brings the old address back, so the code goes there (2263d);
+- marks this alert used and expires every other outstanding alert of the person, except the
+  earlier ``email_changed`` ones (``expire_outstanding``).
 
 Older second factors stay, so an e-mail intruder cannot use the link to strip two-step
 sign-in: if the person also lost their authenticator, the answer names who the MFA-reset rule lets reset it. Any refusal is one generic
@@ -29,6 +32,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts import security_sign_in_link
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
 from apps.accounts.security_not_me_methods import plan, remove_added_methods, summary
 
@@ -63,10 +67,20 @@ def _live(alert_id, nonce, *, lock=False):
     return row
 
 
-def expire_outstanding(user, *, now=None):
-    """Every unused alert of ``user`` stops working (an alert used, a reset completed)."""
+def expire_outstanding(user, *, now=None, used=None):
+    """Every unused alert of ``user`` stops working (an alert ``used``, a reset completed).
+
+    Except a link that brings an old address back: only that link itself, or one sent to an address
+    held even earlier, ends it. Otherwise an intruder who moved the account to their own address could
+    kill the owner's link by resetting the password there.
+    """
+    from django.db.models import Q
     from apps.accounts.models import SecurityAlert
-    return SecurityAlert.objects.filter(user_id=user.pk, used_at__isnull=True).update(used_at=now or timezone.now())
+    ends = Q(previous_email="")
+    if used is not None and used.previous_email:
+        ends |= Q(pk__gte=used.pk)
+    return SecurityAlert.objects.filter(ends, user_id=user.pk, used_at__isnull=True).update(
+        used_at=now or timezone.now())
 
 
 def mfa_reset_contacts(user):
@@ -97,13 +111,16 @@ def preview(token):
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
-    return {"preview": True, "removed": summary(plan(user, row))}
+    found = plan(user, row)
+    return {"preview": True, "removed": summary(found),
+            "sign_in_link": security_sign_in_link.needed(user, found),
+            "email_restored": bool(row.previous_email)}
 
 
 def use(token, request):
     alert_id, nonce = _payload(token)
     row = _live(alert_id, nonce)  # cheap refusal before any lock
-    from apps.accounts import audit_events, device_memory
+    from apps.accounts import audit_events, device_memory, email_change
     from apps.accounts.credential_revocation import revoke_all_credentials
     from apps.accounts.models import User
     user = User.objects.filter(pk=row.user_id).first()
@@ -119,16 +136,27 @@ def use(token, request):
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)
         device_memory.revoke_all(locked, now=now)
-        removed = summary(remove_added_methods(locked, row))
+        email_restored = email_change.restore(locked, row)
+        found = remove_added_methods(locked, row)
+        removed = summary(found)
+        link_needed = security_sign_in_link.needed(locked, found)
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
-        expire_outstanding(locked, now=now)
+        expire_outstanding(locked, now=now, used=row)
         audit_events.record_auth_event(locked, "auth.not_me_used", target=locked,
                                        meta={"kind": row.kind, "removed": removed})
         email = (locked.email or "").strip()
         platform = bool(locked.is_superuser or locked.role == User.Role.SUPERADMIN)
-        transaction.on_commit(lambda: _request_reset(email, platform, request))
-    return {"signed_out": True, "password_reset_requested": bool(email), "removed": removed,
+        link_sent = []
+        if link_needed and email:
+            # A reset password would be refused here, so the link is what gets them back in.
+            raw = security_sign_in_link.create(locked)
+            transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw)))
+        else:
+            transaction.on_commit(lambda: _request_reset(email, platform, request))
+    return {"signed_out": True, "email_restored": email_restored if row.previous_email else None,
+            "password_reset_requested": bool(email) and not link_needed, "removed": removed,
+            "sign_in_link": ("sent" if any(link_sent) else "failed") if link_needed else None,
             "mfa_reset": mfa_reset_contacts(locked) if not platform else {"superadmin": True, "space_managers_of": []}}
 
 

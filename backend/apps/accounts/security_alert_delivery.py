@@ -60,7 +60,7 @@ def deliver(alert_id):
         row = SecurityAlert.objects.select_for_update().select_related("user").filter(pk=alert_id).first()
         if row is None or row.delivery_state not in {"queued", "retry"}:
             return False
-        if not row.user.email or row.user.email_verified_at is None:
+        if not row.previous_email and (not row.user.email or row.user.email_verified_at is None):
             _finish(row, "skipped")
             return False
         if row.used_at or row.expires_at <= timezone.now():
@@ -87,7 +87,7 @@ def deliver(alert_id):
             text = render_to_string(f"email/security_{row.kind}.txt", context)
             html = render_to_string(f"email/security_{row.kind}.html", context)
         started = True
-        log = dispatch_email(to_email=row.user.email, subject=subject, text_body=text, html_body=html,
+        log = dispatch_email(to_email=row.previous_email or row.user.email, subject=subject, text_body=text, html_body=html,
             makerspace=None, stream="account", event=EVENTS[row.kind], audience="user",
             connection="platform", persist_body=False, sync=True, recipient_id=row.user_id,
             source_kind=SOURCE, source_id=str(row.pk), source_metadata={"attempt_id": str(row.attempt_id)})
@@ -123,10 +123,12 @@ def recover(limit=100):
 
 def prepare(log):
     # Redacted logs never independently retry: only this module may mint a nonce.
-    return bool(log.text_body and SecurityAlert.objects.filter(pk=log.source_id,
+    from django.db.models import Q
+    to_the_person = (Q(previous_email="", user__email=log.to_email, user__email_verified_at__isnull=False)
+                     | (Q(previous_email=log.to_email) & ~Q(previous_email="")))
+    return bool(log.text_body and SecurityAlert.objects.filter(to_the_person, pk=log.source_id,
         attempt_id=log.source_metadata.get("attempt_id"), delivery_state="sending",
-        user_id=log.recipient_id, user__email=log.to_email, user__email_verified_at__isnull=False,
-        user__is_tenant_dump_stub=False,
+        user_id=log.recipient_id, user__is_tenant_dump_stub=False,
         expires_at__gt=timezone.now(), used_at__isnull=True).exists())
 
 

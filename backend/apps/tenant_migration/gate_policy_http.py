@@ -91,6 +91,7 @@ HTTP_EXEMPTIONS = {
     # Login security S-B: remembered devices, the unusual-login code and "this wasn't me".
     **dict.fromkeys((
         "auth-devices", "auth-device-detail", "auth-login-code-resend", "auth-security-alerts-not-me",
+        "auth-email-change", "auth-email-change-confirm",
     ), "Global sign-in risk state and account-wide revocation are excluded from tenant quiescence."),
     "control-mfa": "Global MFA credential and control-session state is excluded from tenant quiescence.",
     "auth-refresh": "Global user session state is excluded from tenant quiescence.",

@@ -23,6 +23,7 @@ const COPY = (): Record<string, string> => ({
   rp_id_unavailable: t`Passkeys can't be used on this address. Open Space Works from its usual address to use one.`,
   last_factor: t`Staff need a second factor. Set up an authenticator or another passkey before removing this one.`,
   security_alert_used: t`This link was already used or has expired. If you still don't recognise the activity, reset your password.`,
+  email_change_link_invalid: t`This link has expired or belongs to another account. Ask for a new one on your account security page.`,
   staff_network_refused: t`Staff screens of this space only open from its approved networks. Your member area still works.`,
   staff_session_expired: t`Your staff session has ended. Sign in again to keep using staff screens.`,
   mfa_enrollment_required: t`Set up two-step sign-in to keep using staff screens. Your member area still works.`,

@@ -239,6 +239,16 @@ EDIT_FLOW_MATRIX = {
         roles=["tests/account_split/test_p2_password_reset.py::test_legacy_links_cannot_reset_staff_or_platform_even_with_shared_email", "tests/events/programme/communications/test_broadcast_schedule.py::test_deadline_and_confirmation_cannot_be_bypassed_by_old_queue", "tests/messaging/test_barrier_m1h_b.py::test_failed_probe_without_bsuid_cannot_open_with_unmapped_stop"],
         tenancy=["tests/notifications/test_browser_firebase_proof.py::test_completed_switch_fences_other_space_delivery"],
     ),
+    ("auth-email-change", "POST"): E(
+        "generic",
+        states={"live": ["tests/accounts/test_email_change_2263.py::test_a_taken_address_answers_the_same"], "closed_or_archived": ["tests/accounts/test_email_change_2263.py::test_it_needs_a_recent_sign_in"]},
+        roles=["tests/accounts/test_email_change_2263.py::test_it_needs_a_recent_sign_in"],
+        na={"tenancy": "The account changed is always the caller's own; no id is accepted."}),
+    ("auth-email-change-confirm", "POST"): E(
+        "generic",
+        states={"live": ["tests/accounts/test_email_change_2263.py::test_the_address_moves_on_confirmation_and_every_session_ends"], "closed_or_archived": ["tests/accounts/test_email_change_2263.py::test_the_link_works_once_and_only_for_who_asked"]},
+        roles=["tests/accounts/test_email_change_2263.py::test_it_needs_a_recent_sign_in"],
+        na={"tenancy": "The account changed is always the caller's own; no id is accepted."}),
     ("auth-security-alerts-not-me", "POST"): E(
         "generic",
         states={"live": ["tests/accounts/test_security_alert_delivery_recovery.py::test_definite_failure_can_recover_and_unknown_acceptance_is_held", "tests/accounts/test_security_alerts.py::test_completing_a_reset_expires_every_outstanding_alert", "tests/accounts/test_security_alerts.py::test_not_me_is_token_only"], "closed_or_archived": ["tests/accounts/test_security_alerts.py::test_expired_alert_is_refused", "tests/accounts/test_security_delivery_completion.py::test_expired_recovered_link_is_uniformly_refused"]},

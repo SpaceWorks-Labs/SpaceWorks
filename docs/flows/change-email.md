@@ -1,0 +1,69 @@
+# Changing the e-mail address of an account
+
+A person can change the e-mail address of their own account (decision 2263d). The address is an identity: password resets, sign-in links and security alerts go there. So a change needs three proofs: a recent sign-in, control of the new mailbox, and no objection from the old one.
+
+Code: `apps/accounts/email_change.py` (rules), `email_change_mail.py` (the mail to the new address), `views_email_change.py` (routes), `security_not_me.py` (undo). Screens: `ChangeEmail.tsx` on `/mfa`, `ConfirmEmailPage.tsx` on `/security/email`, `NotMePage.tsx` on `/security/not-me`.
+
+## The change
+
+```mermaid
+sequenceDiagram
+    actor P as Person (signed in)
+    participant W as Web app
+    participant A as API
+    participant N as New mailbox
+    participant O as Old mailbox
+    P->>W: types the new address
+    W->>A: POST /auth/email-change
+    A-->>W: 403 recent_reauth_required, if the last proof is older than 10 minutes
+    P->>W: password, passkey or provider sign-in
+    W->>A: POST /auth/email-change (again)
+    alt the address is free
+        A->>N: mail with a signed link (1 hour)
+    else another account uses it
+        A->>N: same subject, a note, no link
+    end
+    A-->>W: the same answer in both cases
+    P->>W: opens the link and presses "Use this address"
+    W->>A: POST /auth/email-change/confirm
+    A->>A: checks account, password, old address and credential generation
+    A->>A: moves the address, ends every session, writes the audit rows
+    A->>O: alert with "This wasn't me" (14 days)
+    A-->>W: changed, sign in again
+```
+
+## The undo
+
+```mermaid
+flowchart TD
+    L[Old mailbox: This wasn't me] --> S[End all sessions, forget devices, turn the password off]
+    S --> Q{Does another account hold the old address now?}
+    Q -- no --> R[Bring the old address back] --> C[Reset code to the old address]
+    Q -- only an unproven sign-up --> X[Release that sign-up] --> R
+    Q -- yes, and it proved it --> E[Leave this account without an address] --> H[The page says to ask the platform administrator]
+```
+
+The reset code is requested only after the address moved back. An intruder's address never receives it.
+
+## Attacks considered
+
+| Attack | What stops it |
+|---|---|
+| A stolen or unattended session changes the address | Recent re-authentication on both the request and the confirmation; the old address is told and can undo it for 14 days. |
+| Finding out who has an account | Taken and free addresses get the same status, text and audit row. The mail has the same subject and is sent through the same call. The confirmation has one refusal for every reason. |
+| Attaching a stranger's address, or a mail scanner opening the link | Opening the page changes nothing. The same signed-in person must press the button, so a link opened by its recipient alone is useless. |
+| Flooding a mailbox | 10 requests an hour per person, 5 an hour per target address, and the platform's mail quota. |
+| Putting text into a mail to a stranger | The mail to the new address names nobody and repeats no text the person can choose. |
+| Using a link twice, or an old link | The link is bound to the password, the current address and the credential generation. The change itself, a new password and "sign out everywhere" end it. |
+| An intruder changes the address, then resets the password to kill the owner's alert | A password reset and other alerts do not end an `email_changed` link. Only that link, or the link of an even earlier address, does. |
+| A chain of changes (A to B to C) | Each proven address gets its own link. Using the link of A ends the later ones; using the link of B leaves A's alive. |
+| Holding the old address with a new sign-up | A sign-up that never proved the address is released when the owner uses the link. |
+| Undoing from an address the account never proved | An unproven old address gets no link. |
+| A personal access token, app token or guest session | Refused: only the person's own browser session may do this. |
+| A manager changes somebody's address | There is no such route. Platform, walk-in and anonymous accounts are refused. |
+
+## Accepted trade-offs
+
+- Whoever controls the old mailbox can undo the change for 14 days. A person whose old mailbox was taken over should secure that mailbox first. Without this window, a stolen session could take the account for good.
+- If someone else proved the old address in the meantime, that person keeps it. The first account then has no address, and the platform administrator helps.
+- Changing the address signs the person out everywhere, this browser included. The remembered device stays, so the next sign-in is not treated as unusual.

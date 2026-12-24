@@ -19,6 +19,8 @@ EMAIL_MODULE_EXEMPT = frozenset({
     ("account", "security_mfa_changed"),
     ("account", "security_account_locked"),
     ("account", "security_login_code"),
+    ("account", "security_email_changed"),
+    ("account", "security_email_change"),
 })
 
 

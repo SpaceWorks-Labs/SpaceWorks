@@ -160,6 +160,7 @@ and hosting other makerspaces are covered in [Quick install](hosting/quick-insta
   [notifications](SOURCE-MAP-NOTIFICATIONS.md), [platform](SOURCE-MAP-PLATFORM.md),
   [recovery](SOURCE-MAP-RECOVERY.md), [booking passes](SOURCE-MAP-BOOKING-PASSES.md),
   [booking reads](SOURCE-MAP-BOOKING-READS.md) and [booking websites](SOURCE-MAP-BOOKING-WEBSITES.md).
+- [How an e-mail address is changed](flows/change-email.md) — the request, the proof, the undo from the old address, and the attacks considered.
 - [Frontend page guides](frontend-pages/README.md) — routes, access, API calls and what changed in 1.0.0.
 - [API guide](api-guide.md) — start here: clients, scopes, signing in Python/JS/curl, tokens, OAuth apps, pagination, errors, limits, versioning.
 - [API client protocol](api-client-protocol.md) — scoped, signed clients for the protected API.

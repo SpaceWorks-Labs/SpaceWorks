@@ -21,6 +21,7 @@ MANDATORY = {
     ("account", "password_reset"), ("account", "email_verification"), ("hardware", "return_reminder"),
     ("account", "security_login_new_device"), ("account", "security_password_changed"),
     ("account", "security_mfa_changed"), ("account", "security_account_locked"), ("account", "security_login_code"),
+    ("account", "security_email_change"), ("account", "security_email_changed"),
     ("hardware", "closed_with_issue"),
 }
 LOG_MODELS = {

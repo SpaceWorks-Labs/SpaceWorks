@@ -19,6 +19,7 @@ ALLOWED_URL_NAMES = frozenset({
     "auth-email-verification-confirm", "auth-email-verification-resend",
     # Safety and erasure paths are never held hostage to a username (SECURITY-REVIEW M16).
     "auth-account-deletion", "auth-change-password", "auth-reset-password", "auth-forgot-password",
+    "auth-email-change", "auth-email-change-confirm",
     "auth-mfa", "auth-mfa-confirm", "auth-mfa-disable", "auth-mfa-enroll", "auth-mfa-recovery", "auth-mfa-verify",
     "auth-passkeys", "auth-passkey-detail", "auth-passkeys-register-options", "auth-passkeys-register-verify",
     "auth-reauth", "auth-reauth-passkey", "auth-reauth-passkey-options", "auth-reauth-phone-start",

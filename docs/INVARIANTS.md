@@ -877,6 +877,14 @@ reachable under normal recovery state.
 - **Tenant-owned append-only/immutability triggers are purge-aware**: DELETE allowed only under GUC
   `current_setting('app.allow_immutable_delete', true)='on'`; UPDATE always blocked (audit/0003 style).
   A new PROTECT-FK + immutable model must add itself to the purge graph **and** the drift-guard.
+- **A colleague's photo may prove a handover** (decisions 2261, 2276): a reviewed issue, a return, a direct issue, a
+  direct return and a problem report accept a photo that another staff member of the same space took; a direct return
+  asks that person's upload right again. The audit row holds both people: its actor recorded the handover,
+  `uploaded_by_id` took the photo. A borrower's photo or one from another space answers a direct return like an
+  unknown one.
+- **A drain outlasts every upload address** (decision 2262): `LONGEST_UPLOAD_URL_SECONDS` is the longest of the four
+  upload lifetimes, both `*_PRESIGN_DRAIN_SECONDS` are raised to it, and `require_drained_ttl` refuses to sign a longer
+  one. A new writer takes its lifetime from those settings, never from a number of its own.
 - **The evidence-photo guard has exactly one other DELETE path** (phase 11): abandoned-upload
   cleanup's transaction-local `app.evidence_abandoned_delete_id = '<exact photo id>'`. It is a
   transaction flag, not a role. The trigger honours it only for that `OLD.id`, only for an
@@ -3833,6 +3841,12 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   recovery queue. No factor is removed; the answer lists who the MFA-reset rule lets reset two-step sign-in
   (`mfa_reset.superadmin`, `mfa_reset.space_managers_of`). Any refusal is 400 `security_alert_used`.
   Completing a password reset also expires every outstanding alert.
+- **Changing one's own address (2263d; `accounts/email_change.py`, `docs/flows/change-email.md`).** `POST auth/email-change`
+  and `/confirm` need the person's own browser session and recent re-authentication. A taken address gets the SAME
+  answer and audit row as a free one; only the mail differs. The link moves nothing until the same signed-in person
+  confirms, then every session ends. A PROVEN old address gets an `email_changed` alert (`SecurityAlert.previous_email`)
+  whose link brings it back BEFORE any reset code is requested. `expire_outstanding` never ends such a link for a
+  reset or another alert, or an intruder could kill the owner's way back. There is no route to change someone else's.
 - **Audit.** `auth.security_alert_sent`, `auth.not_me_used`, `auth.login_risk_challenged`,
   `auth.login_code_sent|failed`, `auth.risk_unverifiable`, `auth.device_remembered|forgotten`; never an
   address, a code or a link. Every MFA, code and social refusal sends `security_signals.login_refused`

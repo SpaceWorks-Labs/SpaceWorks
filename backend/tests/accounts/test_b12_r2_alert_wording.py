@@ -7,7 +7,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 
-@pytest.mark.parametrize("kind", ["new_device", "password_changed", "mfa_changed", "lockout"])
+@pytest.mark.parametrize("kind", ["new_device", "password_changed", "mfa_changed", "lockout", "email_changed"])
 @pytest.mark.parametrize("suffix", ["txt", "html"])
 def test_the_mail_mentions_unlinking(kind, suffix):
     context = {"user": SimpleNamespace(display_name="A", username="a"), "link": "https://x.test/l",

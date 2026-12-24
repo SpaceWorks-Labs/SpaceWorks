@@ -58,6 +58,8 @@ class SecurityAlert(models.Model):
     nonce_digest = models.CharField(max_length=64, unique=True)
     network_label = models.CharField(max_length=120, null=True, blank=True)
     ua_label = models.CharField(max_length=120, null=True, blank=True)
+    # email_changed only: the proven address the account had. The alert goes there and its link brings it back.
+    previous_email = models.EmailField(blank=True, default="", db_default="", editable=False)
     sent_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)

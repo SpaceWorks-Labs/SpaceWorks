@@ -2,6 +2,7 @@ import { freezeBeforeAuthMutation } from "../../lib/api/authFreeze";
 import type { NotMeResult as GeneratedResult } from "../../generated/api";
 import { API_V1_URL } from "../../lib/api";
 import { apiError } from "../../lib/api/errors";
+import type { MfaChallenge, MfaCompleted } from "./mfaApi";
 
 /**
  * `POST auth/security-alerts/not-me` (S-B). Token-only: no cookie and no bearer travel, and a
@@ -9,11 +10,15 @@ import { apiError } from "../../lib/api/errors";
  */
 export type NotMeResult = GeneratedResult & {
   removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean };
+  /** Only for an alert about a changed address: whether the old one is back (decision 2263d). */
+  email_restored?: boolean | null;
+  /** Set where password sign-in is off and a one-time sign-in link replaces the reset. */
+  sign_in_link?: "sent" | "failed" | null;
 };
 
-async function post<T>(body: Record<string, unknown>): Promise<T> {
+async function post<T>(body: Record<string, unknown>, credentials: RequestCredentials = "omit"): Promise<T> {
   const response = await fetch(`${API_V1_URL}/auth/security-alerts/not-me`, {
-    method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+    method: "POST", credentials, referrerPolicy: "no-referrer",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
@@ -23,7 +28,13 @@ async function post<T>(body: Record<string, unknown>): Promise<T> {
 
 /** What the link would remove. Reads only, so it may run before the person confirms. */
 export const previewNotMe = (token: string) =>
-  post<{ preview: boolean; removed: NonNullable<NotMeResult["removed"]> }>({ token, preview: true });
+  post<{ preview: boolean; removed: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean }>({ token, preview: true });
+
+/** Spend a one-time sign-in link. Cookies are included so the new session can be set. */
+export async function signInWithLink(signInToken: string): Promise<MfaChallenge | MfaCompleted> {
+  await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");
+  return post<MfaChallenge | MfaCompleted>({ sign_in_token: signInToken }, "include");
+}
 
 export async function reportNotMe(token: string): Promise<NotMeResult> {
   await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");

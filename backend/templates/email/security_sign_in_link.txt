@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate trimmed with display_name=user.display_name|default:user.username %}Hello {{ display_name }},{% endblocktranslate %}
+
+{% translate "You secured your account. Password sign-in is switched off here, so use this link to sign in, then link your phone or a sign-in provider again:" %}
+
+{{ link }}
+
+{% blocktranslate trimmed with hours=hours %}It works once and expires in {{ hours }} hours. Never share it.{% endblocktranslate %}
+{% endautoescape %}

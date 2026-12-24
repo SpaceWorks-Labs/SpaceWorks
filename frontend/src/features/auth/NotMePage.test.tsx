@@ -74,6 +74,27 @@ describe("NotMePage", () => {
     expect(screen.queryByText("unlink your phone number;")).not.toBeInTheDocument();
   });
 
+  it("says a sign-in link was sent where password sign-in is off", async () => {
+    answers(200, { ...RESULT, password_reset_requested: false, sign_in_link: "sent" });
+    render(<NotMePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText(/we emailed you a link that signs you in once/)).toBeInTheDocument();
+    expect(screen.queryByText(/code to choose a new password/)).not.toBeInTheDocument();
+  });
+
+  it("spends a sign-in link only on the click, with cookies", async () => {
+    window.history.replaceState(null, "", "/security/not-me#signin=one.time");
+    answers(400, { detail: "raw", code: "security_alert_used" });
+    render(<NotMePage />);
+    expect(window.location.hash).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link was already used or has expired.");
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(init.body)).toEqual({ sign_in_token: "one.time" });
+  });
+
   it("says which sign-in methods were removed", async () => {
     answers(200, { ...RESULT,
       removed: { phone: true, providers: ["google"], authenticator: false, passkeys: 2, recovery_codes: false } });
@@ -101,5 +122,27 @@ describe("NotMePage", () => {
     render(<FreshPage />);
     expect(screen.getByRole("heading", { level: 1, name: "This link is incomplete" })).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// Decision 2263d: the alert that goes to the address an account had brings that address back.
+describe("NotMePage for a changed e-mail address", () => {
+  const open = async (restored: boolean) => {
+    answers(200, { ...RESULT, preview: true, email_restored: true, removed: { phone: false, providers: [], authenticator: false, passkeys: 0, recovery_codes: false } });
+    render(<NotMePage />);
+    expect(await screen.findByText("bring back this e-mail address;")).toBeVisible();
+    answers(200, { ...RESULT, password_reset_requested: restored, email_restored: restored });
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+  };
+
+  it("says before and after that the address comes back", async () => {
+    await open(true);
+    expect(await screen.findByText("Your account uses this e-mail address again.")).toBeVisible();
+  });
+
+  it("says so when another account has the address by now", async () => {
+    await open(false);
+    expect(await screen.findByText(/Another account uses this e-mail address by now/)).toBeVisible();
+    expect(screen.queryByText(/Choose a new password from the reset page/)).toBeNull();
   });
 });

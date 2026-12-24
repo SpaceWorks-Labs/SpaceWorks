@@ -1,0 +1,174 @@
+"""Changing the e-mail address of one's own account (decision 2263d; `docs/flows/change-email.md`).
+
+``request_change`` mails a signed link to the NEW address; ``confirm`` takes it from the same signed-in
+person and moves the address. The token keeps no row: it is bound to the account, its password, its
+current address and its credential generation, so any of these changing (the change itself, a password
+change, "sign out everywhere", "this wasn't me") ends every link still out.
+
+A taken address gives the caller the same answer; the mail to that address then says so instead of
+carrying a link. The OLD address gets the "this wasn't me" alert, whose link brings it back (``restore``).
+"""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.core import signing
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+from django.utils.translation import gettext
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+
+from apps.accounts import audit_events, device_memory, email_change_mail, security_alerts
+from apps.accounts.credential_revocation import revoke_sessions_only
+from apps.accounts.models import User
+from apps.accounts.password_reset_crypto import credential_fingerprint
+from apps.accounts.principal_guards import is_anonymous_requester
+from apps.accounts.services_registration_release import (
+    SELF_REGISTRATION_HOLD_TTL, _normalize_email, _release_self_registration, _self_registration_is_releasable,
+)
+from apps.accounts.staff_identity import is_person, person_q
+from apps.makerspaces.limits import reserve_platform_otp_quota
+
+LINK_TTL = timedelta(hours=1)
+TOKEN_SALT = "accounts.email_change"
+
+
+class EmailChangeUnavailable(APIException):
+    status_code = 503
+
+    def __init__(self):
+        super().__init__({"detail": gettext("E-mail is not set up here, so your address can't be changed right now."),
+                          "code": "email_unavailable"})
+
+
+class EmailChangeLinkInvalid(ValidationError):
+    """One answer for every refused link, so it never says whether the address was taken meanwhile."""
+
+    def __init__(self):
+        super().__init__({"detail": gettext("This link has expired or belongs to another account."),
+                          "code": "email_change_link_invalid"})
+
+
+def _require_own_account(user):
+    if not is_person(user) or user.is_walk_in or is_anonymous_requester(user):
+        raise PermissionDenied(gettext("The e-mail address of this account can't be changed here."))
+
+
+def _proof(user, generation):
+    """What the link was asked for with; computed for the generation given, since confirming moves it on by one."""
+    from copy import copy
+
+    then = copy(user)
+    then.credential_generation = generation
+    return credential_fingerprint(then, _normalize_email(user.email))
+
+
+def _holder(user, address):
+    return User.objects.filter(person_q(), email__iexact=address).exclude(pk=user.pk).first()
+
+
+def _blocks(holder, now):
+    """An abandoned sign-up that never proved this address does not keep it from whoever does prove it."""
+    return holder is not None and not _self_registration_is_releasable(holder, now + SELF_REGISTRATION_HOLD_TTL)
+
+
+def request_change(user, address):
+    """Mail the new address. The caller proved recent sign-in; nothing on the account changes yet."""
+    from apps.integrations.email import email_enabled
+
+    _require_own_account(user)
+    address = _normalize_email(address)
+    if address == _normalize_email(user.email):
+        raise ValidationError({"email": gettext("This is already the address of your account.")})
+    if not email_enabled():
+        raise EmailChangeUnavailable()
+    link = None
+    if not _blocks(_holder(user, address), timezone.now()):
+        token = signing.dumps({"u": user.pk, "e": address, "p": _proof(user, user.credential_generation)}, salt=TOKEN_SALT)
+        link = f"{(settings.PUBLIC_APP_BASE_URL or '').rstrip('/')}/security/email#token={token}"
+    audit_events.record_auth_event(user, "auth.email_change_requested", target=user,
+                                   meta={"email_hash": audit_events.fingerprint(address)})
+    if reserve_platform_otp_quota():
+        email_change_mail.send(user, address, link, minutes=int(LINK_TTL.total_seconds() // 60))
+
+
+def _payload(user, token):
+    try:
+        data = signing.loads(token, salt=TOKEN_SALT, max_age=LINK_TTL)
+    except (signing.BadSignature, TypeError, ValueError):
+        raise EmailChangeLinkInvalid() from None
+    if (not isinstance(data, dict) or data.get("u") != user.pk or not isinstance(data.get("e"), str)
+            or not isinstance(data.get("p"), str)):
+        raise EmailChangeLinkInvalid()
+    return data["e"], data["p"]
+
+
+def _take(user, address, now):
+    """Give a locked account an address its owner just proved; False when another account keeps it."""
+    holder = _holder(user, address)
+    if holder is not None:
+        holder = User.objects.select_for_update().get(pk=holder.pk)
+        if _blocks(holder, now):
+            return False
+        _release_self_registration(holder, now)
+    before = user.email
+    try:
+        with transaction.atomic():
+            user.email = address
+            user.save(update_fields=["email"])
+    except IntegrityError:
+        user.email = before
+        return False
+    # save() clears the stamp of a changed address, so it is written after it, as at sign-up.
+    User.objects.filter(pk=user.pk).update(email_verified_at=now)
+    user.email_verified_at = now
+    return True
+
+
+def confirm(user, token, request):
+    """Move the address and end every session, this one included. Returns the new address."""
+    _require_own_account(user)
+    address, proof = _payload(user, token)
+    device = device_memory.lookup(request, user)
+    now = timezone.now()
+    with transaction.atomic():
+        # Shared credential lock order: revoke before taking the account row.
+        revoke_sessions_only(user, reason="account.email_changed", actor=user)
+        locked = User.objects.select_for_update().get(pk=user.pk)
+        _require_own_account(locked)
+        if (not locked.is_active or locked.deletion_requested_at is not None
+                or not constant_time_compare(proof, _proof(locked, locked.credential_generation - 1))):
+            raise EmailChangeLinkInvalid()
+        # Only a proven old address may undo the change: an unproven one could be a stranger's.
+        previous = _normalize_email(locked.email) if locked.email_verified_at else ""
+        if not _take(locked, address, now):
+            raise EmailChangeLinkInvalid()
+        device_memory.restore(device)
+        audit_events.record_auth_event(locked, "auth.email_changed", target=locked, meta={
+            "email_hash": audit_events.fingerprint(address), "previous_email_hash": audit_events.fingerprint(previous)})
+        audit_events.record_auth_event(locked, "member.email_verified", target=locked,
+                                       meta={"email_hash": audit_events.fingerprint(address)})
+        if previous:
+            security_alerts.email_changed(locked, previous)
+    from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
+    adopt_pending_memberships_for_user(locked)
+    return address
+
+
+def restore(user, alert):
+    """"This wasn't me" from the old address: bring it back on a locked account. True when it is back.
+
+    If another account proved that address meanwhile, this one keeps no address at all: the address an
+    intruder chose must never receive the reset code.
+    """
+    if not alert.previous_email or not is_person(user):
+        return False
+    if _normalize_email(user.email) == alert.previous_email:
+        return True
+    restored = _take(user, alert.previous_email, timezone.now())
+    if not restored:
+        user.email = ""
+        user.save(update_fields=["email"])
+    audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={"restored": restored})
+    return restored

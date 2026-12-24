@@ -2,7 +2,7 @@
 
 - ``KnownNetwork``: deleted 90 days after it was last seen;
 - ``KnownDevice``: deleted 180 days after its last completed sign-in (revoked ones too);
-- ``SecurityAlert``: labels cleared once the link expires, the row deleted 30 days later;
+- ``SecurityAlert``: labels and the old address cleared once the link expires, the row deleted 30 days later;
 - ``WebAuthnCeremony``: deleted one day after it expired.
 
 Each model is purged on its own so one failure never stops the others; bounded by the
@@ -43,8 +43,9 @@ def purge_login_risk_state(now=None):
             deleted[label] = 0
     try:
         deleted["accounts.SecurityAlert#labels"] = SecurityAlert.objects.filter(
-            expires_at__lte=now).exclude(network_label__isnull=True, ua_label__isnull=True).update(
-            network_label=None, ua_label=None)
+            expires_at__lte=now).exclude(
+            network_label__isnull=True, ua_label__isnull=True, previous_email="").update(
+            network_label=None, ua_label=None, previous_email="")
     except Exception:
         logger.exception("login_risk_purge_failed", extra={"model": "accounts.SecurityAlert#labels"})
         deleted["accounts.SecurityAlert#labels"] = 0

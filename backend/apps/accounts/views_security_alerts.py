@@ -1,6 +1,8 @@
 """'This wasn't me' (lane S-B). Token-only: no cookie or bearer is read, so the route is
-CSRF-exempt by construction and a signed-in browser adds no authority to it."""
+CSRF-exempt by construction and a signed-in browser adds no authority to it. The one-time sign-in link
+of decision 2244 posts here too; only that call sets a session."""
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -8,18 +10,26 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts import security_not_me
-from apps.accounts.auth_cookies import clear_refresh_cookies
+from apps.accounts import device_memory, security_not_me, security_sign_in_link
+from apps.accounts.auth_cookies import assert_sign_in_origin, clear_refresh_cookies, set_refresh_cookies
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.openapi_errors import errors
 
 
 class NotMeRequestSerializer(serializers.Serializer):
-    token = serializers.CharField(max_length=512, write_only=True,
+    token = serializers.CharField(max_length=512, write_only=True, required=False,
                                   help_text="The value after `#token=` in the alert link.")
+    sign_in_token = serializers.CharField(
+        max_length=128, write_only=True, required=False,
+        help_text="The value after `#signin=` in the one-time sign-in link. Send this or `token`.")
     preview = serializers.BooleanField(
         required=False, default=False,
         help_text="Only list what using the link would remove (`preview` and `removed`); changes nothing.")
+
+    def validate(self, attrs):
+        if ("token" in attrs) == ("sign_in_token" in attrs):
+            raise serializers.ValidationError({"token": gettext("This field is required.")})
+        return attrs
 
 
 class MfaResetContactSerializer(serializers.Serializer):
@@ -43,10 +53,16 @@ class NotMeRemovedSerializer(serializers.Serializer):
 
 class NotMeResultSerializer(serializers.Serializer):
     signed_out = serializers.BooleanField()
+    email_restored = serializers.BooleanField(
+        allow_null=True, help_text="Set for an alert about a changed address: true when the old address is back, "
+                                   "false when another account uses it by now (this account then has no address).")
     password_reset_requested = serializers.BooleanField(
         help_text="A reset code was requested for the account email (sent unless recovery mail is off).")
     mfa_reset = MfaResetContactsSerializer()
     removed = NotMeRemovedSerializer(help_text="The sign-in methods this use removed from the account.")
+    sign_in_link = serializers.ChoiceField(
+        choices=["sent", "failed"], allow_null=True,
+        help_text="Set where password sign-in is off and nothing else was left: a one-time link was e-mailed.")
 
 
 class SecurityAlertNotMeView(APIView):
@@ -63,7 +79,9 @@ class SecurityAlertNotMeView(APIView):
             "and requests a reset code to the account email. Unlinks every phone number and social sign-in, and "
             "removes authenticators, passkeys and recovery codes added since the earliest alert of the person "
             "that is still unused and unexpired; older second factors are kept. With `preview: true` it only "
-            "answers `{preview, removed}`. The link works once; "
+            "answers `{preview, removed, sign_in_link, email_restored}`. Where password sign-in is off and no way in would "
+            "be left, a one-time sign-in link (24 hours) is e-mailed; posting it as `sign_in_token` answers "
+            "like a sign-in: a session, or a second-factor challenge. The link works once; "
             "using any alert, or completing a password reset, expires every other alert. Refusals are "
             "`security_alert_used` (400)."),
         responses={200: NotMeResultSerializer,
@@ -73,6 +91,8 @@ class SecurityAlertNotMeView(APIView):
     def post(self, request):
         serializer = NotMeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if "sign_in_token" in serializer.validated_data:
+            return self._sign_in(request, serializer.validated_data["sign_in_token"])
         if serializer.validated_data["preview"]:
             response = Response(security_not_me.preview(serializer.validated_data["token"]))
             response["Cache-Control"] = "no-store"
@@ -80,5 +100,17 @@ class SecurityAlertNotMeView(APIView):
         response = Response(security_not_me.use(serializer.validated_data["token"], request))
         # The browser that opened the link may hold this account's session: end it here too.
         clear_refresh_cookies(response, request=request)
+        response["Cache-Control"] = "no-store"
+        return response
+
+    @staticmethod
+    def _sign_in(request, raw):
+        assert_sign_in_origin(request)
+        result = security_sign_in_link.redeem(raw, request)
+        refresh = result.pop("refresh", None)
+        response = Response(result)
+        if refresh:
+            set_refresh_cookies(response, refresh, request)
+            device_memory.attach(response, request)
         response["Cache-Control"] = "no-store"
         return response

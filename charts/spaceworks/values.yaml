@@ -11,6 +11,8 @@ imageTag: ""
 imagePullPolicy: IfNotPresent
 replicas: 1
 workers: 3
+# Threads of the live-updates process. Four stay free for health checks; each other one holds one open screen.
+liveThreads: 32
 runtimeSecret: ""
 releaseSecret: ""
 # Used only in explicit host-supervised mode; existing prepared authority required.

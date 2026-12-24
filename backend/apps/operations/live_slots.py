@@ -23,7 +23,7 @@ _open = Counter()
 
 def _process_cap():
     threads = int(os.environ.get("LIVE_THREADS") or 32)
-    return getattr(settings, "LIVE_MAX_STREAMS", max(threads - SPARE_THREADS, 1))
+    return getattr(settings, "LIVE_MAX_STREAMS", max(threads - SPARE_THREADS, 0))
 
 
 def open_streams():

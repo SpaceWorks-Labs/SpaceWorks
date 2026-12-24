@@ -81,6 +81,9 @@ def main(argv=None):
 
             run_release()
             return 0
+        if argv[0] == "live":
+            # The stream cap is read from LIVE_THREADS: it must be the number of threads actually started.
+            os.environ["LIVE_THREADS"] = command[command.index("--threads") + 1]
         os.execvp(command[0], command)
     except DeploymentConfigurationError as exc:
         print(str(exc), file=sys.stderr)

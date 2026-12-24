@@ -52,7 +52,7 @@ spec:
           {{- if eq .name "backend" }}
           args: [--role, backend, sh, -c, {{ printf "python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers %v --config python:config.gunicorn_metrics" $root.Values.workers | quote }}]
           {{- else if eq .name "live" }}
-          args: [--role, backend, gunicorn, config.wsgi:application, --bind, "0.0.0.0:8000", --worker-class, gthread, --threads, "20", --timeout, "0", --config, "python:config.gunicorn_metrics"]
+          args: [--role, backend, gunicorn, config.wsgi:application, --bind, "0.0.0.0:8000", --worker-class, gthread, --threads, {{ $root.Values.liveThreads | quote }}, --timeout, "0", --config, "python:config.gunicorn_metrics"]
           {{- else if eq .name "worker" }}
           args: [--role, worker, celery, -A, config, worker, --loglevel=info]
           {{- else if eq .name "beat" }}
@@ -68,6 +68,9 @@ spec:
                 name: {{ required "runtimeSecret is required; no maintenance credentials" $root.Values.runtimeSecret | quote }}
           env:
             {{- include "spaceworks.env" $root | nindent 12 }}
+            {{- if eq .name "live" }}
+            - {name: LIVE_THREADS, value: {{ $root.Values.liveThreads | quote }}}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}

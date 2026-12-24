@@ -1061,7 +1061,7 @@ Status: ok = reachable by a native token with the same checks as the web session
 | GET | `/admin/makerspaces/{makerspace_id}/incidents` | `api_v1_admin_makerspaces_incidents_retrieve` | ok | native staff grant + X-Makerspace-Id |
 | POST | `/admin/makerspaces/{makerspace_id}/incidents` | `api_v1_admin_makerspaces_incidents_create` | ok | native staff grant + X-Makerspace-Id |
 | GET | `/admin/makerspaces/{makerspace_id}/induction-events` | `api_v1_admin_makerspaces_induction_events_list` | ok | native staff grant + X-Makerspace-Id |
-| GET | `/admin/makerspaces/{makerspace_id}/invitation-requests` | `api_v1_admin_makerspaces_invitation_requests_list` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
+| GET | `/admin/makerspaces/{makerspace_id}/invitation-requests` | `api_v1_admin_makerspaces_invitation_requests_list` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only); since 1.0.0 the answer is a page `{count, next, previous, results, pending_count}` of 24 rows, not an array |
 | GET | `/admin/makerspaces/{makerspace_id}/issues` | `api_v1_admin_makerspaces_issues_list` | ok | native staff grant + X-Makerspace-Id |
 | POST | `/admin/makerspaces/{makerspace_id}/issues` | `api_v1_admin_makerspaces_issues_create` | ok | native staff grant + X-Makerspace-Id |
 | POST | `/admin/makerspaces/{makerspace_id}/issues/photos` | `api_v1_admin_makerspaces_issues_photos_create` | ok | native staff grant + X-Makerspace-Id |

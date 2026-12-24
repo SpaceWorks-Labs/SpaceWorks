@@ -49,9 +49,9 @@ def assert_control(case, response, witness):
     else:
         imported_id, unit_id = witness
         if case == IMPORTED:
-            assert (imported_id, "record_only") in {(row["id"], row["status"]) for row in data}
+            assert (imported_id, "record_only") in {(row["id"], row["status"]) for row in data["results"]}
         elif case == QUEUE:
             assert (imported_id, unit_id, "pending") in {
-                (row["id"], row["unit_id"], row["review_status"]) for row in data}
+                (row["id"], row["unit_id"], row["review_status"]) for row in data["results"]}
         else:
             assert data == {"id": imported_id, "review_status": "approved" if case == APPROVE else "rejected"}

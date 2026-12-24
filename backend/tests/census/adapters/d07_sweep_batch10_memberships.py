@@ -180,7 +180,9 @@ def command(case, world):
 def assert_control(case, prepared, response, witness):
     # 1290 sweep: match the returned lifecycle row to the addressed fixture in addition to the declared witness; backend/apps/admin_api/views_membership_desk.py:67-126 and views_membership_records.py:26-107
     data = getattr(response, "data", None)
-    if case in {PLANS, TERMS_LIST, CONSENTS, INVITE_LINKS, ERASURE_QUEUE}:
+    if case == ERASURE_QUEUE:
+        assert witness.pk in {row["id"] for row in data["results"]}
+    elif case in {PLANS, TERMS_LIST, CONSENTS, INVITE_LINKS}:
         assert witness.pk in {row["id"] for row in data}
     elif case in QUERY_CASES:
         assert (data["count"], [row["id"] for row in data["results"]]) == (1, [witness.pk])

@@ -6,6 +6,7 @@ from rest_framework.exceptions import APIException, NotFound
 from apps.accounts.staff_identity import is_person
 from apps.accounts import rbac
 from apps.accounts.claim_sessions import claim_context
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_account_profile import AccountProject
 from apps.makerspaces.platform import module_enabled
@@ -52,6 +53,8 @@ def require_staff(actor, space, *, settings=False):
     action = rbac.Action.MANAGE_MAKERSPACE if settings else rbac.Action.MANAGE_MEMBERS
     if not rbac.can(actor, action, space.pk):
         raise PresenceError("presence_permission_denied", gettext("Presence permission is required here."), status_code=403)
+    if settings:  # decision 2296: whole-space settings; reads never come through here
+        require_space_wide(actor, space.pk, action)
 
 
 def presets(space):

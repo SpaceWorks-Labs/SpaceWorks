@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from .display import present_rows
 from .policy import require_enabled
@@ -21,11 +22,14 @@ from .services import end_session, staff_check_in
 from .schema import ERRORS
 
 
-def staff_space(request, makerspace_id, *, settings=False):
+def staff_space(request, makerspace_id, *, settings=False, write=False):
+    """`write`: changing a whole-space setting needs whole-space authority; reading it does not (decision 2296)."""
     action = rbac.Action.MANAGE_MAKERSPACE if settings else rbac.Action.MANAGE_MEMBERS
     space = get_object_or_404(rbac.scope_by_action_or_local_staff(request.user, action, servable_queryset(), field="id"), pk=makerspace_id)
     require_enabled(space)
     require_action(request.user, action, space.pk)
+    if write:
+        require_space_wide(request.user, space.pk, action)
     return space
 
 
@@ -104,7 +108,7 @@ class PresencePrivacyView(StaffPresenceView):
     @extend_schema(summary="Update presence privacy settings",
                    tags=["Presence staff"], request=PresencePrivacySerializer, responses={200: PresencePrivacySerializer, **ERRORS})
     def patch(self, request, makerspace_id):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         serializer = PresencePrivacySerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         return Response(PresencePrivacySerializer(update_settings(request.user, space, serializer.validated_data)).data)

@@ -38,7 +38,7 @@ class StaffNowConfigView(StaffPresenceView):
     @extend_schema(summary="Update the public now page settings",
                    tags=["Presence staff"], request=NowConfigSerializer, responses={200: NowConfigResponseSerializer, **ERRORS})
     def put(self, request, makerspace_id):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         serializer = NowConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

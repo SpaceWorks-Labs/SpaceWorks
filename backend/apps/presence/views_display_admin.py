@@ -58,7 +58,7 @@ class DisplayListClaimView(StaffPresenceView):
                                "`paired_displays_quota_reached` at the space's limit; 429 after too many wrong "
                                "codes (per person, and `display_claim_throttled` per space).")
     def post(self, request, makerspace_id):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayClaimSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -71,7 +71,7 @@ class DisplayDetailView(StaffPresenceView):
     @extend_schema(summary="Update a display",
                    tags=["Space displays"], request=DisplayConfigSerializer, responses={200: DisplayAdminSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -82,7 +82,7 @@ class DisplayDetailView(StaffPresenceView):
                    tags=["Space displays"], request=None, responses={204: None, **ERRORS},
                    description="Unpair: the screen's secret stops working immediately.")
     def delete(self, request, makerspace_id, pk):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         display_pairing.unpair(request.user, space, pk)
         return Response(status=204)
 
@@ -95,7 +95,7 @@ class DisplayProvisionView(StaffPresenceView):
                                "the fragment. For players that cannot type a code, such as Anthias. The address is "
                                "returned here and by New address only; lists never show it again.")
     def post(self, request, makerspace_id):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -112,7 +112,7 @@ class DisplayRotateLinkView(StaffPresenceView):
                    description="Issue a new address for a screen; the old one stops working at once. The new "
                                "address is in `url` of this response only.")
     def post(self, request, makerspace_id, pk):
-        space = staff_space(request, makerspace_id, settings=True)
+        space = staff_space(request, makerspace_id, settings=True, write=True)
         row, _secret = display_pairing.rotate_link(request.user, space, pk)
         from .anthias_sync import schedule_sync
         schedule_sync(row)  # players hold the old address until the next sync

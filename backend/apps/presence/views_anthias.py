@@ -64,7 +64,7 @@ def _player_row(player):
 
 
 def _space(request, makerspace_id):
-    space = staff_space(request, makerspace_id, settings=True)
+    space = staff_space(request, makerspace_id, settings=True, write=True)
     if not anthias_sync.anthias_enabled(space):
         raise feature_off(FEATURE)
     return space

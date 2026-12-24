@@ -15,6 +15,7 @@ import { StocktakeShelfGuide } from "../shelf/StocktakeShelfGuide";
 import { isRetryable } from "../../../lib/api/errors";
 import { LocalSearchPicker } from "./LocalSearchPicker";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { afterRecord, changeMode, chooseProduct, chooseUnit, EMPTY_COUNT, type CountForm } from "./stocktakeCountForm";
 
 type StocktakeRow = { id: number; status: string; notes: string; container: number | null };
 type StocktakeLine = {
@@ -40,6 +41,8 @@ type StocktakeScanResult = {
   label?: string;
   asset_tag?: string;
   name?: string;
+  /** The unit's recorded status; the server leaves it out of a blind count. */
+  status?: string;
 };
 
 const CONDITIONS = ["available", "damaged", "lost", "unknown"];
@@ -49,16 +52,9 @@ const CONDITIONS = ["available", "damaged", "lost", "unknown"];
 // a counted quantity per product, then shows expected/counted/variance from the detail.
 export function CountSection({ makerspace, stocktakeId, readOnly = false }: { makerspace: Makerspace; stocktakeId: number; readOnly?: boolean }) {
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<"product" | "asset">("product");
-  const [productId, setProductId] = useState("");
-  const [assetId, setAssetId] = useState("");
-  const [containerId, setContainerId] = useState("");
-  const [counted, setCounted] = useState("0");
-  // screens-02a F1: a unit is either here or missing. The unit that was scanned is in the counter's hand, so it is here.
-  const [present, setPresent] = useState(true);
-  const [scannedAsset, setScannedAsset] = useState("");
-  const [condition, setCondition] = useState("available");
-  const [notes, setNotes] = useState("");
+  const [form, setForm] = useState<CountForm>(EMPTY_COUNT);
+  const { mode, productId, assetId, containerId, counted, present, condition, notes } = form;
+  const change = (values: Partial<CountForm>) => setForm(current => ({ ...current, ...values }));
   // UX-B: a scan note carries its tone (no English-prefix test), and a wedge scanner cannot overlap resolves.
   const [scanNote, setScanNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -78,31 +74,27 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
   const assetName = (id: number | null) => (id ? knownTags[id] : undefined) ?? (id ? t`Unit #${id}` : "-");
   const containerName = (id: number | null) => containers.data?.results.find((container) => container.id === id)?.label ?? (id ? t`Container #${ph({ id })}` : "-");
 
-  const scanned = mode === "asset" && Boolean(assetId) && scannedAsset === assetId;
-  const pickAsset = (id: string, byScan = false) => { setAssetId(id); setPresent(true); setScannedAsset(byScan ? id : ""); };
+  const scanned = mode === "asset" && Boolean(assetId) && form.scannedAsset === assetId;
+  const needsCondition = mode === "asset" && Boolean(assetId) && present && !condition;
 
   const record = useMutation({
-    mutationFn: () => {
+    mutationFn: (sent: CountForm) => {
+      const unit = sent.mode === "asset";
       const payload = {
-        ...(mode === "asset" ? { asset_id: Number(assetId) } : { product_id: Number(productId) }),
-        ...(containerId ? { container_id: Number(containerId) } : {}),
-        counted_quantity: mode === "asset" ? Number(present) : Number(counted) || 0,
-        ...(scanned ? { scanned: true } : {}),
-        condition,
-        notes,
+        ...(unit ? { asset_id: Number(sent.assetId) } : { product_id: Number(sent.productId) }),
+        ...(sent.containerId ? { container_id: Number(sent.containerId) } : {}),
+        counted_quantity: unit ? Number(sent.present) : Number(sent.counted) || 0,
+        ...(unit && sent.scannedAsset === sent.assetId ? { scanned: true } : {}),
+        ...(sent.condition ? { condition: sent.condition } : {}),
+        notes: sent.notes,
       };
       return staffRequest(`/admin/stocktakes/${stocktakeId}/count-lines`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
     },
-    onSuccess: () => {
-      setProductId("");
-      pickAsset("");
-      setContainerId("");
-      setCounted("0");
-      setCondition("available");
-      setNotes("");
+    onSuccess: (_line, sent) => {
+      setForm(current => afterRecord(current, sent));
       queryClient.invalidateQueries({ queryKey: ["stocktake-detail", stocktakeId] });
       queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
     },
@@ -125,17 +117,13 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         body: JSON.stringify({ payload }),
       });
       if (result.type === "asset" && result.asset_id && result.product_id) {
-        setMode("asset");
-        setProductId(String(result.product_id));
-        pickAsset(String(result.asset_id), true);
-        setCondition(current => current === "lost" ? "available" : current);
+        const [product, unit] = [String(result.product_id), String(result.asset_id)];
+        setForm(current => chooseUnit(current, product, unit, result.status ?? "", true));
       } else if (result.type === "product" && result.product_id) {
-        setMode("product");
-        setProductId(String(result.product_id));
-        pickAsset("");
-        setCounted(current => current === "0" ? "1" : current);
+        const product = String(result.product_id);
+        setForm(current => chooseProduct(current, product, true));
       } else if (result.type === "box" && result.container_id) {
-        setContainerId(String(result.container_id));
+        change({ containerId: String(result.container_id) });
       }
       if (result.type === "asset" && result.asset_id && result.asset_tag) setKnownTags(current => ({ ...current, [result.asset_id!]: result.asset_tag! }));
       setScanNote({ tone: "ok", text: t`Scanned ${ph({ assetTag: result.asset_tag || result.name || result.label || payload })}` });
@@ -143,10 +131,12 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       setScanNote({ tone: "error", text: error instanceof Error ? error.message : t`Unable to resolve scanned QR` });
     } finally { scanInFlight.current = false; setScanning(false); }
   };
+  const conditionHint = needsCondition ? t`Choose the condition you see. Only then can this unit be recorded.`
+    : mode === "asset" && assetId && present && form.recorded === "damaged" ? t`Damaged in the records. Change this only if it works again.` : "";
   const recordError = inventoryRefusalText(record.error);
   const lines = detail.data?.lines ?? [];
   const editable = !readOnly && ["draft", "counting"].includes(detail.data?.status ?? "");
-  const canSave = editable && (mode === "asset" ? Boolean(assetId) : Boolean(productId));
+  const canSave = editable && (mode === "asset" ? Boolean(assetId) && !needsCondition : Boolean(productId));
 
   return (
     <div className="mt-3 rounded-md border border-line bg-bg p-3">
@@ -158,18 +148,22 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_12rem_9rem] @lg:items-end">
         <label className="eyebrow grid gap-1">
           <span>{t`Count type`}</span>
-          <select className="desk-input" value={mode} onChange={(event) => { setMode(event.target.value as "product" | "asset"); pickAsset(""); }}>
+          <select className="desk-input" value={mode} onChange={(event) => { const next = event.target.value as CountForm["mode"]; setForm(current => changeMode(current, next)); }}>
             <option value="product">{t`Product`}</option>
             <option value="asset">{t`Asset`}</option>
           </select>
         </label>
         <LocalSearchPicker label={mode === "asset" ? t`Product for asset` : t`Product`} placeholder={t`Type a product name`}
           items={(products.data?.results ?? []).map(product => ({ id: product.id, label: product.name, detail: product.storage_location }))}
-          value={productId} disabled={products.isLoading} onChange={id => { setProductId(id); pickAsset(""); }} />
+          value={productId} disabled={products.isLoading} onChange={id => setForm(current => chooseProduct(current, id))} />
         {mode === "asset" ? (
           <label className="eyebrow grid gap-1">
             <span>{t`Asset`}</span>
-            <select className="desk-input" value={assetId} disabled={!productId || assets.isLoading} onChange={(event) => pickAsset(event.target.value)}>
+            <select className="desk-input" value={assetId} disabled={!productId || assets.isLoading} onChange={(event) => {
+              const unit = event.target.value;
+              const status = detail.data?.blind ? "" : assets.data?.results.find(asset => String(asset.id) === unit)?.status ?? "";
+              setForm(current => chooseUnit(current, current.productId, unit, status));
+            }}>
               <option value="">{t`Select asset`}</option>
               {assets.data?.results.map((asset) => <option key={asset.id} value={asset.id}>{asset.asset_tag}{detail.data?.blind ? "" : ` (${assetStatusLabel(asset.status)})`}</option>)}
             </select>
@@ -177,7 +171,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         ) : (
           <label className="eyebrow grid gap-1">
             <span>{t`Line container`}</span>
-            <select className="desk-input" value={containerId} onChange={(event) => setContainerId(event.target.value)}>
+            <select className="desk-input" value={containerId} onChange={(event) => change({ containerId: event.target.value })}>
               <option value="">{t`No container`}</option>
               {containers.data?.results.map((container) => <option key={container.id} value={container.id}>{container.label}</option>)}
             </select>
@@ -185,22 +179,24 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         )}
         <label className="eyebrow grid gap-1">
           <span>{t`Counted`}</span>
-          {mode === "asset" ? <select className="desk-input" value={present ? "here" : "missing"} disabled={scanned} onChange={event => setPresent(event.target.value === "here")}>
+          {mode === "asset" ? <select className="desk-input" value={present ? "here" : "missing"} disabled={scanned} onChange={event => change({ present: event.target.value === "here" })}>
             <option value="here">{t`Here`}</option>
             <option value="missing">{t`Missing`}</option>
-          </select> : <QuantityStepper label={t`counted`} value={counted} onValueChange={setCounted} />}
+          </select> : <QuantityStepper label={t`counted`} value={counted} onValueChange={value => change({ counted: value })} />}
         </label>
         <label className="eyebrow grid gap-1">
           <span>{t`Condition`}</span>
-          <select className="desk-input" value={condition} onChange={(event) => setCondition(event.target.value)}>
+          <select className="desk-input" value={condition} aria-describedby={conditionHint ? "count-condition-hint" : undefined} onChange={(event) => change({ condition: event.target.value })}>
+            {condition ? null : <option value="">{t`Choose a condition`}</option>}
             {CONDITIONS.filter(value => !(scanned && value === "lost")).map((value) => <option key={value} value={value}>{stocktakeConditionLabel(value)}</option>)}
           </select>
         </label>
       </div>
+      {conditionHint ? <p id="count-condition-hint" className="text-sm text-muted">{conditionHint}</p> : null}
       {mode === "asset" ? (
         <label className="eyebrow mt-2 grid gap-1">
           <span>{t`Line container`}</span>
-          <select className="desk-input" value={containerId} onChange={(event) => setContainerId(event.target.value)}>
+          <select className="desk-input" value={containerId} onChange={(event) => change({ containerId: event.target.value })}>
             <option value="">{t`No container`}</option>
             {containers.data?.results.map((container) => <option key={container.id} value={container.id}>{container.label}</option>)}
           </select>
@@ -208,10 +204,10 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       ) : null}
       <label className="eyebrow mt-2 grid gap-1">
         <span>{t`Line notes`}</span>
-        <input className="desk-input" value={notes} onChange={(event) => setNotes(event.target.value)} />
+        <input className="desk-input" value={notes} onChange={(event) => change({ notes: event.target.value })} />
       </label>
       <div className="desk-actions mt-2 flex flex-wrap gap-2">
-        <button className="desk-button-primary w-full @md:w-auto" disabled={!canSave || record.isPending || readOnly} onClick={() => record.mutate()}>{record.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record count`}</button>
+        <button className="desk-button-primary w-full @md:w-auto" disabled={!canSave || record.isPending || readOnly} onClick={() => record.mutate(form)}>{record.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record count`}</button>
       </div>
         </div>} /> : null}
       {scanNote?.tone === "ok" ? <LiveStatus className="mt-2 text-sm text-muted">{scanNote.text}</LiveStatus> : null}

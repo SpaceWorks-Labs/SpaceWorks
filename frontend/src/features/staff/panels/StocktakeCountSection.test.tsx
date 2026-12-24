@@ -93,6 +93,7 @@ it("records a scanned unit as here and never offers missing or lost for it (scre
   expect(screen.getByLabelText("Counted")).toHaveValue("here");
   expect(screen.getByLabelText("Counted")).toBeDisabled();
   expect(within(screen.getByLabelText("Condition")).queryByRole("option", { name: "Lost" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "available" } });
   fireEvent.click(screen.getByRole("button", { name: "Record count" }));
   await waitFor(() => expect(countLine()).toMatchObject({ asset_id: 2, counted_quantity: 1, scanned: true }));
 });
@@ -118,4 +119,75 @@ it("starts the next line as available after a damaged one (screens-02a F3)", asy
   fireEvent.click(screen.getByRole("button", { name: "Record count" }));
   await waitFor(() => expect(countLine()).toMatchObject({ product_id: 1, counted_quantity: 1, condition: "damaged" }));
   await waitFor(() => expect(screen.getByLabelText("Condition")).toHaveValue("available"));
+});
+
+const drill = { type: "product", product_id: 1, name: "Drill" };
+const saw = { type: "product", product_id: 5, name: "Saw" };
+const unit = { type: "asset", asset_id: 2, product_id: 1, asset_tag: "DRILL-2" };
+const recordButton = () => screen.getByRole("button", { name: "Record count" });
+
+it("keeps an item scanned while the last line is still saving (screens-02a-r2 F2)", async () => {
+  let saved: (value: unknown) => void = () => {};
+  request.mockReset().mockImplementation((path: string, init?: RequestInit) => path.endsWith("/count-lines")
+    ? new Promise(resolve => { saved = resolve; })
+    : Promise.resolve(String(init?.body).includes("qr-b") ? saw : drill));
+  mountCount();
+  await scan("qr-a", "Scanned Drill");
+  fireEvent.click(recordButton());
+  await waitFor(() => expect(countLine()).toMatchObject({ product_id: 1 }));
+  await scan("qr-b", "Scanned Saw");
+  saved({});
+  await waitFor(() => expect(recordButton()).toBeEnabled());
+  fireEvent.click(recordButton());
+  await waitFor(() => expect(countLine()).toMatchObject({ product_id: 5, counted_quantity: 1 }));
+});
+
+it("starts the next scanned item clean, and keeps the entries of the same item (screens-02a-r2 F3)", async () => {
+  request.mockReset().mockImplementation((_path: string, init?: RequestInit) =>
+    Promise.resolve(String(init?.body).includes("qr-b") ? saw : String(init?.body).includes("payload") ? drill : {}));
+  mountCount();
+  await scan("qr-a", "Scanned Drill");
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "7" } });
+  fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "damaged" } });
+  fireEvent.change(screen.getByLabelText("Line notes"), { target: { value: "Broken chucks" } });
+  await scan("qr-a", "Scanned Drill");
+  await waitFor(() => expect(screen.getByRole("spinbutton")).toHaveValue(7));
+  expect(screen.getByLabelText("Condition")).toHaveValue("damaged");
+  await scan("qr-b", "Scanned Saw");
+  expect(screen.getByRole("spinbutton")).toHaveValue(1);
+  expect(screen.getByLabelText("Condition")).toHaveValue("available");
+  expect(screen.getByLabelText("Line notes")).toHaveValue("");
+});
+
+it("keeps a damaged unit damaged until the person changes it (screens-02a-r2 F4)", async () => {
+  state.blind = false;
+  request.mockReset().mockResolvedValueOnce({ ...unit, status: "damaged" }).mockResolvedValue({});
+  mountCount();
+  await scan("qr-1", "Scanned DRILL-2");
+  expect(screen.getByLabelText("Condition")).toHaveValue("damaged");
+  expect(screen.getByLabelText("Condition")).toHaveAccessibleDescription("Damaged in the records. Change this only if it works again.");
+  fireEvent.click(recordButton());
+  await waitFor(() => expect(countLine()).toMatchObject({ asset_id: 2, counted_quantity: 1, condition: "damaged" }));
+});
+
+it("asks for the condition of a scanned unit in a blind count, without telling what the records say (screens-02a-r2 F4)", async () => {
+  request.mockReset().mockResolvedValueOnce(unit).mockResolvedValue({});
+  mountCount();
+  await scan("qr-1", "Scanned DRILL-2");
+  expect(screen.getByLabelText("Condition")).toHaveValue("");
+  expect(recordButton()).toBeDisabled();
+  expect(screen.queryByText(/in the records/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "damaged" } });
+  fireEvent.click(recordButton());
+  await waitFor(() => expect(countLine()).toMatchObject({ asset_id: 2, condition: "damaged" }));
+});
+
+it("asks for the condition of a picked unit that is here in a blind count (screens-02a-r2 F4)", () => {
+  mountCount();
+  fireEvent.change(screen.getByLabelText("Count type"), { target: { value: "asset" } });
+  pickProduct();
+  fireEvent.change(screen.getByLabelText("Asset"), { target: { value: "2" } });
+  expect(recordButton()).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "missing" } });
+  expect(recordButton()).toBeEnabled();
 });

@@ -33,7 +33,7 @@ EXEMPTIONS = {
     ("makerspaces/servability.py", "public_availability_queryset"),
     # Archive recovery must inspect and clear archived_at, and purge must inspect it.
     ("makerspaces/lifecycle_archive.py", "unarchive"),
-    ("makerspaces/lifecycle_purge.py", "purge"),
+    ("makerspaces/lifecycle_purge.py", "purge_locked"),
     # /control/ is the superadmin recovery surface for archived/import-failed rows.
     ("makerspaces/admin.py", "ArchivedFilter.queryset"),
     ("makerspaces/admin.py", "MakerspaceAdmin.has_delete_permission"),
@@ -83,7 +83,7 @@ EXEMPTIONS = {
     # every path is makerspace-scoped and behind the donations surface's servable tenant.
     ("payments/donations/reports_sponsors.py", "_perk_rows"),
     ("payments/donations/sponsors.py", "archive_sponsor"),
-    ("payments/donations/tasks.py", "due_perk_ids"),
+    ("payments/donations/tasks.py", "_due_perks"),
     ("payments/donations/views_sponsors.py", "PerkListView.post"),
     ("payments/donations/views_sponsors.py", "SponsorListView.get"),
     ("payments/donations/wall.py", "live_sponsors"),
@@ -211,6 +211,31 @@ EXEMPTIONS = {
     # Decision 1119: the public lifecycle probe is a status-only boundary like `public_availability_queryset`: it deliberately reads the makerspace's own
     # `archived_at` to answer paused/archived/moved, and answers None (one identical 404) for every state that must stay concealed.
     ("space_controls/public_state.py", "public_state"),
+    # A person may delete their account although one of their spaces is archived: that space takes no ordinary
+    # write admission, only the privacy departure. A paused or migrating space blocks the deletion beforehand
+    # (`makerspace_gated`), so it never reaches this line.
+    ("accounts/account_deletion.py", "_attempt"),
+    # Expired rollback copies are deleted in archived spaces too. The archive state only picks the authority:
+    # the bound `archived_cleanup` for an archived space, ordinary admission for an open one.
+    ("backup/object_restore_cleanup.py", "_clean_row"),
+    # The write admission itself. `require_servable` decides just above; this read only names the admission
+    # for the test observer.
+    ("core/lock_order.py", "lock_makerspace_rows"),
+    # The opposite check: purge and archived cleanup authority is refused UNLESS the space is archived.
+    ("core/makerspace_admission.py", "archived_write_authority"),
+    # Retiring a skipped email is allowed in an archived space; finishing its campaign is not, so that step is
+    # left out there. `reconcile` takes ordinary write admission for every other space.
+    ("integrations/broadcasts_delivery.py", "finished"),
+    # Deliberately stricter than the policy, which admits a paused space for the superadmin: queued messages of
+    # a paused space are held for everybody and go out after it reopens.
+    ("integrations/notification_tasks.py", "sweep_notification_outbox"),
+    # A kit PART's own `archived_at` (a retired shop variant), never the makerspace's. The public shop resolves
+    # a servable space, the desk goes through rbac, and both orders lock the space for writing.
+    ("inventory/availability_shop.py", "sellable"),
+    ("shop/pricing.py", "priced_basket"),
+    # A MEMBER UNIT's own `archived_at`: no new notice for a retired unit. `notices.post` has locked a servable
+    # space and checked the actor's authority there first.
+    ("notifications/notice_units.py", "for_post"),
 }
 
 

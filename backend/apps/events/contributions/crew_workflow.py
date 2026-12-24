@@ -29,18 +29,27 @@ def require_feature(event):
 
 
 def require_reach(event, actor):
-    """Who may use an event's crew link: people with a tie to it, and anyone who could register for it.
+    """Who may use an event's crew link: people with a tie to it, and anyone who could find it and register for it.
 
     The link holds a guessable event number, so everyone else gets the 404 a missing event gets. A person
+    without a tie needs the event's page to be on the public list; an invite-only event needs their invitation
+    instead, which is only read here and never used up. A person
     already on the crew keeps their own row (to read it or withdraw) whatever the audience becomes later.
     """
     from apps.events.member_standing import has_event_standing
+    from apps.events.models import Event
+    from apps.events.invites import holds_invitation
     from apps.events.registration_access import require_registration_access
+    from apps.events.website_visibility import listed_q, public_q
     from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired
 
     if has_event_standing(actor, event) or EventCrewMember.objects.filter(event=event, member=actor).exists():
         return
     try:
+        by_invitation = event.registration_audience == "invite"
+        if not Event.objects.filter(public_q() if by_invitation else listed_q(), pk=event.pk).exists() \
+                or by_invitation and not holds_invitation(event, actor):
+            raise Http404
         require_registration_access(event, actor)
     except (APIException, Http404, MemberPresenceRequired, WaiverAcceptanceRequired):
         fail("not_found", gettext("Not found."), status=404)
@@ -65,6 +74,7 @@ def place_locked(event, crew, actor):
     """Give an approved crew member their free place, outside capacity and uncharged."""
     from apps.encryption.events_admission import outside_fence
     from apps.events.models import EventRegistration
+    from apps.events.person_admission import shares_contact
     from apps.makerspaces.minors_guard import require_minor_clearance
 
     member = crew.member
@@ -91,7 +101,8 @@ def place_locked(event, crew, actor):
         row = EventRegistration(event=event, member=member, registered_via_makerspace=event.makerspace,
                                 payment_via_makerspace=event.makerspace)
     row.name = member.display_name or member.username
-    row.email, row.phone = member.email or "", member.phone or ""
+    if shares_contact(event, member):  # otherwise a reused registration keeps the contact it was made with
+        row.email, row.phone = member.email or "", member.phone or ""
     row.status, row.is_crew, row.quoted_amount, row.discount_amount = "registered", True, 0, 0
     row.ticket_type = row.promo_code = None
     row.cancelled_at, row.status_before_cancel = None, ""

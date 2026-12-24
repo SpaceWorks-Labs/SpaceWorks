@@ -1,8 +1,10 @@
 """aud-security-3 LES-F1: the crew link carries a guessable event number, so it answers only people the event reaches."""
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
-from apps.events.models import EventCrewMember, EventParticipationSettings
+from apps.events.invites import code_digest
+from apps.events.models import EventCrewMember, EventInvite, EventParticipationSettings, EventRegistration
 from tests.events.collab_helpers import client_for, make_member
 from tests.events.ticketing_helpers import account, event_space, open_event
 
@@ -57,3 +59,43 @@ def test_a_paused_space_answers_like_a_missing_event():
     type(space).objects.filter(pk=space.pk).update(lifecycle_state=space.LifecycleState.SUSPENDED)
     refused, missing = _post(person, event.pk), _post(person, 99999999)
     assert (refused.status_code, refused.content) == (404, missing.content)
+
+
+@pytest.mark.parametrize("audience,hidden", [
+    ("invite", {}), ("accounts", {"listing": "unlisted"}), ("accounts", {"is_public": False}),
+    ("accounts", {"page_state": "offline"}),
+])
+def test_an_event_a_stranger_cannot_find_answers_like_a_missing_one(audience, hidden):
+    space, event = _crew_event("crew-reach-hidden", audience)
+    space.enabled_features = sorted({*space.enabled_features, "events.invites"})
+    space.save()
+    EventParticipationSettings.objects.filter(event=event).update(crew_approval_required=False)
+    type(event).objects.filter(pk=event.pk).update(**hidden)
+    stranger = account("crew-reach-hidden-stranger")
+    refused, missing = _post(stranger, event.pk), _post(stranger, 99999999)
+    read = client_for(stranger).get(reverse(SIGNUP, kwargs={"pk": event.pk}))
+    assert (refused.status_code, refused.content) == (read.status_code, read.content) == (404, missing.content)
+    assert not EventCrewMember.objects.filter(event=event).exists()
+    assert not EventRegistration.objects.filter(event=event).exists()
+
+
+@pytest.mark.parametrize("listing", ["listed", "unlisted"])
+def test_an_invited_account_signs_up_and_keeps_its_invitation(listing):
+    space, event = _crew_event("crew-reach-invited", "invite")
+    space.enabled_features = sorted({*space.enabled_features, "events.invites"})
+    space.save()
+    type(event).objects.filter(pk=event.pk).update(listing=listing)
+    guest = account("crew-reach-invited-guest", email_verified_at=timezone.now())
+    invite = EventInvite.objects.create(event=event, makerspace=space, max_uses=1,
+                                        email_digest=code_digest(guest.email, "email"))
+    assert _post(guest, event.pk).status_code == 201
+    invite.refresh_from_db()
+    assert invite.uses == 0
+
+
+def test_someone_on_the_crew_of_an_unlisted_event_still_reads_it():
+    _space, event = _crew_event("crew-reach-unlisted-crew", "accounts")
+    helper = account("crew-reach-unlisted-helper")
+    assert _post(helper, event.pk).status_code == 201
+    type(event).objects.filter(pk=event.pk).update(listing="unlisted")
+    assert client_for(helper).get(reverse(SIGNUP, kwargs={"pk": event.pk})).status_code == 200

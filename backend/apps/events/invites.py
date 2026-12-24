@@ -90,6 +90,18 @@ def resolve_for_account_locked(event, member, *, actor):
     return invite
 
 
+def holds_invitation(event, member):
+    """Whether this account's verified address has a live invitation. Reads only: nothing is used up."""
+    from .series_invites import allowlisted_locked  # takes no lock itself; its other caller holds one
+    if not member.email or not member.email_verified_at:
+        return False
+    return EventInvite.objects.filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()),
+        event=event, makerspace=event.makerspace, email_digest=code_digest(member.email, "email"),
+        revoked_at__isnull=True, uses__lt=F("max_uses"),
+    ).exists() or allowlisted_locked(event, member) is not None
+
+
 def redeem_invite(event, code, member, *, actor):
     from .services_write_boundary import write_boundary
     from apps.accounts.models import User

@@ -25,4 +25,6 @@ On the central site a space's pages carry the prefix `/m/:slug`; on a space's ow
 
 ## Who can see it
 
-Staff tab `finance`, for people with a finance action. The pay link is public to whoever holds it.
+Staff tab `finance`, for people who may view finance or record payments, and for the people who run one area:
+inventory editors, booking, machine and event managers, and the Shop Manager. The server shows each of them only
+their own area's money. The pay link is public to whoever holds it.

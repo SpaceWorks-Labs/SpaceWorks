@@ -5,8 +5,7 @@ Guest and day passes: a member bringing a guest, buying a day pass, and the desk
 ## Screens
 
 `GuestPassDesk`, `BringAGuest`, `DayPassProductsSettings`, `DayPassShop`, `GuestPassIssueDialog`,
-`GuestPassPolicySettings`, `GuestPassScan`, `MyGuestPasses`, `PublicDayPasses`, `WalkInGuestPassResult`,
-`useGuestPassScanIntercept`.
+`GuestPassPolicySettings`, `GuestPassScan`, `MyGuestPasses`, `PublicDayPasses`, `WalkInGuestPassResult`.
 
 ## Routes
 

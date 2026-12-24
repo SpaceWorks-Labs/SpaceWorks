@@ -11,17 +11,17 @@ vi.mock("../../lib/api", async original => ({ ...(await original<typeof import("
   staffRequest: vi.fn().mockResolvedValue({ count: 0, results: [], next: null, previous: null }) }));
 vi.mock("./eventsApi", () => ({
   useEvents: () => ({ data: { count: 0, previous: null, next: null, results: [] }, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateEvent: () => ({ mutate: mocks.create, isPending: false }),
+  useCreateEvent: () => ({ mutate: mocks.create, reset: vi.fn(), isPending: false }),
 }));
 vi.mock("./eventVenueApi", async original => ({ ...(await original<typeof import("./eventVenueApi")>()),
-  useCreateEventWithRoom: () => ({ mutate: mocks.withRoom, isPending: false, error: null }) }));
+  useCreateEventWithRoom: () => ({ mutate: mocks.withRoom, reset: vi.fn(), isPending: false, error: null }) }));
 vi.mock("../../components/ui/toastStore", () => ({ toast: mocks.toast }));
 vi.mock("./EventRoomStep", async original => ({ ...(await original<typeof import("./EventRoomStep")>()),
   EventRoomStep: ({ onChange }: { onChange: (next: RoomChoice) => void }) =>
     <button type="button" onClick={() => onChange({ ...emptyRoomChoice, mode: "house", space_id: 6 })}>Pick hall</button> }));
 vi.mock("./eventSeriesApi", () => ({
   useEventSeriesList: () => ({ data: { count: 0, results: [] }, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateEventSeries: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateEventSeries: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false }),
 }));
 vi.mock("./EventDrawer", () => ({ EventDrawer: ({ eventId }: { eventId: number }) => <h1>Event {eventId}</h1> }));
 vi.mock("./EventSeriesDrawer", () => ({ EventSeriesDrawer: () => null }));

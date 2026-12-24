@@ -10,11 +10,11 @@ const row = { id: 12, title: "Repair night", status: "draft", starts_at: "2099-1
 const none = vi.hoisted(() => ({ value: false }));
 vi.mock("./eventsApi", () => ({
   useEvents: () => ({ data: none.value ? { count: 0, previous: null, next: null, results: [] } : { count: 1, previous: null, next: null, results: [row] }, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateEvent: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false }),
 }));
 vi.mock("./eventSeriesApi", () => ({
   useEventSeriesList: () => ({ data: { count: 0, results: [] }, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateEventSeries: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateEventSeries: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false }),
 }));
 vi.mock("./EventDrawer", () => ({ EventDrawer: ({ eventId, onClose }: { eventId: number; onClose: () => void }) => <><h1>Event {eventId}</h1><button onClick={onClose}>All events</button></> }));
 vi.mock("./EventSeriesDrawer", () => ({ EventSeriesDrawer: () => null }));
@@ -55,7 +55,7 @@ describe("event layout composition", () => {
     expect(screen.getByRole("heading", { name: "Event 12" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "All events" }));
     expect(screen.getByRole("heading", { name: "Events" })).toBeVisible();
-    expect(screen.getByText("?q=laser&eventTab=settings")).toBeVisible();
+    expect(screen.getByText("?q=laser")).toBeVisible(); // screens-01a F22: the tab belongs to the closed event
   });
   it("keeps series creation on its own full form", () => {
     show();

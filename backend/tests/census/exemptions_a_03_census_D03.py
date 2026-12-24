@@ -95,10 +95,10 @@ EXEMPTIONS = {
         '18ff93174632e922a8e948fb021e45938aad14a9e0fd8d78a9d4a4180ad1d4d0',
         'the function takes select_for_update (request = MachineServiceRequest.objects.select_for_update(no_key=True).filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/devices/services_label_commands.py::create_label_command::create#1': (
-        'cf44c555bbb5591447d57653323adf7a2343e5ea6778e55c8774628e00e596a8',
+        '0c4b2d7b81b4d79878507270dc46f1f2586e82db5ce6de022aea072746037a85',
         'the function takes select_for_update (device = get_object_or_404(devices.select_for_update(), pk=device_id, makerspace=makerspac) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/devices/services_label_commands.py::create_label_command::create#2': (
-        'cf44c555bbb5591447d57653323adf7a2343e5ea6778e55c8774628e00e596a8',
+        '0c4b2d7b81b4d79878507270dc46f1f2586e82db5ce6de022aea072746037a85',
         'the function takes select_for_update (device = get_object_or_404(devices.select_for_update(), pk=device_id, makerspace=makerspac) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/devices/services_label_delivery.py::fail_label::save#1': (
         '52a1e8bad82c55590bfafa744dff3529769f915b5c8460f99b4e1465eeb800e7',

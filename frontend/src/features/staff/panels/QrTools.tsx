@@ -5,11 +5,11 @@ import { useState } from "react";
 import { AsyncSearchPicker } from "../AsyncSearchPicker";
 import { ContainerSearchPicker } from "./SearchPickers";
 import { ListLayout, DetailLayout } from "../../../components/layouts";
-import { ErrorText, Field, Modal, EmptyState, ListRow, RelativeTime, SegmentedControl } from "../../../components/ui";
+import { ErrorText, Field, Modal, EmptyState, ListRow, RelativeTime, SegmentedControl, StatusPill } from "../../../components/ui";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { QrImage } from "./QrImage";
 import { QrLabelPrinterSend } from "./QrLabelPrinterSend";
-import { useQrBatchBuilder } from "./useQrBatchBuilder";
+import { type BatchItem, useQrBatchBuilder } from "./useQrBatchBuilder";
 import type { Makerspace, Product } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -21,7 +21,7 @@ const targetLabel = (type: string, id: number) => type === "asset" ? t`Unit #${i
 export function QrTools({ makerspace }: { makerspace: Makerspace }) {
  const {
    batchId, setBatchId, batchModalOpen, setBatchModalOpen, batchTitle,
-   setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems,
+   setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems, printableCount, replaceLabel,
    downloadZip, labelMode, setLabelMode, productId, setProductId, selectProduct,
    productOptions, hasBatch, products, selectedProduct, selectedIsIndividual,
    assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,
@@ -43,7 +43,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
     pagination={batches.data?.count != null ? { page: batchPage, pageSize: 24, count: batches.data.count, onChange: setBatchPage } : undefined}
     body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} />;
   return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[plural(ph({ batchItemsCount: batchItems.length }), { one: "# label", other: "# labels" })]}
-    actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !batchItems.length, disabledReason: t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
+    actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !printableCount, disabledReason: batchItems.length ? t`Every label here was revoked. Replace one first.` : t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
       secondary: { label: t`New batch`, icon: "Plus", onClick: () => setBatchModalOpen(true) } }}
     main={<div className="grid gap-6">
         <ActionBox title={t`Add labels`}>
@@ -108,6 +108,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
             <div>
               <h3 className="title-section">{t`Labels in this batch`}</h3>
               <p className="text-sm text-muted">{plural(ph({ batchItemsCount: batchItems.length }), { one: "# QR label in this batch", other: "# QR labels in this batch" })}</p>
+              {printableCount < batchItems.length ? <p className="text-sm text-ink">{plural(ph({ revokedCount: batchItems.length - printableCount }), { one: "# label was revoked and is not printed.", other: "# labels were revoked and are not printed." })}</p> : null}
             </div>
 
           </div>
@@ -118,7 +119,9 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(9rem,100%),1fr))] gap-3">
             {batchItems.map((item) => (
               <article key={item.id} className="rounded-md border border-line bg-bg p-3 text-center">
-                <QrImage qrId={item.qr_code.id} label={item.label_text} />
+                {item.qr_code ? <QrImage qrId={item.qr_code.id} label={item.label_text} />
+                  : <RevokedLabel item={item} draft={batch.data?.status === "draft"} pending={replaceLabel.isPending} onReplace={() => replaceLabel.mutate(item)}
+                    error={replaceLabel.variables?.id === item.id ? replaceLabel.error?.message : undefined} />}
                 <p className="mt-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{item.label_text}</p>
                 <p className="text-xs text-muted">{targetLabel(item.target_type, item.target_id)}</p>
               </article>
@@ -126,9 +129,21 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           </div>
           {downloadZip.isError ? <ErrorText message={(downloadZip.error as Error).message} /> : null}
         </div>
-        {labelPrintersOn && Number(batchId) ? <QrLabelPrinterSend makerspaceId={makerspace.id} batchId={Number(batchId)} hasItems={batchItems.length > 0} /> : null}
+        {labelPrintersOn && Number(batchId) ? <QrLabelPrinterSend makerspaceId={makerspace.id} batchId={Number(batchId)} hasItems={printableCount > 0} /> : null}
         {createDialog}
     </div>} />;
+}
+
+/** A label whose code was revoked: it says so in words, and a new code can take its place. */
+function RevokedLabel({ item, draft, pending, error, onReplace }: { item: BatchItem; draft: boolean; pending: boolean; error?: string; onReplace: () => void }) {
+  const canReplace = draft && item.target_type !== "box";
+  return <div className="grid min-h-32 place-content-center justify-items-center gap-2 rounded-md border border-dashed border-line p-2">
+    <StatusPill label={t`Revoked`} tone="danger" />
+    <p className="text-xs text-muted">{!draft ? t`This batch was already printed. Put the new label in a new batch.`
+      : canReplace ? t`This label is not printed.` : t`This label is not printed. Once the container has a new code, add its label again.`}</p>
+    {canReplace ? <button type="button" className="desk-button" disabled={pending} aria-label={t`Replace the label of ${ph({ label: item.label_text })}`} onClick={onReplace}>{t`Replace`}</button> : null}
+    <ErrorText message={error} />
+  </div>;
 }
 
 /** Searchable over the loaded items, instead of a native select over hundreds of rows (persona-fx-lending F6). */

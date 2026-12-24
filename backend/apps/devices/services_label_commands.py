@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
+from apps.boxes.models import QrCode
 from apps.devices.errors_labels import LabelConflict
 from apps.devices.label_access import authorize_staff, prints_labels, scoped_batches
 from apps.devices.models import Device, LabelPrintCommand
@@ -42,6 +43,8 @@ def create_label_command(actor, batch_id, *, device_id, request_id):
         count = batch.items.count()
         if count == 0:
             raise ValidationError(gettext("A label batch must contain at least one item."))
+        if not batch.items.filter(qr_code__status=QrCode.Status.ACTIVE).exists():
+            raise ValidationError(gettext("Every label in this batch was revoked. Replace them before you print."))
         command = DeviceCommand.objects.create(makerspace=makerspace, device=device,
             device_key_version=device.key_version, kind="label_print", created_by=actor)
         label = LabelPrintCommand.objects.create(command=command, makerspace=makerspace,

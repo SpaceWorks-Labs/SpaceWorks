@@ -66,6 +66,14 @@ def add_qr_to_batch(batch, qr, label_text="", sort_order=None):
     explicit_sort_order = sort_order is not None
     if sort_order is None:
         sort_order = batch.items.count()
+    # A new label takes the place of a revoked one for the same thing: a revoked code is never printed again.
+    revoked = list(batch.items.filter(target_type=qr.target_type, target_id=qr.target_id,
+                                      qr_code__status=QrCode.Status.REVOKED))
+    if revoked and not batch.items.filter(qr_code=qr).exists():
+        kept = revoked.pop(0)
+        kept.qr_code = qr
+        kept.save(update_fields=["qr_code"])
+    batch.items.filter(pk__in=[item.pk for item in revoked]).delete()
     item, created = QrPrintBatchItem.objects.get_or_create(
         batch=batch,
         qr_code=qr,

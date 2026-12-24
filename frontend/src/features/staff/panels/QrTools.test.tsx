@@ -108,7 +108,7 @@ it("filters the item picker by what is typed", async () => {
   openPicker();
   fireEvent.change(picker(), { target: { value: "scr" } });
   await waitFor(() => expect(screen.queryByRole("option", { name: /Drill/ })).toBeNull());
-  expect(screen.getByRole("option", { name: /Screws/ })).toBeVisible();
+  expect(await screen.findByRole("option", { name: /Screws/ })).toBeVisible();
 });
 
 it("opens batches after the first page (screens-02a F11)", async () => {
@@ -119,4 +119,38 @@ it("opens batches after the first page (screens-02a F11)", async () => {
     <QrTools makerspace={{ id: 7, enabled_modules: ["qr_print_batches"] } as Makerspace} /></QueryClientProvider></MemoryRouter>);
   expect(await screen.findByText("Batch 1")).toBeVisible();
   expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+});
+
+// journeys-leads-2 F3: the server sends no code for a revoked label, and the whole page went down.
+it("shows a revoked label in words and swaps in a new code", async () => {
+  let items: object[] = [
+    { id: 1, qr_code: null, label_text: "Screws", target_type: "product", target_id: 1 },
+    { id: 2, qr_code: null, label_text: "Red bin", target_type: "box", target_id: 9 },
+  ];
+  request.mockImplementation(async (path: string) => {
+    if (path === "/admin/qr/tools") return { id: 81 };
+    if (path.endsWith("/items")) { items = [{ ...items[0], qr_code: { id: 81 } }, items[1]]; return { id: 1 }; }
+    if (path.endsWith("/print")) return { payload: "x", svg: "<svg/>" };
+    return path === "/admin/qr-print-batches/3" ? { id: 3, title: "Workshop labels", status: "draft", items } : { results: [] };
+  });
+  render(<MemoryRouter initialEntries={["/admin/qr-tools?batch=3"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QrTools makerspace={{ id: 7, enabled_modules: ["qr_print_batches", "devices"] } as Makerspace} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findAllByText("Revoked")).toHaveLength(2);
+  expect(screen.getByText("2 labels were revoked and are not printed.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Download all (ZIP)" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.queryByRole("button", { name: "Replace the label of Red bin" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Replace the label of Screws" }));
+  expect(await screen.findByRole("img", { name: "Screws QR" })).toBeVisible();
+  expect(request).toHaveBeenCalledWith("/admin/qr-print-batches/3/items", expect.objectContaining({ method: "POST",
+    body: JSON.stringify({ qr_code_id: 81, label_text: "Screws" }) }));
+  expect(screen.getByText("1 label was revoked and is not printed.")).toBeVisible();
+});
+
+it("does not offer a swap in a batch that was printed", async () => {
+  request.mockImplementation(async (path: string) => path === "/admin/qr-print-batches/3"
+    ? { id: 3, title: "Old labels", status: "printed", items: [{ id: 1, qr_code: null, label_text: "Screws", target_type: "product", target_id: 1 }] } : { results: [] });
+  render(<MemoryRouter initialEntries={["/admin/qr-tools?batch=3"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QrTools makerspace={{ id: 7, enabled_modules: ["qr_print_batches"] } as Makerspace} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText("This batch was already printed. Put the new label in a new batch.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Replace the label/ })).toBeNull();
 });

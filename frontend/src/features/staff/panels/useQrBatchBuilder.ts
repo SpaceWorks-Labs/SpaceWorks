@@ -11,7 +11,8 @@ type ListResponse<T> = { count?: number; results: T[] };
 type QrCode = { id: number; payload: string; target_type: string; target_id: number };
 type AssetRow = { id: number; asset_tag: string; serial_number: string; status: string; box_label: string | null; qr_code_id: number | null; qr_payload: string | null };
 type Batch = { id: number; title: string; status: string; created_at: string };
-type BatchItem = { id: number; qr_code: QrCode; label_text: string; target_type: string; target_id: number };
+/** `qr_code` is null once the code was revoked: that label is never printed. */
+export type BatchItem = { id: number; qr_code: QrCode | null; label_text: string; target_type: string; target_id: number };
 type BatchDetail = Batch & { items: BatchItem[] };
 
 export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
@@ -123,6 +124,21 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
       refreshBatch();
     },
   });
+  // A new code takes the revoked label's place in the batch (the server does the swap).
+  const replaceLabel = useMutation({
+    mutationFn: async (item: BatchItem) => {
+      const qr = item.target_type === "asset"
+        ? await staffRequest<QrCode>(`/admin/assets/${item.target_id}/qr`, { method: "POST", body: JSON.stringify({}) })
+        : await staffRequest<QrCode>("/admin/qr/tools", { method: "POST",
+          body: JSON.stringify({ makerspace_id: makerspace.id, product_id: item.target_id }) });
+      await addItem(qr.id, item.label_text);
+    },
+    onSuccess: () => {
+      invalidateInventoryViews(queryClient, makerspace.id);
+      invalidateQrViews(queryClient, makerspace.id);
+      refreshBatch();
+    },
+  });
   const generateAssets = useMutation({
     mutationFn: () => {
       if (!selectedProduct) return Promise.reject(new Error(t`Choose an inventory item.`));
@@ -161,6 +177,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   });
   const hasBatch = Boolean(activeBatchId);
   const batchItems = batch.data?.items ?? [];
+  const printableCount = batchItems.filter(item => item.qr_code).length;
   const count = Number(assetCount);
   const assetOptions = assets.data?.results?.filter((asset) => asset.status !== "retired") ?? [];
   const canGenerateAssets = hasBatch && Boolean(selectedProduct) && selectedIsIndividual && Number.isInteger(count) && count > 0 && count <= 200;
@@ -175,7 +192,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
 
   return {
     batchId, setBatchId, batchModalOpen, setBatchModalOpen, batchTitle,
-    setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems,
+    setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems, printableCount, replaceLabel,
     downloadZip, labelMode, setLabelMode, productId, setProductId, selectProduct,
     productOptions, hasBatch, products, selectedProduct, selectedIsIndividual,
     assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,

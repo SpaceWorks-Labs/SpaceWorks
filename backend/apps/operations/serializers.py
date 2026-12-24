@@ -211,7 +211,8 @@ class QrPrintBatchSerializer(serializers.ModelSerializer):
 
 
 class QrPrintBatchItemSerializer(serializers.ModelSerializer):
-    qr_code = serializers.SerializerMethodField()
+    qr_code = serializers.SerializerMethodField(
+        help_text="Null once the code was revoked: the label is not printed. Add the target's new code to replace it.")
 
     @extend_schema_field(QrCodeSerializer(allow_null=True))
     def get_qr_code(self, item):

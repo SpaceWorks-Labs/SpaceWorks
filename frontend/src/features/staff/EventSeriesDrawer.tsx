@@ -33,6 +33,7 @@ import { pageStickyActions } from "./stickyActions";
 import { LogoLoader } from "../../components/LogoLoader";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Action = "publish" | "cancel" | "complete" | "extend";
 const recurrenceFields = [
@@ -60,6 +61,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
   const access = eventAccess(query.data ?? { staff_permissions: [], can_manage_staff: false });
   const [occurrencePage, setOccurrencePage] = useState(1);
   const occurrences = useEventSeriesOccurrences(seriesId, occurrencePage);
+  useStepBackPage(occurrences, occurrencePage, setOccurrencePage);
   useEffect(() => { setOccurrencePage(1); }, [seriesId]);
   const update = useUpdateEventSeries(makerspaceId, seriesId);
   const preview = usePreviewEventSeries(seriesId);
@@ -115,7 +117,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
     <div onClickCapture={tabs.onClickCapture}><DetailLayout title={query.data?.title ?? t`Recurring series`} back={{ label: t`All events`, onClick: onClose }}
       identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
       status={query.data ? <StatusBadge domain="event" status={query.data.status} label={opsStatusLabel(query.data.status)} /> : undefined}
-      meta={query.data ? [`${query.data.future_occurrence_count} active occurrences`, `Revision ${query.data.revision}`] : undefined}
+      meta={query.data ? [plural(ph({ occurrences: query.data.future_occurrence_count }), { one: "# active occurrence", other: "# active occurrences" }), t`Revision ${ph({ revision: query.data.revision })}`] : undefined}
       state={opsQueryState(query, t`this series`)} tabs={tabs.tabs} activeTab={tabs.active}
       actions={{ primary: !access.publish ? undefined : query.data?.status === "draft" ? { label: t`Publish series`, confirms: true, onClick: () => setConfirm("publish") } : query.data?.status === "published" ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined,
         overflow: query.data?.status === "published" && access.publish ? [{ label: t`Complete series`, confirms: true, onClick: () => setConfirm("complete") },
@@ -146,7 +148,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
         </section> : null}
         {access.manager ? <>
           <EventSeriesCollaborators visible={tabs.active === "team"} seriesId={seriesId} makerspaceId={makerspaceId} />
-          {tabs.active === "team" ? <EventStaffAccess target={{ kind: "series", id: seriesId }} /> : null}
+          {tabs.active === "team" ? <EventStaffAccess target={{ kind: "series", id: seriesId }} makerspaceId={makerspaceId} /> : null}
         </> : null}
       </div> : null} /></div>
     <ConfirmDialog open={confirm !== null} title={copy.title} message={copy.message} confirmLabel={copy.label} tone={confirm === "cancel" ? "danger" : "default"} pending={action.isPending} error={action.error ? new Error(eventErrorText(action.error)) : undefined}

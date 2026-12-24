@@ -43,7 +43,55 @@ export function opsQueryState(query: { isLoading: boolean; error: unknown; data?
 }
 
 
+/** Reads at render time, so the words follow the language. A code missing here is shown as its own words. */
+function knownStatusLabel(status: string) {
+  switch (status) {
+    case "accepted": return t`Accepted`;
+    case "active": return t`Active`;
+    case "attended": return t`Attended`;
+    case "cancelled": return t`Cancelled`;
+    case "claimed": return t`Claimed`;
+    case "closed": return t`Closed`;
+    case "closed_with_issue": return t`Closed with issue`;
+    case "completed": return t`Completed`;
+    case "confirmed": return t`Confirmed`;
+    case "done": return t`Done`;
+    case "draft": return t`Draft`;
+    case "expired": return t`Expired`;
+    case "failed": return t`Failed`;
+    case "fixed": return t`Fixed`;
+    case "fulfilled": return t`Fulfilled`;
+    case "in_progress": return t`In progress`;
+    case "inactive": return t`Inactive`;
+    case "invited": return t`Invited`;
+    case "issued": return t`Issued`;
+    case "lapsed": return t`Lapsed`;
+    case "no_show": return t`No show`;
+    case "offered": return t`Offered`;
+    case "on_hold": return t`On hold`;
+    case "open": return t`Open`;
+    case "partially_returned": return t`Partially returned`;
+    case "paused": return t`Paused`;
+    case "pending": return t`Pending`;
+    case "pending_approval": return t`Pending approval`;
+    case "published": return t`Published`;
+    case "queued": return t`Queued`;
+    case "registered": return t`Registered`;
+    case "rejected": return t`Rejected`;
+    case "restricted": return t`Restricted`;
+    case "returned": return t`Returned`;
+    case "revoked": return t`Revoked`;
+    case "scheduled": return t`Scheduled`;
+    case "sending": return t`Sending`;
+    case "sent": return t`Sent`;
+    case "suspended": return t`Suspended`;
+    case "waiting": return t`Waiting`;
+    case "waitlisted": return t`Waitlisted`;
+    default: return null;
+  }
+}
+
 /** Keep canonical API status values unchanged while presenting sentence-case words. */
 export function opsStatusLabel(status: string) {
-  return status.replace(/_/g, " ").replace(/^\w/, letter => letter.toUpperCase());
+  return knownStatusLabel(status) ?? status.replace(/_/g, " ").replace(/^\w/, letter => letter.toUpperCase());
 }

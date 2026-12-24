@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { activatePseudoLocale, pseudo } from "../../test/pseudoLocale";
 import { validatePlanForm } from "./MembershipPlansSection";
 import { emptyRenewal, validateRenewal } from "./MembershipRenewalFields";
+import { opsStatusLabel } from "./opsPresentation";
 import { packSectionLabel } from "./spacePacksApi";
 import { dueOptions } from "./PaymentDueBadge";
 import { WarrantyStatusBadge } from "./WarrantyStatusBadge";
@@ -31,3 +32,14 @@ it("translates the problems of the plan form", () => {
 });
 
 it("words every pack section it knows", () => { expect(packSectionLabel("settings")).not.toBe("settings"); });
+
+// screens-01a-r2 F8: the status words of 28 screens came from the code itself, so they were always English.
+it("translates the status words, and shows an unknown code as its own words", () => {
+  const words = { pending_approval: "Pending approval", confirmed: "Confirmed", partially_returned: "Partially returned", in_progress: "In progress" };
+  const restore = activatePseudoLocale(Object.values(words));
+  try {
+    for (const [code, word] of Object.entries(words)) expect(opsStatusLabel(code)).toBe(pseudo(word));
+    expect(opsStatusLabel("brand_new_state")).toBe("Brand new state");
+    expect(opsStatusLabel("")).toBe("");
+  } finally { restore(); }
+});

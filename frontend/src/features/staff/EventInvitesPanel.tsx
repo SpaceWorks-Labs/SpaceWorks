@@ -33,7 +33,7 @@ export function EventInvitesPanel({ visible = true,  eventId, disabled = false }
     {rows.isLoading ? <LogoLoader label={t`Loading invitations…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No invitation codes yet.`}</p> : null}
     {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => <li key={row.id} className={panelRow}>
-      <div className="min-w-0"><p className="title-section">{t`Invitation ${ph({ id: row.id })}`}</p><p className="mt-1 text-sm tabular-nums text-muted">{row.uses}/{row.max_uses} uses</p></div>
+      <div className="min-w-0"><p className="title-section">{t`Invitation ${ph({ id: row.id })}`}</p><p className="mt-1 text-sm tabular-nums text-muted">{t`${ph({ used: row.uses })}/${ph({ allowed: row.max_uses })} uses`}</p></div>
       {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <ActionControl action={{ label: t`Revoke invitation ${ph({ id: row.id })}`, tone: "danger", disabled: disabled || revoke.isPending, onClick: () => revoke.mutate(row.id),
         confirm: { title: t`Revoke invitation ${ph({ id: row.id })}?`, message: t`Its code stops working at once and cannot be turned back on. People who already registered with it keep their place.`, confirmLabel: t`Revoke` } }} />}
     </li>)}</ul> : null}

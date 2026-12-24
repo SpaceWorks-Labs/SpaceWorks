@@ -42,7 +42,7 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
   const confirm = useMutation({ mutationFn: () => staffRequest<BookingArrival>(path + "confirm/", { method: "POST", body: JSON.stringify({ credential: credentialRef.current }) }),
     onSuccess: async (value) => {
       setResult(value); forget();
-      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: `${value.display_name} arrived`, meta: value.space_name, tone: "success" as const }, ...rows].slice(0, 5));
+      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: t`${ph({ name: value.display_name })} arrived`, meta: value.space_name, tone: "success" as const }, ...rows].slice(0, 5));
       await invalidate();
     }, onError: () => setResult(null) });
   const reverse = useMutation({ mutationFn: () => staffRequest<BookingArrival>(path + `${result!.booking_id}/reverse/`, { method: "POST", body: "{}" }),

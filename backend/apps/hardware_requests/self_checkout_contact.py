@@ -65,6 +65,7 @@ def issue_upload(makerspace, data, *, uploader, actor, contact_email=None):
             size_bytes=data.get("size", data.get("size_bytes")), presigner=presigned_upload,
             audit_meta={"surface": "public_self_checkout", "type": data["evidence_type"]},
             consumption_state=EvidencePhoto.ConsumptionState.UNCONSUMED,
+            proven_address="" if contact_email is None else email_key(makerspace, contact_email),
         )
     except StorageUnavailable:
         return storage_unavailable_response()

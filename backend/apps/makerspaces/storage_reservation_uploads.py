@@ -103,10 +103,10 @@ def _finish_upload(receipt, version, now):
     if row is None:
         raise storage.StorageUnavailable("Upload deletion claim changed.")
     first = not row.released
-    row.released, row.cleaning = True, False
+    row.released, row.cleaning, row.proven_address = True, False, ""
     # Keep reconciling: a request accepted just before expiry can finish late.
     row.expires_at, row.next_attempt_at = now + timedelta(minutes=RECHECK_MINUTES), None
-    row.save(update_fields=["released", "cleaning", "expires_at", "next_attempt_at"])
+    row.save(update_fields=["released", "cleaning", "proven_address", "expires_at", "next_attempt_at"])
     if first:
         record(None, "storage.upload_reservation_released", makerspace=space, target=space,
                meta={"reserved_bytes": row.size_bytes, "converted": row.converted})

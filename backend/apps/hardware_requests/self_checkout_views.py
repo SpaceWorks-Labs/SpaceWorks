@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from django.utils.functional import cached_property
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ParseError, PermissionDenied, UnsupportedMediaType
@@ -55,6 +56,11 @@ class _PublicToolView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [MemberPrincipalRateThrottle, AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle]
+
+    @cached_property
+    def throttle_signed_in_contacts(self):
+        """An account gives no extra budget on the contact path; members of a space with accounts keep theirs."""
+        return uses_contact_path(self.request, get_public_makerspace(self.kwargs["makerspace_slug"]))
 
 
 class PublicToolEvidenceUploadUrlView(_PublicToolView):

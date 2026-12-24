@@ -33,4 +33,7 @@ class StorageQuotaReservation(models.Model):
     released = models.BooleanField(default=False)
     expires_at = models.DateTimeField(db_index=True)
     next_attempt_at = models.DateTimeField(null=True, blank=True)
+    # Fingerprint of the e-mail address a person without an account proved for this upload (decision 2278).
+    # Cleared once the photo is used or its room is given back.
+    proven_address = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

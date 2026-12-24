@@ -71,9 +71,9 @@ class PublicIssuePhotoUploadView(APIView):
         body.is_valid(raise_exception=True)
         # Each presign reserves the space's storage, so the address is proven first; the report spends the code.
         check_code(space, body.validated_data["contact_email"], body.validated_data["email_code"])
-        owner = photos.owner_for_email(_email_key(space, body.validated_data["contact_email"]))
+        key = _email_key(space, body.validated_data["contact_email"])
         try:
-            data = photos.issue_upload(space, body.validated_data["content_type"], owner, **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
+            data = photos.issue_upload(space, body.validated_data["content_type"], photos.owner_for_email(key), proven_address=key, **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(data, status=status.HTTP_201_CREATED)

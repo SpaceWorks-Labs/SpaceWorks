@@ -11,7 +11,7 @@ from django.db import connection, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import Throttled, ValidationError
 
 from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
@@ -24,14 +24,20 @@ TENANT_PREFIXES = frozenset({
     "warranty", "repairs", "card-assets", "card-photos", "member-cards", "adapter-artifacts", "application-files",
 })
 
-def reserved_bytes(space, kind=None):
+# Decision 2278: one proven address may hold the photos of one loan or report, and no more.
+MAX_OPEN_CONTACT_PHOTOS = 6
+
+def reserved_bytes(space, kind=None, *, contact=False):
+    """Open uploads. Photos of people without an account are a debt of their own (`contact=True`): only
+    their next photo counts them, so they never take the room staff need for evidence."""
     rows = Reservation.objects.filter(makerspace=space, converted=False, released=False)
+    rows = rows.exclude(proven_address="") if contact else rows.filter(proven_address="")
     if kind is not None:
         rows = rows.filter(kind=kind)
     return rows.aggregate(n=Sum("size_bytes"))["n"] or 0
 
 @transaction.atomic
-def reserve(space_id, key, size, *, bucket, staging_key, ttl, kind="public_image", final_bucket=None):
+def reserve(space_id, key, size, *, bucket, staging_key, ttl, kind="public_image", final_bucket=None, proven_address=""):
     from django.conf import settings
     from .limits_uploads import STORAGE_CLASS_KEYS
     from .limits_usage import _storage
@@ -47,18 +53,25 @@ def reserve(space_id, key, size, *, bucket, staging_key, ttl, kind="public_image
     if existing is not None:
         # A fresh signature must not extend an old URL's reconciliation horizon.
         raise ValidationError({"code": "upload_limit", "detail": gettext("Upload not found; upload the photo first.")})
+    if proven_address and Reservation.objects.filter(makerspace=space, converted=False, released=False,
+            proven_address=proven_address).count() >= MAX_OPEN_CONTACT_PHOTOS:
+        raise Throttled(detail=gettext("You already added {limit} photos. Use those, or wait an hour and try again.").format(
+            limit=MAX_OPEN_CONTACT_PHOTOS), code="open_photo_limit")
+    held = reserved_bytes(space, contact=True) if proven_address else 0
     budget = limits.resource_limit(space, "storage")
-    if budget is not None and _storage(space) + size > budget:
+    if budget is not None and _storage(space) + held + size > budget:
         message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
         raise ValidationError({"limit": message, "code": "limit_reached", "detail": message})
-    check_storage_class(space, STORAGE_CLASS_KEYS[kind], size)
+    check_storage_class(space, STORAGE_CLASS_KEYS[kind],
+                        size + (reserved_bytes(space, kind, contact=True) if proven_address else 0))
     return Reservation.objects.create(
         makerspace=space, object_key=key, final_key=key, staging_key=staging_key, bucket=bucket,
         final_bucket=final_bucket or bucket, storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "",
         kind=kind, size_bytes=size, expires_at=timezone.now() + timedelta(seconds=ttl),
+        proven_address=proven_address,
     )
 
-def presign_reservation(key, maximum, *, bucket, staged, ttl, final_bucket=None):
+def presign_reservation(key, maximum, *, bucket, staged, ttl, final_bucket=None, proven_address=""):
     parts = key.split("/")
     if parts[0] == "account":
         return None  # Account-owned images are explicitly outside a tenant budget.
@@ -67,7 +80,8 @@ def presign_reservation(key, maximum, *, bucket, staged, ttl, final_bucket=None)
         raise ValueError("Unknown tenant upload namespace.")
     space = Makerspace.objects.get(pk=space_id)
     reserve(space.pk, key, maximum, bucket=bucket, staging_key=staged, ttl=ttl,
-            kind="evidence" if parts[0] == "evidence" else "public_image", final_bucket=final_bucket)
+            kind="evidence" if parts[0] == "evidence" else "public_image", final_bucket=final_bucket,
+            proven_address=proven_address)
     return maximum
 
 def cover_authorization(key, ttl):
@@ -85,6 +99,7 @@ def reserved_presign(maximum, *, public=False):
         def wrapped(key, content_type, *args, **kwargs):
             from django.conf import settings
             replay = kwargs.pop("artifact_replay", None)
+            proven_address = kwargs.pop("proven_address", "")
             if replay is not None:
                 if key != replay.object_key or not key.startswith("adapter-artifacts/") or replay.status != "pending":
                     raise ValueError("Invalid artifact replay.")
@@ -107,7 +122,7 @@ def reserved_presign(maximum, *, public=False):
             ttl = settings.PUBLIC_IMAGE_URL_TTL_SECONDS if public else settings.EVIDENCE_URL_TTL_SECONDS
             with transaction.atomic():
                 presign_reservation(key, maximum_bytes, bucket=bucket, staged=staged,
-                    ttl=ttl, final_bucket=final_bucket)
+                    ttl=ttl, final_bucket=final_bucket, proven_address=proven_address)
                 upload = function(key, content_type, *args, **kwargs)
                 cover_authorization(key, ttl)
                 return upload
@@ -124,7 +139,8 @@ def convert(space, key, size, kind, final_key=None):
         raise ValidationError({"code": "upload_limit", "detail": gettext("Upload not found; upload the photo first.")})
     row.converted = True
     row.final_key = final_key or row.final_key
-    row.save(update_fields=["converted", "final_key"])
+    row.proven_address = ""
+    row.save(update_fields=["converted", "final_key", "proven_address"])
 
 @transaction.atomic
 def record_final_key(key, final_key):

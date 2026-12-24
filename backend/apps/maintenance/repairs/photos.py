@@ -25,9 +25,10 @@ def owner_for_email(key):
     return f"email:{key}"
 
 
-def issue_upload(space, content_type, owner, size=None):
+def issue_upload(space, content_type, owner, size=None, proven_address=""):
     key = storage.photo_key(space.pk, content_type)
-    upload = storage.presign(key, content_type, **({"exact_bytes": size} if size is not None else {}))
+    upload = storage.presign(key, content_type, **({"exact_bytes": size} if size is not None else {}),
+                             **({"proven_address": proven_address} if proven_address else {}))
     grant = signing.dumps({"m": space.pk, "k": key, "o": owner}, salt=SALT)
     return {"photo_token": grant, "upload": upload, "max_bytes": storage.max_bytes()}
 

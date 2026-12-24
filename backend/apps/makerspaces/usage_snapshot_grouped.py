@@ -132,7 +132,8 @@ def _storage(spaces):
     pending = _grouped(PublicPageObjectCleanup.objects.filter(
         owner_kind="event", owner_id__in=ids, storage_accounted=False, completed_at__isnull=True),
         field="owner_id", value=Sum("size_bytes"))
-    reserved = _grouped(StorageQuotaReservation.objects.filter(makerspace_id__in=ids, converted=False, released=False),
+    reserved = _grouped(StorageQuotaReservation.objects.filter(makerspace_id__in=ids, converted=False, released=False,
+                                                                  proven_address=""),  # as `reserved_bytes`
                         value=Sum("size_bytes"))
     return {space.pk: max(0, space.storage_bytes_used - (held.get(space.pk) or 0) - (charged.get(space.pk) or 0))
             + (pending.get(space.pk) or 0) + (reserved.get(space.pk) or 0) for space in spaces}

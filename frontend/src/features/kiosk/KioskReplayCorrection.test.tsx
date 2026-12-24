@@ -94,3 +94,23 @@ it("can review a persisted correction after its work package has been removed", 
   show();
   expect(await screen.findByRole("button", { name: "Link successful correction" })).toBeVisible();
 });
+
+it("asks for each tool label and every kit part, and sends the counts (screens-09-r2 F10)", async () => {
+  vi.mocked(loadCorrectiveWork).mockResolvedValue({ ...base, works: [{ ...base.works[0], work: { ...work, box: "Box",
+    lines: [{ ...work.lines[0], requires_asset_qr: true }],
+    kit_components: [{ key: "bits", label: "Bits", owner_label: "Drill", quantity: 12, per_unit: 12 }] } }] });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Start corrective shift and load current work" }));
+  const submit = await screen.findByRole("button", { name: "Capture fresh correction" });
+  expect(submit).toHaveAccessibleDescription("Scan the label of 1 more tool to continue.");
+  fireEvent.submit(submit.closest("form")!);
+  expect(captureCorrection).not.toHaveBeenCalled();
+  const label = screen.getByRole("textbox", { name: "Tool label" });
+  fireEvent.change(label, { target: { value: "DRILL-1" } });
+  fireEvent.keyDown(label, { key: "Enter" });
+  expect(submit).toHaveAccessibleDescription("Check every kit part to continue.");
+  fireEvent.change(screen.getByRole("spinbutton", { name: /Drill: Bits/ }), { target: { value: "11" } });
+  fireEvent.submit(submit.closest("form")!);
+  await waitFor(() => expect(captureCorrection).toHaveBeenCalledWith(expect.anything(), failedReplay,
+    expect.objectContaining({ assetQrs: ["DRILL-1"], kitCounts: [{ key: "bits", present: 11 }] })));
+});

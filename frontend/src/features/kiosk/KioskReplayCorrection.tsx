@@ -10,12 +10,14 @@ import { replayQueue } from "./kioskReplayClient";
 import { captureCorrection, loadCorrectiveWork } from "./replayCorrectionCapture";
 import { KioskReplayDetail } from "./KioskReplayDetail";
 import { kioskCommandStatusLabel, replayGuidance } from "./replayRecoveryGuidance";
-import { ErrorText } from "../../components/ui";
+import { ActionControl, ErrorText } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
-import { countedReturn, linesStillOut, type ReturnCounts } from "./kioskReturns";
+import { KioskToolLabels, toolLabelsReason } from "./KioskToolLabels";
+import { KitChecklistCapture, useSuppliedKitChecklist } from "../inventory/KitChecklist";
+import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, type ReturnCounts } from "./kioskReturns";
 
 // Mounted only for ?recovery=<uuid>; ordinary kiosk flows need no query provider.
 export function KioskReplayCorrection({ id, token, session, online, onQueueChange }: {
@@ -25,7 +27,7 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   const [queue, setQueue] = useState<OfflineQueue | null>(null);
   const [box, setBox] = useState("");
   const [remark, setRemark] = useState("");
-  const [assetQrs, setAssetQrs] = useState("");
+  const [assetQrs, setAssetQrs] = useState<string[]>([]);
   const [counts, setCounts] = useState<ReturnCounts>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,12 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   const stillOut = linesStillOut(work);
   const counted = countedReturn(stillOut, counts);
   const uncounted = returning && stillOut.length > 0 && !counted;
+  const labelsNeeded = row?.operation_kind === "reviewed_issue" ? labelsNeededFor(work) : 0;
+  const kitParts = !row || row.operation_kind === "assign_box" ? []
+    : returning && stillOut.length ? kitForReturn(work?.kit_components ?? [], counted) : work?.kit_components ?? [];
+  const kits = useSuppliedKitChecklist(kitParts ?? [], `${id}/${work?.id}`);
+  const blockedReason = uncounted ? t`Enter how many of each item came back to continue.`
+    : toolLabelsReason(labelsNeeded, assetQrs.length) ?? (kits.ready ? undefined : t`Check every kit part to continue.`);
   const permissionFailure = loadError instanceof StructuredApiError && [401, 403].includes(loadError.status);
   const command = queue?.commands.find((item) => item.recoveryReplayId === id);
   const publishQueue = (current: OfflineQueue | null) => {
@@ -75,9 +83,9 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   }
   async function capture(event: FormEvent) {
     event.preventDefault();
-    if (!row || !queue || !work || busy || command || uncounted) return;
+    if (!row || !queue || !work || busy || command || blockedReason) return;
     await run(async () => {
-      const saved = await captureCorrection(queue, row, { box, remark, assetQrs, photo, counted });
+      const saved = await captureCorrection(queue, row, { box, remark, assetQrs, photo, counted, kitCounts: kits.counts });
       publishQueue(saved); setPhoto(null);
       await replayAndReview(saved.scope);
     });
@@ -98,14 +106,14 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
           onClick={() => { void run(async () => { setQueue(await loadCorrectiveWork(token, session, row)); }); }}>{t`Start corrective shift and load current work`}</button> : work && !command ? <form className="grid gap-2" onSubmit={(event) => { void capture(event); }}>
           <p className="text-sm [overflow-wrap:anywhere]">{t`Current work: ${ph({ displayLabel: work.display_label })} · ${ph({ requestStatusLabel: requestStatusLabel(work.status) })}.`}</p>
           {returning ? <KioskReturnLines lines={stillOut} counts={counts} onChange={setCounts} disabled={busy} /> : null}
-          {uncounted ? <p className="text-sm text-muted">{t`Enter how many of each item came back to continue.`}</p> : null}
           {row.operation_kind === "assign_box" || row.operation_kind.endsWith("return") ? <label className="grid gap-1 text-sm">{t`Current box or return QR`}<input className="desk-input w-full" autoComplete="off" required value={box} onChange={(event) => setBox(event.target.value)} /></label> : null}
           {row.operation_kind !== "assign_box" ? <>
             <label className="grid gap-1 text-sm">{t`New correction photo`}<input className="desk-input w-full min-w-0" type="file" accept="image/*" required onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></label>
             <label className="grid gap-1 text-sm">{t`Correction remark`}<input className="desk-input w-full" required={row.operation_kind.endsWith("return")} value={remark} onChange={(event) => setRemark(event.target.value)} /></label>
-            {row.operation_kind === "reviewed_issue" ? <label className="grid gap-1 text-sm">{t`Current asset QRs (one per line)`}<textarea className="desk-input w-full" value={assetQrs} onChange={(event) => setAssetQrs(event.target.value)} /></label> : null}
+            {labelsNeeded ? <KioskToolLabels required={labelsNeeded} labels={assetQrs} onChange={setAssetQrs} disabled={busy} /> : null}
+            <KitChecklistCapture checklist={kits} />
           </> : null}
-          <button className="desk-button-primary" type="submit" disabled={busy || uncounted}>{t`Capture fresh correction`}</button>
+          <ActionControl primary submit action={{ label: t`Capture fresh correction`, disabled: busy || Boolean(blockedReason), disabledReason: blockedReason }} />
         </form> : command ? <div className="grid gap-2 text-sm">
           <LiveStatus>{t`Correction status: ${ph({ kioskCommandStatusLabel: kioskCommandStatusLabel(command.status) })}.`}{command.lastFailure ? ` ${replayGuidance(command.lastFailure)}` : ""}</LiveStatus>
           <button type="button" className="desk-button-brand" disabled={busy} onClick={() => { void run(() => replayAndReview(queue.scope)); }}>{t`Check corrective replay`}</button>

@@ -31,16 +31,16 @@ describe("corrective handover capture", () => {
     const file = new File(["photo"], "capture.jpg", { type: "image/jpeg" });
     const photo = new Blob(["normalized"], { type: "image/jpeg" });
     vi.mocked(normalizeEvidence).mockResolvedValue(photo);
-    await captureCorrection(queue, failedReplay, { box: "", remark: "New photo", assetQrs: "new-qr\nsecond-qr", photo: file });
+    await captureCorrection(queue, failedReplay, { box: "", remark: "New photo", assetQrs: ["new-qr", "second-qr"], photo: file, kitCounts: [{ key: "bits", present: 11 }] });
     const args = vi.mocked(enqueueCommand).mock.calls[0];
     expect(args[0]).toBe("new-shift");
     expect(args[2].aggregate_id).not.toBe(failedReplay.aggregate_id);
-    expect(args[2].payload).toMatchObject({ request_id: 7, asset_qr_payloads: ["new-qr", "second-qr"] });
+    expect(args[2].payload).toMatchObject({ request_id: 7, asset_qr_payloads: ["new-qr", "second-qr"], kit_checklist: [{ key: "bits", present: 11 }] });
     expect(args[3]).toBe(photo); expect(args[4]).toBe(failedReplay.id);
   });
   it("does not persist a correction when normalization fails", async () => {
     vi.mocked(normalizeEvidence).mockRejectedValue(new Error("bad photo"));
-    await expect(captureCorrection(queue, failedReplay, { box: "", remark: "", assetQrs: "", photo: new File([""], "bad.jpg") })).rejects.toThrow("bad photo");
+    await expect(captureCorrection(queue, failedReplay, { box: "", remark: "", assetQrs: [], photo: new File([""], "bad.jpg") })).rejects.toThrow("bad photo");
     expect(enqueueCommand).not.toHaveBeenCalled();
   });
 });

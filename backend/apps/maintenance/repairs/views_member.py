@@ -67,6 +67,12 @@ def report_subject(space, data, *, member=None, email_key=None, email=None):
     if data.get("machine_session_id"):
         origin, subject_type, subject = reporting.session_subject(space, data["machine_session_id"], member=member)
         return "session", origin, subject_type, subject
+    if data.get("product_id"):
+        origin, subject_type, subject = reporting.item_subject(space, data["product_id"], member=member, email_key=email_key)
+        return "loan", origin, subject_type, subject
+    if data.get("machine_id") and email:
+        origin, subject_type, subject = reporting.booked_machine_subject(space, data["machine_id"], email=email)
+        return "booking", origin, subject_type, subject
     if data.get("machine_id"):
         origin, subject_type, subject = reporting.machine_subject(space, data["machine_id"], member=member)
         return "machine", origin, subject_type, subject

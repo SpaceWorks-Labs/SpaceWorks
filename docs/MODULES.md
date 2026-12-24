@@ -348,10 +348,10 @@ The Django apps stay internal and separable (`TOMBSTONED_APPS` still removes the
 | `inventory.tobuy` | — (Inventory) | | To-Buy rows for inventory items (the `hardware` stream), reorder drafts and, later, the shop |
 | `inventory.warranty` | — (Inventory) | | Warranty records and documents on inventory assets |
 | `machines.repairs` | `machines` | | Repair jobs on machines: the Repairs queue, triage onto the machine work order, the technician directory, sends by email/chat, visits, parts, quotes and ledger payouts. Requires `machines.maintenance` |
-| `machines.issue_reporting` | `machines` | | Members report a problem from their own machine job; the type-scoped Machine Manager and the Space Manager are notified (works without repairs: notify only) |
+| `machines.issue_reporting` | `machines` | | Members report a problem from their own machine job or, where the space publishes machine details, from the public machine list (without member accounts: people who booked the machine, by their verified email); the type-scoped Machine Manager and the Space Manager are notified (works without repairs: notify only) |
 | `inventory.maintenance` | — (Inventory) | | Maintenance schedules and logs on inventory items and units, and their work orders |
 | `inventory.repairs` | — (Inventory) | | Repair jobs on items and units, as for machines. Requires `inventory.maintenance` |
-| `inventory.issue_reporting` | — (Inventory) | | Borrowers report a problem from their own loan (account-less borrowers by their verified email); the Inventory Manager and the Space Manager are notified |
+| `inventory.issue_reporting` | — (Inventory) | | Borrowers report a problem from their own loan or the item's public page (account-less borrowers by their verified email); the Inventory Manager and the Space Manager are notified |
 | `bookings.room_maintenance` | `bookings` | | Maintenance schedules and logs on bookable rooms, and their work orders |
 | `bookings.room_repairs` | `bookings` | | Repair jobs on rooms, and taking a room out of service (block new bookings, the default, or warn). Requires `bookings.room_maintenance` |
 | `bookings.issue_reporting` | `bookings` | | Bookers report a problem from their own booking; the Booking Manager and the Space Manager are notified |

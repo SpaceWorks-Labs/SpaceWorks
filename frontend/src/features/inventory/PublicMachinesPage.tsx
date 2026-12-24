@@ -17,6 +17,7 @@ import { formatSlug } from "./PublicInventoryParts";
 import { useTenantBootstrap } from "./usePublicInventory";
 import { MachineIntakeForm } from "./MachineIntakeForm";
 import { machineIntakeAvailable } from "./machineIntakeAvailability";
+import { PublicReportProblem } from "../repairs/PublicReportProblem";
 import { QueueSummary } from "../machine-service/QueueSummary";
 import type { MachineQueueSummary } from "../machine-service/types";
 import { fetchJobTypes, jobKeys } from "../machine-jobs/api";
@@ -143,6 +144,7 @@ export function PublicMachinesPage() {
             right={<StatusPill label={MACHINE_STATUS[machine.status] ?? machine.status} tone={machine.status === "idle" ? "success" : machine.status === "maintenance" || machine.status === "offline" ? "warn" : "info"} />} />
           {machine.machine_type.id && jobTypeIds.has(machine.machine_type.id) ? <Link className="desk-button mt-3" to={tenantPath(`machine-jobs/new?type=${machine.machine_type.id}`)}>{t`Request a job`}</Link>
             : intakeAvailable && bootstrap?.features.includes("machines.structured_intake") && machine.id && machine.machine_type.id ? <MachineIntakeForm key={machine.id} slug={makerspaceSlug} machineId={machine.id} typeId={machine.machine_type.id} available={intakeAvailable} dialog trackingPath={token => tenantPath(`machine-service/requests/${token}`)} /> : null}
+          {machine.id ? <div className="mt-3"><PublicReportProblem slug={makerspaceSlug} bootstrap={bootstrap} subject={{ machine_id: machine.id }} /></div> : null}
         </div>)}</div>
       </CollapsibleSection>)}</div>
       <Pagination page={page} onChange={setPage} totalPages={Math.max(1, Math.ceil((machines.data?.count ?? 0) / 24))} count={machines.data?.count} pageSize={24} disabled={machines.isFetching} />

@@ -49,14 +49,15 @@ function TextField({ label, value, onChange, type = "text", autoComplete, inputM
   );
 }
 
-export function ContactFields({ contact }: { contact: ContactDetails }) {
+/** `report`: a problem report keeps the name with staff and needs no phone number (decision 2267). */
+export function ContactFields({ contact, report = false }: { contact: ContactDetails; report?: boolean }) {
   const emailReady = contact.email.trim().length > 3 && contact.email.includes("@");
   return (
     <div className="space-y-3">
-      <TextField label={t`Your name (shown publicly)`} value={contact.name} onChange={contact.onNameChange}
+      <TextField label={report ? t`Your name (staff only)` : t`Your name (shown publicly)`} value={contact.name} onChange={contact.onNameChange}
         autoComplete="name" maxLength={200} placeholder={t`Ada Lovelace`} />
-      <TextField label={t`Phone (staff only)`} value={contact.phone} onChange={contact.onPhoneChange}
-        type="tel" autoComplete="tel" maxLength={32} placeholder="+44 20 1234 5678" />
+      {report ? null : <TextField label={t`Phone (staff only)`} value={contact.phone} onChange={contact.onPhoneChange}
+        type="tel" autoComplete="tel" maxLength={32} placeholder="+44 20 1234 5678" />}
       <TextField label={t`Email (staff only)`} value={contact.email} onChange={contact.onEmailChange}
         type="email" autoComplete="email" maxLength={254} placeholder="you@example.com" />
       <button className="desk-button w-full" type="button" disabled={!emailReady || contact.codePending}

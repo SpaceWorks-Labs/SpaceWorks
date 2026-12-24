@@ -117,6 +117,8 @@ Every account has one **username**, also your profile address. It is chosen when
 
 From the place you used it: a tool under **Loans**, your loan, **Report a problem**; a machine from your job page; a room from **My bookings**, then the booking. Choose **Which item**, fill **What's wrong** and **Details**, add up to six photos, **Send report**.
 
+The public page of an item, and the machine list where the space shows machine details, have the same button. A space without member accounts asks for your name, your email address and a code sent to it: use the address of your loan or booking.
+
 ## Related
 
 [Sign-in and borrowing](../sign-in-and-borrowing.md) · [Account portability](../account-portability.md) · [Tutorial: Lend your first tool](../tutorials/lend-your-first-tool.md)

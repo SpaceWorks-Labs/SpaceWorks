@@ -16,6 +16,7 @@ import { ExpectedBack } from "./ExpectedBack";
 import { publicFamilies } from "../../lib/publicHome";
 import { ItemRequestForm, useItemRequestDraft } from "./ItemRequestForm";
 import { WaitlistJoin } from "./WaitlistJoin";
+import { PublicReportProblem } from "../repairs/PublicReportProblem";
 import { isRetryable } from "../../lib/api/errors";
 
 // The numeric identity is stable even if the optional readable suffix changes.
@@ -62,7 +63,9 @@ export function PublicItemPage() {
       <PublicDetailLayout title={title} state={state} cover={product?.image_url ? { src: product.image_url, alt: product.name } : undefined}
         chips={product?.category_name ? [{ label: product.category_name }] : []}
         sections={product ? [{ id: "description", label: t`Description`, content: <p className="whitespace-pre-wrap leading-7">{product.description || t`No description provided.`}</p> },
-          ...(product.borrowing_terms ? [{ id: "borrowing", label: t`Borrowing terms`, content: <Card>{product.borrowing_terms}</Card> }] : [])] : []}
+          ...(product.borrowing_terms ? [{ id: "borrowing", label: t`Borrowing terms`, content: <Card>{product.borrowing_terms}</Card> }] : []),
+          ...(bootstrap?.features.includes("inventory.issue_reporting") ? [{ id: "problem", label: t`Something wrong with it?`,
+            content: <PublicReportProblem slug={spaceSlug} bootstrap={bootstrap} subject={{ product_id: product.id }} /> }] : [])] : []}
         actionCard={{ title: t`Borrow this item`, state: "open", summary: product ? <><AvailabilityBadge availability={product.availability} eventsOn={eventsOn} /><ExpectedBack product={product} className="mt-2" /></> : null,
           form: product?.event_only ? <p className="text-sm text-muted">{eventsOn ? t`This item is lent only at events. Register for an event that offers it, and the organizers can request it for you.` : t`Not available to borrow right now`}</p>
             : product ? <>{bootstrap?.features.includes("inventory.notify_when_back") ? <NotifyWhenBack slug={spaceSlug} productId={product.id} availability={product.availability} /> : null}

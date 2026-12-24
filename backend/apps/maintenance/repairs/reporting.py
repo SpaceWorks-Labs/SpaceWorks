@@ -4,7 +4,8 @@ Only the people who USED the thing: the borrower of that loan, the booker of tha
 booking, the owner of that machine job, the member of that machine session -- and, for a machine,
 any active member of its space (decision 2139, `machine_subject`). A member is matched by account; in a space
 without member accounts the borrower (or a guest booker) is matched by the email they
-proved with the one-time code (#80). Anything else is `reporter_not_eligible`, and an id
+proved with the one-time code (#80). From an item's or machine's own page nobody has to know a loan or booking
+number (decision 2267): the newest matching loan or booking of that same person is used. Anything else is `reporter_not_eligible`, and an id
 outside this space reads exactly like one that does not exist.
 """
 
@@ -52,6 +53,32 @@ def loan_subject(space, loan_id, *, member=None, email_key=None, product_id=None
     if item is None:
         raise ValidationError({"product_id": gettext("Choose an item that was part of this loan.")})
     return loan, "inventory_product", item.product
+
+
+def item_subject(space, product_id, *, member=None, email_key=None):
+    """From the item's page (decision 2267): the same borrowers as `loan_subject`, by their newest loan of this item."""
+    from apps.hardware_requests.models import HardwareRequest
+    mine = (Q(requester=member) if member is not None
+            else Q(anonymous_payload_fingerprint=email_key) if email_key else Q(pk__in=[]))
+    loan = (HardwareRequest.objects.filter(mine, makerspace=space, status__in=LOAN_STATES, items__product_id=product_id)
+            .order_by("-pk").first())
+    if loan is None:
+        raise errors.not_eligible()
+    return loan_subject(space, loan.pk, member=member, email_key=email_key, product_id=product_id)
+
+
+def booked_machine_subject(space, machine_id, *, email):
+    """From the machine's page without an account (decision 2267): the booker of time on it, by their proven email."""
+    from apps.bookings.models import Booking
+    from apps.hardware_requests.contact_verification import normalize_email
+    rows = Booking.objects.filter(
+        space__makerspace=space, space__machine_id=machine_id, member__isnull=True, status__in=BOOKING_STATES,
+    ).order_by("-starts_at", "-pk")
+    # The address is stored protected, so it is compared here and not in the query.
+    for booking in rows.iterator(chunk_size=200):
+        if normalize_email(booking.email) == normalize_email(email):
+            return booking_subject(space, booking.pk, email=email)
+    raise errors.not_eligible()
 
 
 def booking_subject(space, booking_id=None, *, token=None, member=None, email=None):

@@ -40,7 +40,9 @@ class IssueReportCreateSerializer(serializers.Serializer):
     machine_id = serializers.IntegerField(
         min_value=1, max_value=MAX_BIGINT, required=False,
         help_text="Any machine of this space; an active member may report it unused (decision 2139).")
-    product_id = serializers.IntegerField(min_value=1, max_value=MAX_BIGINT, required=False)
+    product_id = serializers.IntegerField(
+        min_value=1, max_value=MAX_BIGINT, required=False,
+        help_text="With loan_id: which item of it. Alone: my newest loan of this item (decision 2267).")
     asset_id = serializers.IntegerField(min_value=1, max_value=MAX_BIGINT, required=False)
     title = serializers.CharField(max_length=200)
     # persona-fx-machines F12: "What's wrong" is enough; details are optional.
@@ -50,7 +52,7 @@ class IssueReportCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         sources = [name for name in ("loan_id", "booking_id", "booking_token", "machine_job_id", "machine_session_id",
                                      "machine_id") if attrs.get(name)]
-        if len(sources) != 1:
+        if len(sources) != 1 and (sources or not attrs.get("product_id") or attrs.get("asset_id")):
             raise serializers.ValidationError({"source": gettext("Report from one loan, booking, machine job, machine session or machine.")})
         return attrs
 
@@ -61,10 +63,13 @@ class PublicIssueReportCreateSerializer(IssueReportCreateSerializer):
     email_code = serializers.CharField(max_length=12)
     machine_job_id = None
     machine_session_id = None
-    machine_id = None
+    machine_id = serializers.IntegerField(
+        min_value=1, max_value=MAX_BIGINT, required=False,
+        help_text="My newest booking of this machine, matched by the proven email (decision 2267).")
 
     def validate(self, attrs):
-        if len([name for name in ("loan_id", "booking_id", "booking_token") if attrs.get(name)]) != 1:
+        sources = [name for name in ("loan_id", "booking_id", "booking_token", "machine_id") if attrs.get(name)]
+        if len(sources) != 1 and (sources or not attrs.get("product_id") or attrs.get("asset_id")):
             raise serializers.ValidationError({"source": gettext("Report from one loan or booking.")})
         return attrs
 

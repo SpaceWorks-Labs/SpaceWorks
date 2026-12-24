@@ -66,12 +66,14 @@ class CardDesignSerializer(serializers.ModelSerializer):
 
     def get_can_approve(self, obj) -> bool:
         from .approval import can_approve
-        return can_approve(self._actor(), obj)
+        from .whole_space import may_change
+        return can_approve(self._actor(), obj) and may_change(self._actor(), obj, approving=True)
 
     def get_can_edit(self, obj) -> bool:
         from .authority import can_edit
+        from .whole_space import may_change
         actor = self._actor()
-        return bool(actor and actor.is_authenticated and can_edit(actor, obj))
+        return bool(actor and actor.is_authenticated and can_edit(actor, obj) and may_change(actor, obj))
 
     def get_badge_format(self, obj) -> str | None:
         return "badge_v1" if isinstance(obj.document, dict) and obj.document.get("source") else None

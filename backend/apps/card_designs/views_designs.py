@@ -16,6 +16,7 @@ from .default_templates import LABELS, THEMES, build
 from .models import CardDesign
 from .serializers import (CardDesignCreateSerializer, CardDesignSaveSerializer, CardDesignSerializer,
                           CardTemplateSerializer)
+from .whole_space import require_whole_spaces
 
 TAGS = ["Card designs"]
 
@@ -47,10 +48,12 @@ class SpaceCardDesignListView(APIView):
         return Response(CardDesignSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Create a per-plan or per-title member-card design",
+                   description="Staff limited to one unit read designs but do not change them (403 `unit_scope_forbids`).",
                    request=CardDesignCreateSerializer,
                    responses={201: CardDesignSerializer, 200: CardDesignSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
+        require_whole_spaces(request.user, (space.pk,))
         data = CardDesignCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data

@@ -127,6 +127,8 @@ def create(actor, organization, *, template=None, theme="light", revalidate_acce
         ids = current_ids
     else:
         anchor = Makerspace.objects.get(pk=ids[0])
+    from .whole_space import require_whole_spaces
+    require_whole_spaces(actor, ids)  # it prints in every one of them (decision 2304)
     if existing(organization.pk) is not None:  # one per organisation, wherever its row is now
         from .org_default_home import rehome
         anchor = rehome(actor, organization.pk).makerspace

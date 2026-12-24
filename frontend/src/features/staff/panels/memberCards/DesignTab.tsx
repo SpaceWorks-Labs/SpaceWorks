@@ -15,12 +15,14 @@ import { TitleCards } from "./TitleCards";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
+import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
 
 export function DesignTab({ makerspaceId, numberingOn = false }: { makerspaceId: number; numberingOn?: boolean }) {
   const designs = useMemberCardDesigns(makerspaceId);
   const plans = useQuery({ queryKey: ["membership-plans", makerspaceId, "card-designs"], queryFn: () => listPlans(makerspaceId) });
   const titles = useQuery({ queryKey: lifecycleKeys.titles(makerspaceId), queryFn: () => lifecycleApi.titles(makerspaceId) });
   const create = useCreateCardOverride(makerspaceId);
+  const unitLimited = useUnitLimited(makerspaceId);
   const [chosen, setChosen] = useState<number | null>(null);
   const [target, setTarget] = useState("");
   if (designs.isLoading) return <LogoLoader size={48} className="min-h-64 py-3" />;
@@ -32,9 +34,10 @@ export function DesignTab({ makerspaceId, numberingOn = false }: { makerspaceId:
     ...(titles.data ?? []).filter((title) => !title.archived_at).map((title) => ({ value: `title:${title.id}`, label: t`Title: ${ph({ titleName: title.name })}` })),
     ...(plans.data ?? []).map((plan) => ({ value: `plan:${plan.id}`, label: t`Plan: ${ph({ name: plan.name })}` })),
   ].filter((option) => !taken.has(option.value));
-  const canEdit = Boolean(current?.can_edit);
+  const canEdit = Boolean(current?.can_edit);  // the server answers no for a role limited to one unit (2304)
 
   return <div className="grid gap-4">
+    {unitLimited ? <UnitLimitNote /> : null}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Design`}</span>
         <select className="desk-input min-h-11" value={current?.id ?? ""} onChange={(event) => setChosen(Number(event.target.value))}>

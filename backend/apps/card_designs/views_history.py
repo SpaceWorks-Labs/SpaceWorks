@@ -11,11 +11,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
+from apps.makerspaces.colleague_names import namer
 from apps.openapi_errors import errors
 
 from . import calibration, designs, history, holder_samples
 from .authority import acted_for, design_for, require_edit
 from .serializers import CardDesignSerializer
+from .whole_space import history_action
 from .serializers_history import (CardDesignRestoreSerializer, CardDesignRevisionDetailSerializer,
                                   CardDesignRevisionPageSerializer, CardHolderSampleSerializer,
                                   CardHolderValuesSerializer)
@@ -39,7 +41,8 @@ class CardDesignRevisionListView(APIView):
         rows, approvals = history.revisions(design)
         paginator = RevisionPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response([history.describe(row, design, approvals) for row in page])
+        name_for = namer(request.user, design.makerspace_id, history_action(design))
+        return paginator.get_paginated_response([history.describe(row, design, approvals, name_for) for row in page])
 
 
 class CardDesignRevisionDetailView(APIView):
@@ -51,7 +54,8 @@ class CardDesignRevisionDetailView(APIView):
         design = design_for(request.user, pk)
         row = history.revision(design, revision)
         _rows, approvals = history.revisions(design)
-        return Response({**history.describe(row, design, approvals), "document": row.document})
+        name_for = namer(request.user, design.makerspace_id, history_action(design))
+        return Response({**history.describe(row, design, approvals, name_for), "document": row.document})
 
 
 class CardDesignRestoreView(APIView):

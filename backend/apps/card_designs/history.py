@@ -24,10 +24,10 @@ def revisions(design):
     return rows, approvals
 
 
-def describe(row, design, approvals):
+def describe(row, design, approvals, name_for):
     author = row.created_by
     return {"revision": row.revision, "created_at": row.created_at,
-            "created_by": (author.get_full_name() or author.username) if author else "",
+            "created_by": name_for(author, author.get_full_name() or author.username) if author else "",
             "is_current": row.revision == design.revision,
             "is_published": row.revision == design.published_revision,
             "review": approvals.get(row.revision, ""),

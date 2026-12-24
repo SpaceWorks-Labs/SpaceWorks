@@ -19,6 +19,7 @@ from apps.core.lock_order import lock_domain_parent
 from . import approval
 from .layout import asset_ids, normalize_document
 from .models import CardDesign, CardDesignApproval, CardDesignAsset, CardDesignRevision
+from .whole_space import require_whole_space_design
 
 SAVE_AUDIT_WINDOW = timedelta(minutes=10)
 
@@ -72,6 +73,7 @@ def _withdraw_pending(actor, design):
 
 @transaction.atomic
 def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None, force_revision=False):
+    require_whole_space_design(actor, design)
     design = _locked_editable(design)
     if expected_revision != design.revision:
         raise DesignConflict({"revision": gettext("Someone else saved this design. Reload to see their changes.")})
@@ -126,6 +128,7 @@ def _publish(actor, design, revision_document, *, acted_for=None):
 
 @transaction.atomic
 def publish(actor, design, *, acted_for=None):
+    require_whole_space_design(actor, design)
     design = _locked_editable(design)
     if approval.needs_approval(actor, design):
         raise PermissionDenied(gettext("This design needs approval. Submit it for approval instead."))
@@ -141,6 +144,7 @@ def publish(actor, design, *, acted_for=None):
 
 @transaction.atomic
 def submit(actor, design):
+    require_whole_space_design(actor, design)
     design = _locked_editable(design)
     if not approval.needs_approval(actor, design):
         raise ValidationError({"detail": gettext("You can publish this design directly.")})
@@ -159,6 +163,7 @@ def submit(actor, design):
 
 @transaction.atomic
 def decide(actor, design, *, approve, note=""):
+    require_whole_space_design(actor, design, approving=True)
     design = _locked_editable(design)
     if not approval.can_approve(actor, design):
         raise PermissionDenied(gettext("Only an approver in this space can decide."))

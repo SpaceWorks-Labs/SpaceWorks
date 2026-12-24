@@ -15,6 +15,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_domain_parent
 
 from .models import CardDesign
+from .whole_space import require_whole_space_design
 
 
 class ArchiveInstead(APIException):
@@ -40,6 +41,7 @@ def _require_override(design):
 
 @transaction.atomic
 def delete(actor, design):
+    require_whole_space_design(actor, design)
     _require_override(design)
     design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if was_used(design):
@@ -51,6 +53,7 @@ def delete(actor, design):
 
 @transaction.atomic
 def archive(actor, design):
+    require_whole_space_design(actor, design)
     _require_override(design)
     design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if design.archived_at is None:
@@ -63,6 +66,7 @@ def archive(actor, design):
 
 @transaction.atomic
 def unarchive(actor, design):
+    require_whole_space_design(actor, design)
     design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if design.archived_at is not None:
         design.archived_at = None

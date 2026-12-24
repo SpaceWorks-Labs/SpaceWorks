@@ -18,7 +18,7 @@ export async function uploadPrintFilesBounded(
   const fileIds: number[] = [];
   let nextIndex = 0;
   let completed = 0;
-  // One failure stops every worker: the request is refused, so the remaining files would only be orphans.
+  // One failure stops every worker from taking a new file: the request is refused, so the rest would only be orphans.
   let failed = false;
 
   async function worker() {
@@ -33,12 +33,18 @@ export async function uploadPrintFilesBounded(
         throw error;
       }
       completed += 1;
-      setProgress(t`Uploaded ${completed}/${ph({ itemsCount: items.length })}`);
+      // A file that finishes after another failed is kept for the retry, but the progress line stays cleared.
+      if (!failed) setProgress(t`Uploaded ${completed}/${ph({ itemsCount: items.length })}`);
     }
   }
 
-  await Promise.all(
+  // Wait for every running upload before failing (line-web-04a-r2 F2). Failing at the first rejection unlocked
+  // Send while other files were still uploading, so a retry sent them again and, with new file ids, could queue
+  // the same job twice under a new Idempotency-Key.
+  const results = await Promise.allSettled(
     Array.from({ length: Math.min(concurrency, items.length) }, () => worker()),
   );
+  const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (rejected) throw rejected.reason;
   return fileIds;
 }

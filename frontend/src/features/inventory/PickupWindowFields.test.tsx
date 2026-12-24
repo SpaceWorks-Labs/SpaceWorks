@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { pickupWindowPayload, pickupWindowProblem } from "./PickupWindowFields";
 import { PublicRequestPanel } from "./PublicRequestPanel";
+import { isUsable } from "../../test/controls";
 
 const { submit } = vi.hoisted(() => ({ submit: vi.fn() }));
 vi.mock("./api", () => ({ submitPublicRequest: submit, requestContactCode: vi.fn() }));
@@ -33,7 +34,7 @@ it("sends the collection window as ISO datetimes when reservations are on", asyn
   fireEvent.change(screen.getByLabelText("From"), { target: { value: from } });
   fireEvent.change(screen.getByLabelText("Until"), { target: { value: until } });
   fireEvent.change(screen.getByPlaceholderText("What do you need these items for?"), { target: { value: "Shelf build" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(screen.getByRole("button", { name: "Submit request" }))).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(submit).toHaveBeenCalled());
   const payload = submit.mock.calls[0][1];
@@ -54,7 +55,7 @@ it("has no collection fields and sends no window while reservations are off", as
   setup([]);
   expect(screen.queryByText(/When will you collect/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText("What do you need these items for?"), { target: { value: "Shelf build" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(screen.getByRole("button", { name: "Submit request" }))).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(submit).toHaveBeenCalled());
   expect(submit.mock.calls[0][1]).not.toHaveProperty("pickup_from");

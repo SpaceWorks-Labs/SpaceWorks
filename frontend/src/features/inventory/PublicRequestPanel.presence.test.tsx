@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api/errors";
 import { PublicRequestPanel } from "./PublicRequestPanel";
+import { isUsable } from "../../test/controls";
 
 const { memberRequest, bootstrapTenant, submitPublicRequest } = vi.hoisted(() => ({
   memberRequest: vi.fn(), bootstrapTenant: vi.fn(), submitPublicRequest: vi.fn(),
@@ -78,7 +79,7 @@ it("lets the member check in and resubmit after a typed presence refusal", async
     code: "presence_required", detail: "An active presence session is required.",
   }));
   mount("after-presence", true);
-  await waitFor(() => expect(submitButton()).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(submitButton())).toBe(true));
   fireEvent.click(submitButton());
   expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeEnabled();
   expect(submitButton()).toHaveAttribute("aria-disabled", "true");

@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { Inventory } from "./InventoryWorkspace";
 import type { Makerspace } from "./shared";
+import { isUsable } from "../../../test/controls";
 
 const { staffRequest, downloadStaffFile } = vi.hoisted(() => ({ staffRequest: vi.fn(), downloadStaffFile: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest, downloadStaffFile }));
@@ -86,7 +87,7 @@ it("rechecks the allowance after archiving and restoring an item", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
   fireEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Archive" }));
-  await waitFor(() => expect(addButton()).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(addButton())).toBe(true));
   fireEvent.click(screen.getByRole("link", { name: "Archived" }));
   fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
   await waitFor(() => expect(addButton()).toHaveAttribute("aria-disabled", "true"));

@@ -5,6 +5,7 @@ import { apiError } from "../../../lib/api/errors";
 import { SavedDetailEditor } from "../SavedDetailEditor";
 import { fields } from "../fieldPresentation";
 import { savedDetailsKey, type SavedField } from "../types";
+import { isUsable } from "../../../test/controls";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({
@@ -65,7 +66,7 @@ it("retains the draft and reloads on a stale saved detail", async () => {
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Review current saved value" }));
   expect(field()).toHaveValue("Changed college");
-  expect(save()).not.toHaveAttribute("aria-disabled", "true");
+  expect(isUsable(save())).toBe(true);
   expect(request).toHaveBeenCalledOnce();
 });
 

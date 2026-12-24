@@ -8,6 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { apiError } from "../../../lib/api/errors";
+import { isUsable } from "../../../test/controls";
 
 const { staffRequest, memberRequest, publicV1Request } = vi.hoisted(() => ({
   staffRequest: vi.fn(), memberRequest: vi.fn(), publicV1Request: vi.fn(),
@@ -50,7 +51,7 @@ it("pairs a typed code, guards the pending write and refreshes the screen and pl
   expect(pair).toHaveAttribute("aria-disabled", "true");
   expect(pair).toHaveAccessibleDescription("Enter the code shown on the screen and choose a section.");
   fireEvent.change(code, { target: { value: "ab1234" } });
-  await waitFor(() => expect(pair).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(pair)).toBe(true));
   fireEvent.click(pair);
   await waitFor(() => expect(pair).toBeDisabled());
   fireEvent.click(pair);
@@ -129,7 +130,7 @@ it.each([
   const input = screen.getByRole("textbox", { name: "Pairing code" });
   fireEvent.change(input, { target: { value: "AB1234" } });
   const pair = screen.getByRole("button", { name: /Pair screen/ });
-  await waitFor(() => expect(pair).not.toHaveAttribute("aria-disabled"));
+  await waitFor(() => expect(isUsable(pair)).toBe(true));
   fireEvent.click(pair);
   expect(await screen.findByText(copy)).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status, code });

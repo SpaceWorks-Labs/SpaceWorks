@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api/errors";
 import { OAuthAppsSection } from "../OAuthAppsSection";
+import { isUsable } from "../../../test/controls";
 
 // UIEB-EP: a space's registered OAuth apps (register, switch on/off, delete). Mocked at `staffRequest`.
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -37,7 +38,7 @@ describe("OAuth apps by state", () => {
     fireEvent.change(screen.getByLabelText("App name"), { target: { value: "New app" } });
     expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Redirect URIs (https, one per line)"), { target: { value: "https://a.example/cb" } });
-    expect(button).not.toHaveAttribute("aria-disabled");
+    expect(isUsable(button)).toBe(true);
   });
   it("registering shows the client ID and the secret once, then reloads the list", async () => {
     const invalidate = show([]);

@@ -8,6 +8,7 @@ import { apiError } from "../../../lib/api/errors";
 import { JoinPage } from "../idProgrammes/JoinPage";
 import { useResubmitOrganization, useReviewDecision } from "../review/reviewApi";
 import { useCreateOwnOrganization, useDeleteOrganization, useUpdateOrganizationMember } from "../organizationSelfServiceApi";
+import { isUsable } from "../../../test/controls";
 
 // Decisions 1121-1123: organization self-service, review and the ID-programme join form, in each state.
 const api = vi.hoisted(() => ({ getAccessToken: vi.fn(), refreshAccessToken: vi.fn(), publicV1Request: vi.fn(), memberRequest: vi.fn(), staffRequest: vi.fn() }));
@@ -31,7 +32,7 @@ describe("asking to join an ID programme (JoinPage)", () => {
     expect(await screen.findByRole("button", { name: "Ask to join" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Ask to join" })).toHaveAccessibleDescription("Answer every question that isn't optional.");
     fireEvent.change(screen.getByLabelText(/Your school/), { target: { value: "Greenfield" } });
-    expect(screen.getByRole("button", { name: "Ask to join" })).not.toHaveAttribute("aria-disabled", "true");
+    expect(isUsable(screen.getByRole("button", { name: "Ask to join" }))).toBe(true);
   });
   it("a refused request shows the server's sentence and keeps the typed answer", async () => {
     api.memberRequest.mockRejectedValue(apiError(409, { detail: "You already have a card in this programme." }));

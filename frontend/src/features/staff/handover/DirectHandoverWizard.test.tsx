@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { DirectHandoverWizard } from "./DirectHandoverWizard";
 import { StaffListContext } from "../StaffListContext";
 import { expectNoA11yViolations } from "../../../test/axe";
+import { isUsable } from "../../../test/controls";
 
 const { request, resolveCard, staffGet } = vi.hoisted(() => ({ request: vi.fn(), resolveCard: vi.fn(), staffGet: vi.fn((_: unknown, path: string) => ({ data: { results: path.includes("direct-loan-members") ? [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }, { user_id: 4, membership_id: null, display_name: "Grace", username: "grace", is_guest_pass: true, pass_valid_until: "2026-11-12T18:00:00Z" }] : path.includes("/containers") ? [{ id: 2, label: "Shelf A", code: "BOX-2" }] : [{ id: 2, name: "Drill", available_quantity: 4, tracking_mode: "bulk", is_archived: false }] } })) }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
@@ -78,7 +79,7 @@ it("rejects a foreign tool and an unavailable tool and refuses quantities above 
   fireEvent.click(screen.getByText("Check tool QR")); await screen.findByText("This tool is unavailable for direct handout.");
   blocked("Next");
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "product", id: 2 }, allowed_actions: ["direct_handout"] });
-  fireEvent.click(screen.getByText("Check tool QR")); await waitFor(() => expect(screen.getByText("Next")).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(screen.getByText("Check tool QR")); await waitFor(() => expect(isUsable(screen.getByText("Next"))).toBe(true));
 });
 
 it("offers the complete compact handout without losing the guided steps", () => {

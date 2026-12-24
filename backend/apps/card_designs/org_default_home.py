@@ -1,7 +1,8 @@
-"""An organisation's default member card lives in the first space it owns now (decision 2285).
+"""An organisation's default member card lives in an owned space that is in use (decisions 2285, 2302).
 
-The row and the pictures it uses move when that changes (a link removed or added, a space about to
-be purged), so a space that left can neither switch the design off nor take it with it.
+It moves, with the pictures it uses, when its space stops being that: unlinked, archived, moved to
+another server or about to be purged. A space that is archived or gone is never written to: its
+pictures stay there and the new home gets copies. With no owned space in use it stays until one is.
 """
 import json
 import uuid
@@ -16,7 +17,6 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import is_servable
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 from .asset_library import _documents_mentioning
@@ -71,25 +71,31 @@ def _rewrite(document, moved):
 
 @transaction.atomic
 def rehome(actor, organization_id, *, leaving=None):
-    """Move the default card to the first usable owned space. `leaving` is a space about to be purged."""
+    """Keep the default card in an owned space that is in use. `leaving` is a space about to be purged."""
+    from apps.tenant_migration.cutover import has_active_migrated_out_handoff
     from apps.tenant_rls.context import bind
 
-    from .org_default import owned_space_ids
+    from .org_default import is_in_use, owned_space_ids
     with bind(None):
         design = CardDesign.objects.select_for_update().filter(
             organization_id=organization_id, domain="member_cards", event__isnull=True).first()
         if design is None:
             return None
+        source = design.makerspace
         ids = [space_id for space_id in owned_space_ids(organization_id) if space_id != leaving]
         spaces = Makerspace.objects.in_bulk(ids)
-        target = next((spaces[i] for i in ids if i in spaces and is_servable(spaces[i])), None)
-        if target is None or design.makerspace_id == target.pk:
+        owned = [spaces[i] for i in ids if i in spaces]
+        target = next((space for space in owned if is_in_use(space)), None)
+        if target is None and leaving == source.pk:  # a purge deletes it otherwise: any owned space still here
+            target = next((space for space in owned if not has_active_migrated_out_handoff(space.pk)), None)
+        if target is None or target.pk == source.pk:
             return design
-        source = design.makerspace
-        # No file moves while a space is being exported or moved. A space being purged is past that.
-        for space_id in sorted({target.pk, source.pk} - {leaving}):
+        purging = leaving == source.pk
+        writes_source = not purging and is_in_use(source)
+        # No file moves while a space is being exported or moved.
+        for space_id in sorted({target.pk, source.pk} if writes_source else {target.pk}):
             assert_write_allowed(space_id)
-        lock_makerspaces((target.pk,), role="write", serialize=True)
+        lock_makerspaces((target.pk,), role="write" if is_in_use(target) else "lock_only", serialize=True)
         documents = [design.document, design.published_document,
                      *CardDesignRevision.objects.filter(design=design).values_list("document", flat=True)]
         used = set().union(*(asset_ids(document) for document in documents if document))
@@ -100,7 +106,7 @@ def rehome(actor, organization_id, *, leaving=None):
             for asset in CardDesignAsset.objects.select_for_update().filter(
                     makerspace=source, asset_id__in=used, ready=True):
                 old_id = str(asset.asset_id)
-                shared = leaving != source.pk and bool(_documents_mentioning(source, asset.asset_id))
+                shared = not purging and (not writes_source or bool(_documents_mentioning(source, asset.asset_id)))
                 new_id = _carry(asset, source, target, shared=shared)
                 pictures += 1
                 if new_id:
@@ -115,6 +121,21 @@ def rehome(actor, organization_id, *, leaving=None):
                      meta={"design_id": design.pk, "organization_id": organization_id,
                            "from_makerspace_id": source.pk, "to_makerspace_id": target.pk, "pictures": pictures})
     return design
+
+
+def follow_space_use(actor, makerspace_id):
+    """A space stopped or started being in use: its organisation's default follows, in the same transaction."""
+    from apps.tenant_rls.context import bind
+
+    from .org_default import in_use_space_ids, owner_organization_id
+    with bind(None):
+        organization_id = owner_organization_id(makerspace_id)
+        holder = organization_id and CardDesign.objects.filter(
+            organization_id=organization_id, domain="member_cards", event__isnull=True,
+        ).values_list("makerspace_id", flat=True).first()
+    # A holder still in use keeps it: a space coming back does not pull the design back.
+    if holder and holder not in in_use_space_ids(organization_id):
+        rehome(actor, organization_id)
 
 
 def rehome_before_purge(actor, makerspace_id):

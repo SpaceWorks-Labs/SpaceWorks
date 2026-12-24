@@ -84,8 +84,8 @@ def _standing_space(actor, design):
         return design.makerspace_id
     from apps.accounts.tenant_refusal import has_staff_standing
 
-    from .org_default import owned_space_ids
-    for space_id in owned_space_ids(design.organization_id):
+    from .org_default import in_use_space_ids
+    for space_id in in_use_space_ids(design.organization_id):
         if has_staff_standing(actor, space_id):
             return space_id
     raise Http404

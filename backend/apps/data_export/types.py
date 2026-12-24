@@ -67,6 +67,8 @@ class TenantPredicate:
     any_paths: tuple[str, ...]
     local_or_global_paths: tuple[str, ...] = ()
     include_global_if_unowned: bool = False
+    # A row with any of these set belongs to the deployment (an organisation's), not to the space.
+    absent_paths: tuple[str, ...] = ()
 
     def as_q(self, tenant_id: int) -> Q:
         ownership = Q()
@@ -80,6 +82,8 @@ class TenantPredicate:
             ownership &= Q(
                 Q(**{f"{path}_id": tenant_id}) | Q(**{f"{path}__isnull": True})
             )
+        for path in self.absent_paths:
+            ownership &= Q(**{f"{path}__isnull": True})
         return ownership
 
     def includes(self, values: dict[str, int | None], tenant_id: int) -> bool:
@@ -87,7 +91,7 @@ class TenantPredicate:
         if self.include_global_if_unowned:
             owned = owned or all(values.get(path) is None for path in self.any_paths)
         local = all(values.get(path) in (None, tenant_id) for path in self.local_or_global_paths)
-        return owned and local
+        return owned and local and all(values.get(path) is None for path in self.absent_paths)
 
 
 @dataclass(frozen=True)

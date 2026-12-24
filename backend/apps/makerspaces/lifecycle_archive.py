@@ -68,6 +68,8 @@ def _archive_locked(makerspace, actor, *, archived_at):
         meta=impact,
     )
     cancel_held_mail(makerspace, actor)
+    from apps.card_designs.org_default_home import follow_space_use
+    follow_space_use(actor, makerspace.pk)  # also the move to another server (cutover archives here)
     return makerspace
 
 
@@ -93,4 +95,6 @@ def unarchive(makerspace, actor):
         cancel_held_notices(locked, actor)
         cancel_held_mail(locked, actor)
         close_unknown_mail(locked, actor)
+        from apps.card_designs.org_default_home import follow_space_use
+        follow_space_use(actor, locked.pk)
         return locked

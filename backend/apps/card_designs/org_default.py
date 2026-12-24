@@ -2,10 +2,10 @@
 
 There is ONE member card per member (a member of an organisation's home space holds a single card that is
 both the space's and the organisation's membership card); this is only the DEFAULT DESIGN of those cards.
-The design row is anchored on the organisation's first owned space (`organization` set, no plan or title);
+The design row is anchored on an owned space that is in use (`organization` set, no plan or title);
 resolution lets every owned space fall back to it before its own space default.
 
-Editing needs `MANAGE_MEMBER_CARDS` in EVERY owned space: the actor's scope must cover all of them
+Only owned spaces in use count (decision 2302): editing needs `MANAGE_MEMBER_CARDS` in EVERY one of them: the actor's scope must cover all of them
 (`scope_by_action`, count equality), so an organisation default can never be changed by someone who could
 not change the card in one of the spaces it reaches. Anyone else gets the uniform 404.
 """
@@ -28,6 +28,20 @@ def owned_space_ids(organization_id):
                     .order_by("makerspace_id").values_list("makerspace_id", flat=True))
 
 
+def is_in_use(space):
+    """Not archived, moved away, paused or otherwise out of service. The same answer for every actor."""
+    return space.archived_at is None and space.lifecycle_state == space.LifecycleState.ACTIVE
+
+
+def in_use_space_ids(organization_id):
+    from apps.makerspaces.models import Makerspace
+    from apps.tenant_rls.context import bind
+    ids = owned_space_ids(organization_id)
+    with bind(None):
+        spaces = Makerspace.objects.in_bulk(ids)
+    return [i for i in ids if i in spaces and is_in_use(spaces[i])]
+
+
 def owner_organization_id(makerspace_id):
     from apps.organizations.models import OrganizationMakerspace
     return OrganizationMakerspace.objects.filter(makerspace_id=makerspace_id, relationship="owner").values_list(
@@ -40,10 +54,10 @@ def can_manage(actor, organization_id):
 
 
 def holds_everywhere(actor, organization_id, action):
-    """``action`` in every space the organisation owns now (and at least one is owned)."""
+    """``action`` in every owned space that is in use (and at least one is)."""
     from apps.makerspaces.models import Makerspace
     from apps.tenant_rls.context import reach_context
-    ids = owned_space_ids(organization_id)
+    ids = in_use_space_ids(organization_id)
     if not ids:
         return False
     # The actor's roles in the other owned spaces are invisible from a request bound to one of them.
@@ -77,7 +91,7 @@ def require_default_surface(space):
 
 def require_default_anchor(organization_id):
     from apps.makerspaces.models import Makerspace
-    ids = owned_space_ids(organization_id)
+    ids = in_use_space_ids(organization_id)
     anchor = Makerspace.objects.filter(pk=ids[0]).first() if ids else None
     if anchor is None:
         raise NotFound()
@@ -93,7 +107,7 @@ def existing(organization_id):
 def create(actor, organization, *, template=None, theme="light", revalidate_access=False):
     """-> (design, created). Seeds from a shipped template; one default per organisation."""
     from .resolution import get_or_create
-    ids = owned_space_ids(organization.pk)
+    ids = in_use_space_ids(organization.pk)
     if not ids:
         raise ValidationError({"detail": gettext("This organisation owns no makerspace.")})
     from apps.makerspaces.models import Makerspace
@@ -105,7 +119,7 @@ def create(actor, organization, *, template=None, theme="light", revalidate_acce
         organization = Organization.objects.select_for_update().filter(pk=organization.pk).first()
         if organization is None:
             raise NotFound()
-        current_ids = owned_space_ids(organization.pk)
+        current_ids = in_use_space_ids(organization.pk)
         if not current_ids or current_ids[0] != anchor.pk:
             raise NotFound()
         organization_for(actor, organization.pk)

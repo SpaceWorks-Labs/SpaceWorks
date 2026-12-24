@@ -18,7 +18,7 @@ def test_the_question_is_asked_under_every_owned_space(monkeypatch):
         seen.append(current().scope)
         return SimpleNamespace(count=lambda: actor)
 
-    monkeypatch.setattr(org_default, "owned_space_ids", lambda organization_id: [1, 2])
+    monkeypatch.setattr(org_default, "in_use_space_ids", lambda organization_id: [1, 2])
     monkeypatch.setattr(org_default.rbac, "scope_by_action", scoped)
     with tenant_context(1):
         assert org_default.can_manage(1, 8) is False  # one of the two owned spaces

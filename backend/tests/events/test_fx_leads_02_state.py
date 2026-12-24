@@ -394,7 +394,7 @@ def test_org_creation_rechecks_scope_after_acquiring_ownership_lock(monkeypatch)
     from apps.organizations.models import Organization
 
     org, anchor, actor = SimpleNamespace(pk=7), SimpleNamespace(pk=2), object()
-    monkeypatch.setattr(org_default, "owned_space_ids", Mock(side_effect=[[2], [2, 4]]))
+    monkeypatch.setattr(org_default, "in_use_space_ids", Mock(side_effect=[[2], [2, 4]]))
     lock = Mock(return_value=anchor)
     monkeypatch.setattr("apps.core.lock_order.lock_makerspace", lock)
     monkeypatch.setattr(Organization.objects, "select_for_update", Mock(return_value=Mock(

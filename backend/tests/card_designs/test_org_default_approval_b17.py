@@ -15,7 +15,7 @@ def test_approval_is_asked_of_the_spaces_owned_now(monkeypatch):
         asked.append((organization_id, str(action)))
         return False
 
-    monkeypatch.setattr(org_default, "owned_space_ids", lambda _organization_id: [2, 3])
+    monkeypatch.setattr(org_default, "in_use_space_ids", lambda _organization_id: [2, 3])
     monkeypatch.setattr(org_default, "holds_everywhere", holds)
     monkeypatch.setattr(approval.rbac, "can", lambda *_: True)  # an approver of the row's own, departed space
     design = SimpleNamespace(domain="member_cards", organization_id=8, makerspace_id=1)

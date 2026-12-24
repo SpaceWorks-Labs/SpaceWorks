@@ -30,12 +30,12 @@ def _event_organization_id(design):
 
 
 def _organization_default_spaces(design):
-    """For an organisation's member-card default: the spaces it owns NOW. The row's own space may have left, and
-    then neither its approvers nor its setting count. None for every other design."""
+    """For an organisation's member-card default: the owned spaces that are in use NOW. The row's own space
+    may have left or closed, and then neither its approvers nor its setting count. None for every other design."""
     if design.domain != CardDesign.Domain.MEMBER_CARDS or not design.organization_id:
         return None
-    from .org_default import owned_space_ids
-    return owned_space_ids(design.organization_id)
+    from .org_default import in_use_space_ids
+    return in_use_space_ids(design.organization_id)
 
 
 def required_for(design):

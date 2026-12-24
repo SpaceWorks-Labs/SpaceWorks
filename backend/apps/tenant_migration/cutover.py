@@ -204,6 +204,8 @@ def _reopen_handoff(handoff, locked_space, actor, receipt):
     ).update(archived_at=None, archived_by=None) != 1:
         raise TransitionConflictError("The source makerspace is no longer archived.")
     reopen_after_verified_abort(locked_space, actor)
+    from apps.card_designs.org_default_home import follow_space_use
+    follow_space_use(actor, locked_space.pk)
 
 
 def has_active_migrated_out_handoff(makerspace_id):

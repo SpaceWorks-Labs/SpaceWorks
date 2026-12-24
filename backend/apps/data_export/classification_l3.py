@@ -85,9 +85,10 @@ NON_CREDENTIAL = {
                                                         "itself is never stored.",
 }
 DATASET_SPECS = {
-    "card_designs.CardDesign": ("cards/designs.csv", P(("makerspace",))),
-    "card_designs.CardDesignRevision": ("cards/design_revisions.csv", P(("design__makerspace",))),
-    "card_designs.CardDesignApproval": ("cards/design_approvals.csv", P(("design__makerspace",))),
+    "card_designs.CardDesign": ("cards/designs.csv", P(("makerspace",), absent_paths=("organization",))),
+    "card_designs.CardDesignRevision": ("cards/design_revisions.csv", P(("design__makerspace",), absent_paths=("design__organization",))),
+    "card_designs.CardDesignApproval": ("cards/design_approvals.csv",
+                                       P(("design__makerspace",), absent_paths=("design__organization",))),
     "card_designs.CardDesignAsset": ("cards/design_assets.csv", P(("makerspace",))),
     "card_designs.CardApprovalSetting": ("cards/approval_settings.csv", P(("makerspace",))),
     "card_designs.CardVerifyCheckDay": ("cards/verify_checks.csv", P(("makerspace",))),

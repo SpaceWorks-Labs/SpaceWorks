@@ -79,7 +79,7 @@ Email, SMS, push, chat and webhook notifications are sent by the Celery worker. 
 
 ## Alerts and what to do
 
-Without any monitoring tool you are still told when backups or scheduled jobs stop: the web server shows superadmins a warning in the console and mails them once a day ([Backups and restore](backups.md)). It cannot do that when the web server itself is down, so point an outside monitor at the readiness address.
+Without any monitoring tool you are still told when backups or scheduled jobs stop: the web server shows superadmins a warning in the console and mails them once a day, if outgoing mail is set up ([Backups and restore](backups.md)). The console warning does not need mail. It cannot do that when the web server itself is down, so point an outside monitor at the readiness address.
 
 The Platform dashboard runs the problem checks named in the last column. With Prometheus, alert on these metrics:
 
@@ -101,6 +101,8 @@ Alert on these log events:
 | Log event | What it means | What to do |
 | --- | --- | --- |
 | `readiness_unavailable` | The app stopped being ready to serve. Written once, when the state or its reason changes. | `reason` names what is not usable: the database, migrations, the restore marker or the encryption keys. |
+| `operator_alert_send_failed` | The e-mail about overdue backups or stopped jobs was not accepted. It is tried again in an hour. | Check the mail settings; the console warning still shows. |
+| `operator_alert_check_failed` | The web server could not check backups and scheduled jobs, or could not prepare the e-mail. | `error_class` says why; check the database and the mail settings. |
 | `scheduled_task_failed` | A task under `run_scheduled_tasks` raised. `error_type` and `trace` say where. | Fix the cause; the next pass runs it again. |
 | `transient_email_gave_up` | A one-time message by email will not be sent. | Check the mail settings; the person has to ask for a new code. |
 | `transient_sms_gave_up` | A one-time message by text will not be sent. | Check the SMS provider settings. |

@@ -27,6 +27,7 @@ MARKER = "operator-alert:sent"
 BACKUP_AFTER = timedelta(hours=36)  # one and a half daily cycles, as the runbook and the dashboard warn
 SILENT_AFTER = timedelta(hours=2)  # most tasks run every few minutes; a host cron may only tick hourly
 ONCE_A = timedelta(hours=24)
+RETRY_AFTER = timedelta(hours=1)  # the pause after a day's mail that could not be handed over
 # Since when this server has been running normally. Kept in the cache, not in the database: a restored
 # old database must not bring an old time back.
 CLOCK_KEY = "operations:operator-alerts:clock"
@@ -130,9 +131,11 @@ def _claim(now):
 
 
 def _messages(state):
-    from apps.integrations.email import platform_mail_connection
+    from apps.integrations.email import email_enabled, platform_mail_connection
     from config.locale_resolution import override_for
 
+    if not email_enabled():  # a console backend "sends" to the log and nobody reads it there
+        return []
     connection, sender = platform_mail_connection()
     messages = []
     for user in recipients():
@@ -145,6 +148,12 @@ def _messages(state):
                                      "and other background work are not running."))
             lines.append(gettext("Check that the scheduler and worker are running, then sign in to the "
                                  "console. This reminder is sent once a day until it is fixed."))
+            if state["backup"] == "overdue":
+                lines.append(gettext('Automatic backups are set in the platform console, under "Backup & '
+                                     'restore".'))
+            lines.append(gettext('To stop these e-mails, open "My notification channels" under Notifications '
+                                 'and untick "Deployment backup failed". This also stops the e-mail about a '
+                                 'failed backup.'))
             messages.append(EmailMultiAlternatives(
                 subject=gettext("Your server needs attention"), body="\n\n".join(lines),
                 from_email=sender, to=[user.email], connection=connection))
@@ -155,9 +164,21 @@ def notify(state, now=None):
     now = now or timezone.now()
     if not _claim(now):
         return
-    messages = _messages(state)
+    try:
+        messages = _messages(state)
+    except Exception:
+        _release(now)
+        raise
     if messages:
         _start(lambda: _send(messages, now))
+    else:
+        _release(now)
+
+
+def _release(claimed_at):
+    """Nothing was handed over, so the day is not used up: open it again after a pause."""
+    PeriodicTaskRun.objects.filter(name=MARKER, last_run_at=claimed_at).update(
+        last_run_at=claimed_at - ONCE_A + RETRY_AFTER)
 
 
 def _start(job):
@@ -181,6 +202,4 @@ def _send(messages, claimed_at):
     if sent:
         logger.info("operator_alert_sent", extra={"total": sent})
     else:
-        # Nothing went out, so the day is not used up.
-        PeriodicTaskRun.objects.filter(name=MARKER, last_run_at=claimed_at).update(
-            last_run_at=claimed_at - ONCE_A - ONCE_A)
+        _release(claimed_at)

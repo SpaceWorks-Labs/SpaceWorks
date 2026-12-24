@@ -1,4 +1,5 @@
 """A stopped backup schedule is found by the web process and told once a day (decision 2286)."""
+from contextlib import nullcontext
 from datetime import timedelta
 
 import pytest
@@ -15,6 +16,7 @@ from apps.operations.models_scheduling import PeriodicTaskRun
 def inline(monkeypatch, settings):
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.DEBUG = True  # mail counts as set up with the test outbox only then
     monkeypatch.setattr(operator_alerts, "_start", lambda job: job())
     operator_alerts.cache.delete(operator_alerts.CACHE_KEY)
     operator_alerts.cache.delete(CLOCK)
@@ -132,6 +134,70 @@ def test_nothing_is_said_during_a_restore_and_the_clock_begins_after_it(monkeypa
     _probed(start + timedelta(hours=4), 3)
     state["generation"] = "second"
     assert operator_alerts.evaluate(start + timedelta(hours=7, minutes=10)) == QUIET
+
+
+def _marker(monkeypatch):
+    """The day's marker row as a plain value, without a database."""
+    marker = {}
+
+    class Rows:
+        def get_or_create(self, name, defaults):
+            marker.setdefault("at", defaults["last_run_at"])
+
+        def filter(self, name, last_run_at__lte=None, last_run_at=None):
+            def update(**values):
+                if (last_run_at__lte is not None and marker["at"] > last_run_at__lte) or (
+                        last_run_at is not None and marker["at"] != last_run_at):
+                    return 0
+                marker["at"] = values["last_run_at"]
+                return 1
+
+            return type("Query", (), {"update": staticmethod(update)})()
+
+    monkeypatch.setattr(operator_alerts, "PeriodicTaskRun", type("Model", (), {"objects": Rows()}))
+    return marker
+
+
+OVERDUE = {"backup": "overdue", "scheduler": "ok"}
+
+
+def _claimable(marker, at):
+    return marker["at"] <= at - timedelta(hours=24)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_mail_that_cannot_be_handed_over_is_tried_again_after_a_pause(monkeypatch, enabled):
+    marker = _marker(monkeypatch)
+
+    def broken():
+        raise RuntimeError("provider settings")
+
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: enabled)
+    monkeypatch.setattr("apps.integrations.email.platform_mail_connection", broken)
+    monkeypatch.setattr(operator_alerts, "recipients", lambda: [])
+    now = timezone.now()
+    if enabled:
+        with pytest.raises(RuntimeError):
+            operator_alerts.notify(OVERDUE, now)
+    else:
+        operator_alerts.notify(OVERDUE, now)
+    assert not _claimable(marker, now + timedelta(minutes=30))
+    assert _claimable(marker, now + timedelta(hours=1))
+
+
+def test_the_mail_says_how_to_stop_it(monkeypatch):
+    _marker(monkeypatch)
+    sent = []
+    owner = type("Owner", (), {"email": "owner@example.org", "preferred_language": ""})()
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
+    monkeypatch.setattr("apps.integrations.email.platform_mail_connection", lambda: (None, "server@example.org"))
+    monkeypatch.setattr("config.locale_resolution.override_for", lambda **_: nullcontext())
+    monkeypatch.setattr(operator_alerts, "recipients", lambda: [owner])
+    monkeypatch.setattr(operator_alerts, "_start", lambda job: job())
+    monkeypatch.setattr(operator_alerts, "_send", lambda messages, at: sent.extend(messages))
+    operator_alerts.notify(OVERDUE, timezone.now())
+    assert "Backup & restore" in sent[0].body
+    assert "untick \"Deployment backup failed\"" in sent[0].body
 
 
 def test_managed_hosting_leaves_backups_to_the_provider(monkeypatch, settings):

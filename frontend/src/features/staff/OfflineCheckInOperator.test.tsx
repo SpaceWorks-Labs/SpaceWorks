@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
+import { clearAccessToken, setAccessToken } from "../../lib/api/sessionTokens";
 import { OfflineCheckInOperator } from "./OfflineCheckInOperator";
 import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInOfflineApi";
 import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
@@ -11,14 +12,19 @@ vi.mock("./eventCheckInOfflineStore", async () => ({
   ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
   pruneExpiredOfflineStates: async () => undefined,
   loadOfflineState: async (scope: string) => store.get(scope) ?? null,
-  saveOfflineRoster: async (scope: string, roster: OfflineRoster) => { const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
+  saveOfflineRoster: async (scope: string, roster: OfflineRoster, isCurrent: () => boolean) => { if (!isCurrent()) return null; const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
   queueOfflineCheckIn: async (scope: string, op: QueuedCheckIn) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, operations: [...s.operations, op] }; store.set(scope, n); return n; },
   queueBadgeReceipt: async (scope: string, receipt: unknown) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, badgeReceipts: [...(s.badgeReceipts ?? []), receipt] }; store.set(scope, n); return n; },
   applySyncResults: async (scope: string, results: Array<{ operation_id: string; outcome: string }>, at: string, sent: Array<{ operation_id?: string }> = []) => {
     const s = store.get(scope) as OfflineCheckInState;
     const done = new Set(results.map((r) => r.operation_id)); const sentIds = new Set(sent.map((r) => r.operation_id));
     const n = { ...s, operations: s.operations.filter((o) => !done.has(o.operation_id)), badgeReceipts: (s.badgeReceipts ?? []).filter((r) => !sentIds.has((r as { operation_id?: string }).operation_id)), conflicts: results.filter((r) => r.outcome !== "applied"), lastSyncedAt: at }; store.set(scope, n); return n; },
+  wipeOfflineScopes: async () => undefined,
   wipeOfflineState: async (scope: string) => { store.delete(scope); },
+  removeOfflineNames: async (scope: string) => {
+    const s = store.get(scope) as OfflineCheckInState | undefined;
+    if (!s?.operations.length) store.delete(scope); else store.set(scope, { ...s, namesRemoved: true, roster: { ...s.roster, registrations: [] } }); },
+  noteConflicts: async (scope: string) => { const s = store.get(scope) as OfflineCheckInState; if (s.namesRemoved && !s.operations.length) store.delete(scope); else store.set(scope, { ...s, conflicts: [] }); },
   countUnsentOfOtherAccounts: async () => elsewhere.count,
   refuseOfflineState: async (scope: string, refusal: string) => {
     const s = store.get(scope) as OfflineCheckInState | undefined;
@@ -280,7 +286,7 @@ describe("confirming attendance", () => {
     await scan("TOKEN-ONE");
     fireEvent.click(await screen.findByRole("button", { name: "Confirm attendance" }));
     expect(await screen.findByText("print sheet for 1")).toBeInTheDocument();
-    expect(fetchBadge).toHaveBeenCalledWith(1);
+    expect(fetchBadge).toHaveBeenCalledWith(1, "TOKEN-ONE"); // a role limited to one unit prints by the scanned code only
   });
   it("skips printing when the online badge lookup fails or returns no badge, and when offline", async () => {
     seed({}, { badges: {} as never });
@@ -428,4 +434,67 @@ describe("after the roster expired (screens-01b-r2 F1)", () => {
     await mount();
     expect(await screen.findByText(/^3 check-ins recorded under another account are still on this device\./)).toBeVisible();
   });
+});
+
+describe("leftovers stay in sight (screens-01b-r3)", () => {
+  const op: QueuedCheckIn = { operation_id: "left", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T10:00:00Z" };
+
+  it("offline check-in switched off: the names go, the unsent check-in stays and can be removed (F5)", async () => {
+    seed({ operations: [op] });
+    await mount({ switchedOff: true });
+    expect(await screen.findByText("1 record on this device has not been sent yet.")).toBeVisible();
+    expect(screen.getByText(/^Offline check-in is switched off for this event/)).toBeVisible();
+    expect(JSON.stringify(store.get(SCOPE))).not.toContain("Asha Rao");
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /roster/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove unsent check-ins…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove unsent check-ins" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Offline-ready check-in" })).toBeNull());
+    expect(store.has(SCOPE)).toBe(false);
+  });
+  it("switched off with nothing unsent shows nothing and keeps no roster (F5)", async () => {
+    seed();
+    const view = await mount({ switchedOff: true });
+    await waitFor(() => expect(store.has(SCOPE)).toBe(false));
+    expect(view.container).toBeEmptyDOMElement();
+  });
+  it("shows a refused check-in until the person has noted it (F4)", async () => {
+    seed({ namesRemoved: true, conflicts: [{ operation_id: "left", outcome: "registration_changed" }] }, { registrations: [] });
+    await mount();
+    expect(screen.getByRole("alert")).toHaveTextContent("1 synchronization conflict");
+    fireEvent.click(screen.getByRole("button", { name: "I have noted these" }));
+    expect(await screen.findByText("No attendee data is stored on this device.")).toBeVisible();
+    expect(store.has(SCOPE)).toBe(false);
+  });
+  it("does not store a roster that arrives after the station was locked (F8)", async () => {
+    let arrive!: (value: OfflineRoster) => void;
+    download.mockReturnValueOnce(new Promise<OfflineRoster>(resolve => { arrive = resolve; }));
+    const view = await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Download roster" }));
+    await waitFor(() => expect(download).toHaveBeenCalled());
+    view.unmount();
+    await act(async () => { arrive(roster()); await Promise.resolve(); });
+    expect(store.size).toBe(0);
+  });
+  it("does not store a roster that arrives after the person signed out (F8)", async () => {
+    let arrive!: (value: OfflineRoster) => void;
+    download.mockReturnValueOnce(new Promise<OfflineRoster>(resolve => { arrive = resolve; }));
+    setAccessToken(`x.${btoa(JSON.stringify({ user_id: 5 }))}.y`);
+    await mount({ scope: "staff:9" });
+    fireEvent.click(screen.getByRole("button", { name: "Download roster" }));
+    await waitFor(() => expect(download).toHaveBeenCalled());
+    await clearAccessToken();
+    await act(async () => { arrive(roster()); await Promise.resolve(); });
+    expect(store.size).toBe(0);
+  });
+});
+
+it("shows the station's own words instead of the server's, also in the kept record (journeys-leads-2 L2)", async () => {
+  seed({ operations: [{ operation_id: "a", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T10:00:00Z" }] });
+  synchronize.mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "Invalid station session." }));
+  await mount({ explain: (_cause, step) => `plain words for ${step}` });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Synchronize" })); });
+  expect(await screen.findByRole("alert")).toHaveTextContent("plain words for send");
+  expect(screen.getByText("The server refused the last attempt: plain words for send")).toBeInTheDocument();
+  expect(screen.queryByText(/Invalid station session/)).toBeNull();
 });

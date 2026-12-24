@@ -1,19 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  wipeOfflineState: vi.fn(async () => undefined),
-}));
-
-vi.mock("./eventCheckInOfflineStore", () => ({
-  wipeOfflineState: mocks.wipeOfflineState,
-}));
 vi.mock("./EventCheckInScanner", () => ({
   default: () => <div>online scanner active</div>,
 }));
 vi.mock("./OfflineCheckInOperator", () => ({
-  OfflineCheckInOperator: () => <div>offline operator active</div>,
+  OfflineCheckInOperator: ({ scope, switchedOff }: { scope: string; switchedOff: boolean }) =>
+    <div>{switchedOff ? `leftovers of ${scope}` : "offline operator active"}</div>,
 }));
 vi.mock("./EventStationSettings", () => ({
   EventStationSettings: () => <div>station settings active</div>,
@@ -38,20 +32,20 @@ function renderOperator(offlineEnabled: boolean, visible = true) {
 }
 
 describe("EventCheckInOperator feature boundary", () => {
-  it("keeps online scanning but hides and wipes offline authority when disabled", async () => {
+  it("keeps online scanning but leaves only the leftovers when offline check-in is off (screens-01b-r3 F5)", async () => {
     renderOperator(false);
 
     expect(screen.getByRole("button", { name: "Scan online" })).toBeInTheDocument();
     expect(screen.queryByText("offline operator active")).not.toBeInTheDocument();
     expect(screen.queryByText("station settings active")).not.toBeInTheDocument();
-    await waitFor(() => expect(mocks.wipeOfflineState).toHaveBeenCalledWith("staff:29"));
+    expect(screen.getByText("leftovers of staff:29")).toBeInTheDocument();
   });
 
   it("keeps the authority cleanup active while unmounting inactive tab controls", async () => {
     renderOperator(false, false);
     expect(screen.queryByRole("button", { name: "Scan online" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Attendance check-in" })).toBeNull();
-    await waitFor(() => expect(mocks.wipeOfflineState).toHaveBeenCalledWith("staff:29"));
+    expect(screen.getByText("leftovers of staff:29")).toBeInTheDocument();
   });
 
   it("shows both offline check-in and station controls when enabled", () => {

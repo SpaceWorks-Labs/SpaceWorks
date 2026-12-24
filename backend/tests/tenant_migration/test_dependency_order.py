@@ -39,3 +39,31 @@ def test_synthetic_dependency_cycle_names_every_member():
 
     assert "synthetic.First" in str(exc_info.value)
     assert "synthetic.Second" in str(exc_info.value)
+
+
+# Rows whose insert guard reads a table that no foreign key names (decision 2202, backend-B16 lead).
+READ_WITHOUT_A_KEY = {
+    "events.EventAttendanceCorrection": {"events.EventCheckInEvent"},
+    "events.GalleryConsentItem": {"events.SnapshotAsset", "events.SnapshotLink"},
+    "events.GalleryEntryAsset": {"events.SnapshotAsset", "events.SnapshotLink"},
+    "events.GalleryEntryLink": {"events.SnapshotAsset", "events.SnapshotLink"},
+}
+
+
+def test_an_import_inserts_rows_after_the_tables_their_guard_reads():
+    labels = [model._meta.label for model in exported_models_in_dependency_order(apps)]
+    late = {(label, target) for label, targets in READ_WITHOUT_A_KEY.items()
+            for target in targets if labels.index(target) > labels.index(label)}
+    assert late == set()
+
+
+def test_no_required_reference_goes_in_after_its_row():
+    """The added order rules must not push a row in front of one it cannot exist without."""
+    from apps.tenant_migration.dependency_order import concrete_fk_dependencies
+
+    models = exported_models_in_dependency_order(apps)
+    position = {model._meta.label: index for index, model in enumerate(models)}
+    assert len(position) == len(models)
+    required = concrete_fk_dependencies(models, include_nullable=False)
+    assert not [(label, target) for label, targets in required.items()
+                for target in targets if position[target] > position[label]]

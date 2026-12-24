@@ -5,9 +5,18 @@ from apps.data_export.models import EXPORTED_MODELS
 from .insertion_errors import DependencyCycleError
 
 # Non-FK references that an insert trigger checks immediately (FKs are deferred).
-# A stage form's revision rows name it by selector_id, and the selector guard needs
-# the stage form row to exist first.
-SEMANTIC_DEPENDENCIES = {"events.EventFormRevision": frozenset({"events.EventStageForm"})}
+# The import and the one-space restore both sort by these, so a new one belongs here only.
+_SNAPSHOT_CONTENT = frozenset({"events.SnapshotAsset", "events.SnapshotLink"})
+SEMANTIC_DEPENDENCIES = {
+    # A stage form's revision rows name it by selector_id.
+    "events.EventFormRevision": frozenset({"events.EventStageForm"}),
+    # A correction names the last check-in it cancels by number.
+    "events.EventAttendanceCorrection": frozenset({"events.EventCheckInEvent"}),
+    # A gallery shows only what its frozen snapshot holds.
+    "events.GalleryConsentItem": _SNAPSHOT_CONTENT,
+    "events.GalleryEntryAsset": _SNAPSHOT_CONTENT,
+    "events.GalleryEntryLink": _SNAPSHOT_CONTENT,
+}
 
 
 def concrete_fk_dependencies(models, *, include_nullable=True):

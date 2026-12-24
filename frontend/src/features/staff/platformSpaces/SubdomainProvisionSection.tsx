@@ -9,6 +9,7 @@ import type { Makerspace } from "../panels/shared";
 import { healthKey, post } from "./spacesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type SpaceDomain = Pick<Makerspace, "id" | "frontend_domain" | "frontend_domain_status" | "platform_hosting" | "is_platform_subdomain">;
 
@@ -24,6 +25,7 @@ export const spaceDomainKey = (id: number) => ["platform-space-domain", id] as c
 export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [label, setLabel] = useState("");
+  useUnsavedWork(label !== "");
   const [confirming, setConfirming] = useState(false);
   const space = useQuery({ queryKey: spaceDomainKey(makerspaceId),
     queryFn: () => staffRequest<SpaceDomain>(`/admin/makerspaces/${makerspaceId}`, {}, "platform") });
@@ -42,7 +44,7 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
   if (space.isError) return <ErrorText resource={t`this space's web address`} onRetry={isRetryable(space.error) ? () => { void space.refetch(); } : undefined} />;
   if (!space.data?.platform_hosting) return null;
   const domain = space.data.frontend_domain;
-  // Provisioning REPLACES the space's address: say so when a custom domain is set.
+  // Provisioning REPLACES the space's address, with no redirect from the old one: say so and ask first.
   const replacesCustom = Boolean(domain) && !space.data.is_platform_subdomain;
   // UX-D (decision 1100): "label taken" or "not allowed" sits on the label field; anything else below the form.
   const subdomainErrors = actionFieldErrors(provision.error, ["label"]);
@@ -51,7 +53,7 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
     <form className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" onSubmit={event => {
       event.preventDefault();
       if (!label.trim() || provision.isPending) return;
-      if (replacesCustom) setConfirming(true); else provision.mutate(label.trim());
+      if (domain) setConfirming(true); else provision.mutate(label.trim());
     }}>
       <label className="grid gap-2 text-sm font-semibold text-ink" htmlFor={`provision-subdomain-${makerspaceId}`}>
         {space.data.is_platform_subdomain ? t`New subdomain label` : t`Subdomain label`}

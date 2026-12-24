@@ -54,6 +54,19 @@ describe("SubdomainProvisionSection (1.0.0 row 24)", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("asks before one platform subdomain replaces another (screens-04-r2 F9)", async () => {
+    staffRequest.mockImplementation(async (path: string) => path === "/admin/makerspaces/4"
+      ? { ...space, frontend_domain: "alpha.spaceworks.test", is_platform_subdomain: true }
+      : { ...space, frontend_domain: "beta.spaceworks.test", is_platform_subdomain: true });
+    mount();
+    fireEvent.change(await screen.findByLabelText("New subdomain label"), { target: { value: "beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Provision subdomain" }));
+    expect(await screen.findByRole("dialog", { name: "Replace alpha.spaceworks.test?" })).toBeVisible();
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Replace the domain" }));
+    expect(await screen.findByText("beta.spaceworks.test (platform subdomain)")).toBeInTheDocument();
+  });
+
   it("is not offered on a self-hosted deployment", async () => {
     staffRequest.mockResolvedValue({ ...space, platform_hosting: false });
     const { container } = mount();

@@ -1,7 +1,7 @@
 import type { Config as WireConfig, Review as WireReview, ReviewApplication as WireApplication, AdmissionDecisionBatch as WireBatch } from '../../../generated/api'
 export interface ReviewCriterion { key: string; label: string; anchors: Record<string, string> }
 export interface Rubric { revision: number; criteria: ReviewCriterion[] }
-export type ReviewApplication = Omit<WireApplication, 'answers'> & { answers: Array<{ id: string; label: string; type: string; value: unknown }> }
+export type ReviewApplication = Omit<WireApplication, 'answers'> & { answers: Array<{ id: string; label: string; type: string; value: unknown; display_labels?: string[] }> }
 export type ReviewAssignment = Omit<WireReview, 'id' | 'rubric' | 'applications' | 'completed_scores'> & {
   id: number; rubric: Rubric; applications: ReviewApplication[]; completed_scores?: Array<Record<string, number>>
 }

@@ -5,6 +5,7 @@ import { ListLayout } from '../../../components/layouts'
 import { Card, ErrorText, RelativeTime, StatusBadge } from '../../../components/ui'
 import { AdmissionArtwork } from '../../events/hackathonAdmission/AdmissionArtwork'
 import { applicationStateLabel } from '../../events/hackathonAdmission/labels'
+import { ApplicationAnswers } from './ApplicationAnswers'
 import { DecisionBatchPanel } from './DecisionBatchPanel'
 import { OUTCOMES, outcomeLabel, type DecisionOutcome } from './decisionSummary'
 import { useAdmissionAdmin } from './useAdmissionAdmin'
@@ -91,7 +92,8 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
           {onSelectApplication && application.state === 'offered' ? <button type="button" className="desk-button" onClick={() => onSelectApplication({ id: application.id, version: application.version, name: application.alias })}>{t`RSVP tools`}</button> : null}
           {canManage && application.draft_batch_id ? <button type="button" className="desk-button" onClick={() => setResumeBatchId(application.draft_batch_id!)}>{t`Resume private batch #${ph({ draftBatchId: application.draft_batch_id })}`}</button> : null}
         </span>
-      </div></Card>)}
+      </div>{application.answers.length ? <details><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{t`Answers of ${ph({ alias: application.alias })}`}</summary>
+        {application.blind_notice ? <p className="text-sm text-muted">{application.blind_notice}</p> : null}<ApplicationAnswers application={application} /></details> : null}</Card>)}
       {canManage ? <DecisionBatchPanel resumeBatchId={resumeBatchId} eventId={eventId} selections={Object.values(selected).map(({ name: _name, ...decision }) => decision)}
         names={Object.entries(selected).map(([id, row]) => ({ key: id, outcome: row.outcome, name: row.name }))} onReleased={() => setSelected({})} /> : null}
     </> }} />

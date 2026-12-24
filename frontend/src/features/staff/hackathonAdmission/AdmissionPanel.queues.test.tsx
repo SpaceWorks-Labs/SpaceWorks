@@ -31,6 +31,17 @@ describe("application queues (DEEP-UX-2)", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/events/4/applications/?page=1&state=declined%2Cexpired%2Cwithdrawn"));
   });
 
+  it("shows the answers an organiser decides on, as the server sent them (S4)", async () => {
+    request.mockResolvedValue({ count: 1, next: null, previous: null, state_counts: counts, results: [application({ blind: true, blind_notice: "Free text can reveal identity.",
+      answers: [{ id: "idea", label: "Your idea", type: "short_text", value: "A solar kettle" },
+        { id: "track", label: "Track", type: "single_choice", value: { option_id: "opt_1" }, display_labels: ["Climate"] }] })] });
+    show("/", true);
+    fireEvent.click(await screen.findByText("Answers of Applicant A"));
+    expect(screen.getByText("A solar kettle")).toBeVisible();
+    expect(screen.getByText("Climate")).toBeVisible();
+    expect(screen.getByText("Free text can reveal identity.")).toBeVisible();
+  });
+
   it("opens the queue named in the link", async () => {
     request.mockResolvedValue({ count: 0, next: null, previous: null, results: [], state_counts: counts });
     show("/?applicationQueue=offered");

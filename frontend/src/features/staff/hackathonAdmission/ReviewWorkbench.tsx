@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApplicationAnswers } from './ApplicationAnswers'
 import { DetailLayout } from '../../../components/layouts'
 import { Card, ErrorText, StatusBadge } from '../../../components/ui'
 import { CommandSession, readStaff } from '../../events/hackathonAdmission/transport'
@@ -36,9 +37,7 @@ export function ReviewWorkbench({ eventId, reviewId }: { eventId: number; review
       {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
       {current?.applications.map(application => <Card key={application.id}><h2 className="title-section">{application.alias}</h2>
         {application.blind_notice ? <p className="mt-2 text-sm text-muted">{application.blind_notice}</p> : null}
-        <dl className="mt-4 grid gap-3">{application.answers.map(answer => <div key={answer.id}><dt className="text-sm font-semibold text-ink">{answer.label}</dt>
-          <dd className="whitespace-pre-wrap break-words text-sm text-ink">{typeof answer.value === 'string' ? answer.value : Array.isArray(answer.value) ? answer.value.map(String).join(', ')
-            : typeof answer.value === 'boolean' ? (answer.value ? t`Yes` : t`No`) : answer.value == null ? '—' : JSON.stringify(answer.value)}</dd></div>)}</dl>
+        <ApplicationAnswers application={application} />
       </Card>)}
       {editable ? <form className="grid gap-4" onSubmit={event => { event.preventDefault(); save.mutate(false) }}>
         {current?.rubric.criteria.map(criterion => <fieldset disabled={save.isPending} className="grid gap-2 rounded-xl border border-line p-4" key={criterion.key}>

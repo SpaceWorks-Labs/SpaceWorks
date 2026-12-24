@@ -348,8 +348,12 @@ def test_live_is_declared_and_fenced_as_an_ordinary_production_writer():
         contract = validate_host_orchestration_contract(document)
         assert 'live' in contract['writer_services']
     restore = (ROOT / 'scripts/restore.sh').read_text()
-    assert 'stop worker beat live' in restore
-    assert 'stop backend worker beat live' in restore
+    # The service names come from compose-deployment.sh, so both shapes of the stop list hold `live`.
+    deployment = (ROOT / 'scripts/compose-deployment.sh').read_text()
+    assert 'WORKER_SERVICES=(worker beat live)' in deployment
+    assert 'WORKER_SERVICES=(beat live)' in deployment
+    assert '"${COMPOSE[@]}" stop "${WORKER_SERVICES[@]}"' in restore
+    assert '"${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"' in restore
 
 
 

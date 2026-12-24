@@ -51,8 +51,9 @@ def test_restore_proves_identity_before_any_control_and_never_targets_postgres_d
     source = (ROOT / "scripts/restore.sh").read_text()
     assert source.index("prove_restore_database") < source.index('WORK="$OPS_WORK_DIR/')
     assert '"$POSTGRES_DB"' not in source
-    assert 'local database_name="${1:-$RESTORE_DATABASE}"' in source
     ops = (ROOT / "scripts/restore-database-ops.sh").read_text()
+    # reprovision_grants and the grant proof moved to the ops file; both keep the proven default.
+    assert ops.count('local database_name="${1:-$RESTORE_DATABASE}"') == 2
     assert '"$POSTGRES_DB"' not in ops
     for line in (source + ops).splitlines():
         if "pg_restore" in line or "pg_dump" in line:

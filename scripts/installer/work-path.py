@@ -5,6 +5,8 @@ uid 10001 owns ops/work and may rename or swap anything inside it, so every dire
 way is opened O_NOFOLLOW relative to the previous one. A swap yields ELOOP/ENOTDIR or a real
 directory 10001 already controls, never a host path. No database or host marker is needed.
 """
+import hashlib
+import hmac
 import os
 import re
 import shutil
@@ -57,6 +59,28 @@ def open_under_work(ops, rel):
         os.close(directory)
 
 
+def copy_verified(ops, rel, destination, digest, size):
+    """Copy one work file to a new private file while hashing it; keep only the expected bytes."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    with os.fdopen(open_under_work(ops, rel), "rb") as source:
+        with os.fdopen(os.open(destination, flags, 0o600), "wb") as target:
+            try:
+                seen, total = hashlib.sha256(), 0
+                while chunk := source.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > size:
+                        break
+                    seen.update(chunk)
+                    target.write(chunk)
+                if total != size or not hmac.compare_digest(seen.hexdigest(), digest):
+                    raise ValueError("The work file is not the expected one.")
+                target.flush()
+                os.fsync(target.fileno())
+            except BaseException:
+                os.unlink(destination)
+                raise
+
+
 def remove_tree(parent, name):
     """Remove the directory parent/name bottom-up; non-directories are unlinked, never opened.
 
@@ -102,6 +126,10 @@ def remove(ops, rel, tree=False):
 
 def main(argv):
     ops, action, *paths = argv
+    if action == "copy" and len(paths) == 4:
+        rel, destination, digest, size = paths
+        copy_verified(ops, rel, destination, digest, int(size))
+        return
     for rel in paths:
         parts(rel)
     if action == "read" and len(paths) == 1:
@@ -113,7 +141,7 @@ def main(argv):
     elif action == "remove-tree" and len(paths) == 1:
         remove(ops, paths[0], tree=True)
     else:
-        raise ValueError("Usage: work-path.py OPS_DIR read REL | remove REL... | remove-tree REL")
+        raise ValueError("Usage: work-path.py OPS_DIR read REL | copy REL NEW_FILE SHA256 BYTES | remove REL... | remove-tree REL")
 
 
 if __name__ == "__main__":

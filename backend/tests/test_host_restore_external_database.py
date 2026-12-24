@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
 IDENTITY = "makerspace_manager|16384|aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-OWNER_URL = "postgres://postgres.abcd:p\\'ss@aws-0-eu.pooler.supabase.com:5432/postgres?sslmode=require"
+OWNER_URL = "postgres://postgres.abcd:p'ss@aws-0-eu.pooler.supabase.com:5432/postgres?sslmode=require"
 
 PRELUDE = r"""set -uo pipefail
 die() { echo "$*" >&2; exit 1; }
@@ -27,6 +27,12 @@ deployment_value() {
   esac
 }
 compose() {
+  # external_step hands the whole helper program to `python -c`; log its place, not its text.
+  local index args=("$@")
+  for ((index = 1; index < $#; index++)); do
+    [[ "${args[index - 1]}" != -c ]] || args[index]='<program>'
+  done
+  set -- "${args[@]}"
   printf 'ARGS:%s\n' "$*" >> "$LOG"
   printf 'ENV:%s|%s\n' "${DATABASE_URL-unset}" "${DATABASE_CONNECTION_MODE-unset}" >> "$LOG"
   case "$*" in
@@ -71,12 +77,12 @@ def test_pointer_that_differs_from_the_owner_database_is_refused(tmp_path, owner
 
 
 def test_owner_url_reaches_the_container_through_the_environment_never_argv(tmp_path):
-    result, log = run("external_step dump /var/lib/spaceworks/ops/work/x/pre.dump", tmp_path, CONN_MODE="session")
+    result, log = run("external_step dump", tmp_path, CONN_MODE="session")
     assert result.returncode == 0, result.stderr
     args = [line for line in log.splitlines() if line.startswith("ARGS:")][0]
     assert "pooler.supabase.com" not in args and "p'ss" not in args
     assert "-e DATABASE_URL -e DATABASE_CONNECTION_MODE" in args and "--role management" in args
-    # env_setting() escaping is undone, and the declared connection mode is passed through.
+    # The value deployment_value read is passed on unchanged (test_settings_file_helper.py proves the reading).
     assert "ENV:postgres://postgres.abcd:p'ss@aws-0-eu.pooler.supabase.com:5432/postgres?sslmode=require|session" in log
 
 
@@ -115,13 +121,21 @@ def test_grant_proof_for_a_scratch_database_names_it_and_returns_oid_and_uuid(tm
     assert "identity spaceworks_restore_abc" in log
 
 
-def test_external_snapshot_replace_and_rollback_use_container_paths(tmp_path):
-    result, log = run("PRE_DB=/x; BUNDLE=/y; restore_db_snapshot; restore_db_replace; restore_db_rollback", tmp_path)
+def test_external_snapshot_replace_and_rollback_stream_the_root_only_dumps(tmp_path):
+    body = """
+compose() {
+  printf 'STEP:%s:%s\n' "${*: -1}" "$(cat)" >> "$LOG"
+  [[ "${*: -1}" != dump ]] || printf SNAPSHOT
+}
+sync() { :; }
+OPS_DIR="$TMP_OPS"; source "$SCRIPTS/installer/restore-private.sh"
+prepare_restore_private && restore_db_snapshot && printf ARCHIVE > "$ARCHIVE_DB"
+restore_db_replace && restore_db_scratch_load spaceworks_restore_x && restore_db_rollback
+"""
+    result, log = run(body, tmp_path, TMP_OPS=tmp_path.as_posix())
     assert result.returncode == 0, result.stderr
-    base = "/var/lib/spaceworks/ops/work/restore-11111111-2222-3333-4444-555555555555"
-    assert f"dump {base}/pre-restore.dump" in log
-    assert f"restore {base}/bundle/database.dump" in log
-    assert f"restore {base}/pre-restore.dump" in log
+    assert log.splitlines() == ["STEP:dump:", "STEP:restore:ARCHIVE", "STEP:spaceworks_restore_x:",
+                                "STEP:spaceworks_restore_x:ARCHIVE", "STEP:restore:SNAPSHOT"]
     assert " db " not in log  # no bundled `db` container is touched
 
 
@@ -141,7 +155,8 @@ def test_restore_script_routes_every_database_step_through_the_ops_file():
 
 def test_external_helper_only_accepts_fixed_steps_and_scratch_names():
     helper = (ROOT / "scripts/installer/external-restore-db.py").read_text()
-    assert 'startswith("spaceworks_restore_")' in helper and "WORK = " in helper
+    assert 'startswith("spaceworks_restore_")' in helper and "ops/work" not in helper
+    assert "stdout=sys.stdout.buffer" in helper and helper.count("stdin=sys.stdin.buffer") == 2
     assert "client_binary" not in helper  # version choice stays inside apps.backup.postgres_client
     assert "run_client(" in helper and "configuration_spec(" in helper
 

@@ -9,12 +9,12 @@ host or role on the command line.
 
   identity [scratch-name]       print name|oid|uuid of the connected (or scratch) database
   has-data                      print the number of accounts (0 = a freshly bootstrapped database)
-  dump <file>                   pg_dump --format=custom of the connected database
-  restore <file>                pg_restore --clean --if-exists into the connected database
+  dump                          pg_dump --format=custom of the connected database to standard output
+  restore                       pg_restore --clean --if-exists of standard input into the connected database
   create-scratch <name>         create an empty sibling database for the every-table diff
-  restore-scratch <name> <file> pg_restore into that sibling database
+  restore-scratch <name>        pg_restore of standard input into that sibling database
   drop-scratch <name>           drop it again
-Files must sit under /var/lib/spaceworks/ops/work/.
+No step reads or writes a dump file: the host keeps the dumps where the app's account cannot change them.
 """
 import os
 import re
@@ -30,7 +30,6 @@ from apps.backup.cloud_database_tools import configuration_spec
 from apps.backup.postgres_client import run_client
 from config.cloud_database import connect_database
 
-WORK = "/var/lib/spaceworks/ops/work/"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$]{0,62}")
 IDENTITY_SQL = (
     "SELECT current_database(), d.oid, i.database_uuid "
@@ -41,13 +40,6 @@ IDENTITY_SQL = (
 
 def fail(message):
     sys.exit(message)
-
-
-def work_file(path):
-    real = os.path.realpath(path)
-    if not real.startswith(WORK):
-        fail("Files must sit under the private operations work directory.")
-    return real
 
 
 def scratch_name(name):
@@ -94,15 +86,15 @@ def main(argv):
     elif op == "has-data" and not args:
         present = scalar("SELECT to_regclass('public.accounts_user') IS NOT NULL")[0][0]
         print(scalar("SELECT count(*) FROM public.accounts_user")[0][0] if present else 0)
-    elif op == "dump" and len(args) == 1:
-        run_client("pg_dump", ["--format=custom", "--no-owner", "--no-acl", f"--file={work_file(args[0])}"], spec=spec())
-    elif op == "restore" and len(args) == 1:
+    elif op == "dump" and not args:
+        run_client("pg_dump", ["--format=custom", "--no-owner", "--no-acl"], spec=spec(), stdout=sys.stdout.buffer)
+    elif op == "restore" and not args:
         terminate_other_sessions()
-        run_client("pg_restore", ["--exit-on-error", "--clean", "--if-exists", "--no-owner", "--no-acl", work_file(args[0])], spec=spec())
+        run_client("pg_restore", ["--exit-on-error", "--clean", "--if-exists", "--no-owner", "--no-acl"], spec=spec(), stdin=sys.stdin.buffer)
     elif op == "create-scratch" and len(args) == 1:
         run_client("createdb", [scratch_name(args[0])], spec=spec())
-    elif op == "restore-scratch" and len(args) == 2:
-        run_client("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl", work_file(args[1])], spec=spec(scratch_name(args[0])))
+    elif op == "restore-scratch" and len(args) == 1:
+        run_client("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl"], spec=spec(scratch_name(args[0])), stdin=sys.stdin.buffer)
     elif op == "drop-scratch" and len(args) == 1:
         run_client("dropdb", ["--if-exists", scratch_name(args[0])], spec=spec())
     else:

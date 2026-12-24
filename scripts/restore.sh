@@ -23,7 +23,7 @@ if (( EUID == 0 )); then
 fi
 source "$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
 require_restore_root "$RESTORE_SCRIPT_DIR/restore.sh" "$@"
-require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" restore.sh restore-database-ops.sh restore-database-identity.sh restore-database-identity.py installer/restore-work.sh
+require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" restore.sh restore-database-ops.sh restore-database-identity.sh restore-database-identity.py installer/restore-work.sh installer/restore-private.sh installer/verify-archive-dump.py
 
 COMPOSE=("$RESTORE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
 source "$RESTORE_SCRIPT_DIR/spaceworks-repository.sh"
@@ -69,11 +69,11 @@ ARCHIVE="$WORK/archive.tar.age"
 PLAIN="$WORK/archive.tar"
 BUNDLE="$WORK/bundle"
 JOURNAL="$WORK/swap-journal.jsonl"
-PRE_DB="$WORK/pre-restore.dump"
+source "$RESTORE_SCRIPT_DIR/installer/restore-private.sh"
 CONTROL_RECORD="$WORK/restore-control.json"
 DESTRUCTIVE_MARKER="$WORK/destructive-started"
 source "$RESTORE_SCRIPT_DIR/installer/restore-work.sh"
-validate_restore_workspace || die 'Restore workspace is not an owned canonical path.'
+validate_restore_workspace && prepare_restore_private || die 'Restore workspace is not an owned canonical path.'
 mkdir -p -- "$WORK"
 if [[ "$(id -u)" == "0" ]]; then
   chown -R 10001:10001 "$WORK"
@@ -128,7 +128,7 @@ cleanup() {
       fi
     else
       if [[ ! -e "$DESTRUCTIVE_MARKER" && ! -L "$DESTRUCTIVE_MARKER" ]]; then
-        validate_restore_workspace && restore_work remove archive.tar && restore_work remove-tree bundle \
+        validate_restore_workspace && rm -f -- "$ARCHIVE_DB" && restore_work remove archive.tar && restore_work remove-tree bundle \
           || say "Could not remove plaintext from $WORK; inspect the private restore workspace."
       fi
       if [[ "$claimed" == 1 ]]; then
@@ -153,13 +153,10 @@ if [[ -f "$DESTRUCTIVE_MARKER" ]]; then
     say "A completed restore marker was reconciled; no rollback was required."
     exit 0
   fi
-  [[ -s "$PRE_DB" ]] \
-    || die "Interrupted destructive restore lacks its pre-restore database dump."
+  [[ -s "$PRE_DB" ]] || die "Interrupted destructive restore lacks its protected pre-restore database dump. If an older release started it, finish it with that release; $WORK is kept."
   say "Interrupted destructive restore detected; restoring the pre-restore database and objects."
   "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" >/dev/null
-  backend_stopped=1
-  workers_stopped=1
-  restart_allowed=0
+  backend_stopped=1; workers_stopped=1; restart_allowed=0
   restore_db_rollback
   if ! reprovision_grants; then
     restart_allowed=0
@@ -224,6 +221,8 @@ with tarfile.open(archive, mode="r:") as bundle:
 PY
 [[ -s "$BUNDLE/manifest.json" && -s "$BUNDLE/database.dump" ]] \
   || die "The archive is missing its manifest or database dump."
+secure_archive_database "$archive_id" "$image_id" \
+  || die "The archive's database dump differs from its signature; nothing was changed. Rerun the restore; if it fails again, do not use this archive."
 claim_result="$(control claim "$RESTORE_ID" | tail -n 1)"
 [[ "$claim_result" == "claimed" || "$claim_result" == "resume" ]] \
   || die "Restore intent is not at a resumable pre-destructive stage."

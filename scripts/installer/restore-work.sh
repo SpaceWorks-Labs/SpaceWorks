@@ -43,7 +43,9 @@ cleanup_completed_restore_plaintext() {
   prove_terminal_restore || return
   # Completed DB/object validation and cleanup-rollback have already succeeded.
   # Ambiguous/failed operations retain their private rollback material.
+  # pre-restore.dump sat in the workspace in older releases; now it is in the root-only directory.
   restore_work remove archive.tar pre-restore.dump restore-control.json || return
+  remove_restore_private || return
   restore_work remove-tree bundle || return
   seal_terminal_restore_work restored
 }
@@ -55,8 +57,10 @@ seal_terminal_restore_work() {
   source "$RESTORE_SCRIPT_DIR/installer/retention.sh"
   # Keep receipts above app-writable work/: the runtime UID cannot forge terminal
   # permission to age-delete a root supervisor's pre-restore database snapshot.
-  seal_recovery_batch "$RESTORE_SCRIPT_DIR" "$OPS_DIR" "$outcome" "$WORK" || return
-  expire_recovery_batches "$RESTORE_SCRIPT_DIR" "$OPS_DIR" "$WORK"
+  local batch=("$WORK")
+  [[ ! -d "$RESTORE_PRIVATE" ]] || batch+=("$RESTORE_PRIVATE")
+  seal_recovery_batch "$RESTORE_SCRIPT_DIR" "$OPS_DIR" "$outcome" "${batch[@]}" || return
+  expire_recovery_batches "$RESTORE_SCRIPT_DIR" "$OPS_DIR" "${batch[@]}"
 }
 
 prove_terminal_restore() {

@@ -86,8 +86,11 @@ _CLIENT_PARENT_ENV = frozenset({
 })
 
 
-def run_client(tool, arguments, *, spec, major=None, timeout=3600, binary=None):
-    """Shared subprocess boundary: TLS retained, passfile removed, stderr private."""
+def run_client(tool, arguments, *, spec, major=None, timeout=3600, binary=None, stdin=None, stdout=None):
+    """Shared subprocess boundary: TLS retained, passfile removed, stderr private.
+
+    ``stdin``/``stdout`` stream a dump through open binary files instead of memory.
+    """
     from config.cloud_database.subprocess import postgres_environment
 
     forbidden = {"-d", "--dbname", "-h", "--host", "-p", "--port", "-U", "--username", "--maintenance-db"}
@@ -108,7 +111,8 @@ def run_client(tool, arguments, *, spec, major=None, timeout=3600, binary=None):
         try:
             return subprocess.run(
                 [binary, *connection_args, *arguments], env=environment,
-                capture_output=True, check=True, timeout=timeout,
+                stdin=stdin, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE,
+                check=True, timeout=timeout,
             )
         except (OSError, subprocess.SubprocessError):
             raise PostgresClientUnavailable("PostgreSQL client operation failed; check privileges, TLS and archive compatibility.") from None

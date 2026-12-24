@@ -86,13 +86,14 @@ def main():
             extracted = archive_size(plain)
     # DB may coexist as live, diff sibling and pre-restore snapshot. Replacement
     # objects need both old rollback and new bytes, even on a nonversioned store.
+    # The archive's dump exists twice: in the workspace and as root's own checked copy.
     docker_required = database * 3 + media * 2 + 8 * GIB
     if args.docker_free < docker_required:
         raise ValueError("Insufficient Docker data filesystem capacity.")
     allocations = [(args.root / "backups", database * 2 + GIB),
                    (args.root if args.docker_separate else args.docker_root, docker_required),
                    (args.temp, database + GIB),
-                   (args.work, encrypted * 2 + extracted * 2 + database * 2 + media)]
+                   (args.work, encrypted * 2 + extracted * 3 + database * 2 + media)]
     admit(allocations)
 
 

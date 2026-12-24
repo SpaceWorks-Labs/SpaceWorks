@@ -30,8 +30,10 @@ def deployment_projection(*, makerspace=None):
             result["objects"] = free_usage(makerspace)["objects"]
         return result
     from apps.integrations.worker_liveness import worker_liveness
+    from .first_seen import PREFIX
     from .models_scheduling import PeriodicTaskRun
-    progress = PeriodicTaskRun.objects.filter(last_error="").aggregate(last=Max("last_run_at"))["last"]
+    progress = PeriodicTaskRun.objects.filter(last_error="").exclude(
+        name__startswith=PREFIX).exclude(name__startswith="operator-alert:").aggregate(last=Max("last_run_at"))["last"]
     if mode == "managed":
         from .models import CloudTaskState
         progress = CloudTaskState.objects.aggregate(last=Max("last_completed_at"))["last"]

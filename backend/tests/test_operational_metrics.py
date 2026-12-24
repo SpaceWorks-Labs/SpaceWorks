@@ -57,16 +57,35 @@ def test_a_backup_that_never_ran_is_a_zero_and_managed_mode_has_no_series(settin
     assert out.render().strip() == ""
 
 
-def test_every_scheduled_task_has_a_series_before_it_first_runs(monkeypatch):
-    from apps.operations import models_scheduling
+def test_a_task_never_run_counts_from_when_it_was_first_scheduled_not_from_zero(monkeypatch):
+    from apps.operations import first_seen as first_seen_module, models_scheduling
 
     monkeypatch.setattr(models_scheduling, "PeriodicTaskRun",
                         SimpleNamespace(objects=SimpleNamespace(order_by=lambda *a: [])))
-    out = _Exposition()
-    metrics_ops._scheduled_tasks(out)
-    body = out.render()
-    assert 'spaceworks_scheduled_task_last_run_timestamp_seconds{task="reminder-sweep"} 0' in body
-    assert 'spaceworks_scheduled_task_interval_seconds{task="reminder-sweep"} 300' in body
+    scheduled = {}
+    monkeypatch.setattr(first_seen_module, "first_seen",
+                        lambda keys: {key: scheduled["at"] for key in keys})
+
+    def overdue(age):
+        scheduled["at"] = timezone.now() - age
+        out = _Exposition()
+        metrics_ops._scheduled_tasks(out)
+        series = dict(line.rsplit(" ", 1) for line in out.render().splitlines() if not line.startswith("#"))
+        last = series['spaceworks_scheduled_task_last_run_timestamp_seconds{task="reminder-sweep"}']
+        interval = series['spaceworks_scheduled_task_interval_seconds{task="reminder-sweep"}']
+        return timezone.now().timestamp() - float(last) > 3 * float(interval)
+
+    assert not overdue(timedelta(seconds=1))
+    assert overdue(timedelta(minutes=16))
+
+
+@pytest.mark.django_db
+def test_the_first_sighting_is_stamped_once():
+    from apps.operations.first_seen import first_seen
+
+    started = timezone.now() - timedelta(days=1)
+    assert first_seen(["reminder-sweep"], now=started)["reminder-sweep"] == started
+    assert first_seen(["reminder-sweep"])["reminder-sweep"] == started
 
 
 @pytest.mark.django_db

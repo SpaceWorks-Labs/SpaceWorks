@@ -41,16 +41,23 @@ def add_operational_gauges(out):
 
 
 def _scheduled_tasks(out):
+    from apps.operations.cloud_jobs.contracts import chunk_for
+    from apps.operations.first_seen import first_seen
     from apps.operations.management.commands.run_scheduled_tasks import SCHEDULED_TASKS
     from apps.operations.models_scheduling import PeriodicTaskRun
 
     intervals = {name: minutes * 60 for name, _path, minutes in SCHEDULED_TASKS}
+    # The free profile's tick never admits a task with no bounded adapter: a series would alarm for ever.
+    if settings.SPACEWORKS_DEPLOYMENT_PROFILE == "free":
+        intervals = {name: seconds for name, seconds in intervals.items() if chunk_for(name) is not None}
     rows = [row for row in PeriodicTaskRun.objects.order_by("name") if row.name in intervals]
-    last_run = {row.name: int(row.last_run_at.timestamp()) for row in rows}
+    last_run = {row.name: row.last_run_at for row in rows}
+    # A task that never ran counts from when it was first scheduled here, so a new install is not overdue.
+    last_run.update(first_seen(sorted(set(intervals) - set(last_run))))
     out.gauge(
         "spaceworks_scheduled_task_last_run_timestamp_seconds",
-        "Unix time each scheduled task was last run (0 when never).",
-        [({"task": name}, last_run.get(name, 0)) for name in sorted(intervals)],
+        "Unix time each scheduled task was last run; for one never run, when it was first scheduled here.",
+        [({"task": name}, int(last_run[name].timestamp())) for name in sorted(intervals)],
     )
     out.gauge(
         "spaceworks_scheduled_task_interval_seconds",

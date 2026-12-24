@@ -137,6 +137,8 @@ def reset(actor, person, reason, makerspace=None, *, rule=None):
         assert_write_allowed(makerspace.pk)
     person, passkeys = _clear(person, actor)
     close_grace(person, after_reset=True)
+    from apps.accounts import security_sign_in_link
+    security_sign_in_link.hold_for_reset(person)
     audit.record(actor, "auth.mfa_reset", target=person, makerspace=makerspace,
                  meta={"rule": rule, "reason": reason, "passkeys_removed": passkeys})
     security_signals.send_mfa_changed(person, security_signals.RESET)

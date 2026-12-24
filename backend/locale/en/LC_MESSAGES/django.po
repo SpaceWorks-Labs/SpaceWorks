@@ -31686,3 +31686,15 @@ msgstr ""
 
 msgid "It also unlinks your phone number and sign-in providers, and removes passkeys and authenticator apps added recently."
 msgstr ""
+
+msgid "An administrator reset your two-step sign-in. Password sign-in is switched off here, so this link signs you in once. It works for 24 hours."
+msgstr ""
+
+msgid "Sign in once"
+msgstr ""
+
+msgid "Member report"
+msgstr ""
+
+msgid "Waiting to be sent"
+msgstr ""

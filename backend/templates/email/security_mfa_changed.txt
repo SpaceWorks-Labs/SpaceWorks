@@ -4,7 +4,10 @@
 
 {% blocktranslate trimmed with sent_at=alert.sent_at|date:'j M Y, H:i e' %}When: {{ sent_at }}{% endblocktranslate %}
 
-{% translate "If you made this change, there is nothing to do." %}
+{% if sign_in_link %}{% translate "An administrator reset your two-step sign-in. Password sign-in is switched off here, so this link signs you in once. It works for 24 hours." %}
+{{ sign_in_link }}
+
+{% endif %}{% translate "If you made this change, there is nothing to do." %}
 
 {% blocktranslate trimmed with expires_days=expires_days %}Wasn't you? Open this link to sign out everywhere, turn off your current password and get a reset code by email (it works once, for {{ expires_days }} days):{% endblocktranslate %}
 {{ link }}

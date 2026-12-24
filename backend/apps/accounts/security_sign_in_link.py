@@ -57,6 +57,40 @@ def create(user, alert_id=None, *, ttl=TTL, host=False):
     return raw
 
 
+def hold_for_reset(user):
+    """An administrator's reset left no way in: the reset's own mail will carry a link (decision 2320).
+
+    The secret made here is thrown away; the one that is mailed is made at delivery, so nobody,
+    the administrator included, ever holds it."""
+    from apps.accounts.models_mfa import MFAChallenge
+    from apps.accounts.staff_identity import is_platform
+
+    if not is_platform(user) and needed(user, {"kept_passkeys": False}):
+        row = MFAChallenge.objects.get(token_digest=mfa_challenges.digest(create(user)))
+        row.context = {**row.context, "reset": True}
+        row.save(update_fields=["context"])
+
+
+@transaction.atomic
+def link_for_reset(user, alert_id):
+    """The link the alert ``alert_id`` carries for a reset still waiting for one, else None."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    link = MFAChallenge.objects.select_for_update().filter(
+        user=user, context__purpose=PURPOSE, context__reset=True, consumed_at__isnull=True).order_by("-pk").first()
+    if link is None or link.context.get("carrier") not in (None, alert_id) or not _unchanged(link, user):
+        return None
+    raw = secrets.token_urlsafe(32)
+    link.token_digest, link.expires_at = mfa_challenges.digest(raw), timezone.now() + TTL
+    link.context = {**link.context, "carrier": alert_id}
+    link.save(update_fields=["token_digest", "expires_at", "context"])
+    return _url(raw)
+
+
+def _url(raw):
+    return f"{(settings.PUBLIC_APP_BASE_URL or '').rstrip('/')}/security/not-me#signin={raw}"
+
+
 def send(user, raw, *, to=None):
     """True when the mail was accepted. The link is never persisted in the mail log.
 
@@ -67,8 +101,7 @@ def send(user, raw, *, to=None):
     from apps.integrations.transient_mail import accepted
     from config.locale_resolution import override_for
 
-    base = (settings.PUBLIC_APP_BASE_URL or "").rstrip("/")
-    context = {"user": user, "link": f"{base}/security/not-me#signin={raw}",
+    context = {"user": user, "link": _url(raw),
                "hours": int(TTL.total_seconds() // 3600)}
     try:
         with override_for(user=user):
@@ -76,7 +109,8 @@ def send(user, raw, *, to=None):
             text_body = render_to_string("email/security_sign_in_link.txt", context)
             html_body = render_to_string("email/security_sign_in_link.html", context)
         log = dispatch_email(
-            to_email=to or user.email, subject=subject, text_body=text_body, html_body=html_body,
+            to_email=to or user.email,
+            subject=subject, text_body=text_body, html_body=html_body,
             makerspace=None, stream="account", event=EVENT, audience="user",
             connection="platform", persist_body=False, sync=True, recipient_id=user.pk)
         sent = accepted(log)

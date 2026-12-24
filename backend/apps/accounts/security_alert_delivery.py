@@ -78,7 +78,9 @@ def deliver(alert_id):
         row.save(update_fields=["nonce_digest", "attempt_id", "delivery_attempts", "delivery_state", "delivery_retry_at"])
         _audit(row, "attempt_queued")
     # Provider I/O must run outside the claim transaction, including the free profile.
-    context = {"user": row.user, "alert": row, "link": link_for(row, nonce),
+    from . import security_sign_in_link
+    reset_link = security_sign_in_link.link_for_reset(row.user, row.pk) if row.kind == "mfa_changed" else None
+    context = {"user": row.user, "alert": row, "link": link_for(row, nonce), "sign_in_link": reset_link,
                "expires_days": settings.SECURITY_ALERT_LINK_TTL_DAYS}
     started = False
     try:
@@ -100,6 +102,8 @@ def deliver(alert_id):
         if fresh is None or fresh.attempt_id != row.attempt_id or fresh.delivery_state != "sending":
             return False
         _finish(fresh, state)
+    if reset_link and state == "sent":
+        audit_events.record_auth_event(row.user, "auth.sign_in_link_sent", target=row.user)
     return state == "sent"
 
 

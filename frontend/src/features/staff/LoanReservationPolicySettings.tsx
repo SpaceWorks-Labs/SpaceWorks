@@ -21,6 +21,8 @@ const FIELDS = (): readonly (readonly [PolicyField, string, string | undefined])
   ["waitlist_offer_hours", t`Hours a waitlist offer is held`, t`After this the items go to the next person waiting.`],
 ];
 const FIELD_KEYS: PolicyField[] = ["pickup_window_hours", "reservation_max_days_ahead", "waitlist_offer_hours"];
+// r2 F3: the server's limits (hardware_requests/models_loans.py), so a value it would refuse is caught here.
+const LIMITS: Record<PolicyField, readonly [number, number]> = { pickup_window_hours: [0, 720], reservation_max_days_ahead: [1, 365], waitlist_offer_hours: [1, 336] };
 type PolicyDraft = Record<PolicyField, string>;
 const toDraft = (policy: ReservationPolicy): PolicyDraft =>
   ({ pickup_window_hours: String(policy.pickup_window_hours), reservation_max_days_ahead: String(policy.reservation_max_days_ahead), waitlist_offer_hours: String(policy.waitlist_offer_hours) });
@@ -40,7 +42,7 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
     mutationFn: (value: ReservationPolicy) => staffRequest<ReservationPolicy>(path, { method: "PUT", body: JSON.stringify(value) }),
     onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); setForm(toDraft(data)); },
   });
-  const parsed = form ? Object.fromEntries(FIELD_KEYS.map(field => [field, parseIntegerDraft(form[field], 0)])) as Record<PolicyField, ReturnType<typeof parseIntegerDraft>> : null;
+  const parsed = form ? Object.fromEntries(FIELD_KEYS.map(field => [field, parseIntegerDraft(form[field], ...LIMITS[field])])) as Record<PolicyField, ReturnType<typeof parseIntegerDraft>> : null;
   const invalid = Boolean(parsed && FIELD_KEYS.some(field => parsed[field].error));
   const dirty = Boolean(form && query.data && JSON.stringify(form) !== JSON.stringify(toDraft(query.data)));
   const submit = () => {
@@ -53,7 +55,7 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
     <form className="@container grid gap-3 rounded-md border border-line p-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <div className="grid gap-3 @md:grid-cols-3">
         {FIELDS().map(([field, label, hint]) => <Field key={field} label={label} hint={hint} error={parsed?.[field].error ?? errors.on(field)}>
-          <input className="desk-input" type="number" required min={0} step={1} value={form[field]} disabled={save.isPending}
+          <input className="desk-input" type="number" required min={LIMITS[field][0]} max={LIMITS[field][1]} step={1} value={form[field]} disabled={save.isPending}
             onChange={event => setForm({ ...form, [field]: event.target.value })} />
         </Field>)}
       </div>

@@ -45,14 +45,15 @@ type RuleDraft = Record<NumberRuleField, string> & {
 type FieldErrors = Partial<Record<RuleField, string>>;
 
 // Built per render so the labels follow a locale switch.
-const NUMBER_FIELDS = (): Array<{ key: NumberRuleField; label: string; min: number }> => [
-  { key: "min_booking_duration_minutes", label: t`Minimum booking duration (minutes)`, min: 1 },
-  { key: "max_booking_duration_minutes", label: t`Maximum booking duration (minutes)`, min: 1 },
-  { key: "booking_lead_time_minutes", label: t`Booking lead time (minutes)`, min: 0 },
-  { key: "max_booking_advance_days", label: t`Maximum booking advance (days)`, min: 1 },
-  { key: "buffer_before_minutes", label: t`Buffer before (minutes)`, min: 0 },
-  { key: "buffer_after_minutes", label: t`Cleanup after (minutes)`, min: 0 },
-  { key: "cancellation_cutoff_hours", label: t`Cancellation cutoff (hours before start)`, min: 0 },
+// r2 F3: the same limits as the server (bookings/services_rules.py), so a value it would refuse is caught here.
+const NUMBER_FIELDS = (): Array<{ key: NumberRuleField; label: string; min: number; max: number }> => [
+  { key: "min_booking_duration_minutes", label: t`Minimum booking duration (minutes)`, min: 1, max: 43200 },
+  { key: "max_booking_duration_minutes", label: t`Maximum booking duration (minutes)`, min: 1, max: 43200 },
+  { key: "booking_lead_time_minutes", label: t`Booking lead time (minutes)`, min: 0, max: 525600 },
+  { key: "max_booking_advance_days", label: t`Maximum booking advance (days)`, min: 1, max: 3650 },
+  { key: "buffer_before_minutes", label: t`Buffer before (minutes)`, min: 0, max: 1440 },
+  { key: "buffer_after_minutes", label: t`Cleanup after (minutes)`, min: 0, max: 1440 },
+  { key: "cancellation_cutoff_hours", label: t`Cancellation cutoff (hours before start)`, min: 0, max: 8760 },
 ];
 const NUMBER_KEYS: NumberRuleField[] = ["min_booking_duration_minutes", "max_booking_duration_minutes", "booking_lead_time_minutes",
   "max_booking_advance_days", "buffer_before_minutes", "buffer_after_minutes", "cancellation_cutoff_hours"];
@@ -139,7 +140,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFromSpace(space));
   // P7-F2: an emptied box is refused here, never sent as 0 (0 cutoff = "cancel any time").
   const fields = NUMBER_FIELDS();
-  const localErrors: FieldErrors = Object.fromEntries(fields.map(({ key, min }) => [key, parseIntegerDraft(draft[key], min).error ?? undefined]));
+  const localErrors: FieldErrors = Object.fromEntries(fields.map(({ key, min, max }) => [key, parseIntegerDraft(draft[key], min, max).error ?? undefined]));
   const invalid = fields.some(({ key }) => localErrors[key]);
   const submit = () => { if (dirty && !invalid && !updateRules.isPending) updateRules.mutate(); };
   const errorId = (key: RuleField) => `booking-rule-${space.id}-${key}-error`;
@@ -154,7 +155,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
     >
       <h4 className="text-sm font-semibold text-ink">{space.name}</h4>
       <div className="grid min-w-0 gap-3 @md:grid-cols-2">
-        {fields.map(({ key, label, min }) => { const error = localErrors[key] ?? fieldErrors[key]; return (
+        {fields.map(({ key, label, min, max }) => { const error = localErrors[key] ?? fieldErrors[key]; return (
           <label className="grid min-w-0 content-start gap-1 text-sm text-ink" key={key}>
             <span className="font-semibold">{label}</span>
             <input
@@ -164,6 +165,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
               className="desk-input"
               type="number"
               min={min}
+              max={max}
               value={draft[key]}
               disabled={updateRules.isPending}
               onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}

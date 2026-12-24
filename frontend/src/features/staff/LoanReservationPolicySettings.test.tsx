@@ -52,3 +52,18 @@ it("P7-F2: an emptied box is refused with a field error and never saved as 0 (ne
   fireEvent.submit(pickup.closest("form")!);
   expect(request.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
 });
+
+it("r2 F3: 0 days ahead is refused with the server's range; 0 pickup hours is still sent", async () => {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <LoanReservationPolicySettings makerspaceId={7} /></QueryClientProvider>);
+  const ahead = await screen.findByLabelText(/How far ahead/);
+  fireEvent.change(ahead, { target: { value: "0" } });
+  expect(screen.getByText("Enter a number from 1 to 365.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  fireEvent.change(ahead, { target: { value: "14" } });
+  fireEvent.change(screen.getByLabelText(/Hours to collect an accepted request/), { target: { value: "0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/loan-reservation-policy", {
+    method: "PUT", body: JSON.stringify({ ...policy, pickup_window_hours: 0 }),
+  }));
+});

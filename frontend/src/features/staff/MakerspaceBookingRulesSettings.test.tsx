@@ -36,3 +36,14 @@ it("P7-F5: a server refusal on one field is tied to that input", async () => {
   await vi.waitFor(() => expect(max).toHaveAttribute("aria-invalid", "true"));
   expect(max).toHaveAccessibleDescription("Must be at least the minimum.");
 });
+
+it("r2 F3: a value above the server's limit is refused here, not sent and then refused", async () => {
+  request.mockReset();
+  request.mockResolvedValue({ count: 1, next: null, previous: null, results: [rules] });
+  mount();
+  const buffer = await screen.findByRole("spinbutton", { name: "Buffer before (minutes) for Studio" });
+  fireEvent.change(buffer, { target: { value: "1441" } });
+  expect(buffer).toHaveAccessibleDescription("Enter a number from 0 to 1440.");
+  fireEvent.submit(buffer.closest("form")!);
+  expect(patches()).toEqual([]);
+});

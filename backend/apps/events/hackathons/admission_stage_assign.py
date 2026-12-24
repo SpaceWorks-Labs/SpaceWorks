@@ -19,6 +19,7 @@ from apps.audit import services as audit
 from apps.events.judging.assignment_planner import plan_assignments
 
 from .admission_errors import fail
+from .application_scope import narrow_applications
 from .admission_models import HackathonApplication
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageEntry, AdmissionStageReviewer
 from .admission_stages import has_reviewer_standing, materialize_entry_locked, require_feature, stages_for
@@ -27,10 +28,13 @@ from .admission_transactions import command
 OPEN_STATES = ("submitted", "waitlisted")
 
 
-def candidates(stage):
-    """Undecided applications that stand in this stage, oldest submission first."""
+def candidates(stage, actor=None):
+    """Undecided applications that stand in this stage, oldest submission first; a unit-limited `actor`
+    gets their unit's only (decisions 2204, 2219)."""
     rows = HackathonApplication.objects.filter(event_id=stage.event_id, state__in=OPEN_STATES,
                                                cohort__isnull=True).order_by("submitted_at", "pk")
+    if actor is not None:
+        rows = narrow_applications(rows, actor, stage.event.makerspace_id)
     rows = list(rows)
     latest = {entry.application_id: entry for entry in
               AdmissionStageEntry.objects.filter(application__in=rows).select_related("stage").order_by("pk")}
@@ -65,9 +69,9 @@ def random_plan(application_ids, reviewer_ids, *, target, blocked, existing, see
     return tuple(sorted(pairs)), deficits, loads
 
 
-def plan(stage, *, seed, strategy):
+def plan(stage, *, seed, strategy, actor=None):
     from .review_workflow import conflicted
-    applications = candidates(stage)
+    applications = candidates(stage, actor)
     panel = AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True).select_related("reviewer")
     reviewer_ids = sorted(link.reviewer_id for link in panel if has_reviewer_standing(link.reviewer, stage.event))
     rows = AdmissionStageAssignment.objects.filter(stage=stage)
@@ -98,9 +102,10 @@ def plan(stage, *, seed, strategy):
             "applications": len(ids)}
 
 
-def preview(*, event, stage, seed=None, strategy=None):
+def preview(*, event, stage, seed=None, strategy=None, actor=None):
     require_feature(event)
-    return plan(stage, seed=seed or secrets.token_hex(8), strategy=strategy or stage.assignment_strategy)
+    return plan(stage, seed=seed or secrets.token_hex(8), strategy=strategy or stage.assignment_strategy,
+                actor=actor)
 
 
 def apply(*, event_id, stage_id, actor, data):
@@ -112,7 +117,7 @@ def apply(*, event_id, stage_id, actor, data):
             return stage, ctx.reference.get("created", 0)
         if stage.state == AdmissionStage.State.CLOSED:
             fail("invalid_transition", gettext("Reopen the stage before assigning reviewers."))
-        result = plan(stage, seed=data["seed"], strategy=data["strategy"])
+        result = plan(stage, seed=data["seed"], strategy=data["strategy"], actor=actor)
         if result["fingerprint"] != data["fingerprint"]:
             fail("plan_changed", gettext("Applications or the panel changed since the preview. Preview again."))
         for pair in result["pairs"]:

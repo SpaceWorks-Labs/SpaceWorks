@@ -38,7 +38,7 @@ def project(stage, actor):
                        if allowed is None or row.reviewer_id in allowed
                        else gettext("Reviewer %(number)s") % {"number": number}}
                       for number, row in enumerate(reviewers, start=1)],
-            "standing": len(admission_stage_assign.candidates(stage))}
+            "standing": len(admission_stage_assign.candidates(stage, actor))}
 
 
 class StageView(AdminView):
@@ -90,7 +90,8 @@ class StagePreviewView(StageView):
         event, stage = self.stage_target(request, pk, stage_id)
         data = StageAssignmentPreviewInput(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(admission_stage_assign.preview(event=event, stage=stage, **data.validated_data))
+        return Response(admission_stage_assign.preview(event=event, stage=stage, actor=request.user,
+                                                       **data.validated_data))
 
 
 class StageApplyView(StageView):
@@ -109,7 +110,7 @@ class StageProgressView(StageView):
     def get(self, request, pk, stage_id):
         from .admission_stage_review import coverage_counts
         _, stage = self.stage_target(request, pk, stage_id)
-        applications = admission_stage_assign.candidates(stage)
+        applications = admission_stage_assign.candidates(stage, request.user)
         submitted = list(AdmissionStageAssignment.objects.filter(
             stage=stage, application__in=applications, state="submitted").select_related("review"))
         covered = coverage_counts(stage, applications, [row for row in submitted if row.review_id])

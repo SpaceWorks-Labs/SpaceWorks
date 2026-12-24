@@ -6,6 +6,7 @@ import { ActionControl, ErrorBlock, Field } from '../../../components/ui'
 import type { EventScope, RoleApplication } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 /** G mounts after registering the C2 completion contracts. */
 export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: RoleApplication & { imported_inert?: boolean } }) {
@@ -20,6 +21,7 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
   const [capacityPolicy, setCapacityPolicy] = useState('event_capacity')
   const [doneKind, setDoneKind] = useState('training')
   const [doneReference, setDoneReference] = useState('')
+  useUnsavedWork(doneReference !== '')
   const [verified, setVerified] = useState('')
   const actions = row.imported_inert ? ['reconfirm'] : row.state === 'approved' ? ['complete', 'reopen-answers'] : ['proposed', 'applied'].includes(row.state) ? ['reject', 'reopen-answers'] : []
   const labels: Record<string, string> = {

@@ -9,6 +9,7 @@ import { useStageCommands } from "./api";
 import { stageErrorMessage } from "./stageDraft";
 import { StageShortlistPanel } from "./StageShortlistPanel";
 import type { SavedStage } from "./types";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Per saved stage: its shortlist (when it ends with one) and per-team deadline extensions (S2). */
 export function StageTools({ eventId, stage, timezone }: { eventId: number; stage: SavedStage; timezone: string }) {
@@ -27,6 +28,7 @@ export function StageTools({ eventId, stage, timezone }: { eventId: number; stag
 function Extensions({ eventId, stage, timezone }: { eventId: number; stage: SavedStage & { id: number }; timezone: string }) {
   const { extend } = useStageCommands(eventId, stage.id);
   const [team, setTeam] = useState<PickerOption | null>(null); const [until, setUntil] = useState<string | null>(null); const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(team) && reason !== "");
   return <div className="grid gap-3">
     <ul className="grid gap-1 text-sm">{(stage.extensions ?? []).map(row => <li key={row.id}>{row.team_name
       ? t`${ph({ teamName: row.team_name })}: until ${ph({ deadlineText: deadlineText(row.until, timezone) })}. ${ph({ reason: row.reason })}`

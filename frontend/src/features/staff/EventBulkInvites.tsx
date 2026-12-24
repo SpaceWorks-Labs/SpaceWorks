@@ -4,6 +4,7 @@ import { useBulkEventInvites } from "./eventCommunicationsApi";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const MAX = 200;
 // The server checks every address too; this only names the bad ones before a whole batch is refused.
@@ -11,6 +12,7 @@ const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valu
 
 export function EventBulkInvites({ eventId, disabled }: { eventId: number; disabled: boolean }) {
   const [text, setText] = useState("");
+  useUnsavedWork(text !== "");
   // P5-F9: how many distinct addresses the last batch carried, so the result can say how many were already invited.
   const [sent, setSent] = useState(0);
   const helpId = useId();

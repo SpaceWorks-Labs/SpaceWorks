@@ -4,11 +4,13 @@ import { useMutation } from '@tanstack/react-query'
 import { ActionControl, Field, Modal } from '../../../components/ui'
 import { basePath, errorText, requestFor, useProgrammeCommand } from './api'
 import type { EventScope, RoleApplication } from './types'
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 export function RoleOwnerActions({ scope, row, completionReady, onSaved }: { scope: EventScope; row: RoleApplication; completionReady: boolean; onSaved: (id: number) => void }) {
   const command = useProgrammeCommand(scope, 'member')
   const [action, setAction] = useState<'withdraw' | 'decline' | null>(null)
   const [reason, setReason] = useState('')
+  useUnsavedWork(Boolean(action) && reason !== '')
   const consequence = useId()
   const start = (next: 'withdraw' | 'decline') => { command.reset(); setReason(''); setAction(next) }
   const close = () => { if (!command.isPending) setAction(null) }

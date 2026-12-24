@@ -8,6 +8,7 @@ import { StructuredApiError } from '../../../lib/api'
 import { errorText, useProgrammeCommand } from './api'
 import type { EventScope, Posting, RoleApplication, RoleFormValue } from './types'
 import { RoleOwnerActions } from './RoleOwnerActions'
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 /** F renders/validates form v2; P owns prefill, derivation and save-choice defaults. */
 export interface RoleFormBridge {
@@ -30,6 +31,7 @@ function FormContent({ scope, posting, application, bridge, onSaved, sponsorCons
   const [value, setValue] = useState<RoleFormValue | null>(null)
   const [prefillError, setPrefillError] = useState<unknown>(null)
   const [dirty, setDirty] = useState(false)
+  useUnsavedWork(dirty)
   const [baseVersion, setBaseVersion] = useState(application?.version ?? 0)
   const conflict = dirty && (application?.version ?? 0) !== baseVersion
   const command = useProgrammeCommand(scope, 'member')

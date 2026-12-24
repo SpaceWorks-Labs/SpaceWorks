@@ -8,6 +8,7 @@ import { panelField, panelInput, panelReveal } from "./eventPanelStyles";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export type SpeakerSection = { slug: string; title: string };
 const RELATION = () => ({ member: t`Member`, staff: t`Staff`, registrant: t`Registered for this event` }) as const;
@@ -54,6 +55,7 @@ export function AssignSpeakerForm({ eventId, sections, disabled }: { eventId: nu
 /** For a speaker without an account here yet: a one-time link they claim after signing in. */
 export function InviteSpeakerForm({ eventId, sections, disabled }: { eventId: number; sections: SpeakerSection[]; disabled: boolean }) {
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [section, setSection] = useState("");
   const [checkIn, setCheckIn] = useState(true);
   const [claimUrl, setClaimUrl] = useState("");

@@ -6,6 +6,7 @@ import { Card, EmptyState, ErrorBlock } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
 import { fundraisingError, sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 function TierPerks({ makerspaceId, tier, perks, canRecord, onEdit }: {
   makerspaceId: number; tier: Tier; canRecord: boolean; onEdit: () => void;
@@ -14,6 +15,7 @@ function TierPerks({ makerspaceId, tier, perks, canRecord, onEdit }: {
 }) {
   const client = useQueryClient();
   const [description, setDescription] = useState("");
+  useUnsavedWork(description !== "");
   const add = useMutation({ mutationFn: () => sponsorApi.createPerk(makerspaceId, { tier: tier.id, description, due_on: null }),
     onSuccess: () => { setDescription(""); void client.invalidateQueries({ queryKey: ["staff-sponsor-perks", makerspaceId] }); } });
   return <Card><div className="grid gap-3">

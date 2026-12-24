@@ -6,6 +6,7 @@ import { eventErrorText } from "../eventUi";
 import { useReturnWindow } from "./eventEquipmentApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const text = (hours: number | null) => (hours ? String(hours) : "");
 
@@ -19,6 +20,7 @@ export function EventReturnWindowField({ makerspaceId, eventId, hours }: { maker
   const value = draft ?? text(hours);
   const valid = value.trim() === "" || (/^\d+$/.test(value.trim()) && Number(value) <= 720);
   const dirty = value.trim() !== text(hours);
+  useUnsavedWork(dirty);
   return <form className="grid gap-2" aria-label={t`Equipment return window`} onSubmit={(event) => {
     event.preventDefault();
     if (!valid || !dirty) return;

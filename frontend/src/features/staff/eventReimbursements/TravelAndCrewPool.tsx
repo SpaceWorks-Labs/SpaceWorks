@@ -10,6 +10,7 @@ import { reimbursementAdminKey, reimbursementAdminPath, useProgramme } from "./a
 import { MinorAmountInput } from "../../forms/MinorAmountInput";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** The request queue row as the API sends it (the screening projection). */
 export type ScreeningRow = { id: number; version: number; state: string; currency: string; kind?: string;
@@ -68,6 +69,7 @@ function BookingModal({ scope, row, cancel, onClose }: { scope: EventScope; row:
   const [amount, setAmount] = useState<number | null>(null); const [vendor, setVendor] = useState("");
   const [bookedOn, setBookedOn] = useState(() => localDateIn()); const [method, setMethod] = useState("bank_transfer");
   const [reference, setReference] = useState(""); const [reason, setReason] = useState("");
+  useUnsavedWork([vendor, reference, reason].some(Boolean));
   const base = `${reimbursementAdminPath(scope)}requests/${row.id}/direct-booking/`;
   const poolVersion = row.budget?.pool_version ?? 0;
   const pending = record.isPending || undo.isPending;

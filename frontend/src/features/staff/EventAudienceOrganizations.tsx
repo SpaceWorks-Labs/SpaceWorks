@@ -8,6 +8,7 @@ import { useReplaceAudienceOrganizations } from "./eventPartnersApi";
 import type { StaffEvent } from "./eventsApi";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const asOptions = (rows: StaffEvent["audience_organizations"]) => (rows ?? []).map((row) => ({ id: row.id, label: row.name, detail: row.slug }));
 
@@ -21,6 +22,7 @@ function AudienceEditor({ event, makerspaceId, disabled }: { event: StaffEvent; 
   const replace = useReplaceAudienceOrganizations(makerspaceId, event.id);
   useEffect(() => setSelected(asOptions(event.audience_organizations)), [event.audience_organizations]);
   const dirty = selected.map((row) => row.id).join() !== asOptions(event.audience_organizations).map((row) => row.id).join();
+  useUnsavedWork(dirty);
   return <SettingsSection title={t`Selected organizations`}
     description={t`Members of these organizations, of the organizers, and of the venue's owning organization may register.`}>
     <div className="grid gap-3">

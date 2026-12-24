@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api";
 import { ClaimFinanceAction } from "./ClaimFinanceAction";
@@ -185,21 +185,22 @@ describe("closing and failure", () => {
     expect(screen.getByLabelText("Finance note")).toBeDisabled();
   });
   it("an untouched dialog closes without asking; an edited one asks to discard and respects the answer", () => {
-    const confirm = vi.spyOn(window, "confirm");
     const first = show("extend");
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Discard changes?" })).toBeNull();
     expect(first.onClose).toHaveBeenCalled();
   });
   it("keeps an edited dialog open when the discard question is declined, closing when accepted", () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const { onClose } = show("extend");
     fill("Finance note", "Half-written");
     fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
-    expect(confirm).toHaveBeenCalledWith("Discard this unsaved finance action?");
+    const question = screen.getByRole("dialog", { name: "Discard changes?" });
+    expect(question).toHaveAccessibleDescription("Discard this unsaved finance action?");
+    fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Discard changes?" })).getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
   it("cannot be closed while the command is pending", () => {

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fundraisingError, sponsorApi, sponsorKeys, type Perk } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const day = (value: string) => formatDate(value.length === 10 ? `${value}T00:00:00` : value);
 
@@ -34,6 +35,7 @@ export function SponsorPerks({ makerspaceId, sponsorId, canRecord }: { makerspac
   const perks = useQuery({ queryKey: sponsorKeys.perks(makerspaceId, sponsorId), queryFn: () => sponsorApi.perks(makerspaceId, sponsorId) });
   const [description, setDescription] = useState("");
   const [due, setDue] = useState("");
+  useUnsavedWork([description, due].some(Boolean));
   const add = useMutation({
     mutationFn: () => sponsorApi.createPerk(makerspaceId, { sponsor: sponsorId, description, due_on: due || null }),
     onSuccess: () => { setDescription(""); setDue(""); void client.invalidateQueries({ queryKey: ["staff-sponsor-perks", makerspaceId] }); },

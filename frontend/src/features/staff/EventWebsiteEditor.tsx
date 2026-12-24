@@ -18,6 +18,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type EditorProps = {
   target: WebsiteTarget; canEdit: boolean; canPublish: boolean; status: string;
@@ -60,6 +61,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
   const terminal = status === "cancelled" || status === "completed";
   const pending = save.isPending || release.isPending || asset.isPending || coverPending;
   const dirty = Boolean(local && JSON.stringify(local.draft) !== JSON.stringify(local.base));
+  useUnsavedWork(dirty);
   const conflict = dirty && JSON.stringify(local?.base) !== JSON.stringify(query.data);
   const replacementUnavailable = replaceId !== undefined && !draft?.assets?.some(image => image.id === replaceId);
   const error = query.error || save.error || release.error || asset.error;

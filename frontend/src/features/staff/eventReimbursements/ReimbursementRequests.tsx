@@ -51,7 +51,7 @@ function AwardDecision({ scope, row, onClose }: { scope: EventScope; row: Reques
   const [error, setError] = useState("");
   const mutation = useAwardCommand(scope);
   const dirty = Boolean(reason || amount !== null || tier || due || outcome !== "waitlist");
-  return <Modal open title={t`Review ${ph({ ownerLabel: row.owner_label })}`} onClose={() => { if (!mutation.isPending && (!dirty || window.confirm(t`Discard unsaved award decision?`))) onClose(); }}>
+  return <Modal open title={t`Review ${ph({ ownerLabel: row.owner_label })}`} onClose={onClose} busy={mutation.isPending} confirmDiscard={dirty ? t`Discard unsaved award decision?` : undefined}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault();
       try {
         const body: AwardCommand = { expected_version: row.version, expected_award_version: row.expected_award_version,

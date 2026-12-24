@@ -6,6 +6,7 @@ import { OrganizerPicker } from "./EventPartnerPickers";
 import type { StaffEvent } from "./eventsApi";
 import { useReplaceEventOrganizers } from "./eventsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const asOptions = (rows: StaffEvent["organizers"]) => rows.map((row) => ({ id: row.id, label: row.name, detail: row.slug }));
 
@@ -18,6 +19,7 @@ export function EventOrganizers({ visible = true, event, makerspaceId, disabled 
   const replace = useReplaceEventOrganizers(makerspaceId, event.id);
   useEffect(() => setSelected(asOptions(event.organizers)), [event.organizers]);
   const dirty = selected.map((row) => row.id).join() !== event.organizers.map((row) => row.id).join();
+  useUnsavedWork(dirty);
 
   if (!visible) return null;
   return (

@@ -8,6 +8,7 @@ import { ConfirmDialog, ErrorBlock, ErrorText, Field } from "../../components/ui
 import { fieldErrors, isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { formatNumber } from "../../lib/format";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const FORM_FIELDS = ["title", "body", "plan_id", "status", "machine_type_id"];
 
@@ -19,6 +20,7 @@ type Preview = { recipients: number; limit: number };
 export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  useUnsavedWork([title, body].some(Boolean));
   const [plan, setPlan] = useState("");
   const [status, setStatus] = useState("");
   const [machineType, setMachineType] = useState("");

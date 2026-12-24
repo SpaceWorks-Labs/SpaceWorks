@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Card, ErrorBlock, ErrorText } from "../../../components/ui";
 import { useStaffCommand, useStaffQuery, type CheckInList } from "./api";
 import { CheckInListRow } from "./CheckInListRow";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Open lists in desk order, then archived ones (the server returns them oldest first). */
 export function orderLists(rows: CheckInList[]) {
@@ -21,6 +22,7 @@ export function CheckInListsPanel({ eventId, canManage, addons }: {
   const lists = useStaffQuery<CheckInList[]>(eventId, "/checkin-lists/");
   const command = useStaffCommand<CheckInList>(eventId), reorder = useStaffCommand<CheckInList[]>(eventId);
   const [name, setName] = useState(""), [kind, setKind] = useState("swag"), [afterEntry, setAfterEntry] = useState(false);
+  useUnsavedWork(name !== "");
   const [addon, setAddon] = useState("");
   const rows = orderLists(lists.data ?? []);
   const open = rows.filter(row => !row.archived);

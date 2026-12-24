@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Scale } from 'lucide-react';
 import { EmptyState, ErrorBlock, Field } from '../../../components/ui';
 import type { PairwiseAction, PairwiseState } from './types';
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Card = NonNullable<PairwiseState['current']>;
 type Send = (action: PairwiseAction, fields?: Record<string, unknown>) => void;
@@ -28,6 +29,7 @@ export function PairwiseJudge({ state, onCommand, pending, error, renderAssets, 
   shortcuts?: boolean;
 }) {
   const [notes, setNotes] = useState(''); const [reason, setReason] = useState('');
+  useUnsavedWork([notes, reason].some(Boolean));
   const allowed = (action: PairwiseAction) => !pending && state.allowed_actions.includes(action);
   useEffect(() => { setNotes(''); }, [state.current?.assignment_id]);
   const desk = useRef<HTMLElement>(null);

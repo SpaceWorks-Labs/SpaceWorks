@@ -5,6 +5,7 @@ import { LiveStatus } from '../../../components/ui/LiveStatus'
 import type { EventScope } from './types'
 import { errorText, useProgrammeCommand, type Surface } from './api'
 import { BoxArt } from '../../../components/BoxSpinner'
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 export function HelpComposer({ scope, surface, teams, categories }: {
   scope: EventScope; surface: Surface; teams: Array<{ id: number; label: string }>; categories: Array<{ key: string; label: string }>
@@ -13,6 +14,7 @@ export function HelpComposer({ scope, surface, teams, categories }: {
   const [category, setCategory] = useState(categories[0]?.key ?? '')
   const [summary, setSummary] = useState('')
   const [table, setTable] = useState('')
+  useUnsavedWork([summary, table].some(Boolean))
   const command = useProgrammeCommand(scope, surface)
   // No teams means a drop-in request on an event without hackathon teams (#128 C-36, E2-f).
   const dropIn = teams.length === 0

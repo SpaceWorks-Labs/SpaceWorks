@@ -23,7 +23,7 @@ export function AssignmentActionDialog({ scope, assignment, action, onClose }: {
   const mutation = useAssignmentCommand(scope);
   const pinned = assignment.published_revisions.find(row => row.id === assignment.pinned_form_revision_id);
   const dirty = Boolean(reason || due || revision || confirmed || code !== (action === "cancel" ? "no_longer_required" : action === "reassign" ? "replacement_revision" : "deadline_extension"));
-  return <Modal open title={titles()[action]} onClose={() => { if (!mutation.isPending && (!dirty || window.confirm(t`Discard this unsaved assignment change?`))) onClose(); }}>
+  return <Modal open title={titles()[action]} onClose={onClose} busy={mutation.isPending} confirmDiscard={dirty ? t`Discard this unsaved assignment change?` : undefined}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault();
       try {
         const dueAt = action === "cancel" ? undefined : utcInstant(due);

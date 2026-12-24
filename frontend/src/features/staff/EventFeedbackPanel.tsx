@@ -17,6 +17,7 @@ import { EventFeedbackResponses } from "./EventFeedbackResponses";
 import { eventErrorText } from "./eventUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const FEEDBACK_TYPES = [
   "short_text", "paragraph", "number", "single_choice", "multi_choice", "dropdown", "yes_no",
@@ -43,6 +44,7 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
   const [baseline, setBaseline] = useState(current);
   const seeded = useRef<number | null>(null);
   const dirty = current !== baseline;
+  useUnsavedWork(dirty);
 
   useEffect(() => {
     if (!survey) return;

@@ -9,6 +9,7 @@ import { basePath, errorText, programmeKey, requestFor, useProgrammeCommand, use
 import { helpActionLabel, helpStateLabel } from "./labels"
 import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
   scope: EventScope; helpId: number; surface?: Surface; onClose: () => void
@@ -23,6 +24,7 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
     refetchInterval: current => visible ? Math.min(120_000, 30_000 * 2 ** current.state.fetchFailureCount) : false,
     refetchIntervalInBackground: false })
   const [body, setBody] = useState('')
+  useUnsavedWork(body !== '')
   const [notes, setNotes] = useState({ resolve: '', reopen: '' })
   const command = useProgrammeCommand(scope, surface)
   const row = query.data

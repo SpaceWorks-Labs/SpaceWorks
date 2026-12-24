@@ -22,6 +22,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspaceId: number; eventId: number }) {
   const [kind, setKind] = useState<CertificateKind | "">("");
@@ -31,6 +32,7 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
   const client = useQueryClient();
   const [draft, setDraft] = useState<{ parameters: CardDocument; artwork_id: number | null } | null>(null);
   const [dirty, setDirty] = useState(false);
+  useUnsavedWork(dirty);
   const [sampleName, setSampleName] = useState("Priya Raman");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   // P5-F10: switching kind with unsaved edits asks through the app's dialog (window.confirm can be suppressed).

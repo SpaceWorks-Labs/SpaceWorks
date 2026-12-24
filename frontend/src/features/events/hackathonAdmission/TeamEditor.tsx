@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from 'react'
 import { Card } from '../../../components/ui'
 import type { Team } from './types'
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 export function TeamEditor({ team, pending, onSave }: { team?: Team; pending: boolean
   onSave: (body: Record<string, unknown>, onDone: () => void) => void }) {
@@ -11,6 +12,7 @@ export function TeamEditor({ team, pending, onSave }: { team?: Team; pending: bo
   const [seeking, setSeeking] = useState(team?.seeking_members ?? false)
   // screens-05 F7: a newer team from the server refreshes the form only while nothing typed here would be lost.
   const [dirty, setDirty] = useState(false)
+  useUnsavedWork(dirty)
   useEffect(() => {
     if (dirty || !team) return
     setName(team.name); setIntro(team.finder_intro); setSkills(team.skills.join(', ')); setSeeking(team.seeking_members)

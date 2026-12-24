@@ -26,7 +26,7 @@ export function ClaimFinanceAction({ scope, row, action, onClose }: { scope: Eve
   const line = row.lines.find(item => item.line_uuid === lineId);
   const title = action === "extend" ? t`Extend claim deadline` : action === "attendance-attestations" ? t`Exceptional attendance attestation` : t`Receipt allocation override`;
   const dirty = Boolean(reason || note || when || evidence || total !== null || allocations.length || lineId !== row.lines[0]?.line_uuid);
-  return <Modal open title={title} onClose={() => { if (!mutation.isPending && (!dirty || window.confirm(t`Discard this unsaved finance action?`))) onClose(); }}>
+  return <Modal open title={title} onClose={onClose} busy={mutation.isPending} confirmDiscard={dirty ? t`Discard this unsaved finance action?` : undefined}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault();
       try {
         const common = { expected_version: row.version, reason_code: reason, note: note.trim() };

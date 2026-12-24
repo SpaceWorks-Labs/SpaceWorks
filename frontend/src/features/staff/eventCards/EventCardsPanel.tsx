@@ -20,6 +20,7 @@ import { TicketTypeDesigns } from "./TicketTypeDesigns";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type EventCard = { id: number; registration: number | null; role: string; printed_name: string; status: "active" | "revoked";
   valid_until: string | null; issued_at: string; revoked_at: string | null; photo_set: boolean };
@@ -78,6 +79,7 @@ function EventCardList({ eventId, eventStatus, designId, makerspaceId }: { event
   const startJob = useStartCardJob(jobsPath);
   const [revoking, setRevoking] = useState<EventCard | null>(null);
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(revoking) && reason !== "");
   const [photoFor, setPhotoFor] = useState<EventCard | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [printRole, setPrintRole] = useState("");

@@ -35,6 +35,7 @@ export function HelpPage() {
   const spaceLoading = single ? tenant.loading : Boolean(routeSlug) && bootstrapQuery.isLoading;
 
   const where: HelpLocation = { slug: single ? null : routeSlug || null, platform };
+  // i18n-ignore: the product name is the same in every language
   const spaceName = bootstrap ? bootstrap.branding.display_name || bootstrap.makerspace.name : "Space Works";
   const homeHref = single ? "/" : routeSlug ? `/m/${encodeURIComponent(routeSlug)}` : "/";
   const memberHref = single || !routeSlug ? "/member" : `/m/${encodeURIComponent(routeSlug)}/member`;

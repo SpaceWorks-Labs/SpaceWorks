@@ -19,6 +19,8 @@ import {
   type Pairing,
   type ReceiptEnvelope,
 } from "./tenantMigrationApi";
+import { getBackupSchedule } from "./spaceRestoreApi";
+import { UploadPauseNotice } from "./UploadPauseNotice";
 import { useMoveWindowClosed } from "./useMoveWindowClosed";
 import { ReopenPausedSpace } from "./ReopenPausedSpace";
 import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./TenantMigrationFreeze";
@@ -63,6 +65,7 @@ export function TenantMigrationExports({
       refetchInterval: (query: Query) => exportRunning((query.state.data as MigrationExportJob | undefined) ?? job) ? 1500 : false,
     })),
   });
+  const schedule = useQuery({ queryKey: ["backup-schedule"], queryFn: getBackupSchedule, enabled: active && phase === "export" });
   const jobs = (exportsQuery.data ?? []).map((job, index) => exportDetails[index]?.data ?? job);
   useSourceFreezeRenewal(makerspaceId, jobs);
   const validApprovals = approvals.data?.filter(
@@ -122,6 +125,7 @@ export function TenantMigrationExports({
           {t`The new server's encryption key (starts with age1)`}<input className="desk-input mt-1 w-full code-text" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder={t`age1…`} />
         </label>
       </div>
+      <div className="mt-3"><UploadPauseNotice minutes={schedule.data?.upload_pause_minutes} /></div>
       <div className="mt-3"><ActionControl primary action={{ label: t`Create encrypted migration export`, pending: createExport.isPending, pendingLabel: t`Requesting encrypted export…`,
         disabled: windowClosed || !selectedApproval || !recipient.trim(),
         disabledReason: windowClosed ? t`Open personal data access for this space first. The button is at the top of this page.` : !selectedApproval ? t`Approve the current list first.` : t`Enter the new server's encryption key.`, onClick: () => createExport.mutate() }} /></div>

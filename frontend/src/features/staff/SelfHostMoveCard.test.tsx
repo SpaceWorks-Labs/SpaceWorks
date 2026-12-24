@@ -36,6 +36,12 @@ describe("SelfHostMoveCard", () => {
     expect(screen.getByText(/you do not download anything here/i)).toBeVisible();
   });
 
+  it("says how long changes wait when the export starts, with the server's number", async () => {
+    staffRequest.mockResolvedValue({ request: null, upload_pause_minutes: 15 });
+    renderCard();
+    expect(await screen.findByText(/nobody can save changes for about 15 minutes/)).toBeVisible();
+  });
+
   it("lets a declined space ask again and shows the operator's note", async () => {
     staffRequest.mockResolvedValue({ request: { ...REQUEST, status: "rejected", status_label: "Rejected", decision_note: "Not yet" } });
     renderCard();

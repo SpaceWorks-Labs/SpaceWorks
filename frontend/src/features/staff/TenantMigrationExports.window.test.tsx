@@ -29,3 +29,11 @@ it("asks for the next missing thing once the window is open", async () => {
   expect(await screen.findByText("Approve the current list first.")).toBeInTheDocument();
   expect(screen.queryByText(REASON)).not.toBeInTheDocument();
 });
+
+it("says how long the space is paused before the export copies it", async () => {
+  mocks.getPiiAccess.mockResolvedValue({ viewer_is_superadmin: true, pii_visible: true });
+  mocks.staffRequest.mockImplementation((path: string) => Promise.resolve(
+    path === "/admin/platform/backup-schedule" ? { spaces: [], upload_pause_minutes: 1 } : []));
+  show();
+  expect(await screen.findByText(/nobody can save changes for about 1 minute,/)).toBeInTheDocument();
+});

@@ -33,6 +33,7 @@ import { BackupScheduleView } from "./BackupScheduleView";
 import { getBackupSchedule } from "./spaceRestoreApi";
 import { DeploymentNotices } from "../deployment/DeploymentNotices";
 import { SelfHostMoveCard } from "./SelfHostMoveCard";
+import { UploadPauseNotice } from "./UploadPauseNotice";
 import { isRetryable } from "../../lib/api/errors";
 
 /**
@@ -74,10 +75,10 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
           <p className="text-sm text-muted">{t`The platform backs up and restores this space. For your own copy of its data, use Data export.`}</p>
         </div> }] : []),
         ...(!isSuperadmin && makerspaceId !== undefined ? [{ id: "self-host-move", title: t`Move to your own server`, rows: <SelfHostMoveCard makerspaceId={makerspaceId} /> }] : []),
-        ...(isSuperadmin ? [{ id: "scope", title: t`What to back up or restore`, rows: <label className="grid gap-2 text-sm">{t`Scope`}<select className="desk-input max-w-full" value={String(scope)} onChange={event => setScope(event.target.value === "platform" ? "platform" : Number(event.target.value))}>
+        ...(isSuperadmin ? [{ id: "scope", title: t`What to back up or restore`, rows: <div className="grid gap-2"><label className="grid gap-2 text-sm">{t`Scope`}<select className="desk-input max-w-full" value={String(scope)} onChange={event => setScope(event.target.value === "platform" ? "platform" : Number(event.target.value))}>
             <option value="platform">{t`Whole platform`}</option>
             {(schedule.data?.spaces ?? []).map(space => <option key={space.makerspace_id} value={space.makerspace_id}>{t`One space: ${ph({ spaceName: space.name })}`}</option>)}
-          </select></label> }] : []),
+          </select></label><UploadPauseNotice minutes={schedule.data?.upload_pause_minutes} /></div> }] : []),
         ...(isSuperadmin && scope !== "platform" ? [{ id: "space", title: t`This space's restore points`, rows: <SpaceBackupSection key={scope} makerspaceId={scope} /> }] : []),
         ...(isSuperadmin ? [{ id: "schedule", title: t`Schedule`, rows: <BackupScheduleView onPickSpace={setScope} /> }] : []),
         ...(deploymentInfo?.mode === "managed" && scope === "platform" ? [{ id: "managed-deployment", title: t`Deployment recovery`, rows: <DeploymentNotices data={deploymentInfo} /> }] : []),

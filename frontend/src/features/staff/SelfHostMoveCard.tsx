@@ -7,6 +7,8 @@ import type { Tone } from "../../components/ui/types";
 import { getSelfHostMove, requestSelfHostMove, type SelfHostMoveRequest } from "./selfHostMoveApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { UploadPauseNotice } from "./UploadPauseNotice";
 
 const OPEN = new Set(["requested", "approved", "exporting"]);
 const TONES: Record<SelfHostMoveRequest["status"], Tone> = {
@@ -19,6 +21,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const key = ["selfhost-move", makerspaceId];
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const status = useQuery({ queryKey: key, queryFn: () => getSelfHostMove(makerspaceId) });
   const send = useMutation({
     mutationFn: () => requestSelfHostMove(makerspaceId, note.trim()),
@@ -30,6 +33,7 @@ export function SelfHostMoveCard({ makerspaceId }: { makerspaceId: number }) {
   const open = current ? OPEN.has(current.status) : false;
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Moving takes the whole space to a server you run: inventory, members, history and settings. Staff and members keep their sign-in there. The platform operator reviews the request and runs the export; you do not download anything here.`}</p>
+    <UploadPauseNotice minutes={status.data.upload_pause_minutes} />
     {current ? <KeyValueCard title={t`Your move request`} items={[
       { label: t`Status`, value: <StatusPill tone={TONES[current.status]} label={current.status_label} /> },
       { label: t`Requested`, value: <RelativeTime date={current.requested_at} /> },

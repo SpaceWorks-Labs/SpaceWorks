@@ -4,20 +4,27 @@ import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { ReminderMessagingPanel } from "./ReminderMessagingPanel";
 
-const h = vi.hoisted(() => ({ save: vi.fn(), preview: vi.fn(), keys: ["lapsed"] }));
+const h = vi.hoisted(() => ({ save: vi.fn(), preview: vi.fn(), keys: ["lapsed"], canEdit: true }));
 const kind = (key: string, label: string) => ({ key, label, event: "x", custom: null,
   defaults: { email_subject: "Default subject", email_body: "Default body", short_text: "Default short" } });
 vi.mock("./reminderMessagingApi", () => ({
-  useReminderSettings: () => ({ isLoading: false, error: null, refetch: vi.fn(), data: {
+  useReminderSettings: () => ({ isLoading: false, error: null, refetch: vi.fn(), data: { can_edit: h.canEdit,
     routing: { fallback_order: ["whatsapp", "sms"], grace_ending_enabled: true, payment_pending_after_hours: 48, application_waiting_after_days: 3 },
     available_channels: ["whatsapp", "sms"], placeholders: ["first_name", "space_name"], whatsapp_note: "WhatsApp uses approved templates.",
     kinds: h.keys.map(key => kind(key, key === "lapsed" ? "Membership lapsed" : "Grace ending")) } }),
   useSaveReminderSettings: () => ({ mutate: h.save, isPending: false, error: null }),
   previewReminder: h.preview,
 }));
-beforeEach(() => { h.save.mockReset(); h.preview.mockReset(); h.keys = ["lapsed"]; });
+beforeEach(() => { h.save.mockReset(); h.preview.mockReset(); h.keys = ["lapsed"]; h.canEdit = true; });
 
 describe("ReminderMessagingPanel", () => {
+  it("is read-only, with the reason, for staff limited to a unit (decision 2240)", () => {
+    h.canEdit = false;
+    render(<ReminderMessagingPanel makerspaceId={7} />);
+    expect(screen.getByText("Your access is limited to part of this space, so you can read these settings but not change them.")).toBeVisible();
+    for (const control of [...screen.getAllByRole("button"), ...screen.getAllByRole("textbox"), ...screen.getAllByRole("checkbox")]) expect(control).toBeDisabled();
+  });
+
   it("says WhatsApp keeps approved templates and shows a live SMS segment count", () => {
     render(<ReminderMessagingPanel makerspaceId={7} />);
     expect(screen.getByText("WhatsApp uses approved templates.")).toBeInTheDocument();

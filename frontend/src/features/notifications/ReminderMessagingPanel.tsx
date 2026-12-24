@@ -7,6 +7,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { previewReminder, useReminderSettings, useSaveReminderSettings, type ReminderKind, type ReminderPreview,
   type ReminderSettingsWrite, type ReminderWording } from "./reminderMessagingApi";
 import { countSms } from "./smsSegments";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const BLANK: ReminderWording = { email_subject: "", email_body: "", short_text: "" };
 
@@ -73,6 +74,7 @@ function ReminderTimes({ hours, days, saving, onSave }: { hours: number; days: n
   const restoreBlank = (key: "hours" | "days") => { if (!draft[key]?.trim()) setDraft(current => ({ ...current, [key]: undefined })); };
   const next = { hours: draft.hours?.trim() ? Number(draft.hours) : hours, days: draft.days?.trim() ? Number(draft.days) : days };
   const changed = next.hours !== hours || next.days !== days;
+  useUnsavedWork(changed);
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed && !saving) onSave({
     ...(next.hours !== hours ? { payment_pending_after_hours: next.hours } : {}), ...(next.days !== days ? { application_waiting_after_days: next.days } : {}) }); }}>
     <label className="grid gap-1 text-sm">{t`Remind about a pending payment after (hours, 0 = never)`}
@@ -114,9 +116,12 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
   const channelLabels: Record<string, string> = { whatsapp: t`WhatsApp`, sms: t`SMS`, telegram: t`Telegram`,
     slack: t`Slack`, mattermost: t`Mattermost`, discord: t`Discord` };
   const name = (channel: string) => channelLabels[channel] ?? channel;
+  const readOnly = data.can_edit === false;
   return <div className="grid min-w-0 gap-4 py-4">
+    {readOnly ? <p className="text-sm text-warn-ink">{t`Your access is limited to part of this space, so you can read these settings but not change them.`}</p> : null}
     <p className="text-sm text-muted">{t`Each reminder is sent once per member: on the channel they prefer, then the order below, then email. Quiet hours delay a reminder, never drop it, and a member who replies STOP is skipped on that channel.`}</p>
     <p className="text-sm text-muted">{data.whatsapp_note}</p>
+    <fieldset disabled={readOnly} className="contents">
     <fieldset aria-busy={save.isPending || undefined} className="grid gap-2 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold text-ink">{t`Fallback order`}</legend>
       <ol className="grid gap-1">{current.map((channel, index) => <li key={channel} className="flex items-center gap-2 text-sm">
@@ -136,5 +141,6 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
     {data.kinds.map(kind => <WordingEditor key={kind.key} makerspaceId={makerspaceId} kind={kind}
       placeholders={data.placeholders} saving={save.isPending}
       onSave={(key, value) => submit({ wording: { [key]: value } })} />)}
+    </fieldset>
   </div>;
 }

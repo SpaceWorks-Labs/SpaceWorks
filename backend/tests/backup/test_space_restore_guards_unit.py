@@ -3,6 +3,7 @@ import re
 from importlib import import_module
 from pathlib import Path
 
+import pytest
 from django.apps import apps
 from django.conf import settings
 
@@ -79,27 +80,25 @@ def test_a_long_or_circular_chain_still_yields_every_row_once():
 def _models_in_insert_order():
     from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
     from apps.tenant_migration.dependency_order import topologically_sort_models
-    by_key = topologically_sort_models([apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)])
-    ordered = guards.insert_order(by_key)
-    assert sorted(m._meta.label for m in ordered) == sorted(m._meta.label for m in by_key)
-    return ordered
+    return topologically_sort_models([apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)])
 
 
-def test_rows_go_in_after_the_tables_their_guard_reads_without_a_foreign_key():
-    position = {model._meta.label: index for index, model in enumerate(_models_in_insert_order())}
+def _models_in_import_order():
+    from apps.tenant_migration.dependency_order import exported_models_in_dependency_order
+    return exported_models_in_dependency_order(apps)
+
+
+BOTH_ORDERS = pytest.mark.parametrize("ordered", [_models_in_insert_order, _models_in_import_order],
+                                      ids=["restore", "import"])
+
+
+@BOTH_ORDERS
+def test_rows_go_in_after_the_tables_their_guard_reads_without_a_foreign_key(ordered):
+    from apps.tenant_migration.dependency_order import SEMANTIC_DEPENDENCIES
+    position = {model._meta.label: index for index, model in enumerate(ordered())}
     assert position["events.EventAttendanceCorrection"] > position["events.EventCheckInEvent"]
-    for label, first in guards.INSERT_AFTER.items():
+    for label, first in SEMANTIC_DEPENDENCIES.items():
         assert all(position[label] > position[other] for other in first), label
-
-
-def test_a_table_moved_back_is_still_ahead_of_every_table_that_points_at_it():
-    ordered = _models_in_insert_order()
-    position = {model: index for index, model in enumerate(ordered)}
-    for model in ordered:
-        for field in model._meta.concrete_fields:
-            target = field.related_model if field.is_relation else None
-            if target in position and target is not model and target._meta.label in guards.INSERT_AFTER:
-                assert position[target] < position[model], (model._meta.label, field.name)
 
 
 def test_walk_every_insert_guard_in_the_migrations_is_decided():
@@ -111,9 +110,10 @@ def test_walk_every_insert_guard_in_the_migrations_is_decided():
     assert not undecided, f"decide in restore_insert_guards.py how a restore passes: {undecided}"
 
 
-def test_walk_no_insert_guard_in_the_migrations_reads_a_table_restored_later():
-    position = {model._meta.db_table: index for index, model in enumerate(_models_in_insert_order())}
+@BOTH_ORDERS
+def test_walk_no_insert_guard_in_the_migrations_reads_a_table_restored_later(ordered):
+    position = {model._meta.db_table: index for index, model in enumerate(ordered())}
     early = {(table, function, read) for (table, function), body in before_insert_guards().items()
              if table in position and function not in READS_A_LATER_TABLE
              for read in tables_read(body) if position.get(read, -1) > position[table]}
-    assert not early, f"order these in space_restore_guards.INSERT_AFTER, or review the guard: {sorted(early)}"
+    assert not early, f"order these in dependency_order.SEMANTIC_DEPENDENCIES, or review the guard: {sorted(early)}"

@@ -12,7 +12,7 @@ from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from apps.backup.space_restore_apply import apply_space_restore
-from apps.backup.space_restore_guards import SETTING, insert_order
+from apps.backup.space_restore_guards import SETTING
 from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
 from apps.core.lock_order import lock_makerspace
 from apps.tenant_migration.dependency_order import topologically_sort_models
@@ -60,8 +60,8 @@ def test_walk_every_insert_guard_on_a_restorable_table_is_decided():
 
 
 def test_walk_no_insert_guard_reads_a_table_restored_after_its_own():
-    models = insert_order(topologically_sort_models(
-        [apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)]))
+    models = topologically_sort_models(
+        [apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)])
     position = {model._meta.db_table: index for index, model in enumerate(models)}
     with connection.cursor() as cursor:
         cursor.execute(
@@ -71,7 +71,7 @@ def test_walk_no_insert_guard_reads_a_table_restored_after_its_own():
         guards = cursor.fetchall()
     early = {(table, function, read) for table, function, source in guards if function not in READS_A_LATER_TABLE
              for read in re.findall(r"(?:FROM|JOIN)\s+(\w+)", source) if position.get(read, -1) > position[table]}
-    assert not early, f"order these in space_restore_guards.INSERT_AFTER, or review the guard: {sorted(early)}"
+    assert not early, f"order these in dependency_order.SEMANTIC_DEPENDENCIES, or review the guard: {sorted(early)}"
 
 
 def test_a_closed_judging_round_comes_back(settings, monkeypatch, tmp_path):

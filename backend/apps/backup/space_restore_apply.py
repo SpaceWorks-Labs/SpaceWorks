@@ -16,7 +16,7 @@ from django.db import DatabaseError, connection
 from apps.tenant_migration.dependency_order import topologically_sort_models
 
 from .space_restore_graph import raw_delete, resolve
-from .space_restore_guards import PointerDeferral, insert_order, parents_first, restoring_space
+from .space_restore_guards import PointerDeferral, parents_first, restoring_space
 from .space_restore_keys import reopen_archive_keys
 from .space_restore_plan import (
     KEPT_LIVE,
@@ -92,8 +92,8 @@ def apply_space_restore(makerspace, archive):
 
 def restore_order(archive):
     """The types a restore inserts, each after everything its rows and guards need."""
-    return insert_order(topologically_sort_models(
-        [apps.get_model(label) for label in (*archive.replaced_labels(), *KEPT_LIVE)]))
+    return topologically_sort_models(
+        [apps.get_model(label) for label in (*archive.replaced_labels(), *KEPT_LIVE)])
 
 
 def staff_without_restored_membership(makerspace, archive):

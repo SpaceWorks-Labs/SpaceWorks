@@ -131,6 +131,8 @@ def reached_by(parts):
 BY_HAND = {
     "events.id_cards_views.EventCardScanView.post": "person",
     "events.id_cards_views_settings.EventCardExtrasView.get": "person",
+    "events.views_badge_prints.EventBadgeDeskView.get": "person",
+    "events.views_checkin_offline.EventOfflineRosterView.get": "person",
 }
 
 

@@ -1,131 +1,1013 @@
-"""Rows recorded before a written reason was required (backend-B09-r3 F5). It only shrinks: never add."""
+"""Rows recorded before a written reason was required (backend-B09-r3 F5, r4). FROZEN: never edit this file.
 
-BASELINE = frozenset(
-    """
-0034c87f8d22 00882c8df4be 00a3ef915d17 00adaed026bc 02057d56a002 0222617a7d34 0228a826c6f4 026eb8504302
-0292055965c3 0357b4bd588a 03cc0b608d63 03d7e98a7fce 03e3e93328f8 0416068b5821 0526c7d7ef02 052e8b2fff69
-0551f105aa37 058be08ebf09 0644a5a6c562 071f697564ca 075770104629 07904f3cb76f 079b809d8b2e 07a0fb0803b7
-08433f66394f 084e11c5451b 08f8112b271e 09443ef398db 096e83c8767b 09732aeeb00f 097c007ae07f 09b30729ddb5
-0a1954fe691d 0aa9cd2d2fff 0ad19677ea7c 0ae06422403f 0b28813a457a 0b2acf6570de 0b64c0c95ec0 0c2bf242db47
-0c5f6c41993b 0c675d3adc88 0c6be2630509 0c77aba18d5e 0c7daca87a87 0c99c9124072 0d00599384fa 0d1423378c52
-0db6c3216773 0deff8f371ea 0f07bb7fcd69 0f0864968e0e 0f4fa2f7ee1c 0f5234277b83 0f5c55acf406 0fbe71037411
-0feb75e2de64 1013795b5a87 107568a36c94 107eb44543f2 10b1c7e903d4 111b7c719939 1125d9d04cc5 112820294ad2
-11455ce2f847 1152c2c648e7 119f067afd78 11bc434aa8ef 1205c040214a 12317f4bec28 1241e7428cd9 128a2f010912
-129ef26e543d 1327c1b2f318 133a96e907bb 134f1b9c37b6 13a90980d455 13fecbe619e9 1500d4319dab 1501566eaccc
-15030864c25d 151707c69511 15553fd18417 1640d68234f1 164757ea8e5f 165e7c57345f 16f8003693f0 173a297dde89
-17d917422f3f 17e18d68ddb4 17e71d450ef9 1812f9959438 1866b06946fd 18dcf137a73c 18facda57cf5 1930c5d3563c
-1977baddda34 19982786b42b 19e3e1c2ae25 1a5bb0a5f9b7 1a6f3d6f5bc3 1ad0fbdcffdf 1aefa7c39d9b 1bb451adab2c
-1c4bcb2641bb 1c5ad552db73 1c87bcd314e7 1c90fb3499a8 1cb8ceb8f2f0 1cbf0ffb7d83 1ce39a1dc411 1d1344ca8369
-1d6732eee680 1d6c417c7548 1da585128c66 1ed7d1d2041a 1edc42ed90ae 1edcb95d92ce 1eef2a01b6c5 1fa035dec489
-1ff0799e63d6 20090254916a 201f91841bc6 2038cbb6f3bf 2048738ff5e5 206d53887587 209c6ef7ce8c 20af81d7d61c
-20d9d365807a 20ec2fe73058 20ed4d5fb0f1 211588d1ee0a 2149a1b8c08f 21d045736e09 22bdc3fbf8f9 22ff6336dbbc
-2311f5bf317a 23357d03161a 23bd454ca8f2 23be10152899 23e0cd9decb7 24cfd9c666f3 2545cf0360ea 254fe14ee380
-2565648cc336 25d8cf69802d 25e1460e55b7 25ebba3eaaba 25fbf5036e16 260538580901 260db147dccc 265358113e48
-265e3ddf98a4 266e9e6f21bf 2678cf5e6549 267e9b6ea45a 269d4c0fe5ae 27293277dc03 272b69a7978f 2835de297ff5
-284f386245ba 2879714b70a5 287d6f81095e 289894f0aab3 28eed719f6d7 28fbb2353797 299dc39f68ee 29ebefd31431
-2a2f334ff2cb 2ac0e9dc1851 2adcbcd82b1e 2b21a686ce89 2b5c6fd6dc9b 2b87e1366be7 2baf945ba56a 2be67cbd7fe2
-2c4e11f49295 2c5b8728f874 2c5dd045e68d 2c9a449cd54c 2cb7bd78a095 2de8491ea3f3 2e0bc2591b4b 2e39f34c2083
-2ecce85a1d34 2ed36b4641f7 2ef2403429a8 2fb008936713 2fcd2a0e57bc 2fe5c20cc769 3001f1f5aaee 304cf200162b
-306a697c973b 3073577b432b 3107933e8471 31091a636189 313f859d7f5a 31531415eb82 319d5cf86a0e 31d8bed6a821
-323c6dbb8fda 324b51e146da 324f91e9d724 32651e703969 326847d04862 32a1a7f719e9 331d17712bd8 33f109fd3d08
-33f4e7600356 35400fdab98f 3575d42f9e49 35b3e2c7eb60 36330600f257 36725a4f38fc 368beda25823 369e0fbc50ff
-36c521b4d7a1 36c6f4b354d7 37030945cd51 370316958c2e 37319fd6e931 374c26ea8781 38207ac81b3e 385b8c0b5fcc
-38917648e7d2 38dcda8252e5 3939044aa0db 399fa48a3304 39c82f519bb7 39f838110f74 3a1671e2973a 3a22d5ce4c23
-3a472f12e93e 3a7ce9020a30 3af5ce41cd31 3afdce513325 3b9eef585ac1 3bb214c693cf 3ced4457dafc 3d2262300531
-3d53756e9260 3d627cf5fdc5 3d65c8e30b68 3da364d9388b 3df00cd856d2 3e276347c6a6 3e4df637c9f2 3eb2b9e1182f
-3f11a1e15434 3f3124f77588 3f3d43cce399 3f5bb50fd6d9 3f8826b0a414 3fa075dc1811 407d8ffcab02 4091a37914aa
-409ada20d110 40dcb34ad6fc 4120e3ca6390 413222f7b6ce 41d0ba2544f0 41de0c36a9d7 41f0e6af7162 4228358c45c5
-42d37171cc4b 42d79e51ab99 4315b0d95ce3 43687d9565be 4373a81e66ed 437557fdc67d 4378bf245913 43aed8207980
-43af39ba9948 43d86e0b5c52 440385deb4dc 4485033e1608 449ad346bd80 44cca6844996 452775200daf 454fff550d98
-4585037ad670 45890dcd49e0 45bb0b8cd6a8 45bd9495ebe7 4621b014931d 463590c95df3 4675e4e3c9a3 47180a12b96c
-4724f89c80aa 473eca182d00 474139761d30 4788ece1ec0a 47a28937efd4 483b775ab8c7 49612da81ca5 49760c173cc4
-49a11d795b8d 49d579601db5 4a8bd27ba4c3 4a9178f7eee0 4ab50c778902 4b36cc395b60 4b40ccc39ebe 4b6649941037
-4bfa6fb4187d 4c47831ed1fc 4c78c6498c09 4cc6343ac241 4ce40e807ef8 4cf830e79f2e 4d0aff4a9b0b 4d3de4736adc
-4d883f2c65c6 4db3941b2e4e 4e616f873fe6 4e68c5e9712f 4e797a43fdf3 4e8faaeb6b50 4e916ba7beab 4e9eb2f52eff
-4ebf9d663e8c 4ed66dbd409d 4f923a08df00 4fa49d322bb0 4fd20f4fa9ea 50029607fac4 517783e2c5b3 51cffefa723e
-5239b3a823b1 525f8ef1afb0 5260fcafa8a5 52689a955b36 52850720dadf 52ab7734219d 530657dffee5 53901873b242
-539d8c543987 53af6d2a2b5f 54182a6a43f2 5497c0d8f7b0 54da74a8ec62 54df99d8539c 54ffa1693704 550903235de5
-552c2a573a97 5580155c2a05 55a6868702a9 5654148aa48c 567138a36d9c 57275875523e 573c4981dd88 5764587f2682
-578abf4c82d9 57ef827ca9be 58cddce458ae 5ad22e784ddb 5ad28dc1fc32 5aff9c99f913 5b4234172af3 5b67789c44c4
-5b6dbbcbd79f 5b83120f4956 5ba0d3aa80a6 5c3c831147f3 5cac765d5b01 5dae0f6e1c5f 5de01afc955d 5debdbf96d7a
-5e0fc1161d47 5e2754972867 5e5a5dda4210 5ec90a2b1256 5ed8c0ce70f5 5f04d0c09996 5f204fb1ec63 5f5f9f4c9df7
-5f641bd4eeed 5fa8f12fc0f7 5fcd82cd53c0 603a1fe6d9dd 6079a8ebb1bc 607c73727451 615e7e0195be 61c8f5aa8a33
-61c9d6b33501 622978587ad7 627e1aa2121b 62b1d2577b58 630548295cd1 63b84a85596f 6406ebd63406 641c24672383
-64281c668143 6430cd5a98f0 64b137fb245d 64d95ed111f1 64f1ff4c3ac6 650276c88a89 6533bfad1ca8 65446bfbda3f
-654bd1e3ea93 65790a9a2c35 660254d04046 661c788cf1aa 6698d968a06d 66da0a1c2a89 67344d0b5341 67dbf154cc87
-6804b9552884 681c75d60e18 689650c93150 68e6f1767792 69641810d801 696f84a27057 69b86a573396 69ebe4873a35
-6a3101f73333 6a5358f2016a 6a5a3e90b8b1 6a7097f1af32 6ab5b007ce04 6ac2ed36219c 6af1d76f8b13 6afb9f6bbd60
-6b15898b396b 6b196d44168f 6b30dea20b32 6b3a148dbf2b 6b3eea1a7cb0 6b5524320ae2 6bdc47083be3 6c09c714de14
-6c1182b7fce9 6c2b18e6373e 6c4fc02fad77 6c55338997f9 6c5757d77866 6c674de9b59f 6cbdc5185229 6cc7ca85950d
-6cce42201c04 6cf2bce85a37 6e2741f5e796 6e2ca7c55011 6e749d84c976 6ea3b3536a3f 6f7d055e54f0 6ff83e292370
-7068139785e5 7120ca8e7619 712908b2c24e 712ef4b0b520 714f187dbe23 71568da42834 7161ac78e8dd 727564e4675d
-7284fdbda160 728a799f7be5 730ddeae3e58 730f841574b6 737af776ffcf 7390842cbc22 73beeebc02ee 73e551337819
-73e87c96e0be 73f4b70818b2 740d4c773cf2 7464c642a320 747bb98cc07e 7484c44e71fc 74b835285ff6 74cb98a11fad
-7559d1a4ec45 7586bf8c2699 75ee9879bc5d 767b9885433f 767ca677974d 769b1f39dd19 7783977cf3a2 778e3f24cd54
-7792ff50c6c6 7819a5bdc8be 78234f754e38 788496967b93 79790bff2b39 798a57d6a4bb 79dd6a0073be 7a0a9228a110
-7a0ed53992b1 7a3f97cb47ce 7ad896882db9 7b5d694e1b96 7c20b0524693 7c39a4234a26 7c540a0c82fc 7c9e3a9fd9cf
-7cf1c4f6dfb4 7cf1c5e15d6c 7cff5022f46f 7dd9e79ce089 7e180b51685e 7e41f69d4fd3 7eaa1bc2eaa7 7eb908074b8c
-7ec830b6138e 7f3bbbe36c85 7f3e6fc93a13 7f5ae247a37a 7fde6415a8a9 8066fa8640d2 809436138c23 809c7c0d16dc
-80dc5ce4b57d 80eb69ac95e9 80eca7c386d0 80ef2a1c74d8 81cdfb873195 81e85b96ca71 821d506ffcc9 8228335bc362
-82571849e119 825f074806e6 826327b4fdc1 82848311802b 8290b15a2aae 82d71d80fbb2 82d89e2f22d3 82ef1d6bbb80
-831af5faa342 832bd0d8d865 8336508ab269 83373317ea7f 833cf0f27cc7 83a63f203fab 83c8765e7c45 84ac9821be88
-84d9cb0d49f0 8523fd549ab6 85b1bad7761d 85ff33ebb463 8696e80f073b 86c3b1d7f81c 86c5ab552fd0 872c2e59180c
-8733607a60c9 87e886c30922 88557e3a991d 88bff93973fc 898ebfdca8ac 8993486c2d20 89dfb9d91c23 89e649fbd784
-8a8176211d8a 8a9255f667d2 8b09bed1d882 8b311e1cbfd0 8b9378ead774 8bb774aa69a3 8c0018dc3386 8c6ee4956908
-8c8209a0e1ff 8ca61f579c91 8d1380f4df69 8d22e5a81a15 8d494090e572 8d8b83de238b 8e019a018437 8e9fa72a15cb
-8edf6292b01d 8f00824bfbf9 8f3faf61c249 8f58e8c1b0d8 8fb10b4d53e9 8fee4fa13dd6 90601596a3bd 90e5ff851850
-910e1591d323 91c95add87fb 92100da562bc 9375f99571ba 93ee15b662dd 940f73a85ba3 94363b4405b5 94b0e213d28e
-94d5147c97be 9516abd6ed8d 95780ddfff35 95b110f15b6e 95b4318e1cb2 965513ae57c4 965b08da4deb 9697431d5ca8
-972d44ed8883 974228bf6041 97429766694c 97ce6a0ef407 98a4a4b86f79 98bd89b1d4c8 98cfa4b8037c 998e6338ebab
-9998ddf47524 99c7a2789feb 9a44bf1761a0 9a56bd0d8992 9aca900fac23 9bcf9ab0bf6f 9c630e2ff1d5 9c9bf0b53bd2
-9d17ae4e2e05 9d1bc8e50923 9d39cefbe5f4 9dd364888c23 9e27debcf9d0 9e2ce9575899 9e4f8e0ccf23 9ef3920ced04
-9f3bcce34c26 9f7213782097 9fd9acb8717b 9ff344810f7d a02b5c5ac18b a043fcf2c740 a0c0c9360c32 a0d10a74adc2
-a0d8ea41549f a10473e23c3b a11418626337 a12d084795f9 a13636ab0f85 a153337b2a0c a18583cd37ec a19ce04602c9
-a20d98f00c8d a2c3f1248923 a2e7315c464b a35354add76f a37cdf52fdf4 a44943ac0640 a454ed69edfb a461047466f6
-a4691d0290fc a47fceeec9a1 a4c05462560f a521be7d5247 a53b6dfaa808 a5e62cbb7e85 a5e6651ca0aa a6289e159995
-a64e7d3fc2ad a658d690f0db a6639b96af4e a6af3a82ccec a6c6f6972715 a6c834aeae41 a70e1cb5d017 a7114696258c
-a773d7eea7ec a7cb3c572b96 a7d7bed4144b a7f371260e26 a819a83977b5 a81ee49bc916 a893fc45cbe7 a95d1ad14ca4
-a9cd05c87b13 a9d9582e6e0b aa342dafda3a aa70470ed92d aa8804edaf53 aaa2c9d58faa ab0e46e405b8 ab7713529d9a
-ab888ca99457 ac98fa63da7b aceac25f3326 ad8f74cf2408 aee6e334aa81 af02327d65a9 afad604a40a3 afb6365185eb
-afe0940fcbb9 afe7491be4a7 b03716e547c6 b0626d89de99 b0bb65f80760 b0bd8d03a584 b0c7bc5b9723 b102feb22045
-b116dbe56433 b13548331ffc b135ee378766 b1a20236c583 b1fcda662161 b27d71462c5e b2c4ac67bb37 b2c8cb88c0b0
-b2eaad15701b b321f52102f2 b3d0a9d6722f b48ffb6ac56c b4a020a93829 b4cf09da5bed b4edfa69e48b b58ffeddc6fa
-b602c134b226 b640323795d7 b6d63c6b6f78 b73ca55fcce0 b77d288bb9ce b7f6affd045d b8225f89ef90 b84ffe703a97
-b86a14faa893 b8753342d0c8 b87cf0063265 b8cc2a1c6610 b91ab482f674 b9ab630cfed8 b9ef420c6547 b9f2da889257
-ba2509f9f847 ba36f3069934 ba60aae7bee6 bab27d5fac68 bab440c424b6 bad336efe90b bafc52afd897 bb051a1bfb68
-bb1de7c1c0f6 bb3b75e79b58 bb4161689b8f bb55360db91e bbbe1e1a5c0e bbe9b03ab72b bc52ea07abd9 bc558367c747
-bd050b5a4f89 bd502606789c bd7d60fcadbc bd8bfc85314c bdae00d0de3b bdc4ed15b376 bde83206ba3c be9fa3d9d742
-befbce41e115 bf4e299d81c5 bf51615c3aeb bf8576c1f1c2 bfc3cc083b8f c008bbfbc57a c032cb9c6f74 c09f20ba5888
-c0ab160763c8 c0b28ed149a3 c0bdec107b31 c0e0d089185b c1097d161057 c1d6d1262147 c1d7eca0fea6 c219ae0c95e8
-c29aec55af4c c2cc2a3bfa5a c2d5ea82ff06 c2f1fa65b1ac c336b5d3988f c33b77cddf40 c3a42116201d c4086938b382
-c4c8f4dfadd7 c517979bbafd c53eb39998ff c57598f46036 c581cd422908 c5a7c91a6fec c5f5b8e9e2ee c5ffe894b019
-c6bdff79ac58 c6dcf8e3a810 c6de7765ae3e c70611331850 c7b07a747134 c7bace2993e2 c83afa345ec9 c8bdd6767cfc
-c8c9755ddee7 c8e489266742 c931c7693f0a c965e992df32 c99003209bd0 ca832a05000e cabbc1c52937 cb12ed3210aa
-cb3e3205d2ab cb4abe9b01b8 cb71c0fa8d35 cb73fb321bfb cb7e190e6d98 cbb102c773a5 cc1b1121be15 cd29b283265a
-cdc394abd2fb cdceb3295b0b ce064bb0a6b7 ce08ccc16d0f ceecd4d3c25e cf761dc0e1f8 d02b4432ff0b d0544f7bb3e2
-d0ff8f5731fb d10564e8ddaf d128c1ce22a1 d14e85b16ec8 d1a7feb3d346 d1e13e97987e d22428d7c8a9 d23d72cfbfac
-d2731acf639b d297a4352f30 d2b7b235f79b d2e13037c160 d300ed63c18f d30e0197a8b5 d312f5d53fef d32d851ef366
-d3546f0d499c d37c71e50c9c d3e538251f97 d4210b1fa0ac d458cdef9d87 d46b9073fec7 d477855cf24f d4fb2b1d2f0c
-d5546054c998 d5598a8df057 d55d397e221d d56be527aac6 d5af89dd8e62 d67e5fc3ed40 d70f9babfee7 d778f4139b52
-d7e4f2964963 d88261c724eb d8b6158e5c80 d8f3e1ac8ee6 d94af3bed28b d978b76cae4b d9a2743abb86 d9a44e5989ab
-d9dccfd58db6 d9f38e6abe94 da1af4c9e95b da5112a40336 daa2e2fcd896 dae4c6e36207 db0a926f4691 db96e3177685
-dbab5e60ef95 dbb7aeefb61e dbd5b394e084 dd63f0bce26e dd8003ee4be9 ddc5f129cd61 ddd9419f163d ddf9816fd850
-de063e4b9794 de2a6a72edad deb463ea88bf ded98bf8befa def2e5ece1ae df25e41dfc3f dfba687e2b12 dfd05cdae8b5
-dfd981621e00 e00e5108dca0 e03740a48f2c e082194c48a5 e08eb072c870 e0a20cf7f8ee e0f51e0261a2 e126855ffd49
-e17b59146fea e17ea9d80526 e2764e76e28f e2a2974ea9ee e2f2da6eed67 e31a7436eca9 e32851b26bf0 e3a80085a0d0
-e3aa9850886a e3d87228e6e4 e3ff290d0e26 e402e9890875 e4a47a94fba5 e4d738e67bec e542094dd87a e5db0363aa08
-e5f44e07b6b2 e620d1c41be6 e63f3f5a1134 e6453b84fc4f e6cffc88167d e7c007238b72 e7f1334d1f4f e83026c60544
-e8c8fd970a4a e914268c9d97 e965f8c336d0 e97b839639bd e9d6e2f330e1 ea0e647c1a5b eb176f633057 eb3699817222
-eb3cb23cabdd eb9a97ba67cc eb9f74bf638d ebb46c5116af ecaaa9fe6855 ecbbb432e6b6 ece30baae373 ed124a4c9a64
-edc63d411012 ee5163c2995f ee5604520869 ee6195a1dbdf eea11e13c404 efdac65d030d efdd64692364 efe25ca231c4
-effbd8f557be f0100a00cf54 f0236921eb1a f08b4410e7d6 f0acf81eca5d f164e81b565b f1dad240bd56 f243a262ea65
-f24d9bbbe337 f255497c201d f2a77d4900ef f2b7087d6aaa f2bd0111834b f2f84306cbf0 f35850a2b928 f3a14f2e613f
-f3acc125d3d7 f41d82fdaa9e f424a19787be f430ef75428d f489fd2b929a f4cf289f535d f50a640a4a6c f5259f929dee
-f54aaa41a3d5 f558a425d694 f57f04a5695a f5abc0d6303d f62b60d804a6 f64b3fee7f32 f6c424e81a09 f6c4a4db9581
-f6e7dd2a519b f6f8de78160d f75fd4ced0fe f76527d6eb1a f794fbd2f4db f7d0cf3b727a f83ef71cecef f8571d56b732
-f86eccc6e381 f8a519aa5e13 f8bb73b477b3 f91ea578f91a f9223339a014 f9539c238d16 f96b996dc4d6 f98e0ce3a0de
-f99a23e79d99 f9cff28a568e f9f2e2e7e156 fa35584b51e4 fa692d7eb434 fa77f28192b4 fa7cdbf997fa facef140aca0
-fafbf0c9c8b7 fb0f74ae36d8 fb11b5f3ab32 fbdaf56fc04b fbdc0c1b3f32 fc9decff610f fca6eec9e600 fcd3e77e4239
-fcf6a461fc5a fd1f3288f3aa fd3343fa227e fdef3f73bc8f fe60e45a20d4 feb93e527c34 ff02e773a739 ff06c6706181
-ff6b1fce0d67 ff85a408f2f8 ff9f8fa99c74 ffb3d63dd1db ffbc48d14f83 fff445c715af
-""".split())
+A line that no longer matches a row is harmless. A route whose decision differs from its line needs a written
+reason in its own file. The registry test pins the digest of these lines, so any edit shows in a diff."""
+
+BASELINE = frozenset(line for line in """
+accounts.views_mfa_reset.StaffMfaResetView.post person | unit
+accounts.views_staff_invitations.StaffInvitationListView.get person | unit,window
+accounts.views_staff_invitations.StaffInvitationResendView.get person | unit,window
+accounts.views_staff_invitations.StaffInvitationResendView.post person | unit,window
+accounts.views_staff_invitations.StaffInvitationRevokeView.get person | unit,window
+accounts.views_staff_invitations.StaffInvitationRevokeView.post person | unit,window
+admin_api.api_key_request_views.ApiKeyRequestListCreateView person | permission
+admin_api.bulk_decisions.BookingBulkDecideView.post money | permission
+admin_api.bulk_decisions.RefundCaseBulkDecideView.post money | unit
+admin_api.bulk_decisions.RegistrationBulkDecideView.post money | unit
+admin_api.bulk_decisions.RequestBulkDecideView.post person | window
+admin_api.search.StaffSearchView.get person | unit,window
+admin_api.views_archive_requests.MakerspaceArchiveRequestListCreateView.get person | permission
+admin_api.views_assets.InventoryAssetRetireView.post money | permission
+admin_api.views_bulk_sheet.BulkImportSheetView.post file | permission
+admin_api.views_certification_grants.CertificationGrantListCreateView.get person | permission
+admin_api.views_certification_grants.CertificationGrantListCreateView.post person | unit
+admin_api.views_certification_grants.CertificationGrantRenewView.post person | permission
+admin_api.views_certification_grants.CertificationGrantRevokeView.post person | permission
+admin_api.views_certification_members.CertificationMembersView.get person | unit
+admin_api.views_certification_types.CertificationTypeListCreateView.get person | permission
+admin_api.views_community_minors.CommunityPolicyView.get money | permission
+admin_api.views_community_minors.CommunityPolicyView.patch money | unit
+admin_api.views_community_minors.GuardianTermsView.post person | unit
+admin_api.views_community_minors.MinorClearView.post person | unit
+admin_api.views_community_minors.MinorProfileListView.get person | unit
+admin_api.views_community_minors.MinorProfileListView.post person | unit
+admin_api.views_community_volunteer.VolunteerCreditListView.get money,person | unit
+admin_api.views_community_volunteer.VolunteerCreditVoidView.post money,person | unit
+admin_api.views_community_volunteer.VolunteerHoursDecideView.post person | unit
+admin_api.views_community_volunteer.VolunteerHoursListView.get person | unit
+admin_api.views_community_volunteer.VolunteerHoursListView.post person | unit
+admin_api.views_domain_settings.MakerspaceDomainSettingsView.get person | unit
+admin_api.views_domain_settings.MakerspaceDomainSettingsView.patch money,person | unit
+admin_api.views_email_logs.EmailLogListView.get person | unit
+admin_api.views_email_logs.EmailLogRetryView.post person | unit
+admin_api.views_email_templates_space.EmailTemplateDetailView.get person | permission
+admin_api.views_email_templates_space.EmailTemplateDetailView.patch person | unit
+admin_api.views_email_templates_space.EmailTemplateListView.get person | unit
+admin_api.views_email_templates_space.EmailTemplatePreviewView.post person | permission
+admin_api.views_email_templates_space.EmailTemplateResetView.post person | unit
+admin_api.views_email_templates_types.MachineTypeEmailTemplateDetailView.get person | permission
+admin_api.views_guest_pass_settings.DayPassProductArchiveView.post money | unit
+admin_api.views_guest_pass_settings.DayPassProductDetailView.patch money | unit
+admin_api.views_guest_pass_settings.DayPassProductListView.get money | permission
+admin_api.views_guest_pass_settings.DayPassProductListView.post money | unit
+admin_api.views_guest_passes.GuestPassDeskSaleView.post money,person | unit
+admin_api.views_guest_passes.GuestPassDeskWaiverView.post money,person | unit
+admin_api.views_guest_passes.GuestPassListView.get money,person | unit
+admin_api.views_guest_passes.GuestPassListView.post money,person | unit
+admin_api.views_guest_passes.GuestPassRevokeView.post money,person | unit
+admin_api.views_inventory_conversion.InventoryConvertTrackingView.post money | permission
+admin_api.views_inventory_export.InventoryExportView.get file | permission
+admin_api.views_inventory_images.InventoryProductImageView.delete money,file | permission
+admin_api.views_inventory_images.InventoryProductImageView.post money,file | permission
+admin_api.views_inventory_images.InventoryProductImageView.put money,file | permission
+admin_api.views_inventory_products.InventoryDetailView money | permission
+admin_api.views_inventory_products.InventoryListCreateView money | permission
+admin_api.views_inventory_products.InventoryQuantityAdjustmentView.post money | permission
+admin_api.views_invitation_requests.InvitationRequestDeclineView.post person | unit
+admin_api.views_invitation_requests.InvitationRequestInviteView.post person | unit
+admin_api.views_invitation_requests.InvitationRequestListView.get person | unit
+admin_api.views_join_hold.JoinRequestHoldView.post money,person | unit
+admin_api.views_join_hold.JoinRequestUnholdView.post money,person | unit
+admin_api.views_lending_history.InventoryLendingHistoryView.get person | unit,window
+admin_api.views_machine_access.MachineAccessRevokeView.post person | unit
+admin_api.views_machine_access.MachineAccessView.get person | unit
+admin_api.views_machine_access.MachineAccessView.post person | unit
+admin_api.views_machine_access_members.MachineAccessCandidatesView.get person | unit,window
+admin_api.views_machine_bookings.MachineBookingListView.get person | permission
+admin_api.views_machine_candidates.MachineOperatorCandidatesView.get person | unit
+admin_api.views_machine_documents.MachineDocumentDeleteView.delete money,person,file | permission
+admin_api.views_machine_documents.MachineDocumentPresignView.post money,person,file | permission
+admin_api.views_machine_documents.MachineDocumentUrlView.get person,file | permission
+admin_api.views_machine_documents.MachineDocumentsView.get person | permission
+admin_api.views_machine_documents.MachineDocumentsView.post money,person,file | permission
+admin_api.views_machine_image.MachineImageView.post money,file | permission
+admin_api.views_machine_image.MachineImageView.put money,file | permission
+admin_api.views_machine_job_board.JobBoardView.get money,person | unit
+admin_api.views_machine_jobs.BatchCompleteView.post person | unit
+admin_api.views_machine_jobs.BatchStartView.post person | unit
+admin_api.views_machine_jobs.QueueNowView.post money | unit
+admin_api.views_machine_jobs.SendQuoteView.post money | unit
+admin_api.views_machine_operators.MachineOperatorDetailView.delete money | unit
+admin_api.views_machine_operators.MachineOperatorDetailView.patch person | unit
+admin_api.views_machine_operators.MachineOperatorsView.post person | unit
+admin_api.views_machine_publicity.MachinePublicityView.get person | permission
+admin_api.views_machine_service_actions.MachineServiceAcceptView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceCancelView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceCloseFailedView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceCollectView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceCompleteView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceFailView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceRejectView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceReprintView.post money,person | unit
+admin_api.views_machine_service_actions.MachineServiceStartView.post money,person | unit
+admin_api.views_machine_service_files.MachineServiceFileDeleteView.delete file | unit
+admin_api.views_machine_service_files.MachineServiceFileFinalizeView.post money,file | unit
+admin_api.views_machine_service_files.MachineServiceFilePresignView.post file | unit
+admin_api.views_machine_service_files.MachineServiceFileUrlView.get file | unit
+admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.post money | permission
+admin_api.views_machine_service_printer.MachineServiceTypedManualUsageView.post money,person | unit
+admin_api.views_machine_service_requests.MachineServiceRequestDetailView.get money,person | unit
+admin_api.views_machine_service_requests.MachineServiceRequestListCreateView.get money,person | unit,window
+admin_api.views_machine_service_requests.MachineServiceRequestListCreateView.post money,person | unit
+admin_api.views_machine_sessions.MachineSessionAmendView.post money,person | unit,window
+admin_api.views_machine_sessions.MachineSessionAssignView.post money,person | unit,window
+admin_api.views_machine_sessions.MachineSessionConfirmView.post money,person | unit,window
+admin_api.views_machine_sessions.MachineSessionListView.get money,person | unit,window
+admin_api.views_machine_sessions.MachineSessionListView.post money,person | unit,window
+admin_api.views_machine_sessions.MachineSessionStopView.post money,person | unit,window
+admin_api.views_machine_type_pricing.MachineTypePricingListView.get money | permission
+admin_api.views_machine_types.MachineTypeListCreateView.get person | permission
+admin_api.views_machine_usage_candidates.MachineUsageCandidatesView.get person | unit
+admin_api.views_machines.MachineDetailView.get person | permission
+admin_api.views_machines.MachineDetailView.patch person | permission
+admin_api.views_machines_actions.MachineErrorLogView.get person | permission
+admin_api.views_machines_actions.MachineErrorLogView.post person | permission
+admin_api.views_machines_actions.MachineRetireView.post person | permission
+admin_api.views_machines_actions.MachineSetStatusView.post person | permission
+admin_api.views_machines_actions.MachineUnretireView.post person | permission
+admin_api.views_machines_actions.MachineUsageView.post person | unit
+admin_api.views_makerspace_images.MakerspaceCoverImageView.delete money,person,file | unit
+admin_api.views_makerspace_images.MakerspaceCoverImageView.put money,person,file | unit
+admin_api.views_makerspace_images.MakerspaceLogoImageView.delete money,person,file | unit
+admin_api.views_makerspace_images.MakerspaceLogoImageView.put money,person,file | unit
+admin_api.views_makerspace_profile.MakerspaceProfileView.get money | permission
+admin_api.views_makerspace_profile.MakerspaceProfileView.patch money | permission
+admin_api.views_makerspaces.MakerspaceDetailView money,person | unit
+admin_api.views_makerspaces.MakerspaceListCreateView money,person | unit
+admin_api.views_member_activity.MemberActivityView.get person | unit
+admin_api.views_member_capabilities.AdminMembershipCapabilitiesView.patch money,person | unit
+admin_api.views_member_capabilities.AdminMembershipUnverifyView.post money,person | unit
+admin_api.views_member_capabilities.AdminMembershipVerifyView.post money,person | unit
+admin_api.views_member_claim.MemberClaimCodeListCreateView.get person | unit
+admin_api.views_member_claim.MemberClaimCodeListCreateView.post person | unit
+admin_api.views_member_claim.MemberClaimCodeRevokeView.post person | unit
+admin_api.views_member_memberships.AdminInvitationView.post money,person | unit
+admin_api.views_member_memberships.AdminMembershipRequestListView.get money,person | unit
+admin_api.views_member_memberships.AdminMembershipRevokeM2View.post money,person | unit,window
+admin_api.views_member_memberships.AdminMembershipRoleM2View.patch money,person | unit,window
+admin_api.views_member_memberships.AdminMembershipRosterView.get money,person | unit
+admin_api.views_member_memberships.AdminRequestApproveView.post money,person | unit,window
+admin_api.views_member_memberships.AdminRequestRevokeView.post money,person | unit,window
+admin_api.views_member_register_bulk.JoinRequestChangesView.post money,person | unit
+admin_api.views_member_register_bulk.MemberRegisterBulkView.post person | unit
+admin_api.views_member_request_files.AdminRequestFileView.get file | unit
+admin_api.views_member_scope.MemberMachineScopeView.put money | unit
+admin_api.views_member_unit_links.MemberImportReviewListView.get person | unit,window
+admin_api.views_member_units.MemberUnitArchiveView.post money | unit
+admin_api.views_member_units.MemberUnitDetailView.get money | unit
+admin_api.views_member_units.MemberUnitDetailView.patch money | unit
+admin_api.views_member_units.MemberUnitListView.get money | unit
+admin_api.views_member_units.MemberUnitListView.post money | unit
+admin_api.views_member_units.MemberUnitMoveView.post money | unit
+admin_api.views_member_units.MemberUnitRestoreView.post money | unit
+admin_api.views_membership_admission.AdminMembershipAdmissionView.get money,person | permission
+admin_api.views_membership_admission.AdminMembershipAdmissionView.patch money,person | unit
+admin_api.views_membership_desk.MembershipExtendView.post money | unit
+admin_api.views_membership_desk.RenewalWorklistView.get money,person | unit,window
+admin_api.views_membership_erasure_import.ErasureDecisionView.post person | unit,window
+admin_api.views_membership_erasure_import.ErasureQueueView.get person | unit,window
+admin_api.views_membership_erasure_import.ImportedMemberListView.get person | unit,window
+admin_api.views_membership_erasure_import.MemberImportApplyView.post person,file | unit
+admin_api.views_membership_erasure_import.MemberImportPreviewView.post person,file | unit
+admin_api.views_membership_plan_archive.MembershipPlanArchiveView.delete money,person | unit
+admin_api.views_membership_plan_archive.MembershipPlanArchiveView.post money,person | unit
+admin_api.views_membership_plans.MembershipPlanDetailView.patch money,person | unit
+admin_api.views_membership_plans.MembershipPlanListCreateView.get money,person | permission
+admin_api.views_membership_plans.MembershipPlanListCreateView.post money,person | unit
+admin_api.views_membership_plans.MembershipTermCancelView.post money | unit
+admin_api.views_membership_plans.MembershipTermListCreateView.get money | unit
+admin_api.views_membership_plans.MembershipTermListCreateView.post money | unit
+admin_api.views_membership_records.MembershipConsentLedgerView.get money | unit
+admin_api.views_membership_refunds.RefundCaseMembershipSuggestionView.get money | unit
+admin_api.views_membership_register.MemberRegisterView.get person | unit,window
+admin_api.views_membership_renewal_approval.MembershipTermApproveRenewalView.post money | unit
+admin_api.views_memberships.MembershipListCreateView.get money,person | unit,window
+admin_api.views_memberships.MembershipListCreateView.post money,person | unit,window
+admin_api.views_memberships.MembershipRoleAssignView.patch money | unit,window
+admin_api.views_needs_fix.NeedsFixActionView.post money | permission
+admin_api.views_needs_fix.NeedsFixShelfListView money | permission
+admin_api.views_notification_recipients.NotificationRecipientsView.get person | unit
+admin_api.views_notification_recipients.NotificationRecipientsView.patch person | unit
+admin_api.views_notification_rules.NotificationRulesView.get money,person | permission
+admin_api.views_payment_settings.MakerspacePaymentSettingsView.get money | permission
+admin_api.views_payment_settings.MakerspacePaymentSettingsView.patch money | unit
+admin_api.views_payment_settings.StripeConnectOnboardingView.post money,person | unit
+admin_api.views_payments.PaymentMarkOfflineView.post money | unit,window
+admin_api.views_payments.PaymentWaiveView.post money | unit,window
+admin_api.views_recipient_rules.NotificationRecipientRulesView.put money,person | unit
+admin_api.views_space_email_test.MakerspaceEmailTestView.post person | permission
+admin_api.views_staff_bulk.StaffRoleBulkInviteView.post person | unit,window
+admin_api.views_staff_roles.StaffRoleDetailView.patch person | unit,window
+admin_api.views_staff_roles.StaffRoleListCreateView.get person | unit,window
+admin_api.views_staff_roles.StaffRoleListCreateView.post person | unit,window
+admin_api.views_staff_roles.StaffRoleRestoreView.post person | unit,window
+admin_api.views_staff_roles.StaffRoleRevokeView.post person | unit,window
+admin_api.views_users.AuditLogListView person | permission
+admin_api.views_users.StaffListCreateView person | unit,window
+admin_api.views_walk_in.WalkInMemberCreateView.get money,person | permission
+admin_api.views_walk_in.WalkInMemberCreateView.post money,person | unit,window
+admin_api.views_walk_in_files.WalkInFileCompleteView.post money,person,file | permission
+admin_api.views_walk_in_files.WalkInFilePresignView.post file | permission
+analytics.grafana_api.GrafanaBundleView.get person,file | permission
+audit.views_activity.ActivityListView person | permission
+audit.views_activity.ActivityPeopleView person | permission
+bookings.views_accessible_spaces.AccessibleSpaceListView.get money,person | permission
+bookings.views_admin_booking_actions.BookingApproveView.post money,person | permission
+bookings.views_admin_booking_actions.BookingCancelView.post money,person | permission
+bookings.views_admin_booking_actions.BookingCompleteView.post money,person | permission
+bookings.views_admin_booking_actions.BookingNoShowView.post money,person | permission
+bookings.views_admin_booking_actions.BookingRejectView.post money,person | permission
+bookings.views_admin_booking_create.BookingEligibleMembersView.get person | unit
+bookings.views_admin_booking_list.SpaceBookingListView.get money,person | permission
+bookings.views_admin_booking_list.SpaceBookingListView.post money,person | unit
+bookings.views_admin_booking_quote.StaffBookingQuoteView.post money,person | unit
+bookings.views_admin_space_detail.BookableSpaceDeactivateView.post money,person | permission
+bookings.views_admin_space_detail.BookableSpaceDetailView.get money,person | permission
+bookings.views_admin_space_detail.BookableSpaceDetailView.patch money,person | permission
+bookings.views_admin_space_detail.BookableSpaceImageFinalizeView.post money,person,file | permission
+bookings.views_admin_space_detail.BookableSpaceImagePresignView.post money,file | permission
+bookings.views_admin_space_detail.BookableSpaceReactivateView.post money,person | permission
+bookings.views_admin_space_list.BookableSpaceListCreateView.get money,person | permission
+bookings.views_admin_space_list.BookableSpaceListCreateView.post money,person | permission
+bookings.views_arrival.BookingArrivalConfirmView.post person | permission
+bookings.views_arrival.BookingArrivalResolveView.post person | permission
+bookings.views_arrival.BookingArrivalReverseView.post person | permission
+bookings.views_broadcasts.BookingBroadcastListView.get person | permission
+bookings.views_broadcasts.BookingBroadcastListView.post person | permission
+bookings.views_equipment_picker.BookingEquipmentKitsView.get person | permission
+bookings.views_gallery.SpacePhotoDetailView.delete file | permission
+bookings.views_gallery.SpacePhotoDetailView.patch file | permission
+bookings.views_gallery.SpacePhotoListView.post money,file | permission
+bookings.views_gallery.SpacePhotoPresignView.post file | permission
+bookings.views_included_hours.MemberIncludedHoursView.get money | unit
+bookings.views_organization_booking.OrganizationBookingChoicesView.get person | unit
+bookings.views_organization_booking.OrganizationBookingCreateView.post money,person | unit
+bookings.views_organization_hours.OrganizationHoursBankView.get money | permission
+bookings.views_organization_hours.OrganizationHoursBankView.patch money | permission
+bookings.views_organization_hours.OrganizationHoursLedgerView.get money | permission
+bookings.views_organization_hours.OrganizationHoursLedgerView.post money,person | permission
+bookings.views_organization_hours_org.OrganizationOwnHoursBankView.get money | permission
+bookings.views_organization_hours_org.OrganizationOwnHoursLedgerView.get money | permission
+bookings.views_passes.BookingPassPreviewView.post person | permission
+bookings.views_passes.BookingStaffPassView.post file | permission
+bookings.views_queue.BookingDepartView.post person | permission
+bookings.views_queue.BookingQueueView.get money,person | permission
+bookings.views_recurrence.StaffRecurringBookingView.post money | unit
+bookings.views_staff_grants.BookingStaffGrantDetailView.patch person | permission
+bookings.views_staff_grants.BookingStaffGrantListView.get person | permission
+bookings.views_staff_grants.BookingStaffGrantRevokeView.post person | permission
+bookings.views_staff_grants.BookingStaffInviteListView.post person | permission
+bookings.views_staff_grants.BookingStaffInviteRedeemView.post person | permission
+bookings.views_staff_tools.BookingCloneView.post money,person | permission
+bookings.views_staff_tools.BookingDetailsEditView.patch money,person | permission
+bookings.views_staff_tools.BookingRestoreView.post money,person | permission
+bookings.views_staff_tools.BookingTimeEditView.post money,person | permission
+bookings.views_website_admin.BookingWebsiteAssetDetailView.delete file | permission
+bookings.views_website_admin.BookingWebsiteAssetDetailView.get file | permission
+bookings.views_website_admin.BookingWebsiteAssetView.post file | permission
+boxes.api_views_external.ExternalQrAssignView.post person | permission
+boxes.api_views_qr.QrRebindTargetView.post money | permission
+boxes.api_views_qr.QrResolveView.post person | unit,window
+boxes.api_views_qr.QrRevokeView.post money | permission
+card_designs.views_archive.CardDesignArchiveView.post person | permission
+card_designs.views_archive.CardDesignUnarchiveView.post person | permission
+card_designs.views_assets.CardAssetContentView.get file | permission
+card_designs.views_assets.CardAssetFinalizeView.post money,file | permission
+card_designs.views_assets.CardAssetUploadView.post file | permission
+card_designs.views_assets.CardFontPrepareView.post file | permission
+card_designs.views_badges.CardDesignBadgeConvertView.post person | permission
+card_designs.views_badges.CardDesignBadgeImportView.post person | permission
+card_designs.views_badges.EventBadgeDesignRoleView.post person | permission
+card_designs.views_cutout.EventIdCardCutoutView.delete file | unit,window
+card_designs.views_cutout.EventIdCardCutoutView.get file | unit,window
+card_designs.views_cutout.EventIdCardCutoutView.patch file | unit,window
+card_designs.views_cutout.EventIdCardCutoutView.post person,file | unit,window
+card_designs.views_cutout.MemberCardCutoutView.delete file | unit,window
+card_designs.views_cutout.MemberCardCutoutView.get file | unit,window
+card_designs.views_cutout.MemberCardCutoutView.patch file | unit,window
+card_designs.views_cutout.MemberCardCutoutView.post person,file | unit,window
+card_designs.views_cutout.StaffCardCutoutView.delete file | unit,window
+card_designs.views_cutout.StaffCardCutoutView.get file | unit,window
+card_designs.views_cutout.StaffCardCutoutView.patch file | unit,window
+card_designs.views_cutout.StaffCardCutoutView.post person,file | unit,window
+card_designs.views_design_actions.CardDesignApproveView.post person | unit,window
+card_designs.views_design_actions.CardDesignImportView.post person | permission
+card_designs.views_design_actions.CardDesignPreviewView.post person | unit,window
+card_designs.views_design_actions.CardDesignPublishView.post person | unit,window
+card_designs.views_design_actions.CardDesignRejectView.post person | unit,window
+card_designs.views_design_actions.CardDesignResetView.post person | permission
+card_designs.views_design_actions.CardDesignSubmitView.post person | permission
+card_designs.views_designs.CardDesignDetailView.delete person | permission
+card_designs.views_designs.CardDesignDetailView.get person | permission
+card_designs.views_designs.CardDesignDetailView.put person | permission
+card_designs.views_designs.SpaceCardDesignListView.get person | permission
+card_designs.views_designs.SpaceCardDesignListView.post person | permission
+card_designs.views_history.CardDesignHolderListView.get person | unit,window
+card_designs.views_history.CardDesignHolderValuesView.get person | unit,window
+card_designs.views_history.CardDesignRestoreView.post person | permission
+card_designs.views_history.CardDesignRevisionDetailView.get person | permission
+card_designs.views_history.CardDesignRevisionListView.get person | permission
+card_designs.views_jobs.CardJobCancelView.post file | unit
+card_designs.views_jobs.CardJobDetailView.get file | unit
+card_designs.views_jobs.CardJobResultView.get person,file | unit,window
+card_designs.views_jobs.MemberCardJobListView.get person,file | unit
+card_designs.views_jobs.MemberCardJobListView.post money,person,file | unit,window
+card_designs.views_library.CardAssetDeleteView.delete file | permission
+card_designs.views_library.CardBarcodeView.post person | permission
+card_designs.views_org_default.OrganizationMemberCardDesignView.get person | permission
+card_designs.views_org_default.OrganizationMemberCardDesignView.post person | permission
+card_designs.views_photo_batch.PhotoBatchApplyView.post person | unit,window
+card_designs.views_photo_batch.PhotoBatchCreateView.post person | unit,window
+card_designs.views_photo_batch.PhotoBatchFilesView.post person | unit,window
+card_designs.views_photo_batch.PhotoBatchItemView.patch person | unit,window
+card_designs.views_photo_batch.PhotoBatchView.delete person | unit,window
+card_designs.views_photo_batch.PhotoBatchView.get person | unit,window
+card_designs.views_print_face.MemberCardPrintFaceView.get person | unit,window
+card_designs.views_print_face.MemberCardPrintFaceView.post person | unit,window
+card_designs.views_sheet_preview.MemberCardSheetPreviewView.post person | unit,window
+card_designs.views_staff_card_output.StaffCardDesignView.get person | unit
+card_designs.views_staff_card_output.StaffCardDownloadView.get file | unit,window
+card_designs.views_staff_card_output.StaffCardJobListView.get file | unit
+card_designs.views_staff_card_output.StaffCardJobListView.post money,person,file | unit,window
+card_designs.views_staff_card_preview.StaffCardSheetPreviewView.post person | unit,window
+card_designs.views_staff_cards.StaffCardBulkIssueView.post person | unit
+card_designs.views_staff_cards.StaffCardDetailView.get person | unit
+card_designs.views_staff_cards.StaffCardListView.get person | unit,window
+card_designs.views_staff_cards.StaffCardListView.post person | unit
+card_designs.views_staff_cards.StaffCardReissueView.post person | unit,window
+card_designs.views_staff_cards.StaffCardRevokeView.post person | unit,window
+card_designs.views_staff_photo.EventCardStaffPhotoView.post person,file | unit
+card_designs.views_staff_photo.EventCardStaffPhotoView.put money,person,file | unit
+card_designs.views_staff_photo.MemberCardStaffPhotoView.post person,file | unit
+card_designs.views_staff_photo.MemberCardStaffPhotoView.put money,person,file | unit
+card_designs.views_staff_photo.ProgrammeCardStaffPhotoView.post person,file | unit
+card_designs.views_staff_photo.ProgrammeCardStaffPhotoView.put money,person,file | unit
+card_designs.views_templates.CardDesignApplyTemplateView.post person | permission
+card_designs.views_templates.CardTemplateExportView.get file | permission
+card_designs.views_verify_staff.CardVerificationStaffView.get money | unit,window
+card_designs.wallet.views_guest.GuestPassScanView.post person | permission
+data_export.views.DataExportDownloadUrlView.post file | unit,window
+data_export.views.DataExportListCreateView.post person,file | unit,window
+devices.views_adapter_admin_logs.AdapterAccessDecisionListView.get person | unit
+devices.views_adapter_admin_logs.AdapterUsageListView.get person | unit
+devices.views_adapter_admin_more.AdapterCredentialDetailView.delete person | unit
+devices.views_adapter_admin_more.AdapterCredentialListView.get person | unit
+devices.views_adapter_admin_more.AdapterCredentialListView.post person | unit
+devices.views_adapter_admin_more.AdapterJobCreateView.get person | unit
+devices.views_adapter_media_staff.ArtifactUrlView.get file | unit
+devices.views_adapter_media_staff.BindingArtifactListView.get person,file | unit
+devices.views_adapter_media_staff.BindingDetectionListView.get person,file | permission
+devices.views_shelf.ShelfCheckListView.get person | permission
+event_reimbursements.views_admin.AttendanceAttestView.post money | unit
+event_reimbursements.views_admin.AwardDecisionView.post money | unit
+event_reimbursements.views_admin.ClaimDetailView.get money | unit
+event_reimbursements.views_admin.ClaimExtendView.post money | unit
+event_reimbursements.views_admin.ClaimListView.get money | unit
+event_reimbursements.views_admin.ClaimReviewView.post money | unit
+event_reimbursements.views_admin.CorrectDecisionView.post money | unit
+event_reimbursements.views_admin.CrewPoolView.post money | permission
+event_reimbursements.views_admin.DirectBookingCancelView.post money | unit
+event_reimbursements.views_admin.DirectBookingView.post money | unit
+event_reimbursements.views_admin.ProgrammeView.patch money | unit
+event_reimbursements.views_admin.ProgrammeView.post money | permission
+event_reimbursements.views_admin.ReceiptOverrideView.post money | unit
+event_reimbursements.views_admin.RequestListView.get money | unit
+event_reimbursements.views_admin.StaffClaimView.post money,person | unit
+events.certificates.issue_views.IssueSampleView.post file | unit
+events.certificates.issue_views.IssuedCertificatePngView.get person,file | unit
+events.certificates.library_artwork_views.LibraryArtworkReserveView.post file | permission
+events.certificates.library_views.LibraryCaptureView.post money,file | permission
+events.certificates.library_views.LibraryCopyView.post money,file | permission
+events.certificates.publication_views.CertificatePublicationView.post money | unit
+events.certificates.seed_views.SeedPreviewView.post file | permission
+events.certificates.signatory_views.SignatoryCandidatesView.get person | unit,window
+events.certificates.signatory_views.SignatoryDetailView.delete person | unit,window
+events.certificates.signatory_views.SignatoryDetailView.get person | unit,window
+events.certificates.signatory_views.SignatoryDetailView.post person | unit,window
+events.certificates.signatory_views.SignatoryListView.get person | unit,window
+events.certificates.signatory_views.SignatoryListView.post person | unit,window
+events.certificates.signatory_views.SignatoryPolicyView.get person | unit,window
+events.certificates.signatory_views.SignatoryPolicyView.post person | unit,window
+events.certificates.views.CertificateReissueView.post money | unit
+events.certificates.views.CertificateRevokeView.post money | unit
+events.certificates.views.PrintCreateView.post file | unit
+events.certificates.views.PrintDetailView.get file | unit
+events.certificates.views.PrintDownloadView.get person,file | unit
+events.contributions.views_admin.RoleApproveView.get person | unit
+events.contributions.views_admin.RoleApproveView.post person | unit
+events.contributions.views_admin.RoleDetailView.get person | unit
+events.contributions.views_admin.RoleDetailView.patch person | unit
+events.contributions.views_admin.RoleDetailView.post person | permission
+events.contributions.views_admin.RoleRevokeView.get person | unit
+events.contributions.views_admin.RoleRevokeView.post person | unit
+events.contributions.views_admin.RolesView.get person | unit
+events.contributions.views_admin.RolesView.post person | permission
+events.contributions.views_admin.SignupAdjustHoursView.post person | unit
+events.contributions.views_admin.SignupApproveView.post person | unit
+events.contributions.views_admin.SignupAttendanceView.post person | unit
+events.contributions.views_admin.SignupCheckOutView.post person | unit
+events.contributions.views_admin.SignupNoShowView.post person | unit
+events.contributions.views_admin.SignupVerifyHoursView.post person | unit
+events.contributions.views_admin.SignupWithdrawView.post person | unit
+events.contributions.views_completion.RoleCompletionView.post person | permission
+events.contributions.views_completion.RoleReconfirmView.post person | permission
+events.contributions.views_completion.RoleRejectView.post person | permission
+events.contributions.views_completion.RoleReopenView.post person | permission
+events.contributions.views_crew.CrewDecisionView.post person | unit,window
+events.contributions.views_crew.CrewDetailView.patch person | unit,window
+events.contributions.views_crew.CrewRemoveView.post person | unit,window
+events.contributions.views_crew.CrewReorderView.post person | unit,window
+events.contributions.views_crew.CrewRosterView.get person | unit,window
+events.contributions.views_crew.CrewRosterView.post person | unit,window
+events.credentials.views.CredentialRevokeView.post money | unit
+events.credentials.views.CredentialRotateView.post money | unit
+events.hackathons.views_admin_teams.OrganizerTeamDetailView.get person | unit
+events.hackathons.views_admin_teams.OrganizerTeamRestoreView.post money | unit
+events.hackathons.views_config.ConfigView.get money | permission
+events.hackathons.views_config.ConfigView.patch money | permission
+events.hackathons.views_decisions.DecisionPreviewView.post money,person | unit
+events.hackathons.views_decisions.StaffRsvpView.post person | unit
+events.hackathons.views_review.ApplicationListView.get person | unit
+events.hackathons.views_review.ReviewView.patch person | unit
+events.hackathons.views_stage_reviews.MyStageAssignmentsView.get money | permission
+events.hackathons.views_stage_reviews.MyStageReviewSubmitView.post money | permission
+events.hackathons.views_stages.StageApplyView.post money,person | unit
+events.hackathons.views_stages.StageDetailView.patch money,person | unit
+events.hackathons.views_stages.StageListView.get money,person | unit
+events.hackathons.views_stages.StageListView.post money,person | unit
+events.hackathons.views_stages.StagePanelView.put money,person | unit
+events.id_cards_preview.EventCardSheetPreviewView.post person | unit,window
+events.id_cards_views.EventCardDesignsView.get person | permission
+events.id_cards_views.EventCardJobView.get file | unit
+events.id_cards_views.EventCardJobView.post money,person,file | unit,window
+events.id_cards_views.EventIdCardDetailView.patch person,file | unit,window
+events.id_cards_views.EventIdCardDownloadView.get file | unit,window
+events.id_cards_views.EventIdCardListView.get person,file | unit,window
+events.id_cards_views.EventIdCardReissueView.post person,file | unit,window
+events.id_cards_views.EventIdCardRevokeView.post person,file | unit,window
+events.id_cards_views_settings.EventCardExtrasView.get person | unit,window
+events.judging.views_definitions.RoundAssign.post money,person | permission
+events.judging.views_e_b4.ResultsUnpublish.post money,person | permission
+events.judging.views_e_b4.ScoresExport.get person,file | unit,window
+events.judging.views_l21b.FinalistPublish.post person | permission
+events.judging.views_l21b.PrizePayoutReverse.post money | unit
+events.judging.views_l21b.PrizePayouts.get money,person | unit,window
+events.judging.views_l21b.PrizePayouts.post money | unit
+events.judging.views_l21b.ProgrammeOptions.patch money | permission
+events.judging.views_l21b.ResultsSendEmail.post money,person | permission
+events.judging.views_money.DepositSettle.post money | unit
+events.judging.views_money.DepositSettlement.get money,person | unit,window
+events.judging.views_money.MissingTeamCharges.get money | unit,window
+events.judging.views_money.TeamChargeRaise.post money | permission
+events.judging.views_peoples_choice.PeoplesChoicePayouts.get money | permission
+events.judging.views_peoples_choice.PeoplesChoicePayouts.post money | unit
+events.judging.views_peoples_choice.PeoplesChoiceSettings.patch person | permission
+events.judging.views_peoples_choice.PeoplesChoiceVotes.get person | unit,window
+events.judging.views_prize.AdminPrizeSplit.post money | unit
+events.judging.views_prize.PrizeClaimReveal.post money | unit
+events.judging.views_prize.PrizeClaimVerify.post money | unit
+events.judging.views_prize.PrizeClaims.get money,person | unit,window
+events.judging.views_prize.PrizeForfeit.post money,person | unit
+events.judging.views_prize.PrizeFulfil.post money,person | unit
+events.judging.views_prize.PrizeOutcomes.get money,person | unit,window
+events.judging.views_prize.PrizePool.get money | unit
+events.judging.views_prize.PrizeRecoveryResolve.post money,person | unit
+events.judging.views_results.ResultsCorrect.get money | permission
+events.judging.views_results.ResultsFinalize.get money | permission
+events.judging.views_results.ResultsPreview.post money | permission
+events.judging.views_results.ResultsPublish.get money | permission
+events.judging.views_results.ResultsPublish.post person | permission
+events.judging.views_scoring.AssignmentDetail.get person | permission
+events.judging.views_scoring.AssignmentList.get person | permission
+events.judging.views_sponsors.SponsorResumeDownload.get file | permission
+events.judging.views_sponsors.SponsorSubmissions.get file | permission
+events.judging.views_sponsors.SponsorWinnerProposal.post money | permission
+events.mentoring.views_completion.TeamExportView.get file | unit
+events.mentoring.views_operations.AssignmentPreviewView.post money | unit
+events.mentoring.views_operations.ImportPreviewView.post file | permission
+events.mentoring.views_operations.RoundClaimView.post person | permission
+events.mentoring.views_operations.RoundDetailView.patch person | permission
+events.mentoring.views_operations.RoundDetailView.post person | permission
+events.mentoring.views_operations.RoundHeartbeatView.post person | permission
+events.mentoring.views_operations.RoundReleaseView.post person | permission
+events.mentoring.views_operations.RoundSubmitView.post person | permission
+events.mentoring.views_operations.RoundsView.post person | permission
+events.programme.analytics_views.EventAnalyticsExtrasView.get person | permission
+events.programme.broadcast_views.BroadcastDetailView.patch person | permission
+events.programme.broadcast_views.BroadcastTestView.post person | permission
+events.programme.broadcast_views_extra.BroadcastTalliesView.get money | permission
+events.programme.broadcast_views_extra.BroadcastTemplateListView.get person | permission
+events.programme.series_guests.SeriesGuestsView.get person | unit
+events.programme.views.EventFormValidateView.post person | permission
+events.programme.views.EventFormView.put person | permission
+events.programme.views.PublishingView.patch person | permission
+events.staged_forms.views_admin.StageAssignmentCommandView.post person | unit
+events.staged_forms.views_admin.StageAssignmentListView.get money,person | unit
+events.staged_forms.views_admin.StageExtendView.post person | unit
+events.staged_forms.views_admin.StageReassignView.post person | unit
+events.staged_forms.views_admin.StageReopenView.post person | unit
+events.staged_forms.views_admin.StageResponseDetailView.get money,person | unit
+events.staged_forms.views_admin.StageResponseFinanceDetailView.get money,person | unit
+events.staged_forms.views_uploads.StageStaffFileDownloadView.get file | unit
+events.submissions.views_admin_reads.OrganizerProjectDetailView.get person,file | permission
+events.submissions.views_admin_reads.OrganizerProjectListView.get person,file | permission
+events.submissions.views_downloads.AssetDownloadView.get money,file | permission
+events.submissions.views_projects.AmendView.post money | permission
+events.submissions.views_projects.TriageView.post money | permission
+events.submissions.views_reinstate.ReinstateView.post money | permission
+events.submissions.views_stages.StageExtensionView.post money | permission
+events.submissions.views_stages.StageShortlistApplyView.post money,person | permission
+events.submissions.views_stages.StageShortlistPreviewView.post person | permission
+events.submissions.views_stages.StageShortlistPromoteView.post money,person | permission
+events.submissions.views_stages.StageShortlistPublishView.post money,person | permission
+events.submissions.views_stages.StageShortlistView.get money,person | permission
+events.submissions.views_stages.StageTriageView.post money | permission
+events.submissions.views_stages.SubmissionStagesView.put money | permission
+events.views_accessible_events.AccessibleEventListView.get money | permission
+events.views_admin_eligible_members.EventEligibleMemberListView.get person | unit
+events.views_admin_event_detail.EventCompleteView.post money | permission
+events.views_admin_event_detail.EventDetailView.delete money | permission
+events.views_admin_event_detail.EventDetailView.get money | permission
+events.views_admin_event_detail.EventDetailView.patch money | permission
+events.views_admin_event_detail.EventPublishView.post money | permission
+events.views_admin_event_list.EventListCreateView.get money | permission
+events.views_admin_event_list.EventListCreateView.post money | permission
+events.views_admin_image.EventImageView.delete money | permission
+events.views_admin_image.EventImageView.post money,file | permission
+events.views_admin_image.EventImageView.put money,file | permission
+events.views_admin_organized.OrganizedEventListView.get money | permission
+events.views_admin_registrations.EventRegistrationApproveView.post money,person | unit
+events.views_admin_registrations.EventRegistrationCancelView.post money,person | unit
+events.views_admin_registrations.EventRegistrationListView.get money,person | unit
+events.views_admin_registrations.EventRegistrationListView.post money,person | unit
+events.views_admin_registrations.EventRegistrationPromoteView.post money,person | unit
+events.views_admin_registrations.EventRegistrationRejectView.post money,person | unit
+events.views_badge_prints.EventBadgeDeskView.get money | permission
+events.views_badge_prints.EventBadgeReceiptsView.post money | permission
+events.views_badges.EventBadgePdfView.post person | unit
+events.views_badges.EventBadgeTemplateView.get person | permission
+events.views_booking_decision.EventBookingDecisionView.get money | permission
+events.views_booking_decision.EventBookingDecisionView.post money | permission
+events.views_booking_decision_replacement.EventBookingReplacementView.post money | unit
+events.views_broadcasts.EventBroadcastListView.get person | permission
+events.views_broadcasts.EventBroadcastListView.post money,person | permission
+events.views_bulk_invites.EventBulkInviteView.post person | permission
+events.views_certificate_templates.EventCertificateArtworkByResourceView.get file | permission
+events.views_certificate_templates.EventCertificateArtworkPresignView.post file | permission
+events.views_certificate_templates.EventCertificateArtworkView.get file | permission
+events.views_certificate_templates.EventCertificatePreviewView.post person,file | unit
+events.views_certificate_templates.EventCertificateTemplateView.put money | permission
+events.views_checkin_history.EventCheckInHistoryView.get money,person | unit
+events.views_checkin_offline.EventOfflineRosterView.get file | unit
+events.views_checkin_offline.EventOfflineSyncView.post money | permission
+events.views_checkin_station_admin.EventStationRotateView.post person | unit
+events.views_collaborators.EventCollaboratorListView.put person | permission
+events.views_equipment_desk.EventEquipmentDeskView.get money,person | window
+events.views_equipment_window.EventEquipmentPlanView.post person | unit,window
+events.views_event_loans_passes.EventGuestPassesView.get person | unit,window
+events.views_event_loans_passes.EventLoansView.get money,person | unit,window
+events.views_event_with_room.EventWithRoomView.post money | unit
+events.views_feedback_admin.EventCertificateDownloadView.get file | unit
+events.views_feedback_admin.EventFeedbackResponseListView.get person | unit
+events.views_feedback_admin.EventFeedbackSurveyView.put person | permission
+events.views_feedback_admin.EventRegistrationCorrectAttendanceView.post money | unit
+events.views_invites.EventInviteListView.post person | permission
+events.views_loan_context.EventLoanContextView.delete person | permission
+events.views_loan_context.EventLoanContextView.put person | permission
+events.views_machine_booking_links.EventWorkshopMachineLinkView.delete money,person | permission
+events.views_machine_booking_links.EventWorkshopMachineReplacementView.post money | unit
+events.views_machine_booking_links.EventWorkshopMachinesView.post money,person | permission
+events.views_machine_use.AdminMachineUseEventView.get person | permission
+events.views_machine_use.AdminMachineUseEventView.put person | permission
+events.views_machine_use_event.EventMachineUseCostView.post money,person | unit
+events.views_machine_use_event.EventMachineUseView.get money,person | unit
+events.views_participation.AttendanceStaffView.post person | permission
+events.views_participation.ParticipationSettingsView.get person | permission
+events.views_participation.ParticipationSettingsView.patch money,person | permission
+events.views_participation.RegistrationReacceptView.post money | permission
+events.views_registration_queue.EventRegistrationQueueView.get person | unit
+events.views_series.EventSeriesDetailView.get money | unit
+events.views_series.EventSeriesDetailView.patch money | unit,window
+events.views_series.EventSeriesListCreateView.post money | unit
+events.views_series.EventSeriesOccurrenceListView.get money | permission
+events.views_series_collaboration.EventSeriesCollaboratorListView.put person | permission
+events.views_series_image.EventSeriesImageView.delete money | unit
+events.views_series_image.EventSeriesImageView.post money,file | permission
+events.views_series_image.EventSeriesImageView.put money,file | unit
+events.views_series_invites.SeriesInviteListView.post person | permission
+events.views_speakers.EventSpeakerCandidateView.get person | unit
+events.views_speakers.EventSpeakerInviteView.post person | permission
+events.views_speakers.EventSpeakerListView.get person | permission
+events.views_speakers.EventSpeakerListView.post person | permission
+events.views_speakers.EventSpeakerRemoveView.post person | permission
+events.views_staff_grants.EventStaffGrantDetailView.patch person | permission
+events.views_staff_grants.EventStaffGrantListView.get person | permission
+events.views_staff_grants.EventStaffGrantRevokeView.post person | permission
+events.views_staff_grants.EventStaffInviteListView.post person | permission
+events.views_staff_grants.EventStaffInviteRedeemView.post person | permission
+events.views_staff_lists.EventStaffListExport.get person,file | window
+events.views_staff_tools.EventDuplicateView.post money | permission
+events.views_staff_tools.EventRegistrationAnswersView.patch money,person | unit
+events.views_staff_tools.EventRegistrationRestoreView.post money,person | unit
+events.views_ticketing.EventPromoListView.get money | permission
+events.views_ticketing.EventPromoListView.post money | permission
+events.views_ticketing.EventPromoRevokeView.post money | permission
+events.views_ticketing.EventTicketListView.get money | permission
+events.views_ticketing.EventTicketListView.post money | permission
+events.views_ticketing_edit.EventTicketDetailView.patch money | permission
+events.views_ticketing_money.EventPassTypeDetailView.patch money | permission
+events.views_ticketing_money.EventPassTypeListView.get money | window
+events.views_ticketing_money.EventPassTypeListView.post money | permission
+events.views_ticketing_money.EventRefundPolicyView.get money | permission
+events.views_ticketing_money.EventRefundPolicyView.post money,person | permission
+events.views_ticketing_money.EventVenueFeeChargeView.post money,person | unit,window
+events.views_ticketing_money.EventVenueFeeView.get money,person | unit,window
+events.views_ticketing_money.EventVenueFeeView.put money,person | unit,window
+events.views_ticketing_staff.EventAddonDetailView.patch money | permission
+events.views_ticketing_staff.EventAddonListView.get money | window
+events.views_ticketing_staff.EventAddonListView.post money | permission
+events.views_ticketing_staff.EventOrderDetailView.get person | unit,window
+events.views_ticketing_staff.EventOrderListView.get money,person | unit,window
+events.views_ticketing_staff.EventRegistrationCollectPaymentView.get money | unit
+events.views_ticketing_staff.EventRegistrationCollectPaymentView.post money | unit,window
+events.views_ticketing_staff.EventRegistrationPayLinkView.post money,person | unit
+events.views_venue_panel.EventVenuePanelView.get money | permission
+events.views_website_admin.EventWebsiteAssetDetailView.get file | permission
+evidence.views.EvidenceDetailView money,file | permission
+evidence.views.EvidenceUploadUrlView.post money,person,file | permission
+evidence.views_retention.EvidenceRetentionPreviewView.post money | permission
+forms_quiz.views_results.AttemptDetailView.get person | unit
+forms_quiz.views_results.AttemptGradeView.post person | unit
+forms_quiz.views_results.QuizAttemptExportView.get person,file | unit,window
+forms_quiz.views_results.QuizAttemptsView.get person | unit,window
+forms_quiz.views_results.QuizResultsView.get person | unit
+hardware_requests.contextual_equipment_views.ContextualStaffView.post person | window
+hardware_requests.direct_loan_views.DirectLoanListCreateView.get person | unit,window
+hardware_requests.direct_loan_views.DirectLoanListCreateView.post money,person | unit,window
+hardware_requests.direct_loan_views.DirectLoanMemberListView.get money,person | unit,window
+hardware_requests.direct_loan_views.DirectLoanReturnView.post money,person | unit,window
+hardware_requests.handover_views.AssignBoxView.post person | window
+hardware_requests.handover_views.IssueRequestView.post money,person | window
+hardware_requests.handover_views.ReturnRequestView.post money,person | window
+hardware_requests.handover_views.SetReturnDueView.post money,person | window
+hardware_requests.kit_views.StaffKitPreviewView.post money,person | unit
+hardware_requests.loan_depth_views.StaffRequestCancelView.post person | permission
+hardware_requests.loan_depth_views.StaffWaitlistView.get person | permission
+hardware_requests.lost_views.DeclareLostView.post money,person | window
+hardware_requests.manual_reminder_views.SendRemindersView.post person | window
+hardware_requests.queue_views.AcceptedRequestsView.get person | window
+hardware_requests.queue_views.ActiveLoansView.get person | window
+hardware_requests.queue_views.PendingRequestsView.get person | window
+hardware_requests.queue_views.RequestHistoryView.get person | window
+hardware_requests.renewal_views.StaffLoanRenewView.post person | permission
+hardware_requests.replay_recovery_views.ReplayRecoveryDetailView.get person | window
+hardware_requests.replay_recovery_views.ReplayRecoveryListView.get person | window
+hardware_requests.replay_recovery_views.ReplayRecoveryResolveView.post person | window
+hardware_requests.review_views.AcceptRequestView.post person | window
+hardware_requests.review_views.RejectRequestView.post person | window
+hardware_requests.timeline_views.InventoryChainOfCustodyView.get person | window
+hardware_requests.timeline_views.RequestTimelineView.get person | window
+hosting_requests.views_staff.MakerspaceHostingInvitationCancelView.post person | permission
+hosting_requests.views_staff.MakerspaceHostingInvitationsView.post person | permission
+hosting_requests.views_staff.OrganizationHostingInvitationCancelView.post person | permission
+hosting_requests.views_staff.OrganizationHostingInvitationsView.post person | permission
+id_programmes.views.OrganizationProgrammeListView.get person | unit
+id_programmes.views.OrganizationProgrammeListView.post person | unit
+id_programmes.views.ProgrammeDesignView.get person | unit
+id_programmes.views.ProgrammeDetailView.delete person,file | unit
+id_programmes.views.ProgrammeDetailView.get person | unit
+id_programmes.views.ProgrammeDetailView.patch person | unit
+id_programmes.views_archive.ProgrammeArchiveView.post person | unit
+id_programmes.views_archive.ProgrammeUnarchiveView.post person | unit
+id_programmes.views_card_erase.ProgrammeCardEraseView.post person,file | unit,window
+id_programmes.views_cards.ProgrammeCardDetailView.delete person,file | unit,window
+id_programmes.views_cards.ProgrammeCardDetailView.get person,file | unit,window
+id_programmes.views_cards.ProgrammeCardDetailView.patch person,file | unit,window
+id_programmes.views_cards.ProgrammeCardDownloadView.get file | unit,window
+id_programmes.views_cards.ProgrammeCardEmailView.post person | unit
+id_programmes.views_cards.ProgrammeCardJobView.get file | unit
+id_programmes.views_cards.ProgrammeCardJobView.post money,person,file | unit,window
+id_programmes.views_cards.ProgrammeCardListView.get person,file | unit,window
+id_programmes.views_cards.ProgrammeCardListView.post person,file | unit,window
+id_programmes.views_cards.ProgrammeCardPhotoRequestView.post person | unit
+id_programmes.views_cards.ProgrammeDecisionView.post person | unit,window
+id_programmes.views_cards.ProgrammeImportView.post person | unit,window
+id_programmes.views_preview.ProgrammeSheetPreviewView.post person | unit,window
+integrations.delivery_views.DeliveryLogListView.get person | unit
+integrations.delivery_views.DeliveryLogRetryView.post person | unit
+integrations.delivery_views.DeliveryTestView.post person | permission
+integrations.messaging.views_settings.MessagingSettingsView.get person | permission
+integrations.messaging.views_settings.MessagingSettingsView.patch person | unit
+integrations.messaging.views_test.MessagingTestView.post person | permission
+integrations.org_sender_views.OrganizationEmailSenderView.get person | permission
+integrations.org_sender_views.OrganizationEmailSenderView.put person | permission
+integrations.reminder_views.ReminderMessagingView.get person | unit
+integrations.reminder_views.ReminderMessagingView.patch person | unit
+integrations.reminder_views.ReminderPreviewView.post person | permission
+integrations.suppression_views.SuppressionDeleteView.delete person | unit
+integrations.suppression_views.SuppressionListView.post person | unit
+inventory.reorder_views.ReorderDraftView.post money,person | permission
+inventory.views_consumable_sources.ConsumableSourceListView.get money,person | permission
+inventory.views_consumables.ConsumableUseView.post money,person | permission
+machines.service_reports_views.MakerspaceMachineServiceReportView.get money | unit
+machines.views_consumable_profiles.TypeConsumableDetailView.patch money | permission
+machines.views_consumable_profiles.TypeConsumablesView.get money | permission
+machines.views_consumable_profiles.TypeConsumablesView.post money | permission
+machines.views_job_consumables.StaffJobConsumablesView.post person | unit
+machines.views_type_setup.TypeDocumentDetailView.delete money,file | permission
+machines.views_type_setup.TypeDocumentDetailView.get file | permission
+machines.views_type_setup.TypeDocumentPresignView.post file | permission
+machines.views_type_setup.TypeDocumentsView.post money,file | permission
+maintenance.incidents.views_assignees.IncidentAssigneeListView.get person | permission
+maintenance.repairs.views_contacts.TechnicianCandidatesView.get person | window
+maintenance.repairs.views_contacts.TechnicianConsentView.post person | window
+maintenance.repairs.views_contacts.TechnicianDetailView.delete person | window
+maintenance.repairs.views_contacts.TechnicianDetailView.get person | window
+maintenance.repairs.views_contacts.TechnicianDetailView.patch person | window
+maintenance.repairs.views_contacts.TechnicianListView.get person | window
+maintenance.repairs.views_contacts.TechnicianListView.post person | window
+maintenance.repairs.views_contacts.TechnicianOptInLinkView.post person | permission
+maintenance.repairs.views_issues.IssueDetailView.get money,person | window
+maintenance.repairs.views_issues.IssueListView.get person | window
+maintenance.repairs.views_issues.IssueListView.post money,person | window
+maintenance.repairs.views_loan_handoff.LoanRepairsView.post money | permission
+maintenance.repairs.views_maintenance.MachineScheduleRunView.post money | permission
+maintenance.repairs.views_maintenance.SubjectScheduleRunView.post money | permission
+maintenance.repairs.views_staff.IssuePhotoUploadView.post file | permission
+maintenance.repairs.views_staff.MyRepairJobsView.get person | window
+maintenance.repairs.views_staff.ServiceStateView.post person | permission
+maintenance.views_documents.MaintenanceLogDocumentDetailView.delete file | permission
+maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post money,file | permission
+maintenance.views_documents.MaintenanceLogDocumentPresignView.post money,file | permission
+maintenance.views_documents.MaintenanceLogDocumentUrlView.get file | permission
+makerspaces.lost_found_views.StaffItemClaimView.post person | unit
+makerspaces.lost_found_views.StaffItemDeclineClaimView.post person | unit
+makerspaces.lost_found_views.StaffItemDetailView.patch person | unit
+makerspaces.lost_found_views.StaffItemDisposeView.post person | unit
+makerspaces.lost_found_views.StaffItemListView.get person | unit
+makerspaces.lost_found_views.StaffItemListView.post person | unit
+makerspaces.member_card_admin_views.MemberCardIssueView.post person,file | unit,window
+makerspaces.member_card_admin_views.MemberCardListView.get person,file | unit,window
+makerspaces.member_card_admin_views.MemberCardReissueView.post person,file | unit,window
+makerspaces.member_card_admin_views.MemberCardRevokeView.post person,file | unit,window
+makerspaces.member_card_admin_views_l3.MemberCardDownloadView.get file | unit,window
+makerspaces.member_card_admin_views_l3.MemberCardEmailView.post person | unit
+makerspaces.member_card_admin_views_l3.MemberCardPhotoRequestView.post person | unit
+makerspaces.member_card_admin_views_l3.MemberCardPresenceView.post person | permission
+makerspaces.member_card_admin_views_l3.MemberCardSettingsView.get person | permission
+makerspaces.member_card_admin_views_l3.MemberCardSettingsView.put person | unit
+makerspaces.member_card_photo_review_views.MemberCardPhotoReviewView.get file | unit,window
+makerspaces.member_card_photo_review_views.MemberCardPhotoReviewView.post person,file | unit,window
+makerspaces.membership_freeze_views.StaffPauseListView.get person | unit
+makerspaces.membership_freeze_views.StaffPauseView.delete person | unit
+makerspaces.membership_freeze_views.StaffPauseView.post money,person | unit
+makerspaces.public_page_asset_views.PageAssetDetailView.delete file | unit
+makerspaces.public_page_asset_views.PageAssetDetailView.get file | permission
+makerspaces.public_page_asset_views.PageAssetsView.post money,file | unit
+makerspaces.public_page_editor_views.PageRevisionsView.get person | permission
+makerspaces.public_stats_settings_views.PublicStatsSettingsView.patch person | unit
+makerspaces.public_stats_settings_views.PublicStatsSettingsView.put person | unit
+makerspaces.settings_authority_views.SettingsGrantsView.get person | window
+makerspaces.settings_authority_views.SettingsGrantsView.put person | unit,window
+makerspaces.showcase_views_space.AdminSkillListView.get person | unit
+managed_hosting.views_limit_defaults.SpaceLimitsUsageView.get money | permission
+managed_hosting.views_space.SpaceInvoiceListView.get money | permission
+managed_hosting.views_space.SpacePlanUsageView.get money,person | permission
+notifications.views_notices.StaffNoticeDetailView.delete person | unit
+notifications.views_notices.StaffNoticeDetailView.patch person | unit
+notifications.views_notices.StaffNoticeImageView.delete person | unit
+notifications.views_notices.StaffNoticeImageView.get file | unit
+notifications.views_notices.StaffNoticeImageView.post money,person | unit
+notifications.views_notices.StaffNoticeListView.get person | unit
+notifications.views_notices.StaffNoticeListView.post person | unit
+operations.views_area_overview.AreaOverviewView.get money | unit
+operations.views_dashboard_api.DashboardView.get money,person | unit
+operations.views_ledger.LedgerExportView.get money,file | unit,window
+operations.views_ledger.LedgerView.get money | unit,window
+operations.views_org_reports.OrganizationAnalyticsView.get money | permission
+operations.views_problem_reports.ProblemReportListView.get person | permission
+operations.views_problem_reports.ProblemReportResolveView.post money,person | permission
+operations.views_problem_reports.ProblemReportTriageView.post money,person | permission
+operations.views_qr_batches.AssetGenerateView.post money | permission
+operations.views_report_export_jobs.ReportExportJobCreateView.post file | unit,window
+operations.views_report_export_jobs.ReportExportJobDownloadView.get file | unit,window
+operations.views_report_export_jobs.ReportExportJobDownloadView.post file | unit,window
+operations.views_report_export_jobs.ReportExportJobTicketView.post file | unit,window
+operations.views_report_schedules.ReportScheduleDetailView.delete money,file | unit
+operations.views_report_schedules.ReportScheduleDetailView.patch money,person | unit
+operations.views_report_schedules.ReportScheduleListCreateView money,person | unit
+operations.views_report_schedules.ReportScheduleRunNowView.post money,file | unit
+operations.views_reports.ReportCatalogView.get money | unit
+operations.views_reports.ReportExportView.get money,file | unit,window
+operations.views_requests_hub.RequestsHubView.get money,person | window
+operations.views_saved_views.SavedViewDetailView.get person | permission
+operations.views_saved_views.SavedViewDetailView.patch person | permission
+operations.views_saved_views.SavedViewListCreateView.get person | permission
+operations.views_saved_views.SavedViewListCreateView.post person | permission
+operations.views_stocktake.StocktakeApplyAdjustmentsView.post money | permission
+organizations.views_admin.OrganizationDetailView.delete file | permission
+organizations.views_admin.OrganizationDetailView.get person | permission
+organizations.views_admin.OrganizationDetailView.patch person | permission
+organizations.views_admin.OrganizationInvitationListCreateView.get person | permission
+organizations.views_admin.OrganizationInvitationListCreateView.post money,person | permission
+organizations.views_admin.OrganizationListView.post person | permission
+organizations.views_admin.OrganizationMembershipListView.get person | permission
+organizations.views_governance.OrganizationMembershipDetailView.patch money,person | permission
+organizations.views_review.OrganizationResubmitView.post person | permission
+organizations.views_review.OrganizationReviewQueueView.get person | permission
+organizations.views_self_service.OrganizationSelfServiceView.get person | permission
+organizations.views_self_service.OrganizationSelfServiceView.post person | permission
+payments.donations.views_sponsor_logo.SponsorLogoView.delete money,person,file | unit,window
+payments.donations.views_sponsor_logo.SponsorLogoView.post money,file | unit
+payments.donations.views_sponsor_logo.SponsorLogoView.put money,person,file | unit,window
+payments.donations.views_sponsors.ChargeEventOptionsView.get money | unit
+payments.donations.views_sponsors.ChargeListView.get money | unit
+payments.donations.views_sponsors.ChargeListView.post money | unit
+payments.donations.views_sponsors.ChargeReturnView.post money | unit
+payments.donations.views_sponsors.EventSponsorChoicesView.get money | unit
+payments.donations.views_sponsors.PerkFulfilView.post person | unit
+payments.donations.views_sponsors.PerkListView.get money,person | unit
+payments.donations.views_sponsors.PerkListView.post money,person | unit
+payments.donations.views_sponsors.SponsorArchiveView.post person | unit,window
+payments.donations.views_sponsors.SponsorDetailView.get person | unit,window
+payments.donations.views_sponsors.SponsorDetailView.patch person | unit,window
+payments.donations.views_sponsors.SponsorListView.get money,person | unit,window
+payments.donations.views_sponsors.SponsorListView.post money,person | unit,window
+payments.donations.views_sponsors.TierDetailView.patch money | unit
+payments.donations.views_sponsors.TierListView.get money | unit
+payments.donations.views_sponsors.TierListView.post money | unit
+payments.donations.views_staff.CampaignDetailView.patch money | unit
+payments.donations.views_staff.CampaignListView.get money | unit
+payments.donations.views_staff.CampaignListView.post money | unit
+payments.donations.views_staff.DonationActionView.post money,person | unit,window
+payments.donations.views_staff.DonationListView.get money,person | unit,window
+payments.donations.views_staff.DonationListView.post money,person | unit,window
+payments.donations.views_staff.DonationSettingsView.get money | unit
+payments.donations.views_staff.DonationSettingsView.put money | unit
+payments.donations.views_staff.PledgeActionView.post money,person | unit,window
+payments.donations.views_staff.PledgeListView.get money,person | unit,window
+payments.donations.views_staff.StaffTaxReceiptView.get money | unit,window
+payments.donations.views_staff_area.DonationExportView.get money,person,file | unit,window
+payments.donations.views_staff_area.DonorListView.get money,person | unit,window
+payments.donations.views_staff_area.GiftClaimDecisionView.post money | unit,window
+payments.donations.views_staff_area.ReceiptReissueView.post money,person,file | unit,window
+payments.event_payouts.views_files.FinanceAttachmentDownloadView.get money,file | unit
+payments.event_payouts.views_finance.AcknowledgeEligibilityView.post money | unit
+payments.event_payouts.views_finance.AmendPayoutView.post money | unit
+payments.event_payouts.views_finance.CancelPayoutView.post money | unit
+payments.event_payouts.views_finance.CorrectPayeeView.post money | unit
+payments.event_payouts.views_finance.DownloadExportView.get money,file | unit
+payments.event_payouts.views_finance.ExportPayoutView.post money,file | unit
+payments.event_payouts.views_finance.FinancePayoutDetailView.get money,file | unit
+payments.event_payouts.views_finance.FinancePayoutListView.get money | unit
+payments.event_payouts.views_finance.HoldPayoutView.post money | unit
+payments.event_payouts.views_finance.PayoutDashboardView.get money | unit
+payments.event_payouts.views_finance.RecordPayoutView.post money | unit
+payments.event_payouts.views_finance.ReleaseHoldView.post money | unit
+payments.event_payouts.views_finance.RevealPayeeView.post money | unit
+payments.event_payouts.views_finance.VerifyPayeeView.post money | unit
+payments.views_accounting_export.AccountingJournalExportView.get money,file | unit
+payments.views_area_queue.AreaClaimConfirmView.post money,person | unit,window
+payments.views_area_queue.AreaClaimListView.get money | unit
+payments.views_area_queue.AreaClaimRejectView.post money | unit
+payments.views_area_queue.AreaPayLinkView.post money,person | unit
+payments.views_area_queue.AreaQueueListView.get money,person | unit
+payments.views_area_queue.AreaQueueSummaryView.get money | unit
+payments.views_area_queue.AreaReminderView.post money,person | unit
+payments.views_billing.BillingSettingsView.get money | permission
+payments.views_billing.BillingSettingsView.patch money,person | permission
+payments.views_collection_sheet.CashHandoverView.post money | unit
+payments.views_collection_sheet.CollectionSheetView.post money | unit,window
+payments.views_documents.StaffDocumentGrantView.get money,file | unit
+payments.views_documents.StaffDocumentListView.get money | unit
+payments.views_event_linked_finance.EventLinkedFinanceView.get money | unit
+payments.views_event_money.EventMoneySettingsView.get money | permission
+payments.views_event_money.EventMoneySettingsView.patch money | permission
+payments.views_finance.EventBudgetView.put money | unit
+payments.views_finance.EventFinanceView.get money,file | unit
+payments.views_finance.FinanceSummaryView.get money | unit
+payments.views_flags.CaptureFlagListView.get money,person | unit
+payments.views_flags.CaptureFlagResolveView.post money | unit
+payments.views_flags.DisputeDetailView.get money,person | unit
+payments.views_flags.DisputeListView.get money,person | unit
+payments.views_ledger.FinanceAccessView.get money | permission
+payments.views_ledger.LedgerEntryDetailView.get money | unit
+payments.views_ledger.LedgerEntryListView.get money | unit
+payments.views_ledger.LedgerEntryListView.post money | unit
+payments.views_ledger.LedgerEntryVoidView.post money | unit
+payments.views_ledger.OpeningBalanceView.get money | unit
+payments.views_ledger.OpeningBalanceView.put money | unit
+payments.views_ledger.ReceiptUploadView.post money,person,file | unit
+payments.views_ledger.ReceiptUrlView.get money,file | unit
+payments.views_loan_charges.AccountabilityChargeView.post money,person | unit,window
+payments.views_loan_charges.LoanChargesView.get money,person | unit,window
+payments.views_loan_charges.LoanFeeWaiverRevokeView.post money,person | unit,window
+payments.views_loan_charges.LoanFeeWaiverView.get money,person | window
+payments.views_loan_charges.LoanFeeWaiverView.post money,person | unit,window
+payments.views_offline.SettlementConfirmView.post money | unit,window
+payments.views_offline.SettlementConfirmationListView.get money | unit
+payments.views_offline.SettlementRejectView.post money | unit
+payments.views_offline.StaffClaimConfirmView.post money | unit,window
+payments.views_offline.StaffClaimListView.get money | unit
+payments.views_offline.StaffClaimRejectView.post money | unit
+payments.views_pay_links.StaffPayLinkView.post money,person | unit
+payments.views_pricing.PricingCurrencyView.get money,person | permission
+payments.views_pricing.PricingCurrencyView.put money,person | unit
+payments.views_pricing.PricingDefaultView.get money | unit
+payments.views_pricing.PricingDefaultView.put money | unit
+payments.views_pricing.PricingImpactView.post money | permission
+payments.views_pricing.RentalTimingView.get money | unit
+payments.views_pricing.RentalTimingView.put money | unit
+payments.views_pricing_discounts.DiscountArchiveView.post money,person | unit,window
+payments.views_pricing_discounts.DiscountDetailView.patch money,person | unit,window
+payments.views_pricing_discounts.DiscountListView.get money,person | unit,window
+payments.views_pricing_discounts.DiscountListView.post money,person | unit,window
+payments.views_pricing_items.PriceOverrideView.get money | permission
+payments.views_pricing_items.PriceOverrideView.put money | permission
+payments.views_reconciliation.PaymentBulkMarkOfflineView.post money,person | unit,window
+payments.views_reconciliation.PaymentBulkWaiveView.post money,person | unit,window
+payments.views_reconciliation.PaymentListView.get money,person | unit
+payments.views_reconciliation.PaymentMarkOfflineView.post money,person | unit,window
+payments.views_reconciliation.PaymentSettlementAmendView.post money,person | unit
+payments.views_reconciliation.PaymentWaiveView.post money,person | unit,window
+payments.views_refund_cases.RefundCaseApproveView.post money,person | unit
+payments.views_refund_cases.RefundCaseDeclineView.post money,person | unit
+payments.views_refund_cases.RefundCaseDetailView.get money,person | unit
+payments.views_refund_cases.RefundCaseListView.get money,person | unit
+payments.views_refund_policies.RefundPlanPolicyView.delete money | unit
+payments.views_refund_policies.RefundPlanPolicyView.put money | unit
+payments.views_refund_policies.RefundPolicyDetailView.delete money | unit
+payments.views_refund_policies.RefundPolicyDetailView.put money | unit
+payments.views_refund_policies.RefundPolicyListView.get money | permission
+payments.views_refunds.PaymentRefundView.post money,person | unit
+payments.views_refunds_offline.PaymentDepositReleaseView.post money,person | unit
+payments.views_refunds_offline.PaymentOfflineRefundView.post money,person | unit
+payments.views_refunds_offline.PaymentRefundAmendView.post money,person | unit
+payments.views_tax.GstinValidateView.post money | permission
+payments.views_tax.Gstr1JsonView.get money | unit
+payments.views_tax.TaxPreviewView.post money | permission
+payments.views_tax.TaxSettingsView.get money | permission
+payments.views_tax.TaxSettingsView.put money | unit
+presence.views_anthias.AnthiasPlayerDetailView.patch person | permission
+presence.views_anthias.AnthiasPlayerSyncView.post person | permission
+presence.views_anthias.AnthiasPlayersView.get person | permission
+presence.views_anthias.AnthiasPlayersView.post person | permission
+presence.views_display_admin.DisplayListClaimView.post money | permission
+presence.views_staff.PresenceRosterView.get person | unit
+presence.views_staff_guests.StaffCheckInGuestSearchView.get money,person | unit
+presence.views_staff_related.PresenceRelatedView.get person | unit
+procurement.views_counts.ToBuyCountsView.get money | permission
+procurement.views_items.ToBuyDetailView money,person | permission
+procurement.views_items.ToBuyDetailView.delete money,person | permission
+procurement.views_items.ToBuyDetailView.get money,person | permission
+procurement.views_items.ToBuyDetailView.patch money,person | permission
+procurement.views_items.ToBuyListCreateView.get money,person | permission
+procurement.views_items.ToBuyListCreateView.post money,person | permission
+procurement.views_items_export.ToBuyExportView.get person,file | permission
+procurement.views_move.ToBuyMoveToInventoryView.post money,person | permission
+procurement.views_move.ToBuyMoveToPrintingView.post money,person | permission
+procurement.views_move.ToBuyRefillConsumableView.post money,person | permission
+procurement.views_receipts.ToBuyReceiptDeleteView.delete money,file | permission
+procurement.views_receipts.ToBuyReceiptListCreateView.get money,person | permission
+procurement.views_receipts.ToBuyReceiptListCreateView.post money,person,file | permission
+procurement.views_receipts.ToBuyReceiptPresignView.post money,file | permission
+procurement.views_receipts.ToBuyReceiptUrlView.get money,file | permission
+procurement.views_vendors.ToBuyMarkBoughtView.post money,person,file | permission
+procurement.views_vendors.VendorDetailView.patch person | permission
+procurement.views_vendors.VendorListCreateView.get person | permission
+procurement.views_vendors.VendorListCreateView.post person | permission
+shop.views_staff_catalogue.ShopMovementListView.get money,person | permission
+shop.views_staff_catalogue.ShopProductDetailView.delete money | permission
+shop.views_staff_catalogue.ShopProductDetailView.get money | permission
+shop.views_staff_catalogue.ShopProductDetailView.patch money | permission
+shop.views_staff_catalogue.ShopProductListView.get money | permission
+shop.views_staff_catalogue.ShopProductListView.post money | permission
+shop.views_staff_catalogue.ShopSettingsView.get money | permission
+shop.views_staff_catalogue.ShopSettingsView.patch money | unit
+shop.views_staff_catalogue.ShopVariantDetailView.delete money | permission
+shop.views_staff_catalogue.ShopVariantStockView.post money | permission
+shop.views_staff_images.ShopProductImageView.delete money,file | permission
+shop.views_staff_images.ShopProductImageView.post money,file | permission
+shop.views_staff_images.ShopProductImageView.put money,file | permission
+shop.views_staff_orders.ShopOrderCancelView.post money,person | window
+shop.views_staff_orders.ShopOrderCollectView.post money,person | window
+shop.views_staff_orders.ShopOrderDetailView.get money,person | window
+shop.views_staff_orders.ShopOrderListView.get money,person | window
+shop.views_staff_orders.ShopOrderMovePickupView.post money,person | window
+shop.views_staff_orders.ShopOrderReadyView.post money,person | window
+shop.views_staff_orders.ShopOrderReceiptView.get money | window
+shop.views_staff_orders.ShopOrderReceiptView.post money,person | permission
+shop.views_staff_orders.ShopOrderReturnView.post money,person | window
+shop.views_staff_orders.ShopOrderTakePaymentView.post money,person | unit,window
+shop.views_staff_pos.ShopCashSessionCloseView.post money | permission
+shop.views_staff_pos.ShopCashSessionConfirmView.post money | permission
+shop.views_staff_pos.ShopCashSessionListView.post money | permission
+shop.views_staff_pos.ShopMemberLookupView.get money,person | unit
+shop.views_staff_pos.ShopPosQuoteView.post money | unit
+shop.views_staff_pos.ShopPosSaleView.post money,person | unit,window
+shop.views_staff_pos.ShopReportView.get money | permission
+warranty.views_documents.WarrantyDocumentCreateView.post money,file | permission
+warranty.views_documents.WarrantyDocumentPresignView.post file | permission
+warranty.views_documents.WarrantyDocumentUrlView.get file | permission
+warranty.views_report.MakerspaceWarrantyReportView.get person | permission
+""".splitlines() if line)

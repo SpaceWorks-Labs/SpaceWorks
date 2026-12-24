@@ -50,7 +50,7 @@ it("shows each owner side by side with currencies kept apart and the room charge
 });
 
 it("reports an unavailable view without inventing sections", async () => {
-  api.staffRequest.mockRejectedValue(new Error("404"));
+  api.staffRequest.mockRejectedValue(Object.assign(new Error("404"), { status: 404 }));
   render(view());
   fireEvent.click(screen.getByRole("button", { name: "View linked finance" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("unavailable for your access");
@@ -64,4 +64,13 @@ it("hides the panel for another tenant or with Events off", () => {
     result.unmount();
   }
   expect(api.staffRequest).not.toHaveBeenCalled();
+});
+
+it("screens-01a F21: a server failure offers Retry, not a missing permission", async () => {
+  api.staffRequest.mockRejectedValue(new Error("offline"));
+  render(view());
+  fireEvent.click(screen.getByRole("button", { name: "View linked finance" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(screen.queryByText(/unavailable for your access/)).toBeNull();
+  expect(api.staffRequest).toHaveBeenCalledTimes(2);
 });

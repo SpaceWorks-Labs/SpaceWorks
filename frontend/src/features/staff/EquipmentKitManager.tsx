@@ -1,3 +1,4 @@
+import { refused } from "./ReadFailure";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { useIntakeScope } from "../inventory/useIntakeScope";
 import { StaffListContext } from "./StaffListContext";
 import { KitProductPicker } from "./KitProductPicker";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
-import { ErrorText, PagePager } from "../../components/ui";
+import { ConfirmDialog, ErrorText, PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -19,9 +20,6 @@ function kitLineLabel(line: KitLine, names: Record<number, string>) {
   return line.kind === "consumable" ? t`${ph({ item })} · ${quantity} per person · used up`
     : t`${ph({ item })} · ${quantity} per person · returned`;
 }
-
-// P5-F7: only a refusal means "not for your access"; any other failed read keeps the manager and offers Retry.
-const refused = (error: unknown) => [401, 403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 
 /** Inventory authority remains server-enforced on every read and mutation. */
 export function EquipmentKitManager({ tenant, canEdit }: { tenant: number; canEdit: boolean }) {
@@ -51,13 +49,16 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
     catch (error) { const status = (error as { status?: number })?.status; if ([401, 403, 404].includes(status ?? 0)) { setDenied(true); setSelected(null); setName(""); setLines([]); client.removeQueries({ queryKey: ["equipment-kit-management", scope] }); client.removeQueries({ queryKey: ["equipment-kit-detail", scope] }); } else if (status === 409) { setReview(true); await list.refetch(); setMessage(t`This kit changed. Review the latest version before trying again.`); } else setMessage(t`The kit could not be saved.`); }
     finally { setBusy(false); }
   }
+  // screens-01a F22: opening another kit never drops lines someone is still typing.
+  const [asking, setAsking] = useState<KitSummary | null>(null);
+  const unsaved = canEdit && (selected ? loadedId === selected.id && (name !== selected.name || JSON.stringify(lines) !== JSON.stringify(detail.data?.lines ?? lines)) : Boolean(name.trim() || lines.length));
   function edit(row: KitSummary) { setSelected(row); setName(row.name); setLines([]); setLoadedId(null); setReview(false); }
   if (denied || (list.isError && refused(list.error)) || (detail.isError && refused(detail.error))) return <LiveStatus>{t`Kits are unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-3"><h2 className="title-panel">{t`Equipment kits`}</h2>
     <p className="text-sm text-muted">{t`Templates suggest items; saving a kit does not reserve equipment or use stock.`}</p>
     {message ? <LiveStatus>{message}</LiveStatus> : null}
     {list.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : list.isError ? <ErrorText message={t`Kits could not be loaded.`} onRetry={() => void list.refetch()} /> : <>
-      {list.data.results.map(row => <div key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3"><span className="min-w-0 flex-1 break-words text-sm text-ink">{row.name} · {row.published_for_contexts ? t`Published` : t`Private`}</span><button type="button" className="desk-button" onClick={() => edit(row)}>{t`View`}</button>
+      {list.data.results.map(row => <div key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3"><span className="min-w-0 flex-1 break-words text-sm text-ink">{row.name} · {row.published_for_contexts ? t`Published` : t`Private`}</span><button type="button" className="desk-button" onClick={() => { if (unsaved) setAsking(row); else edit(row); }}>{t`View`}</button>
         {canEdit ? <><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => publishKit(tenant, row.id, row.revision, !row.published_for_contexts))}>{row.published_for_contexts ? t`Unpublish` : t`Publish`}</button><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => archiveKit(tenant, row.id, row.revision, !row.archived))}>{row.archived ? t`Restore` : t`Archive`}</button></> : null}</div>)}
       <PagePager page={page} setPage={setPage} next={list.data.next} />
     </>}
@@ -70,6 +71,8 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
       {lines.map(line => <div key={line.product_id} className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">{t`Quantity for ${ph({ item: itemName(line, names) })}`}<input className="desk-input w-24" type="number" min="1" max="99" value={line.quantity_per_person} onChange={event => setLines(current => current.map(item => item.product_id === line.product_id ? { ...item, quantity_per_person: Number(event.target.value) } : item))} /></label><button type="button" className="desk-button-ghost" onClick={() => setLines(current => current.filter(item => item.product_id !== line.product_id))}>{t`Remove ${ph({ item: itemName(line, names) })}`}</button></div>)}
       <button type="button" className="desk-button-primary w-fit" disabled={Boolean(selected && loadedId !== selected.id) || !name.trim() || !lines.length || lines.length > 50 || lines.some(line => !Number.isInteger(line.quantity_per_person) || line.quantity_per_person < 1 || line.quantity_per_person > 99)} onClick={() => void perform(() => selected ? createKitVersion(tenant, selected.id, selected.revision, name.trim(), lines) : createKit(tenant, name.trim(), lines))}>{t`Save kit`}</button>
     </fieldset> : null}
+    <ConfirmDialog open={asking !== null} tone="danger" title={t`Discard the kit you are editing?`} message={t`The name and items you typed are not saved yet.`}
+      confirmLabel={t`Discard and open`} cancelLabel={t`Keep editing`} onCancel={() => setAsking(null)} onConfirm={() => { if (asking) edit(asking); setAsking(null); }} />
     {review ? <button type="button" className="desk-button w-fit" onClick={() => { setSelected(null); setReview(false); }}>{t`Review latest kits`}</button> : null}
   </section>;
 }

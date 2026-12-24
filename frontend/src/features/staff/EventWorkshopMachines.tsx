@@ -1,3 +1,4 @@
+import { ReadFailure } from "./ReadFailure";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
@@ -68,7 +69,7 @@ function WorkshopMachines({ makerspaceId, eventId, readOnly, request, queryKey }
   return <section className="grid gap-2" aria-label={t`Workshop machines`}>
     <h4 className="title-section">{t`Workshop machines`}</h4>
     {listing.isPending ? <LogoLoader label={t`Checking workshop machines…`} size={48} className="min-h-16 py-3" /> : null}
-    {listing.isError ? <p role="alert">{t`Workshop machines are unavailable for your access.`}</p> : null}
+    {listing.isError ? <ReadFailure error={listing.error} denied={t`Workshop machines are unavailable for your access.`} resource={t`the workshop machines`} onRetry={listing.refetch} /> : null}
     {data ? <>
       {data.results.length ? <ul className="grid gap-2" aria-label={t`Linked machine bookings`}>
         {data.results.map(row => <li key={row.link_id} className="rounded-md border border-line p-2">

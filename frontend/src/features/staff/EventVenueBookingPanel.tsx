@@ -1,3 +1,4 @@
+import { ReadFailure } from "./ReadFailure";
 import { ph, t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { useCrossLink } from "./crossLinks/staffHref";
@@ -173,7 +174,7 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
       onClick={() => setOpen(value => !value)}>{open ? t`Hide venue booking` : t`Manage venue booking`}</button>
     {open ? <>
       {query.isPending || query.isFetching ? <LogoLoader label={t`Checking venue booking…`} size={48} className="min-h-16 py-3" /> : null}
-      {query.isError ? <p role="alert">{t`The venue booking is unavailable for your access.`}</p> : null}
+      {query.isError ? <ReadFailure error={query.error} denied={t`The venue booking is unavailable for your access.`} resource={t`the venue booking`} onRetry={query.refetch} /> : null}
       {link?.state === "booking_unavailable" ? <p>{t`The original linked booking is unavailable. Review venue billing with staff.`}</p> : null}
       {link?.state === "linked" && link.event_window && link.booking_window ? <div>
         <p>{t`Booking #${ph({ currentBookingId: link.current_booking_id ?? link.booking_id ?? "" })} is linked and owns venue billing.`}</p>

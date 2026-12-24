@@ -6,6 +6,7 @@ import { StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { formatMoney } from "./paymentsApi";
 import { StaffListContext } from "./StaffListContext";
+import { ReadFailure } from "./ReadFailure";
 import { LogoLoader } from "../../components/LogoLoader";
 
 // Decision 216 item 8: each money owner side by side, never summed across owners or currencies.
@@ -45,7 +46,7 @@ function LinkedFinance({ tenant, eventId, actorId }: { tenant: number; eventId: 
       onClick={() => setOpen(value => !value)}>{open ? t`Hide linked finance` : t`View linked finance`}</button>
     <div id={panelId} className="grid gap-2" hidden={!open}>{open ? <>
       {money.isPending ? <LogoLoader label={t`Loading linked finance…`} size={48} className="min-h-16 py-3" /> : null}
-      {money.isError ? <p role="alert">{t`Linked finance is unavailable for your access.`}</p> : null}
+      {money.isError ? <ReadFailure error={money.error} denied={t`Linked finance is unavailable for your access.`} resource={t`the linked finance`} onRetry={money.refetch} /> : null}
       {s ? <div className="grid gap-3 sm:grid-cols-2">
         {s.registration_charges ? <Card title={t`Registration charges`} source={s.registration_charges.source}
           note={s.registration_charges.tracking_enabled ? undefined : t`Charge tracking is off; recorded charges are kept.`}>

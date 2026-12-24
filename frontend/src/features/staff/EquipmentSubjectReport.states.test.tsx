@@ -18,7 +18,7 @@ function view() {
 }
 
 it("a refused preview says the report is unavailable for this access and offers no download", async () => {
-  api.staffRequest.mockRejectedValue(new Error("forbidden"));
+  api.staffRequest.mockRejectedValue(Object.assign(new Error("forbidden"), { status: 403 }));
   render(view());
   fireEvent.click(screen.getByRole("button", { name: "View equipment report" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The equipment report is unavailable for your access.");

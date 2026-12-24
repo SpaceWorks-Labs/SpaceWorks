@@ -1,3 +1,4 @@
+import { ReadFailure } from "./ReadFailure";
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useId, useState } from "react";
@@ -68,7 +69,7 @@ function EquipmentReport({ tenant, kind, id, actorId, report }: Subject & { acto
       onClick={() => setOpen(value => !value)}>{open ? text.hide : text.show}</button>
     <div id={panelId} className="grid min-w-0 gap-2" hidden={!open}>{open ? <>
       {preview.isPending ? <LiveStatus>{text.loading}</LiveStatus> : null}
-      {preview.isError ? <p role="alert">{text.unavailable}</p> : null}
+      {preview.isError ? <ReadFailure error={preview.error} denied={text.unavailable} onRetry={preview.refetch} /> : null}
       {!preview.isError && !preview.isFetching && preview.data ? <>
         <ReportTable data={preview.data} />
         <button className="desk-button w-fit" type="button"

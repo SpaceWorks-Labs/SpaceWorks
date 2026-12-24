@@ -32,3 +32,12 @@ it("P5-F7: a 403 still hides the manager as an access refusal", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "View" }));
   expect(await screen.findByText("Kits are unavailable for your access.")).toBeInTheDocument();
 });
+
+it("screens-01a F22: View asks before it replaces a kit that is being typed", async () => {
+  show();
+  fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "My new kit" } });
+  fireEvent.click(await screen.findByRole("button", { name: "View" }));
+  expect(screen.getByRole("dialog", { name: "Discard the kit you are editing?" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("My new kit");
+});

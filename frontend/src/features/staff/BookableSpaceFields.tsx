@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useId, type ReactNode } from "react";
 import { SettingsRow, SettingsSection } from "../../components/ui";
 import type { BookableSpacePayload } from "./bookingsApi";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 type Props = {
   values: BookableSpacePayload;
@@ -32,7 +33,7 @@ export function BookableSpaceFields({ values, set, machineTypes, typesError, pag
         {machineTime.picker(id + "-booked-machine")}
       </SettingsRow> : null}
       <SettingsRow label={t`Capacity`} htmlFor={id + "-capacity"} helper={t`Use 0 when no capacity is published.`}>
-        <input id={id + "-capacity"} className="desk-input w-full" type="number" min={0} value={values.capacity} onChange={event => set("capacity", Number(event.target.value))} />
+        <NumberInput id={id + "-capacity"} className="desk-input w-full" min={0} value={values.capacity} onChange={next => set("capacity", next)} />
       </SettingsRow>
       {machineKind ? null : <SettingsRow label={t`Machine type this room is for`} htmlFor={id + "-machine"} helper={t`Members need machine access for this type to book it.`}>
         <select id={id + "-machine"} className="desk-input w-full" value={values.machine_type ?? ""} onChange={event => set("machine_type", event.target.value ? Number(event.target.value) : null)}>

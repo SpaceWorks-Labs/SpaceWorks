@@ -3,6 +3,7 @@ import { RestrictedMarkdown } from "../../components/RestrictedMarkdown";
 import { Field, StatusPill } from "../../components/ui";
 import { bookingSectionKindLabel, sectionKinds, type BookingWebsite } from "../bookings/bookingWebsiteTypes";
 import { PrivateWebsiteImage } from "./PrivateWebsiteImage";
+import { CommitNumberBox } from "../../components/ui/CommitNumber";
 
 type Section = BookingWebsite["sections"][number];
 
@@ -28,7 +29,7 @@ export function BookingWebsiteSectionCard({ section, assets, spaceId, preview, e
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`HTTP(S) link`}><input className="desk-input w-full" disabled={!edit} type="url" maxLength={500} value={section.url} onChange={(e) => onChange({ url: e.target.value })} /></Field>
       <Field label={t`Gallery image`}><select className="desk-input w-full" disabled={!edit} value={section.asset_id ?? ""} onChange={(e) => onChange({ asset_id: Number(e.target.value) || null })}><option value="">{t`None`}</option>{assets?.map((asset) => <option value={asset.id} key={asset.id}>{asset.alt_text}</option>)}</select></Field>
-      <Field label={t`Position`}><input type="number" min={0} max={1000} className="desk-input w-full" disabled={!edit} value={section.position} onChange={(e) => onChange({ position: Number(e.target.value) })} /></Field>
+      <Field label={t`Position`}><CommitNumberBox live min={0} max={1000} className="desk-input w-full" disabled={!edit} value={section.position} onCommit={next => onChange({ position: next })} /></Field>
     </div>
     {edit ? <button className="desk-button-danger-outline w-fit" type="button" onClick={onRemove}>{t`Remove section`}</button> : null}
   </article>;

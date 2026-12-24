@@ -5,6 +5,7 @@ import { pageStickyActions } from "./stickyActions";
 import type { BookableSpace, BookableSpacePayload } from "./bookingsApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 /** A resource grantee holding `edit_details` changes only the descriptive fields of a space. */
 export function BookingDetailsEditor({ space, pending, onSubmit }: {
@@ -25,7 +26,7 @@ export function BookingDetailsEditor({ space, pending, onSubmit }: {
         </select></Field>
         <Field label={t`Description`} className="sm:col-span-2"><textarea className="desk-input min-h-24 w-full" value={description} onChange={(event) => set({ description: event.target.value })} /></Field>
         <Field label={t`Location`}><input className="desk-input w-full" maxLength={255} value={location} onChange={(event) => set({ location: event.target.value })} /></Field>
-        <Field label={t`Capacity`} hint={t`Use 0 when no capacity is published.`}><input className="desk-input w-full" type="number" min={0} value={capacity} onChange={(event) => set({ capacity: Number(event.target.value) })} /></Field>
+        <Field label={t`Capacity`} hint={t`Use 0 when no capacity is published.`}><NumberInput className="desk-input w-full" min={0} value={capacity} onChange={next => set({ capacity: next })} /></Field>
       </div>
     </SettingsSection>
     <CustomFormBuilder value={form} onChange={(custom_form) => set({ custom_form })} disabled={pending || !space.is_active} />

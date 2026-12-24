@@ -72,7 +72,11 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
     setOpen(false);
     if (submit.isSuccess) { submit.reset(); setTitle(""); setValues({}); }
   };
-  const form = <form className="mt-3 grid gap-2" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>
+  const form = <form className="mt-3 grid gap-2" onSubmit={event => {
+    event.preventDefault();
+    // Enter still sends a form whose button is gone or disabled.
+    if (!submit.isPending && !submit.isSuccess) submit.mutate();
+  }}>
     <label className="grid gap-1 text-sm">{t`Job title`}<input className="desk-input" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></label>
     <IntakeFields intake={schema.data} values={values} setValues={setValues} />
     <PricePreview makerspaceSlug={slug} request={{ domain: "machines", machine_id: machineId }} />

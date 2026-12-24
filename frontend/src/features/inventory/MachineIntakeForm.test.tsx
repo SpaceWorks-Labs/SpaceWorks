@@ -30,6 +30,10 @@ describe("structured machine intake", () => {
     fireEvent.change(await screen.findByLabelText("Job title"), { target: { value: "Cut panel" } });
     fireEvent.click(screen.getByRole("button", { name: "Request work" }));
     expect(await screen.findByRole("link", { name: "Track your job" })).toHaveAttribute("href", "/m/lab/machine-service/requests/tok-9");
+    // Enter in the filled title sends nothing more (screens-09-r2 F7).
+    fireEvent.submit(screen.getByLabelText("Job title").closest("form")!);
+    await waitFor(() => expect(screen.getByLabelText("Job title")).toHaveValue("Cut panel"));
+    expect(request.mock.calls.filter(([, , init]) => init?.method === "POST")).toHaveLength(1);
   });
   beforeEach(() => { request.mockReset(); });
   it("sends versioned typed fields, with blank optional numbers omitted", async () => {

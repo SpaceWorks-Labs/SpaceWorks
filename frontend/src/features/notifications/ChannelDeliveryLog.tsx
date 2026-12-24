@@ -8,6 +8,7 @@ import { useDeliveries, type Delivery } from "./channelsApi";
 import { notificationEventLabel } from "./notificationEventLabels";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const STATE_TONES: Record<Delivery["state"], Tone> = { accepted: "info", sent: "success", delivered: "success", read: "success",
   held: "warn", retrying: "warn", failed: "danger", skipped: "neutral" };
@@ -23,6 +24,7 @@ export function ChannelDeliveryLog({ makerspaceId, member = false, title = t`Del
 }) {
   const [page, setPage] = useState(1);
   const deliveries = useDeliveries(makerspaceId, page, member);
+  useStepBackPage(deliveries, page, setPage);
   const rows = deliveries.error ? [] : deliveries.data?.results ?? [];
   return <section aria-label={title} className="grid min-w-0 gap-3">
     <h3 className="title-section">{title}</h3>

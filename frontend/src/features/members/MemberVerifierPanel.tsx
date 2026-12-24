@@ -5,6 +5,7 @@ import { ConfirmDialog, ErrorText, Field, Pagination } from "../../components/ui
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { memberRequest } from "../../lib/api";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type PendingMember = { membership_id: number; display_name: string; username: string };
 type PendingPage = { results: PendingMember[]; next: string | null };
@@ -19,6 +20,7 @@ export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) 
     queryFn: () => memberRequest<PendingPage>(`/member/makerspaces/${makerspaceId}/verification?page=${page}`),
     retry: false,
   });
+  useStepBackPage(pending, page, setPage);
   const verify = useMutation({
     mutationFn: (verified: boolean) => memberRequest<{ display_name: string }>(`/member/makerspaces/${makerspaceId}/verification`, { method: "POST", body: JSON.stringify({ membership_id: Number(membershipId), verified }) }),
     onSuccess: () => {

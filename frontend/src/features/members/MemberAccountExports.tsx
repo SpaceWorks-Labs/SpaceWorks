@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountKey, exportDownload, ownExports, requestExport } from "./memberAccountApi";
 import { StructuredApiError } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const exportStatusLabel = (status: string) => {
   switch (status) {
@@ -37,6 +38,7 @@ export function MemberAccountExports({ makerspaceId }: { makerspaceId: number })
   const client = useQueryClient();
   const rows = useQuery({ queryKey: [...accountKey(makerspaceId), "exports", page], queryFn: () => ownExports(makerspaceId, page), retry: false,
     refetchInterval: (query) => query.state.data?.results.some((job) => ["pending", "running"].includes(job.status)) ? 5000 : false });
+  useStepBackPage(rows, page, setPage);
   const create = useMutation({ mutationFn: () => requestExport(makerspaceId), onSuccess: () => { setPage(1); void client.invalidateQueries({ queryKey: [...accountKey(makerspaceId), "exports"] }); } });
   const download = useMutation({ mutationFn: (id: string) => exportDownload(makerspaceId, id) });
   const dailyLimit = create.error instanceof StructuredApiError && create.error.status === 429;

@@ -13,6 +13,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /**
  * "Bring a guest" for an active member (decision 223 b). The answer is always the same sentence
@@ -28,6 +29,7 @@ export function BringAGuest({ makerspaceId, signUpHref = "" }: { makerspaceId: n
   const [page, setPage] = useState(1);
   const guests = useQuery({ queryKey: [...guestKeys.sponsored(makerspaceId), page], queryFn: () => guestMemberApi.sponsored(makerspaceId, page),
     retry: false, placeholderData: keepPreviousData });
+  useStepBackPage(guests, page, setPage);
   // #234 addendum 3(a): how many more guests this member may bring right now (the per-sponsor limit).
   const allowanceQuery = useMemberAllowances(makerspaceId);
   const allowance = allowanceQuery.data?.guest_passes ?? null;

@@ -9,6 +9,7 @@ import { formatMoney } from "../staff/paymentsApi";
 import { NoteDialog } from "./NoteDialog";
 import { financeApi, financeError, financeKeys, invalidateFinance, words, type Claim, type Confirmation } from "./financeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Deciding = { decision: "confirm" | "reject" } & ({ queue: "claim"; row: Claim } | { queue: "settlement"; row: Confirmation });
 
@@ -30,13 +31,14 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
   const [confirmationPage, setConfirmationPage] = useState(1);
   const claims = useQuery({ queryKey: [...financeKeys.claims(makerspaceId, "submitted"), claimPage],
     queryFn: () => financeApi.claims(makerspaceId, "submitted", claimPage), enabled: claimsOn });
+  useStepBackPage(claims, claimPage, setClaimPage);
   const confirmations = useQuery({ queryKey: [...financeKeys.confirmations(makerspaceId), confirmationPage],
     queryFn: () => financeApi.confirmations(makerspaceId, confirmationPage) });
+  useStepBackPage(confirmations, confirmationPage, setConfirmationPage);
   const decideClaim = useMutation({
     mutationFn: ({ row, decision, note }: { row: Claim; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideClaim(makerspaceId, row.id, decision, note),
     onSuccess: (row) => {
-      if (claimPage > 1 && claims.data?.results.length === 1) setClaimPage(claimPage - 1);
       invalidateFinance(client, makerspaceId);
       setMessage(row.status === "awaiting_confirmation" ? t`Recorded. A second person now confirms it.`
         : row.status === "confirmed" ? t`Claim confirmed.` : t`Claim rejected.`); },
@@ -45,7 +47,6 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
     mutationFn: ({ row, decision, note }: { row: Confirmation; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideConfirmation(makerspaceId, row.id, decision, note),
     onSuccess: (row) => {
-      if (confirmationPage > 1 && confirmations.data?.results.length === 1) setConfirmationPage(confirmationPage - 1);
       invalidateFinance(client, makerspaceId);
       setMessage(row.status === "confirmed" ? t`Settlement confirmed.` : t`Settlement rejected.`); },
   });

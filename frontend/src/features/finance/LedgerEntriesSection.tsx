@@ -12,6 +12,7 @@ import {
 } from "./financeApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** Expenses and other receipts in the caller's areas: record, open a receipt, void with a reason. */
 export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { makerspaceId: number; access: FinanceAccess; timeZone?: string }) {
@@ -24,6 +25,7 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
   useUnsavedWork(Boolean(voiding) && reason !== "");
   const params = new URLSearchParams({ page: String(page), ...(domain ? { domain } : {}) }).toString();
   const entries = useQuery({ queryKey: financeKeys.entries(makerspaceId, params), queryFn: () => financeApi.entries(makerspaceId, params) });
+  useStepBackPage(entries, page, setPage);
   const voidEntry = useMutation({
     mutationFn: () => financeApi.voidEntry(makerspaceId, voiding!.id, reason),
     onSuccess: () => { invalidateFinance(client, makerspaceId); setVoiding(null); setReason(""); },

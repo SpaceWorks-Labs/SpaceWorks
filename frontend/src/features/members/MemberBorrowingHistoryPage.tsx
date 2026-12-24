@@ -19,6 +19,7 @@ import { accountStatusRefusal, isRetryable } from "../../lib/api/errors";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** Account-only owner history, independent of the optional membership dashboard and payment rail. */
 export function MemberBorrowingHistoryPage() {
@@ -47,6 +48,7 @@ export function MemberBorrowingHistoryPage() {
   const currentOnly = restricted || !available;
   const history = useOwnBorrowingHistory(bootstrap?.makerspace.id, actorId, currentOnly ? "current" : period, page,
     !restoring && Boolean(actorId));
+  useStepBackPage(history, page, setPage);
   const accessError = accountStatusRefusal(identity.error) ? identity.error : accountStatusRefusal(history.error) ? history.error : null;
   const error = (accessError ? null : identity.error) || (accountStatusRefusal(history.error) ? null : history.error) || bootstrapQuery.error;
   if (error instanceof StructuredApiError && error.status === 401 && !accountStatusRefusal(error) && !bootstrapQuery.error) return <MemberAuthPanel makerspaceSlug={spaceSlug}

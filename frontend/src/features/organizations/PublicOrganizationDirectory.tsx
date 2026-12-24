@@ -12,6 +12,7 @@ import { DirectoryError, DirectoryState, OrganizationCard } from "./Organization
 import { isDirectoryOff, usePublicOrganizationDirectory } from "./publicDirectoryApi";
 import { isRetryable } from "../../lib/api/errors";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /**
  * `/organizations` (PP1): the opt-in public directory. An organization is listed only when the
@@ -24,6 +25,7 @@ export function PublicOrganizationDirectory() {
   const top = useRef<HTMLElement>(null);
   const search = useDebouncedValue(query.trim().slice(0, 100), 300);
   const list = usePublicOrganizationDirectory(page, search);
+  useStepBackPage(list, page, setPage);
   if (isDirectoryOff(list.error)) return <NotFoundPage />;
   const rows = list.data?.results ?? [];
   const total = list.data?.count ?? 0;

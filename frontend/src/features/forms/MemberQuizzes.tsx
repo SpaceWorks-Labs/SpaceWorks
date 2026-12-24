@@ -14,6 +14,7 @@ import { FormV2Fields } from "./FormV2Fields";
 import { quizKeys, quizMemberApi, type MemberAttempt, type MemberQuiz, type QuizStatus } from "./quizApi";
 import type { FieldErrors, FormState } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
 const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
@@ -126,6 +127,7 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   const query = search.trim();
   const list = useQuery({ queryKey: quizKeys.member(makerspaceId, query, page), queryFn: () => quizMemberApi.list(makerspaceId, query, page),
     retry: false, placeholderData: keepPreviousData });
+  useStepBackPage(list, page, setPage);
   // P7-F7: "Back to tests" puts focus back on the row's own Open button instead of <body>.
   const listRef = useRef<HTMLElement>(null);
   const origin = useRef<number | null>(null);

@@ -8,6 +8,7 @@ import { staffRequest } from "../../lib/api";
 import type { Page } from "./PersonalInbox";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 type Suppression = { id: number; address_hash: string; reason: string; created_at: string };
 
 export function SuppressionAdmin({ makerspaceId, embedded = false, dialogOpen, onDialogClose }: { makerspaceId: number; embedded?: boolean; dialogOpen?: boolean; onDialogClose?: () => void }) {
@@ -19,6 +20,7 @@ export function SuppressionAdmin({ makerspaceId, embedded = false, dialogOpen, o
   const key = ["notification-suppressions", makerspaceId];
   const path = `/integrations/makerspace/${makerspaceId}/email-suppressions`;
   const rows = useQuery({ queryKey: [...key, page], queryFn: () => staffRequest<Page<Suppression>>(`${path}?page=${page}`) });
+  useStepBackPage(rows, page, setPage);
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const add = useMutation({ mutationFn: () => staffRequest(path, { method: "POST", body: JSON.stringify({ address, reason }) }),
     onSuccess: () => { setAddress(""); onDialogClose?.(); refresh(); } });

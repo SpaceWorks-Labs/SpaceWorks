@@ -8,6 +8,7 @@ import { EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
 import { PagePager } from "../../../components/ui/PagePager";
 import { HOLDER_PAGE_SIZE, linkedInUrl, useCertificateImage, useCertificatePdf, useHolderName, useMyCertificates, type HolderCertificate } from "./certificateApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const STATUS: Record<HolderCertificate["status"], { label: string; tone: "success" | "info" | "danger" | "neutral" }> = {
   active: { label: t`Ready`, tone: "success" }, pending: { label: t`Being prepared`, tone: "info" },
@@ -55,6 +56,7 @@ function CertificateCard({ row, makerspaceId }: { row: HolderCertificate; makers
 export function MyCertificates({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const query = useMyCertificates(makerspaceId, page);
+  useStepBackPage(query, page, setPage);
   if (query.isLoading) return <LogoLoader label={t`Loading your certificates…`} />;
   if (query.isError) return <p role="alert" className="text-sm text-danger">{isRetryable(query.error) ? t`Your certificates could not be loaded. ` : refusalText(query.error)}{isRetryable(query.error) ? <button type="button" className="desk-button-ghost" onClick={() => { void query.refetch(); }}>{t`Try again`}</button> : null}</p>;
   if (!query.data?.results.length) return <EmptyState message={t`No certificates yet. They appear here once organisers issue them.`} />;

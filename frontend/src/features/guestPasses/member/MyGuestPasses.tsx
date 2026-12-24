@@ -15,6 +15,7 @@ import { entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, pas
 import { BoxArt } from "../../../components/BoxSpinner";
 import { requireUrl, safeDownloadOrExternalUrl } from "../../../lib/urlSafety";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const WALLET_LABELS: Record<string, string> = { apple: t`Add to Apple Wallet`, google: t`Save to Google Wallet` };
 
@@ -30,6 +31,7 @@ export function MyGuestPasses({ makerspaceId, paymentsHref, joinSlot }: {
   // The page is the last key part, so invalidating `guestKeys.mine` still refreshes every page (F9).
   const mine = useQuery({ queryKey: [...guestKeys.mine(makerspaceId), page], queryFn: () => guestMemberApi.mine(makerspaceId, page),
     retry: false, placeholderData: keepPreviousData });
+  useStepBackPage(mine, page, setPage);
   const accept = useMutation({
     mutationFn: ({ passId, version }: { passId: number; version?: string }) => guestMemberApi.acceptWaiver(makerspaceId, passId, version),
     onSuccess: () => { void client.invalidateQueries({ queryKey: guestKeys.mine(makerspaceId) }); void client.invalidateQueries({ queryKey: ["presence"] }); },

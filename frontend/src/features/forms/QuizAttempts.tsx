@@ -9,6 +9,7 @@ import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
 import { QuestionInput } from "./QuestionInput";
 import { quizKeys, quizStaffApi, type QuizStatus } from "./quizApi";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
 const statusText = (status: QuizStatus) => status === "passed" ? t`Passed` : status === "failed" ? t`Failed` : t`Awaiting grading`;
@@ -81,6 +82,7 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
     queryKey: quizKeys.attempts(makerspaceId, quizId, filters, page),
     queryFn: () => quizStaffApi.attempts(makerspaceId, quizId, filters, page),
   });
+  useStepBackPage(list, page, setPage);
   const exportCsv = useMutation({ mutationFn: () => quizStaffApi.exportAttempts(makerspaceId, quizId, filters) });
   const rows = list.data?.results ?? [];
   return <section aria-label={t`Attempts`} className="grid gap-3">

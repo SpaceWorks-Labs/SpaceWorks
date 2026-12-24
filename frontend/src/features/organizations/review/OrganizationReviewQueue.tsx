@@ -5,6 +5,7 @@ import { OrganizationReviewDrawer } from "./OrganizationReviewDrawer";
 import { REVIEW_STATUSES, reviewStatusLabels, reviewStatusTone, useReviewQueue, type ReviewQueueRow, type ReviewStatus } from "./reviewApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const emptyCopy = (): Record<ReviewStatus, string> => ({
   pending_review: t`Nothing waiting. New organizations appear here when review is required before they go live.`,
@@ -20,6 +21,7 @@ export function OrganizationReviewQueue() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<ReviewQueueRow | null>(null);
   const queue = useReviewQueue(status, page);
+  useStepBackPage(queue, page, setPage);
   const rows = queue.data?.results ?? [];
   return <div className="grid gap-4">
     <Field label={t`Status`} className="max-w-xs">

@@ -7,6 +7,7 @@ import { QueryContent } from "../../components/layouts/LayoutFrame";
 import { memberRequest, memberRequestBlob, staffRequest, staffRequestBlob } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const kindLabel = (kind: PaymentDocument["kind"]) =>
   kind === "receipt" ? t`Receipt` : kind === "credit_note" ? t`Credit note` : t`Bill`;
@@ -30,6 +31,7 @@ export function PaymentDocuments({ makerspaceId, audience, initiallyExpanded = f
     enabled: expanded,
     refetchInterval: expanded ? 30_000 : false,
   });
+  useStepBackPage(documents, page, setPage);
   const download = useMutation({
     mutationFn: async (document: PaymentDocument) => {
       const grant = await request<{ url: string; expires_in: number }>(`${base}/payment-documents/${document.id}/download-url`);

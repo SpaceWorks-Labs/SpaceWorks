@@ -9,6 +9,7 @@ import { guestErrorText } from "../../guestPasses/api";
 import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundMemberApi, type MemberItem } from "./api";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /**
  * Items waiting to be claimed (decision 980). "This is mine" only raises a request for staff to check. Renders nothing
@@ -21,6 +22,7 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
   useUnsavedWork(asking !== null && note !== "");
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: lostFoundKeys.member(makerspaceId, page), queryFn: () => lostFoundMemberApi.list(makerspaceId, page), retry: false });
+  useStepBackPage(query, page, setPage);
   const claim = useMutation({
     mutationFn: (item: MemberItem) => lostFoundMemberApi.claim(makerspaceId, item.id, note.trim()),
     onSuccess: () => { setAsking(null); setNote(""); return client.invalidateQueries({ queryKey: ["member", "lost-found", makerspaceId] }); },

@@ -16,6 +16,7 @@ export function PublicEvidenceUpload({
   disabled = false,
   onUploaded,
   contactEmail,
+  contactCode = "",
 }: {
   slug: string;
   evidenceType: "issue" | "return";
@@ -23,6 +24,8 @@ export function PublicEvidenceUpload({
   onUploaded: (evidenceId: number | null, evidenceGrant?: string) => void;
   // Account-less upload (#91): the borrower's email, which the returned grant is bound to.
   contactEmail?: string;
+  // The code sent to that email: the server checks it before it opens an upload, and the handover spends it.
+  contactCode?: string;
 }) {
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [error, setError] = useState("");
@@ -33,7 +36,8 @@ export function PublicEvidenceUpload({
   );
   const label = evidenceType === "issue" ? t`Issue photo` : t`Return photo`;
   const needsEmail = contactEmail !== undefined && !contactEmail.includes("@");
-  const busy = disabled || status === "uploading" || needsEmail;
+  const needsCode = contactEmail !== undefined && !needsEmail && !/^\d{6}$/.test(contactCode);
+  const busy = disabled || status === "uploading" || needsEmail || needsCode;
 
   // Callers pass an inline callback, so its identity changes every render; reset only when the
   // evidence type or contact email changes, through the latest callback, or a finished upload would be discarded.
@@ -60,7 +64,7 @@ export function PublicEvidenceUpload({
         evidence_type: evidenceType,
         content_type: imageUploadMime(file),
         size: file.size, size_bytes: file.size,
-        ...(contactEmail !== undefined ? { contact_email: contactEmail } : {}),
+        ...(contactEmail !== undefined ? { contact_email: contactEmail, email_code: contactCode } : {}),
       });
       await uploadPublicEvidenceFile(presigned, file);
       if (generation !== uploadGeneration.current) return;
@@ -83,6 +87,7 @@ export function PublicEvidenceUpload({
     <div className="grid min-w-0 gap-2">
       <p className="text-sm font-semibold text-ink">{label}</p>
       {needsEmail ? <p className="text-sm text-muted">{t`Enter your email above before adding the photo.`}</p> : null}
+      {needsCode ? <p className="text-sm text-muted">{t`Enter the code we emailed you before adding the photo.`}</p> : null}
       {cameraSupported ? (
         <button className="desk-button w-full" type="button" aria-label={status === "done" ? t`Retake with camera for ${label}` : t`Take photo with camera for ${label}`} disabled={busy} onClick={() => setCameraOpen(true)}>
           <Camera aria-hidden="true" size={18} />

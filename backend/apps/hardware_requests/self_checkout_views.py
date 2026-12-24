@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.evidence.models import EvidencePhoto
+from apps.hardware_requests.contact_verification import check_code
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import PublicToolLoan
 from apps.hardware_requests.kit_contact_preview import ContactKitPreviewInputSerializer, contact_kit_rows
@@ -85,6 +86,8 @@ class PublicToolEvidenceUploadUrlView(_PublicToolView):
             serializer = ContactEvidenceUrlRequestSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             data = serializer.validated_data
+            # Each presign reserves the space's storage, so the address is proven first; the handover spends the code.
+            check_code(makerspace, data["contact_email"], data["email_code"])
             return contact_flow.issue_upload(
                 makerspace, data, uploader=contact_flow.principal(makerspace), actor=None,
                 contact_email=data["contact_email"],

@@ -102,6 +102,7 @@ def test_public_photo_upload_is_email_bound_and_staged(source, gate, native, mon
     w.space.enabled_modules = [k for k in w.space.enabled_modules if k not in {"member_accounts", "membership"}]
     w.space.save(update_fields=["enabled_modules"])
     client = client_for(w.manager, w.space, native) if native else APIClient()
+    challenge = otp(w.space, "pat@example.test")
     _, feature, parent = SOURCES[source]
     key = feature if gate == "feature" else parent
     seen = []
@@ -117,10 +118,12 @@ def test_public_photo_upload_is_email_bound_and_staged(source, gate, native, mon
         assert storage.owns_key(grant["k"], w.space.pk) and seen[-1] == (grant["k"], "image/png")
         assert response.data["upload"]["url"].endswith(storage.staging_key(grant["k"]))
         assert not IssueReport.objects.filter(makerspace=w.space).exists()
+        challenge.refresh_from_db()
+        assert challenge.consumed_at is None  # the report spends the code, the photo only proves it
 
     prove(w.space, {"origin": w.origin}, key,
           lambda c: send(c or client, "public-issue-photo-upload", ["g3-no-such-space" if c else w.space.slug], "post",
-                         {"contact_email": "pat@example.test", "content_type": "image/png"}), check,
+                         {"contact_email": "pat@example.test", "content_type": "image/png", "email_code": "752903"}), check,
           status=201, off=(404, "capability_disabled"), outsiders=[(APIClient(), (404, "not_found"))])
 
 

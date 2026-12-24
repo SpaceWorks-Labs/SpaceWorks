@@ -188,8 +188,8 @@ export function PublicSelfCheckoutPage() {
         {contact.details ? <ContactFields contact={contact.details} /> : null}
         <p className="text-sm text-muted">{mode === "checkout" ? t`Take a photo of the tool, then scan its QR label.` : t`Take a return photo and describe its condition, then scan its QR label.`}</p>
         {contact.photoNeeded && !(mode === "checkout" ? issueEvidenceId : returnEvidenceId) ? <p className="text-sm text-muted">{t`Your email changed. Add the photo again.`}</p> : null}
-        {mode === "checkout" ? <PublicEvidenceUpload key={`issue-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="issue" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }} />
-          : <><PublicEvidenceUpload key={`return-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="return" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }} />
+        {mode === "checkout" ? <PublicEvidenceUpload key={`issue-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="issue" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} contactCode={contact.code} onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }} />
+          : <><PublicEvidenceUpload key={`return-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="return" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} contactCode={contact.code} onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }} />
             <label className="grid gap-2 text-sm font-semibold">{t`Return condition notes`}<textarea className="desk-input min-h-24 w-full resize-y font-normal" required value={returnRemark} onChange={event => setReturnRemark(event.target.value)} /></label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-brand" checked={reportProblem}
@@ -204,7 +204,7 @@ export function PublicSelfCheckoutPage() {
         {canScan && !scannedPayload ? <ToolCodeEntry onCode={scanTool} disabled={loanMutation.isPending} /> : null}
         <KitChecklistCapture checklist={kits} />
       </fieldset>} />
-    {scannerOpen ? <QrScanner onClose={() => setScannerOpen(false)} onScan={scanTool} /> : null}
+    {scannerOpen ? <QrScanner feedback={null} onClose={() => setScannerOpen(false)} onScan={scanTool} /> : null}
     <SiteFooter branding={bootstrap?.branding} />
   </div>;
 }

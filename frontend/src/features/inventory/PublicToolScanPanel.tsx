@@ -5,7 +5,6 @@ import { CircleCheck, QrCode } from "lucide-react";
 
 import { SegmentedControl } from "../../components/ui";
 import QrScanner from "../../components/ui/QrScanner";
-import type { PublicToolLoan } from "../../types/inventory";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { publicToolChecklist, publicToolCheckout, publicToolReturn } from "./api";
@@ -13,6 +12,7 @@ import { PublicEvidenceUpload } from "./PublicEvidenceUpload";
 import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
 import { KitChecklistCapture, useKitChecklist, toolChecklistRequest } from "./KitChecklist";
+import { ResultCard } from "./PublicToolResultCard";
 import { ToolCodeEntry } from "./ToolCodeEntry";
 
 type PublicToolScanPanelProps = {
@@ -25,25 +25,6 @@ type PublicToolScanPanelProps = {
 };
 
 type Mode = "checkout" | "return";
-
-function LoanResult({ loan }: { loan: PublicToolLoan }) {
-  return (
-    <div className="rounded-xl border border-success bg-success px-3 py-2 text-on-success dark:bg-success-soft dark:text-success-ink">
-      <h3 className="title-section break-words text-on-success dark:text-success-ink">
-        {loan.status === "returned" ? t`Returned` : t`Checked out`}: {loan.items.map((item) => item.product_name).join(", ") || t`Tool loan`}
-      </h3>
-      <p className="mt-1 break-all code-text text-xs">{loan.public_token}</p>
-      <div className="mt-2 space-y-1">
-        {loan.items.map((item, index) => (
-          <div className="flex justify-between gap-3 text-sm" key={`${index}-${item.product_name}`}>
-            <span className="min-w-0 break-words">{item.product_name}</span>
-            <span className="shrink-0 tabular-nums">x{item.quantity}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** One numbered step. Every step is full width: this panel can be a 300px column beside the catalogue. */
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -194,7 +175,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
             slug={makerspaceSlug}
             evidenceType="issue"
             disabled={checkout.isPending}
-            contactEmail={contact.uploadEmail}
+            contactEmail={contact.uploadEmail} contactCode={contact.code}
             onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }}
           />
         </div>
@@ -204,7 +185,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
             slug={makerspaceSlug}
             evidenceType="return"
             disabled={returnTool.isPending}
-            contactEmail={contact.uploadEmail}
+            contactEmail={contact.uploadEmail} contactCode={contact.code}
             onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }}
           />
           <label className="grid gap-1">
@@ -255,9 +236,10 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
           {error}
         </p>
       ) : null}
-      {result ? <LoanResult loan={result} /> : null}
+      {result ? <ResultCard result={result} /> : null}
       {scannerOpen ? (
         <QrScanner
+          feedback={null}
           onClose={() => setScannerOpen(false)}
           onScan={(scanned) => {
             setScannedToken(scanned);

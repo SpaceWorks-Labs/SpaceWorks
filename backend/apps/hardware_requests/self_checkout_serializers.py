@@ -94,6 +94,7 @@ class ContactToolScanSerializer(_ContactFields, PublicToolScanSerializer):
 
 class ContactEvidenceUrlRequestSerializer(PublicToolEvidenceUrlRequestSerializer):
     contact_email = serializers.EmailField(max_length=254)
+    email_code = serializers.RegexField(r"^\d{6}$", write_only=True)
 
 
 class PublicToolEvidenceUrlResponseSerializer(EvidenceUrlResponseSerializer):

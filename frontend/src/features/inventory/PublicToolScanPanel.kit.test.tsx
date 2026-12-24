@@ -55,7 +55,7 @@ it("clears the spent scan after a checkout, so the same tool is not checked out 
   await photoAndScan();
   await waitFor(() => expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
-  expect(await screen.findByRole("heading", { name: "Checked out: Drill kit" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Drill kit" })).toBeVisible();
   expect(screen.queryByText("Tool scanned")).toBeNull();
   expect(screen.getByRole("button", { name: "Scan QR with camera" })).toBeVisible();
 });

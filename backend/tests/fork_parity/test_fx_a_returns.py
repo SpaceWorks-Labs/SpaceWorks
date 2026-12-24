@@ -276,7 +276,7 @@ def test_contact_borrower_can_confirm_return_when_lending_is_off(monkeypatch):
     presign(monkeypatch)
     space = _space("contact-return-drain")
     qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
-    photo_id, grant = _upload(space, "issue")
+    photo_id, grant = _upload(space, "issue", sent)
     check(_post(space, "tools/checkout", {
         "payload": qr.payload, "evidence_id": photo_id, "evidence_grant": grant,
         **_contact(email_code=_code(space, sent)),
@@ -287,7 +287,7 @@ def test_contact_borrower_can_confirm_return_when_lending_is_off(monkeypatch):
     other = _post(space, "requests/email-code", {"email": "another@example.test"})
     assert other.status_code == 202 and not other.data
     assert len(sent) == count
-    return_id, return_grant = _upload(space, "return")
+    return_id, return_grant = _upload(space, "return", sent)
     check(_post(space, "tools/return", {
         "payload": qr.payload, "evidence_id": return_id, "evidence_grant": return_grant,
         "remark": "Returned after the switch was turned off", **_contact(email_code=_code(space, sent)),

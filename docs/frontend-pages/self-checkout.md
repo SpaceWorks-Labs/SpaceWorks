@@ -17,7 +17,7 @@ Scan an eligible tool, follow the issue or return steps and attach evidence. Ret
 
 ## Backend it talks to
 
-POST `/public/:slug/tools/evidence-url`, `/public/:slug/tools/checkout` and `/public/:slug/tools/return`. The file uploads to the presigned destination. Kit previews use `/public/:slug/tools/checklist` and `['kit-checklist-preview', path, token]`.
+POST `/public/:slug/tools/evidence-url`, `/public/:slug/tools/checkout` and `/public/:slug/tools/return`. Without an account, the photo URL needs the emailed code (`email_code`); it is checked there and spent by the checkout or return. The file uploads to the presigned destination. Kit previews use `/public/:slug/tools/checklist` and `['kit-checklist-preview', path, token]`.
 
 ## Source
 

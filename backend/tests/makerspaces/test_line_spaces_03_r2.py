@@ -69,6 +69,23 @@ def test_failed_re_delete_backs_off_720_minutes_and_frees_the_queue(monkeypatch,
     assert processed == [stuck.pk, healthy.pk]
 
 
+@pytest.mark.django_db
+def test_one_sweep_releases_every_expired_upload_and_only_some_rechecks(monkeypatch, settings):
+    """PM-F1: an abandoned upload holds its space's storage, so no batch size may leave some for later."""
+    settings.AWS_S3_ENDPOINT_URL = ""
+    monkeypatch.setattr(storage_reservation_cleanup, "RECHECKS_PER_SWEEP", 2)
+    due = timezone.now() - timedelta(hours=1)
+    space = kiosk_space("receipt-drain")
+    abandoned = [_receipt(space, f"abandoned-{n}", due).pk for n in range(5)]
+    for n in range(4):
+        _receipt(space, f"released-{n}", due - timedelta(hours=1), released=True)
+    processed = []
+    monkeypatch.setattr(storage_reservation_cleanup, "cleanup", lambda pk: processed.append(pk) or True)
+
+    assert storage_reservation_cleanup.sweep() == 7
+    assert processed[:5] == abandoned
+
+
 def test_volunteer_block_under_fifteen_minutes_is_refused_at_the_boundary():
     with pytest.raises(ValidationError) as refused:
         community_policy.update_policy(None, None, {"volunteer_minutes_per_credit": 14})

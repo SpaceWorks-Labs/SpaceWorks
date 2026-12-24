@@ -98,7 +98,7 @@ it("names a finished checkout in words rather than a raw status", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
   await waitFor(() => { expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Check out" })).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
-  expect(await screen.findByRole("heading", { name: "Checked out: Drill" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Drill" })).toBeVisible();
 });
 
 it.each(["checkout", "return"] as const)("requires new %s evidence after an email change", async mode => {
@@ -113,10 +113,16 @@ it.each(["checkout", "return"] as const)("requires new %s evidence after an emai
   }
   const email = screen.getByLabelText("Email (staff only)");
   fireEvent.change(email, { target: { value: "first@example.test" } });
+  // Both photo steps are mounted; only the chosen mode's one is shown.
+  const hints = screen.getAllByText("Enter the code we emailed you before adding the photo.");
+  expect(hints[mode === "return" ? 1 : 0]).toBeVisible();
+  expect(screen.getByLabelText(mode === "return" ? "Return photo" : "Issue photo")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Email code"), { target: { value: "654321" } });
   // The upload control is keyed to the email its grant is bound to, so read it after the email is typed.
   const photo = screen.getByLabelText(mode === "return" ? "Return photo" : "Issue photo");
   fireEvent.change(photo, { target: { files: [new File(["x"], "tool.jpg", { type: "image/jpeg" })] } });
   expect(await screen.findByText("Photo uploaded")).toBeVisible();
+  expect(requestPublicEvidenceUpload).toHaveBeenCalledWith("lab", expect.objectContaining({ contact_email: "first@example.test", email_code: "654321" }));
   fireEvent.change(email, { target: { value: "second@example.test" } });
   expect(screen.queryByText("Photo uploaded")).toBeNull();
   expect(screen.getByText("Your email changed. Add the photo again.")).toBeVisible();
@@ -128,4 +134,19 @@ it.each(["checkout", "return"] as const)("requires new %s evidence after an emai
   expect(screen.getByRole("button", { name: mode === "return" ? "Return" : "Check out" })).toBeDisabled();
   expect(publicToolCheckout).not.toHaveBeenCalled();
   expect(publicToolReturn).not.toHaveBeenCalled();
+});
+
+it("says when the tool is due back and keeps the loan's code off the screen (screens-09 F11)", async () => {
+  publicToolCheckout.mockResolvedValue({ status: "checked_out", public_token: "tok-secret", due_at: "2026-12-24T10:00:00Z", time_zone: "UTC",
+    items: [{ product_name: "Drill", quantity: 1 }] });
+  renderPanel();
+  fireEvent.change(screen.getByLabelText("Issue photo"), { target: { files: [new File(["x"], "drill.jpg", { type: "image/jpeg" })] } });
+  await screen.findByText("Photo uploaded");
+  fireEvent.click(screen.getByRole("button", { name: "Scan QR with camera" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
+  const checkout = screen.getByRole("button", { name: "Check out" });
+  await waitFor(() => { expect(checkout).toBeEnabled(); expect(checkout).not.toHaveAttribute("aria-disabled"); });
+  fireEvent.click(checkout);
+  expect(await screen.findByText(/due .*2026/)).toBeVisible();
+  expect(screen.queryByText(/tok-secret/)).toBeNull();
 });

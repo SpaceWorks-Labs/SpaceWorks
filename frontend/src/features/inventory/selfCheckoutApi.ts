@@ -39,6 +39,7 @@ export function requestPublicEvidenceUpload(
     content_type: string;
     size?: number; size_bytes?: number;
     contact_email?: string;
+    email_code?: string;
   },
 ) {
   return tenantPublicRequest<PublicEvidenceUploadResponse>(

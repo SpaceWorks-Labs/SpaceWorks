@@ -60,8 +60,9 @@ def _post(space, path, body, client=None):
     return (client or APIClient(REMOTE_ADDR="10.9.8.7")).post(f"/api/v1/public/{space.slug}/{path}", body, format="json")
 
 
-def _upload(space, kind, email="ada@example.test"):
-    response = _post(space, "tools/evidence-url", {"evidence_type": kind, "content_type": "image/png", "contact_email": email})
+def _upload(space, kind, mailbox, email="ada@example.test"):
+    response = _post(space, "tools/evidence-url", {"evidence_type": kind, "content_type": "image/png", "contact_email": email,
+                                                   "email_code": _code(space, mailbox, email)})
     assert response.status_code == 201, response.data
     return response.data["evidence_id"], response.data["evidence_grant"]
 
@@ -95,7 +96,7 @@ def test_with_member_accounts_anonymous_self_checkout_is_a_401():
 def test_account_less_checkout_and_return_with_a_confirmed_email(mailbox):
     space = _space("sc-contact")
     qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
-    evidence_id, grant = _upload(space, "issue")
+    evidence_id, grant = _upload(space, "issue", mailbox)
     assert EvidencePhoto.objects.get(pk=evidence_id).uploaded_by_id == Makerspace.objects.get(pk=space.pk).anonymous_requester_id
 
     checkout = _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": evidence_id, "evidence_grant": grant,
@@ -108,7 +109,7 @@ def test_account_less_checkout_and_return_with_a_confirmed_email(mailbox):
     assert request.anonymous_idempotency_key_fingerprint and request.anonymous_payload_fingerprint
     assert AuditLog.objects.get(action="public_tool.checked_out").actor is None
 
-    return_id, return_grant = _upload(space, "return")
+    return_id, return_grant = _upload(space, "return", mailbox)
     returned = _post(space, "tools/return", {"payload": qr.payload, "evidence_id": return_id, "evidence_grant": return_grant,
                                              "remark": "All good", **_contact(email_code=_code(space, mailbox))})
     assert returned.status_code == 200, returned.data
@@ -120,7 +121,7 @@ def test_account_less_checkout_and_return_with_a_confirmed_email(mailbox):
 def test_a_photo_uploaded_for_another_email_is_refused(mailbox):
     space = _space("sc-grant")
     qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
-    evidence_id, grant = _upload(space, "issue", email="victim@example.test")
+    evidence_id, grant = _upload(space, "issue", mailbox, email="victim@example.test")
 
     response = _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": evidence_id, "evidence_grant": grant,
                                                **_contact(email_code=_code(space, mailbox))})
@@ -133,12 +134,12 @@ def test_a_photo_uploaded_for_another_email_is_refused(mailbox):
 def test_another_borrower_cannot_return_the_tool(mailbox):
     space = _space("sc-other-returner")
     qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
-    evidence_id, grant = _upload(space, "issue")
+    evidence_id, grant = _upload(space, "issue", mailbox)
     assert _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": evidence_id, "evidence_grant": grant,
                                            **_contact(email_code=_code(space, mailbox))}).status_code == 201
 
     other = "mallory@example.test"
-    return_id, return_grant = _upload(space, "return", email=other)
+    return_id, return_grant = _upload(space, "return", mailbox, email=other)
     response = _post(space, "tools/return", {"payload": qr.payload, "evidence_id": return_id, "evidence_grant": return_grant,
                                              "remark": "Took it", **_contact(email=other, email_code=_code(space, mailbox, other))})
 
@@ -152,7 +153,7 @@ def test_a_signed_in_caller_also_needs_the_contact_details(mailbox):
     qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
     client = APIClient(REMOTE_ADDR="10.9.8.6")
     client.force_authenticate(User.objects.create_user(username="sc-staffish", email="s@e.test"))
-    evidence_id, grant = _upload(space, "issue")
+    evidence_id, grant = _upload(space, "issue", mailbox)
 
     response = _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": evidence_id}, client)
 
@@ -164,14 +165,38 @@ def test_account_less_checkout_needs_its_own_switch_but_returns_stay_open(mailbo
     """#95: the account-less checkout is its own per-space switch, off by default."""
     space = _space("sc-switch-off", switch=False)
 
+    code = _code(space, mailbox)
     issue = _post(space, "tools/evidence-url", {"evidence_type": "issue", "content_type": "image/png",
-                                                "contact_email": "ada@example.test"})
+                                                "contact_email": "ada@example.test", "email_code": code})
     returning = _post(space, "tools/evidence-url", {"evidence_type": "return", "content_type": "image/png",
-                                                    "contact_email": "ada@example.test"})
+                                                    "contact_email": "ada@example.test", "email_code": code})
 
     assert issue.status_code == 403
     assert returning.status_code == 201, returning.data
     assert AuditLog.objects.filter(action="evidence.upload_url_issued", actor__isnull=True).count() == 1
+
+
+@override_settings(API_CLIENT_AUTH_REQUIRED=False)
+def test_a_photo_upload_needs_the_email_code_and_does_not_spend_it(mailbox):
+    """PM-F1: every presign reserves the space's storage, so an unproven address gets none."""
+    from apps.makerspaces.models import StorageQuotaReservation
+
+    space = _space("sc-photo-code")
+    qr = make_qr(space, make_product(space, public_self_checkout_enabled=True))
+    body = {"evidence_type": "issue", "content_type": "image/png", "contact_email": "ada@example.test"}
+    code = _code(space, mailbox)
+    wrong = "000000" if code != "000000" else "111111"
+
+    for refused in (_post(space, "tools/evidence-url", body), _post(space, "tools/evidence-url", {**body, "email_code": wrong})):
+        assert refused.status_code == 400 and "email_code" in refused.data
+    assert not EvidencePhoto.objects.filter(makerspace=space).exists()
+    assert not StorageQuotaReservation.objects.filter(makerspace=space).exists()
+
+    upload = _post(space, "tools/evidence-url", {**body, "email_code": code})
+    assert upload.status_code == 201, upload.data
+    checkout = _post(space, "tools/checkout", {"payload": qr.payload, "evidence_id": upload.data["evidence_id"],
+                                               "evidence_grant": upload.data["evidence_grant"], **_contact(email_code=code)})
+    assert checkout.status_code == 201, checkout.data
 
 
 def test_the_switch_is_registered_off_by_default():
@@ -200,7 +225,7 @@ def test_account_less_kit_preview_checks_the_code_without_spending_it(mailbox):
     from apps.accounts.models import EmailVerificationChallenge
 
     space, qr = _kit_space("sc-kit")
-    evidence_id, grant = _upload(space, "issue")
+    evidence_id, grant = _upload(space, "issue", mailbox)
     code = _code(space, mailbox)
 
     preview = _post(space, "tools/checklist", {"payload": qr.payload, "phase": "issue",

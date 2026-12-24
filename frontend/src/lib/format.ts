@@ -16,22 +16,26 @@ export function formatLocale(): string {
 type DateInput = Date | string | number;
 const asDate = (value: DateInput) => (value instanceof Date ? value : new Date(value));
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// One guard for every formatter (line-web-04a-r3 F3): a zone this browser does not know (the server's zone data can be
+// newer) makes Intl throw RangeError and would take down a whole list. It falls back to the reader's zone instead.
+const safeZone = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions =>
+  options.timeZone && !knownZone(options.timeZone) ? { ...options, timeZone: undefined, timeZoneName: undefined } : options;
 
 export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
   // Date-only strings carry a calendar day. Parse and format them in the same zone.
   const calendarDate = typeof value === "string" && CALENDAR_DATE.test(value);
-  return asDate(value).toLocaleDateString(formatLocale(), calendarDate ? { ...options, timeZone: "UTC" } : options);
+  return asDate(value).toLocaleDateString(formatLocale(), calendarDate ? { ...options, timeZone: "UTC" } : safeZone(options));
 }
 
 export function formatTime(value: DateInput, options: Intl.DateTimeFormatOptions = { timeStyle: "short" }): string {
-  return asDate(value).toLocaleTimeString(formatLocale(), options);
+  return asDate(value).toLocaleTimeString(formatLocale(), safeZone(options));
 }
 
 export function formatDateTime(
   value: DateInput,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
 ): string {
-  return asDate(value).toLocaleString(formatLocale(), options);
+  return asDate(value).toLocaleString(formatLocale(), safeZone(options));
 }
 
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {

@@ -20,6 +20,7 @@ import { PublicEventCard } from "./PublicEventCard";
 import { publicErrorState } from "./publicErrorState";
 import { formatSlug } from "./PublicInventoryParts";
 import { useTenantBootstrap } from "./usePublicInventory";
+import { knownZone } from "../../lib/format";
 
 import type { PublicEventDetail as PublicEvent } from "../events/eventTicketTypes";
 
@@ -112,7 +113,7 @@ export function PublicEventsPage() {
           {showPrice && group.items[0]?.series?.id && group.items[0].series.passes_enabled ? <a className="mt-2 inline-flex text-sm font-semibold text-brand-ink underline"
             href={tenantPath(`member/series/${group.items[0].series.id}/passes`)}>{t`Buy a series pass`}</a> : null}</div> : null}
         <div className="grid gap-5">{group.items.map(item => <PublicEventCard key={item.public_token} event={item} href={tenantPath(`events/${item.public_token}`)}
-          timeZone={item.timezone_name || discovery.timeZone} calendarPending={calendarToken === item.public_token} onCalendar={() => downloadCalendar(item)}
+          timeZone={knownZone(item.timezone_name) ?? discovery.timeZone} calendarPending={calendarToken === item.public_token} onCalendar={() => downloadCalendar(item)}
           calendarError={calendarError?.token === item.public_token ? calendarError.message : undefined} showPrice={showPrice} ordersEnabled={Boolean(bootstrap?.features.includes("events.orders"))} />)}</div>
       </section>)}</div>
     </PublicLayout>

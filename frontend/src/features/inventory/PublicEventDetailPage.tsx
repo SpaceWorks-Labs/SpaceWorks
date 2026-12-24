@@ -38,6 +38,7 @@ import { useEventSponsorsQuery } from "../donations/useEventSponsors";
 import { PublicPrizes, usePublicPrizes } from "../events/prizes";
 import { EventShopOfferList } from "../shop/EventShopOffers";
 import { eventOffersEnabled, useEventShopOffers } from "../shop/eventOffersApi";
+import { knownZone } from "../../lib/format";
 
 /** WP2 mounts this component on both central and tenant-domain event routes. */
 /** #178: the hackathon's stage deadlines (event detail only; hand-typed until the client is regenerated). */
@@ -90,7 +91,8 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
   const mobileLabel = !event ? t`View event` : member === false ? t`Become a member` : eventActionLabel(event, ordersEnabled);
   const showCount = event?.show_registration_count !== false && event?.registration_count != null;
   // Decision 627: event times on the event's own clock (UIUX-AUDIT-1.0.0 UX-A), not the visitor's device.
-  const eventZone = event?.timezone_name || bootstrap?.makerspace.timezone || undefined;
+  // An unknown zone name falls back to the space's (line-web-04a-r3 F3).
+  const eventZone = knownZone(event?.timezone_name) ?? knownZone(bootstrap?.makerspace.timezone);
   const when = (value: string) => formatEventDateTime(value, eventZone);
   const cutoff = event?.effective_registration_cutoff_at ? t`Closed ${ph({ when: when(event.effective_registration_cutoff_at) })}.` : "";
   // A closed organization event keeps its admission form: an owned registration may still need its consent renewed.

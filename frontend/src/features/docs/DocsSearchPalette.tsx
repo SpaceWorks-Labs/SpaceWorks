@@ -6,6 +6,7 @@ import { useTransitionNavigate } from "../../lib/motion";
 import { searchDocs } from "./docsIndex";
 import type { DocsSearchHit } from "./docsTypes";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { LiveAnnouncer } from "../../components/ui/EmptyState";
 
 export function docsSearchShortcut() {
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -61,6 +62,8 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
         if (event.key === "Escape") { event.preventDefault(); onClose(); }
         if (event.key === "Tab") { event.preventDefault(); input.current?.focus(); }
       }}>
+      {/* Its own region inside the aria-modal palette, or "Nothing matches" is sent to the page behind it. */}
+      <LiveAnnouncer independent>
       <div className="sw-doc-palette-input">
         <SearchField bare clearOnEscape={false} ref={input} role="combobox" aria-expanded={results.length > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={results.length ? optionId(selected) : undefined} aria-label={t`Search the documentation`}
@@ -89,6 +92,7 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
         : <p className="px-5 py-8 text-center text-muted">{t`Type to search every page, section and API endpoint.`}</p>}
       <p className="sw-doc-palette-foot"><span><kbd className="sw-doc-kbd">↑</kbd> <kbd className="sw-doc-kbd">↓</kbd> {t`to move`}</span>
         <span><kbd className="sw-doc-kbd">↵</kbd> {t`to open`}</span></p>
+      </LiveAnnouncer>
     </div>
   </div>;
 }

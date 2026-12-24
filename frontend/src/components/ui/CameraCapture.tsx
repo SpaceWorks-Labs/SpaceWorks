@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CameraTorch } from "./CameraTorch";
+import { LiveAnnouncer } from "./EmptyState";
 
 import {
   consumePendingRestore,
@@ -229,6 +230,8 @@ function OpenCameraCapture({ onClose, onCapture, label }: Omit<CameraCaptureProp
       onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}
     >
       <div ref={panelRef} role="dialog" aria-modal={amTop ? "true" : undefined} aria-labelledby={titleId} tabIndex={-1} className="sw-camera-panel sw-camera flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-xl border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-overlay outline-none sm:max-h-[90dvh] sm:rounded-lg sm:pb-4">
+        {/* Its own region inside the aria-modal layer: the layer below is inert, so a message sent there is never read. */}
+        <LiveAnnouncer independent>
         <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
         <div aria-live="assertive" aria-atomic="true">
           {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -254,6 +257,7 @@ function OpenCameraCapture({ onClose, onCapture, label }: Omit<CameraCaptureProp
         )}
         <button className="desk-button min-h-11 w-full" type="button" onClick={close}>{t`Cancel`}</button>
         {!captured ? <CameraTorch stream={streamRef} ready={ready} /> : null}
+        </LiveAnnouncer>
       </div>
     </div>,
     document.body,

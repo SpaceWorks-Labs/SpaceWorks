@@ -31,6 +31,7 @@ from .id_cards_openapi import (
 from . import id_cards, unit_scope
 from .event_permissions import CHECK_IN, EDIT_DETAILS
 from .models import Event, EventIdCard
+from .views_checkin_lists import masked
 from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Event ID cards"]
@@ -238,7 +239,7 @@ class EventCardScanView(APIView):
                 audit.record(request.user, "card.scanned_for_checkin", makerspace=event.makerspace, target=confirmable[0],
                              meta={"place": "event_door", "event_id": event.pk, "registration_id": checked})
         response = Response({"checked_in": checked, "registrations": [
-            {"registration_id": row.pk, "name": row.name, "status": row.status,
-             "confirmable": row.status == "registered"} for row in rows]})
+            masked(request, event, {"registration_id": row.pk, "name": row.name, "status": row.status,
+                                    "confirmable": row.status == "registered"}) for row in rows]})
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response

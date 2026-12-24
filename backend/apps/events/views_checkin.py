@@ -22,6 +22,7 @@ from apps.events.serializers_checkin import (
 )
 from apps.events.throttles import EventCheckInResolveThrottle
 from apps.events.views_admin import _manageable_event
+from apps.events.views_checkin_lists import masked
 from apps.events.event_permissions import CHECK_IN
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
@@ -116,7 +117,8 @@ class EventCheckInResolveView(APIView):
         if ((allowed is not None and registration.member_id not in allowed)  # desk money stays in the unit (2237)
                 or not event_authority.can(request.user, event, MANAGE_REGISTRATIONS)):
             payload.pop("payment_status")
-        response = Response(EventCheckInResolveResponseSerializer(payload).data)
+        # The desk keeps the name; a superadmin needs an open personal-data window for it, as on the lists (#114.1).
+        response = Response(masked(request, event, EventCheckInResolveResponseSerializer(payload).data))
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 

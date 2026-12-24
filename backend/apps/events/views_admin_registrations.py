@@ -13,6 +13,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events import services
 from apps.events import event_authority, person_admission
+from apps.events.views_checkin_lists import masked
 from apps.events.models import EventRegistration
 from apps.events.exceptions import DuplicateRegistration
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN
@@ -208,7 +209,8 @@ class EventRegistrationMarkAttendedView(APIView):
         allowed = unit_scope.allowed_ids(request.user, registration.event.makerspace_id)
         if ((allowed is not None and registration.member_id not in allowed)
                 or not event_authority.can(request.user, registration.event, MANAGE_REGISTRATIONS)):
-            return Response(EventCheckInResultSerializer(registration).data)  # only the result (2237)
+            # only the result (2237); the name is masked for a superadmin with no personal-data window
+            return Response(masked(request, registration.event, dict(EventCheckInResultSerializer(registration).data)))
         context = scoped_payment_context(
             request.user,
             rbac.Action.MANAGE_EVENTS,

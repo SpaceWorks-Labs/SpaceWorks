@@ -19,6 +19,7 @@ from django.utils.translation import gettext
 from apps.machines import job_policy
 from apps.makerspaces.local_time import add_local_days
 from apps.machines.job_order import answered_anchor
+from apps.machines.quote_rail import close_expired_quote_rail
 from apps.machines.models import MachineServiceRequest
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition
 from apps.machines.service_queue_notices import initiator_for, reevaluate_head
@@ -253,6 +254,7 @@ def promote_prepaid(service_request, *, actor=None):
 
 def decline_quote(service_request, member, *, expired=False, now=None):
     now = now or timezone.now()
+    rail = close_expired_quote_rail(service_request, now) if expired else None
     with transaction.atomic():
         locked = _open(service_request)
         if not expired:
@@ -276,7 +278,8 @@ def decline_quote(service_request, member, *, expired=False, now=None):
             if payment is None:
                 return None
             if cancel_pending(makerspace=locked.makerspace, subject_type=SUBJECT, subject_id=locked.pk,
-                              actor=None, payment_id=payment.pk, pending_only=True, require_checkout_closed=True) is None:
+                              actor=None, payment_id=payment.pk, pending_only=True, require_checkout_closed=True,
+                              rail=rail) is None:
                 from apps.audit import services as audit
                 audit.record(None, "machine_service.quote_checkout_close_failed", makerspace=locked.makerspace,
                              target=locked, meta={"payment_id": payment.pk, "provider": payment.provider})

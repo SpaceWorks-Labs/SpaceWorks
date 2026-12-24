@@ -157,7 +157,7 @@ def test_owner_move_runs_who_can_use():
 
 def _linked_charge(tag, monkeypatch, closes):
     """A one-hour unpaid booking whose charge has a checkout link; `closes` is the provider's answer."""
-    from apps.payments import reconciliation
+    from apps.payments import reconciliation_rail
 
     maker, staff, member, room, _, _ = world(tag, hours=0)
     _tools(maker)
@@ -167,7 +167,7 @@ def _linked_charge(tag, monkeypatch, closes):
         external_order_id=f"order_{tag}", checkout_url="https://pay.test/x", online_rail=Payment.OnlineRail.CHECKOUT,
         provider=Payment.Provider.RAZORPAY)
     asked = []
-    monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort",
+    monkeypatch.setattr(reconciliation_rail, "_expire_checkout_best_effort",
                         lambda payment, **kwargs: asked.append(kwargs) or closes)
     return maker, staff, booking, old.pk, asked
 

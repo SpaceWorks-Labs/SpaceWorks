@@ -86,8 +86,19 @@ def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_
     return result
 
 
-@transaction.atomic
 def edit_booking_time(booking, *, actor, starts_at, ends_at, price_confirmation=None):
+    from .booking_move_money import CheckoutMustClose, close_for_move, with_closed_rail
+
+    values = dict(actor=actor, starts_at=starts_at, ends_at=ends_at, price_confirmation=price_confirmation)
+    try:
+        return _edit_booking_time(booking, **values)
+    except CheckoutMustClose as needed:
+        with with_closed_rail(close_for_move(needed.payment_id)):
+            return _edit_booking_time(booking, **values)
+
+
+@transaction.atomic
+def _edit_booking_time(booking, *, actor, starts_at, ends_at, price_confirmation):
     space, locked = _locked_booking(booking)
     booking_authority.require(actor, space, "manage_reservations")
     require_feature(space, "bookings.staff_tools")

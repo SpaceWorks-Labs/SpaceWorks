@@ -83,7 +83,7 @@ def test_expiry_closes_the_checkout_with_no_transaction_open(monkeypatch):
     EventCheckoutHold.objects.filter(order=order).update(expires_at=timezone.now() - timedelta(seconds=1))
     seen = []
     monkeypatch.setattr(reconciliation_rail, "_expire_checkout_best_effort",
-                        lambda payment: seen.append(connection.in_atomic_block) or False)
+                        lambda payment, **_: seen.append(connection.in_atomic_block) or False)
     sweep_order_checkouts_task()
     order.refresh_from_db()
     assert seen == [False]

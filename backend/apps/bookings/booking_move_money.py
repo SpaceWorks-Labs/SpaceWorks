@@ -43,6 +43,33 @@ def _has_checkout(payment):
     return bool(live_checkout_url(payment) or payment.stripe_checkout_session_id or payment.external_order_id)
 
 
+class CheckoutMustClose(Exception):
+    """A linked charge can only be replaced once its page is closed, which happens outside the locks."""
+
+    def __init__(self, payment_id):
+        super().__init__(payment_id)
+        self.payment_id = payment_id
+
+
+_closed_rail = ContextVar("booking_move_closed_rail", default=None)
+
+
+@contextmanager
+def with_closed_rail(rail):
+    token = _closed_rail.set(rail)
+    try:
+        yield
+    finally:
+        _closed_rail.reset(token)
+
+
+def close_for_move(payment_id):
+    """Call with no transaction open: the provider may take as long as it likes."""
+    payment = Payment.objects.get(pk=payment_id)
+    assert_write_allowed(payment.makerspace_id)
+    return close_rail_unlocked(payment, require_remote_close=True)
+
+
 def current_charge(booking):
     payment = Payment.objects.select_for_update().filter(
         makerspace_id=booking.space.makerspace_id, subject_type=Payment.SubjectType.BOOKING,
@@ -76,9 +103,13 @@ def apply(booking, actor, state, priced, *, staff=False):
         _refreeze(booking, priced)
         return {**facts, "money": "quote_refrozen"}
     if state.payment is not None and state.payment.status == Payment.Status.PENDING:
+        rail = _closed_rail.get() if state.link_only else None
+        if state.link_only and (rail is None or rail.payment_id != state.payment.pk):
+            raise CheckoutMustClose(state.payment.pk)  # rolls the move back; the caller closes and retries
         cancelled = cancel_pending(
             makerspace=booking.space.makerspace, subject_type=Payment.SubjectType.BOOKING, subject_id=booking.pk,
-            actor=actor, payment_id=state.payment.pk, pending_only=True, require_checkout_closed=state.link_only)
+            actor=actor, payment_id=state.payment.pk, pending_only=True, require_checkout_closed=state.link_only,
+            rail=rail)
         if cancelled is None:  # the provider did not confirm the checkout is closed
             return {**facts, "money": "left_for_staff"}
     raise_moved_charge(booking, actor, priced, previous=state.payment)

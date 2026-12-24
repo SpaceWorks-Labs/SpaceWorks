@@ -12,13 +12,13 @@ def _payment(**values):
 
 
 def test_a_failed_close_is_recorded_as_not_closed(monkeypatch):
-    monkeypatch.setattr(rail_module, "_expire_checkout_best_effort", lambda payment: False)
+    monkeypatch.setattr(rail_module, "_expire_checkout_best_effort", lambda payment, **_: False)
     rail = rail_module.close_rail_unlocked(_payment())
     assert rail.closed is False and rail.expired_at is None
 
 
 def test_a_closed_rail_does_not_cover_a_newer_checkout(monkeypatch):
-    monkeypatch.setattr(rail_module, "_expire_checkout_best_effort", lambda payment: True)
+    monkeypatch.setattr(rail_module, "_expire_checkout_best_effort", lambda payment, **_: True)
     rail = rail_module.close_rail_unlocked(_payment())
     assert rail.covers(_payment())
     assert not rail.covers(_payment(stripe_checkout_session_id="cs_2"))

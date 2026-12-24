@@ -109,8 +109,8 @@ class ClosedRail:
             getattr(payment, name) for name in _RAIL_HANDLES)
 
 
-def close_rail_unlocked(payment):
+def close_rail_unlocked(payment, *, require_remote_close=False):
     """Provider I/O for callers that must not hold locks across it; hand the result to `cancel_pending`."""
-    closed = _expire_checkout_best_effort(payment)
+    closed = _expire_checkout_best_effort(payment, require_remote_close=require_remote_close)
     return ClosedRail(payment.pk, tuple(getattr(payment, name) for name in _RAIL_HANDLES),
                       payment.stripe_checkout_session_expired_at, closed)

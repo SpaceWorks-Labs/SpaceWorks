@@ -118,8 +118,9 @@ def _money(row):
 
 @pytest.mark.parametrize("step,state,outcome", CELLS, ids=[f"{step}-{state}" for step, state, _ in CELLS])
 def test_money_table(step, state, outcome, monkeypatch):
-    from apps.payments import reconciliation
-    monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort", lambda *_, **__: True)
+    from apps.payments import reconciliation, reconciliation_rail
+    for module in (reconciliation, reconciliation_rail):
+        monkeypatch.setattr(module, "_expire_checkout_best_effort", lambda *_, **__: True)
     w, row, payment = build(f"b18t-{abs(hash((step, state))) % 10 ** 8}", state, STAGE[step])
     before = _money(row)
 

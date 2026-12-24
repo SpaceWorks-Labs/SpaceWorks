@@ -189,8 +189,14 @@ def _abandon(payment_id, *, intent_id=""):
     A processing debit keeps BOTH its page and intent so checkout cannot create a second
     payable attempt and replace the first debit's settlement anchor. Retry next sweep."""
     from apps.payments.checkout_expiry import forget_closed_checkout
-    from apps.payments.reconciliation_rail import _expire_checkout_best_effort
+    from apps.payments.reconciliation_rail import close_rail_unlocked
 
+    # The provider is asked before the row is locked (decision 2198).
+    seen = Payment.objects.get(pk=payment_id)
+    rail = None
+    if (seen.status == Payment.Status.PENDING and not seen.stripe_checkout_session_expired_at
+            and seen.online_rail != Payment.OnlineRail.NATIVE_PAYMENT_INTENT):
+        rail = close_rail_unlocked(seen)
     with transaction.atomic():
         rows = Payment.objects.select_related("makerspace").filter(pk=payment_id)
         payment = lock_audited_rows(rows, role="write", of=("self",)).get()
@@ -204,7 +210,10 @@ def _abandon(payment_id, *, intent_id=""):
             payment.stripe_checkout_session_expired_at = timezone.now()
             payment.save(update_fields=["stripe_checkout_session_expired_at", "updated_at"])
         else:
-            closed = _expire_checkout_best_effort(payment)
+            if rail is None or not rail.covers(payment):
+                return False  # the attempt changed meanwhile; the next sweep looks again
+            payment.stripe_checkout_session_expired_at = rail.expired_at
+            closed = rail.closed
             keep_intent = bool(intent_id) and payment.provider == Payment.Provider.STRIPE
             if keep_intent and not payment.stripe_payment_intent_id:
                 payment.stripe_payment_intent_id = intent_id

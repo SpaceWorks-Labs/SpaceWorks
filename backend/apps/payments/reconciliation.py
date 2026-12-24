@@ -107,10 +107,12 @@ def waive(payment, actor):
 @transaction.atomic
 def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=False, payment_id=None,
                    may_cancel=None, require_checkout_closed=False, rail=None):
-    """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure.
+    """Cancel a pending charge. The provider is never called under this function's or its caller's locks
+    (decision 2198): the page is closed after commit, and a refusal is recorded then.
 
-    With `rail` (a `ClosedRail`), the provider was already called outside the caller's locks; a charge
-    whose rail changed since is left alone and `None` is returned."""
+    A caller that needs the answer first calls `close_rail_unlocked` before locking and passes it as
+    `rail`; a charge whose rail changed since is left alone and `None` is returned. With
+    `require_checkout_closed`, a missing or unconfirmed `rail` also leaves the charge alone."""
     lock_makerspaces((makerspace.pk,), role="write")
     charges = Payment.objects.select_for_update().filter(
         makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
@@ -133,19 +135,13 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=
         if not rail.covers(payment):
             return None
         payment.stripe_checkout_session_expired_at = rail.expired_at or payment.stripe_checkout_session_expired_at
-        closed = rail.closed
-    elif require_checkout_closed:
-        closed = _expire_checkout_best_effort(payment, require_remote_close=True)
-    else:
-        closed = _expire_checkout_best_effort(payment)
-    if require_checkout_closed and closed is not True:
+    if require_checkout_closed and (rail is None or rail.closed is not True):
         return None
-    if closed is False and subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.BOOKING):
-        from apps.payments.refund_cancellation import record_release_failure
-
-        # Keep the local void even if the provider cannot close its page. Its handle
-        # stays attached so a capture that still arrives follows the late-capture path.
-        record_release_failure(payment, actor)
+    if rail is None:
+        transaction.on_commit(lambda payment_id=payment.pk: _close_rail_after_commit(
+            payment_id, actor, report_failure=True), robust=True)
+    elif rail.closed is False:
+        _record_unclosed_rail(payment, actor)
     payment.status = Payment.Status.CANCELED
     payment.save(
         update_fields=[
@@ -242,10 +238,21 @@ def reconcile_payments(
     return [by_id[payment_id] for payment_id in requested_ids]
 
 
-def _close_rail_after_commit(payment_id):
+def _record_unclosed_rail(payment, actor):
+    """The local void stands even if the provider cannot close its page. The handle stays attached,
+    so a capture that still arrives follows the late-capture path."""
+    if payment.subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.BOOKING):
+        from apps.payments.refund_cancellation import record_release_failure
+
+        record_release_failure(payment, actor)
+
+
+def _close_rail_after_commit(payment_id, actor=None, *, report_failure=False):
     payment = Payment.objects.get(pk=payment_id)
     expired_at = payment.stripe_checkout_session_expired_at
-    _expire_checkout_best_effort(payment)
+    if _expire_checkout_best_effort(payment) is False and report_failure:
+        with transaction.atomic():
+            _record_unclosed_rail(payment, actor)
     if payment.stripe_checkout_session_expired_at != expired_at:
         Payment.objects.filter(pk=payment_id).update(
             stripe_checkout_session_expired_at=payment.stripe_checkout_session_expired_at)

@@ -6,6 +6,7 @@ import { ErrorBlock, Field, PagePager } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { isRetryable } from "../../lib/api/errors";
 import { useServerDraft } from "../../lib/useServerDraft";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { OrganizationHoursLedgerTable, minutesToHours } from "./OrganizationHoursLedgerTable";
 import {
   useOrganizationHoursBank, useOrganizationHoursLedger, useOrganizationHoursWrites, type HoursPeriod,
@@ -26,6 +27,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   const bank = useOrganizationHoursBank(makerspaceId, organizationId);
   const [page, setPage] = useState(1);
   const ledger = useOrganizationHoursLedger(makerspaceId, organizationId, page);
+  useStepBackPage(ledger, page, setPage);
   const { saveAllowance, adjust } = useOrganizationHoursWrites(makerspaceId, organizationId);
   // Granting hours refetches the bank; an unsaved allowance must survive it (screens-01b F23).
   const allowance = useServerDraft({ hours: String((bank.data?.allowance_minutes ?? 0) / 60), period: bank.data?.period ?? "none" as HoursPeriod });

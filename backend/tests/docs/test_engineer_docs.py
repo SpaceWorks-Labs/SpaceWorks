@@ -53,7 +53,12 @@ def test_setup_guide_lists_every_required_key():
     # Ubuntu and WSL2 have no `python` until a virtual environment is active.
     before_venv = guide[:guide.index("source .venv/bin/activate")]
     assert re.findall(r"^python .*", before_venv, re.M) == []
-    assert "python3-cryptography" in before_venv
+    # Every system the guide supports is told how to install the package before it is used (r4 F4).
+    install = guide[:guide.index("```bash\npython3 scripts/ci/throwaway_keys.py")]
+    for step in ("Ubuntu, Debian and WSL2: `sudo apt install python3-cryptography`", "Fedora: `sudo dnf install",
+                 "Arch: `sudo pacman -S python-cryptography`", "Git Bash: `python -m pip install cryptography`",
+                 "macOS and any other Linux: use a virtual environment"):
+        assert step in install, step
     # A stock Ubuntu has no venv module, and Homebrew's Python refuses pip outside one (PEP 668).
     direct_run = guide[guide.index("## Run the parts directly"):]
     assert "python3-venv" in direct_run[:direct_run.index("-m venv .venv")]

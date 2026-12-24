@@ -242,6 +242,14 @@ jobs:
             echo 'A newer main commit exists; skipping superseded deployment.'
             exit 0
           fi
+          # Decision 2247: the move from 0.9 to 1.0 needs a person at the server; it is never automatic.
+          marker="${SPACEWORKS_DIR:-/opt/spaceworks}/.spaceworks-version"
+          installed=""
+          [[ ! -f "$marker" ]] || installed="$(tr -d '[:space:]' < "$marker")"
+          if [[ "$installed" =~ ^0\.[0-9]\. && "$VERSION" != 0.* ]]; then
+            echo "::notice title=Server not updated::This server runs $installed. The move to $VERSION is never automatic, so nothing was changed. Read docs/upgrade-to-1.0.0.md, then run this one line on the server: curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh | bash"
+            exit 0
+          fi
           bash "${SPACEWORKS_DIR:-/opt/spaceworks}/scripts/update.sh" --force --no-module-changes --version "$VERSION"
 
           # Use the installed verifier after the update, including when it was already current.

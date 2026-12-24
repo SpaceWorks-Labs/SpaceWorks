@@ -1,7 +1,11 @@
 """The only server runner job consumes a published version without checking out code."""
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +63,43 @@ def test_multiarchitecture_build_and_queued_deploy_rechecks_main():
     deploy = jobs["deploy"]["steps"][0]["run"]
     assert deploy.index("/commits/main") < deploy.index("scripts/update.sh")
     assert '"${BASH_REMATCH[1]}" != "$GITHUB_SHA"' in deploy
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="requires Bash")
+@pytest.mark.parametrize(("installed", "released", "deploys"), [
+    ("0.9.3-main.41.a1b2c3d4e5f6", "1.0.0-main.90.aaaaaaaaaaaa", False),
+    ("0.9.2", "1.1.0-main.95.aaaaaaaaaaaa", False),
+    ("1.0.0-main.90.aaaaaaaaaaaa", "1.0.1-main.91.bbbbbbbbbbbb", True),
+    ("0.11.0-main.7.aaaaaaaaaaaa", "1.0.0-main.90.aaaaaaaaaaaa", True),
+    (None, "1.0.0-main.90.aaaaaaaaaaaa", True),
+])
+def test_a_0_9_server_is_skipped_with_the_command_to_run_and_later_ones_deploy(tmp_path, installed, released, deploys):
+    """Decision 2247. Runs the job's own script against a made-up install folder; nothing real is contacted."""
+    sha = "a" * 40
+    install, fakes = tmp_path / "spaceworks", tmp_path / "bin"
+    (install / "scripts").mkdir(parents=True)
+    fakes.mkdir()
+    if installed:
+        (install / ".spaceworks-version").write_text(installed + "\n")
+    (install / "scripts/update.sh").write_text('echo "updater $*"\nexit 7\n', newline="\n")
+    (fakes / "curl").write_text(f"#!/bin/sh\necho '{{\"sha\": \"{sha}\"}}'\n", newline="\n")
+    (fakes / "curl").chmod(0o755)
+    script = yaml.safe_load((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))["jobs"]["deploy"]["steps"][0]["run"]
+    output = tmp_path / "output"
+    output.touch()
+    result = subprocess.run(
+        [shutil.which("bash"), "-c", 'PATH="$PWD/bin:$PATH"\n' + script], cwd=tmp_path, capture_output=True, text=True,
+        timeout=60, env={**os.environ, "SPACEWORKS_DIR": install.as_posix(), "VERSION": released, "GITHUB_SHA": sha,
+                         "GITHUB_REPOSITORY": "Example/Fork", "GITHUB_OUTPUT": output.as_posix()})
+    assert output.read_text() == ""  # never reported as verified
+    if deploys:
+        assert result.returncode == 7, result.stderr
+        assert result.stdout == f"updater --force --no-module-changes --version {released}\n"
+        return
+    assert result.returncode == 0, result.stderr
+    assert "updater" not in result.stdout
+    assert f"This server runs {installed}." in result.stdout and "nothing was changed" in result.stdout
+    assert "curl -fsSL https://raw.githubusercontent.com/Example/Fork/main/install.sh | bash" in result.stdout
 
 
 def _uses_nodes(node):

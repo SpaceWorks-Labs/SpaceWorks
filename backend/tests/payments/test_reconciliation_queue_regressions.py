@@ -161,15 +161,15 @@ def test_pre_0059_pending_refunds_lookup_before_reusing_the_original_provider_ke
         refund_api.list.assert_called_once_with(params={"payment_intent": "pi_pre_0059", "limit": 100})
         refund_api.create.assert_not_called()
         assert (refund.status, refund.external_refund_id) == ("succeeded", "re_existing")
+    elif provider_state == "expired_key":
+        # backend-B25-r2 F3: never sent again; a complete empty list releases the money.
+        refund_api.list.assert_called_once()
+        refund_api.create.assert_not_called()
+        assert (refund.status, refund.external_refund_id) == ("failed", None)
     else:
         refund_api.create.assert_not_called()
         assert (refund.status, refund.external_refund_id) == ("pending", None)
-        if provider_state == "expired_key":
-            refund_api.list.assert_not_called()
-            assert AuditLog.objects.filter(makerspace=space, action="payment.refund_dispatch_blocked",
-                meta__refund_id=refund.pk, meta__reason="provider_key_window_elapsed").count() == 1
-        else:
-            refund_api.list.assert_called_once()
+        refund_api.list.assert_called_once()
 
 
 @pytest.mark.parametrize("provider_state", ["first_dispatch", "processed", "absent", "second_page_unavailable"])

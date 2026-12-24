@@ -16,6 +16,7 @@ from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowe
 from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
+from apps.payments.refund_dispatch_lookup import look_up_sent_refund
 from apps.payments.refund_reversal import record_late_failure
 from apps.payments.resolution import source_for_payment
 from apps.payments.unit_payer_scope import require_payer_in_scope
@@ -39,32 +40,23 @@ def dispatch_refund(refund, *, actor, now=None):
     last_attempt = refund.dispatch_attempted_at
     if (not refund.dispatch_requested or refund.status != Refund.Status.PENDING
             or refund.external_refund_id
-            or (last_attempt and (now - last_attempt < DISPATCH_LEASE
-                                  or now - refund.created_at >= DISPATCH_RETRY_WINDOW))):
+            or (last_attempt and now - last_attempt < DISPATCH_LEASE)):
         return refund, refund.status == Refund.Status.FAILED
     if last_attempt is not None:
-        from apps.payments_rail.provider_poll import find_refund
-
-        try:
-            source = source_for_payment(refund.payment)
-            found = find_refund(refund, source, True)
-        except Exception:
-            # Back off an unreadable lookup without authorizing a new provider request.
-            logger.warning("payment_refund_recovery_lookup_unverified", extra={"refund_id": refund.pk})
-            with transaction.atomic():
-                if Refund.objects.filter(
-                    pk=refund.pk, dispatch_requested=True, status=Refund.Status.PENDING,
-                    external_refund_id=refund.external_refund_id, dispatch_attempted_at=last_attempt,
-                ).update(dispatch_attempted_at=max(now, timezone.now())):
-                    audit.record(actor, "payment.refund_dispatch_blocked", makerspace=refund.payment.makerspace,
-                                 target=refund.payment, meta={"refund_id": refund.pk, "provider": refund.provider,
-                                                              "reason": "provider_lookup_unverified"})
+        window_elapsed = now - refund.created_at >= DISPATCH_RETRY_WINDOW
+        readable, found = look_up_sent_refund(refund, actor=actor, now=now, window_elapsed=window_elapsed)
+        if not readable:
             refund.refresh_from_db()
             return refund, refund.status == Refund.Status.FAILED
         if found is not None:
             external_id, status = found
             settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)
             return settled, settled.status == Refund.Status.FAILED
+        if window_elapsed:
+            # Never sent again; the provider's complete list does not know it, so the money is released.
+            refund = settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor,
+                                   only_current_attempt=True)
+            return refund, refund.status == Refund.Status.FAILED
     sent = _send_to_provider(refund, now)
     if sent is None:
         refund.refresh_from_db()

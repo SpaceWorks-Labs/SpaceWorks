@@ -11,7 +11,7 @@ from apps.evidence import storage
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import ReplayCommand
 from apps.makerspaces.models import Makerspace, StorageQuotaReservation
-from apps.storage_capabilities import presigning
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.cloud.storage.test_contracts import contract
 from tests.hardware_requests.replay_helpers import envelope, prepare, replay_env
 
@@ -38,8 +38,7 @@ def upload_env(replay_env, settings, monkeypatch):
 
     def transport(method):
         value = contract(max_object_bytes=10, presign_methods=frozenset({method}))
-        monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: value)
-        monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": [method]}))
+        stub_contract(monkeypatch, value, methods=[method])
     transport("post")
     return replay_env, provider, clock, transport
 

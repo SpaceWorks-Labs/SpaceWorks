@@ -225,17 +225,16 @@ def test_machine_maintenance_warranty_and_receipt_puts_sign_canonical_mime(setti
     from apps.maintenance.models import MaintenanceLog
     from apps.procurement import storage as procurement
     from apps.procurement.models import ToBuyItem
-    from apps.storage_capabilities import presigning
     from apps.warranty import storage as warranty
     from apps.warranty.models import Warranty
+    from tests.cloud.storage.presign_stubs import stub_contract
     from tests.cloud.storage.test_contracts import contract
     from tests.machines.route_support_cx11b_g2 import world
 
     settings.STORAGE_PRESIGN_METHOD = "auto"
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: contract(max_object_bytes=32))
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": ["put"]}))
+    stub_contract(monkeypatch, contract(max_object_bytes=32), methods=["put"])
     w = world(False)
     log = MaintenanceLog.objects.create(machine=w.machine, summary="Inspection", performed_by=w.actor)
     warranty_row = Warranty.objects.create(makerspace=w.space, machine=w.machine)
@@ -275,7 +274,7 @@ def test_recording_put_is_size_bound_and_retry_cannot_extend_expiry(settings, mo
     from apps.devices.services_adapter_recording import adapter_media_bytes, purge_recordings
     from apps.evidence import storage
     from apps.makerspaces.storage_reservations import reserved_bytes
-    from apps.storage_capabilities import presigning
+    from tests.cloud.storage.presign_stubs import stub_contract
     from tests.cloud.storage.test_contracts import contract
     from tests.parity_0120.adapter_api.test_media_label_notify import watching
 
@@ -285,9 +284,7 @@ def test_recording_put_is_size_bound_and_retry_cannot_extend_expiry(settings, mo
     provider = download_signer(monkeypatch, storage)
     provider.meta.endpoint_url = "https://storage.example.test"
     monkeypatch.setattr(storage, "_client", lambda: provider)
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: contract(max_object_bytes=32))
-    monkeypatch.setattr(presigning, "verified_state",
-                        lambda *a: SimpleNamespace(facts={"presign_methods": ["put"]}))
+    stub_contract(monkeypatch, contract(max_object_bytes=32), methods=["put"])
     case, opened = watching("fx-t-recording", record=True)
     watch_id = result(opened, 201)["id"]
     route = f"media/{watch_id}/recording"

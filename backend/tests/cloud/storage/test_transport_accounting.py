@@ -74,13 +74,12 @@ def test_oversize_raw_put_and_presign_generation_have_no_effect(calls):
 @pytest.mark.django_db
 def test_free_signed_put_is_create_only_and_versioned_post_is_refused(settings, monkeypatch):
     from apps.storage_capabilities import presigning
+    from tests.cloud.storage.presign_stubs import stub_contract
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "free"
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
     contract = SimpleNamespace(versioning="enabled", validate_upload_limit=lambda n: None,
                                presign_method=lambda requested: requested)
-    facts = SimpleNamespace(facts={"presign_methods": ["put", "post"], "put_conditional_presign": True})
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *args, **kwargs: contract)
-    monkeypatch.setattr(presigning, "verified_state", lambda *args: facts)
+    stub_contract(monkeypatch, contract, put_conditional_presign=True)
     monkeypatch.setattr("apps.storage_capabilities.runtime.require_capability", lambda *args, **kwargs: contract)
     monkeypatch.setattr("apps.operations.cloud_quotas.storage.reserve_upload", lambda *args, **kwargs: None)
     signed = []

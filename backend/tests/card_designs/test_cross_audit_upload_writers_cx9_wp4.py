@@ -8,7 +8,7 @@ from django.urls import reverse
 from apps.audit.models import AuditLog
 from apps.evidence import storage
 from apps.makerspaces.models import Makerspace, StorageQuotaReservation
-from apps.storage_capabilities import presigning
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.cloud.storage.test_contracts import contract
 from tests.modules.test_switch_matrix_objects_ev_world import world
 
@@ -27,8 +27,7 @@ def test_programme_staff_presign_last_bytes_then_exact_refusal_before_signing(na
     provider = Mock(meta=SimpleNamespace(endpoint_url="https://storage.test"))
     provider.generate_presigned_url.return_value = "https://storage.test/put"
     capabilities = contract(max_object_bytes=8)
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: capabilities)
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": ["put"]}))
+    stub_contract(monkeypatch, capabilities, methods=["put"])
     monkeypatch.setattr(storage, "_client", lambda: provider)
     monkeypatch.setattr(storage, "_public_client", lambda: provider)
     space, client, _, rows = world(native)

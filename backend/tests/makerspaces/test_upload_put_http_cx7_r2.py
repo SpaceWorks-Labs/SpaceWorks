@@ -11,7 +11,7 @@ from apps.inventory import public_image_storage
 from apps.machines import storage as document_storage
 from apps.machines.models import Machine, MachineType
 from apps.makerspaces.models import Makerspace, StorageQuotaReservation
-from apps.storage_capabilities import presigning
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.cloud.storage.test_contracts import contract
 from tests.l3_local.helpers import card_space, client, issue, manager, member
 from tests.return_helpers import make_product
@@ -34,8 +34,7 @@ def world(settings, monkeypatch):
     provider = Mock(meta=SimpleNamespace(endpoint_url="https://storage.test"))
     provider.generate_presigned_url.return_value = "https://storage.test/put"
     value = contract(max_object_bytes=8)
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: value)
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": ["put"]}))
+    stub_contract(monkeypatch, value, methods=["put"])
     for module in (public_image_storage, document_storage, evidence_storage):
         monkeypatch.setattr(module, "_client", lambda: provider)
         monkeypatch.setattr(module, "_public_client", lambda: provider)

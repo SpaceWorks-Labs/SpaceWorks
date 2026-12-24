@@ -5,7 +5,7 @@ import pytest
 
 from apps.audit.models import AuditLog
 from apps.makerspaces.models import StorageQuotaReservation
-from apps.storage_capabilities import presigning
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.cloud.storage.test_contracts import contract
 from tests.events.test_cover_reservations_cx7_r1 import world
 
@@ -21,9 +21,7 @@ def configured_world(kind, method, settings, monkeypatch):
     settings.PUBLIC_IMAGE_MAX_BYTES = 8
     methods = frozenset({"put", "post"}) if method == "post" else frozenset({"put"})
     value = contract(presign_methods=methods, max_object_bytes=8)
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: value)
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(
-        facts={"presign_methods": sorted(methods)}))
+    stub_contract(monkeypatch, value, methods=sorted(methods))
     w[-1].policies.clear()
     return w
 

@@ -13,6 +13,7 @@ from apps.evidence import services_upload, storage
 from apps.makerspaces.models import StorageQuotaReservation
 from apps.storage_capabilities import presigning
 from apps.storage_capabilities.contracts import CapabilityError
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.return_helpers import make_member, make_space
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_evidence_uploads, pytest.mark.area_inventory]
@@ -21,7 +22,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_evidence_uploads, pytest.m
 def signer(settings, monkeypatch):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *args, **kwargs: None)
+    stub_contract(monkeypatch, None)
     return Mock(meta=SimpleNamespace(endpoint_url="https://storage.test"))
 
 
@@ -50,8 +51,7 @@ def test_undeclared_length_uses_a_provider_enforced_range(settings, monkeypatch,
         return
     from tests.cloud.storage.test_contracts import contract
     value = contract(presign_methods=frozenset({"put", "post"}))
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: value)
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": ["put", "post"]}))
+    stub_contract(monkeypatch, value)
     presigning.presign_upload(client, backend_client=client, bucket="private", key="staging/key",
         content_type="image/png", max_bytes=4, ttl=60, requested=requested)
     client.generate_presigned_post.assert_called_once_with(Bucket="private", Key="staging/key",

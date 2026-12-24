@@ -14,7 +14,7 @@ from apps.machines import storage as documents
 from apps.makerspaces.models import StorageQuotaReservation
 from apps.makerspaces.storage_reservation_cleanup import cleanup
 from apps.makerspaces.storage_reservations import reserved_bytes
-from apps.storage_capabilities import presigning
+from tests.cloud.storage.presign_stubs import stub_contract
 from tests.cloud.storage.test_contracts import contract
 from tests.return_helpers import make_space
 
@@ -36,8 +36,7 @@ def world(settings, monkeypatch, public):
     monkeypatch.setattr(module, "_client", lambda: client)
     monkeypatch.setattr(module, "_public_client", lambda: client)
     value = contract(max_object_bytes=10, presign_methods=frozenset({"post"}))
-    monkeypatch.setattr(presigning, "capabilities_for", lambda *a, **kw: value)
-    monkeypatch.setattr(presigning, "verified_state", lambda *a: SimpleNamespace(facts={"presign_methods": ["post"]}))
+    stub_contract(monkeypatch, value, methods=["post"])
     def sign(**kwargs):
         clock.now += timedelta(seconds=7)
         return {"url": "https://storage.test/upload", "fields": {}}

@@ -18,8 +18,9 @@ import { ErrorBlock, PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
-type Page = { results: { id: number; name: string; image_url?: string | null; available_quantity?: number; next_due_back_at?: string | null; event_only?: boolean }[]; next: string | null; previous: string | null };
+type Page = { count: number; results: { id: number; name: string; image_url?: string | null; available_quantity?: number; next_due_back_at?: string | null; event_only?: boolean }[]; next: string | null; previous: string | null };
 // Shown only when the server includes the availability owner's stored count (inventory-view staff).
 function availabilityText(row: Page["results"][number]) {
   if (row.available_quantity === undefined) return "";
@@ -60,6 +61,7 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
   useEffect(() => { if (!counterpartOn && !uncertain && !pending) { setAddContext(false); setOtherTarget(null); setOtherParticipant(null); } }, [counterpartOn, uncertain, pending]);
   const path = `/admin/makerspace/${tenant}/${domain === "event" ? "events" : "spaces"}/${resourceId}/equipment-request-products?page=${page}`;
   const products = useQuery({ queryKey: ["staff-equipment-products", scope, page], enabled: open && availability.loans, retry: false, queryFn: () => staffRequest<Page>(path) });
+  useStepBackPage(products, page, setPage);
   async function send(body: Readonly<StaffBody>, unverifiedKit = false) {
     const flags = currentAvailability.current;
     const selectedKit = currentKit.current;
@@ -102,7 +104,7 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
         : <p className="text-sm text-danger" role="alert">{t`Equipment is unavailable for your access.`}</p> : <>
         {!products.data.results.length ? <p className="text-sm text-muted">{t`No requestable equipment is listed for this person here.`}</p> : null}
         <ul className="grid gap-1" aria-label={t`Equipment`}>{products.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" disabled={pending || uncertain} checked={selected.includes(row.id)} onChange={event => setSelected(ids => event.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} /> {row.name}</label>{row.event_only ? <EventsOnlyBadge /> : null}{availabilityText(row) ? <span className="text-sm text-muted">{availabilityText(row)}</span> : null}{selected.includes(row.id) ? <label className="flex items-center gap-1 text-sm">{t`Quantity`}<input className="desk-input w-20" type="number" min={1} max={99} disabled={pending || uncertain} value={quantities[row.id] ?? 1} onChange={event => { const value = Math.min(99, Math.max(1, Math.trunc(Number(event.target.value) || 1))); setQuantities(previous => ({ ...previous, [row.id]: value })); }} /></label> : null}</li>)}</ul>
-        <PagePager page={page} setPage={setPage} next={products.data.next} disabled={pending || uncertain} />
+        <PagePager page={page} setPage={setPage} count={products.data.count} next={products.data.next} disabled={pending || uncertain} />
       </>}
       <label className="grid gap-1 text-sm">{t`Purpose`}<input className="desk-input" value={purpose} disabled={pending || uncertain} onChange={event => setPurpose(event.target.value)} /></label>
       {uncertain ? <button type="button" className="desk-button" disabled={pending || !held || (!availability.events && !!held.event_registration_id) || (!availability.bookings && !!held.booking_id) || (!availability.loans && !!held.items) || (!!held.kit && (!availability.loans || !availability.consumables) && !heldKitKnown)} onClick={() => { const body = intent.current(scope); if (body) void send(body, true); }}>{t`Retry the same request`}</button> : <button type="button" className="desk-button" disabled={pending || (addContext && (!counterpartOn || !otherTarget || (domain === "booking" && !otherParticipant))) || !purpose.trim() || (!kit && (!availability.loans || !selected.length || selected.length > 20)) || !!kit && kit.lines.some(line => line.kind === "returnable" ? !availability.loans : !availability.consumables)} onClick={submit}>{pending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit for review`}</button>}

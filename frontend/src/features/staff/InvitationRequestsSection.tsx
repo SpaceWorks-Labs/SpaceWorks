@@ -14,6 +14,7 @@ import {
 import { Panel } from "./panels/shared";
 import { isUnitLimited } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Role = { id: number; name: string; slug: string };
 const statusLabels = (): Record<InvitationRequest["status"], string> => ({
@@ -36,6 +37,7 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
     queryKey: [...membershipPlanKeys.invitationRequests(makerspaceId), page],
     queryFn: () => listInvitationRequests(makerspaceId, page),
   });
+  useStepBackPage(requests, page, setPage);
   const roleId = roles.find(role => role.slug === "member")?.id;
   const [declining, setDeclining] = useState<InvitationRequest | null>(null);
   const refresh = () => {

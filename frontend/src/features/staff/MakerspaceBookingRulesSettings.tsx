@@ -14,6 +14,7 @@ import type { Paginated } from "./eventsApiTypes";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type SpaceRules = {
   id: number;
@@ -67,6 +68,7 @@ export function MakerspaceBookingRulesSettings({ makerspace }: { makerspace: Pic
     ["booking-rule-spaces", makerspace.id, page],
     `/admin/makerspaces/${makerspace.id}/spaces/?page=${page}&page_size=${pageSize}`,
   );
+  useStepBackPage(spaces, page, setPage);
   const activeSpaces = spaces.data?.results.filter((space) => space.is_active) ?? [];
 
   return (

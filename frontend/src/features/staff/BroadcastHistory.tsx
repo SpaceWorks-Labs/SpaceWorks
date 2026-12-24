@@ -5,6 +5,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { EmptyState, ErrorBlock, RelativeTime } from "../../components/ui";
 import { Pagination } from "../../components/ui/Pagination";
 import { staffRequest } from "../../lib/api";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Broadcast = { id: number; title: string; body: string; created_at: string; recipients: number | null };
 type Page = { count: number; results: Broadcast[] };
@@ -17,6 +18,7 @@ export function BroadcastHistory({ makerspaceId }: { makerspaceId: number }) {
     queryFn: () => staffRequest<Page>(`/notifications/broadcasts/${makerspaceId}/history?page=${page}`),
     retry: false,
   });
+  useStepBackPage(history, page, setPage);
   if (history.isLoading) return <LogoLoader label={t`Loading sent announcements…`} size={48} />;
   if (history.error) return <ErrorBlock error={history.error} onRetry={() => { void history.refetch(); }} />;
   if (!history.data?.count) return <EmptyState message={t`No announcements have been sent yet.`} />;

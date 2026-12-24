@@ -19,6 +19,7 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useQueryClient } from "@tanstack/react-query";
 import { bookingRefusalError } from "../bookings/bookingRefusals";
 import { bookingReasonText } from "../bookings/bookingReasons";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const statusOptions = (): { value: QueueStatus; label: string }[] => [
   { value: "pending", label: t`Awaiting review` }, { value: "confirmed", label: t`Confirmed` },
@@ -62,6 +63,7 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
   const timeWindow = chosenWindow ?? (status === "confirmed" ? "upcoming" : "");
   const q = useDebouncedValue(search.trim(), 300);
   const queue = useBookingQueue(makerspaceId, { status, page, space: space || undefined, window: timeWindow, q });
+  useStepBackPage(queue, page, setPage);
   const spaces = useBookableSpaces(makerspaceId);
   const action = useBookingAction(makerspaceId);
   const link = useCrossLink();

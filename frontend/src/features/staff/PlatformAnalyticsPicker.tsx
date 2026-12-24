@@ -6,6 +6,7 @@ import type { AnalyticsPeriod } from "./panels/analyticsApi";
 import { PlatformTenantAnalytics } from "./PlatformTenantAnalytics";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const pickerReports = (): [string, string][] => [["summary", t`Summary`], ["machine-usage", t`Machine usage`],
   ["booking-utilization", t`Booking utilization`], ["event-funnel", t`Event funnel`], ["membership-growth", t`Membership growth`],
@@ -17,6 +18,7 @@ export function PlatformAnalyticsPicker({ period }: { period: AnalyticsPeriod })
   const [pickerReport, setPickerReport] = useState("summary");
   const [space, setSpace] = useState<AnalyticsMakerspace | null>(null);
   const spaces = useAnalyticsMakerspaces(page, pickerReport);
+  useStepBackPage(spaces, page, setPage);
   return <section aria-label={t`Makerspace analytics`} className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
     <h3 className="title-section">{t`Makerspace analytics`}</h3>
     <label className="grid gap-2 text-sm">{t`Picker report scope`}<select className="desk-input" value={pickerReport} onChange={event => { setPickerReport(event.target.value); setPage(1); setSpace(null); }}>

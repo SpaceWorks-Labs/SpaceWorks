@@ -11,6 +11,7 @@ import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
 import { PagePager } from "../../components/ui";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Request = <Result>(url: string, init: RequestInit) => Promise<Result>;
 type Props = {
@@ -33,6 +34,7 @@ export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId
   const [page, setPage] = useState(1);
   const rooms = useQuery({ queryKey: [...queryKey, "replacement-rooms", workshopLinkId ?? 0, page], retry: false, gcTime: 0,
     queryFn: ({ signal }) => request<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${page}`, { signal }) });
+  useStepBackPage(rooms, page, setPage);
   const eligible = (rooms.data?.results ?? []).filter(room => room.makerspace_id === makerspaceId && room.is_active &&
     (machine ? room.machine != null : room.kind !== "machine" && room.machine == null) && bookingAccess(room).reservations);
   const room = eligible.find(row => row.id === roomId);

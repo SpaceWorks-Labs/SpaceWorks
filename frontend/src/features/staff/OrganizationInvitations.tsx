@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent } from "react";
 
@@ -15,6 +16,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { useCopyText } from "../../lib/useCopyText";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 function toggle(values: string[], value: string) {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
@@ -34,6 +36,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
   const allowed = organization.governance_actions.includes("manage_organization_members");
   const canInvite = organization.is_active && organization.review_status === "approved";
   const invitations = useOrganizationInvitations(organization.id, page, allowed);
+  useStepBackPage(invitations, page, setPage);
   const create = useCreateOrganizationInvitation(organization.id);
   const revoke = useRevokeOrganizationInvitation(organization.id);
   if (!allowed) return null;
@@ -92,12 +95,12 @@ export function OrganizationInvitations({ organization }: { organization: Organi
       {invitations.data && !invitations.data.results.length ? <EmptyState message={canInvite ? t`No invitations yet. Create a link to bring in your team.` : t`No invitations yet.`} /> : null}
       {invitations.data?.results.length ? <div className="mt-5 grid gap-3">{invitations.data.results.map(invitation => <ListRow key={invitation.id}
         title={t`Invitation #${ph({ invitationId: invitation.id })}`} identity={{ kind: "icon", icon: "User", tone: "accent" }}
-        meta={<>{t`Expires `}<RelativeTime date={invitation.expires_at} /></>}
+        meta={<><Trans>Expires <RelativeTime date={invitation.expires_at} inline /></Trans></>}
         right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={invitationStateLabel(invitation.state)} tone={invitation.state === "active" ? "success" : "neutral"} />
           {invitation.state === "active" ? <ActionControl action={{ label: t`Revoke`, tone: "danger", disabled: revoke.isPending, disabledReason: t`Wait for the current revoke.`,
             confirm: { title: t`Revoke invitation?`, message: t`The link stops working for good. Create a new invitation if they still need to join.`, confirmLabel: t`Revoke` },
             onClick: () => revoke.mutate(invitation.id) }} /> : null}</div>} />)}</div> : null}
-      {invitations.data ? <div className="mt-3"><PagePager page={page} setPage={setPage} next={invitations.data.next} /></div> : null}
+      {invitations.data ? <div className="mt-3"><PagePager page={page} setPage={setPage} count={invitations.data.count} next={invitations.data.next} /></div> : null}
     </section>
   );
 }

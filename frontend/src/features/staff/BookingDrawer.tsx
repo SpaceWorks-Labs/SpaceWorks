@@ -22,6 +22,7 @@ import {
   type BookingAction,
   type BookingFilters,
 } from "./bookingsApi";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { BookingWebsiteEditor } from "./BookingWebsiteEditor";
 import { BookingPassDesigner } from "./BookingPassDesigner";
@@ -72,6 +73,7 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const bookings = useSpaceBookings(spaceId, filters, page, list.values.ordering, access.reservations);
+  useStepBackPage(bookings, page, list.replacePage);
   const update = useUpdateBookableSpace(makerspaceId, spaceId);
   const deactivate = useDeactivateBookableSpace(makerspaceId, spaceId);
   const reactivate = useReactivateBookableSpace(makerspaceId, spaceId);

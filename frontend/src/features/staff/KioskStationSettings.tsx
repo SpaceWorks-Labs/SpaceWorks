@@ -11,6 +11,7 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { PagePager } from "../../components/ui/PagePager";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type KioskStation = {
   id: number;
@@ -36,6 +37,7 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
   const [page, setPage] = useState(1);
   const stations = useStaffGet<{ count: number; results: KioskStation[] }>(page === 1 ? key : [...key, page],
     `/admin/makerspace/${makerspace.id}/kiosk-stations/${page === 1 ? "" : `?page=${page}`}`);
+  useStepBackPage(stations, page, setPage);
   const rows = stations.data?.results ?? [];
   const [name, setName] = useState("");
   const [kind, setKind] = useState<KioskStation["kind"]>("handover");

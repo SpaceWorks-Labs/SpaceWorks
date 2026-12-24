@@ -12,6 +12,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 import { NumberInput } from "../../components/ui/NumberInput";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 function itemName(line: KitLine, names: Record<number, string>) {
   return names[line.product_id] ?? t`Item #${ph({ productId: line.product_id })}`;
@@ -35,6 +36,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
   const [denied, setDenied] = useState(false);
   const [name, setName] = useState(""); const [lines, setLines] = useState<KitLine[]>([]); const [busy, setBusy] = useState(false); const [review, setReview] = useState(false); const [message, setMessage] = useState("");
   const list = useQuery({ queryKey: ["equipment-kit-management", scope, page], queryFn: () => staffKits(tenant, page, canEdit), enabled: !denied, retry: false });
+  useStepBackPage(list, page, setPage);
   const detail = useQuery({ queryKey: ["equipment-kit-detail", scope, selected?.id, selected?.revision, selected?.current_version], queryFn: () => staffKit(tenant, selected!.id), enabled: Boolean(selected) && !denied, retry: false });
   const [loadedId, setLoadedId] = useState<number | null>(null);
   const [names, setNames] = useState<Record<number, string>>({});
@@ -63,7 +65,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
     {list.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : list.isError ? <ErrorText message={t`Kits could not be loaded.`} onRetry={() => void list.refetch()} /> : <>
       {list.data.results.map(row => <div key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3"><span className="min-w-0 flex-1 break-words text-sm text-ink">{row.name} · {row.published_for_contexts ? t`Published` : t`Private`}</span><button type="button" className="desk-button" onClick={() => { if (unsaved) setAsking(row); else edit(row); }}>{t`View`}</button>
         {canEdit ? <><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => publishKit(tenant, row.id, row.revision, !row.published_for_contexts))}>{row.published_for_contexts ? t`Unpublish` : t`Publish`}</button><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => archiveKit(tenant, row.id, row.revision, !row.archived))}>{row.archived ? t`Restore` : t`Archive`}</button></> : null}</div>)}
-      <PagePager page={page} setPage={setPage} next={list.data.next} />
+      <PagePager page={page} setPage={setPage} count={list.data.count} next={list.data.next} />
     </>}
     {selected && detail.isError ? <ErrorText message={t`This kit could not be loaded.`} onRetry={() => void detail.refetch()} /> : null}
     {selected && detail.data && (detail.data.revision !== selected.revision || detail.data.current_version !== selected.current_version) ? <LiveStatus>{t`This kit changed. Your open edits are preserved; review the latest list when ready.`} <button type="button" className="desk-button" onClick={() => { void list.refetch(); }}>{t`Refresh kit list`}</button></LiveStatus> : null}

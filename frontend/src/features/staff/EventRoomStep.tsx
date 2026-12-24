@@ -13,6 +13,7 @@ import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export type RoomChoice = { mode: "none" | RoomMode; space_id: number; member_id: number; booking_id: number; price_confirmation: string; note: string };
 export const emptyRoomChoice: RoomChoice = { mode: "none", space_id: 0, member_id: 0, booking_id: 0, price_confirmation: "", note: "" };
@@ -44,6 +45,7 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
   const [page, setPage] = useState(1);
   const rooms = useQuery({ queryKey: ["bookings", makerspaceId, "spaces", "event-room-step", page], retry: false,
     queryFn: () => staffRequest<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${page}`) });
+  useStepBackPage(rooms, page, setPage);
   // screens-01a F11: the chosen room stays named and usable while another page of rooms is showing.
   const [picked, setPicked] = useState<{ space?: BookableSpace; option: Omit<EventRoomChoice, "status"> } | null>(null);
   const eligible = (rooms.data?.results ?? []).filter(room => room.is_active && room.kind !== "machine" && room.machine == null);
@@ -97,7 +99,7 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
           {value.space_id && !listed ? <option value={value.space_id}>{option?.name ?? t`Room #${ph({ id: value.space_id })}`}</option> : null}
           {options.map(row => <option key={row.id} value={row.id}>{row.name}{row.capacity ? ` · ${t`${ph({ capacity: row.capacity })} places`}` : ""}{row.needs_approval ? ` · ${t`needs approval`}` : ""}</option>)}
         </select></label> : null}
-      {!useChoices ? <PagePager page={page} setPage={setPage} next={rooms.data?.next} /> : null}
+      {!useChoices ? <PagePager page={page} setPage={setPage} count={rooms.data?.count} next={rooms.data?.next} /> : null}
       {option && capacity > 0 && option.capacity > 0 && capacity > option.capacity
         ? <LiveStatus className="text-warn-ink">{t`The event allows ${capacity} places but ${ph({ optionName: option.name })} holds ${ph({ optionCapacity: option.capacity })}. You can still continue.`}</LiveStatus> : null}
       {option && option.needs_approval && value.mode === "request"

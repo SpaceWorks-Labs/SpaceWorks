@@ -9,15 +9,17 @@ import { useOwnOrganizationHours, useOwnOrganizationHoursLedger } from "./organi
 import { ErrorText, PagePager } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 function LedgerPeek({ organizationId, makerspaceId }: { organizationId: number; makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const ledger = useOwnOrganizationHoursLedger(organizationId, makerspaceId, page, true);
+  useStepBackPage(ledger, page, setPage);
   if (ledger.isError) return <ErrorText resource={t`the hours ledger`} onRetry={isRetryable(ledger.error) ? () => { void ledger.refetch(); } : undefined} />;
   if (!ledger.data) return <LogoLoader label={t`Loading the hours ledger…`} size={48} className="min-h-16 py-3" />;
   return <div className="mt-2 grid gap-2">
     <OrganizationHoursLedgerTable rows={ledger.data.results} showActor={false} />
-    <PagePager page={page} setPage={setPage} next={ledger.data.next} />
+    <PagePager page={page} setPage={setPage} count={ledger.data.count} next={ledger.data.next} />
   </div>;
 }
 

@@ -9,6 +9,7 @@ import { useUpdateOrganizationMember } from "../organizations/organizationSelfSe
 import { useOrganizationMemberships } from "./organizationsApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const actionList = (actions: string[]) => actions.map(organizationActionLabel).join(", ") || t`none`;
 
@@ -18,6 +19,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
   const enabled = organization.governance_actions.includes("manage_organization_members");
   const canGrant = organization.is_active && organization.review_status === "approved";
   const memberships = useOrganizationMemberships(organization.id, page, enabled);
+  useStepBackPage(memberships, page, setPage);
   if (!enabled) return null;
 
   return (
@@ -33,7 +35,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
         <div className="mt-3 grid gap-3">{memberships.data.results.map(member => <ListRow key={member.id}
           title={member.display_name || member.username}
           identity={{ kind: "avatar", name: member.display_name || member.username, seed: String(member.user_id) }}
-          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span>{" · "}<Trans>Joined <RelativeTime date={member.created_at} /></Trans><br />{t`Governance: ${ph({ actionList: actionList(member.governance_actions) })}`}
+          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span>{" · "}<Trans>Joined <RelativeTime date={member.created_at} inline /></Trans><br />{t`Governance: ${ph({ actionList: actionList(member.governance_actions) })}`}
             <br />{t`Makerspace actions: ${ph({ actionList: actionList(member.granted_actions) })}`}</>}
           right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={member.status === "active" ? t`Active` : member.status === "suspended" ? t`Suspended` : member.status} tone={member.status === "active" ? "success" : "warn"} />
             {canGrant || member.status === "active" || member.governance_actions.length || member.granted_actions.length ? <OverflowMenu label={t`Manage ${ph({ memberDisplayName: member.display_name || member.username })}`} actions={[
@@ -57,7 +59,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
       {memberships.data ? (
         <div className="mt-3 grid gap-2">
           <p className="tabular-nums text-xs text-muted">{plural(ph({ count: memberships.data.count }), { one: "# member", other: "# members" })}</p>
-          <PagePager page={page} setPage={setPage} next={memberships.data.next} />
+          <PagePager page={page} setPage={setPage} count={memberships.data.count} next={memberships.data.next} />
         </div>
       ) : null}
     </section>

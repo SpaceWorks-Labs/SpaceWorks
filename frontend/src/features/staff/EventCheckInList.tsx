@@ -5,6 +5,7 @@ import { EmptyState, ErrorBlock, ListRow, Pagination, RelativeTime } from "../..
 import { useEventCheckIns, type EventCheckInRow } from "./eventPartnersApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const sourceLabel = (): Record<EventCheckInRow["source"], string> => ({
   qr: t`QR scan`, manual: t`Manual`, offline: t`Offline sync`, station: t`Venue station`, legacy: t`Earlier record`,
@@ -15,6 +16,7 @@ const PAGE_SIZE = 24;
 export function EventCheckInList({ eventId, visible = true }: { eventId: number; visible?: boolean }) {
   const [page, setPage] = useState(1);
   const rows = useEventCheckIns(eventId, page, visible);
+  useStepBackPage(rows, page, setPage);
   if (!visible) return null;
   return <section aria-labelledby="event-checked-in-title" className="grid min-w-0 content-start gap-3">
     <h4 id="event-checked-in-title" className="title-section mt-3">{t`Checked in${ph({ checkedInCount: rows.data ? ` (${rows.data.count})` : "" })}`}</h4>

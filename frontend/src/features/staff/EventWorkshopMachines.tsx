@@ -15,6 +15,7 @@ import { StaffListContext } from "./StaffListContext";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Window = { starts_at: string; ends_at: string };
 type Request = <Result>(url: string, init: RequestInit) => Promise<Result>;
@@ -145,6 +146,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
   const [message, setMessage] = useState("");
   const spaces = useQuery({ queryKey: [...queryKey, "spaces", spacePage], retry: false, gcTime: 0,
     queryFn: ({ signal }) => request<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${spacePage}`, { signal }) });
+  useStepBackPage(spaces, spacePage, setSpacePage);
   const machines = spaces.isError ? [] : (spaces.data?.results ?? []).filter(space => space.makerspace_id === makerspaceId &&
     space.is_active && space.machine != null && bookingAccess(space).reservations);
   const space = machines.find(row => row.id === spaceId);
@@ -154,6 +156,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
   const bookings = useQuery({ queryKey: [...queryKey, "bookings", spaceId, since, bookingPage], enabled: Boolean(space), retry: false, gcTime: 0,
     queryFn: ({ signal }) => request<Paginated<Booking>>(`/admin/spaces/${spaceId}/bookings/?${new URLSearchParams({
       page: String(bookingPage), ordering: "starts_at", starts_at: since })}`, { signal }) });
+  useStepBackPage(bookings, bookingPage, setBookingPage);
   const choices = bookings.isError ? [] : (bookings.data?.results ?? []).filter(booking => booking.space_id === spaceId &&
     ["pending", "confirmed"].includes(booking.status) && !linked.includes(booking.id));
   const target = choices.some(booking => booking.id === bookingId) ? bookingId : (candidate && space ? candidate : 0);

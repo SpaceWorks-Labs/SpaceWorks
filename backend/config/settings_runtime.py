@@ -98,6 +98,8 @@ if BEHIND_TRUSTED_PROXY:
         ALLOWED_HOSTS = ["*"]  # Existing host domain middleware remains authoritative.
 PUBLIC_APP_BASE_URL = env("PUBLIC_APP_BASE_URL", default="").rstrip("/")
 STRIPE_CONNECT_REDIRECT_URI = env("STRIPE_CONNECT_REDIRECT_URI", default="")
+# On: a provider refund that does not carry our refund id never settles a pending one.
+PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING = env.bool("PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING", default=False)
 MANAGED_POSTGRES = env.bool("MANAGED_POSTGRES", default=False)
 DATABASE_CONNECTION_MODE = env("DATABASE_CONNECTION_MODE", default="direct")
 MANAGED_RESOURCE_LIMITS = {

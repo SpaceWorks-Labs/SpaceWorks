@@ -35,7 +35,7 @@ export function ListLayout({ header, callout, stats = [], tabs, activeTab, onTab
       <QueryContent {...query} empty={hasFilters && filteredEmpty ? filteredEmpty : empty}>
         <div className={rail ? "sw-columns" : "min-w-0"}>
           <div className={`grid min-w-0 content-start gap-6 ${bulkBar?.count ? "pb-28 md:pb-0" : ""}`}>
-            {bulkBar?.count ? <div className="fixed inset-x-[max(1rem,env(safe-area-inset-left))] bottom-[calc(var(--shell-bottom-offset,0px)+var(--shell-safe-bottom,env(safe-area-inset-bottom))+1rem)] z-20 md:static">
+            {bulkBar?.count ? <div className="fixed inset-x-[max(1rem,env(safe-area-inset-left))] bottom-[calc(var(--shell-bottom-offset,0px)+var(--shell-safe-bottom,env(safe-area-inset-bottom))+1rem)] z-20 md:sticky md:inset-x-auto md:bottom-auto md:top-[calc(var(--shell-top-offset,0px)+0.5rem)] md:z-10">
               <BulkActionToolbar selectedCount={bulkBar.count} onClear={bulkBar.onClear}
                 actions={<>{bulkBar.primary ? <ActionControl action={bulkBar.primary} primary /> : null}{bulkBar.actions.map(action => <ActionControl key={action.label} action={action} />)}</>} />
             </div> : null}
@@ -45,6 +45,9 @@ export function ListLayout({ header, callout, stats = [], tabs, activeTab, onTab
           {rail ? <aside aria-label={t`List activity`} className="min-w-0">{rail}</aside> : null}
         </div>
       </QueryContent>
+      {/* F5: a later page that failed (often because its last row went) keeps a way back to the previous page. */}
+      {query.state.status === "error" && pagination && pagination.page > 1
+        ? <Pagination page={pagination.page} onChange={pagination.onChange} /> : null}
   </>;
   return <LayoutFrame standalone={standalone} width={width}>
     <PageHeader {...header} stickyPrimaryOnMobile={stickyPrimaryOnMobile ?? header.stickyPrimaryOnMobile} />

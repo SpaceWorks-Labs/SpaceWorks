@@ -85,13 +85,13 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
     // The rows of the last search stay while the next one loads, so the search field is never replaced by a loader.
     placeholderData: keepPreviousData,
   });
-  const leavingRosterPage = useStepBackPage(roster, rosterPage, setRosterPage);
+  const leavingRosterPage = useStepBackPage(roster, rosterPage, page => list.replacePage(page));
   // DEEP-UX-3: the application queue is the shared hook (also read by the Requests hub). Not gated on the
   // module: with it off the backend still lists STAFF invitations (and only those), which staff must action.
   const requestSearch = useDebouncedValue(list.values.requestQ.trim(), 300);
   const requests = useMembershipApplications(makerspaceId, { page: requestPage, state: list.values.requestState,
     ordering: list.values.requestOrdering, q: requestSearch, id: list.values.requestId });
-  const leavingRequestPage = useStepBackPage(requests, requestPage, setRequestPage);
+  const leavingRequestPage = useStepBackPage(requests, requestPage, page => list.replacePage(page, "requestPage"));
   // Module off: no presence tab, no request. Page 1 is shared with the roster tab's own query.
   const presence = useQuery({ queryKey: presenceKeys.roster(makerspaceId, 1), queryFn: () => presenceApi.roster(makerspaceId, 1), enabled: presenceEnabled });
   const presencePolicy = useQuery({ queryKey: ["makerspace-settings", makerspaceId],

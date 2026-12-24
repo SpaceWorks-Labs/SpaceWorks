@@ -41,7 +41,7 @@ export function useUrlListState<T extends ListState>(initialDefaults: T, prefix 
     update({ [key]: String(Math.max(1, next)) }, false);
   };
   /** Correct the page without a history entry (a page that no longer exists). */
-  const replacePage = (page: number) => update({ page: String(Math.max(1, page)) }, false, true);
+  const replacePage = (page: number, key: string = "page") => update({ [key]: String(Math.max(1, page)) }, false, true);
   const restore = (state: ListState) => update({ ...defaults, ...Object.fromEntries(Object.entries(state).filter(([key]) => key in defaults)) }, false);
   // Presentation belongs in the URL and SavedView, not API filtering.
   const query = new URLSearchParams(Object.entries(values).filter(([key]) => key !== "columns" && key !== "density")).toString();

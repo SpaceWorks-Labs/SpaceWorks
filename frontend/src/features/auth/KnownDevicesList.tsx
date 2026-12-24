@@ -10,6 +10,7 @@ import { ConfirmDialog, EmptyState, ErrorText, ListRow, PagePager, RelativeTime,
 import { forgetKnownDevice, listKnownDevices, type KnownDevice } from "./knownDevicesApi";
 import { invalidateAccountSecurity, knownDevicesKey } from "./securityQueries";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /**
  * Devices that passed the unusual-sign-in check (S-B). Forgetting one means its next sign-in
@@ -23,21 +24,20 @@ export function KnownDevicesList() {
   const [params, setParams] = useSearchParams();
   const requested = Number(params.get("page") ?? 1);
   const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
-  const setPage = (next: number) => setParams(current => {
+  const setPage = (next: number, replace = false) => setParams(current => {
     const updated = new URLSearchParams(current);
     if (next === 1) updated.delete("page"); else updated.set("page", String(next));
     return updated;
-  });
+  }, { replace });
   const query = useQuery({ queryKey: [...knownDevicesKey, page], queryFn: () => listKnownDevices(page), retry: false });
+  const leaving = useStepBackPage(query, page, next => setPage(next, true));
   const forget = useMutation({ mutationFn: (id: number) => forgetKnownDevice(id), onSuccess: () => {
     setForgetting(undefined);
-    // Forgetting the only device on a later page would leave the URL on a page past the end (404).
-    if (page > 1 && query.data?.results.length === 1) setPage(page - 1);
     setNotice(t`Device forgotten. Its next sign-in will ask for the extra check.`);
     void invalidateAccountSecurity(client);
   }, onError: () => setForgetting(undefined) });
-  if (query.isLoading) return <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" />;
-  if (query.error) return <ErrorText message={authErrorMessage(query.error, t`Couldn't load your devices. Try again.`)} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
+  if (query.isLoading || (leaving && !query.data)) return <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" />;
+  if (query.error && !leaving) return <ErrorText message={authErrorMessage(query.error, t`Couldn't load your devices. Try again.`)} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
   const devices = query.data?.results ?? [];
   const days = query.data?.remembered_days;
   const label = (device: KnownDevice) => device.label || t`Unknown device`;

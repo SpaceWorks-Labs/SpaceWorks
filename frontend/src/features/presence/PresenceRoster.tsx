@@ -9,6 +9,7 @@ import { PresenceRelatedDialog } from "./PresenceRelatedDialog";
 import { StaffCheckInDialog } from "./StaffCheckInDialog";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { useCrossLink } from "../staff/crossLinks/staffHref";
 
 export type PresenceRosterProps = { makerspaceId: number; presets?: number[] };
@@ -24,8 +25,9 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
   const roster = useQuery({ queryKey: presenceKeys.roster(makerspaceId, page), queryFn: () => presenceApi.roster(makerspaceId, page), refetchInterval: 60_000 });
   const refresh = () => client.invalidateQueries({ queryKey: ["presence", "staff", makerspaceId, "roster"] });
   const checkOut = useMutation({ mutationFn: (accountId: number) => presenceApi.staffCheckOut(makerspaceId, accountId),
-    // Checking out the last person on a later page steps back a page: that page no longer exists (DRF 404).
-    onSuccess: () => { setLeaving(null); if (page > 1 && rows.length <= 1) setPage(page - 1); return refresh(); } });
+    onSuccess: () => { setLeaving(null); return refresh(); } });
+  // Checking out the last person on a later page steps back a page: that page no longer exists (DRF 404).
+  const pageGone = useStepBackPage(roster, page, setPage);
   const rows = roster.data?.results ?? [];
   // DEEP-UX-4: a name opens that member's activity (or the member drawer when the Members tab is not this role's).
   const link = useCrossLink();
@@ -35,7 +37,7 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
       <p className="text-sm text-muted">{roster.data ? plural(ph({ count: roster.data.count }), { one: "# person checked in now.", other: "# people checked in now." }) : t`People checked in now.`}</p>
       <button type="button" className="desk-button-brand" onClick={() => setCheckInOpen(true)}>{t`Check someone in`}</button>
     </div>
-    {roster.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{presenceErrorText(roster.error).text}</p>
+    {roster.isError && !pageGone ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{presenceErrorText(roster.error).text}</p>
       {isRetryable(roster.error) ? <button type="button" className="desk-button min-h-11" onClick={() => { void roster.refetch(); }}>{t`Retry`}</button> : null}</div> : null}
     <DataTable<PresenceRosterRow> caption={t`People present now`} data={rows} loading={roster.isLoading} getRowId={(row) => row.account_id}
       emptyTitle={t`No one is checked in`} emptyDescription={t`Self check-ins and staff check-ins appear here.`}

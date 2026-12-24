@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
 export type PaginationProps = {
   page: number;
-  totalPages: number;
+  /** Leave out when the server gives no total: the pager then says "Page 3" and `hasNext` drives Next. */
+  totalPages?: number;
+  hasNext?: boolean;
   onChange: (page: number) => void;
   /** Total row count, shown as context when provided. */
   count?: number;
@@ -13,10 +15,11 @@ export type PaginationProps = {
  * Shared prev/next pager for server-paginated staff lists. Renders nothing when
  * everything fits on one page. Pairs with `usePaginatedQuery`.
  */
-export function Pagination({ page, totalPages, onChange, count, pageSize, disabled }: PaginationProps) {
-  if (totalPages <= 1) {
+export function Pagination({ page, totalPages, hasNext = false, onChange, count, pageSize, disabled }: PaginationProps) {
+  if (totalPages === undefined ? page <= 1 && !hasNext : totalPages <= 1) {
     return null;
   }
+  const nextAvailable = totalPages === undefined ? hasNext : page < totalPages;
 
   const first = count != null && pageSize != null ? Math.min((page - 1) * pageSize + 1, count) : 0;
   const last = count != null && pageSize != null ? Math.min(page * pageSize, count) : 0;
@@ -33,13 +36,13 @@ export function Pagination({ page, totalPages, onChange, count, pageSize, disabl
       >
         {t`Previous`}</button>
       <span>
-        {t`Page ${page} of ${totalPages}`}
+        {totalPages === undefined ? t`Page ${page}` : t`Page ${page} of ${totalPages}`}
       </span>
       <button
         className="desk-button"
         type="button"
-        disabled={disabled || page >= totalPages}
-        onClick={() => onChange(Math.min(totalPages, page + 1))}
+        disabled={disabled || !nextAvailable}
+        onClick={() => onChange(page + 1)}
       >
         {t`Next`}</button>
     </nav>

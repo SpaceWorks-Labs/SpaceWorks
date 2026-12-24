@@ -6,6 +6,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { EmptyState, PagePager, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatDate } from "../../lib/format";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { guestErrorText } from "../guestPasses/api";
 import { quizKeys, quizStaffApi, type QuizSummary } from "./quizApi";
 import { QuizAttempts } from "./QuizAttempts";
@@ -36,8 +37,8 @@ export function QuizDesk({ makerspaceId }: { makerspaceId: number }) {
     (scope?.querySelector<HTMLElement>(`[data-focus-key="${origin.current}"]`) ?? scope?.querySelector<HTMLElement>('[data-focus-key="new"]'))?.focus();
     origin.current = null;
   }, [view.mode]);
-  // The last row of a page was archived away: step back instead of showing an empty page.
-  useEffect(() => { if (list.isSuccess && !rows.length && page > 1) setPage(page - 1); }, [list.isSuccess, rows.length, page]);
+  // The last row of a page was archived away: step back instead of showing an empty page or its 404.
+  const leaving = useStepBackPage(list, page, setPage);
   if (view.mode === "new") return <QuizBuilder makerspaceId={makerspaceId} quizId={null} onClose={() => setView({ mode: "list" })} />;
   if (view.mode === "edit") return <QuizBuilder makerspaceId={makerspaceId} quizId={view.id} onClose={() => setView({ mode: "list" })} />;
   if (view.mode === "results" || view.mode === "attempts") return <div className="grid gap-3">
@@ -50,7 +51,7 @@ export function QuizDesk({ makerspaceId }: { makerspaceId: number }) {
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={e => { setArchived(e.target.checked); setPage(1); }} />{t`Show archived tests`}</label>
     </div>
     {list.isLoading ? <LogoLoader label={t`Loading tests…`} size={48} className="min-h-16 py-3" /> : null}
-    <QueryErrors queries={[list]} />
+    {leaving ? null : <QueryErrors queries={[list]} />}
     {list.isSuccess && !rows.length ? <EmptyState message={archived ? t`No archived tests.` : t`No tests yet. Create one to check what members know.`} /> : null}
     <ul className="grid gap-3">{rows.map(row => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
       <div className="min-w-0 flex-1 basis-56"><p className="title-section break-words">{row.title}</p>

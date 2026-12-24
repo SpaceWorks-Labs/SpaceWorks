@@ -7,6 +7,7 @@ import { ConfirmDialog, Field, Pagination, StatusPill } from "../../components/u
 import type { Tone } from "../../components/ui/types";
 import { formatMoney } from "../staff/paymentsApi";
 import { formatDate } from "../../lib/format";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { invalidateRefundViews } from "../staff/refunds/refundsApi";
 import { NoteDialog } from "./NoteDialog";
 import { financeApi, financeError, financeKeys, invalidateFinance, type CaptureFlag, type Dispute } from "./financeApi";
@@ -47,11 +48,11 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const [confirm, setConfirm] = useState<{ flag: CaptureFlag; resolution: "issue_received" | "refund_case" } | null>(null);
   const flags = useQuery({ queryKey: [...financeKeys.flags(makerspaceId), page], queryFn: () => financeApi.flags(makerspaceId, page) });
+  const leaving = useStepBackPage(flags, page, setPage);
   const resolve = useMutation({
     mutationFn: ({ flag, resolution, note }: { flag: CaptureFlag; resolution: string; note?: string }) =>
       financeApi.resolveFlag(makerspaceId, flag.id, { resolution, note }),
     onSuccess: (_data, { resolution }) => {
-      if (page > 1 && flags.data?.results.length === 1) setPage(page - 1);
       if (resolution === "refund_case") invalidateRefundViews(client, makerspaceId);
       else invalidateFinance(client, makerspaceId);
       setConfirm(null); setDone(t`Decision saved.`);
@@ -67,7 +68,7 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
   return <div className="grid min-w-0 gap-3">
     <p className="text-sm text-muted">{t`The money is already with the provider. Issue the receipt on what arrived, open a refund case for someone to approve, or note what happened.`}</p>
     {done ? <LiveStatus className="text-sm">{done}</LiveStatus> : null}
-    {flags.error || (resolve.error && !acknowledging && !confirm) ? <p role="alert" className="text-sm text-danger">{financeError(flags.error ?? resolve.error)}</p> : null}
+    {(flags.error && !leaving) || (resolve.error && !acknowledging && !confirm) ? <p role="alert" className="text-sm text-danger">{financeError(leaving ? resolve.error : flags.error ?? resolve.error)}</p> : null}
     {flags.data?.count === 0 ? <p className="text-sm text-muted">{t`No unexpected payments to decide.`}</p> : null}
     <ul className="grid gap-2">{(flags.data?.results ?? []).map(flag => <li key={flag.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
       <p className="font-semibold">{flag.subject_label || t`Charge ${ph({ paymentId: flag.payment_id })}`}</p>
@@ -101,12 +102,13 @@ export function DisputesSection({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("open");
   const disputes = useQuery({ queryKey: [...financeKeys.disputes(makerspaceId), status, page], queryFn: () => financeApi.disputes(makerspaceId, page, status) });
+  const leaving = useStepBackPage(disputes, page, setPage);
   return <div className="grid min-w-0 gap-3">
     <p className="text-sm text-muted">{t`Respond in your provider's dashboard. A dispute never cancels a booking or ticket and never refunds by itself.`}</p>
     <Field label={t`Show disputes`}><select className="desk-input" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
       <option value="open">{t`Needs response`}</option><option value="">{t`All disputes`}</option>
     </select></Field>
-    {disputes.error ? <p role="alert" className="text-sm text-danger">{financeError(disputes.error)}</p> : null}
+    {disputes.error && !leaving ? <p role="alert" className="text-sm text-danger">{financeError(disputes.error)}</p> : null}
     {disputes.data?.count === 0 ? <p className="text-sm text-muted">{t`No disputes.`}</p> : null}
     <ul className="grid gap-2">{(disputes.data?.results ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
       <div className="grid gap-1">

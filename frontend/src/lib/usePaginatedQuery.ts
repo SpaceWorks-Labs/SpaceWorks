@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { hashKey, useQuery } from "@tanstack/react-query";
 
 import { staffRequest } from "./api";
+import { useStepBackPage } from "./useStepBackPage";
 
 export type Paginated<T> = {
   count: number;
@@ -27,6 +28,8 @@ type Options = {
   resetKey?: string;
   page?: number;
   onPageChange?: (page: number) => void;
+  /** With the page in the URL: `list.replacePage`, so the browser's Back never returns to a page that is gone. */
+  onPageGone?: (page: number) => void;
   ordering?: string;
   id?: string;
 };
@@ -36,7 +39,8 @@ type Options = {
  * `{count,next,previous,results}` DRF shape (PageNumberPagination) and keeps the
  * previous page's data on screen during a page change (placeholderData) so the
  * table doesn't flash empty. Mirrors the hand-rolled pattern in Ledger/Warranty,
- * extracted so every operational queue gets the same behavior.
+ * extracted so every operational queue gets the same behavior. When the last row of a later page goes,
+ * it steps back a page (`useStepBackPage`) instead of showing the server's 404.
  */
 export function usePaginatedQuery<T>(options: Options) {
   const { key, path, pageSize = 24, enabled = true, search = "", resetKey = "" } = options;
@@ -66,11 +70,16 @@ export function usePaginatedQuery<T>(options: Options) {
       enabled && previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === hashKey(collectionKey) ? previous : undefined,
   });
 
+  const leaving = useStepBackPage(query, page, options.onPageGone ?? setPage);
   const count = query.data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
 
   return {
     ...query,
+    // A page that no longer exists is not an error to show: the previous page is already on its way.
+    error: leaving ? null : query.error,
+    isError: !leaving && query.isError,
+    isLoading: query.isLoading || (leaving && !query.data),
     page,
     setPage,
     totalPages,

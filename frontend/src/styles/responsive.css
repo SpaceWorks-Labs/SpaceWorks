@@ -9,9 +9,11 @@
    --shell-bottom-offset: where a bottom bar sits: on top of the tabs (64px + inset) or 0.
    --shell-safe-bottom: the home-indicator inset a bottom bar still has to pad for itself. A bar
      that sits on top of the bottom tabs needs none: the tabs already pad for the device inset. */
-[data-app-shell] { --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }
+/* --shell-top-offset: the height of the sticky phone/tablet top bar, so a sticky toolbar stops below it. */
+[data-app-shell] { --shell-top-offset: calc(3.5rem + env(safe-area-inset-top)); --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }
 [data-app-shell][data-bottom-tabs] { --shell-bottom-tabs: 64px; --shell-bottom-offset: calc(64px + env(safe-area-inset-bottom)); --shell-safe-bottom: 0px; }
 @media (min-width: 1024px) {
+  [data-app-shell] { --shell-top-offset: 0px; }
   [data-app-shell][data-bottom-tabs] { --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }
 }
 /* A touch keyboard is open: the bottom tabs step aside so the field and its action stay visible. */

@@ -42,7 +42,7 @@ export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) 
         </button>
       </li>)}
     </ul> : null}
-    {page > 1 || pending.data?.next ? <Pagination page={page} totalPages={pending.data?.next ? page + 1 : page}
+    {page > 1 || pending.data?.next ? <Pagination page={page} hasNext={Boolean(pending.data?.next)}
       disabled={pending.isFetching} onChange={setPage} /> : null}
     <Field label={t`Membership ID`} error={errors.on("membership_id")}><input className="desk-input" inputMode="numeric" value={membershipId} onChange={(event) => { setMembershipId(event.target.value); verify.reset(); }} disabled={verify.isPending} /></Field>
     <div className="mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none"><button className="desk-button-primary" disabled={!valid || verify.isPending} onClick={() => submit(true)}>{t`Verify member`}</button>

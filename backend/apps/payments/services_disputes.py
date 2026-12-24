@@ -48,6 +48,15 @@ def _reopens_a_closed_dispute(dispute, status, raw_status):
     return dispute.provider_status != "warning_closed" or str(raw_status or "").startswith("warning_")
 
 
+def _late_warning(dispute, raw_status):
+    """An inquiry (`warning_*`) event for a dispute that has already been a real one: it was
+    delivered late and may not close it or overwrite its outcome."""
+    if not str(raw_status or "").startswith("warning_"):
+        return False
+    return (not dispute.provider_status.startswith("warning_")
+            or dispute.events.exclude(provider_status__startswith="warning_").exists())
+
+
 def is_disputed(payment):
     """True while a dispute on the charge is unresolved (shown on tickets and charges)."""
     return PaymentDispute.objects.filter(payment=payment, status__in=("open", "under_review")).exists()
@@ -75,10 +84,18 @@ def record_dispute_event(payment, *, provider, dispute_id, raw_status, event_id,
         return dispute
     PaymentDisputeEvent.objects.create(dispute=dispute, status=status, provider_status=str(raw_status or "")[:32],
                                        provider_event_id=event_id, amount=_amount(minor, currency, payment))
-    stale = not created and _reopens_a_closed_dispute(dispute, status, raw_status)
-    if not created and not stale and (dispute.status, dispute.provider_status) != (status, str(raw_status or "")[:32]):
-        dispute.status, dispute.provider_status = status, str(raw_status or "")[:32]
-        dispute.save(update_fields=["status", "provider_status", "updated_at"])
+    stale = not created and (_reopens_a_closed_dispute(dispute, status, raw_status)
+                             or _late_warning(dispute, raw_status))
+    reopened = not created and not stale and dispute.status in FINAL_STATUSES and status not in FINAL_STATUSES
+    if not created and not stale:
+        changed = {"status": status, "provider_status": str(raw_status or "")[:32]}
+        if evidence_due_at:
+            changed["evidence_due_at"] = evidence_due_at
+        changed = {name: value for name, value in changed.items() if getattr(dispute, name) != value}
+        if changed:
+            for name, value in changed.items():
+                setattr(dispute, name, value)
+            dispute.save(update_fields=[*changed, "updated_at"])
     if not created:
         audit.record(None, "payment.dispute_updated", makerspace=payment.makerspace, target=payment,
                      meta={"dispute_id": dispute.pk, "provider": provider, "status": dispute.status,
@@ -86,6 +103,9 @@ def record_dispute_event(payment, *, provider, dispute_id, raw_status, event_id,
     else:
         audit.record(None, "payment.dispute_opened", makerspace=payment.makerspace, target=payment,
                      meta={"dispute_id": dispute.pk, "provider": provider, "status": status, "provider_event": event_id})
+    if created or reopened:
         from apps.payments.notifications_l5 import notify_dispute
-        transaction.on_commit(lambda: notify_dispute(dispute))
+        # An inquiry that turned into a dispute is new work with a new answer date.
+        since = dispute.updated_at if reopened else None
+        transaction.on_commit(lambda: notify_dispute(dispute, reopened_at=since))
     return dispute

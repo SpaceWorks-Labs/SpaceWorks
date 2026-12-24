@@ -78,8 +78,8 @@ def notify_capture_flag(flag):
 
 
 @safe_notification
-def notify_dispute(dispute):
-    return _notify(dispute.payment, dispute, "dispute_opened", dispute.opened_at)
+def notify_dispute(dispute, *, reopened_at=None):
+    return _notify(dispute.payment, dispute, "dispute_opened", reopened_at or dispute.opened_at)
 
 
 def register():

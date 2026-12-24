@@ -27,6 +27,23 @@ def projection(row):
         "verified": bool(row.verified_at), "purge_due_at": row.purge_due_at}
 
 
+def open_correction(row):
+    """What finance last asked the owner to correct, until they send new details (a new revision has no reviews)."""
+    if row is None or row.state != "current" or row.verified_at:
+        return None
+    latest = row.reviews.order_by("-sequence").first()
+    if latest is None or latest.kind != "correction_requested":
+        return None
+    return {"reason_code": latest.reason_code, "note": latest.note}
+
+
+def detail_projection(row):
+    """The payee as the owner and finance read it; exports use `projection`, which never carries the note."""
+    if row is None:
+        return projection(row)
+    return {**projection(row), "correction": open_correction(row)}
+
+
 def put(*, request, obligation_id, data):
     require(data["disclosure_version"] == 1, "payee_disclosure_changed", status=400)
     with command(request=request, obligation_id=obligation_id, data=data, action="payee.submit", owner=True) as ctx:

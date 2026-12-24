@@ -32,4 +32,7 @@ def test_project_sums_open_obligations_per_currency():
             source_decision_revision=1, currency=currency, approved_minor=amount)
     rows = {row["currency"]: row for row in project(space)["currencies"]}
     assert rows["INR"]["approved_minor"] == 750 and rows["INR"]["paid_minor"] == 0
+    from apps.payments.event_payouts.serializers_responses import FinanceDashboard
+    from tests.answer_contracts.schema import answer_problems
+    assert answer_problems(FinanceDashboard(), project(space)) == []
     assert rows["INR"]["approved_unpaid_minor"] == 750 and rows["USD"]["ageing_0_7_minor"] == 900

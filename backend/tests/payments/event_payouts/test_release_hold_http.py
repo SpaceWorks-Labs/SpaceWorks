@@ -67,7 +67,7 @@ def test_hold_then_release_over_http_persists_once_audits_once_and_notifies_once
     row = EventPayoutObligation.objects.get(pk=b.obligation.pk)
 
     hold = {"operation_id": str(uuid4()), "expected_version": row.version, "eligibility_revision": row.eligibility_revision,
-            "kind": "eligibility", "reason_code": "finance_review", "hold_until": (timezone.now() + timedelta(days=30)).isoformat(),
+            "kind": "eligibility", "reason_code": "finance_review", "note": "Venue proof is missing.", "hold_until": (timezone.now() + timedelta(days=30)).isoformat(),
             "evidence_refs": []}
     if native:
         _assert_native_refusal(native_client, "finance-event-payout-hold", b, hold)
@@ -78,6 +78,10 @@ def test_hold_then_release_over_http_persists_once_audits_once_and_notifies_once
     row.refresh_from_db()
     assert (row.eligibility_status, row.hold_reason_code, row.version) == ("held", "finance_review", held.data["version"])
     assert (_audits(b, "finance.event_payout.held"), _count(b, "event_payout.held")) == (1, 1)
+    detail = client.get(reverse("finance-event-payout-detail", kwargs={"makerspace_id": b.space.pk, "obligation_id": row.pk}),
+                        HTTP_ORIGIN=ORIGIN)
+    # The encrypted note is read back in plain text, so whoever releases the hold sees why it was placed.
+    assert [(item["reason_code"], item["note"]) for item in detail.data["holds"]] == [("finance_review", "Venue proof is missing.")]
 
     release = {"operation_id": str(uuid4()), "expected_version": row.version, "eligibility_revision": row.eligibility_revision,
                "kind": "eligibility", "reason_code": "finance_cleared", "hold_id": str(marker.pk), "evidence_refs": []}

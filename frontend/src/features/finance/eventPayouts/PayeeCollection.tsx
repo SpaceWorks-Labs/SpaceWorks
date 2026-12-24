@@ -15,6 +15,7 @@ import type { CommandResult, PayeeContext, PayoutDetail } from "./types";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export function PayeeCollection({ actorId, payout }: { actorId: number; payout: PayoutDetail }) {
   const query = usePayeeContext(actorId, payout.id);
@@ -50,10 +51,7 @@ function CollectionForm({ actorId, payout, context }: { actorId: number; payout:
     document.addEventListener("visibilitychange", hidden);
     return () => { document.removeEventListener("visibilitychange", hidden); };
   }, []);
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
-    window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedWork(dirty);
   const valid = editable && chosen && consent && fields.every(field => details[field]?.trim());
   const save = async () => {
     if (!valid || !chosen || submitLock.current) return;
@@ -83,8 +81,10 @@ function CollectionForm({ actorId, payout, context }: { actorId: number; payout:
   return <section className="grid gap-4 rounded-2xl border border-line bg-panel p-5" aria-label={t`Your payment routing`}>
     <h2 className="font-semibold">{t`Your payment routing`}</h2><p>{context.disclosure}</p>
     <p className="text-sm text-muted">{t`Routing values are visible only to you and authorized finance staff. Each edit creates a new revision for this reimbursement. Details clear when you leave this window.`}</p>
-    {payee ? <><p>{payee.masked_details} · {paymentMethodLabel(payee.method)} · {payee.verified ? t`Verified` : t`Awaiting finance review`}</p>
-      {payee.correction ? <LiveStatus>{t`Finance requested a correction: ${ph({ reason: reasonCodeText(payee.correction.reason_code) })} · ${ph({ note: payee.correction.note })}`}</LiveStatus> : null}</> : null}
+    {payee ? <><p>{payee.masked_details} · {paymentMethodLabel(payee.method)} · {payee.verified ? t`Verified` : payee.correction ? t`Correction needed` : t`Awaiting finance review`}</p>
+      {payee.correction ? <LiveStatus>{payee.correction.note
+        ? t`Finance requested a correction: ${ph({ reason: reasonCodeText(payee.correction.reason_code) })} · ${ph({ note: payee.correction.note })}`
+        : t`Finance requested a correction: ${ph({ reason: reasonCodeText(payee.correction.reason_code) })}`}</LiveStatus> : null}</> : null}
     {editable ? templates.length ? <form className="grid gap-3" autoComplete="off" onSubmit={event => { event.preventDefault(); void save(); }}>
       <label className="grid gap-1">{t`Country and payment method`}<select className="desk-input" value={selection} disabled={request.pending} onChange={event => {
         setSelection(event.target.value); setDetails({}); setConsent(false);

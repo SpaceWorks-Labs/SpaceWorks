@@ -38,8 +38,8 @@ class FinancePayoutDetailView(PrivateView):
             "cancellation_note": item.cancellation_note,
             "decision_summary": json.loads(item.decision_summary), "created_at": item.created_at}
             for item in row.revisions.order_by("sequence")]
-        return Response({**summary(row, request=request), "payee": payee_workflow.projection(payee_workflow.current(row)),
-            "holds": list(row.hold_history.values("id", "kind", "action", "releases_id", "reason_code", "hold_until")),
+        return Response({**summary(row, request=request), "payee": payee_workflow.detail_projection(payee_workflow.current(row)),
+            "holds": r.PayoutHoldRow(row.hold_history.all(), many=True).data,
             "eligibility_history": list(row.eligibility_history.values("id", "evidence_revision", "evidence", "status", "reason_code",
                 "acknowledged_by_id", "acknowledged_at")),
             "revisions": revisions, "entries": list(row.entries.values("id", "amount_minor", "currency", "method",
@@ -157,4 +157,4 @@ class PayoutDashboardView(PrivateView):
         from .dashboard import project
         space = get_object_or_404(Makerspace, pk=makerspace_id)
         authorize(request, space)
-        return Response(project(space, request.user))
+        return Response(r.FinanceDashboard(project(space, request.user)).data)

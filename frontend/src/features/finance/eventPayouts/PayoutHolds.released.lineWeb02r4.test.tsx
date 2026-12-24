@@ -9,9 +9,9 @@ vi.mock("./api", () => ({ usePayoutCommand: () => ({ mutate: vi.fn(), isPending:
 
 it("lists active and released holds once each and no release row", () => {
   const holds: Hold[] = [
-    { id: "active", kind: "eligibility", action: "hold", reason_code: "dispute_open", hold_until: null, releases_id: null },
-    { id: "old", kind: "retention", action: "hold", reason_code: "legal_retention", hold_until: null, releases_id: null },
-    { id: "release", kind: "retention", action: "release", reason_code: "retention_ended", hold_until: null, releases_id: "old" },
+    { id: "active", kind: "eligibility", action: "hold", reason_code: "dispute_open", note: "", hold_until: null, releases_id: null },
+    { id: "old", kind: "retention", action: "hold", reason_code: "legal_retention", note: "", hold_until: null, releases_id: null },
+    { id: "release", kind: "retention", action: "release", reason_code: "retention_ended", note: "", hold_until: null, releases_id: "old" },
   ];
   render(<PayoutHolds scope={scope} payout={{ ...payout, allowed_actions: ["release_hold"], holds }} />);
   expect(screen.getByText("Eligibility hold · Dispute open")).toBeVisible();

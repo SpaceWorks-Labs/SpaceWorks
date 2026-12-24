@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { memberRequest } from "../../../lib/api";
 import { PayeeCollection } from "./PayeeCollection";
 import { payeeContext, payout } from "./testData";
+// The member view's real answer after finance asks for a correction; `backend/tests/answer_contracts/test_payouts.py` proves it.
+import correctionContext from "../../../../../backend/tests/answer_contracts/fixtures/payee-context-correction.json";
 import { expectNoA11yViolations } from "../../../test/axe";
 import { templateFields } from "./payeeTemplates";
 
@@ -55,6 +57,14 @@ describe("owner payment routing", () => {
     fireEvent.change(screen.getByLabelText("UPI ID"), { target: { value: "private@bank" } });
     fireEvent.blur(window); expect(screen.getByLabelText("UPI ID")).toHaveValue("private@bank");
     hide(); expect(screen.getByLabelText("UPI ID")).toHaveValue("");
+  });
+  it("tells the owner what finance asked them to correct, not that finance is still reviewing (api-contract F5)", async () => {
+    vi.mocked(memberRequest).mockResolvedValue(correctionContext);
+    mount();
+    expect(await screen.findByText(/Finance requested a correction: .* · The holder name does not match\./)).toBeInTheDocument();
+    expect(screen.getByText(/Correction needed/)).toBeInTheDocument();
+    expect(screen.queryByText(/Awaiting finance review/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Submit corrected routing" })).toBeInTheDocument();
   });
   it("fails closed when no action is returned and rejects unrecognized/future templates", async () => {
     vi.mocked(memberRequest).mockResolvedValue({ ...payeeContext, allowed_actions: [] });

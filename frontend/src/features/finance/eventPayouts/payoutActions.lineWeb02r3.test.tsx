@@ -60,9 +60,9 @@ describe("payout action vocabulary", () => {
   });
   it("release_hold opens a form only for a hold that is still active", () => {
     mount(<PayoutHolds scope={scope} payout={server(["release_hold"], { holds: [
-      { id: "active", kind: "eligibility", action: "hold", releases_id: null, reason_code: "dispute_open", hold_until: null },
-      { id: "old", kind: "eligibility", action: "hold", releases_id: null, reason_code: "dispute_open", hold_until: null },
-      { id: "release", kind: "eligibility", action: "release", releases_id: "old", reason_code: "dispute_resolved", hold_until: null },
+      { id: "active", kind: "eligibility", action: "hold", releases_id: null, reason_code: "dispute_open", note: "", hold_until: null },
+      { id: "old", kind: "eligibility", action: "hold", releases_id: null, reason_code: "dispute_open", note: "", hold_until: null },
+      { id: "release", kind: "eligibility", action: "release", releases_id: "old", reason_code: "dispute_resolved", note: "", hold_until: null },
     ] })} />);
     expect(screen.getByRole("form", { name: "Release hold active" })).toBeVisible();
     expect(screen.queryByRole("form", { name: "Release hold old" })).toBeNull();

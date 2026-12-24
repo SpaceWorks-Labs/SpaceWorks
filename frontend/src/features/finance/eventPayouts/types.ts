@@ -1,3 +1,4 @@
+import type { FinanceDashboard } from "../../../generated/api";
 import type { Paginated } from "../../../lib/usePaginatedQuery";
 
 /** Local wire contracts until G regenerates the shared OpenAPI client. */
@@ -21,8 +22,8 @@ export type PayeeProjection = Payee | { state: "payee_not_requested" } | null;
 export const collectedPayee = (payee: PayeeProjection | undefined): Payee | undefined => payee && "id" in payee ? payee : undefined;
 export type PayoutEntry = { id: string; amount_minor: number; currency: string; method: string; reference: string;
   paid_at: string; amends_id: string | null; is_void: boolean; payee_revision_id: string | null };
-export type Hold = { id: string; kind: "eligibility" | "retention"; reason_code: string;
-  note?: string; hold_until: string | null; action?: "hold" | "release"; releases_id?: string | null };
+export type Hold = { id: string; kind: "eligibility" | "retention"; action: "hold" | "release"; releases_id: string | null;
+  reason_code: string; note: string; hold_until: string | null };
 /** The server sends the attachment pk as an integer and `bytes` as null until the upload is measured (line-web-02-r4 F6). */
 export type Receipt = { id: number; generation: number; mime: string; bytes: number | null; sha256: string;
   state: string; allowed_actions?: readonly "download"[] };
@@ -42,10 +43,7 @@ export const amendable = (payout: PayoutDetail, entry: PayoutEntry) =>
 export const releasable = (payout: PayoutDetail, hold: Hold) => permits(payout, "release_hold")
   && hold.action !== "release" && !payout.holds?.some(item => item.releases_id === hold.id);
 export type Preview = Actionable & { id: string; expires_at: string; preview: { obligation_id: string; remaining_minor: number; currency: string; masked_payee: string }[] };
-export type CurrencyTotals = { currency: string; pool_minor: number | null; awarded_minor: number | null;
-  claimed_minor: number | null; approved_minor: number; paid_minor: number; awaiting_payout_minor: number;
-  awaiting_payout_count: number; claim_ageing: { label: string; count: number; amount_minor: number }[] | null };
-export type FinanceDashboardData = Actionable & { currencies: CurrencyTotals[]; pool_provider_available: boolean };
+export type FinanceDashboardData = FinanceDashboard;
 export type TemplateChoice = readonly [country: string, method: string, key: string, version: number];
 export type PayeeContext = Actionable & { payee: PayeeProjection; templates: TemplateChoice[];
   disclosure_version: number; disclosure: string };

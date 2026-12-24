@@ -5,8 +5,13 @@ import { PayeeReview } from "./PayeeReview";
 import { PayoutHolds } from "./PayoutHolds";
 import { PayoutDashboard } from "./PayoutDashboard";
 import { payout, scope } from "./testData";
+import type { Hold } from "./types";
+// The server's real answers; `backend/tests/answer_contracts/test_payouts.py` proves them.
+import holdsAnswer from "../../../../../backend/tests/answer_contracts/fixtures/payout-holds.json";
+import dashboardAnswer from "../../../../../backend/tests/answer_contracts/fixtures/payout-dashboard.json";
 import { expectNoA11yViolations } from "../../../test/axe";
 
+const holds = holdsAnswer as Hold[];
 const { mutate, dashboard } = vi.hoisted(() => ({ mutate: vi.fn(), dashboard: vi.fn() }));
 vi.mock("./api", () => ({ usePayoutCommand: () => ({ mutate, isPending: false, isSuccess: false, error: null }),
   usePayoutDashboard: () => dashboard() }));
@@ -61,18 +66,18 @@ describe("server-driven finance actions", () => {
     }, expect.anything());
   });
   it("binds acknowledgement and hold release to current eligibility", async () => {
-    const { container } = render(<PayoutHolds scope={scope} payout={{ ...payout, holds: [{ id: "hold", kind: "eligibility",
-      reason_code: "attendance_changed", hold_until: null, action: "hold" }] }} />);
+    const { container } = render(<PayoutHolds scope={scope} payout={{ ...payout, holds: [holds[0]] }} />);
+    expect(screen.getByText(/^Reason: .* · Waiting for the attendance sheet\.$/)).toBeInTheDocument();
     const ack = within(screen.getByRole("form", { name: "Acknowledge eligibility correction" }));
     fireEvent.change(ack.getByLabelText("Acknowledgement reason code"), { target: { value: "evidence_reviewed" } });
     fireEvent.click(ack.getByLabelText("I reviewed the corrected evidence."));
     fireEvent.click(ack.getByRole("button", { name: "Acknowledge eligibility" }));
     expect(mutate).toHaveBeenCalledWith({ expected_version: 3, eligibility_revision: 2, reason_code: "evidence_reviewed" });
-    const release = within(screen.getByRole("form", { name: "Release hold hold" }));
+    const release = within(screen.getByRole("form", { name: `Release hold ${holds[0].id}` }));
     fireEvent.change(release.getByLabelText("Hold reason code"), { target: { value: "fresh_venue_proof" } });
     fireEvent.click(release.getByLabelText("I confirm this finance release."));
     fireEvent.click(release.getByRole("button", { name: "Release hold" }));
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ hold_id: "hold", kind: "eligibility", eligibility_revision: 2 }));
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ hold_id: holds[0].id, kind: "eligibility", eligibility_revision: 2 }));
     await expectNoA11yViolations(container);
   });
   // Line-web-02-r2 F13 (decision 2092): reasons are chosen from the server's codes for each command.
@@ -87,19 +92,20 @@ describe("server-driven finance actions", () => {
       .toEqual(["", "routing_confirmed", "routing_mismatch"]);
     expect(within(screen.getByLabelText("Acknowledgement reason code")).getByRole("option", { name: "Evidence reviewed" })).toBeInTheDocument();
   });
-  it("keeps currencies separate and unavailable pool data distinct from zero", async () => {
-    dashboard.mockReturnValue({ isPending: false, error: null, data: { pool_provider_available: false, currencies: [
-      { currency: "INR", pool_minor: null, awarded_minor: null, claimed_minor: null, approved_minor: 100, paid_minor: 0,
-        awaiting_payout_minor: 100, awaiting_payout_count: 1, claim_ageing: null },
-      { currency: "JPY", pool_minor: 2000, awarded_minor: 1000, claimed_minor: 500, approved_minor: 500, paid_minor: 200,
-        awaiting_payout_minor: 300, awaiting_payout_count: 2, claim_ageing: [{ label: "0–7 days", count: 2, amount_minor: 500 }] },
-    ] } });
+  it("shows every figure the server sends, per currency (api-contract F4)", async () => {
+    dashboard.mockReturnValue({ isPending: false, error: null, data: dashboardAnswer });
     const { container } = render(<PayoutDashboard scope={scope} />);
     expect(screen.getByRole("heading", { name: "INR" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "JPY" })).toBeVisible();
-    expect(screen.getByText("0–7 days")).toBeVisible();
-    expect(screen.getByText(/Core payout balances remain available/)).toBeVisible();
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    const inr = within(screen.getByRole("heading", { name: "INR" }).closest("article")!);
+    const figure = (label: string) => inr.getByText(label).nextElementSibling?.textContent;
+    expect(figure("Approved, nothing paid yet")).toBe("₹2,100.00");
+    expect(figure("Left on part-paid claims")).toBe("₹900.00");
+    expect(figure("On hold")).toBe("₹400.00");
+    expect(figure("0 to 7 days")).toBe("₹1,500.00");
+    expect(figure("8 to 30 days")).toBe("₹1,000.00");
+    expect(figure("31 days or more")).toBe("₹500.00");
+    expect(screen.queryByText(/unavailable/i)).toBeNull();
     await expectNoA11yViolations(container);
   });
 });

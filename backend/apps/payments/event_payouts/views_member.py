@@ -37,7 +37,7 @@ class MemberPayoutDetailView(PrivateView):
     @extend_schema(tags=["Event payouts"], summary="Get my event payout", responses={200: r.MemberPayoutDetail, **s.ERRORS})
     def get(self, request, obligation_id):
         row = obligation(request, obligation_id, owner=True)
-        return Response({**summary(row, request=request, owner=True), "payee": payee_workflow.projection(payee_workflow.current(row)),
+        return Response({**summary(row, request=request, owner=True), "payee": payee_workflow.detail_projection(payee_workflow.current(row)),
             "entries": list(row.entries.values("id", "amount_minor", "currency", "method", "reference", "paid_at", "amends_id", "is_void")),
             "reason_codes": reason_codes()})
 
@@ -48,7 +48,7 @@ class MemberPayeeView(PrivateView):
     def get(self, request, obligation_id):
         from .templates import configured_templates, template_descriptors
         row = obligation(request, obligation_id, owner=True)
-        return Response({"payee": payee_workflow.projection(payee_workflow.current(row)),
+        return Response({"payee": payee_workflow.detail_projection(payee_workflow.current(row)),
             "templates": sorted(configured_templates(row.makerspace_id)[0]),
             "routing_document_methods": sorted(configured_templates(row.makerspace_id)[1]),
             "template_definitions": template_descriptors(row.makerspace_id) if row.state == "open" else [],

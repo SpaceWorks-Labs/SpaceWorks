@@ -43,6 +43,9 @@ def test_correction_requires_new_owner_revision_before_verification(finance_bund
         "expected_payee_version": payee.version, "reason_code": "owner_correction", "note": "Please confirm routing."}
     payee_workflow.review(request=request_for(b.actor, command), obligation_id=b.obligation.pk, data=command, verified=False)
     b.obligation.refresh_from_db(); payee.refresh_from_db()
+    assert payee_workflow.detail_projection(payee)["correction"] == {
+        "reason_code": "owner_correction", "note": "Please confirm routing."}
+    assert "correction" not in payee_workflow.projection(payee)
     verify = {**command, "operation_id": uuid4(), "expected_version": b.obligation.version, "expected_payee_version": payee.version}
     with pytest.raises(PayoutError):
         payee_workflow.review(request=request_for(b.actor, verify), obligation_id=b.obligation.pk, data=verify, verified=True)
@@ -54,6 +57,7 @@ def test_correction_requires_new_owner_revision_before_verification(finance_bund
     assert result["payee_revision_id"] != str(payee.pk)
     payee.refresh_from_db()
     assert payee.state == "superseded" and payee.details == json.dumps({"holder_name": "Private owner"})
+    assert payee_workflow.detail_projection(payee_workflow.current(b.obligation))["correction"] is None
 
 
 def test_fully_paid_payload_purges_and_amendment_can_reopen_without_resurrection(finance_bundle):

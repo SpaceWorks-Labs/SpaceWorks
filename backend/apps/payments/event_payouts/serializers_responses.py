@@ -5,6 +5,11 @@ from .serializers_snapshot import DecisionSummarySerializer
 from .reason_codes import ReasonCodesSerializer
 
 
+class PayeeCorrection(serializers.Serializer):
+    reason_code = serializers.CharField()
+    note = serializers.CharField(allow_blank=True)
+
+
 class PayeeProjection(serializers.Serializer):
     state = serializers.CharField()
     id = serializers.UUIDField(required=False)
@@ -16,6 +21,8 @@ class PayeeProjection(serializers.Serializer):
     masked_details = serializers.CharField(required=False)
     verified = serializers.BooleanField(required=False)
     purge_due_at = serializers.DateTimeField(required=False, allow_null=True)
+    correction = PayeeCorrection(required=False, allow_null=True,
+        help_text="What finance asked the owner to correct; null once they send new details.")
 
 
 class PayoutPage(serializers.Serializer):
@@ -69,9 +76,19 @@ class FinanceAttachmentSummary(serializers.Serializer):
         help_text="`download` only while the finance download route would serve these bytes.")
 
 
+class PayoutHoldRow(serializers.Serializer):
+    id = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=("eligibility", "retention"))
+    action = serializers.ChoiceField(choices=("hold", "release"))
+    releases_id = serializers.UUIDField(allow_null=True)
+    reason_code = serializers.CharField()
+    note = serializers.CharField(allow_blank=True, help_text="Finance's own explanation of the hold or the release.")
+    hold_until = serializers.DateTimeField(allow_null=True)
+
+
 class FinancePayoutDetail(MemberPayoutDetail):
     revisions = ObligationRevisionSerializer(many=True)
-    holds = serializers.ListField(child=serializers.DictField())
+    holds = PayoutHoldRow(many=True)
     eligibility_history = serializers.ListField(child=serializers.DictField())
     # line-web-02-r4 F6: finance only; the member detail carries none of these.
     attachments = FinanceAttachmentSummary(many=True, help_text="Receipts and routing documents bound to the obligation.")

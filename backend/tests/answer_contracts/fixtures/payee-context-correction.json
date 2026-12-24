@@ -1,0 +1,50 @@
+{
+  "payee": {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "version": 2,
+    "state": "current",
+    "country": "IN",
+    "method": "cash",
+    "template_key": "cash",
+    "template_version": 1,
+    "masked_details": "Routing details hidden",
+    "verified": false,
+    "purge_due_at": null,
+    "correction": {
+      "reason_code": "routing_mismatch",
+      "note": "The holder name does not match."
+    }
+  },
+  "templates": [
+    [
+      "IN",
+      "cash",
+      "cash",
+      1
+    ]
+  ],
+  "routing_document_methods": [],
+  "template_definitions": [
+    {
+      "country": "IN",
+      "method": "cash",
+      "template_key": "cash",
+      "template_version": 1,
+      "fields": [
+        {
+          "key": "holder_name",
+          "required": true,
+          "label": "Account holder name",
+          "help": ""
+        }
+      ],
+      "routing_document_required": false
+    }
+  ],
+  "disclosure_version": 1,
+  "disclosure": "Routing details are used for this obligation and are visible to finance. Details and routing documents are purged 30 days after full payment or finance cancellation, unless a finance hold applies. They are not saved to Saved details.",
+  "allowed_actions": [
+    "read",
+    "payee_submit"
+  ]
+}

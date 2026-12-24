@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Callout, ConfirmDialog, ErrorText, Field, SettingsActions, StatusPill } from "../../../components/ui";
 import { DetailLayout } from "../../../components/layouts";
@@ -8,6 +8,7 @@ import { DefaultReference, MergeFields, PreviewPane, TemplateHeader, templateCat
 import { staffRequest } from "../../../lib/api";
 import { EmailTemplateTypeSelector, type MachineTypeOption } from "./EmailTemplateTypeSelector";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { useServerDraft } from "../../../lib/useServerDraft";
 export type TemplateSummary = {
   stream: string;
   audience: string;
@@ -18,7 +19,7 @@ export type TemplateSummary = {
   can_edit_space_default: boolean;
   overridable_types: MachineTypeOption[];
   /** Why sending skips the stored text and uses the built-in one; empty when it is used. */
-  problem?: string;
+  problem?: string | null;
 };
 export type SelectedTemplate = Pick<TemplateSummary, "stream" | "audience" | "key"> & {
   machineType: MachineTypeOption | null;
@@ -52,7 +53,6 @@ export function EmailTemplateEditor({
   onSelectMachineType: (machineType: MachineTypeOption | null) => void;
 }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [debouncedDraft, setDebouncedDraft] = useState<Draft>(emptyDraft);
   const [search, setSearch] = useSearchParams();
   const tab = search.get("template_view") ?? "edit";
@@ -76,13 +76,10 @@ export function EmailTemplateEditor({
     queryKey: detailKey,
     queryFn: () => staffRequest<TemplateDetail>(path),
   });
-  useEffect(() => {
-    if (detail.data) {
-      const next = detailToDraft(detail.data);
-      setDraft(next);
-      setDebouncedDraft(next);
-    }
-  }, [detail.data]);
+  const server = useMemo(() => detail.data ? detailToDraft(detail.data) : emptyDraft, [detail.data]);
+  const { value: draft, set: setDraft, saved, reset: followServer } = useServerDraft(server);
+  useEffect(() => { followServer(); }, [path, followServer]); // Another template: what was typed belonged to the last one.
+  useEffect(() => { setDebouncedDraft(server); }, [server]);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedDraft(draft), 400);
     return () => window.clearTimeout(timer);
@@ -119,10 +116,10 @@ export function EmailTemplateEditor({
   const save = useMutation({
     mutationFn: () =>
       staffRequest<TemplateDetail>(path, { method: "PATCH", body: JSON.stringify(draft) }),
-    onSuccess: (updated) => {
-      const next = detailToDraft(updated);
-      setDraft(next);
-      setDebouncedDraft(next);
+    onMutate: () => ({ draft, detailKey }),
+    onSuccess: (updated, _sent, sent) => {
+      queryClient.setQueryData(sent.detailKey, updated);
+      saved(sent.draft, detailToDraft(updated));
       setResetDialogOpen(false);
       invalidate();
     },
@@ -130,9 +127,8 @@ export function EmailTemplateEditor({
   const reset = useMutation({
     mutationFn: () => staffRequest<TemplateDetail>(`${path}/reset`, { method: "POST" }),
     onSuccess: (updated) => {
-      const next = detailToDraft(updated);
-      setDraft(next);
-      setDebouncedDraft(next);
+      queryClient.setQueryData(detailKey, updated);
+      followServer();
       setResetDialogOpen(false);
       invalidate();
     },
@@ -179,7 +175,7 @@ export function EmailTemplateEditor({
         {problem ? <Callout size="inline" tone="warn" lead={t`This template cannot be used, so the built-in text is sent instead.`} body={t`${ph({ problem })} Edit the message to fix it.`} /> : null}
         {tab === "edit" ? edit : tab === "preview" ? <PreviewPane preview={preview.data} loading={preview.isFetching} error={preview.error} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : detail.data ? <DefaultReference detail={detail.data} typeOverride={Boolean(selected.machineType)} /> : null}
         {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
-        {dirty && detail.data ? <><p className="text-sm text-muted">{t`Unsaved changes`}</p><SettingsActions pending={save.isPending} onSave={submit} onDiscard={() => { if (detail.data) setDraft(detailToDraft(detail.data)); }} /></> : null}
+        {dirty && detail.data ? <><p className="text-sm text-muted">{t`Unsaved changes`}</p><SettingsActions pending={save.isPending} onSave={submit} onDiscard={followServer} /></> : null}
       </div>} aside={detail.data && tab === "edit" ? <MergeFields detail={detail.data} onInsert={insertField} /> : undefined} />
     <ConfirmDialog open={Boolean(switchTo)} title={t`Leave without saving?`} message={t`Your unsaved changes will be lost.`} confirmLabel={t`Leave`} cancelLabel={t`Keep editing`}
       onCancel={() => setSwitchTo(null)} onConfirm={() => { const next = switchTo; setSwitchTo(null); if (next) onSelectMachineType(next.type); }} />

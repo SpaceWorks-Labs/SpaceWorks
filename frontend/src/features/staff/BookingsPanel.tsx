@@ -49,7 +49,7 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
   const openIssues = useBookingIssues(makerspaceId, "open");
   const linkedId = params.get("space");
   useEffect(() => { setSelectedId(Number(linkedId) || null); }, [linkedId]);
-  const closeSelection = () => { setSelectedId(null); setBookingSpaceId(null); setParams((current) => { const next = new URLSearchParams(current); next.delete("space"); next.delete("booking"); return next; }); };
+  const closeSelection = () => { setSelectedId(null); setBookingSpaceId(null); setParams((current) => { const next = new URLSearchParams(current); next.delete("space"); next.delete("booking"); next.delete("bookingTab"); return next; }); };
   const spaces = useBookableSpaces(makerspaceId, page, list.query);
   const create = useCreateBookableSpace(makerspaceId);
   const apiError = spaces.error instanceof StructuredApiError ? spaces.error : null;

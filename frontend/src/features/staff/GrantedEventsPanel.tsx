@@ -17,6 +17,7 @@ import { SpaceScope } from "./SpaceScope";
 import { EventRegistrationQueue } from "./EventRegistrationQueue";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useSearchParams } from "react-router-dom";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const permissionList = (permissions: string[] = []) => permissions.map(eventPermissionLabel).join(", ");
@@ -25,6 +26,10 @@ export function GrantedEventsPanel({ makerspaceId, grants = [], frame }: { maker
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<{ id: number; makerspace_id: number } | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<{ id: number; makerspace_id: number } | null>(null);
+  const [params, setParams] = useSearchParams();
+  // The next record starts on its first tab, not on the last one's (r2 F7).
+  const forgetTabs = () => { if (params.has("eventTab") || params.has("seriesTab")) setParams((current) => {
+    const next = new URLSearchParams(current); next.delete("eventTab"); next.delete("seriesTab"); return next; }); };
   const series = grants.filter((grant) => grant.event_id === null && grant.series_id !== null && (!makerspaceId || grant.makerspace_id === makerspaceId));
   const events = useAccessibleEvents(page, makerspaceId);
   const slugFor = (spaceId: number) => grants.find(grant => grant.makerspace_id === spaceId)?.makerspace_slug ?? "";
@@ -34,10 +39,10 @@ export function GrantedEventsPanel({ makerspaceId, grants = [], frame }: { maker
     && (!makerspaceId || grant.makerspace_id === makerspaceId)).map(grant => grant.makerspace_id))];
   // An opened assignment replaces the list with its own detail page, exactly like the Events console.
   if (selected) return <ScopedEventDrawer key={selected.id} eventId={selected.id} makerspaceId={selected.makerspace_id}
-    slug={slugFor(selected.makerspace_id)} onClose={() => setSelected(null)} />;
+    slug={slugFor(selected.makerspace_id)} onClose={() => { setSelected(null); forgetTabs(); }} />;
   if (selectedSeries) return <SpaceScope makerspaceId={selectedSeries.makerspace_id} slug={slugFor(selectedSeries.makerspace_id)}>
-    <EventSeriesDrawer key={selectedSeries.id} seriesId={selectedSeries.id} makerspaceId={selectedSeries.makerspace_id} onClose={() => setSelectedSeries(null)}
-      onSelectOccurrence={(id) => { setSelected({ id, makerspace_id: selectedSeries.makerspace_id }); setSelectedSeries(null); }} /></SpaceScope>;
+    <EventSeriesDrawer key={selectedSeries.id} seriesId={selectedSeries.id} makerspaceId={selectedSeries.makerspace_id} onClose={() => { setSelectedSeries(null); forgetTabs(); }}
+      onSelectOccurrence={(id) => { setSelected({ id, makerspace_id: selectedSeries.makerspace_id }); setSelectedSeries(null); forgetTabs(); }} /></SpaceScope>;
   if (queueSpace !== null) return <section className="grid gap-4">
     <button type="button" className="desk-button w-fit" onClick={() => setQueueSpace(null)}>{t`Back to assigned events`}</button>
     <EventRegistrationQueue makerspaceId={queueSpace} onOpenEvent={id => { setSelected({ id, makerspace_id: queueSpace }); setQueueSpace(null); }} />

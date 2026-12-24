@@ -28,7 +28,7 @@ import { useCreateEvent, useEvents, type StaffEvent } from "./eventsApi";
 import { EVENT_SERIES_PAGE_SIZE, useCreateEventSeries, useEventSeriesList } from "./eventSeriesApi";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { ListViewControls } from "./ListViewControls";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuickCreate } from "./quickCreate";
 import { useDomainSettingsDialog } from "./useDomainSettingsDialog";
 import { useAreaPaymentsDrawer } from "./areaPayments/useAreaPaymentsDrawer";
@@ -54,7 +54,9 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
   const { page, setPage } = list;
   const [params, setParams] = useSearchParams();
   // Notices link to /admin/events/<id> (desk links) as well as ?event=<id>; either opens that event.
-  const pathEventId = /\/events\/(\d+)(?:\/|$)/.exec(useLocation().pathname)?.[1] ?? null;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathEventId = /\/events\/(\d+)(?:\/|$)/.exec(location.pathname)?.[1] ?? null;
   const isSeries = params.get("eventsView") === "series";
   // Open item A22: the cross-event queue of registrations waiting on staff.
   const isQueue = params.get("eventsView") === "queue";
@@ -89,8 +91,14 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
   const [selectedId, setSelectedId] = useState<number | null>(() => Number(params.get("event") ?? pathEventId) || null);
   const linkedId = params.get("event") ?? pathEventId;
   useEffect(() => { setSelectedId(Number(linkedId) || null); }, [linkedId]);
-  const closeSelection = () => { setSelectedId(null); setParams((current) => { const next = new URLSearchParams(current); next.delete("event"); next.delete("eventTab"); return next; }); };
   const [selectedSeriesId, setSelectedSeriesId] = useState<number | null>(null);
+  // Leaves both link forms (?event= and /events/<id>) and the tab names, so the next record starts on its first tab (r2 F7).
+  const closeSelection = () => {
+    setSelectedId(null); setSelectedSeriesId(null);
+    const next = new URLSearchParams(location.search);
+    for (const name of ["event", "eventTab", "seriesTab"]) next.delete(name);
+    navigate({ pathname: location.pathname.replace(/\/events\/\d+(?:\/.*)?$/, "/events"), search: next.toString() });
+  };
   const [creating, setCreating] = useState(false);
   // P6-F11: the price preview uses the space's charge currency; the first listed event is only a fallback
   // for staff who cannot read the finance setting (the endpoint answers 404 to them).
@@ -159,10 +167,10 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
   const rows = events.data?.results ?? [];
   const shown = rows;
   const organizationAudience = enabledFeatures.includes("events.organization_audience");
-  const openEvent = (id: number) => { setSelectedId(id); setParams(current => { const next = new URLSearchParams(current); next.set("event", String(id)); return next; }); };
+  const openEvent = (id: number) => { setSelectedId(id); setParams(current => { const next = new URLSearchParams(current); next.set("event", String(id)); next.delete("eventTab"); next.delete("seriesTab"); return next; }); };
   if (selectedId !== null) return <EventDrawer key={selectedId} eventId={selectedId} makerspaceId={makerspaceId} enabledFeatures={enabledFeatures} enabledModules={enabledModules} onClose={closeSelection}
     onOpenSeries={seriesId => { closeSelection(); setSelectedSeriesId(seriesId); }} />;
-  if (selectedSeriesId !== null) return <EventSeriesDrawer key={selectedSeriesId} seriesId={selectedSeriesId} makerspaceId={makerspaceId} enabledFeatures={enabledFeatures} onClose={() => setSelectedSeriesId(null)} onSelectOccurrence={id => { setSelectedSeriesId(null); openEvent(id); }} />;
+  if (selectedSeriesId !== null) return <EventSeriesDrawer key={selectedSeriesId} seriesId={selectedSeriesId} makerspaceId={makerspaceId} enabledFeatures={enabledFeatures} onClose={closeSelection} onSelectOccurrence={id => { setSelectedSeriesId(null); openEvent(id); }} />;
   // F8: schedule refusals sit on their own series controls; the alert carries only the rest.
   const singleError = roomStep ? createWithRoom.error || create.error : create.error || createWithRoom.error;
   const createErrorText = creationMode === "single" ? singleError ? eventErrorText(singleError) : ""

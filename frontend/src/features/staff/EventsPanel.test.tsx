@@ -12,15 +12,15 @@ vi.mock("./eventsApi", () => ({
   useEvents: () => ({ data: none.value ? { count: 0, previous: null, next: null, results: [] } : { count: 1, previous: null, next: null, results: [row] }, isLoading: false, error: null, refetch: vi.fn() }),
   useCreateEvent: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false }),
 }));
-vi.mock("./eventSeriesApi", () => ({
-  useEventSeriesList: () => ({ data: { count: 0, results: [] }, isLoading: false, error: null, refetch: vi.fn() }),
+vi.mock("./eventSeriesApi", async (original) => ({ ...(await original<object>()),
+  useEventSeriesList: () => ({ data: { count: 1, results: [{ id: 5, title: "Weekly night", status: "published", future_occurrence_count: 2 }] }, isLoading: false, error: null, refetch: vi.fn() }),
   useCreateEventSeries: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false }),
 }));
 vi.mock("./EventDrawer", () => ({ EventDrawer: ({ eventId, onClose }: { eventId: number; onClose: () => void }) => <><h1>Event {eventId}</h1><button onClick={onClose}>All events</button></> }));
-vi.mock("./EventSeriesDrawer", () => ({ EventSeriesDrawer: () => null }));
+vi.mock("./EventSeriesDrawer", () => ({ EventSeriesDrawer: ({ seriesId, onClose }: { seriesId: number; onClose: () => void }) => <><h1>Series {seriesId}</h1><button onClick={onClose}>All events</button></> }));
 vi.mock("./EventCollaborationReview", () => ({ useEventCollaborationReview: () => ({}) }));
 vi.mock("./ListViewControls", () => ({ ListViewControls: () => null }));
-function Location() { return <output>{useLocation().search}</output>; }
+function Location() { const { pathname, search } = useLocation(); return <><output>{search}</output><output data-testid="path">{pathname}</output></>; }
 function show(url = "/admin/events") { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
   <MemoryRouter initialEntries={[url]}><EventsPanel makerspaceId={3} /><Location /></MemoryRouter></QueryClientProvider>); }
 describe("event layout composition", () => {
@@ -89,5 +89,22 @@ describe("event layout composition", () => {
       show("/admin/events?status=cancelled");
       expect(screen.getByText("No cancelled events.")).toBeVisible();
     } finally { none.value = false; }
+  });
+  it("closing a series forgets its tab, so the next one opens on its first (screens-01a-r2 F7)", () => {
+    show("/admin/events?eventsView=series&seriesTab=settings");
+    fireEvent.click(screen.getByRole("button", { name: /Weekly night/ }));
+    expect(screen.getByRole("heading", { name: "Series 5" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "All events" }));
+    expect(screen.queryByRole("heading", { name: "Series 5" })).toBeNull();
+    expect(screen.queryByText(/seriesTab/)).toBeNull();
+    expect(screen.getByText(/eventsView=series/)).toBeInTheDocument();
+  });
+  it("closing an event opened over a path link does not reopen the first one (screens-01a-r2 F7)", () => {
+    show("/m/lab/admin/events/12?event=13&eventTab=people");
+    expect(screen.getByRole("heading", { name: "Event 13" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "All events" }));
+    expect(screen.queryByRole("heading", { name: /^Event 1/ })).toBeNull();
+    expect(screen.getByTestId("path")).toHaveTextContent("/m/lab/admin/events");
+    expect(screen.getByTestId("path")).not.toHaveTextContent("12");
   });
 });

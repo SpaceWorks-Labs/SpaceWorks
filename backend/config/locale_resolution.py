@@ -10,8 +10,7 @@ Precedence, highest first, and the ``source`` each step records:
 5. ``system`` -- ``en``.
 
 The source is kept beside the code so a later makerspace resolution can replace only an
-ambient or system result, never an explicit choice or an account preference, even though
-English is today the only locale and every step yields ``en``.
+ambient or system result, never an explicit choice or an account preference.
 """
 
 from contextlib import contextmanager

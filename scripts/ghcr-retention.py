@@ -31,6 +31,7 @@ def retention_identifiers(
     sha_tag: str,
     series: str,
     previous_version: str,
+    published_versions: Iterable[str] = (),
 ) -> frozenset[str]:
     """Return the exact tag names protected by the release workflow."""
     return frozenset(
@@ -40,6 +41,8 @@ def retention_identifiers(
             sha_tag,
             series,
             previous_version,
+            # Every published release stays: a backup restores only on the release that made it.
+            *published_versions,
             "main",
             "latest",
         )
@@ -260,13 +263,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--sha-tag", required=True)
     parser.add_argument("--series", required=True)
     parser.add_argument("--previous-version", default="")
+    parser.add_argument("--keep-version", action="append", required=True, dest="published",
+                        help="A published release; its images are never deleted. Repeat for each.")
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     protected_tags = retention_identifiers(
-        args.version, args.sha_tag, args.series, args.previous_version
+        args.version, args.sha_tag, args.series, args.previous_version, args.published
     )
     for package in args.packages:
         clean_package(args.owner, package, protected_tags)

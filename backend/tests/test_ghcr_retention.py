@@ -145,6 +145,40 @@ def test_main_latest_and_sha_tagged_versions_survive(retention, version, protect
     ) == {"sha256:stale"}
 
 
+def test_images_of_every_published_release_survive(retention, version):
+    """superadmin-recovery-r2 F1: a backup made on 1.0.0 needs the 1.0.0 images for as long as it exists."""
+    protected = retention.retention_identifiers(
+        "1.0.2-main.44.cccccccccccc", "sha-c", "1.0", "1.0.1-main.42.bbbbbbbbbbbb",
+        ["1.0.2-main.44.cccccccccccc", "1.0.1-main.42.bbbbbbbbbbbb", "1.0.0-main.40.aaaaaaaaaaaa"])
+    versions = (version("1", "sha256:old", "1.0.0-main.40.aaaaaaaaaaaa"), version("2", "sha256:old-platform"),
+                version("3", "sha256:build", "1.0.1-main.41.dddddddddddd"), version("4", "sha256:layer"))
+
+    assert retention.digests_to_delete(versions, protected, {"sha256:old": {"sha256:old-platform"}}) == {
+        "sha256:build", "sha256:layer"}
+
+
+def test_the_workflow_never_prunes_without_every_published_release(retention):
+    import yaml
+
+    steps = yaml.safe_load((ROOT / ".github/actions/promote-release/action.yml").read_text(encoding="utf-8"))["runs"]["steps"]
+    prune = [step["run"] for step in steps if "ghcr-retention.py" in step.get("run", "")]
+    assert len(prune) == 1
+    run = prune[0]
+    assert 'published+=(--keep-version "${tag#v}")' in run and 'done <<< "$release_tags"' in run
+    assert '"${published[@]}"' in run[run.index("ghcr-retention.py"):]
+    # Unknown, empty or cut-off list: stop before anything is deleted.
+    guard = run.index("release_count == 0 || release_count >= list_limit")
+    assert run.index("Could not list releases") < guard < run.index("exit 0", guard) < run.index("python3 scripts/ghcr-retention.py")
+    # No other step or workflow deletes a container version, a release or a tag of this product.
+    for path in (ROOT / ".github").rglob("*.yml"):
+        text = path.read_text(encoding="utf-8").replace("for package in osmm-backend osmm-frontend; do", "")
+        assert "gh release delete" not in text and "delete-package-versions" not in text, path
+        assert text.count("--method DELETE") == ("promote-release" in path.as_posix()), path
+    # Forgetting the list is an error, not an empty protection.
+    with pytest.raises(SystemExit):
+        retention.parse_args(["--owner", "o", "--package", "p", "--version", "1", "--sha-tag", "s", "--series", "1.0"])
+
+
 # The tests above exercise the pure decision. These cover the three I/O seams where a
 # mistake is just as fatal and just as invisible: turning a digest decision back into the
 # version ids that get DELETEd, parsing a buildx index, and parsing the GHCR listing.

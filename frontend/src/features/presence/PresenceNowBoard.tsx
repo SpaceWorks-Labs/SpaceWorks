@@ -1,6 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useFittedRows } from "../spaceDisplay/useFittedRows";
 import { KioskLayout } from "../../components/layouts";
 import { Card } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
@@ -11,7 +12,8 @@ import { isRetryable } from "../../lib/api/errors";
 /** The server caches the projection for at most 30 s, so polling faster buys nothing. */
 export const TV_REFRESH_MS = 30_000;
 
-/** A wall screen cannot be scrolled, so the rest are counted instead (screens-09 F5). The totals count everyone. */
+/** A wall screen cannot be scrolled, so the rest are counted instead (screens-09 F5). The totals count everyone.
+ *  A small or portrait screen holds fewer: rows are given up until the page fits (screens-09-r2 F9). */
 const MAX_ON_SCREEN = 12;
 
 function useOnline() {
@@ -39,7 +41,9 @@ export function PresenceNowBoard({ slug, spaceName, enabled }: PresenceNowBoardP
     retry: (count, error) => count < 1 && !(error instanceof StructuredApiError && error.status === 404) });
   const missing = !enabled || (tv.error instanceof StructuredApiError && tv.error.status === 404);
   const rows = tv.data ?? [];
-  const hidden = rows.length - MAX_ON_SCREEN;
+  // A phone scrolls; anything wider may be on a wall.
+  const shown = useFittedRows(Math.min(rows.length, MAX_ON_SCREEN) || 1, String(tv.dataUpdatedAt), window.innerWidth >= 768);
+  const hidden = rows.length - shown;
   const canFullscreen = typeof document !== "undefined" && typeof document.documentElement.requestFullscreen === "function";
   const state = missing ? { status: "ready" as const } : tv.isLoading ? { status: "loading" as const }
     : tv.isError && !tv.data ? { status: "error" as const, error: isRetryable(tv.error) ? (t`Couldn't load who's in. Retrying automatically.`) : (tv.error instanceof Error ? tv.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(tv.error) ? () => void tv.refetch() : undefined } : { status: "ready" as const };
@@ -49,7 +53,7 @@ export function PresenceNowBoard({ slug, spaceName, enabled }: PresenceNowBoardP
     context={{ title: t`Who's in at ${spaceName}`, subtitle: tv.dataUpdatedAt ? t`Updated ${ph({ clockTime: clockTime(new Date(tv.dataUpdatedAt).toISOString()) })}` : t`Live presence` }}
     connection={{ online: online && !(tv.isError && tv.data) }}
     headerActions={canFullscreen ? [{ label: t`Full screen`, onClick: () => void document.documentElement.requestFullscreen().catch(() => undefined) }] : []}
-    work={{ capture: <><ul aria-label={t`People here now`} className="grid gap-3 xl:grid-cols-2">{rows.slice(0, MAX_ON_SCREEN).map((row, index) => <PresenceTVItem key={`${row.since}-${index}`} row={row} />)}</ul>
+    work={{ capture: <><ul aria-label={t`People here now`} className="grid gap-3 xl:grid-cols-2">{rows.slice(0, shown).map((row, index) => <PresenceTVItem key={`${row.since}-${index}`} row={row} />)}</ul>
       {hidden > 0 ? <p className="mt-4 text-2xl font-semibold text-ink">{plural(ph({ hidden }), { one: "and # more here now", other: "and # more here now" })}</p> : null}</>,
       panel: <Card className="grid gap-4">
         <p className="text-sm text-muted">{t`Here now`}</p>

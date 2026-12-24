@@ -46,6 +46,19 @@ describe("PresenceNowBoard", () => {
     expect(screen.getAllByText("15").length).toBeGreaterThan(0);
   });
 
+  it("gives up rows on a small screen until the page fits, and counts the rest (screens-09-r2 F9)", async () => {
+    api.tenantPublicRequest.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ display_name: `Person ${i}`, status: "visiting", since })));
+    // jsdom has no layout: each row is 120px high under a 200px header, on 768px of glass.
+    const height = vi.spyOn(document.documentElement, "scrollHeight", "get")
+      .mockImplementation(() => 200 + 120 * document.querySelectorAll("ul[aria-label='People here now'] > li").length);
+    try {
+      renderBoard();
+      await screen.findByRole("list", { name: "People here now" });
+      expect(within(screen.getByRole("list", { name: "People here now" })).getAllByRole("listitem")).toHaveLength(4);
+      expect(screen.getByText("and 8 more here now")).toBeInTheDocument();
+    } finally { height.mockRestore(); }
+  });
+
   it("renders only the projected fields, never an unexpected identifier or contact", async () => {
     api.tenantPublicRequest.mockResolvedValue([{ ...rows[1], account_id: 991, email: "leak@example.com", project_title: "Hidden" }]);
     renderBoard();

@@ -6,6 +6,8 @@ import { allowancesKey } from "../allowances/allowancesApi";
 
 import { ErrorText, Field } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { consoleSessionHref } from "../../../lib/api/sessionContext";
+import { useTenantPath } from "../../../lib/tenant";
 import { getJobSession, trackJob } from "../../../components/ui/jobStore";
 import {
   fields,
@@ -28,6 +30,7 @@ import { templateCsv } from "./bulkImportFieldLabels";
 import { isRetryable } from "../../../lib/api/errors";
 
 export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
+  const tenantPath = useTenantPath(makerspace.slug, "central");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [rawJson, setRawJson] = useState('[{"name":"New Kit","total_quantity":"1","available_quantity":"1"}]');
   const [tableText, setTableText] = useState("");
@@ -139,7 +142,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
   const apiError = syncMutation.error ?? jobMutation.error ?? jobQuery.error;
   const needsFile = step === "upload" && source === "file" && !selectedFile;
   const failure = error || (apiError ? importFileError(apiError) : "") || (activeJob?.status === "failed" ? activeJob.error || t`Import job failed.` : "");
-  return <FlowLayout title={t`Bulk import`} subject="Add or update inventory from a spreadsheet. Review every change before importing." standalone={false}
+  return <FlowLayout title={t`Bulk import`} subject={t`Add or update inventory from a spreadsheet. Review every change before importing.`} standalone={false}
     state={{ status: "ready" }} current={step} steps={[{ key: "upload", label: t`Upload` }, { key: "map", label: t`Match columns` }, { key: "review", label: t`Review` }, { key: "import", label: t`Import` }].map((item, index) => ({ ...item, state: item.key === step ? "current" : index < ["upload", "map", "review", "import"].indexOf(step) ? "done" : "todo" }))}
     onCancel={() => { samplingFile.current = null; setStep("upload"); setSourceRows([]); setSelectedFile(null); setJobId(null); syncMutation.reset(); jobMutation.reset(); }}
     leaveGuard={sourceRows.length && !finish ? t`Leave this import? Your selected file and mapping will be cleared. A running import continues in the background.` : undefined}
@@ -148,7 +151,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
         pending, pendingLabel: step === "review" ? t`Importing…` : t`Preparing…`, disabled: step === "review" ? !result || qrBlocked : step === "import" || needsFile,
         disabledReason: step === "import" ? t`Wait for the import to finish.` : qrBlocked ? t`Fix the QR code problems in your file, then preview again. QR codes are never skipped or reassigned.` : needsFile ? t`Choose a readable file to continue.` : undefined,
         onClick: () => { if (step === "upload") { if (source === "json") submitJson(false); else if (selectedFile) setStep("map"); else loadRows(parseDelimited(tableText)); } else if (step === "map") preview(); else if (step === "review") { setStep("import"); apply(); } } } }}
-    result={finish ? { tone: "success", title: t`Import complete`, summary: <><p>{t`Your inventory is ready to review.`}</p>{result ? <ImportSummary result={result} /> : null}</>, next: { label: t`View inventory →`, href: `/m/${makerspace.slug}/admin/inventory` } } : undefined}
+    result={finish ? { tone: "success", title: t`Import complete`, summary: <><p>{t`Your inventory is ready to review.`}</p>{result ? <ImportSummary result={result} /> : null}</>, next: { label: t`View inventory →`, href: consoleSessionHref(tenantPath("admin/inventory")) } } : undefined}
     work={<div className="grid gap-6">
       {step === "upload" ? <>
         <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file && !pending) chooseFile(file); }}>

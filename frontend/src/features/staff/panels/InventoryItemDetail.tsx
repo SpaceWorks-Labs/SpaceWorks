@@ -5,6 +5,7 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { inventoryArchiveMessage } from "./inventoryRefusals";
 import { TrackingConversionDialog } from "./TrackingConversionDialog";
 import { useSearchParams } from "react-router-dom";
+import { useTenantPath } from "../../../lib/tenant";
 import { isVersionConflict } from "../../../lib/api/errors";
 import { DetailLayout } from "../../../components/layouts";
 import { ErrorText, SettingsActions, StatCard } from "../../../components/ui";
@@ -29,6 +30,7 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
   categories: Category[]; onClose: () => void; pending: boolean; error?: string; onSave: () => void; onArchive: () => void;
   adjustForm: AdjustmentForm; setAdjustForm: Dispatch<SetStateAction<AdjustmentForm>>; adjustPending: boolean; adjustError?: string; onAdjust: () => void; invalidate: () => void;
 }) {
+  const publicPath = useTenantPath(makerspace.slug, "central");
   const [params] = useSearchParams();
   const allowed = ["details", "stock", "qr", ...(canViewAudit ? ["history", "custody"] : []), "related"];
   const active = allowed.includes(params.get("itemTab") ?? "") ? params.get("itemTab")! : "details";
@@ -39,11 +41,11 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
   const assetUnitsOn = makerspace.enabled_modules?.includes("asset_units") ?? true;
   const individual = product.tracking_mode === "individual";
   const canConvert = canEdit && (individual || assetUnitsOn);
-  return <InventoryDetailNavigation><DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={720} title={product.name}
+  return <InventoryDetailNavigation><DetailLayout leaveGuard={canEdit && dirty ? t`Your unsaved changes will be lost.` : undefined} presentation="drawer" open onClose={onClose} drawerWidth={720} title={product.name}
     identity={product.image_url ? { kind: "image", src: product.image_url } : { kind: "icon", icon: "Circle", tone: "accent" }}
     status={<InventoryAvailability product={product} />} state={{ status: "ready" }}
     meta={[product.tracking_mode === "individual" ? t`Individual units` : t`Count-tracked`, form.is_public ? t`Public item` : t`Private item`]}
-    actions={product.is_public ? { secondary: { label: t`View public page ↗`, href: `/m/${makerspace.slug}/items/${product.id}`, external: true } } : undefined}
+    actions={product.is_public ? { secondary: { label: t`View public page ↗`, href: publicPath(`items/${product.id}`), external: true } } : undefined}
     tabs={allowed.map(key => ({ key, label: ({ details: t`Details`, stock: t`Stock`, qr: t`QR & assets`, history: t`History`, custody: t`Custody`, related: t`Related` } as Record<string, string>)[key], href: href(key) }))} activeTab={active}
     main={<>
       {active === "details" ? <ShowOnShelf makerspaceId={makerspace.id} targetType="item" targetId={product.id} /> : null}

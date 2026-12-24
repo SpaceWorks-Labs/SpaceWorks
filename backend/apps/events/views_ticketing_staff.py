@@ -210,7 +210,10 @@ class PayLinkInputSerializer(serializers.Serializer):
 
 class PayLinkResultSerializer(serializers.Serializer):
     pay_link = serializers.CharField()
-    sent = serializers.BooleanField()
+    sent = serializers.BooleanField(help_text="Whether the mail was really handed over for sending.")
+    reason = serializers.CharField(allow_blank=True, help_text="Why not: email_off, address_blocked, limit_reached, "
+                                   "opted_out, no_address, already_sent or failed. Blank when sent or not asked.")
+    sent_at = serializers.DateTimeField(required=False, help_text="With already_sent: when it went.")
 
 
 class EventRegistrationPayLinkView(APIView):
@@ -223,5 +226,5 @@ class EventRegistrationPayLinkView(APIView):
         registration = _manageable_registration(request.user, pk, MANAGE_REGISTRATIONS)
         body = PayLinkInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        url = pay_link(registration, actor=request.user, send=body.validated_data["send"])
-        return Response({"pay_link": url, "sent": body.validated_data["send"]})
+        url, delivery = pay_link(registration, actor=request.user, send=body.validated_data["send"])
+        return Response(PayLinkResultSerializer({"pay_link": url, **delivery}).data)

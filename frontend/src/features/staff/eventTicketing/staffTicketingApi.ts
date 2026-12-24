@@ -103,5 +103,5 @@ export const collectAtDesk = (registrationId: number, body: DeskCollectInput) =>
   staffRequest<{ payment_id: number; payment_status: string; checkout_url: string }>(
     `/admin/event-registrations/${registrationId}/collect-payment/`, send("POST", body));
 export const guestPayLink = (registrationId: number, sendEmail: boolean) =>
-  staffRequest<{ pay_link: string; sent: boolean }>(`/admin/event-registrations/${registrationId}/pay-link/`,
+  staffRequest<{ pay_link: string; sent: boolean; reason?: string; sent_at?: string }>(`/admin/event-registrations/${registrationId}/pay-link/`,
     send("POST", { send: sendEmail }));

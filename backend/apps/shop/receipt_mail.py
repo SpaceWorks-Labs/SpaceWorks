@@ -6,10 +6,9 @@ suppression list still apply. The address goes on no envelope and into no audit 
 """
 
 import logging
+from uuid import uuid4
 
-
-from apps.integrations.dispatch_outbox import DAILY_QUOTA_REASON, DISABLED_EMAIL_REASONS
-from apps.integrations.transient_mail import accepted
+from apps.integrations.mail_outcome import send_now
 from config.locale_resolution import override_for
 
 logger = logging.getLogger(__name__)
@@ -17,11 +16,8 @@ EVENT = "shop_order_receipt"
 
 
 def send_receipt(order, address):
-    """``{"sent": bool, "reason": str}``; reason is one of email_off, address_blocked,
-    limit_reached, opted_out, failed, or empty when sent."""
-    from apps.integrations.dispatch import dispatch_email
+    """``{"sent": bool, "reason": str}``, with the reasons of `integrations.mail_outcome`."""
     from apps.makerspaces.website_directory import public_url
-    from apps.operations.notifications_p2 import _record_failed_mail
 
     from .notices import _copy, status_token
 
@@ -36,34 +32,9 @@ def send_receipt(order, address):
     values = dict(makerspace=space, to_email=address, subject=subject, text_body=text, stream="payments",
                   event=EVENT, audience="requester", feature="payments", persist_body=False, sync=True,
                   recipient_id=buyer.pk if own else None, source_kind="", source_id=None,
-                  source_metadata={"p2_direct": f"shop-receipt:{order.pk}"})
-    try:
-        log = dispatch_email(**values)
-        if log is not None:
-            log.refresh_from_db(fields=["status", "error", "source_metadata"])
-    except Exception as exc:
-        logger.exception("shop_receipt_mail_failed", extra={"makerspace_id": space.pk, "order_id": order.pk})
-        _record_failed_mail(values, exc)
-        return {"sent": False, "reason": "failed"}
-    return _outcome(log)
-
-
-def _outcome(log):
-    if log is None:
-        return {"sent": False, "reason": "failed"}
-    if accepted(log):
-        return {"sent": True, "reason": ""}
-    if (log.source_metadata or {}).get("quota_refusal") or log.error == DAILY_QUOTA_REASON:
-        reason = "limit_reached"
-    elif log.error == "email_address_suppressed":
-        reason = "address_blocked"
-    elif log.error == "email_member_opted_out":
-        reason = "opted_out"
-    elif log.error in DISABLED_EMAIL_REASONS or log.error == "platform_email_disabled":
-        reason = "email_off"
-    else:
-        reason = "failed"
-    return {"sent": False, "reason": reason}
+                  # One key per send: a resend that fails must not rewrite the mail still waiting.
+                  source_metadata={"p2_direct": f"shop-receipt:{order.pk}:{uuid4().hex[:12]}"})
+    return send_now(values)
 
 
 def receipt_for_sale(order, address, actor):

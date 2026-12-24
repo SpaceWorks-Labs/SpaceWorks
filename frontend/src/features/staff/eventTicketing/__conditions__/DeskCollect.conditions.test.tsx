@@ -82,6 +82,22 @@ describe("desk collection of an unpaid ticket", () => {
     expect(await screen.findByText("Pay link emailed.")).toBeVisible();
   });
 
+  it.each([["email_off", "The pay link was not emailed: Email is switched off for this space."],
+    ["no_address", "The pay link was not emailed: This account has no email address."]])("says why nothing went (%s)", async (reason, words) => {
+    api.post.mockResolvedValue({ pay_link: "https://pay.example.com/p/1", sent: false, reason });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Email pay link" }));
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.queryByText("Pay link emailed.")).toBeNull();
+  });
+
+  it("says when it already went, so a double press is not a second mail", async () => {
+    api.post.mockResolvedValue({ pay_link: "https://pay.example.com/p/1", sent: false, reason: "already_sent", sent_at: "2026-12-24T10:00:00Z" });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Email pay link" }));
+    expect(await screen.findByText(/already emailed at .*send it again in a few minutes/)).toBeVisible();
+  });
+
   it("shows a refusal and does not claim the payment was recorded or call the caller back", async () => {
     api.post.mockRejectedValue(new StructuredApiError(409, { detail: "This registration is already paid.", code: "already_paid" }));
     const onCollected = show();

@@ -6,9 +6,21 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { formatMoney } from "../../../lib/money";
 import { ScreenHelp } from "../../help/HelpLink";
 import { collectAtDesk, deskCharge, guestPayLink } from "./staffTicketingApi";
+import { mailFailureReason } from "../shop/receiptDelivery";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const methods = () => [["cash", t`Cash`], ["upi", t`UPI`], ["bank_transfer", t`Bank transfer`], ["card_machine", t`Card machine`], ["cheque", t`Cheque`], ["other", t`Other`]] as const;
+
+/** What really happened to the pay link mail; "sent" only when it was handed over. */
+function mailed(result: { sent: boolean; reason?: string; sent_at?: string }) {
+  if (result.sent) return t`Pay link emailed.`;
+  if (result.reason === "already_sent") {
+    const sentTime = result.sent_at ? new Date(result.sent_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    return t`The pay link was already emailed at ${ph({ sentTime })}. If it has not arrived, send it again in a few minutes.`;
+  }
+  const reason = result.reason === "no_address" ? t`This account has no email address.` : mailFailureReason(result.reason ?? "failed");
+  return t`The pay link was not emailed: ${ph({ reason })}`;
+}
 
 /** G33: take a pending ticket payment at the check-in desk -- a receipt, or a pay-now link for the
  * attendee's phone -- and send the pay link for a guest just added. Money goes through the ledger. */
@@ -41,7 +53,7 @@ export function DeskCollectPanel({ registrationId, onCollected }: { registration
       <button type="button" className="desk-button" disabled={link.isPending || recorded} onClick={() => link.mutate(true)}>{t`Email pay link`}</button>
     </div>
     {recorded ? <LiveStatus className="text-sm text-success-ink">{t`Payment recorded.`}</LiveStatus> : null}
-    {link.data?.sent ? <LiveStatus className="text-sm text-muted">{t`Pay link emailed.`}</LiveStatus> : null}
+    {link.variables && link.data ? <LiveStatus className={link.data.sent ? "text-sm text-muted" : "text-sm text-danger"}>{mailed(link.data)}</LiveStatus> : null}
     {url && !recorded && qr ? <figure className="grid justify-items-start gap-2 text-sm"><img src={qr} alt={t`QR code of the payment page`} className="h-44 w-44 border border-line bg-white p-3" style={{ imageRendering: "pixelated" }} />
       <figcaption>{t`The attendee scans this with their phone to pay.`}</figcaption></figure> : null}
     {url && !recorded ? <p className="break-all text-sm"><a className="underline" href={url} target="_blank" rel="noreferrer">{url}</a></p> : null}

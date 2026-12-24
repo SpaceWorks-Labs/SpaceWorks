@@ -1,13 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ErrorBlock, Modal } from "../../components/ui";
+import { ActionControl, ErrorBlock, Modal } from "../../components/ui";
 import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import { memberRequest } from "../../lib/api";
 import { uploadToStorage, type PrintUpload } from "../printing/publicApi";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
-import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Where the report comes from: the member's own loan, booking, machine job or machine session (#103, 220(d)2),
@@ -76,8 +75,8 @@ function ReportDialog({ source, onClose }: { source: ReportSource; onClose: () =
     }
   }
   const ready = !!title.trim() && (loanId === null || items.isSuccess && (choices.length === 1 || choices.some(row => `${row.product_id}:${row.asset_id ?? ""}` === item)));
-  // A disabled Send says what is missing (loading and "no items" already speak for themselves above).
-  const reasonId = useId();
+  // A blocked Send says what is missing (loading and "no items" already speak for themselves above). ActionControl
+  // keeps it focusable while blocked, so the reason is heard on Tab (line-web-04a-r2 F6).
   const reason = ready ? "" : !title.trim() ? t`Say what's wrong to send the report.` : choices.length > 1 ? t`Choose which item has the problem.` : "";
   return <Modal open busy={state.busy} title={t`Report a problem`} onClose={onClose}>
     {state.done ? <div className="grid gap-3"><LiveStatus>{t`Thanks. The space has your report and will email you when it is fixed.`}</LiveStatus>
@@ -97,10 +96,10 @@ function ReportDialog({ source, onClose }: { source: ReportSource; onClose: () =
         <label className="eyebrow grid gap-1">{t`Photos (optional)`}<input className="desk-input" type="file" accept={GALLERY_ACCEPT}
           multiple onChange={event => setFiles(Array.from(event.target.files ?? []).slice(0, 6))} /></label>
         {state.error ? <p role="alert" className="text-sm text-danger">{state.error}</p> : null}
-        {reason ? <p id={reasonId} className="text-sm text-muted">{reason}</p> : null}
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
           <button type="button" className="desk-button-ghost" disabled={state.busy} onClick={onClose}>{t`Cancel`}</button>
-          <button type="submit" className="desk-button-primary" disabled={!ready || state.busy} aria-describedby={reason ? reasonId : undefined}>{state.busy ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send report`}</button>
+          <ActionControl submit primary action={{ label: t`Send report`, disabled: !ready, disabledReason: reason || undefined,
+            pending: state.busy, pendingLabel: t`Sending…` }} />
         </div>
       </form>}
   </Modal>;

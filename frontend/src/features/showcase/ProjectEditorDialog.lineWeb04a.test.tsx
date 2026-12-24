@@ -1,4 +1,4 @@
-/** line-web-04a P3-F5 (upload labels show keyboard focus) and P3-F8 (disabled Create says why). */
+/** line-web-04a P3-F5 (upload labels show keyboard focus) and P3-F8 (disabled Create says why; reachable by keyboard in r2 F6). */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -25,10 +25,15 @@ it("explains why Create project is disabled", async () => {
   api.memberRequest.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
   wrap(<ProjectEditorDialog project={null} selfId={1} onClose={() => undefined} />);
   const create = await screen.findByRole("button", { name: "Create project" });
-  expect(create).toBeDisabled();
+  expect(create).toHaveAttribute("aria-disabled", "true");
+  // Reachable by keyboard, so the reason is announced on Tab (line-web-04a-r2 F6).
+  create.focus();
+  expect(create).toHaveFocus();
   expect(create).toHaveAccessibleDescription("Add a project title to save.");
+  fireEvent.click(create);
+  expect(api.memberRequest.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toBe(false);
   fireEvent.change(screen.getByLabelText("Project title"), { target: { value: "Robot" } });
-  expect(create).toBeEnabled();
+  expect(create).not.toHaveAttribute("aria-disabled");
 });
 
 it("refuses an eleventh tag instead of dropping it, and stops saying saved after an edit (screens-07 F22)", async () => {
@@ -38,7 +43,7 @@ it("refuses an eleventh tag instead of dropping it, and stops saying saved after
   fireEvent.change(await screen.findByLabelText("Project title"), { target: { value: "Robot" } });
   const tags = screen.getByLabelText(/Project tags/);
   fireEvent.change(tags, { target: { value: Array.from({ length: 11 }, (_, n) => `t${n}`).join(", ") } });
-  expect(screen.getByRole("button", { name: "Create project" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create project" })).toHaveAttribute("aria-disabled", "true");
   expect(tags).toHaveAccessibleDescription(/Use up to 10 tags\./);
   fireEvent.change(tags, { target: { value: "one, two" } });
   fireEvent.click(screen.getByRole("button", { name: "Create project" }));

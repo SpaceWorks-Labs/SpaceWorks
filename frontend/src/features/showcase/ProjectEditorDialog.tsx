@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { useState } from "react";
 
-import { ConfirmDialog, Field, Modal } from "../../components/ui";
+import { ActionControl, ConfirmDialog, Field, Modal } from "../../components/ui";
 import { createProject, deleteProject, updateProject, useMyProjects, useProjectMutation } from "./api";
 import { errorText } from "./errorText";
 import { safeHref } from "./markdown";
@@ -40,8 +40,8 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
   const dateProblem = Boolean(draft.started_on && draft.finished_on && draft.finished_on < draft.started_on);
   const tagProblem = parseTags(tagsText).length > MAX_TAGS ? t`Use up to ${ph({ maximum: MAX_TAGS })} tags.` : undefined;
   const invalid = !draft.title.trim() || linkProblem || dateProblem || Boolean(tagProblem);
-  // A disabled Save says why; link and date problems repeat the inline alert's own words.
-  const reasonId = useId();
+  // A blocked Save says why; link and date problems repeat the inline alert's own words. ActionControl keeps the
+  // blocked button focusable, so the reason is heard on Tab, not skipped with the button (line-web-04a-r2 F6).
   const reason = !draft.title.trim() ? t`Add a project title to save.` : linkProblem ? t`Every link needs a label and an http or https address.`
     : dateProblem ? t`The end date cannot be before the start.` : tagProblem ?? "";
   const submit = () => save.mutate({ ...draft, tags: parseTags(tagsText) }, {
@@ -57,9 +57,10 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
   return <Modal open onClose={requestClose} size="xl" title={live ? t`Edit project` : t`New project`} busy={save.isPending}
     footer={<div className="flex flex-wrap justify-between gap-2">
       <div>{live && isOwner ? <button type="button" className="desk-button-danger" onClick={() => setConfirmDelete(true)}>{t`Delete project`}</button> : null}</div>
-      <div className="flex flex-wrap items-center justify-end gap-2">{reason ? <span id={reasonId} className="text-sm text-muted">{reason}</span> : null}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button type="button" className="desk-button" disabled={save.isPending} onClick={requestClose}>{t`Close`}</button>
-        <button type="button" className="desk-button-primary" disabled={invalid || save.isPending} aria-describedby={reason ? reasonId : undefined} onClick={submit}>{live ? t`Save project` : t`Create project`}</button></div>
+        <ActionControl primary action={{ label: live ? t`Save project` : t`Create project`, onClick: submit, disabled: invalid,
+          disabledReason: reason || undefined, pending: save.isPending, pendingLabel: t`Saving…` }} /></div>
     </div>}>
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm">{t`Project title`}<input className="desk-input" maxLength={200} value={draft.title} onChange={event => edit({ title: event.target.value })} /></label>

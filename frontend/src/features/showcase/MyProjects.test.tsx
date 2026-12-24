@@ -57,7 +57,7 @@ describe("project editor", () => {
     fireEvent.change(within(dialog).getByLabelText("Link label"), { target: { value: "Code" } });
     fireEvent.change(within(dialog).getByLabelText("Link URL"), { target: { value: "javascript:alert(1)" } });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("http or https");
-    expect(within(dialog).getByRole("button", { name: "Create project" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Create project" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(within(dialog).getByLabelText("Link URL"), { target: { value: "http://example.test/x" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create project" }));
     await waitFor(() => expect(calls()).toContain("POST /member/projects"));

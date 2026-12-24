@@ -161,6 +161,7 @@ def _organizer_spaces(event_id, venue_id, *, servable_only=True):
     links = (OrganizationMakerspace.objects.filter(
         organization__organized_events__event_id=event_id,
         organization__is_active=True,
+        organization__review_status="approved",
     ).exclude(makerspace_id=venue_id).select_related("makerspace").order_by("makerspace_id").distinct())
     return links.filter(servable_q("makerspace")) if servable_only else links
 
@@ -170,7 +171,7 @@ def _organizer_tenants(event, links):
     binding = current()
     if binding is None or not binding.scope:
         return set(ids)
-    if not event.organizers.filter(organization__is_active=True).exists():
+    if not event.organizers.filter(organization__is_active=True, organization__review_status="approved").exists():
         return set()
     # Discover eligible partners even when a registration is bound to its venue.
     with capability_context("notification_fanout", label="events.registration_organizers"):

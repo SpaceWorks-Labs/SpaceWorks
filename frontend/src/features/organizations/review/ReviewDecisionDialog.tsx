@@ -12,7 +12,7 @@ function copy(decision: ReviewDecision, name: string) {
     case "approve": return { done: t`${name} approved.`, title: t`Approve ${name}?`, message: t`The organization can publish its public page, link spaces and invite people. The applicant is told.` };
     case "request_changes": return { done: t`Changes requested from ${name}.`, title: t`Ask ${name} for changes`, message: t`The applicant sees your note on their status page and can resubmit once they have made the changes.` };
     case "decline": return { done: t`${name} declined.`, title: t`Decline ${name}?`, message: t`The organization is closed and its web address stays reserved for 30 days. The applicant sees your reason.` };
-    case "suspend": return { done: t`${name} suspended.`, title: t`Suspend ${name}?`, message: t`Its public page goes offline and it takes no new links or invitations. Members keep their data. You can reactivate it later.` };
+    case "suspend": return { done: t`${name} suspended.`, title: t`Suspend ${name}?`, message: t`Its public page goes offline, it takes no new links or invitations, and the staff rights people hold through it are paused. Members keep their data, and staff given directly by a space keep their rights. Reactivating brings the paused rights back.` };
     case "reactivate": return { done: t`${name} reactivated.`, title: t`Reactivate ${name}?`, message: t`The organization returns to approved standing and its public page comes back if it is published.` };
   }
 }

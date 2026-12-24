@@ -30,6 +30,7 @@ def organizer_series_q(actor, *, prefix=""):
     return (
         Q(**{
             f"{organization}__is_active": True,
+            f"{organization}__review_status": "approved",
             f"{membership}__user": actor,
             f"{membership}__status": OrganizationMembership.Status.ACTIVE,
         })

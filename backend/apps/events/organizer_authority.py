@@ -44,6 +44,7 @@ def organizer_event_q(actor, *, event_prefix=""):
         Q(
             **{
                 f"{organization_path}__is_active": True,
+                f"{organization_path}__review_status": "approved",
                 f"{membership_path}__user": actor,
                 f"{membership_path}__status": OrganizationMembership.Status.ACTIVE,
             }

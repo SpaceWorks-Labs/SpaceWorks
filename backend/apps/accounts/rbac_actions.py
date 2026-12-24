@@ -232,11 +232,16 @@ def actions_for_membership(membership) -> set:
 
 
 def actions_for_organization_membership(membership) -> set:
-    """Resolve one organization grant with the same fail-closed action rules."""
+    """Resolve one organization grant with the same fail-closed action rules.
+
+    An organization the platform has not approved (pending, sent back, suspended) pauses the
+    staff rights held through it (decision 2250)."""
+    organization = getattr(membership, "organization", None)
     if (
         membership is None
         or getattr(membership, "status", "active") != "active"
-        or not getattr(getattr(membership, "organization", None), "is_active", False)
+        or not getattr(organization, "is_active", False)
+        or getattr(organization, "review_status", "approved") != "approved"
     ):
         return set()
     value = membership.granted_actions

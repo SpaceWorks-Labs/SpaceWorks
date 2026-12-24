@@ -63,6 +63,7 @@ def _organization_for_report(actor, organization_id, definition):
     qualifying = OrganizationMembership.objects.filter(
         organization_id=organization_id,
         organization__is_active=True,
+        organization__review_status="approved",
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
         granted_actions__contains=[definition.required_action],

@@ -220,6 +220,7 @@ def resolve_organization_report_scope(
     active_grant = OrganizationMembership.objects.filter(
         organization=organization,
         organization__is_active=True,
+        organization__review_status="approved",
         user=actor,
         status=OrganizationMembership.Status.ACTIVE,
         granted_actions__contains=[definition.required_action],

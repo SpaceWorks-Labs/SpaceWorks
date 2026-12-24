@@ -21,7 +21,7 @@ const guidance = (): Record<Standing, { title: string; next: string[] }> => ({
     t`This organization was not approved and is closed. Its web address stays reserved for 30 days.`,
     t`If you think this was a mistake, contact the platform team with the reason shown below.`] },
   suspended: { title: t`Suspended by the platform`, next: [
-    t`The public page is offline and the organization takes no new space links or invitations. Members keep their data.`,
+    t`The public page is offline, the organization takes no new space links or invitations, and the staff rights held through it are paused. Members keep their data.`,
     t`The platform team can reactivate it. The reason they gave is below.`] },
 });
 

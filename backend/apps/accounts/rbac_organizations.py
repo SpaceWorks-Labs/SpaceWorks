@@ -33,6 +33,7 @@ def _organization_authority_memberships(actor, *, makerspace_ids=None):
             user=actor,
             status=OrganizationMembership.Status.ACTIVE,
             organization__is_active=True,
+            organization__review_status="approved",  # decision 2250: suspending pauses these rights
         )
         & servable_q("organization__makerspace_links__makerspace")
     )

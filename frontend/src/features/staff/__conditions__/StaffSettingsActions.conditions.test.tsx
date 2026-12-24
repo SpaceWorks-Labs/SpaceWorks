@@ -155,7 +155,7 @@ it("places invalid kiosk station names on the name field and hides Retry after a
   const detail = "Ensure this field has no more than 160 characters.";
   request.mockImplementation(async (_path, init) => {
     if (init?.method) throw new StructuredApiError(400, { name: [detail] });
-    return [];
+    return { count: 0, results: [] };
   });
   const { cache } = mount(<KioskStationSettings makerspace={space} />);
   change("Name", "Desk");
@@ -170,7 +170,7 @@ it("requires confirmation to disable the chosen kiosk station and refreshes the 
   let enabled = true;
   request.mockImplementation(async (_path, init) => {
     if (init?.method === "DELETE") enabled = false;
-    return [{ id: 5, name: "Desk", kind: "handover", enabled, public_token: "t", version: 1, station_url: null }];
+    return { count: 1, results: [{ id: 5, name: "Desk", kind: "handover", enabled, public_token: "t", version: 1, station_url: null }] };
   });
   const { invalidate } = mount(<KioskStationSettings makerspace={space} />);
   const open = async () => {
@@ -179,7 +179,8 @@ it("requires confirmation to disable the chosen kiosk station and refreshes the 
     return screen.getByRole("dialog", { name: "Disable station?" });
   };
   let dialog = await open();
-  expect(dialog).toHaveAccessibleDescription("Desk is locked out until it is re-enabled with a new PIN.");
+  // The dialog goes on to warn about unsynced offline handovers (decision 2177).
+  expect(dialog).toHaveAccessibleDescription(/^Desk is locked out until it is re-enabled with a new PIN\./);
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(writes()).toEqual([]);
   dialog = await open();

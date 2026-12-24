@@ -5,13 +5,14 @@ from urllib.parse import quote
 from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.tenant_refusal import has_standing
+from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import kiosk_station_services as services
@@ -22,6 +23,7 @@ from apps.makerspaces.models_stations import Station, StationCredential
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.station_serializers import (
     KioskStationCreateSerializer,
+    KioskStationPageSerializer,
     KioskStationRevealResponseSerializer,
     KioskStationRevealSerializer,
     KioskStationSecretSerializer,
@@ -100,14 +102,16 @@ class KioskStationListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="List kiosk Stations", request=None,
-                   responses={200: KioskStationSerializer(many=True), **ERRORS})
+                   parameters=[OpenApiParameter("page", int, description="Page number, 24 stations each.")],
+                   responses={200: KioskStationPageSerializer, **ERRORS})
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _managed_makerspace(request.user, makerspace_id)
         stations = Station.objects.filter(
             makerspace=makerspace, kind__in=services.KIOSK_KINDS
-        ).select_related("makerspace").order_by("pk")[:200]
-        rows = [_payload(station) for station in stations]
-        return _no_store(Response(KioskStationSerializer(rows, many=True).data))
+        ).select_related("makerspace").order_by("pk")
+        paginator = StaffListPagination()
+        rows = [_payload(station) for station in paginator.paginate_queryset(stations, request, view=self)]
+        return _no_store(paginator.get_paginated_response(KioskStationSerializer(rows, many=True).data))
 
     @extend_schema(tags=TAGS, summary="Create a kiosk Station and its first PIN",
                    request=KioskStationCreateSerializer,

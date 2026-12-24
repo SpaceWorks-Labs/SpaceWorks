@@ -324,3 +324,23 @@ def test_cleanup_purges_only_past_retention_and_quarantine_revokes(settings):
     enter_quarantine(restore, "disaster restore")
     live.refresh_from_db()
     assert live.revoked_at is not None
+
+
+def test_every_station_is_reachable_through_pages():
+    space = kiosk_space("paged-stations")
+    staff = make_staff("paged-station-staff", space)
+    made = Station.objects.bulk_create(
+        [Station(makerspace=space, name=f"Desk {n:03}", kind="handover") for n in range(201)])
+    client = client_for(staff)
+    url = reverse("admin-kiosk-station-list-create", kwargs={"makerspace_id": space.pk})
+
+    seen, pages = [], 0
+    while url:
+        response = client.get(url)
+        assert response.status_code == 200, response.data
+        assert response["Cache-Control"] == "private, no-store"
+        assert response.data["count"] == 201 and len(response.data["results"]) <= 24
+        seen += [row["id"] for row in response.data["results"]]
+        url, pages = response.data["next"], pages + 1
+    assert (pages, seen) == (9, [station.pk for station in made])
+

@@ -32,7 +32,7 @@ it("F22: the closed notice says when it is loading, failed and saved", async () 
 it("F22: a shown kiosk PIN leaves the screen after a minute", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST"
-    ? { id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1, station_url: null, pin: "12345678" } : []);
+    ? { id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1, station_url: null, pin: "12345678" } : { count: 0, results: [] });
   renderStaffPanel(<KioskStationSettings makerspace={{ id: 4 } as never} />);
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Desk" } });
   fireEvent.click(screen.getByRole("button", { name: "Create station" }));

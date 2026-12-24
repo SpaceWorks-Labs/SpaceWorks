@@ -16,7 +16,7 @@ describe("KioskStationSettings", () => {
       if (options?.method === "POST") {
         return { id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1, station_url: "http://x/m/s/kiosk/t", pin: "12345678" };
       }
-      return [] as never;
+      return { count: 0, results: [] } as never;
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
@@ -31,7 +31,7 @@ describe("KioskStationSettings", () => {
 
   it("asks before rotating a live station's PIN and labels the station kind (DEEP-UX-4)", async () => {
     vi.mocked(staffRequest).mockImplementation(async (path: string) =>
-      (path.endsWith("/kiosk-stations/") ? [{ id: 9, name: "Desk", kind: "scanner", enabled: true, public_token: "t", version: 1 }] : {}) as never);
+      (path.endsWith("/kiosk-stations/") ? { count: 1, results: [{ id: 9, name: "Desk", kind: "scanner", enabled: true, public_token: "t", version: 1 }] } : {}) as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
 
@@ -44,7 +44,7 @@ describe("KioskStationSettings", () => {
   // persona-fx-lending-r3 F6 (decision 2177): both PIN changes delete the tablet's unsynced offline handovers.
   it("warns in the rotate and disable confirmations that unsynced offline handovers are deleted", async () => {
     vi.mocked(staffRequest).mockImplementation(async (path: string) =>
-      (path.endsWith("/kiosk-stations/") ? [{ id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1 }] : {}) as never);
+      (path.endsWith("/kiosk-stations/") ? { count: 1, results: [{ id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1 }] } : {}) as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
     const warning = "Handovers saved offline on this station that have not reached the server yet are deleted from it.";
@@ -58,5 +58,18 @@ describe("KioskStationSettings", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent(warning);
     expect(screen.getByRole("dialog")).toHaveTextContent("Desk is locked out until it is re-enabled with a new PIN.");
     expect(staffRequest).not.toHaveBeenCalledWith("/admin/kiosk-stations/9/disable/", expect.anything());
+  });
+
+  it("pages the list so every station can be reached (backend-B06-r2 F4)", async () => {
+    const row = (id: number) => ({ id, name: `Station ${id}`, kind: "handover", enabled: true, public_token: "t", version: 1 });
+    vi.mocked(staffRequest).mockImplementation(async (path: string) => (path.endsWith("?page=2")
+      ? { count: 25, results: [row(25)] } : { count: 25, results: Array.from({ length: 24 }, (_, index) => row(index + 1)) }) as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
+
+    expect(await screen.findByText("Station 24")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(await screen.findByText("Station 25")).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/4/kiosk-stations/?page=2");
   });
 });

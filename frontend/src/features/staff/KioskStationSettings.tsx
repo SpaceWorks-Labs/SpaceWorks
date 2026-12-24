@@ -10,6 +10,7 @@ import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { PagePager } from "../../components/ui/PagePager";
 
 type KioskStation = {
   id: number;
@@ -32,7 +33,10 @@ const offlineHandoversDeleted = () => t({ id: "kiosk_station.offline_handovers_d
 export function KioskStationSettings({ makerspace }: { makerspace: Makerspace }) {
   const queryClient = useQueryClient();
   const key = ["kiosk-stations", makerspace.id];
-  const stations = useStaffGet<KioskStation[]>(key, `/admin/makerspace/${makerspace.id}/kiosk-stations/`);
+  const [page, setPage] = useState(1);
+  const stations = useStaffGet<{ count: number; results: KioskStation[] }>(page === 1 ? key : [...key, page],
+    `/admin/makerspace/${makerspace.id}/kiosk-stations/${page === 1 ? "" : `?page=${page}`}`);
+  const rows = stations.data?.results ?? [];
   const [name, setName] = useState("");
   const [kind, setKind] = useState<KioskStation["kind"]>("handover");
   const [secret, setSecret] = useState<KioskStation | null>(null);
@@ -95,12 +99,12 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
       {secret.station_url ? <p className="mt-1 break-all code-text text-xs text-muted">{secret.station_url}</p> : null}
     </LiveStatus> : null}
 
-    {!stations.isLoading && !stations.error && !stations.data?.length ? <EmptyState message={t`No stations yet. Create your first station.`} /> : null}
+    {!stations.isLoading && !stations.error && !rows.length ? <EmptyState message={t`No stations yet. Create your first station.`} /> : null}
     <ErrorBlock error={rotateFor ? null : rotate.error} onRetry={() => { if (rotate.variables !== undefined) rotate.mutate(rotate.variables); }} />
     <ErrorBlock error={disable.error} onRetry={() => { if (disable.variables !== undefined) disable.mutate(disable.variables); }} />
     <SettingsQueryState query={stations} resource={t`kiosk stations`} />
     <ul className="mt-4 grid gap-2">
-      {(stations.data ?? []).map(station => <li key={station.id}>
+      {rows.map(station => <li key={station.id}>
         <ListRow title={station.name} meta={<span className="flex flex-wrap items-center gap-2">
           <Badge label={station.kind === "scanner" ? t`Scanner` : t`Handover`} /><Badge label={station.enabled ? t`Enabled` : t`Disabled`} tone={station.enabled ? "success" : "warn"} />
         </span>} right={<div className="flex flex-wrap items-center gap-2">
@@ -113,6 +117,7 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
         </div>} />
       </li>)}
     </ul>
+    <PagePager page={page} setPage={setPage} count={stations.data?.count} disabled={stations.isFetching} />
     {revealFor ? <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); revealPin(); }}>
       <Field label={t`Your current password to reveal ${ph({ revealForName: revealFor.name })}`} error={revealErrors.on("current_password")}><input className="desk-input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
       <button className="desk-button-primary" type="submit" disabled={reveal.isPending || !password}>{t`Reveal`}</button>

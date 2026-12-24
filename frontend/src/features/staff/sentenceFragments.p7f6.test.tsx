@@ -11,7 +11,7 @@ vi.mock("../../lib/api", async () => ({ ...(await vi.importActual<typeof import(
 afterEach(() => { vi.restoreAllMocks(); staffRequest.mockReset(); });
 
 /** Every source message the screen asked Lingui for, whichever call shape was used. */
-function messagesAsked(spy: ReturnType<typeof vi.spyOn>) {
+function messagesAsked(spy: ReturnType<typeof vi.spyOn>): string[] {
   return spy.mock.calls.flatMap((args: unknown[]) => args.flatMap(arg =>
     typeof arg === "string" ? [arg] : arg && typeof arg === "object" && typeof (arg as { message?: unknown }).message === "string" ? [(arg as { message: string }).message] : []));
 }
@@ -31,7 +31,7 @@ it("P7-F6: the pending archive request line is one message, not 'Filed by ' + na
 it("P7-F6: the new kiosk PIN line is one message, not 'PIN for ' + name + ' (shown once): '", async () => {
   const spy = vi.spyOn(i18n, "_");
   staffRequest.mockImplementation(async (_path: string, options?: RequestInit) => options?.method === "POST"
-    ? { id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1, station_url: "http://x/m/s/kiosk/t", pin: "12345678" } : []);
+    ? { id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1, station_url: "http://x/m/s/kiosk/t", pin: "12345678" } : { count: 0, results: [] });
   render(<QueryClientProvider client={client()}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Desk" } });
   fireEvent.click(screen.getByRole("button", { name: "Create station" }));

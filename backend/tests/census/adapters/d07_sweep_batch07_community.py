@@ -86,7 +86,7 @@ def assert_control(op, response, witness):
         assert (data["amount"], data["currency"], data["payment_status"]) == (
             str(witness.amount), witness.currency, "pending")
     elif name in {TERMS, INVITATIONS, STATIONS}:
-        assert witness.pk in {row["id"] for row in data}
+        assert witness.pk in {row["id"] for row in (data["results"] if name == STATIONS else data)}
     elif name == INVITE:
         assert (data["id"], data["status"]) == (witness.pk, "invited")
     else:

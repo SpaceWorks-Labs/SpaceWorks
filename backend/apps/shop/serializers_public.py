@@ -62,6 +62,8 @@ class ShopSummarySerializer(serializers.Serializer):
     pickup_events = ShopPickupEventSerializer(many=True)
     # Additive (line-web-04a): every public category, for the filter chips. Older servers omit it.
     categories = serializers.ListField(child=serializers.CharField(), required=False)
+    #: The space's IANA zone: pickup and hold times show on its clock (decision 2236, line-web-04a-r3 F4).
+    timezone = serializers.CharField(required=False)
 
 
 class ShopLineInputSerializer(serializers.Serializer):
@@ -158,6 +160,8 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
     returns = serializers.SerializerMethodField()
     lines = ShopOrderLineSerializer(many=True)
     space_name = serializers.CharField(source="makerspace.name")
+    #: The space's IANA zone, so "held until" reads on the desk's clock (decision 2236, line-web-04a-r3 F4).
+    space_timezone = serializers.CharField(source="makerspace.timezone", required=False)
 
     def get_tax_inclusive(self, order) -> bool:
         # The stored amounts are frozen at checkout, including for orders before this API field.

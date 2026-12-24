@@ -78,7 +78,7 @@ def shop_summary(space):
 
     row = ShopSettings.for_makerspace(space)
     return {
-        "name": space.name, "currency": MakerspacePaymentSettings.for_makerspace(space).default_currency,
+        "name": space.name, "timezone": space.timezone, "currency": MakerspacePaymentSettings.for_makerspace(space).default_currency,
         "pay_online": charge_tracking_enabled(space, "shop") and online_rail(space),
         "guest_checkout": feature_enabled(space, "shop.guest_checkout"),
         "member_prices": feature_enabled(space, "shop.member_prices"), "policy_text": row.policy_text,

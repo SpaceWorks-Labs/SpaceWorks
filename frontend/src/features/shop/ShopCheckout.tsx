@@ -18,6 +18,7 @@ import { cartRequest, type CartLine } from "./useShopCart";
 import type { MemberSession } from "./useShopSpace";
 import { BoxArt } from "../../components/BoxSpinner";
 import { safeExternalUrl } from "../../lib/urlSafety";
+import { forgetAccountlessCheckouts, rememberShopCheckout } from "../../lib/checkoutReturn";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Review and place: policy first, the server's quote, who is buying, then pay online or at the desk. No effects here. */
@@ -70,7 +71,8 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       forgetPickupEvent(slug);
       onPlaced();
       const checkoutUrl = safeExternalUrl(result.checkout_url);
-      if (checkoutUrl) window.location.assign(checkoutUrl);
+      // persona-fx-public r3 F1: a guest returns to /pay/complete; it must not show a pay link left earlier in the tab.
+      if (checkoutUrl) { if (signedIn) forgetAccountlessCheckouts(); else rememberShopCheckout({ slug }); window.location.assign(checkoutUrl); }
       // Online payment was expected but no usable address came back: the order keeps the short online hold, so the
       // page must say the payment did not open, not "pay at the desk" as if settled (line-web-04a-r2 F10).
       else setPlaced({ ...result, signedIn, paymentNotOpened: shop.pay_online && isUnpaid(result.order.status) && Number(result.order.amount_due) > 0 });
@@ -103,7 +105,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       }}>
         <option value="space">{t`At ${ph({ shopName: shop.name })}`}</option>
         {pickupEvents.map(event => <option key={event.id} value={event.id}>
-          {t`At ${ph({ title: event.title })} (${ph({ startsAt: pickupEventWhen(event) })})`}</option>)}
+          {t`At ${ph({ title: event.title })} (${ph({ startsAt: pickupEventWhen(event, (shop as ShopSummary & { timezone?: string }).timezone) })})`}</option>)}
       </select></label> : null}
     {quoteQuery.isLoading ? <LiveStatus className="text-sm text-muted">{t`Pricing your basket…`}</LiveStatus> : null}
     {quoteQuery.error ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(quoteQuery.error, labelFor)}</p> : null}

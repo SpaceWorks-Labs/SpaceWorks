@@ -65,6 +65,14 @@ export function otherZone(timeZone?: string): boolean {
   return Boolean(timeZone) && timeZone !== new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** A moment on the clock of `timeZone` (a space's or an event's), naming the zone when it is not the reader's
+ *  (decision 2236). Components, not dateStyle/timeStyle: those cannot be combined with timeZoneName. */
+export function formatZonedDateTime(value: DateInput, timeZone?: string | null): string {
+  const zone = knownZone(timeZone);
+  return formatDateTime(value, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    timeZone: zone, timeZoneName: otherZone(zone) ? "short" : undefined });
+}
+
 /** Today as YYYY-MM-DD on the clock of `timeZone` (the space's zone), not the browser's or UTC. */
 export function localDateIn(timeZone?: string, now: Date = new Date()): string {
   try {

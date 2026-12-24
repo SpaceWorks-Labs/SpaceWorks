@@ -1,4 +1,4 @@
-import { formatLocale, knownZone, otherZone } from "../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../lib/format";
 import { readStorage, removeStorage, writeStorage } from "../../lib/safeStorage";
 
 /**
@@ -45,10 +45,8 @@ export function initialPickup(slug: string, listed: readonly PickupEvent[],
   return { pickup: remembered.id, extra: listed.some(row => row.id === remembered.id) ? null : remembered };
 }
 
-/** When a pickup event starts, on the event's own clock, naming the zone when it is not the reader's (decision 2236). */
-export function pickupEventWhen(event: PickupEvent): string {
-  const zone = knownZone(event.timezone_name);
-  // Components, not dateStyle/timeStyle: those cannot be combined with timeZoneName.
-  return new Date(event.starts_at).toLocaleString(formatLocale(), { year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: otherZone(zone) ? "short" : undefined });
+/** When a pickup event starts, on the event's own clock, else the space's (line-web-04a-r3 F4), naming the zone when it
+ *  is not the reader's (decision 2236). */
+export function pickupEventWhen(event: PickupEvent, spaceZone?: string | null): string {
+  return formatZonedDateTime(event.starts_at, knownZone(event.timezone_name) ?? spaceZone);
 }

@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatZonedDateTime } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import { isUnpaid, orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
@@ -7,10 +7,13 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../components/ui/ScrollRegion";
 
 const when = (value: string | null) => value ? formatDateTime(value) : "";
+// A hold ends at the desk, so it reads on the space's clock, named when it is not the reader's (line-web-04a-r3 F4).
+const heldUntil = (order: ShopBuyerOrder) => order.expires_at
+  ? formatZonedDateTime(order.expires_at, (order as ShopBuyerOrder & { space_timezone?: string }).space_timezone) : "";
 
 function pickupSentence(order: ShopBuyerOrder) {
   const place = order.pickup_at === "event" && order.pickup_event_title ? order.pickup_event_title : order.space_name;
-  const held = order.expires_at && ["held", "awaiting_payment"].includes(order.status) ? when(order.expires_at) : "";
+  const held = order.expires_at && ["held", "awaiting_payment"].includes(order.status) ? heldUntil(order) : "";
   if (place && held) return t`Pick up at ${place}. Held until ${held}.`;
   if (place) return t`Pick up at ${place}.`;
   return held ? t`Pick up at the space. Held until ${held}.` : t`Pick up at the space.`;
@@ -31,7 +34,7 @@ export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: 
       <p>{staff ? t`Confirm an in-person pickup arrangement before handing over this order.`
         : t`Your event pickup is unavailable. Contact the makerspace to confirm where to collect this order.`}</p>
       {order.expires_at && ["held", "awaiting_payment"].includes(order.status)
-        ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ when: when(order.expires_at) })}.`}</p> : null}
+        ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ when: heldUntil(order) })}.`}</p> : null}
     </LiveStatus> : null}
     {live && !interrupted && order.pickup_code ? <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-sm text-muted">{t`Show this code at the desk`}</p>

@@ -18,7 +18,7 @@ export function unsettledLines(amounts: unknown): string[] {
   return lines;
 }
 
-/** Purge deletes an archived space for good, so the slug must be typed out to confirm. */
+/** Purge deletes an archived space, or an aborted import, for good, so the slug must be typed out to confirm. */
 export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () => void }) {
   const [slug, setSlug] = useState("");
   const mutation = useSpaceAction<void>(card.id, "purge", () => { toast(t`${ph({ cardName: card.name })} was purged.`); onClose(); });
@@ -31,7 +31,8 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
   const refused = Boolean(refusal) && (unsettled || refusal?.code === "lifecycle_refused");
   return <ActionDialog title={t`Purge this space`} tone="danger" confirmLabel={t`Purge for good`} pending={mutation.isPending}
     error={mutation.error} canSubmit={slug.trim() === card.slug} onCancel={onClose}
-    message={<Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>}
+    message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
+      {card.lifecycle_state === "aborted" ? <>{" "}<Trans>People who came only with this import are deleted too.</Trans></> : null}</>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim() })}>
     {refused ? <div role="note" className="grid gap-1 text-sm text-muted">
       <p>{t`Nothing was deleted. If money is outstanding, settle each pending payment or open event payout in this space, or cancel it, then purge again. Payment records are never purged while money is owed.`}</p>

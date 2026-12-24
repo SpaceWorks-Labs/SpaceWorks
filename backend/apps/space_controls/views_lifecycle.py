@@ -30,7 +30,7 @@ from .write_policy import control_context
 
 PURGE_REFUSED = inline_serializer("SpacePurgeRefused", {
     "detail": serializers.CharField(),
-    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_not_archived or lifecycle_refused."),
+    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_not_archived, import_not_aborted or lifecycle_refused."),
     "amounts": inline_serializer("SpacePurgeUnsettledAmounts", {
         "pending_payments": serializers.DictField(child=serializers.CharField()),
         "open_event_payouts_minor": serializers.DictField(child=serializers.IntegerField()),
@@ -110,7 +110,7 @@ class PurgeView(_ControlView):
         space = Makerspace.objects.get(pk=pk)
         if data["confirm_slug"] != space.slug:
             raise ValidationError({"confirm_slug": gettext("Type the space's slug exactly to confirm."), "code": "slug_mismatch"})
-        if not is_archived(space):
+        if not is_archived(space) and space.lifecycle_state != Makerspace.LifecycleState.ABORTED:
             raise SpaceControlConflict("space_not_archived", gettext("Only an archived space can be purged."))
         try:
             with control_context():
@@ -118,10 +118,12 @@ class PurgeView(_ControlView):
         except DjangoValidationError as exc:
             raise _conflict(exc) from exc
 
-    @extend_schema(tags=TAGS, summary="Permanently delete (purge) an archived space", request=s.SpacePurgeRequestSerializer,
+    @extend_schema(tags=TAGS, summary="Permanently delete (purge) an archived space, or one whose import was aborted",
+                   request=s.SpacePurgeRequestSerializer,
                    description="409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and "
                                "`open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals "
-                               "are `space_not_archived`, `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                               "are `space_not_archived`, `import_not_aborted` (the old server could still switch over to "
+                               "this space), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
                    responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS, **errors(423, 503),
                               409: OpenApiResponse(PURGE_REFUSED, description="Refused (typed `code`).")})
     def post(self, request, makerspace_id):

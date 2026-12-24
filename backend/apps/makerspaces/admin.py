@@ -171,7 +171,8 @@ class MakerspaceAdmin(
         # purges must use the slug-confirming `purge_makerspaces` action below.
         if obj is None:
             return False
-        return super().has_delete_permission(request, obj) and obj.archived_at is not None
+        purgeable = obj.archived_at is not None or obj.lifecycle_state == Makerspace.LifecycleState.ABORTED
+        return super().has_delete_permission(request, obj) and purgeable
 
     def get_deleted_objects(self, objs, request):
         # Django's stock collector asks every related ModelAdmin whether it can

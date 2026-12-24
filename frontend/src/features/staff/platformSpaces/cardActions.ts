@@ -24,6 +24,8 @@ export function cardActions(card: HealthCard, managedPlans: boolean, open: (kind
     actions.push(item(t`Purge`, "purge", "danger"));
     return actions;
   }
+  // A space whose import was aborted never opened, so it needs no archive step first (decision 2305).
+  if (card.lifecycle_state === "aborted") actions.push(item(t`Purge`, "purge", "danger"));
   if (!busy) {
     actions.push(suspended ? item(t`Unblock`, "unsuspend") : item(t`Suspend`, "suspend", "danger"));
     if (!suspended) actions.push(card.read_only ? item(t`Lift read-only`, "read-only/lift") : item(t`Make read-only`, "read-only"));

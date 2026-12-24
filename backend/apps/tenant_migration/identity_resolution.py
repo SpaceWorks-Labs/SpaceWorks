@@ -213,11 +213,13 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
             installed += create_person(source, pk_map.lookup(user_model, source_id), credentials.get(str(source_id)),
                                         job.target_makerspace)
         required.mark_resolved(source_id, pk_map.lookup(user_model, source_id))
+        _record_created(job, source_id, pk_map.lookup(user_model, source_id))
         created += 1
     from .portable_shells import create_shells
     shells_created, shells_remapped = create_shells(archive, job, pk_map, shells)
     for source in shells:
         required.mark_resolved(source["id"], pk_map.lookup(user_model, source["id"]))
+        _record_created(job, source["id"], pk_map.lookup(user_model, source["id"]))
     return IdentityResolutionReport(
         linked,
         created + shells_created,
@@ -227,6 +229,11 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
         shells_remapped=shells_remapped,
         credentials_installed=installed,
     )
+
+
+def _record_created(job, source_id, target_id):
+    """Name the account a create decision made: purging an aborted import deletes these people (decision 2305)."""
+    job.identity_decisions.filter(source_user_id=str(source_id)).update(target_user_id=target_id)
 
 
 def _required_decision(job, source_id):

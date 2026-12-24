@@ -68,10 +68,15 @@ def purge(makerspace, actor):
 def purge_locked(locked, actor, clear_presentations):
     """Shared deletion body. The caller holds tenant_purge_scope."""
     actor = require_current_platform_superadmin(actor, lock=True)
-    if locked.archived_at is None or locked.lifecycle_state != Makerspace.LifecycleState.ACTIVE:
-        raise ValidationError(gettext("Cannot purge a makerspace that is not archived."))
-    from .lifecycle_purge_money import require_money_settled
-    require_money_settled(locked)
+    if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
+        # Its money is the old server's: the copy here never collected or owed anything, so no money check.
+        from apps.tenant_migration.aborted_import_purge import require_signed_abort
+        require_signed_abort(locked)
+    else:
+        if locked.archived_at is None or locked.lifecycle_state != Makerspace.LifecycleState.ACTIVE:
+            raise ValidationError(gettext("Cannot purge a makerspace that is not archived."))
+        from .lifecycle_purge_money import require_money_settled
+        require_money_settled(locked)
     from apps.card_designs.org_default_home import rehome_before_purge
     rehome_before_purge(actor, locked.pk)
     # The exact guard admits staff-track deletion and scopes all cascade writes.
@@ -99,6 +104,12 @@ def _purge_admitted(locked, actor, clear_presentations):
     from .public_page_lifecycle import enqueue_tenant_pages
     enqueue_tenant_pages(locked)
     public_image_keys = _collect_public_image_keys(locked)
+    imported_people = ()
+    if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
+        from apps.tenant_migration.aborted_import_purge import import_object_keys, lock_imported_people
+        private, public = import_object_keys(locked)
+        storage_keys, public_image_keys = {*storage_keys, *private}, {*public_image_keys, *public}
+        imported_people = lock_imported_people(locked)
     source_id = locked.pk
     meta["storage_object_receipts"] = record_purge_object_receipts(source_id, storage_keys, public_image_keys)
     audit.record(actor, "makerspace.purge_started", makerspace=None, target=None, meta=meta)
@@ -118,6 +129,11 @@ def _purge_admitted(locked, actor, clear_presentations):
             cursor.execute("SET LOCAL app.allow_immutable_delete = 'off'")
         else:
             cursor.execute("SET LOCAL session_replication_role = 'origin'")
+    if imported_people:
+        from apps.tenant_migration.aborted_import_purge import delete_imported_people
+        with purge_dependency_scope():
+            meta["people_deleted"] = delete_imported_people(imported_people, source_id)
+    with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.tenant_purge_makerspace_id', '', true)")
     audit.record(actor, "makerspace.purged", makerspace=None, target=None, meta=meta)
     transaction.on_commit(lambda: reconcile_purge_objects(makerspace_id=source_id), robust=True)

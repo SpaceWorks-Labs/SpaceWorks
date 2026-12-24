@@ -68,8 +68,10 @@ def archived_write_authority(space, kind, *, using="default"):
     from django.db import connections
 
     db = connections[using]
-    if (kind not in ARCHIVED_AUTHORITIES or not db.atomic_blocks or space._state.db != using
-            or space.archived_at is None or space.lifecycle_state != space.LifecycleState.ACTIVE):
+    closed = space.archived_at is not None and space.lifecycle_state == space.LifecycleState.ACTIVE
+    # A space whose import was aborted never opened. It can only be purged (decision 2305).
+    closed = closed or (kind == "purge" and space.lifecycle_state == space.LifecycleState.ABORTED)
+    if kind not in ARCHIVED_AUTHORITIES or not db.atomic_blocks or space._state.db != using or not closed:
         raise ValueError("Archived write authority requires a locked archived makerspace.")
     if kind == "purge":
         with db.cursor() as cursor:

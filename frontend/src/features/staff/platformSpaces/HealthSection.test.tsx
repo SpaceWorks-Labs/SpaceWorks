@@ -160,6 +160,23 @@ describe("HealthSection", () => {
     await waitFor(() => expect(lastCall()).toMatchObject({ path: "/admin/platform/spaces/7/purge", body: { confirm_slug: "north-lab" } }));
   });
 
+  it("purges an aborted import without an archive step, and says who goes with it", async () => {
+    setup(healthCard({ state: "aborted", lifecycle_state: "aborted" }));
+    const dialog = await openAction(/^Purge/);
+    expect(within(dialog).getByText(/People who came only with this import are deleted too\./)).toBeVisible();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "north-lab" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Purge for good" }));
+    await waitFor(() => expect(lastCall()).toMatchObject({ path: "/admin/platform/spaces/7/purge", body: { confirm_slug: "north-lab" } }));
+  });
+
+  it("offers no purge while a space is still being imported", async () => {
+    setup(healthCard({ state: "importing", lifecycle_state: "importing" }));
+    const card = await screen.findByRole("article", { name: "North Lab" });
+    fireEvent.click(within(card).getByRole("button", { name: "Manage" }));
+    await screen.findByRole("menuitem", { name: "Keys" });
+    expect(screen.queryByRole("menuitem", { name: /purge/i })).not.toBeInTheDocument();
+  });
+
   it("does not offer purge on a live space", async () => {
     setup(healthCard());
     fireEvent.click(within(await screen.findByRole("article", { name: "North Lab" })).getByRole("button", { name: "Manage" }));

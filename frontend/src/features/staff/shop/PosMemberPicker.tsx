@@ -12,7 +12,7 @@ export type TillMember = { id: number; name: string };
 /** The member lookup answers at most this many people (backend `ShopMemberLookupView`). */
 const SERVER_LIMIT = 10;
 
-/** Member prices at the till: find the buyer by name or email, then the quote applies their discount. */
+/** Member prices at the till: find the buyer by name or username (what the server searches), then the quote applies their discount. */
 export function PosMemberPicker({ makerspaceId, member, onChange }: {
   makerspaceId: number; member: TillMember | null; onChange: (member: TillMember | null) => void;
 }) {
@@ -25,7 +25,7 @@ export function PosMemberPicker({ makerspaceId, member, onChange }: {
     <button type="button" className="desk-button min-h-11" onClick={() => { onChange(null); setQ(""); }}>{t`Remove member`}</button>
   </div>;
   return <div className="grid gap-2">
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Member (for member prices)`}<SearchField className="desk-input min-h-11 font-normal" value={q} placeholder={t`Name or email`} onChange={event => setQ(event.target.value)} /></label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Member (for member prices)`}<SearchField className="desk-input min-h-11 font-normal" value={q} placeholder={t`Name or username`} onChange={event => setQ(event.target.value)} /></label>
     {term.length >= 2 && query.isError ? <ErrorBlock error={query.error} resource={t`members`} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} /> : null}
     {term.length >= 2 && query.data ? query.data.length ? <ul className="grid gap-1" aria-label={t`Matching members`}>
       {query.data.map(row => <li key={row.id}><button type="button" className="desk-button min-h-11 w-full justify-start"

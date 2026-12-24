@@ -163,7 +163,7 @@ describe("the till (F25)", () => {
   it("looks a member up once per pause and says when the list is cut", async () => {
     staffRequest.mockResolvedValue(Array.from({ length: 10 }, (_, index) => ({ id: index, name: `Asha ${index}` })));
     wrap(<PosMemberPicker makerspaceId={4} member={null} onChange={vi.fn()} />);
-    const box = screen.getByPlaceholderText("Name or email");
+    const box = screen.getByPlaceholderText("Name or username");
     for (const value of ["as", "ash", "asha"]) fireEvent.change(box, { target: { value } });
     expect(await screen.findByRole("button", { name: "Asha 9" })).toBeVisible();
     expect(staffRequest).toHaveBeenCalledTimes(1);

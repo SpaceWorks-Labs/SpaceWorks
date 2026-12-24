@@ -9,7 +9,7 @@ vi.mock("./staffShopOrdersApi", () => ({ findMembers: () => Promise.reject(new E
 it("does not claim 'No member matches' when the search itself failed", async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <PosMemberPicker makerspaceId={1} member={null} onChange={() => undefined} /></QueryClientProvider>);
-  fireEvent.change(screen.getByPlaceholderText("Name or email"), { target: { value: "asha" } });
+  fireEvent.change(screen.getByPlaceholderText("Name or username"), { target: { value: "asha" } });
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByText("No member matches.")).not.toBeInTheDocument();
 });

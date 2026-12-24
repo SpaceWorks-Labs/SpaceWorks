@@ -9,7 +9,7 @@ vi.mock("./pricing/PriceOverrideCard", () => ({ PriceOverrideCard: () => null })
 vi.mock("../forms/CustomFormBuilder", () => ({ CustomFormBuilder: () => null }));
 
 import { BookingSpaceSettings } from "./BookingSpaceSettings";
-import type { BookableSpace } from "./bookingsApi";
+import { useBookableSpace, type BookableSpace } from "./bookingsApi";
 import { renderStaffPanel } from "./staffPanelTestkit";
 
 const space = {
@@ -42,8 +42,49 @@ it("screens-01a F4: this form's own save takes the server's values", async () =>
   const view = renderStaffPanel(screenFor(space, false));
   fireEvent.change(description(), { target: { value: " New text " } });
   fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() => expect(mutate).toHaveBeenCalled());
   view.rerenderPanel(screenFor({ ...space, description: "New text", updated_at: "2" }, false));
   act(() => mutate.mock.calls[0][1].onSuccess());
   expect(description()).toHaveValue("New text");
   expect(screen.queryByText(/This changed elsewhere/)).toBeNull();
+});
+
+const saveButton = { manager: "Save changes", "edit grant": "Save details" } as const;
+const people: ["manager" | "edit grant", boolean][] = [["manager", true], ["edit grant", false]];
+const stored = (row: Partial<BookableSpace>) => staffRequest.mockImplementation((path: string) =>
+  Promise.resolve(path === "/admin/spaces/7/" ? { ...space, ...row } : { count: 0, next: null, results: [] }));
+
+it.each(people)("screens-01a-r2 F2: a %s sends only the field they changed", async (who, manager) => {
+  // A colleague made the room public meanwhile: another field, so the save goes through and leaves theirs alone.
+  stored({ is_public: true, updated_at: "2" });
+  renderStaffPanel(screenFor(space, manager));
+  fireEvent.change(description(), { target: { value: "New" } });
+  fireEvent.click(screen.getByRole("button", { name: saveButton[who] }));
+  await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  expect(mutate.mock.calls[0][0]).toEqual({ description: "New" });
+});
+
+it.each(people)("screens-01a-r2 F2: a %s is asked before a colleague's change to the same field is replaced", async (who, manager) => {
+  stored({ description: "Their text", updated_at: "2" });
+  function Live() {
+    const query = useBookableSpace(7);
+    return screenFor(query.data ?? space, manager);
+  }
+  staffRequest.mockImplementationOnce(() => Promise.resolve(space));
+  renderStaffPanel(<Live />);
+  await screen.findByDisplayValue("Old text");
+  fireEvent.change(description(), { target: { value: "New" } });
+  fireEvent.click(screen.getByRole("button", { name: saveButton[who] }));
+  expect(await screen.findByText(/This changed elsewhere while you were editing/)).toBeInTheDocument();
+  expect(mutate).not.toHaveBeenCalled();
+  expect(description()).toHaveValue("New");
+  fireEvent.click(screen.getByRole("button", { name: saveButton[who] }));
+  await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  expect(mutate.mock.calls[0][0]).toEqual({ description: "New" });
+});
+
+it("screens-01a-r2 F6: the descriptive fields are closed while their save runs", () => {
+  renderStaffPanel(<BookingSpaceSettings makerspaceId={2} space={space} access={{ manager: false, edit: true } as never}
+    update={{ mutate, isPending: true, error: null } as never} />);
+  expect(description()).toBeDisabled();
 });

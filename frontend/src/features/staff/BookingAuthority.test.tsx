@@ -43,7 +43,7 @@ describe("booking resource authority UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/spaces/8/", expect.objectContaining({ method: "PATCH" })));
     const call = request.mock.calls.find(([, init]) => init?.method === "PATCH");
-    expect(Object.keys(JSON.parse(call![1].body)).sort()).toEqual(["capacity", "custom_form", "description", "kind", "location", "name"]);
+    expect(Object.keys(JSON.parse(call![1].body)).sort()).toEqual(["description"]); // screens-01a-r2 F2: only what changed
     expect(request.mock.calls.some(([path]) => path.includes("machine-types") || path.includes("bookings/?"))).toBe(false);
   });
   it("reservation staff get recurrence but no grant or finance controls", async () => {

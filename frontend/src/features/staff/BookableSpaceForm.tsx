@@ -3,13 +3,14 @@ import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
-import type { CustomFormSchema } from "../forms/customFormTypes";
+import { hasQuestions } from "../forms/customFormTypes";
 import type { BookableSpace, BookableSpacePayload } from "./bookingsApi";
 import { getBookingMachineTypes } from "./staffBookingApi";
 
 import { FormPageLayout } from "../../components/layouts";
 import { ErrorBlock, SettingsActions, PagePager } from "../../components/ui";
 import { BookableSpaceFields } from "./BookableSpaceFields";
+import { useUnitLimited } from "./units/unitLimit";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { BookableSpaceMachine, useMachineTimeBookingOn } from "./BookableSpaceMachine";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -50,10 +51,16 @@ export function valuesForSpace(space: BookableSpace): FormValues {
   };
 }
 
+/** Only the settings that differ from the record they were loaded from, so a colleague's change to another field stays. */
+export function changedSettings<V extends object>(values: V, loaded: V): Partial<V> {
+  return Object.fromEntries(Object.entries(values).filter(([key, value]) =>
+    JSON.stringify(value ?? null) !== JSON.stringify(loaded[key as keyof V] ?? null))) as Partial<V>;
+}
+
 export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FORM, onSubmit, pending, error, submitLabel, disabled = false, mode = "form", onCancel, version }: {
   makerspaceId: number;
   initialValues?: FormValues;
-  onSubmit: (payload: BookableSpacePayload) => void;
+  onSubmit: (payload: Partial<BookableSpacePayload>) => void;
   pending: boolean;
   error?: string;
   submitLabel: string;
@@ -73,6 +80,7 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
   });
   const machineTypes = types.data?.results ?? [];
   const machineTimeOn = useMachineTimeBookingOn(makerspaceId);
+  const limited = useUnitLimited(makerspaceId);
   const chargesOn = useStaffChargesOn("bookings", makerspaceId);
   const set =<K extends keyof FormValues>(key: K, value: FormValues[K]) => setValues((current) => ({ ...current, [key]: value }));
   const submitPayload = () => {
@@ -81,7 +89,7 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
       name: values.name.trim(),
       description: values.description.trim(),
       location: values.location.trim(),
-      custom_form: values.custom_form?.length ? values.custom_form : null,
+      custom_form: hasQuestions(values.custom_form) ? values.custom_form : null,
     };
     // An unchanged link must survive editing while Machines is uninstalled.
     // The server validates machine_type only when the caller actually changes it.
@@ -89,7 +97,8 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
     // Only a "Machine time" resource books one machine; leaving that kind clears the link. Unchanged, it is not sent.
     const machine = values.kind === "machine" ? values.machine ?? null : null;
     if (machine === (initialValues.machine ?? null)) delete payload.machine; else payload.machine = machine;
-    onSubmit(payload);
+    // An existing record (it has a `version`) gets the changed fields only; creating sends them all.
+    onSubmit(version === undefined ? payload : changedSettings(payload, initialValues));
   };
   const changeAvailability = (checked: boolean) => setValues((current) => ({
     ...current,
@@ -101,11 +110,11 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
   const fields = <>
     <fieldset className="min-w-0 grid gap-6" disabled={disabled || pending}>
       <BookableSpaceFields values={values} set={set} machineTypes={machineTypes} typesError={types.error?.message}
-        changeAvailability={changeAvailability} chargesOn={chargesOn}
+        changeAvailability={changeAvailability} chargesOn={chargesOn} priceLocked={limited}
         machineTime={{ available: machineTimeOn !== false, picker: pickerId => <BookableSpaceMachine makerspaceId={makerspaceId} id={pickerId}
-          value={values.machine ?? null} onChange={machine => set("machine", machine)} /> }} pagination={<PagePager page={typePage} setPage={setTypePage} next={types.data?.next} disabled={types.isFetching} />} />
+          value={values.machine ?? null} onChange={machine => set("machine", machine)} /> }} pagination={<PagePager page={typePage} setPage={setTypePage} count={types.data?.count} next={types.data?.next} disabled={types.isFetching} />} />
     </fieldset>
-    <CustomFormBuilder value={values.custom_form as CustomFormSchema} onChange={schema => set("custom_form", schema)} disabled={disabled || pending} />
+    <CustomFormBuilder value={values.custom_form} onChange={schema => set("custom_form", schema)} disabled={disabled || pending} />
     {error ? <ErrorBlock error={new Error(error)} /> : null}
   </>;
   if (mode === "create") return <FormPageLayout header={{ title: t`New space`, subtitle: t`Create a place your community can book.` }}

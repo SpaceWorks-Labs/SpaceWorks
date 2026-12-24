@@ -5,6 +5,7 @@ import { pageStickyActions } from "./stickyActions";
 import type { BookableSpace, BookableSpacePayload } from "./bookingsApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
+import { changedSettings } from "./BookableSpaceForm";
 import { NumberInput } from "../../components/ui/NumberInput";
 
 /** A resource grantee holding `edit_details` changes only the descriptive fields of a space. */
@@ -16,7 +17,9 @@ export function BookingDetailsEditor({ space, pending, onSubmit }: {
   const { values, setValues, changedElsewhere } = useServerDraft(server, space.updated_at, server);
   const { name, description, location, capacity, kind, custom_form: form } = values;
   const set = (patch: Partial<typeof server>) => setValues((current) => ({ ...current, ...patch }));
-  return <form className="grid gap-6" onSubmit={(event) => { event.preventDefault(); onSubmit(values); }}>
+  const changes = changedSettings(values, server);
+  return <form className="grid gap-6" onSubmit={(event) => { event.preventDefault(); onSubmit(changes); }}>
+   <fieldset className="grid min-w-0 gap-6" disabled={pending || !space.is_active}>
     <SettingsSection title={t`Space details`}>
       <div className="grid gap-4 py-5 sm:grid-cols-2">
         <Field label={t`Name`}><input className="desk-input w-full" required maxLength={200} value={name} onChange={(event) => set({ name: event.target.value })} /></Field>
@@ -29,10 +32,11 @@ export function BookingDetailsEditor({ space, pending, onSubmit }: {
         <Field label={t`Capacity`} hint={t`Use 0 when no capacity is published.`}><NumberInput className="desk-input w-full" min={0} value={capacity} onChange={next => set({ capacity: next })} /></Field>
       </div>
     </SettingsSection>
+   </fieldset>
     <CustomFormBuilder value={form} onChange={(custom_form) => set({ custom_form })} disabled={pending || !space.is_active} />
     <ChangedElsewhereNote show={changedElsewhere && !pending} />
     <div className={pageStickyActions}>
-      <button className="desk-button-primary" type="submit" disabled={pending || !space.is_active}>{pending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save details`}</button>
+      <button className="desk-button-primary" type="submit" disabled={pending || !space.is_active || !Object.keys(changes).length}>{pending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save details`}</button>
     </div>
   </form>;
 }

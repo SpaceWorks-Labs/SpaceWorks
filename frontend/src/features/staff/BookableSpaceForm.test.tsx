@@ -5,6 +5,9 @@ import { staffRequest } from "../../lib/api";
 import { BookableSpaceForm, EMPTY_SPACE_FORM } from "./BookableSpaceForm";
 import { BookingSpaceSettings } from "./BookingSpaceSettings";
 import { bookingAccess } from "./bookingStaffPermissions";
+// A real versioned form; `backend/tests/answer_contracts/test_event_forms.py` proves it.
+import versioned from "../../../../backend/tests/answer_contracts/fixtures/event-form-v2.json";
+import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import { type BookableSpace, type BookableSpacePayload, useUpdateBookableSpace } from "./bookingsApi";
 
 vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
@@ -40,6 +43,19 @@ describe("booking editor training link", () => {
     fireEvent.click(screen.getByText("Save space"));
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ machine_type: null }));
   });
+});
+
+it("keeps a room's versioned questions when another field is saved (api-contract F3)", async () => {
+  vi.mocked(staffRequest).mockRejectedValue(new Error("Module disabled"));
+  const submit = vi.fn();
+  const form = versioned.form as unknown as VersionedCustomFormSchema;
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <BookableSpaceForm makerspaceId={2} initialValues={{ ...EMPTY_SPACE_FORM, name: "Laser bench", custom_form: form }}
+      onSubmit={submit} pending={false} submitLabel="Save space" />
+  </QueryClientProvider>);
+  await screen.findByText(/Machine type choices are unavailable/);
+  fireEvent.click(screen.getByText("Save space"));
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ custom_form: form }));
 });
 
 it("offers the room settings price override only while charges.pricing is on", async () => {

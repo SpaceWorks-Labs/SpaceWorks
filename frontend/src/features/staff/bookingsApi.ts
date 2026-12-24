@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext } from "react";
 
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
+import { knownZone, wallTimeToIso } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 import type { CustomAnswerSnapshot, VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 import type { BookingDeparture } from "../bookings/DepartureForm";
@@ -144,7 +147,9 @@ export function useBookableSpace(spaceId: number) {
 }
 
 export function useSpaceBookings(spaceId: number, filters: BookingFilters, page = 1, ordering = "starts_at", enabled = true) {
-  const timestamp = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toISOString(); };
+  // A typed filter ("2026-12-01T09:00") is on the space's clock (decision 2306); a full instant is sent as it is.
+  const zone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const timestamp = (value: string) => /(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : wallTimeToIso(value, zone) ?? value;
   const query = new URLSearchParams({ page: String(page), ordering });
   if (filters.status) query.set("status", filters.status);
   if (filters.booking_id) query.set("booking_id", String(filters.booking_id));

@@ -16,6 +16,7 @@ it("submits a close action for a disbanded team's outstanding charge", async () 
   ] });
   render(<QueryClientProvider client={new QueryClient()}><TeamChargesPanel scope={scope} /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Close charge" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close charge" }));
   await waitFor(() => {
     const call = api.staffRequest.mock.calls.find(([url, init]) => url.endsWith("/team-charges/9/raise/") && init?.method === "POST");
     expect(call).toBeDefined();

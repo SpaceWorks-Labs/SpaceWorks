@@ -1,29 +1,29 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
-import { ErrorBlock, Field } from '../../../components/ui';
+import { ActionControl, ErrorBlock, Field } from '../../../components/ui';
 import { useProgrammeOptions, type ProgrammeOptions } from './l21bApi';
 import { useStagePlan } from '../submissionStages/api';
 import { PrizeAndDepositFields } from './ProgrammeMoneyFields';
 import type { Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
 
-const SWITCHES = [
-  ['results_email', 'Email participants when results are announced'],
-  ['submission_receipt_email', 'Email the team a receipt when a project is submitted'],
-  ['finalists_email', 'Email finalists when finalists are published'],
-  ['stage_reminder_email', 'Remind teams 24 hours before each submission stage deadline'],
-  ['shortlist_email', 'Email teams whether they were shortlisted when a stage shortlist is published'],
+const switches = () => [
+  ['results_email', t`Email participants when results are announced`],
+  ['submission_receipt_email', t`Email the team a receipt when a project is submitted`],
+  ['finalists_email', t`Email finalists when finalists are published`],
+  ['stage_reminder_email', t`Remind teams 24 hours before each submission stage deadline`],
+  ['shortlist_email', t`Email teams whether they were shortlisted when a stage shortlist is published`],
 ] as const;
 
 // Hack-money G2: whether a PAID entry fee opens a refund case staff decide. A pending fee is always voided.
-const REFUND_SWITCHES = [
-  ['refund_on_disqualification', 'Open a refund case for a paid entry fee when a project is disqualified'],
-  ['refund_on_withdrawal', 'Open a refund case for a paid entry fee when a project is withdrawn'],
-  ['refund_if_not_shortlisted', 'Open a refund case for a paid entry fee when a team is not shortlisted'],
+const refundSwitches = () => [
+  ['refund_on_disqualification', t`Open a refund case for a paid entry fee when a project is disqualified`],
+  ['refund_on_withdrawal', t`Open a refund case for a paid entry fee when a project is withdrawn`],
+  ['refund_if_not_shortlisted', t`Open a refund case for a paid entry fee when a team is not shortlisted`],
 ] as const;
 
-type SwitchKey = typeof SWITCHES[number][0] | typeof REFUND_SWITCHES[number][0] | 'show_prize_amounts';
+type SwitchKey = ReturnType<typeof switches>[number][0] | ReturnType<typeof refundSwitches>[number][0] | 'show_prize_amounts';
 
 /** Per-event hackathon emails (off for new events), refund rules, fees, prizes, deposits and the one-time results email. */
 export function ProgrammeOptionsPanel({ scope, entryFees, paidTeams, deposits = false }: { scope: Scope; entryFees: boolean; paidTeams: boolean; deposits?: boolean }) {
@@ -38,23 +38,23 @@ export function ProgrammeOptionsPanel({ scope, entryFees, paidTeams, deposits = 
     <h3 className="title-section">{t`Emails and fees`}</h3>
     <ErrorBlock error={save.error || sendResults.error} />
     <fieldset className="grid gap-2" disabled={save.isPending}><legend className="font-semibold">{t`Emails`}</legend>
-      {SWITCHES.map(([key, label]) => toggle(key, label))}
+      {switches().map(([key, label]) => toggle(key, label))}
     </fieldset>
     {entryFees || paidTeams ? <fieldset className="grid gap-2" disabled={save.isPending}><legend className="font-semibold">{t`Refund cases for entry fees`}</legend>
       <p className="text-sm text-muted">{t`A refund case is only opened; staff still approve every refund.`}</p>
-      {REFUND_SWITCHES.map(([key, label]) => toggle(key, label))}
+      {refundSwitches().map(([key, label]) => toggle(key, label))}
     </fieldset> : null}
     {entryFees && options.entry_fee ? <EntryFeeStage scope={scope} options={options} pending={save.isPending}
       onSave={stage => save.mutate({ version: options.version, fields: { entry_fee_stage: stage } })} /> : null}
     {entryFees || paidTeams ? <FeeEditor options={options} entryFees={entryFees} paidTeams={paidTeams} pending={save.isPending}
       onSave={fields => save.mutate({ version: options.version, fields })} /> : null}
     <PrizeAndDepositFields key={options.version} options={options} deposits={deposits} pending={save.isPending}
-      publicToggle={toggle('show_prize_amounts', 'Show prizes and amounts on the public event page')}
+      publicToggle={toggle('show_prize_amounts', t`Show prizes and amounts on the public event page`)}
       onSave={fields => save.mutate({ version: options.version, fields })} />
     {resultVersion ? <div className="grid gap-2"><p className="text-sm text-muted">{options.results_email_sent
       ? t`The results email has been sent for the published results.` : t`The results email has not been sent for the published results.`}</p>
-      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={options.results_email_sent || sendResults.isPending}
-        onClick={() => sendResults.mutate(resultVersion)}>{t`Send results email now`}</button></div> : null}
+      <div><ActionControl action={{ label: t`Send results email now`, disabled: options.results_email_sent, pending: sendResults.isPending, onClick: () => sendResults.mutate(resultVersion),
+        confirm: { title: t`Send the results email?`, message: t`Every participant of this event gets the published results by email. It is sent once and cannot be recalled.`, confirmLabel: t`Send the email` } }} /></div></div> : null}
   </section>;
 }
 

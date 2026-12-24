@@ -44,10 +44,10 @@ describe('SponsorConsole (EP-25)', () => {
     expect(screen.queryByRole('heading', { name: 'Other track project' })).not.toBeInTheDocument();
     expect(within(consented).getByText('files 77:11')).toBeVisible();
     expect(within(privateResume).queryByRole('button', { name: /Download.*résumé/ })).not.toBeInTheDocument();
-    fireEvent.click(within(consented).getByRole('button', { name: 'Download consented recruiting résumé 41' }));
+    fireEvent.click(within(consented).getByRole('button', { name: 'Download recruiting résumé' }));
     expect(download).toHaveBeenCalledExactlyOnceWith(41);
     expect(within(consented).getByRole('link', { name: /Demo/ })).toHaveAttribute('rel', 'noopener noreferrer');
-    await waitFor(() => expect(within(consented).getByRole('button', { name: 'Download consented recruiting résumé 41' })).toBeEnabled());
+    await waitFor(() => expect(within(consented).getByRole('button', { name: 'Download recruiting résumé' })).toBeEnabled());
   });
 
   it('shows an error with retry when the sponsor list cannot load', async () => {
@@ -78,6 +78,8 @@ describe('SponsorConsole (EP-25)', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '9' } });
     expect(propose).toBeEnabled();
     fireEvent.click(propose);
+    expect(request.mock.calls.some(c => String(c[0]).endsWith('/propose/'))).toBe(false);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Propose winner' }));
     await waitFor(() => expect(request.mock.calls.some(c => String(c[0]).endsWith('/sponsors/6/prizes/9/propose/'))).toBe(true));
     const call = request.mock.calls.find(c => String(c[0]).endsWith('/propose/'))!;
     expect(call[1].method).toBe('POST');
@@ -90,7 +92,7 @@ describe('SponsorConsole (EP-25)', () => {
     request.mockResolvedValue(data());
     const download = vi.fn().mockRejectedValue(new Error('Consent withdrawn.'));
     mount({ downloadResume: download });
-    fireEvent.click(await screen.findByRole('button', { name: /Download consented recruiting résumé 41/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Download recruiting résumé/ }));
     await waitFor(() => expect(download).toHaveBeenCalledWith(41));
     expect(await screen.findByText(/Consent withdrawn/)).toBeTruthy();
     expect(screen.getByText('Solar kettle')).toBeTruthy();

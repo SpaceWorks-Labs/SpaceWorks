@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { proposedTds } from './hackmoneyApi';
@@ -109,6 +109,7 @@ describe('PrizePoolPanel and TeamChargesPanel', () => {
       : Promise.resolve({ team_id: 8, payment_id: 1, status: 'pending', amount: '1000.00', currency: 'inr' }));
     wrap(<TeamChargesPanel scope={scope} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Raise charge now' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Raise charge now' }));
     await waitFor(() => expect(request.mock.calls.some(([url]) => String(url).endsWith('team-charges/8/raise/'))).toBe(true));
   });
 });

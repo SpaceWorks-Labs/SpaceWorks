@@ -23,7 +23,8 @@ export function PeoplesChoicePayouts({ scope }: { scope: Scope }) {
   const tax = tds ?? proposedTds(amount.trim() || picked?.amount_per_winner || '', proposal, currency);
   return <section className="grid gap-3" aria-label={t`People's choice prize payout`}>
     <h4 className="font-semibold">{t`Prize payout`}</h4>
-    <ErrorBlock error={winners.error || record.error} />
+    <ErrorBlock error={winners.error} resource={t`People's choice winners`} onRetry={() => void winners.refetch()} />
+    <ErrorBlock error={record.error} />
     {rows.length && rows.every(row => row.paid) ? <LiveStatus className="text-sm text-muted">{t`Every People’s choice winner has a recorded payout. See Prize payouts to reverse one.`}</LiveStatus> : null}
     {rows.some(row => !row.paid) ? <fieldset className="grid gap-3 rounded-xl border border-line p-4" disabled={record.isPending}>
       <legend className="px-1 font-semibold">{t`Record a payout`}</legend>

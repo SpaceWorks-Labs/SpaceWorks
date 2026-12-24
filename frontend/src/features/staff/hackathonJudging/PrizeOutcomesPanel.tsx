@@ -1,7 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ErrorBlock, Field, StatusPill } from '../../../components/ui';
-import type { OutcomeRead } from '../../../generated/api';
+import type { NamedOutcome } from './people';
 import { today, usePrizeOutcomes, type ResolveInput } from './hackmoneyApi';
 import { METHODS } from './PrizeAwardForms';
 import type { Scope } from './types';
@@ -15,7 +15,7 @@ const KINDS = (): Record<string, string> => ({
 /** Prize outcomes that are not payouts; a recovery (G16) is closed as repaid (a ledger receipt) or waived. Never charges anyone. */
 export function PrizeOutcomesPanel({ scope }: { scope: Scope }) {
   const { list, resolve } = usePrizeOutcomes(scope, true);
-  const rows = list.data?.results ?? [];
+  const rows: NamedOutcome[] = list.data?.results ?? [];
   if (!list.isLoading && !rows.length && !list.error) return null;
   return <section className="grid gap-4" aria-label={t`Prize outcomes`}>
     <h3 className="title-section">{t`Prize outcomes and recoveries`}</h3>
@@ -24,14 +24,14 @@ export function PrizeOutcomesPanel({ scope }: { scope: Scope }) {
   </section>;
 }
 
-function OutcomeRow({ row, busy, onResolve }: { row: OutcomeRead; busy: boolean; onResolve: (fields: ResolveInput) => void }) {
+function OutcomeRow({ row, busy, onResolve }: { row: NamedOutcome; busy: boolean; onResolve: (fields: ResolveInput) => void }) {
   const [outcome, setOutcome] = useState<ResolveInput['outcome']>('repaid');
   const [method, setMethod] = useState('bank_transfer'); const [reference, setReference] = useState('');
   const [note, setNote] = useState(''); const [on, setOn] = useState(today());
   const open = row.allowed_actions.includes('resolve');
   const ready = on && (outcome === 'repaid' || note.trim());
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{t`Award `}{row.award_id} · {KINDS()[row.kind] ?? row.kind}</p>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{[row.prize_name || t`Award ${ph({ awardId: row.award_id ?? '—' })}`, row.member_name, KINDS()[row.kind] ?? row.kind].filter(Boolean).join(' · ')}</p>
       <StatusPill label={open ? t`Open` : row.happened_on} tone={open ? 'danger' : 'neutral'} /></div>
     <p className="text-sm text-muted">{row.amount ? `${formatMoney(row.amount, row.currency)} · ` : ''}{row.method ? `${paymentMethodLabel(row.method)} · ` : ''}
       {row.reference ? `${row.reference} · ` : ''}{row.note}</p>

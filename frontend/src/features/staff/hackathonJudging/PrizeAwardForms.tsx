@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
-import { Field } from '../../../components/ui';
-import type { PrizePayableAwardRead, PrizeShareRow } from '../../../generated/api';
+import { ActionControl, Field } from '../../../components/ui';
+import { personName, type NamedShare, type PayableAward, type TeamPerson } from './people';
 import { proposedTds, today, type FulfilInput, type ShareInput } from './hackmoneyApi';
 import { formatMoney, moneyToMilli, paymentMethodLabel } from '../../../lib/money';
 
@@ -9,10 +9,12 @@ import { formatMoney, moneyToMilli, paymentMethodLabel } from '../../../lib/mone
 export const METHODS = ['bank_transfer', 'upi', 'cash', 'cheque', 'card', 'online', 'other'] as const;
 
 /** A cash payout: to the leader by default, or to one confirmed share; TDS is proposed by the space (#181, record only). */
-export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { award: PrizePayableAwardRead; recipients: PrizeShareRow[]; busy: boolean;
+export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { award: PayableAward; recipients: NamedShare[]; busy: boolean;
   currency: string; onSubmit: (fields: Record<string, unknown>) => void }) {
-  const [recipient, setRecipient] = useState(recipients[0]?.member_id ?? 0);
-  const share = recipients.find(row => row.member_id === recipient);
+  const [chosen, setChosen] = useState(0);
+  // Derived from the shares still waiting: a paid winner leaves the list, and the next one is then really chosen.
+  const share = recipients.find(row => row.member_id === chosen) ?? recipients[0];
+  const recipient = share?.member_id ?? 0;
   const [amount, setAmount] = useState(''); const [tds, setTds] = useState<string | null>(null);
   const [method, setMethod] = useState('bank_transfer'); const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(today());
   const gross = amount.trim() || share?.amount || award.amount_per_winner || '';
@@ -24,8 +26,8 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
   return <fieldset className="grid gap-3 rounded-xl border border-line p-3" disabled={busy}>
     <legend className="px-1 font-semibold">{t`Record a payout`}</legend>
     {needsRecipient ? <Field label={t`Winner`} hint={recipients.length ? undefined : t`No confirmed share is waiting to be paid.`}>
-      <select className="desk-input min-h-11" value={recipient} onChange={e => { setRecipient(Number(e.target.value)); setTds(null); }}>
-        {recipients.map(row => <option key={row.id} value={row.member_id ?? 0}>{t`Member #`}{row.member_id} · {money(row.amount)}</option>)}</select></Field> : null}
+      <select className="desk-input min-h-11" value={recipient} onChange={e => { setChosen(Number(e.target.value)); setTds(null); }}>
+        {recipients.map(row => <option key={row.id} value={row.member_id ?? 0}>{personName(row.member_name, row.member_id)} · {money(row.amount)}</option>)}</select></Field> : null}
     <Field label={t`Gross amount paid`} hint={share ? (gross ? t`Leave empty to use the share (${ph({ gross: money(gross) })}).` : t`Leave empty to use the share.`) : (gross ? t`Leave empty to use the prize amount (${ph({ gross: money(gross) })}).` : t`Leave empty to use the prize amount.`)}>
       <input className="desk-input min-h-11" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setTds(null); }} /></Field>
     <Field label={t`Tax deducted (TDS)`} hint={award.tax_proposal.enabled
@@ -58,23 +60,25 @@ export function FulfilForm({ sponsor, busy, onSubmit }: { sponsor: boolean; busy
 }
 
 /** After the claim window: forfeit the whole prize or one unpaid share. The server refuses while the window is open. */
-export function ForfeitForm({ shares, busy, onSubmit }: { shares: PrizeShareRow[]; busy: boolean; onSubmit: (note: string, shareId?: number) => void }) {
+export function ForfeitForm({ shares, busy, onSubmit }: { shares: NamedShare[]; busy: boolean; onSubmit: (note: string, shareId?: number) => void }) {
   const [note, setNote] = useState(''); const [share, setShare] = useState(0);
+  const chosen = shares.find(row => row.id === share);
   return <details className="rounded-xl border border-line p-3"><summary className="min-h-11 cursor-pointer font-semibold">{t`Forfeit an unclaimed prize`}</summary>
     <fieldset className="mt-2 grid gap-3" disabled={busy}>
       <p className="text-sm text-muted">{t`Only after the claim window closes. Nothing was paid, so nothing reaches the ledger.`}</p>
       {shares.length ? <Field label={t`What to forfeit`}><select className="desk-input min-h-11" value={share} onChange={e => setShare(Number(e.target.value))}>
-        <option value={0}>{t`The whole prize`}</option>{shares.map(row => <option key={row.id} value={row.id}>{t`Share of member #`}{row.member_id}</option>)}</select></Field> : null}
+        <option value={0}>{t`The whole prize`}</option>{shares.map(row => <option key={row.id} value={row.id}>{t`Share of ${ph({ member: personName(row.member_name, row.member_id) })}`}</option>)}</select></Field> : null}
       <Field label={t`Reason`}><input className="desk-input min-h-11" maxLength={300} value={note} onChange={e => setNote(e.target.value)} /></Field>
-      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={!note.trim()}
-        onClick={() => onSubmit(note.trim(), share || undefined)}>{t`Forfeit`}</button>
+      <div><ActionControl action={{ label: t`Forfeit`, tone: 'danger', disabled: !note.trim(), disabledReason: t`Write the reason first.`, onClick: () => onSubmit(note.trim(), share || undefined),
+        confirm: { title: share ? t`Forfeit this share?` : t`Forfeit the whole prize?`, message: share ? t`${ph({ member: personName(chosen?.member_name, chosen?.member_id) })} can no longer claim or be paid this share. This cannot be undone.`
+          : t`Nobody on the winning team can claim or be paid this prize any more. This cannot be undone.`, confirmLabel: t`Forfeit` } }} /></div>
     </fieldset></details>;
 }
 
 type Row = { member: string; amount: string };
 
 /** Staff record a split the team agreed in person: every share is confirmed at once (G3). */
-export function SplitEditor({ total, busy, currency, onSubmit }: { total: string | null; busy: boolean; currency: string; onSubmit: (shares: ShareInput[]) => void }) {
+export function SplitEditor({ total, members, busy, currency, onSubmit }: { total: string | null; members: TeamPerson[]; busy: boolean; currency: string; onSubmit: (shares: ShareInput[]) => void }) {
   const [rows, setRows] = useState<Row[]>([{ member: '', amount: '' }]);
   const set = (index: number, patch: Partial<Row>) => setRows(value => value.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   const shares = rows.map(row => ({ member_id: Number(row.member), amount: row.amount.trim() }));
@@ -87,13 +91,15 @@ export function SplitEditor({ total, busy, currency, onSubmit }: { total: string
   return <details className="rounded-xl border border-line p-3"><summary className="min-h-11 cursor-pointer font-semibold">{t`Record a split the team agreed`}</summary>
     <fieldset className="mt-2 grid gap-3" disabled={busy}>
       {rows.map((row, index) => <div key={index} className="flex flex-wrap items-end gap-2">
-        <Field label={t`Member ID ${ph({ number: index + 1 })}`}><input className="desk-input min-h-11" inputMode="numeric" value={row.member} onChange={e => set(index, { member: e.target.value })} /></Field>
+        <Field label={t`Team member ${ph({ number: index + 1 })}`}><select className="desk-input min-h-11" value={row.member} onChange={e => set(index, { member: e.target.value })}>
+          <option value="">{t`Choose a person`}</option>{members.filter(person => String(person.member_id) === row.member || !rows.some(other => other.member === String(person.member_id)))
+            .map(person => <option key={person.member_id} value={person.member_id}>{personName(person.member_name, person.member_id)}</option>)}</select></Field>
         <Field label={t`Amount ${ph({ number: index + 1 })}`}><input className="desk-input min-h-11" inputMode="decimal" value={row.amount} onChange={e => set(index, { amount: e.target.value })} /></Field>
         {rows.length > 1 ? <button type="button" className="desk-button min-h-11" onClick={() => setRows(value => value.filter((_, at) => at !== index))}>{t`Remove`}</button> : null}
       </div>)}
       {over ? <p className="text-sm text-danger" role="alert">{t`The shares add up to more than the prize (${ph({ total: formatMoney(total ?? '0', currency) })}).`}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button min-h-11" onClick={() => setRows(value => [...value, { member: '', amount: '' }])}>{t`Add member`}</button>
+        <button type="button" className="desk-button min-h-11" disabled={rows.length >= members.length} onClick={() => setRows(value => [...value, { member: '', amount: '' }])}>{t`Add member`}</button>
         <button type="button" className="desk-button-primary min-h-11" disabled={!valid || over} onClick={() => onSubmit(shares)}>{t`Save split`}</button></div>
     </fieldset></details>;
 }

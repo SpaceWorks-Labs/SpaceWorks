@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DetailLayout } from '../../../components/layouts';
-import { ErrorBlock, Field, Pagination } from '../../../components/ui';
+import { ActionControl, ErrorBlock, Field, Pagination } from '../../../components/ui';
 import { staffRequest } from '../../../lib/api';
 import { linkKindLabel } from '../../events/hackathonSubmissions/kindLabels';
 import type { Page } from '../../events/hackathonGallery/types';
@@ -24,6 +24,7 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
   const prizeOptions = prizes ?? query.data?.prizes ?? [];
   const { mutate } = useJudging(scope, false); const [prizeId, setPrizeId] = useState('');
   const [downloadError, setDownloadError] = useState<unknown>(null); const [pending, setPending] = useState(false);
+  const prize = prizeOptions.find(row => row.id === Number(prizeId));
   const denied = useClearOnAccessLoss(judgingKey(scope), [query.error, mutate.error, downloadError]);
   if (denied) return <ErrorBlock error={query.error || mutate.error || downloadError} />;
   return <DetailLayout title={t`${sponsorName} projects`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
@@ -36,13 +37,13 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
         <h2 className="title-section">{project.title}</h2><p className="whitespace-pre-wrap text-sm">{project.description}</p>
         {renderProjectFiles(project.snapshot_id, project.asset_ids)}
         {project.links.map(link => <a key={link.url} className="inline-flex min-h-11 items-center underline" href={link.url} rel="noopener noreferrer" target="_blank">{linkKindLabel(link.kind)}<span className="sr-only"> {t` (opens in a new tab)`}</span></a>)}
-        {project.resumes.map(resume => <button className="desk-button min-h-11" key={resume.asset_id} type="button" disabled={pending} onClick={async () => {
+        {project.resumes.map((resume, index) => <button className="desk-button min-h-11" key={resume.asset_id} type="button" disabled={pending} onClick={async () => {
           setPending(true); setDownloadError(null); try { await downloadResume(resume.asset_id); } catch (error) { setDownloadError(error); } finally { setPending(false); }
-        }}>{t`Download consented recruiting résumé ${ph({ assetId: resume.asset_id })}`}</button>)}
-        <button className="desk-button min-h-11" type="button" disabled={!prizeId || mutate.isPending} onClick={() => {
-          const prize = prizeOptions.find(p => p.id === Number(prizeId)); if (prize) mutate.mutate({ suffix: `sponsors/${sponsorId}/prizes/${prize.id}/propose/`,
-            version: prize.version, fields: { snapshot_id: project.snapshot_id } });
-        }}>{t`Propose this project for your prize`}</button>
+        }}>{project.resumes.length > 1 ? t`Download recruiting résumé ${ph({ number: index + 1 })} of ${ph({ total: project.resumes.length })}` : t`Download recruiting résumé`}</button>)}
+        <div><ActionControl action={{ label: t`Propose this project for your prize`, disabled: !prizeId || mutate.isPending, onClick: () => {
+          if (prize) mutate.mutate({ suffix: `sponsors/${sponsorId}/prizes/${prize.id}/propose/`, version: prize.version, fields: { snapshot_id: project.snapshot_id } });
+        }, confirm: { title: t`Propose this winner?`, confirmLabel: t`Propose winner`,
+          message: t`${ph({ project: project.title })} is suggested to the event manager as the winner of ${ph({ prizeName: prize?.name ?? '' })}. They decide the final awards.` } }} /></div>
       </article>)}
       <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={setPage} disabled={mutate.isPending || pending} />
       <ErrorBlock error={downloadError || mutate.error} />

@@ -33,7 +33,7 @@ beforeEach(() => {
 describe("deposit settlement", () => {
   it("shows each deposit with formatted money and a translated payment status", async () => {
     show();
-    expect(await screen.findByText(/Member #4 · ₹500\.00 · Paid online/)).toBeInTheDocument();
+    expect(await screen.findByText(/Member 4 \(name not shown\) · ₹500\.00 · Paid online/)).toBeInTheDocument();
     expect(screen.getByText(/¥1,500 · Paid in person|¥1,500 · Paid offline/)).toBeInTheDocument();
     expect(screen.getByText("1 to return · 0 not owed · 1 kept · 0 already decided")).toBeInTheDocument();
     expect(screen.queryByText(/paid online|paid offline/)).toBeNull();
@@ -74,6 +74,6 @@ describe("deposit settlement", () => {
     expect(await screen.findByText(error.message)).toBeInTheDocument();
     const button = screen.queryByRole("button", { name: /retry|try again/i });
     expect(Boolean(button)).toBe(retry);
-    if (button) { fireEvent.click(button); expect(await screen.findAllByText(/Member #4/)).toHaveLength(2); }
+    if (button) { fireEvent.click(button); expect(await screen.findAllByText(/Member 4 /)).toHaveLength(2); }
   });
 });

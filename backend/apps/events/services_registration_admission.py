@@ -105,6 +105,9 @@ def create_pending_locked(*, event, member, selection, contacts, prepared, subje
     row.save()
     stamp_host_waiver(row, waiver, actor=member, via=event.makerspace, event=event)
     calendar_registration_changed(row)
+    if existing is not None:
+        from .attendance_confirmation import clear_for_new_place
+        clear_for_new_place(row, actor=member)
     _record_registration(event, member, row, row.status)
     return row.pk
 
@@ -191,6 +194,9 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
     if transition == "reopen":
         from .credentials.workflow import revoke_locked
         revoke_locked(row, actor=actor, reason="admission_reopened")
+        if old in ("cancelled", "rejected"):
+            from .attendance_confirmation import clear_for_new_place
+            clear_for_new_place(row, actor=actor)
     if target == "registered":
         from .service_payments import create_for_registered_registration
         from .credentials.workflow import issue_locked

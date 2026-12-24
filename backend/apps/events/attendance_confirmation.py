@@ -36,6 +36,17 @@ def holds_place(registration):
     return registration.status in (EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED)
 
 
+def clear_for_new_place(registration, *, actor):
+    """A place given up and taken again starts clean: the old reply stays only in the audit history."""
+    rows = EventAttendanceReply.objects.filter(registration=registration)
+    old = rows.values("answer", "effect").first()
+    if old is None:
+        return
+    rows.delete()
+    audit.record(actor, "event.attendance.reply_cleared", makerspace=registration.event.makerspace, target=registration,
+                 meta={"event_id": registration.event_id, "registration_id": registration.pk, **old})
+
+
 def require_feature(event):
     if not feature_enabled(event.makerspace, FEATURE):
         fail("not_found", gettext("Not found."), status=404)

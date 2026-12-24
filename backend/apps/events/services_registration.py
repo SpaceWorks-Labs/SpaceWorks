@@ -220,6 +220,8 @@ def register(
         stamp_host_waiver(existing, waiver, actor=actor, via=via_makerspace or locked.makerspace, event=locked)
         attach_answers(locked, existing)
         calendar_registration_changed(existing)
+        from .attendance_confirmation import clear_for_new_place
+        clear_for_new_place(existing, actor=actor)
         bind_registration_locked(locked, existing)
         return _record_registration(locked, actor, existing, status)
     quote = _quote(locked, member, ticket, invite_code, promo_code, actor=actor)

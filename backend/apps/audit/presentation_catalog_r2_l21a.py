@@ -20,6 +20,7 @@ ENTRIES = (
     P("event.application.decision_skipped", gettext_noop("Stale application decision skipped")),
     P("event.attendance.sent", gettext_noop("Attendance confirmation sent")),
     P("event.attendance.replied", gettext_noop("Attendance reply received")),
+    P("event.attendance.reply_cleared", gettext_noop("Attendance reply cleared for a new registration")),
     P("event.participation_settings_updated", gettext_noop("Event participation switches changed")),
     P("event.crew.signed_up", gettext_noop("Crew sign-up received")),
     P("event.crew.approved", gettext_noop("Crew member approved")),

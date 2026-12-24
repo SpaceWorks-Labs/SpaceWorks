@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { StructuredApiError } from "../../lib/api/errors";
+import { NetworkError, StructuredApiError } from "../../lib/api/errors";
 import { KioskOnlineHandover } from "./KioskOnlineHandover";
 import * as api from "./kioskApi";
 
@@ -99,5 +99,64 @@ describe("kiosk kit capture", () => {
     expect(await screen.findByRole("heading", { name: "Request #8" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("a return whose answer was lost (screens-09-r2 F2, decision 2243)", () => {
+  const issued = (returned: number): api.KioskWorkPackage => ({ kind: "reviewed_request", id: 4, status: returned ? "partially_returned" : "issued",
+    display_label: "Request #4", person_display: "Member", box: "Tool box", lines: [{ item_id: 5, label: "Clamp", quantity: 5, returned, requires_asset_qr: false }],
+    return_resolutions: ["returned"], expires_at: "2999-01-01T00:00:00Z", command_age_limit_seconds: 3600, evidence_max_bytes: 10000 });
+  const calls = () => vi.mocked(api.runOnlineCommand).mock.calls;
+  async function returnTwo() {
+    fireEvent.click(await screen.findByRole("button", { name: "Upload photo" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Scan the box" }), { target: { value: "BOX" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Remark" }), { target: { value: "ok" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Clamp/ }), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Return items" }));
+  }
+  async function open() {
+    vi.mocked(api.loadWorkPackage).mockReset().mockResolvedValue(issued(0));
+    vi.mocked(api.runOnlineCommand).mockReset();
+    render(<KioskOnlineHandover token="desk" makerspaceId={1} lease={{ lease_token: "lease", lease_id: "id",
+      expires_at: "2999-01-01T00:00:00Z", allowed_actions: [], permitted_operations: ["reviewed_return"] }} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Request number" }), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load request" }));
+  }
+
+  it.each([new NetworkError(), new StructuredApiError(502, {})])("blocks a second return until the server says what it recorded", async lost => {
+    await open();
+    vi.mocked(api.runOnlineCommand).mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockResolvedValueOnce({ kind: "reviewed_return", result: {} });
+    await returnTwo();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The answer from the server was lost.");
+    expect(screen.queryByRole("button", { name: "Return items" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Check what was recorded/ }));
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    vi.mocked(api.loadWorkPackage).mockResolvedValue(issued(2));
+    const check = await screen.findByRole("button", { name: /Check what was recorded/ });
+    fireEvent.click(check);
+    expect(await screen.findByText("2 / 5 returned")).toBeVisible();
+    expect(calls()).toHaveLength(3);
+    expect(calls()[1]).toEqual(calls()[0]);
+    expect(calls()[2]).toEqual(calls()[0]);
+    expect(calls()[0][4]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.getByRole("spinbutton", { name: /Clamp/ })).toHaveValue(null);
+    // Two more that come back later are another return.
+    vi.mocked(api.runOnlineCommand).mockResolvedValueOnce({ kind: "reviewed_return", result: {} });
+    await returnTwo();
+    await waitFor(() => expect(calls()).toHaveLength(4));
+    expect(calls()[3][4]).not.toBe(calls()[0][4]);
+  });
+
+  it("keeps the same key when the request is loaded again, unchanged, and counted with a new photo", async () => {
+    await open();
+    vi.mocked(api.runOnlineCommand).mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce({ kind: "reviewed_return", result: {} });
+    await returnTwo();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Load request" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await screen.findByText("0 / 5 returned");
+    await returnTwo();
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect(calls()[1][4]).toBe(calls()[0][4]);
   });
 });

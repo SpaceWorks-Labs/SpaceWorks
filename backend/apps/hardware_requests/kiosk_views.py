@@ -33,6 +33,7 @@ from apps.hardware_requests.kiosk_serializers import (
     KioskWorkPackageRequestSerializer,
     KioskWorkPackageSerializer,
 )
+from apps.hardware_requests.submission_idempotency import RETURN_IDEMPOTENCY_HEADER
 from apps.makerspaces import station_operator_leases as leases
 from apps.makerspaces.kiosk_station_throttles import KioskStationSessionThrottle
 from apps.makerspaces.station_views_public import LEASE_HEADER_PARAM, live_session, no_store
@@ -127,7 +128,7 @@ class KioskEvidencePrepareView(_KioskView):
 
 class KioskOnlineCommandView(_KioskView):
     @extend_schema(tags=TAGS, summary="Run one online kiosk command through the workflow",
-                   request=KioskOnlineCommandSerializer, parameters=[LEASE_HEADER_PARAM],
+                   request=KioskOnlineCommandSerializer, parameters=[LEASE_HEADER_PARAM, RETURN_IDEMPOTENCY_HEADER],
                    responses={200: KioskOnlineCommandResultSerializer, **ERRORS,
                               400: OpenApiResponse(KioskCommandErrorSerializer, description="Invalid payload, or a workflow refusal."),
                               409: OpenApiResponse(KioskCommandErrorSerializer, description="lease_expired or a workflow state conflict."),
@@ -140,6 +141,7 @@ class KioskOnlineCommandView(_KioskView):
         result = online.execute(
             station=station, lease=lease, user=request.user,
             kind=kind, payload=serializer.validated_data["payload"],
+            operation_key=request.headers.get("Idempotency-Key", ""),
         )
         return no_store(Response({"kind": kind, "result": result}))
 

@@ -66,13 +66,16 @@ export async function startKioskSession(token: string, pin: string, makerspaceSl
   return (await response.json()) as KioskBootstrap;
 }
 
+/** The answer was lost: the server may or may not have recorded the command. */
+export const outcomeUnknown = (error: unknown) => error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500;
+
 export function kioskConnectionError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 429) {
     return error.retryAfterSeconds
       ? plural(ph({ retryAfterSeconds: error.retryAfterSeconds }), { one: "Wait # second before trying again.", other: "Wait # seconds before trying again." })
       : t`Too many attempts. Wait a moment before trying again.`;
   }
-  if (error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500) {
+  if (outcomeUnknown(error)) {
     return t`Can't reach the server. Check the connection and try again.`;
   }
   return undefined;
@@ -110,10 +113,11 @@ export function takeOperatorLease(token: string) {
   });
 }
 
-export function runOnlineCommand<T>(token: string, lease: string, kind: string, payload: object) {
+/** `key` names one return: sent again under the same key, the server records it once (decision 2243). */
+export function runOnlineCommand<T>(token: string, lease: string, kind: string, payload: object, key?: string) {
   return operatorRequest<{ kind: string; result: T }>(stationPath(token, "commands/online/"), {
     method: "POST",
-    headers: leaseHeaders(lease),
+    headers: { ...leaseHeaders(lease), ...(key ? { "Idempotency-Key": key } : {}) },
     body: JSON.stringify({ version: 1, kind, payload }),
   });
 }

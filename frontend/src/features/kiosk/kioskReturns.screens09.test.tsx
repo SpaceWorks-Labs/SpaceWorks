@@ -72,7 +72,7 @@ describe("online return (screens-09 F2, F19)", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: /Clamp: returned, of 5 still out/ }), { target: { value: "3" } });
     fireEvent.click(submit);
     await waitFor(() => expect(api.runOnlineCommand).toHaveBeenCalledWith("desk", "lease", "reviewed_return",
-      expect.objectContaining({ resolutions: [{ item_id: 5, returned: 3 }] })));
+      expect.objectContaining({ resolutions: [{ item_id: 5, returned: 3 }] }), expect.any(String)));
     fireEvent.click(await screen.findByRole("button", { name: "Next" }));
     expect(screen.queryByRole("heading", { name: "Request #4" })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Request number" })).toHaveValue("");

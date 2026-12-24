@@ -1,4 +1,4 @@
-"""Physical units and replay receipts for a direct return."""
+"""Physical units of a direct return, and the replay receipts both kinds of return use."""
 
 from hashlib import sha256
 from json import dumps
@@ -6,7 +6,7 @@ from json import dumps
 from django.utils.translation import gettext
 
 from apps.boxes.models import QrCode
-from apps.hardware_requests.models import ReturnEvent
+from apps.hardware_requests.models import PublicToolLoan, ReturnEvent
 from apps.hardware_requests.return_helpers import (
     OUTCOME_MAP, active_asset_qrs, record_asset_return, record_asset_return_scan, remaining_quantity,
 )
@@ -99,16 +99,20 @@ def return_operation(key, *, notes, qr_payload, capture_source, resolutions, all
     return sha256(key.encode()).hexdigest(), sha256(payload.encode()).hexdigest()
 
 
-def is_return_replay(loan, actor, operation):
+def is_return_replay(subject, actor, operation):
+    """True when this person already recorded this return, of a direct loan or a reviewed request. The photo is not
+    part of the digest: the same return sent again with a new photo is still the same return (decision 2243)."""
     key, digest = operation
     if not key:
         return False
+    request_id = subject.request_id if isinstance(subject, PublicToolLoan) else subject.pk
     prior = ReturnEvent.objects.filter(
-        makerspace_id=loan.makerspace_id, request_id=loan.request_id, actor=actor,
+        makerspace_id=subject.makerspace_id, request_id=request_id, actor=actor,
         direct_operation_key=key,
     ).first()
     if prior is None:
         return False
     if prior.direct_operation_digest != digest:
         raise InvalidTransition(gettext("This return key was already used for a different return."))
+    subject.return_replayed = True  # nothing new is recorded; the kiosk audit row says so
     return True

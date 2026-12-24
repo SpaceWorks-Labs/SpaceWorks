@@ -10,6 +10,7 @@ from apps.evidence.consumption import mark_consumed
 from apps.evidence.finalization import charge_storage_once, lock_evidence_for_attachment
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests import notifications
+from apps.hardware_requests.direct_loan_return_details import is_return_replay, return_operation
 from apps.hardware_requests.models import (
     PublicToolLoan,
     ReturnEvent,
@@ -32,10 +33,17 @@ from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
-def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit_checklist=None, *, capture_source=""):
+def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit_checklist=None, *, capture_source="",
+                 operation_key=""):
     remark = str(remark or "").strip()
     if not remark:
         raise ReturnValidationError(gettext("Return remark is required."))
+    # A client that lost the answer sends the return again: it is recorded once, whatever photo comes with it.
+    operation = return_operation(operation_key, notes=remark, qr_payload=box_code, capture_source=capture_source,
+                                 resolutions=resolutions, allow_partial=True, kit_checklist=kit_checklist)
+    if is_return_replay(request, actor, operation):
+        request.refresh_from_db()
+        return request
 
     evidence = _return_evidence(request, evidence_id)
     _require_returnable(request)
@@ -53,6 +61,8 @@ def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit
     with transaction.atomic():
         lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
+        if is_return_replay(locked, actor, operation):
+            return locked
         _require_returnable(locked)
         # Lock the evidence row + reject a photo already consumed by a direct-loan
         # return. ReturnEvent.evidence (OneToOne) already blocks reviewed-request
@@ -75,7 +85,8 @@ def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit
             locked.makerspace_id, [line["item"].product_id for line in validated_resolutions], lock=True,
         )
         availability.return_items(locked, validated_resolutions)
-        event = _create_event(actor, locked, box, evidence, kits.checklist_remark(remark, checklist), checklist)
+        event = _create_event(actor, locked, box, evidence, kits.checklist_remark(remark, checklist), checklist,
+                              operation=operation)
         flip_individual_asset_returns(actor, locked, validated_resolutions, event)
         write_accountability(actor, locked, evidence, validated_resolutions)
         request_action = finalize_return_status(locked, actor)
@@ -121,7 +132,7 @@ def _record_scan(actor, locked, box, capture_source):
         capture_source=capture_source,
     )
 
-def _create_event(actor, locked, box, evidence, remark, checklist=None):
+def _create_event(actor, locked, box, evidence, remark, checklist=None, *, operation=("", "")):
     try:
         return ReturnEvent.objects.create(
             request=locked,
@@ -130,6 +141,8 @@ def _create_event(actor, locked, box, evidence, remark, checklist=None):
             evidence=evidence,
             remark=remark,
             kit_checklist=checklist or [],
+            direct_operation_key=operation[0],
+            direct_operation_digest=operation[1],
             actor=actor,
         )
     except IntegrityError as exc:

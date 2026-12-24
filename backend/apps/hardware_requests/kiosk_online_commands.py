@@ -90,15 +90,23 @@ def _reviewed_issue(makerspace, user, data):
     }
 
 
+def _return_refs(returned, data):
+    """A return sent again after a lost answer recorded nothing new, so its photo is not named as used."""
+    if getattr(returned, "return_replayed", False):
+        return {"replayed": True}
+    return {"evidence_id": data["evidence_id"]}
+
+
 def _reviewed_return(makerspace, user, data):
     updated = workflow.return_items(
         user, _request(makerspace, data["request_id"], user, rbac.Action.RETURN_REQUEST), data["evidence_id"],
         data["remark"], data["box_code"], data["resolutions"],
         capture_source=data.get("capture_source", ""),
         kit_checklist=data.get("kit_checklist", []),
+        operation_key=data.get("operation_key", ""),
     )
     return AdminRequestSerializer(updated, context={"actor": user}).data, {
-        "request_id": updated.pk, "evidence_id": data["evidence_id"],
+        "request_id": updated.pk, **_return_refs(updated, data),
     }
 
 
@@ -127,10 +135,10 @@ def _direct_return(makerspace, user, data):
         _direct_loan(makerspace, data["loan_id"], user), user, data["evidence_id"],
         data["notes"], data["resolutions"], qr_payload=data.get("qr_payload", ""),
         capture_source=data.get("capture_source", ""), allow_partial=data.get("allow_partial", False),
-        kit_checklist=data.get("kit_checklist", []),
+        kit_checklist=data.get("kit_checklist", []), operation_key=data.get("operation_key", ""),
     )
     return DirectLoanSerializer(returned).data, {
-        "loan_id": returned.pk, "request_id": returned.request_id, "evidence_id": data["evidence_id"],
+        "loan_id": returned.pk, "request_id": returned.request_id, **_return_refs(returned, data),
     }
 
 
@@ -149,8 +157,10 @@ def dispatch_validated(*, station, user, kind, payload):
     return DISPATCH[kind](station.makerspace, user, payload)
 
 
-def execute(*, station, lease, user, kind, payload):
+def execute(*, station, lease, user, kind, payload, operation_key=""):
     makerspace = station.makerspace
+    if operation_key and kind in ("reviewed_return", "direct_return"):
+        payload = {**payload, "operation_key": operation_key}
     result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
     audit.record(
         user, "kiosk.online_command_executed", makerspace=makerspace, target=station,

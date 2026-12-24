@@ -1,13 +1,13 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ListRow, ResultPanel, StatusPill } from "../../components/ui";
+import { Callout, ListRow, ResultPanel, StatusPill } from "../../components/ui";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
 import { FlowLayout } from "../../components/layouts";
 
 import { EvidenceUpload } from "../staff/panels/EvidenceUpload";
 import { KitChecklistCapture, useSuppliedKitChecklist } from "../inventory/KitChecklist";
 import {
-  kioskOperationError, loadWorkPackage,
+  kioskOperationError, loadWorkPackage, outcomeUnknown,
   prepareEvidence,
   runOnlineCommand,
   type KioskLease,
@@ -17,8 +17,9 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
 import { KioskToolLabels, toolLabelsReason } from "./KioskToolLabels";
-import { countedReturn, kitForReturn, linesStillOut, type ReturnCounts } from "./kioskReturns";
+import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, type ReturnCounts } from "./kioskReturns";
 
+type Sent = { kind: string; payload: object; done: string };
 type Props = { token: string; lease: KioskLease; makerspaceId: number;
   onWorkLoaded?: (work: KioskWorkPackage) => Promise<void>;
   /** A kept offline photo handed over in memory (persona-fx-lending-r2 F2); used by the next photo step. */
@@ -39,6 +40,9 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
   const [counts, setCounts] = useState<ReturnCounts>({});
   // `finished`: the request is done, so Next clears the desk for the next borrower (screens-09 F19).
   const [message, setMessage] = useState<{ text: string; finished: boolean } | null>(null);
+  // The answer to this command was lost: nothing else can be sent for the request until the server says what it recorded.
+  const [unknown, setUnknown] = useState<Sent | null>(null);
+  const returnKey = useRef({ work: "", key: "" });
   const requestField = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const actionForm = useRef<HTMLFormElement>(null);
@@ -52,40 +56,67 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
   const allowed = new Set(lease.permitted_operations);
   const presign = (body: object) => prepareEvidence(token, lease.lease_token, body);
 
-  async function load(id: number) {
+  async function load(id: number, checking = false) {
     setLoadingWork(true); setError(null);
     try {
       const loaded = await loadWorkPackage(token, lease.lease_token, "reviewed_request", id);
       setWork(loaded); setToolLabels([]); setCounts({});
       setEvidence(current => ({ session: current.session + 1, id: null }));
       await onWorkLoaded?.(loaded);
+      return true;
     }
-    catch (failure) { setWork(null); setError(kioskOperationError(failure, t`That request is not available to this Station.`)); }
+    catch (failure) {
+      if (checking && outcomeUnknown(failure)) return false; // still not known: keep the request and ask again
+      setWork(null); setUnknown(null); setError(kioskOperationError(failure, t`That request is not available to this Station.`));
+      return false;
+    }
     finally { setLoadingWork(false); }
   }
 
   function submitLoad(event: FormEvent) {
     event.preventDefault();
     if (loadingWork || running) return;
-    setMessage(null);
+    setMessage(null); setUnknown(null);
     setRemark(""); setBoxCode("");
     void load(Number(requestId));
+  }
+
+  // One key per return: kept while the request shows the same counts, so a second try is still the same return, also
+  // with a new photo. Once something was recorded, the counts differ and the next return gets its own key.
+  function keyForReturn(current: KioskWorkPackage) {
+    const state = `${current.id}/${current.lines.map(line => line.returned).join()}`;
+    if (returnKey.current.work !== state) returnKey.current = { work: state, key: crypto.randomUUID() };
+    return returnKey.current.key;
   }
 
   async function run(kind: string, payload: object, done: string) {
     if (!work || running || loadingWork) return;
     setRunning(kind); setError(null);
+    const command = { request_id: work.id, ...payload };
     try {
-      await runOnlineCommand(token, lease.lease_token, kind, { request_id: work.id, ...payload });
+      await (kind === "reviewed_return" ? runOnlineCommand(token, lease.lease_token, kind, command, keyForReturn(work))
+        : runOnlineCommand(token, lease.lease_token, kind, command));
+      setUnknown(null);
       setMessage({ text: done, finished: kind !== "assign_box" }); setRemark(""); setBoxCode(""); setPhoto(null);
       await load(work.id);
-    } catch (failure) { setError(kioskOperationError(failure, t`The handover was refused. Check the box, photo and remark.`)); }
-    finally { setRunning(null); }
+    } catch (failure) {
+      if (outcomeUnknown(failure)) { setUnknown({ kind, payload, done }); return; }
+      // The form comes back without its photo step's state, so it asks for the photo again.
+      if (unknown) { setUnknown(null); setEvidence(current => ({ session: current.session + 1, id: null })); }
+      setError(kioskOperationError(failure, t`The handover was refused. Check the box, photo and remark.`));
+    } finally { setRunning(null); }
+  }
+
+  // A return is sent again as it was, under the same key. A box or an issue shows in the request itself.
+  async function checkOutcome() {
+    if (!unknown || !work || running || loadingWork) return;
+    if (unknown.kind === "reviewed_return") return run(unknown.kind, unknown.payload, unknown.done);
+    if (await load(work.id, true)) setUnknown(null);
   }
 
   const canIssue = work?.status === "accepted" && Boolean(work.box) && allowed.has("reviewed_issue");
   const canReturn = returning && allowed.has("reviewed_return");
-  const labelsNeeded = canIssue ? work.lines.reduce((sum, line) => sum + (line.requires_asset_qr ? line.quantity : 0), 0) : 0;
+  const labelsNeeded = canIssue ? labelsNeededFor(work) : 0;
   const blockedReason = (canIssue ? toolLabelsReason(labelsNeeded, toolLabels.length)
     : !counted ? t`Enter how many of each item came back to continue.`
     : !kitParts ? t`Load this request again to count its kit parts.` : undefined)
@@ -107,7 +138,10 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-panel">{work.display_label}</h2><StatusPill label={requestStatusLabel(work.status)} tone="accent" /></div>
       <p className="text-sm text-muted">{work.person_display || t`Requester`}{work.box ? t` · box ${ph({ box: work.box })}` : ""}</p>
       <div className="grid gap-3">{work.lines.map(line => <ListRow key={line.item_id} title={line.label} right={<span className="text-sm tabular-nums">{t`${ph({ returned: line.returned })} / ${ph({ quantity: line.quantity })} returned`}</span>} />)}</div>
-      {work.status === "accepted" && !work.box && allowed.has("assign_box") ? <FlowLayout presentation="kiosk"
+      {unknown ? <div role="alert"><Callout size="panel" tone="warn" lead={t`The answer from the server was lost.`}
+        body={t`This may already be recorded. Check before you do anything else with this request.`}
+        action={{ label: t`Check what was recorded`, pending: Boolean(running) || loadingWork, pendingLabel: t`Checking…`, onClick: () => { void checkOutcome(); } }} /></div> : null}
+      {!unknown && work.status === "accepted" && !work.box && allowed.has("assign_box") ? <FlowLayout presentation="kiosk"
         state={{ status: "ready" }} title={t`Assign a box`} current="box" steps={[{ key: "box", label: t`Box`, state: "current" }]}
         pending={loadingWork || Boolean(running)}
         onCancel={cancel} footer={{ next: { label: t`Assign box`, pending: Boolean(running), pendingLabel: t`Assigning…`, disabled: loadingWork,
@@ -115,7 +149,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
         <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">{t`Box code`}<input className="desk-input w-full tabular-nums" required value={boxCode} onChange={(event) => setBoxCode(event.target.value)} /></label>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={Boolean(running)} />
       </form>} /> : null}
-      {canIssue || canReturn ? <FlowLayout presentation="kiosk" state={{ status: "ready" }} title={canIssue ? t`Issue items` : t`Return items`}
+      {!unknown && (canIssue || canReturn) ? <FlowLayout presentation="kiosk" state={{ status: "ready" }} title={canIssue ? t`Issue items` : t`Return items`}
         pending={loadingWork || Boolean(running)}
         current="evidence" steps={[{ key: "evidence", label: t`Photo and remarks`, state: "current" }]}
         onCancel={cancel} footer={{ next: { label: canIssue ? t`Issue items` : t`Return items`, pending: Boolean(running),

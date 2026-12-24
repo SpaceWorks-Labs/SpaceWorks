@@ -68,13 +68,12 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
     require_online_billing()
     settings_row = PlatformHostingBillingSettings.load()
     # No page without a webhook secret (decision 2274): the provider could never report the payment.
-    if settings_row.provider == "stripe" and settings_row.stripe_secret_key and settings_row.stripe_webhook_secret:
-        provider, live, create = "stripe", _stripe_live, _stripe_session
-    elif (settings_row.provider == "razorpay" and settings_row.razorpay_key_id and settings_row.razorpay_key_secret
-          and settings_row.razorpay_webhook_secret):
-        provider, live, create = "razorpay", _razorpay_live, _razorpay_link
-    else:
+    if not settings_row.checkout_ready():
         raise ProviderUnavailable()
+    if settings_row.provider == "stripe":
+        provider, live, create = "stripe", _stripe_live, _stripe_session
+    else:
+        provider, live, create = "razorpay", _razorpay_live, _razorpay_link
     invoice, handle, marker, stale = _claim(makerspace_id, invoice_id, provider)
     if stale:
         try:

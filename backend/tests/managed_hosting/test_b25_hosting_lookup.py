@@ -41,8 +41,8 @@ def test_a_paid_link_gives_the_payment_id(monkeypatch):
 
 @pytest.mark.parametrize("provider", ["stripe", "razorpay"])
 def test_no_page_opens_without_a_webhook_secret(monkeypatch, provider):
-    row = SimpleNamespace(provider=provider, stripe_secret_key="sk", stripe_webhook_secret="",
-                          razorpay_key_id="id", razorpay_key_secret="s", razorpay_webhook_secret="")
+    row = PlatformHostingBillingSettings(provider=provider, stripe_secret_key="sk", razorpay_key_id="id",
+                                         razorpay_key_secret="s")
     monkeypatch.setattr(online, "require_online_billing", lambda: None)
     monkeypatch.setattr(PlatformHostingBillingSettings, "load", lambda: row)
     claim = Mock()

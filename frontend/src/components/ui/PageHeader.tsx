@@ -5,9 +5,11 @@ import { OverflowMenu } from "./OverflowMenu";
 import type { Action, Identity, PageHeaderProps } from "./types";
 export type PageHeaderDetailSlots = { back?: Action; identity?: Identity; status?: ReactNode;
   /** Set the title in the Unbounded accent (one accent per layout). */
-  accentTitle?: boolean };
+  accentTitle?: boolean;
+  /** The drawer or dialog around it already shows this title as its heading (screens-06-r2 F9). */
+  titleShownAbove?: boolean };
 export function PageHeader({ eyebrow, title, subtitle, meta, primary, secondary, overflow = [],
-  back, identity, status, headingLevel = 1, stickyPrimaryOnMobile = false, accentTitle = false }: PageHeaderProps & PageHeaderDetailSlots) {
+  back, identity, status, headingLevel = 1, stickyPrimaryOnMobile = false, accentTitle = false, titleShownAbove = false }: PageHeaderProps & PageHeaderDetailSlots) {
   const Heading = headingLevel === 2 ? "h2" : "h1";
   const mobileActions = secondary ? "menu" in secondary ? secondary.menu : [secondary] : [];
   return <header className="mb-6 min-w-0">
@@ -17,7 +19,7 @@ export function PageHeader({ eyebrow, title, subtitle, meta, primary, secondary,
       <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-0">
         {identity ? <IdentityChip identity={identity} label={title} /> : null}
         <div className="min-w-0">
-          <Heading className={`title-page break-words${accentTitle ? " font-accent" : ""}`}>{title}</Heading>
+          {titleShownAbove ? null : <Heading className={`title-page break-words${accentTitle ? " font-accent" : ""}`}>{title}</Heading>}
           {subtitle ? <p className="mt-2 text-base text-muted">{subtitle}</p> : null}
           {meta || status ? <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">{status}{meta}</div> : null}
         </div>

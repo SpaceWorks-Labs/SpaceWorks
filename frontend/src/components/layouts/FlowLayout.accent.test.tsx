@@ -27,7 +27,8 @@ describe("FlowLayout accentTitle", () => {
 
   it("carries the accent into the dialog and kiosk presentations", () => {
     const { unmount } = render(<FlowLayout {...base} presentation="dialog" open accentTitle />);
-    expect(screen.getAllByRole("heading", { name: "Link your staff account" }).some(node => node.classList.contains("font-accent"))).toBe(true);
+    // One heading only (screens-06-r2 F9): the dialog's own title carries the accent.
+    expect(screen.getByRole("heading", { name: "Link your staff account" })).toHaveClass("font-accent");
     unmount();
     render(<FlowLayout {...base} presentation="kiosk" accentTitle />);
     expect(screen.getByRole("heading", { level: 2, name: "Link your staff account" })).toHaveClass("font-accent");

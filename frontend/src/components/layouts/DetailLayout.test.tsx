@@ -41,7 +41,7 @@ it("composes the drawer primitive and closes by keyboard", async () => {
   const { container } = render(<LayoutGalleryExample example="Detail drawer" onDismiss={close} />);
   expect(screen.getByRole("dialog", { name: "Request #1042" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
-  expect(screen.getAllByRole("heading", { level: 2, name: "Request #1042" })).toHaveLength(2);
+  expect(screen.getAllByRole("heading", { level: 2, name: "Request #1042" })).toHaveLength(1); // not again below the drawer's own title (screens-06-r2 F9)
   fireEvent.keyDown(document, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
   await expectNoA11yViolations(container);

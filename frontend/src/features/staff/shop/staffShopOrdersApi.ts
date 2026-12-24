@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ShopCashSession, ShopQuote, ShopReceipt, ShopStaffOrder } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
+import type { ReceiptDelivery } from "./receiptDelivery";
 import type { Paged } from "./staffShopApi";
 
 /** Release 2 L22: orders at the desk, the till, receipts, cash sessions and the shop report. */
@@ -45,14 +46,16 @@ export const returnItems = (id: number, rows: ReturnRow[], reason: string, key: 
   staffRequest<ShopStaffOrder>(`${order(id)}/returns/`, { ...post({ rows, reason }), headers: { "Idempotency-Key": key } });
 export const fetchReceipt = (id: number) => staffRequest<ShopReceipt>(`${order(id)}/receipt/`);
 export const emailReceipt = (id: number, email: string) =>
-  staffRequest<void>(`${order(id)}/receipt/`, post(email ? { email } : {}));
+  staffRequest<ReceiptDelivery>(`${order(id)}/receipt/`, post(email ? { email } : {}));
 
 export const posQuote = (ms: number, lines: Line[], memberId: number | null) =>
   staffRequest<ShopQuote>(`${space(ms)}/pos/quote/`, post({ lines, member_id: memberId }));
 export type SaleBody = { lines: Line[]; member_id: number | null; method: PayMethod; reference: string; quote_digest: string;
   receipt_email?: string };
+/** `receipt` is present when an address was given. */
+export type ShopSale = ShopStaffOrder & { receipt?: ReceiptDelivery };
 export const posSale = (ms: number, body: SaleBody, key: string) =>
-  staffRequest<ShopStaffOrder>(`${space(ms)}/pos/sale/`, { ...post(body), headers: { "Idempotency-Key": key } });
+  staffRequest<ShopSale>(`${space(ms)}/pos/sale/`, { ...post(body), headers: { "Idempotency-Key": key } });
 export const findMembers = (ms: number, q: string) =>
   staffRequest<{ id: number; name: string }[]>(`${space(ms)}/members/?${new URLSearchParams({ q })}`);
 

@@ -55,6 +55,12 @@ def order_for_token(token, **lookup):
     return order
 
 
+def _paid(order):
+    from .receipts import receipt_payload
+
+    return receipt_payload(order)["paid"]
+
+
 def _copy(order, event):
     from .pickup_status import pickup_requires_staff_confirmation
 
@@ -102,7 +108,8 @@ def _copy(order, event):
                                         gettext("Your order %(ref)s is waiting to be collected "
                                                 "%(place)s.") % v),
         "shop_order_receipt": lambda: (gettext("Your receipt from %(space)s") % v,
-                                       gettext("Thank you. Order %(ref)s: %(amount)s paid.") % v),
+                                       (gettext("Thank you. Order %(ref)s: %(amount)s paid.") if _paid(order) else
+                                        gettext("Thank you. Order %(ref)s: %(amount)s, not paid yet.")) % v),
     }[event]()
 
 
@@ -131,21 +138,6 @@ def buyer_notice(order, event, marker=None):
                                      owner=None, to_email=order.guest_email, subject=subject,
                                      text=f"{text}\n\n{link}", stream="payments", audience="requester",
                                      feature="payments", persist_body=False, address_owner=False)
-
-
-def email_receipt_to(order, address, marker):
-    """One receipt mail to an address typed for this send. Not deferred: the address goes on no envelope."""
-    from apps.makerspaces.website_directory import public_url
-
-    space = order.makerspace
-    with override_for(makerspace=space):
-        subject, text = (str(part) for part in _copy(order, "shop_order_receipt"))
-    if not order.buyer_id:  # the signed status link is for a buyer without an account
-        text = f"{text}\n\n{public_url(space, 'shop/order', status_token(order))}"
-    return direct_mail_unless_routed(space=space, source_kind=SOURCE, row=order, revision=marker,
-                                     event="shop_order_receipt", owner=None, to_email=address, subject=subject,
-                                     text=text, stream="payments", audience="requester", feature="payments",
-                                     persist_body=False, address_owner=False)
 
 
 def shop_staff(space):

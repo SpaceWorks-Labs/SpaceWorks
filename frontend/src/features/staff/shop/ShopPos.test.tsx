@@ -68,6 +68,19 @@ describe("shop till", () => {
       reference: "UPI-123", quote_digest: "pos-digest", member_id: null });
   });
 
+  it("says after a sale that the receipt was not sent, and why", async () => {
+    mocks.staff.mockImplementation((path: string) => Promise.resolve(path.includes("/products/") ? products
+      : path.endsWith("/pos/quote/") ? quote
+        : { id: 77, status: "collected", lines: [], returns: [], receipt: { sent: false, reason: "address_blocked" } }));
+    show();
+    await scan("PEN-1");
+    const sell = screen.getByRole("button", { name: "Sell" });
+    await waitFor(() => expect(sell).toBeEnabled());
+    fireEvent.click(sell);
+    expect(await screen.findByText("The receipt was not sent: Earlier mail to this address bounced or was reported, so it is blocked.")).toBeVisible();
+    expect(screen.queryByText("Receipt sent.")).not.toBeInTheDocument();
+  });
+
   it("explains a closed cash drawer", async () => {
     mocks.staff.mockImplementation((path: string) => path.endsWith("/pos/sale/")
       ? Promise.reject(new StructuredApiError(409, { detail: "x", code: "cash_session_closed" }))

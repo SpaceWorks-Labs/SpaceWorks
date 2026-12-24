@@ -76,7 +76,7 @@ def test_staff_order_route_effect_standing_off_fence_and_restore(suffix, method,
     elif suffix == "order-receipt" and method == "POST":
         # Persist the supplied desk address as well as the receipt intent/audit.
         ShopOrder.objects.filter(pk=order.pk).update(buyer=None)
-        body, audit, on = {"email": "receipt@example.test"}, ("shop.receipt_emailed",), (204, None)
+        body, audit, on = {"email": "receipt@example.test"}, ("shop.receipt_emailed",), (200, None)
     elif suffix.startswith("pos-"):
         body = {"lines": basket}
         if suffix == "pos-sale":

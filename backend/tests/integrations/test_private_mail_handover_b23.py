@@ -42,7 +42,8 @@ def mail(monkeypatch):
 
     def reserve(values):
         seen.reserved.append(values)
-        return Obj(pk=1, id=1, status="pending", event=values["event"])
+        return Obj(pk=1, id=1, status="pending", event=values["event"], error="", source_metadata={},
+                   refresh_from_db=lambda **_: None)
 
     patch("apps.integrations.dispatch_outbox._reserve_email", reserve)
     patch("apps.integrations.transient_mail.queue_email", lambda log, **kwargs: seen.queued.append(kwargs) or True)
@@ -65,8 +66,9 @@ def guest_order(patch):
 
 
 def till_receipt(patch):
-    from apps.shop.notices import email_receipt_to
-    email_receipt_to(_order(), "typed@example.test", "receipt-1")
+    from apps.shop.receipt_mail import send_receipt
+    patch.setattr("apps.shop.receipt_mail.override_for", lambda **_: nullcontext())
+    assert send_receipt(_order(), "typed@example.test") == {"sent": True, "reason": ""}
 
 
 def guest_gift(patch):

@@ -74,6 +74,21 @@ def _paid_and_collected(order, actor):
 
 def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", received_at=None, digest=None,
              receipt_email="", idempotency_key=""):
+    """Sell at the desk, then send the receipt if an address was typed (after the sale is committed).
+
+    The returned order carries ``receipt_delivery`` when a receipt was asked for."""
+    order = _record_sale(space, actor=actor, lines=lines, member=member, method=method, reference=reference,
+        received_at=received_at, digest=digest, receipt_email=receipt_email, idempotency_key=idempotency_key)
+    if receipt_email and feature_enabled(order.makerspace, "shop.receipts"):
+        from .receipt_mail import receipt_for_sale
+
+        # A member's address is used once, not stored.
+        order.receipt_delivery = receipt_for_sale(order, receipt_email, actor)
+    return order
+
+
+def _record_sale(space, *, actor, lines, member=None, method="cash", reference="", received_at=None, digest=None,
+                 receipt_email="", idempotency_key=""):
     """A desk sale: priced, sold from stock now, paid offline and handed over. Returns the order."""
     from apps.inventory.availability import InsufficientStock, sell_shop_stock
     from apps.makerspaces.guards import require_module_locked
@@ -117,20 +132,11 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
             _settle(payment, actor, _receipt(method, reference, received_at))
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
-        if receipt_email and feature_enabled(space, "shop.receipts"):
-            # After commit, so a mail problem never undoes a sale; a member's address is used once, not stored.
-            transaction.on_commit(lambda: _send_receipt(order, receipt_email, actor), robust=True)
         audit.record(actor, "shop.pos_sale", makerspace=space, target=order, meta={
             "order_id": order.pk, "total": str(order.amount_due), "currency": order.currency, "method": method if payment else "free",
             "member": basket.member is not None, "cash_session_id": getattr(session, "pk", None)})
     order.refresh_from_db()
     return order
-
-
-def _send_receipt(order, address, actor):
-    from .receipts import email_receipt
-
-    email_receipt(order, address, actor=actor)
 
 
 def collect_payment(order, *, actor, method="cash", reference="", received_at=None, hand_over=True):

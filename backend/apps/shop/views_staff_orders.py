@@ -21,7 +21,8 @@ from .gates import MANAGE, SELL, VIEW, object_space, require_feature, staff_spac
 from .models import ShopOrder
 from .serializers_public import ShopErrorSerializer
 from .serializers_staff import (
-    ShopCancelSerializer, ShopCollectSerializer, ShopDeskPaymentSerializer, ShopReceiptEmailSerializer, ShopReceiptSerializer,
+    ShopCancelSerializer, ShopCollectSerializer, ShopDeskPaymentSerializer, ShopReceiptDeliverySerializer,
+    ShopReceiptEmailSerializer, ShopReceiptSerializer,
     ShopReturnSerializer, ShopStaffOrderPageSerializer, ShopStaffOrderSerializer,
 )
 from .views_staff_catalogue import PAGE, page
@@ -201,13 +202,13 @@ class ShopOrderReceiptView(APIView):
             mask_data(payload, ("buyer_name",))
         return Response(ShopReceiptSerializer(payload).data)
 
-    @extend_schema(tags=TAGS, request=ShopReceiptEmailSerializer, responses={204: None, **ERRORS},
-                   summary="Email the receipt to the buyer")
+    @extend_schema(tags=TAGS, request=ShopReceiptEmailSerializer,
+                   responses={200: ShopReceiptDeliverySerializer, **ERRORS},
+                   summary="Email the receipt to the buyer and say whether it was sent")
     def post(self, request, pk):
         from .receipts import email_receipt
         order = order_for(request, pk, SELL)
         require_feature(order.makerspace, "shop.receipts")
         body = ShopReceiptEmailSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        email_receipt(order, body.validated_data.get("email", ""), actor=request.user)
-        return Response(status=204)
+        return Response(email_receipt(order, body.validated_data.get("email", ""), actor=request.user))

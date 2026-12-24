@@ -14,7 +14,8 @@ import { invalidateRefundViews } from "../refunds/refundsApi";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { ShopReceipt } from "./ShopReceipt";
 import { errorCode, fetchSettings, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
-import { posQuote, posSale, type SaleBody, type ShopStaffOrder } from "./staffShopOrdersApi";
+import { posQuote, posSale, type SaleBody, type ShopSale } from "./staffShopOrdersApi";
+import { ReceiptOutcome } from "./receiptDelivery";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -29,7 +30,7 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   const [lines, setLines] = useState<CartLine[]>([]);
   const [member, setMember] = useState<TillMember | null>(null);
   const [payment, setPayment] = useState<TillPayment>(fresh);
-  const [sold, setSold] = useState<ShopStaffOrder | null>(null);
+  const [sold, setSold] = useState<ShopSale | null>(null);
   const catalogue = useQuery({ queryKey: staffShopKeys.allProducts(makerspaceId), queryFn: () => listAllProducts(makerspaceId) });
   const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId), retry: false });
   const items = useMemo<TillItem[]>(() => (catalogue.data ?? []).filter(product => product.is_active !== false)
@@ -70,9 +71,11 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   const reset = () => { changeLines(() => []); setMember(null); setPayment(fresh); setSold(null); sell.reset(); };
   if (sold) return access.features.receipts ? <div className="grid gap-4">
     <LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
+    {sold.receipt ? <ReceiptOutcome result={sold.receipt} /> : null}
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button>
     <ShopReceipt makerspaceId={makerspaceId} orderId={sold.id} onBack={reset} />
   </div> : <div className="grid gap-4"><LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
+    {sold.receipt ? <ReceiptOutcome result={sold.receipt} /> : null}
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button></div>;
   const retrying = attempt.current?.signature === signature;
   const canSell = lines.length > 0 && (retrying || Boolean(quote.data) && !quote.isFetching) && paymentReady(payment);

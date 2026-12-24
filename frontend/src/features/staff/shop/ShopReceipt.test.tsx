@@ -22,7 +22,7 @@ const pageRule = () => document.querySelector("style[data-receipt-page]")?.textC
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
-  mocks.staff.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? undefined : receipt));
+  mocks.staff.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? { sent: true, reason: "" } : receipt));
 });
 
 describe("shop receipt", () => {
@@ -50,5 +50,20 @@ describe("shop receipt", () => {
     await waitFor(() => expect(screen.getByText("Receipt sent.")).toBeVisible());
     expect(mocks.staff).toHaveBeenCalledWith("/admin/shop/orders/77/receipt/", expect.objectContaining({ method: "POST",
       body: JSON.stringify({ email: "asha@example.com" }) }));
+  });
+
+  it.each([
+    ["email_off", "Email is switched off for this space."],
+    ["address_blocked", "Earlier mail to this address bounced or was reported, so it is blocked."],
+    ["limit_reached", "The email limit for this space has been reached."],
+    ["opted_out", "This person has turned these emails off."],
+    ["failed", "The mail could not be handed over. Try again."],
+  ])("says why a receipt was not sent (%s)", async (reason, text) => {
+    mocks.staff.mockImplementation((_path: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST" ? { sent: false, reason } : receipt));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Send receipt" }));
+    expect(await screen.findByText(`The receipt was not sent: ${text}`)).toBeVisible();
+    expect(screen.queryByText("Receipt sent.")).not.toBeInTheDocument();
   });
 });

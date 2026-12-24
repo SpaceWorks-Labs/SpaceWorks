@@ -1,0 +1,21 @@
+import { ph, t } from "@lingui/core/macro";
+
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+
+/** What the server says happened to a receipt mail (decision 2224). */
+export type ReceiptDelivery = { sent: boolean; reason: string };
+
+function why(reason: string): string {
+  if (reason === "email_off") return t`Email is switched off for this space.`;
+  if (reason === "address_blocked") return t`Earlier mail to this address bounced or was reported, so it is blocked.`;
+  if (reason === "limit_reached") return t`The email limit for this space has been reached.`;
+  if (reason === "opted_out") return t`This person has turned these emails off.`;
+  return t`The mail could not be handed over. Try again.`;
+}
+
+export function ReceiptOutcome({ result }: { result?: ReceiptDelivery }) {
+  const reason = result && !result.sent ? why(result.reason) : "";
+  return <LiveStatus className={result && !result.sent ? "text-sm text-danger" : "text-sm text-muted"}>
+    {!result ? "" : result.sent ? t`Receipt sent.` : t`The receipt was not sent: ${ph({ reason })}`}
+  </LiveStatus>;
+}

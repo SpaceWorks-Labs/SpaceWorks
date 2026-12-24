@@ -8,8 +8,6 @@ on), the totals, how it was paid and the pickup code. The buyer's personal detai
 not on it beyond the name the buyer gave.
 """
 
-from uuid import uuid4
-
 from django.db import transaction
 from django.utils.translation import gettext
 
@@ -51,28 +49,29 @@ def receipt_payload(order):
     }
 
 
-@transaction.atomic
 def email_receipt(order, address="", *, actor=None):
-    """Email the receipt: to the typed ``address`` for this send, else to the buyer's own.
+    """Email the receipt to the typed ``address`` for this send, else to the buyer's own.
 
-    Every call is a new send (its own marker), so a resend after a failed mail still goes."""
-    from .notices import buyer_notice, email_receipt_to
+    Returns ``{"sent", "reason"}``. Every call is a new send. The mail goes after the order's
+    own change is committed, and the audit entry records what happened, never the address."""
+    from .receipt_mail import send_receipt
 
-    lock_makerspaces((order.makerspace_id,), role="write", for_pii=True, serialize=True)
-    order = type(order).objects.select_for_update(of=("self",)).get(pk=order.pk, makerspace_id=order.makerspace_id)
-    address = (address or "").strip()[:254]
-    if not address and not (order.buyer.email if order.buyer_id else order.guest_email):
-        raise ShopRefused("receipt_no_address", gettext("Enter an email address to send the receipt to."))
-    saved = bool(address and not order.buyer_id and not order.guest_email)
-    if saved:
-        order.guest_email = address  # scoped PII: saved through the encrypting model, never .update()
-        order.save(update_fields=["guest_email"])
+    with transaction.atomic():
+        lock_makerspaces((order.makerspace_id,), role="write", for_pii=True, serialize=True)
+        order = type(order).objects.select_for_update(of=("self",)).get(
+            pk=order.pk, makerspace_id=order.makerspace_id)
+        to = (address or "").strip()[:254]
+        saved = bool(to and not order.buyer_id and not order.guest_email)
+        if saved:
+            order.guest_email = to  # scoped PII: saved through the encrypting model, never .update()
+            order.save(update_fields=["guest_email"])
+        to = to or (order.buyer.email if order.buyer_id else order.guest_email) or ""
+        if not to:
+            raise ShopRefused("receipt_no_address", gettext("Enter an email address to send the receipt to."))
+    outcome = send_receipt(order, to)
     from apps.audit import services as audit
 
-    # Counts only: the address itself is PII and stays on the encrypted order row.
-    audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
-                 meta={"guest_email_saved": saved})
-    marker = f"receipt-{order.pk}-{uuid4().hex}"
-    if address:
-        return email_receipt_to(order, address, marker)
-    return buyer_notice(order, "shop_order_receipt", marker=marker)
+    with transaction.atomic():
+        audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
+                     meta={"guest_email_saved": saved, **outcome})
+    return outcome

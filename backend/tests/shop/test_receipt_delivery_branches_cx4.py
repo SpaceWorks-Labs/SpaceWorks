@@ -60,19 +60,18 @@ def test_receipt_capability_and_module_restore_the_same_sale_and_settlement():
 
 def test_email_receipt_saves_a_guest_address_once_and_audits_no_address(monkeypatch):
     space, actor, order = sale("cx4-shop-email")
-    notice, typed = Mock(return_value=True), Mock(return_value=True)
-    monkeypatch.setattr("apps.shop.notices.buyer_notice", notice)
-    monkeypatch.setattr("apps.shop.notices.email_receipt_to", typed)
-    assert email_receipt(order, "guest@example.test", actor=actor) is True
-    assert email_receipt(order, "replacement@example.test", actor=actor) is True
+    sent = {"sent": True, "reason": ""}
+    typed = Mock(return_value=sent)
+    monkeypatch.setattr("apps.shop.receipt_mail.send_receipt", typed)
+    assert email_receipt(order, "guest@example.test", actor=actor) == sent
+    assert email_receipt(order, "replacement@example.test", actor=actor) == sent
     order.refresh_from_db()
     assert order.guest_email == "guest@example.test"
     assert list(AuditLog.objects.filter(makerspace=space, action="shop.receipt_emailed").order_by("pk")
-                .values_list("meta", flat=True)) == [{"guest_email_saved": True}, {"guest_email_saved": False}]
-    # each typed address is mailed for that send, under its own marker
+                .values_list("meta", flat=True)) == [{"guest_email_saved": True, **sent},
+                                                     {"guest_email_saved": False, **sent}]
+    # each typed address is mailed for that send
     assert [call.args[1] for call in typed.call_args_list] == ["guest@example.test", "replacement@example.test"]
-    assert typed.call_args_list[0].args[2] != typed.call_args_list[1].args[2]
-    notice.assert_not_called()
     assert receipt_payload(order)["method"] == "upi"
     assert receipt_payload(order)["paid"] is True
 
@@ -88,7 +87,7 @@ def test_each_resend_is_a_new_mail_and_no_address_is_a_400():
     assert (empty.status_code, empty.json()["code"]) == (400, "receipt_no_address")
     for _ in range(2):
         with TestCase.captureOnCommitCallbacks(execute=True):
-            assert client(actor).post(path, {"email": "walkin@example.test"}, format="json").status_code == 204
+            assert client(actor).post(path, {"email": "walkin@example.test"}, format="json").json() == {"sent": True, "reason": ""}
     assert _receipt_mails(space).count() == 2
 
 

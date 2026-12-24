@@ -23,7 +23,7 @@ from .serializers_public import ShopErrorSerializer, ShopQuoteSerializer
 from .serializers_reports import ShopReportSerializer
 from .serializers_staff import (
     ShopCashCloseSerializer, ShopCashOpenSerializer, ShopCashSessionSerializer, ShopMemberHitSerializer, ShopPosQuoteSerializer,
-    ShopPosSaleSerializer, ShopStaffOrderSerializer,
+    ShopPosSaleSerializer, ShopSaleSerializer,
 )
 from .views_staff_catalogue import PAGE, page
 
@@ -68,7 +68,7 @@ class ShopPosSaleView(APIView):
                    parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
                                                 description="Optional sale key. Whitespace is trimmed and the first "
                                                             "64 characters are used. A matching retry returns the original sale.")],
-                   responses={201: ShopStaffOrderSerializer, **ERRORS, 409: OpenApiResponse(
+                   responses={201: ShopSaleSerializer, **ERRORS, 409: OpenApiResponse(
                        ShopErrorSerializer, description="Sale conflict, including `idempotency_key_reused` "
                                                         "or `cash_session_currency_mismatch`.")},
                    summary="Sell at the desk: stock out, payment recorded (cash, UPI or card), handed over")
@@ -83,7 +83,7 @@ class ShopPosSaleView(APIView):
                          received_at=data.get("received_at"), digest=data.get("quote_digest"),
                          receipt_email=data.get("receipt_email", ""),
                          idempotency_key=request.headers.get("Idempotency-Key", ""))
-        return Response(ShopStaffOrderSerializer(order, context={"request": request}).data, status=201)
+        return Response(ShopSaleSerializer(order, context={"request": request}).data, status=201)
 
 
 class ShopMemberLookupView(APIView):

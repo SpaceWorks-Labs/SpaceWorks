@@ -272,3 +272,18 @@ class ShopReceiptSerializer(serializers.Serializer):
 
 class ShopReceiptEmailSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
+
+
+class ShopReceiptDeliverySerializer(serializers.Serializer):
+    sent = serializers.BooleanField()
+    reason = serializers.ChoiceField(
+        choices=["email_off", "address_blocked", "limit_reached", "opted_out", "failed"], allow_blank=True)
+
+
+class ShopSaleSerializer(ShopStaffOrderSerializer):
+    """A desk sale; ``receipt`` is present when an address was given."""
+
+    receipt = ShopReceiptDeliverySerializer(required=False, source="receipt_delivery")
+
+    class Meta(ShopStaffOrderSerializer.Meta):
+        fields = [*ShopStaffOrderSerializer.Meta.fields, "receipt"]

@@ -11,6 +11,7 @@ import { useEventRoomChoices } from "../eventVenueApi";
 import { useVenueFee, type VenueFeeInput } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { formatMoney } from "../../../lib/money";
 import { useServerDraft } from "../../../lib/useServerDraft";
 
 const blank: VenueFeeInput = { payer_id: 0, mode: "inherit", basis: "flat", amount: null, room_id: null };
@@ -33,6 +34,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
   const charged = Boolean(fee.data && fee.data.status !== "configured");
   const locked = disabled || charged;
   const error = save.error || charge.error;
+  const total = fee.data ? formatMoney(fee.data.quote_total, fee.data.currency) : "";
   const options: PickerOption[] = (candidates.data?.results ?? []).map(row => ({ id: row.id, label: row.display_name || row.username,
     detail: relationLabel(row.relation) }));
   const roomRows = rooms.data?.results ?? [];
@@ -48,9 +50,9 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
       fee.data.last_charge_error === "venue_room_already_booked" ? t`The venue fee could not be charged because the room is already booked. Review the room before charging again.`
         : fee.data.charge_retry_blocked ? t`The venue fee could not be charged. Review the fee before charging again.`
         : t`The venue fee could not be charged. The system will retry.`}</LiveStatus>
-    : fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · charged.`
-      : fee.data.status === "free" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · nothing to charge.`
-      : t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · charged when the event is published.`}</p> : null}
+    : fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: total })} · charged.`
+      : fee.data.status === "free" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: total })} · nothing to charge.`
+      : t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: total })} · charged when the event is published.`}</p> : null}
     <AsyncSearchPicker label={t`Who pays`} helper={t`Search this space's members, event staff and people registered for this event. Type at least two characters.`}
       placeholder={t`Search by name or username`} selected={payer ? [payer] : []} options={options}
       loading={term.length >= 2 && candidates.isFetching} error={candidates.error ? eventErrorText(candidates.error) : null}
@@ -68,7 +70,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
       onChange={change => set("mode", change.target.value as VenueFeeInput["mode"])}>
       <option value="inherit">{t`Room or space price`}</option><option value="free">{t`Free`}</option><option value="custom">{t`Custom`}</option></select></label>
     {values.mode === "custom" ? <>
-      <label className={panelField}>{t`Amount`}<input className={panelInput} type="number" min="0" step="0.01" value={values.amount ?? ""}
+      <label className={panelField}>{fee.data ? t`Amount (${ph({ currency: fee.data.currency })})` : t`Amount`}<input className={panelInput} type="number" min="0" step="0.01" value={values.amount ?? ""}
         disabled={locked} onChange={change => set("amount", change.target.value)} /></label>
       <label className={panelField}>{t`Charged`}<select className={panelInput} value={values.basis} disabled={locked}
         onChange={change => set("basis", change.target.value as VenueFeeInput["basis"])}>
@@ -78,7 +80,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="submit" disabled={locked || save.isPending || !values.payer_id}>{t`Save venue fee`}</button>
       {fee.data?.status === "configured" ? <ActionControl action={{ label: t`Charge now`, disabled: disabled || charge.isPending, onClick: () => charge.mutate(),
-        confirm: { title: t`Charge the venue fee now?`, message: t`${ph({ payerName: fee.data.payer_name })} owes ${ph({ quoteTotal: fee.data.quote_total })} at once, and the fee can no longer be changed here.`, confirmLabel: t`Charge the fee` } }} /> : null}
+        confirm: { title: t`Charge the venue fee now?`, message: t`${ph({ payerName: fee.data.payer_name })} owes ${ph({ quoteTotal: total })} at once, and the fee can no longer be changed here.`, confirmLabel: t`Charge the fee` } }} /> : null}
     </div>
   </form></Card>;
 }

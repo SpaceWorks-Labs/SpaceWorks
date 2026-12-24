@@ -17,11 +17,14 @@ export type RefundPolicyInput = { enabled: boolean; full_before_minutes: number;
   partial_percent: number; cancellation_fee: string; policy_text: string };
 export type VenueFee = { id: number; payer: number; payer_name: string; organization: number | null; room: number | null;
   mode: "inherit" | "free" | "custom"; basis: "flat" | "per_hour"; amount: string | null;
-  status: "configured" | "charged" | "free"; charged_at: string | null; quote_total: string; payment_id: number | null;
+  status: "configured" | "charged" | "free"; charged_at: string | null; quote_total: string; currency: string; payment_id: number | null;
   charge_attempts?: number; last_charge_error?: string; charge_retry_blocked?: boolean };
 export type VenueFeeInput = { payer_id: number; organization_id?: number | null; room_id?: number | null;
   mode: VenueFee["mode"]; basis: VenueFee["basis"]; amount?: string | null };
 export type StaffOrder = TicketOrder & { buyer: number; buyer_name: string };
+/** Ends one paid place nobody has taken; its share goes to the refunds to decide (decision 2265). */
+export const giveBackPlace = (orderId: number, seatId: number) =>
+  staffRequest<StaffOrder>(`/admin/event-orders/${orderId}/seats/${seatId}/give-back/`, send("POST"));
 export type PassType = { id?: number; name: string; amount: string; currency?: string; capacity: number; occurrence_refund_amount: string;
   sales_end_at: string | null; is_active: boolean; sold?: number };
 

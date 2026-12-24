@@ -10,7 +10,7 @@ vi.mock("../../../lib/api", async original => ({
     if (path.includes("venue-fee")) {
       return {
         id: 1, payer: 2, payer_name: "Event host", mode: "inherit", basis: "flat", amount: null,
-        status: "configured", quote_total: "25.00", last_charge_error: "venue_room_already_booked",
+        status: "configured", quote_total: "25.00", currency: "EUR", last_charge_error: "venue_room_already_booked",
         charge_retry_blocked: true, organization: null, room: null,
       };
     }
@@ -27,5 +27,5 @@ it("announces a charge blocked by a room clash and leaves the fee editable", asy
   expect(screen.getByRole("button", { name: "Save venue fee" })).toBeEnabled();
   // Charging someone asks first, with who and how much (screens-03 F16).
   fireEvent.click(screen.getByRole("button", { name: "Charge now" }));
-  expect(screen.getByText(/Event host owes 25.00 at once/)).toBeVisible();
+  expect(screen.getByText(/Event host owes €25.00 at once/)).toBeVisible();
 });

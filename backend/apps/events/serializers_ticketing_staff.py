@@ -109,12 +109,13 @@ class VenueFeeSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
     payer_name = serializers.SerializerMethodField()
     quote_total = serializers.SerializerMethodField()
     payment_id = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
     pii_account_fields = ("payer_name",)
 
     class Meta:
         model = EventVenueFee
         fields = ("id", "payer", "payer_name", "organization", "room", "mode", "basis", "amount", "status",
-                  "charged_at", "quote_total", "payment_id",
+                  "charged_at", "quote_total", "currency", "payment_id",
                   "charge_attempts", "last_charge_error", "charge_retry_blocked")
         read_only_fields = fields
 
@@ -128,10 +129,19 @@ class VenueFeeSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
         from .venue_fees import venue_quote
         return str(venue_quote(obj.event, obj).total)
 
-    def get_payment_id(self, obj) -> int | None:
+    def _payment(self, obj):
         from apps.payments.models import Payment
         return Payment.objects.filter(makerspace_id=obj.makerspace_id, subject_type="event_venue_fee",
-                                      subject_id=obj.pk).values_list("pk", flat=True).first()
+                                      subject_id=obj.pk).values("pk", "currency").first()
+
+    def get_payment_id(self, obj) -> int | None:
+        payment = self._payment(obj)
+        return payment["pk"] if payment else None
+
+    def get_currency(self, obj) -> str:
+        """A charged fee keeps the currency it was charged in, also after the space changes its own."""
+        payment = self._payment(obj)
+        return payment["currency"] if payment else space_currency(obj)
 
 
 class DeskCollectSerializer(serializers.Serializer):

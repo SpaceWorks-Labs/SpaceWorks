@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { AuditLog } from "./AuditLog";
 import { AUDIT_AREAS, AUDIT_READER_ACTIONS, auditAreasFor, canReadAudit } from "./auditAreas";
 
@@ -82,6 +83,21 @@ describe("AuditLog area narrowing", () => {
     renderPanel(["manage_events"]);
     expect(await screen.findByText("No audit entries in your areas yet.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Verify these entries" })).toBeNull();
+  });
+
+  it("offers no verification to an area reader with view_audit (backend-B21 r2 F5)", async () => {
+    renderPanel(["manage_events", "view_audit"]);
+    expect(await screen.findByText("No audit entries in your areas yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Verify these entries" })).toBeNull();
+  });
+
+  it("hides verification from a manager limited to one unit (backend-B21 r2 F5)", async () => {
+    staffRequest.mockImplementation((path: string) => path.endsWith("/audit-verifications")
+      ? Promise.reject(new StructuredApiError(403, { detail: "No" }))
+      : Promise.resolve({ count: 0, next: null, previous: null, results: [] }));
+    renderPanel(["view_audit", "manage_makerspace"]);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/audit-verifications"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Verify these entries" })).toBeNull());
   });
 
   it("keeps the full trail copy and every area for the Space Manager", async () => {

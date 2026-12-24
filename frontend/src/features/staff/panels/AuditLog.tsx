@@ -11,7 +11,7 @@ import { AuditLogDetails } from "./AuditLogDetails";
 import { auditAreaLabel, auditAreasFor } from "./auditAreas";
 import { AuditVerificationStatus } from "./AuditVerificationStatus";
 import { useStaffGet } from "./shared";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 
 type AuditLogEntry = {
   id: number; action: string; action_label: string; actor_display: string | null;
@@ -30,8 +30,12 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
   const filterParams = auditFilterParams(filters);
   // Verification selects by the server's audit filters; `area` is a list-only narrowing.
   const verifyParams = Object.fromEntries(Object.entries(filterParams).filter(([key]) => key !== "area"));
-  // #219(e-1): an area reader without view_audit reads rows but cannot start verification runs.
-  const canVerify = !platform && (!actions || actions.includes("view_audit"));
+  // A check covers every row of the space, so only a reader of the whole trail may start one. A manager
+  // limited to one unit holds the same actions; only the server knows the limit, so ask it once.
+  const wholeTrail = !platform && !areas && (!actions || actions.includes("view_audit"));
+  const checks = useStaffGet(["audit-verification-access", filters.makerspace],
+    `/admin/makerspace/${filters.makerspace}/audit-verifications`, wholeTrail && Boolean(actions && filters.makerspace));
+  const canVerify = wholeTrail && !(checks.error instanceof StructuredApiError && checks.error.status === 403);
   const params = new URLSearchParams(filterParams);
   params.set("page", String(list.page));
   params.set("ordering", list.values.ordering);

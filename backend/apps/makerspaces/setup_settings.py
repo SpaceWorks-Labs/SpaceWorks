@@ -121,6 +121,10 @@ def apply_settings(actor, space, settings):
         for machine_type in MachineType.objects.filter(Q(makerspace=space) | Q(makerspace__isnull=True)):
             update_policy(actor, space, machine_type, settings["machine_policy"])
     if "notifications" in settings:
+        if "bounce_secret" in settings["notifications"]:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"notifications": gettext(
+                "Set the bounce webhook secret on the notification timing screen, which asks for your password.")})
         from apps.integrations.timing_settings import update_policy
         update_policy(actor, space, settings["notifications"])
     if "currency" in settings:

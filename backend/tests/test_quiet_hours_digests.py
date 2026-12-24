@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_policy import NEVER_DEFERRED
@@ -266,3 +267,20 @@ def test_redacted_sync_email_delivers_real_body_without_deferral_or_storage(monk
     log.refresh_from_db()
     assert log.status == 'sent' and log.text_body == log.html_body == ''
     assert not ReminderSchedule.objects.filter(source='notifications.deferred').exists()
+
+
+def test_changing_the_bounce_secret_needs_the_password_again_and_quiet_hours_do_not(settings):
+    from django.urls import reverse
+
+    from tests.accounts.reauth_helpers import session_token
+
+    space, manager = world('timing-step-up')
+    settings.PLATFORM_STAFF_ORIGINS = ['http://localhost:5000']
+    path = reverse('notification-timing-policy', kwargs={'makerspace_id': space.pk})
+    client = APIClient(HTTP_ORIGIN='http://localhost:5000')
+    client.force_authenticate(user=manager, token=session_token(manager))
+    for secret in ('inbound-secret-at-least-32-characters', ''):
+        refused = client.patch(path, {'bounce_secret': secret}, format='json')
+        assert (refused.status_code, refused.data['code']) == (403, 'recent_reauth_required')
+    assert not NotificationTimingPolicy.objects.filter(makerspace=space).exclude(bounce_secret='').exists()
+    assert client.patch(path, {'channels': ['email']}, format='json').status_code == 200

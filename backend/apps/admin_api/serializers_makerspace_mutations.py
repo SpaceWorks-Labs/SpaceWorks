@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.accounts.reauthentication_permissions import require_secret_step_up
 from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.makerspaces import domain_verification
@@ -46,6 +47,7 @@ class MakerspaceMutationMixin:
 
     @transaction.atomic
     def create(self, validated_data):
+        require_secret_step_up(self.context.get("request"), validated_data)
         organization_id = validated_data.pop("organization_id", None)
         organization_name = validated_data.pop("organization_name", None)
         setup = validated_data.pop("creation_setup", None)
@@ -102,6 +104,7 @@ class MakerspaceMutationMixin:
         return instance
 
     def update(self, instance, validated_data):
+        require_secret_step_up(self.context.get("request"), validated_data)
         if "kind" in validated_data and validated_data["kind"] != instance.kind:
             raise serializers.ValidationError({"kind": gettext("The kind of a space is chosen when it is created.")})
         validated_data.pop("kind", None)
@@ -120,7 +123,10 @@ class MakerspaceMutationMixin:
         with transaction.atomic():
             locked = lock_makerspace(instance.pk, role="write", no_key=True)
             if "enabled_features" in validated_data:
+                from apps.makerspaces.settings_authority import require_money_switches
                 from apps.makerspaces.switch_off_guards import require_switch_off_allowed
+                require_money_switches(self.context["request"].user, locked, locked.enabled_features,
+                                       validated_data["enabled_features"])
                 require_switch_off_allowed(locked.pk, validated_data["enabled_features"])
             old_domain = locked.frontend_domain
             old_audience = locked.event_default_registration_audience

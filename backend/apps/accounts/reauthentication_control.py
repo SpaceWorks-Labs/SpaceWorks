@@ -22,6 +22,7 @@ CONTROL_AUTHORITY_MODELS = frozenset({
     "apiclients.apiclient", "apiclients.apikeyrequest", "organizations.organizationmembership",
     "organizations.organizationmakerspace",
     "accounts.ipaccessrule", "accounts.ipautoblock",
+    "integrations.platformemailsettings",  # holds the mail credentials (decision 2238)
 })
 
 

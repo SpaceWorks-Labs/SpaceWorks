@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.reauthentication_permissions import require_secret_step_up
 from apps.admin_api.permissions import gate_local_action
 from apps.integrations.models_timing import NotificationTimingPolicy
 from apps.integrations.serializers_timing import TimingPolicySerializer
@@ -40,11 +41,13 @@ class TimingPolicyView(APIView):
         return Response(TimingPolicySerializer(payload(policy or NotificationTimingPolicy(), space)).data)
 
     @extend_schema(summary="Change notification timing settings", tags=['Notifications'], request=TimingPolicySerializer,
-                   responses={200: TimingPolicySerializer, **errors(400, 401, 403, 404, 423, 503)})
+                   responses={200: TimingPolicySerializer, **errors(400, 401, 403, 404, 423, 503,
+                       e403="Manager access is required; changing bounce_secret also needs recent reauthentication.")})
     def patch(self, request, makerspace_id):
         space = policy_space(request.user, makerspace_id)
         serializer = TimingPolicySerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        require_secret_step_up(request, serializer.validated_data)
         from apps.integrations.timing_settings import update_policy
         policy = update_policy(request.user, space, serializer.validated_data)
         return Response(TimingPolicySerializer(payload(policy, space)).data)

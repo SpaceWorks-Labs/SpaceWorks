@@ -21,6 +21,17 @@ CONSENT_KEYS = ("host_waiver_id", "host_waiver_version", "host_waiver_accepted")
 LIVE_OR_REFUSED = ("pending_approval", "registered", "waitlisted", "attended", "rejected")
 
 
+def require_nothing_owed(row):
+    """Decision 2246: the debt stays on the former holder, so a place moves only once nothing is owed."""
+    from apps.payments.models import Payment
+    from .models import EventOrder
+    subjects = (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT)
+    if (Payment.objects.filter(makerspace_id=row.event.makerspace_id, subject_type__in=subjects,
+                               subject_id=row.pk, status=Payment.Status.PENDING).exists()
+            or EventOrder.objects.filter(source_registration_id=row.pk, status=EventOrder.Status.PENDING).exists()):
+        raise OrderRefused("payment_settlement_pending", gettext("Pay what is owed on this ticket before transferring it."))
+
+
 def require_can_receive(row, member):
     """No second place, no rejected person, and a member-only ticket goes only to an active member."""
     event = row.event
@@ -82,11 +93,21 @@ def requirements(event, user):
             "host_waiver": {"id": waiver.pk, "version": waiver.version, "body": waiver.body} if needed else None}
 
 
+def claim_requirements(event, user):
+    """A bought seat asks for what an ordinary signup would: `register` wants the host waiver only
+    from a partner-organisation audience."""
+    from .organization_audience import AUDIENCE
+    data = requirements(event, user)
+    if event.registration_audience != AUDIENCE:
+        data["host_waiver"] = None
+    return data
+
+
 @contextmanager
 def prepared_answers(event, member, values):
-    """Prepare a v2 form for the new holder outside the transfer transaction.
+    """Prepare a v2 form for the person taking a place, outside the command's transaction.
 
-    The row still names the former holder, so the answers are a fresh subject.
+    They hold no row yet (or the row still names the former holder), so the answers are a fresh subject.
     """
     schema = event.custom_form
     if not isinstance(schema, dict) or schema.get("schema_version") != 2:

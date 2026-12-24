@@ -7,6 +7,7 @@ from django.urls import reverse
 from apps.events.models import EventRegistration, EventTicketTransfer
 from apps.events.orders_attendees import token_digest
 from apps.makerspaces.models import MakerspaceWaiver
+from apps.payments.models import Payment
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import place, settings_for, ticketed_event, verified
 from tests.events.test_transfers import _offer
@@ -72,3 +73,14 @@ def test_a_member_ticket_goes_only_to_an_active_member(django_capture_on_commit_
     assert refused.data["code"] == "transfer_not_allowed", refused.data
     registration.refresh_from_db()
     assert registration.member != friend
+
+
+def test_an_unpaid_place_is_not_offered_or_accepted(django_capture_on_commit_callbacks):
+    friend = verified("friend")
+    space, _event, _ticket, registration, url = _offered(django_capture_on_commit_callbacks, friend)
+    Payment.objects.create(makerspace=space, subject_type="event_registration", subject_id=registration.pk,
+                           member=registration.member, amount=10, currency="INR")
+    refused = client_for(friend).post(url)
+    assert refused.status_code == 409 and refused.data["code"] == "payment_settlement_pending", refused.data
+    offered = _offer(registration.member, registration, friend.email)
+    assert offered.status_code == 409 and offered.data["code"] == "payment_settlement_pending", offered.data

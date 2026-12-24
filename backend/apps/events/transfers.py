@@ -27,7 +27,9 @@ from .orders_attendees import token_digest
 from .orders_errors import OrderRefused
 from .services_registration_preparation import attach_answers
 from .services_write_boundary import event_write
-from .transfer_recipient import clear_personal, consent_and_answers, prepared_answers, require_can_receive
+from .transfer_recipient import (
+    clear_personal, consent_and_answers, prepared_answers, require_can_receive, require_nothing_owed,
+)
 
 OFFER_DAYS = 7
 
@@ -75,6 +77,7 @@ def offer_transfer_once(registration, *, actor, to_email, key=None):
                 raise IdempotencyKeyReused()
             return EventTicketTransfer.objects.get(pk=prior.meta["transfer_id"], registration=row), True
     require_transfers(row)
+    require_nothing_owed(row)
     email = (to_email or "").strip().lower()
     validate_email(email)
     if email == (actor.email or "").strip().lower():
@@ -151,6 +154,7 @@ def _accept(registration, *, member, actor, transfer_id, transfer_token_digest, 
         raise OrderRefused("claim_invalid", gettext("This transfer is no longer open."))
     require_transfers(row)
     event = row.event
+    require_nothing_owed(row)
     require_registration_access(event, member)
     require_recipient(transfer, actor)
     require_can_receive(row, member)

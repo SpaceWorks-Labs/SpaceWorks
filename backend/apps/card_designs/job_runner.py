@@ -14,7 +14,7 @@ from django.utils import timezone
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
-from . import batch_cards
+from . import batch_cards, job_split
 from .holders import registered
 from .jobs import RESULT_TTL, STAFF_KINDS, holder_kind, needs_staff_authority, requester_can_manage
 from .models import CardJob
@@ -80,6 +80,8 @@ def _finish(job, state, *, error="", result=None):
     else:
         audit.record(None, "card_job.cancelled", makerspace=job.makerspace, target=job,
                      meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed, "error": error})
+    if state == CardJob.State.SUCCEEDED:
+        job_split.continue_job(job)
     from .notifications import job_finished
     transaction.on_commit(lambda: job_finished(job.pk), robust=True)
     return True
@@ -104,6 +106,8 @@ def _do_chunk(job, kind, batch):
     if job.kind in ("bulk_sheet", "bulk_per_person", "zip"):
         cards = _cards(job, kind, batch, count_skips=True)
         data, content_type, failed = job_outputs.render_chunk(job, kind, cards)
+        if data and not job_split.fits(job, data):
+            return 0, 0
         if data:
             job.parts = [*job.parts, job_outputs.store_part(job, len(job.parts), data, content_type)]
             if job.params.get("receipts_on_success"):
@@ -170,16 +174,23 @@ def run_chunk(job_id):
             if not process(job, kind, batch, claimed_lease):
                 return False
         return _complete_or_release(job, claimed_lease)
+    except job_split.ResultTooLarge:
+        return _stop(job, "result_too_large")
     except Exception:
         logger.warning("card_job_chunk_failed", extra={"job_id": job.pk, "kind": job.kind})
         job.attempts = max(job.attempts, 1)  # a finished chunk reset the count; this failure still counts
         if job.attempts >= MAX_ATTEMPTS:
-            if _finish(job, CardJob.State.FAILED, error="chunk_failed"):
-                from .job_outputs import discard_parts
-                transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
-            return False
+            return _stop(job, "chunk_failed")
         updated = _update_owned(job, claimed_lease, attempts=job.attempts, lease_until=None)
         return bool(updated)
+
+
+def _stop(job, error):
+    """Fail the job for good and drop its parts. -> False: nothing is left to run."""
+    if _finish(job, CardJob.State.FAILED, error=error):
+        from .job_outputs import discard_parts
+        transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+    return False
 
 
 @transaction.atomic
@@ -267,7 +278,8 @@ def _publish_output(job, result):
     published = False
     try:
         if job.params.get("receipts_on_success"):
-            published = _complete_event_output(job, result)
+            from .job_event_output import complete
+            published = complete(job, result, _finish)
         else:
             published = _finish(job, CardJob.State.SUCCEEDED, result=result)
         if published:
@@ -275,23 +287,3 @@ def _publish_output(job, result):
     finally:
         if not published:
             discard_part(result[0])
-
-
-def _complete_event_output(job, result):
-    from apps.events.badge_prints import receipt_admission, record_bulk
-    from apps.events.id_cards import require_live_output
-    from apps.events.models import Event
-    from apps.events.services_write_boundary import write_boundary
-    event = Event.objects.get(pk=job.scope_id, makerspace_id=job.makerspace_id)
-    def revalidate(fresh):
-        receipt_admission(fresh, actor=job.requested_by, method="bulk")
-        require_live_output(fresh)
-    with write_boundary(event, lock_only_tenants=(),
-        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
-        actor=job.requested_by, command="badge_prints.record_receipts",
-        revalidate=revalidate, prepare_private=False) as actor:
-        if _finish(job, CardJob.State.SUCCEEDED, result=result):
-            fresh = Event.objects.select_related("makerspace").get(pk=event.pk)
-            record_bulk(fresh, actor, job=job)
-            return True
-    return False

@@ -64,6 +64,13 @@ const STATE_LABELS: Record<CardJob["state"], string> = {
   queued: t`Waiting to start`, running: t`Working`, succeeded: t`Ready`, failed: t`Failed`, cancelled: t`Cancelled`,
 };
 
+/** "Try again" only where the same cards can work next time (backend-B17 r2 F8). */
+function failureText({ error_code }: CardJob) {
+  if (error_code === "result_too_large") return t({ id: "cards.jobs.tooLarge", message: "The file would be too large. Choose fewer cards, or use a smaller background image in the card design." });
+  if (error_code === "nothing_rendered") return t({ id: "cards.jobs.nothingMade", message: "No card could be made. Check the card design and the chosen cards." });
+  return t`The job stopped. Try again.`;
+}
+
 /** "3 of 10 cards made": one message with named counts (line-web-02-r2 F7). */
 function jobProgressText({ done, total }: CardJob) {
   return plural(total, { one: `${done} of # card made`, other: `${done} of # cards made` });
@@ -106,7 +113,7 @@ export function CardJobList({ listPath }: { listPath: string }) {
           onClick={() => requestDownload(job.id)}>{t`Download`}</button> : null}
         {job.download_ready && job.result_expires_at ? <span className="self-center text-xs text-muted">
           {t`Kept until ${ph({ date: new Date(job.result_expires_at).toLocaleDateString(formatLocale()) })}`}</span> : null}
-        {job.state === "failed" ? <span className="self-center text-xs text-danger">{t`The job stopped. Try again.`}</span> : null}
+        {job.state === "failed" ? <span className="self-center text-xs text-danger">{failureText(job)}</span> : null}
       </div>
       {download.error && download.variables === job.id ? <ErrorBlock error={download.error}
         onRetry={job.download_ready && !download.isPending ? () => requestDownload(job.id) : undefined} /> : null}

@@ -61,7 +61,7 @@ def draw_photo(canvas, document, side, index, layer, context, box):
     canvas.clipPath(_clip(canvas, shape, x, y, w, h, layer.get("radius_mm")), stroke=0, fill=0)
     from .rendering_extras import filtered_photo
     photo = filtered_photo(data, layer)
-    if not draw_image(canvas, photo, x, y, w, h, fit="cover", grey=document.get("mono", False)):
+    if not draw_image(canvas, photo, x, y, w, h, fit="cover", grey=document.get("mono", False), print_size=True):
         # A tinted tile, so the photo frame still reads on a cream or white card.
         canvas.setFillColor(HexColor("#E6E6E6" if document.get("mono") else PLACEHOLDER))
         canvas.rect(x, y, w, h, fill=1, stroke=0)

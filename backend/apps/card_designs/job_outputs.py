@@ -12,9 +12,10 @@ from . import batch_cards
 from .cards import context_for, document_with_artwork_scope
 from .render_memo import render_scope
 from .holders import spec_for
+from .job_split import ResultTooLarge
 from .rendering import render_pdf
 from .sheets import grid, render_sheets
-from .storage import StorageUnavailable, delete, delete_quietly, get_bytes, put_bytes
+from .storage import MAX_OBJECT_BYTES, StorageUnavailable, delete, delete_quietly, get_bytes, put_bytes
 
 logger = logging.getLogger(__name__)
 CHUNK = 50
@@ -110,6 +111,8 @@ def assemble(job):
         buffer = io.BytesIO()
         writer.write(buffer)
         data, content_type = buffer.getvalue(), "application/pdf"
+    if len(data) > MAX_OBJECT_BYTES:
+        raise ResultTooLarge
     try:
         put_bytes(final, data, content_type)
     except StorageUnavailable:

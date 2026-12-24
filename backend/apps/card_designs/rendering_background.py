@@ -7,6 +7,8 @@ from io import BytesIO
 
 from .contrast import luminance, rgb
 
+PRINT_DPI = 300
+
 
 def mono(colour):
     return "#000000" if luminance(rgb(colour)) < 0.4 else "#FFFFFF"
@@ -16,7 +18,7 @@ def colour_for(document, colour):
     return mono(colour) if document.get("mono") else colour
 
 
-def _image(canvas, data, x, y, width, height, *, fit, alpha=1.0, grey=False):
+def _image(canvas, data, x, y, width, height, *, fit, alpha=1.0, grey=False, print_size=False):
     from PIL import Image
     from reportlab.lib.utils import ImageReader
     with Image.open(BytesIO(data)) as source:
@@ -25,24 +27,39 @@ def _image(canvas, data, x, y, width, height, *, fit, alpha=1.0, grey=False):
     iw, ih = image.size
     scale = (max if fit == "cover" else min)(width / iw, height / ih)
     dw, dh = iw * scale, ih * scale
+    source = _print_sized(image, dw, dh) if print_size else image
     canvas.saveState()
     try:
         path = canvas.beginPath()
         path.rect(x, y, width, height)
         canvas.clipPath(path, stroke=0, fill=0)
         canvas.setFillAlpha(alpha)
-        canvas.drawImage(ImageReader(image), x + (width - dw) / 2, y + (height - dh) / 2, width=dw, height=dh,
+        canvas.drawImage(ImageReader(source), x + (width - dw) / 2, y + (height - dh) / 2, width=dw, height=dh,
                          mask="auto")
     finally:
         canvas.restoreState()
 
 
-def draw_image(canvas, data, x, y, width, height, *, fit="contain", alpha=1.0, grey=False):
+def _print_sized(image, width_pt, height_pt):
+    """A photo scaled down to 300 dpi of the size it prints at; an opaque one is embedded as JPEG (decision 2241)."""
+    from PIL import Image
+    ratio = max(width_pt / image.width, height_pt / image.height) * PRINT_DPI / 72
+    if ratio < 1:
+        image = image.resize((max(1, round(image.width * ratio)), max(1, round(image.height * ratio))), Image.LANCZOS)
+    if image.getchannel("A").getextrema()[0] < 255:
+        return image
+    buffer = BytesIO()
+    image.convert("L" if image.mode == "LA" else "RGB").save(buffer, "JPEG", quality=88)
+    buffer.seek(0)
+    return buffer
+
+
+def draw_image(canvas, data, x, y, width, height, *, fit="contain", alpha=1.0, grey=False, print_size=False):
     """Draw image bytes into a box; unreadable bytes draw nothing rather than failing a card."""
     if not data:
         return False
     try:
-        _image(canvas, data, x, y, width, height, fit=fit, alpha=alpha, grey=grey)
+        _image(canvas, data, x, y, width, height, fit=fit, alpha=alpha, grey=grey, print_size=print_size)
     except Exception:
         return False
     return True

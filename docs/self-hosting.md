@@ -326,7 +326,7 @@ Actions runner job or as the install owner:
 ```bash
 bash scripts/update.sh --force
 # Optional: deploy this exact published main release, never a draft or prerelease.
-bash scripts/update.sh --force --version 0.9.1-main.42.a1b2c3d4e5f6
+bash scripts/update.sh --force --version 1.0.0-main.42.a1b2c3d4e5f6
 ```
 
 Without `--version`, the updater selects the newest published main release of `SPACEWORKS_REPOSITORY`.
@@ -794,7 +794,7 @@ flowchart TD
   Every change is audited (`managed_hosting.throttle_rate_changed`).
 * **Messages.** A person who hits a limit sees which limit and, where a plan applies, its name.
 * **Storage counter.** When you switch hosting on for a database that already holds objects, run
-  `manage.py recompute_storage` once, and again occasionally to repair drift.
+  `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recompute_storage` once, and again occasionally to repair drift.
 
 ### Per-space integrations and the platform fallback
 
@@ -1026,10 +1026,10 @@ or one made by a newer release. Then restore it in the app as above.
 ### Rotate a backup key
 
 To replace the platform key (for example after a suspected compromise), generate a new age key pair on a
-trusted machine, put its public key in `BACKUP_AGE_RECIPIENT` and restart the stack. To replace this server's
+trusted machine, put its public key in `BACKUP_AGE_RECIPIENT` and run `bash scripts/apply-settings.sh`. To replace this server's
 restore key, put the new private file beside the old one in `/var/lib/spaceworks/ops/restore-key/` (owner root,
 group 10001, mode 0440), set the new `TENANT_MIGRATION_AGE_RECIPIENT`, and set `TENANT_MIGRATION_AGE_IDENTITY_FILE`
-to `/run/spaceworks-restore-key/<new file name>`. Keep the old file until re-encryption is done. Then record the rotation, in `/control/` (Backup keys, drills and
+to `/run/spaceworks-restore-key/<new file name>`. Run `bash scripts/apply-settings.sh`. Keep the old file until re-encryption is done. Then record the rotation, in `/control/` (Backup keys, drills and
 notices) or on the host:
 
 ```bash

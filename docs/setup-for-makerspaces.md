@@ -30,7 +30,7 @@ Open a terminal and paste:
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
 ```
 
-It installs into `/opt/spaceworks` by default. To choose another directory, export it for the `bash`
+It installs into `/opt/spaceworks` by default. To choose another directory, set it for the `sh`
 side of the pipe:
 
 ```bash
@@ -62,8 +62,9 @@ Then read the summary and press Enter to start. The exact list is kept in
 [Quick install](hosting/quick-install.md#what-it-asks). Your admin username is `admin`, and a strong password is made
 for you and saved in a file (see Step 4).
 
-> **Running Events on a public domain?** Setup adds a virus scanner that needs 3 GB more memory. On a small server
-> choose the long way below and answer `none` at the file scanning question.
+> **Running Events on a public domain?** Quick setup adds a virus scanner when the server has at least 5 GiB of free
+> memory. Otherwise it leaves the scanner off and says so. See
+> [Turn on the virus scanner later](hosting/quick-install.md#turn-on-the-virus-scanner-later).
 
 ### The long way: every question
 
@@ -134,8 +135,8 @@ own password the first time you sign in.
 
 **See what visitors see.** In the staff console, choose **View public page ↗**. It opens your space's public page.
 
-**Copy your keys off the server today.** Setup made keys that exist nowhere else. Without `age-identity.txt` and `.env`
-nobody can open your backups if this server dies. Follow
+**Copy your keys off the server today.** The last page of setup names three files that exist nowhere else: the
+platform key, the restore key and `.env`. If this server dies and you have no copy, nobody can open your backups. Follow
 [Copy the keys off the server](hosting/backups.md#copy-the-keys-off-the-server).
 
 ## Step 5 — Make it useful

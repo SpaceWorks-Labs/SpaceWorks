@@ -9,7 +9,7 @@ type Props = { field: SecretField; state?: SecretState; value: string; clear: bo
 
 /** "changed <when> by <who>" as one message, the relative time kept as its own element. */
 function ChangedStamp({ at, by }: { at: string; by?: string | null }) {
-  const when = <RelativeTime date={at} exact />;
+  const when = <RelativeTime date={at} inline exact />;
   return by ? <Trans>changed {when} by {by}</Trans> : <Trans>changed {when}</Trans>;
 }
 

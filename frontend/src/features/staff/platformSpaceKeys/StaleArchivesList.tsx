@@ -28,7 +28,7 @@ export function StaleArchivesList({ card, rows }: { card: HealthCard; rows: Stal
     {rows.map(row => {
       const working = row.job?.state === "queued" || row.job?.state === "running";
       return <ListRow key={row.id} title={t`Archive ${ph({ id: row.id.slice(0, 8) })}`}
-        meta={<>{row.completed_at ? <Trans>made <RelativeTime date={row.completed_at} exact /></Trans> : t`not finished`}
+        meta={<>{row.completed_at ? <Trans>made <RelativeTime date={row.completed_at} inline exact /></Trans> : t`not finished`}
           {row.job?.error_code ? ` · ${errorLabel(row.job.error_code)}` : ""}</>}
         right={<div className="flex flex-wrap items-center gap-2">
           {row.job ? <StatusPill label={jobLabel(row.job)} tone={TONES[row.job.state]} /> : null}

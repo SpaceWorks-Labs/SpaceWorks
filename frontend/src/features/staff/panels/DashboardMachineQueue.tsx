@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
 import { machineStatusLabel } from "./machine/machineStatusLabel";
@@ -46,7 +47,7 @@ export function DashboardMachineQueue({ makerspaceId, slug, single, guest, enabl
       {!enabled ? <p role="alert">{t`This queue is unavailable because its module is disabled.`}</p> : null}
       {enabled && !maintenance && !allJobs && types.isSuccess && !printer ? <p>{t`No built-in printer type is available in your scope.`}</p> : null}
       {scheduleRows?.map(row => <ListRow key={row.id} title={`${row.machine_name}: ${row.description}`}
-        href={consoleSessionHref(`${baseHref}?machine=${row.machine_id}&detail_tab=Maintenance`)} meta={<>{t`Due `}<RelativeTime date={row.next_due} /></>}
+        href={consoleSessionHref(`${baseHref}?machine=${row.machine_id}&detail_tab=Maintenance`)} meta={<><Trans>Due <RelativeTime date={row.next_due} inline /></Trans></>}
         right={<StatusPill label={t`Overdue`} tone="danger" />} />)}
       {jobRows?.map(row => <ListRow key={row.id} title={row.title} right={<StatusBadge status={row.status} label={machineStatusLabel(row.status)} />}
         href={allJobs ? consoleSessionHref(`${baseHref}?job=${row.id}`) : printer ? consoleSessionHref(`${staffTabPath("machines", guest, slug, single, `${machineTypeSegment(printer)}/queue`)}?job_status=${statuses[queue]}`) : undefined}

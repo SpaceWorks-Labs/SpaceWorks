@@ -11,7 +11,7 @@ import { isRetryable } from "../../../lib/api/errors";
 
 /** "Last changed <when> by <who>." as one message, the relative time kept as its own element. */
 function ChangeStamp({ at, by }: { at: string; by: string | null }) {
-  const when = <RelativeTime date={at} exact />;
+  const when = <RelativeTime date={at} inline exact />;
   return by ? <Trans>Last changed {when} by {by}.</Trans> : <Trans>Last changed {when}.</Trans>;
 }
 

@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { DetailLayout } from "../../components/layouts";
@@ -128,7 +129,7 @@ function ApiClientRow({ client, scopeOptions, scopesLoading, updatePending, upda
     <ListRow title={client.label} identity={{ kind: "icon", icon: "Settings", tone: "accent" }}
       meta={<span className="grid gap-1"><span className="break-all tabular-nums">{client.client_id}</span>
         <span>{client.allowed_origins.length ? client.allowed_origins.join(", ") : t`No browser origins configured.`}</span>
-        <span>{t`Created `}<RelativeTime date={client.created_at} /> · {client.last_seen_at ? <>{t`Last used `}<RelativeTime date={client.last_seen_at} /></> : t`Never used`}</span></span>}
+        <span><Trans>Created <RelativeTime date={client.created_at} inline /></Trans> · {client.last_seen_at ? <><Trans>Last used <RelativeTime date={client.last_seen_at} inline /></Trans></> : t`Never used`}</span></span>}
       right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={client.is_active ? t`Active` : t`Inactive`} tone={client.is_active ? "success" : "neutral"} />
         {client.client_type === "peer" ? <StatusPill label={t`Another space`} /> : null}
         <StatusPill label={plural(ph({ scopesCount: client.scopes.length }), { one: "# scope", other: "# scopes" })} />

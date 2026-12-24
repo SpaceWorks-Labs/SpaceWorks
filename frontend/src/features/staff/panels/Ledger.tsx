@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useEffect, useMemo, useState } from "react";
 
@@ -117,7 +118,7 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
     return <ListRow key={`${row.source}-${row.reference_id}-${index}`} title={`${row.item_name} ×${row.quantity}`}
       identity={{ kind: "avatar", name: row.holder, seed: row.holder }}
       href={!aggregate && row.request_id ? link("requests", { id: row.request_id }) : undefined}
-      meta={<>{row.holder} · {row.container ? t`Box: ${ph({ container: row.container })} · ` : ""}{t`${ph({ sourceLabel: sourceLabels[row.source] })} · Out since `}{row.since ? <RelativeTime date={row.since} exact /> : t`unknown`}<UnitLines row={row} />{aggregate ? t` · Makerspace ${ph({ makerspaceId: row.makerspace_id })}` : null}</>}
+      meta={<>{row.holder} · {row.container ? t`Box: ${ph({ container: row.container })} · ` : ""}{sourceLabels[row.source]}{" · "}{row.since ? <Trans>Out since <RelativeTime date={row.since} inline exact /></Trans> : t`Out since unknown`}<UnitLines row={row} />{aggregate ? t` · Makerspace ${ph({ makerspaceId: row.makerspace_id })}` : null}</>}
       right={<span className="flex flex-wrap items-center justify-end gap-2">
         <StatusPill tone={isOverdue(row.due, now) ? "danger" : "neutral"} label={isOverdue(row.due, now) ? plural(ph({ days: Math.max(1, Math.ceil((now - new Date(row.due!).getTime()) / 86400000)) }), { one: "Overdue # day", other: "Overdue # days" }) : row.due ? t`Due ${ph({ due: formatDate(row.due) })}` : t`No due date`} />
         {itemHref ? <RouteLink className="text-sm font-semibold underline" href={itemHref}>{t`Item`}</RouteLink> : null}

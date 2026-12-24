@@ -50,11 +50,11 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
     {card.suspended ? <p className="text-sm text-danger">{t`Suspended: ${ph({ suspendedReason: card.suspended.reason })}`}</p> : null}
     {card.read_only ? <p className="text-sm text-ink">{card.read_only.source === "trial_expired" ? t`Read-only (trial ended): ${ph({ readOnlyReason: card.read_only.reason })}` : card.read_only.source === "payment_overdue" ? t`Read-only (payment overdue): ${ph({ readOnlyReason: card.read_only.reason })}` : t`Read-only: ${ph({ readOnlyReason: card.read_only.reason })}`}</p> : null}
     {card.schedule ? <p className="text-sm text-ink">
-      {card.schedule.archive_on ? <><Trans>Archives <RelativeTime date={card.schedule.archive_on} exact />.</Trans>{" "}</> : null}
-      {card.schedule.purge_due_at ? <Trans>Purge due <RelativeTime date={card.schedule.purge_due_at} exact />.</Trans> : null}
+      {card.schedule.archive_on ? <><Trans>Archives <RelativeTime date={card.schedule.archive_on} inline exact />.</Trans>{" "}</> : null}
+      {card.schedule.purge_due_at ? <Trans>Purge due <RelativeTime date={card.schedule.purge_due_at} inline exact />.</Trans> : null}
     </p> : null}
     {card.schedule?.last_schedule_error_at ? <p className="text-sm text-danger">
-      <Trans>The last scheduled archive or purge attempt failed <RelativeTime date={card.schedule.last_schedule_error_at} exact />.</Trans>
+      <Trans>The last scheduled archive or purge attempt failed <RelativeTime date={card.schedule.last_schedule_error_at} inline exact />.</Trans>
     </p> : null}
     {own ? <p className="text-sm text-muted">{t`Unlimited (own space)`}</p> : <div className="grid gap-1">
       <div className="flex items-center justify-between gap-2 text-sm"><span className="text-muted">{top && peak !== null ? t`Highest usage: ${ph({ limitLabel: limitLabel(top.key, top.label) })}` : t`Highest usage`}</span>
@@ -70,7 +70,7 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
       <Fact label={t`Modules`}>{card.modules.length}</Fact>
       <Fact label={t`Managers`}>{card.managers.length ? card.managers.map(row => row.name || row.email).join(", ") : t`None`}</Fact>
       {card.plan ? <Fact label={t`Plan`}>{card.plan.trial_ends_at
-        ? <Trans>{ph({ name: card.plan.name })} · trial ends <RelativeTime date={card.plan.trial_ends_at} exact /></Trans> : card.plan.name}</Fact> : null}
+        ? <Trans>{ph({ name: card.plan.name })} · trial ends <RelativeTime date={card.plan.trial_ends_at} inline exact /></Trans> : card.plan.name}</Fact> : null}
     </dl>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" onClick={onDetails}>{t`Details`}</button>

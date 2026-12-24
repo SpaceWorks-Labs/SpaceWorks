@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
 
@@ -113,5 +114,5 @@ export function StatusResult({ isPending, error, status, onRetry }: {
   if (isPending) return <LogoLoader label={t`Loading print status`} size={48} className="min-h-60 py-3" />;
   if (error) return <ErrorBlock error={new Error(error.message || t`Couldn't load your print status. Try again.`)} onRetry={onRetry} />;
   return status ? <div className="grid gap-5"><div><h3 className="title-section break-words">{status.title}</h3>
-    <p className="mt-1 text-sm text-muted">{t`Created `}<RelativeTime date={status.created_at} /></p></div><StatusStepper status={status} /></div> : null;
+    <p className="mt-1 text-sm text-muted"><Trans>Created <RelativeTime date={status.created_at} inline /></Trans></p></div><StatusStepper status={status} /></div> : null;
 }

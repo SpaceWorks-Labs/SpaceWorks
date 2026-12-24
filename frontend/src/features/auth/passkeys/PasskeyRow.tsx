@@ -17,7 +17,7 @@ export function PasskeyRow({ passkey, busy, onRename, onRemove }: {
   const title = passkey.name || t`Passkey`;
   const meta = <span className="flex flex-wrap gap-x-2 gap-y-1">
     <span>{t`Added ${ph({ date: date(passkey.created_at) })}`}</span>
-    <span>{passkey.last_used_at ? <Trans>Last used <RelativeTime date={passkey.last_used_at} /></Trans> : t`Not used yet`}</span>
+    <span>{passkey.last_used_at ? <Trans>Last used <RelativeTime date={passkey.last_used_at} inline /></Trans> : t`Not used yet`}</span>
     {passkey.backed_up ? <span>{t`Synced across your devices`}</span> : null}
     {passkey.usable_here ? null : <span>{t`Works only on ${ph({ rpId: passkey.rp_id })}`}</span>}
   </span>;

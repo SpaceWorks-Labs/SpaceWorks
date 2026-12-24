@@ -23,7 +23,7 @@ export function KeyJobsList({ jobs }: { jobs: KeyJob[] }) {
     const detail = progress(job);
     return <ListRow key={job.id}
       title={t`${ph({ jobLabel: jobLabels()[job.kind] })} · version ${ph({ fromVersion: job.from_version ?? "–" })} → ${ph({ toVersion: job.to_version })}`}
-      meta={<Trans>started <RelativeTime date={job.started_at} exact /> · {detail}</Trans>}
+      meta={<Trans>started <RelativeTime date={job.started_at} inline exact /> · {detail}</Trans>}
       right={<StatusPill label={labels[job.status]} tone={TONES[job.status]} />} />;
   })}
   </div>;

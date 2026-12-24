@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
@@ -55,7 +56,7 @@ function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, r
       {readings(status).length ? <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">{readings(status).map(([key, value]) => <div key={key} className="flex gap-1">
         <dt className="text-muted">{humanKey(key)}</dt><dd className="tabular-nums">{value}</dd></div>)}</dl> : null}
       <p className="text-xs text-muted">{status.power === "on" ? `${t`Power on`} · ` : status.power === "off" ? `${t`Power off`} · ` : ""}
-        {status.area_clear === false ? `${t`Work area not clear`} · ` : ""}{t`Reported `}<RelativeTime date={observedIso(status.observed_at)} /></p>
+        {status.area_clear === false ? `${t`Work area not clear`} · ` : ""}<Trans>Reported <RelativeTime date={observedIso(status.observed_at)} inline /></Trans></p>
     </div> : <p className="text-sm text-muted">{t`The bridge has not reported on this target yet.`}</p>}
     {recent.length ? <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Last events`}</summary>
       <ul className="mt-2 grid gap-1">{recent.map(event => <li key={event.id} className="flex flex-wrap gap-2 text-muted"><span>{event.event_type}</span><RelativeTime date={event.observed_at} /></li>)}</ul></details> : null}

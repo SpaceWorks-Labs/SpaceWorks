@@ -18,13 +18,13 @@ type Acting =
 
 /** "<space> · asked <when>" / " · decided <when>": each clause one message, the relative time kept as an element. */
 function Asked({ at, space }: { at: string; space?: string }) {
-  const when = <RelativeTime date={at} exact />;
+  const when = <RelativeTime date={at} inline exact />;
   return space ? <Trans>{space} · asked {when}</Trans> : <Trans>asked {when}</Trans>;
 }
 
 function Decided({ at }: { at: string | null }) {
   if (!at) return null;
-  const when = <RelativeTime date={at} exact />;
+  const when = <RelativeTime date={at} inline exact />;
   return <Trans> · decided {when}</Trans>;
 }
 

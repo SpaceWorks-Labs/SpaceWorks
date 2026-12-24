@@ -122,7 +122,7 @@ export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
         {active.data?.map((claim) => (
           <ListRow key={claim.id} title={claim.member_display_name}
             identity={{ kind: "avatar", name: claim.member_display_name, seed: String(claim.membership_id) }}
-            meta={<span className="flex flex-wrap items-center gap-2"><StatusPill label={t`Active`} tone="success" /><span><Trans>Expires <RelativeTime date={claim.expires_at} /></Trans></span></span>}
+            meta={<span className="flex flex-wrap items-center gap-2"><StatusPill label={t`Active`} tone="success" /><span><Trans>Expires <RelativeTime date={claim.expires_at} inline /></Trans></span></span>}
             right={<button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevokeClaim(claim)}>{t`Revoke`}</button>} />
         ))}
         {active.isLoading ? <LogoLoader label={t`Loading active claim codes…`} size={48} className="min-h-16 py-3" /> : null}

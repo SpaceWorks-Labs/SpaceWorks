@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { t } from "@lingui/core/macro";
 import { machineStatusLabel } from "./machine/machineStatusLabel";
 import { useState } from "react";
@@ -43,7 +44,7 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
         { label: t`Revoked on this page`, value: rows.filter(device => device.status === "revoked").length }]}
       body={{ kind: "rows", rows: rows.map(device => <ListRow key={device.id} title={device.name} onClick={() => setSelectedId(device.id)}
         identity={{ kind: "icon", icon: "Settings", tone: "accent" }}
-        meta={<>{deviceKindLabel(device.kind)} · {device.last_seen_at ? <>{t`Last seen `}<RelativeTime date={device.last_seen_at} /></> : t`No heartbeat yet`}</>}
+        meta={<>{deviceKindLabel(device.kind)} · {device.last_seen_at ? <><Trans>Last seen <RelativeTime date={device.last_seen_at} inline /></Trans></> : t`No heartbeat yet`}</>}
         right={<StatusPill label={device.status === "active" ? device.offline_since ? t`Offline` : t`Online` : machineStatusLabel(device.status)}
           tone={isOnline(device) ? "success" : device.status === "revoked" ? "danger" : "warn"} />} />) }}
       pagination={{ page, pageSize: 24, count: devices.data?.count ?? 0, onChange: next => { setSelectedId(null); setPage(next); } }}

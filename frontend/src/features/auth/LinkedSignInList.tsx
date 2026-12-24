@@ -42,7 +42,7 @@ export function LinkedSignInList() {
     <p className="text-sm text-muted">{t`Accounts you can sign in with besides your email. Unlink any you no longer use.`}</p>
     {rows.length ? <ul className="grid gap-3">{rows.map(row => <li key={row.provider}><ListRow title={signInProviderName(row.provider, config)}
       identity={{ kind: "icon", icon: "KeyRound", tone: "neutral" }}
-      meta={<Trans>Linked <RelativeTime date={row.created_at} /></Trans>}
+      meta={<Trans>Linked <RelativeTime date={row.created_at} inline /></Trans>}
       right={<button type="button" className="desk-button min-h-11" disabled={unlink.isPending} aria-label={t`Unlink ${ph({ signInProviderName: signInProviderName(row.provider, config) })}`}
         onClick={() => setRemoving(row)}>{t`Unlink`}</button>} /></li>)}</ul>
       : <EmptyState message={t`No sign-in accounts are linked.`} />}

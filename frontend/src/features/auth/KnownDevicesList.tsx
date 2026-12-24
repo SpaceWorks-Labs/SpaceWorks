@@ -46,7 +46,7 @@ export function KnownDevicesList() {
       : t`After a sign-in passes the extra check, we remember that browser so it isn't asked every time. A remembered device never skips two-step sign-in. Forget any you don't recognise.`}</p>
     {devices.length ? <ul className="grid gap-3">{devices.map(device => <li key={device.id}><ListRow title={label(device)}
       identityContent={<span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-accent-ink"><Smartphone size={20} /></span>}
-      meta={<Trans>Last checked <RelativeTime date={device.last_verified_at} /></Trans>}
+      meta={<Trans>Last checked <RelativeTime date={device.last_verified_at} inline /></Trans>}
       right={<div className="flex flex-wrap items-center gap-2">
         {device.current ? <StatusPill tone="info" label={t`This device`} /> : null}
         <button type="button" className="desk-button min-h-11" disabled={forget.isPending} aria-label={t`Forget ${ph({ label: label(device) })}`}

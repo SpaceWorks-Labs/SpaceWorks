@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
@@ -15,7 +16,7 @@ export function ItemWaitlist({ makerspaceId, productId }: { makerspaceId: number
       : !rows.length ? <EmptyState message={t`Nobody is waiting for this item.`} />
       : rows.map(entry => <ListRow key={entry.id} title={[entry.status === "offered" ? t`Offer held` : t`Place ${ph({ position: entry.position ?? "-" })}`, entry.member_name].filter(Boolean).join(" · ")}
         identity={{ kind: "icon", icon: entry.status === "offered" ? "Clock" : "Circle", tone: entry.status === "offered" ? "info" : "neutral" }}
-        meta={<><span className="tabular-nums">×{entry.quantity}</span> {t` · joined `}<RelativeTime date={entry.created_at} />
+        meta={<><span className="tabular-nums">×{entry.quantity}</span>{" · "}<Trans>joined <RelativeTime date={entry.created_at} inline /></Trans>
           {entry.status === "offered" && entry.offer_expires_at ? <> {t` · held until ${ph({ offerExpiresAt: formatWhen(entry.offer_expires_at) })}`}</> : null}</>}
         right={<StatusPill label={entry.status === "offered" ? t`Offered` : entry.status === "claimed" ? t`Claimed` : t`Waiting`}
           tone={entry.status === "offered" ? "info" : entry.status === "claimed" ? "success" : "neutral"} />} />)}

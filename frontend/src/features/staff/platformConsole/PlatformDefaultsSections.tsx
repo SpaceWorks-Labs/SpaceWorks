@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, ErrorText, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
@@ -45,7 +46,7 @@ export function PlatformAdminsSection() {
   if (!admins.length) return <EmptyState message={t`No platform admins found.`} />;
   return <ul className="grid gap-2" aria-label={t`Platform admins`}>
     {admins.map(admin => <li key={admin.id}><ListRow title={admin.username}
-      meta={admin.last_login ? <span>{t`Last signed in`} <RelativeTime date={admin.last_login} /></span> : <span>{t`Never signed in`}</span>}
+      meta={admin.last_login ? <span><Trans>Last signed in <RelativeTime date={admin.last_login} inline /></Trans></span> : <span>{t`Never signed in`}</span>}
       right={<div className="flex flex-wrap justify-end gap-1">
         <StatusPill label={admin.is_active ? t`Active` : t`Disabled`} tone={admin.is_active ? "success" : "neutral"} />
         <StatusPill label={admin.mfa_enabled ? t`Two-step on` : t`Two-step off`} tone={admin.mfa_enabled ? "success" : "warn"} />

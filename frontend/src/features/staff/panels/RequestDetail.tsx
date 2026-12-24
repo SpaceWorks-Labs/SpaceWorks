@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { formatDateTime, formatNumber } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useContext, type ReactNode } from "react";
@@ -44,7 +45,7 @@ export function RequestDetail({ row, timeZone, canViewAudit, primary, secondary,
   }}><DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={640}
     title={t`Request #${ph({ id: row.id })}`} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }}
     status={<StatusBadge status={row.status} label={requestStatusLabel(row.status)} />} meta={[row.requester_display || row.requester_username,
-      row.return_due_at ? <span>{t`Due `}<RelativeTime date={row.return_due_at} /></span> : t`No due date set`]}
+      row.return_due_at ? <span><Trans>Due <RelativeTime date={row.return_due_at} inline /></Trans></span> : t`No due date set`]}
     actions={{ overflow: menu }} tabs={tabs} activeTab={active} state={{ status: "ready" }}
     main={active === "evidence" ? <RequestEvidence row={row} /> : active === "timeline" ? <RequestTimelineBlock requestId={row.id} /> : <div className="grid gap-6">
       {row.status === "cancelled" || row.status === "expired" ? <p className="rounded-xl border border-line p-4 text-sm text-muted">{row.status === "expired"

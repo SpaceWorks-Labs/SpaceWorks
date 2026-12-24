@@ -19,7 +19,7 @@ export function SpacePlanUsage({ makerspaceId }: { makerspaceId: number }) {
     <header className="grid gap-1">
       <h3 id="space-plan-title" className="title-section">{data.plan ? data.plan.name : t`No plan`}</h3>
       {data.plan?.description ? <p className="text-sm text-muted">{data.plan.description}</p> : null}
-      {data.trial_ends_at ? <p className="text-sm text-ink"><Trans>Trial ends <RelativeTime date={data.trial_ends_at} exact /></Trans></p> : null}
+      {data.trial_ends_at ? <p className="text-sm text-ink"><Trans>Trial ends <RelativeTime date={data.trial_ends_at} inline exact /></Trans></p> : null}
     </header>
     {data.read_only_reason ? <Callout size="inline" tone="danger" lead={t`This space is read-only.`} body={data.read_only_reason} /> : null}
     {data.warnings.length ? <ul className="grid gap-2" aria-label={t`Plan warnings`}>

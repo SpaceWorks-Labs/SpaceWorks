@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { publicWidgetVisible, type PublicStatsCurrentLoan, type PublicStatsHardware, type PublicStatsPrinting, type PublicStatsVisibility } from "./api";
 import { DataTable, EmptyState, ListRow, RelativeTime, StatusPill } from "../../components/ui";
@@ -57,7 +58,7 @@ export function HardwareSection({ hardware, visibility }: { hardware: PublicStat
 
 export function CurrentLoansSection({ loans }: { loans: PublicStatsCurrentLoan[] }) {
   return <Section title={t`Out right now`}>{loans.length ? <div className="grid gap-3">{loans.map((loan, index) => <ListRow key={`${loan.item_name}-${index}`}
-    title={loan.item_name} meta={<>{t`With ${ph({ holderName: loan.holder_name })}`}{loan.since ? <span className="block">{t`Borrowed `}<RelativeTime date={loan.since} /></span> : null}</>}
+    title={loan.item_name} meta={<>{t`With ${ph({ holderName: loan.holder_name })}`}{loan.since ? <span className="block"><Trans>Borrowed <RelativeTime date={loan.since} inline /></Trans></span> : null}</>}
     right={<StatusPill label={loan.due ? t`Due ${ph({ due: formatDate(loan.due) })}` : t`No due date`} tone="accent" />} />)}</div>
     : <EmptyState message={t`No public tools are currently out. Browse inventory to borrow something.`} />}</Section>;
 }

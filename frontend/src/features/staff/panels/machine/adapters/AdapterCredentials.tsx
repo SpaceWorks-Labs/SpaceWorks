@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ function CredentialRow({ row, makerspaceId }: { row: Credential; makerspaceId: n
     <div className="flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1"><p className="title-section break-words">{name}</p>
         <p className="text-sm text-muted">{row.kind === "pin" ? t`PIN` : t`NFC tag`}{row.label ? ` · ${row.label}` : ""}{" · "}
-          {row.last_used_at ? <>{t`Used `}<RelativeTime date={row.last_used_at} /></> : t`Never used`}</p></div>
+          {row.last_used_at ? <><Trans>Used <RelativeTime date={row.last_used_at} inline /></Trans></> : t`Never used`}</p></div>
       {row.disabled_at ? <StatusPill label={t`Disabled`} tone="neutral" /> : locked ? <StatusPill label={t`Locked after wrong tries`} tone="warn" /> : <StatusPill label={t`Active`} tone="success" />}
       {row.disabled_at ? null : <button type="button" className="desk-button" aria-label={row.kind === "pin" ? t`Disable PIN for ${name}` : t`Disable NFC tag for ${name}`} onClick={() => { disable.reset(); setConfirming(true); }}>{t`Disable`}</button>}
     </div>

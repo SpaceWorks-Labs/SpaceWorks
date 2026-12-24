@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 // The machine-type integration foundation (`machines.integrations`, off by default): bind the
 // printer agent to this type, switch it on, and read the live status its printers report.
 import { LogoLoader } from "../../../../../components/LogoLoader";
@@ -55,7 +56,7 @@ function StatusTable({ rows, loading, error }: { rows: IntegrationStatus[]; load
         <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1 text-ink">{row.device_name} · {row.machine_name}</strong>
           <StatusPill tone={snap?.state === "printing" ? "accent" : snap?.state === "error" || snap?.state === "failed" ? "danger" : "neutral"}
             label={snap ? states[snap.state] ?? t`Unknown status` : t`No status yet`} /></div>
-        <span className="text-muted">{row.last_seen_at ? <>{t`Last seen `}<RelativeTime date={row.last_seen_at} /></> : t`No heartbeat yet`}
+        <span className="text-muted">{row.last_seen_at ? <><Trans>Last seen <RelativeTime date={row.last_seen_at} inline /></Trans></> : t`No heartbeat yet`}
           {snap?.progress_percent != null ? ` · ${snap.progress_percent}%` : ""}
           {snap?.layer_total ? ` · ${t`layer ${ph({ layerCurrent: snap.layer_current ?? 0 })} of ${ph({ layerTotal: snap.layer_total })}`}` : ""}</span>
         {temps ? <span className="text-muted">{temps}</span> : null}

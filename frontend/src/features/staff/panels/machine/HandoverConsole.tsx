@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -72,7 +73,7 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
       const late = row.completed_at ? now - Date.parse(row.completed_at) >= UNCOLLECTED_AFTER_MS : false;
       return <ListRow key={row.id} title={row.title}
         identity={{ kind: "avatar", name: requester(row), seed: String(row.requester?.id ?? requester(row)) }}
-        meta={<span className="grid gap-2"><span>{requester(row)}{row.machine?.name ? ` · ${row.machine.name}` : ""}{row.completed_at ? <> {t` · finished `}<RelativeTime date={row.completed_at} exact /></> : null}</span>
+        meta={<span className="grid gap-2"><span>{requester(row)}{row.machine?.name ? ` · ${row.machine.name}` : ""}{row.completed_at ? <>{" · "}<Trans>finished <RelativeTime date={row.completed_at} inline exact /></Trans></> : null}</span>
           {payment ? <StatusPill label={payment.label} tone={payment.paid ? "success" : "warn"} /> : null}
           <ChargeSettle makerspaceId={makerspaceId} charge={row.payment} invalidateKeys={changedLists} /></span>}
         right={<span className="flex flex-wrap items-center gap-2">

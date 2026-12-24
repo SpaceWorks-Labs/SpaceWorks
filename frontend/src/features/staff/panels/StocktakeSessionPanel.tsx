@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
@@ -104,7 +105,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   </>;
   if (openId) return <><DetailLayout title={selected?.notes || t`Stocktake session`} back={{ label: t`All counts`, onClick: close }}
     identity={{ kind: "icon", icon: "Circle", tone: "accent" }} status={selected ? <StatusPill label={stocktakeStatusLabel(selected.status)} /> : undefined}
-    meta={selected ? [`#${selected.id}`, selected.started_at ? <>{t`Started `}<RelativeTime date={selected.started_at} /></> : "", selected.blind ? t`Blind count` : t`Expected shown`] : undefined}
+    meta={selected ? [`#${selected.id}`, selected.started_at ? <><Trans>Started <RelativeTime date={selected.started_at} inline /></Trans></> : "", selected.blind ? t`Blind count` : t`Expected shown`] : undefined}
     state={inventoryQueryState(session, "this count")} actions={{ primary: selected ? nextAction(selected) : undefined, overflow: selected ? cancelAction(selected) : undefined }}
     main={<CountSection makerspace={makerspace} stocktakeId={openId} readOnly={selected ? !canCount(selected.status) : undefined} />} />{detail}</>;
   return <><QueryErrors queries={[containers, schedules]} />{<ListLayout header={{ title: t`Stocktake`, subtitle: t`Count what's on the shelves and fix the numbers.`, primary: add,
@@ -115,7 +116,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     filteredEmpty={{ message: list.values.status === "completed" ? t`Nothing waiting for approval.` : t`No counts in this stage.`, action: { label: t`Clear filters`, href: href("") } }}
     tabs={["", "draft", "counting", "completed", "approved", "applied", "cancelled"].map(key => ({ key, label: ({ "": t`All`, draft: t`Draft`, counting: t`Counting`, completed: t`Needs approval`, approved: t`Ready to apply`, applied: t`Applied`, cancelled: t`Cancelled` } as Record<string, string>)[key], href: href(key) }))} activeTab={list.values.status}
     body={{ kind: "rows", rows: stocktakes.results.map(row => <ListRow key={row.id} title={row.notes || t`Count of ${ph({ label: containers.data?.results.find(container => container.id === row.container)?.label ?? t`all containers` })}`}
-      identity={{ kind: "icon", icon: "Circle", tone: "accent" }} meta={<>#{row.id} · {row.container ? containers.data?.results.find(container => container.id === row.container)?.label : t`All containers`}{row.started_at ? <> {t` · Started `}<RelativeTime date={row.started_at} /></> : null}{row.lines ? ` · ${plural(ph({ linesCount: row.lines.length }), { one: "# line counted", other: "# lines counted" })}` : ""}</>}
+      identity={{ kind: "icon", icon: "Circle", tone: "accent" }} meta={<>#{row.id} · {row.container ? containers.data?.results.find(container => container.id === row.container)?.label : t`All containers`}{row.started_at ? <>{" · "}<Trans>Started <RelativeTime date={row.started_at} inline /></Trans></> : null}{row.lines ? ` · ${plural(ph({ linesCount: row.lines.length }), { one: "# line counted", other: "# lines counted" })}` : ""}</>}
       onClick={() => setParams(current => { current.set("session", String(row.id)); return current; })}
       right={<div className="flex items-center gap-3"><StatusPill label={stocktakeStatusLabel(row.status)} />
         {(() => { const next = canCount(row.status) ? undefined : nextAction(row);

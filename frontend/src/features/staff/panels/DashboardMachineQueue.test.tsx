@@ -57,3 +57,9 @@ it("hides an already-cached maintenance list when its module becomes disabled", 
   expect(screen.queryByText(/Private laser/)).not.toBeInTheDocument();
   expect(staffRequest).not.toHaveBeenCalled();
 });
+it("reads the due date as one sentence (screens-06-r2 F7)", async () => {
+  const soon = new Date(); soon.setDate(soon.getDate() + 2);
+  staffRequest.mockResolvedValue({ count: 30, results: [{ id: 5, machine_id: 9, machine_name: "Laser", description: "Clean optics", next_due: soon.toISOString() }] });
+  mount("maintenance_overdue");
+  expect((await screen.findByText("in 2 days")).parentElement).toHaveTextContent("Due in 2 days");
+});

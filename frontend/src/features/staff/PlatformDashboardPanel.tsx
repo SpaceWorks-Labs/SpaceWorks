@@ -47,7 +47,7 @@ export function PlatformDashboardPanel() {
     : attention ? { size: "banner", tone: "danger", lead: attention.message, body: t`Review this check before your next deployment change.`, action: { label: t`Open in control panel`, href: problemHref(attention) } } : undefined;
   return <><KeyCopyReminder />{<DashboardLayout header={{ title: t`Platform overview`, eyebrow: t`Space Works`,
     subtitle: t`Usage totals cover every live makerspace.`,
-    meta: data ? <Trans>Checked <RelativeTime date={data.checked_at} /></Trans> : undefined,
+    meta: data ? <Trans>Checked <RelativeTime date={data.checked_at} inline /></Trans> : undefined,
     secondary: { label: t`Run checks now`, onClick: refresh, disabled: dashboard.isFetching || problems.isFetching, disabledReason: t`Checks are running.` } }}
     callout={callout}
     state={state} stats={data ? Object.entries(data.tenants_by_state).map(([name, value]) => ({ label: spaceStateStatLabel(name), value })) : []}
@@ -59,7 +59,7 @@ export function PlatformDashboardPanel() {
     main={[
       { title: t`Problems`, empty: { message: t`All checks passed. Run checks again after a deployment change.` },
         content: problems.isLoading ? <LiveStatus>{t`Running checks…`}</LiveStatus> : problems.isError ? <EmptyState message={isRetryable(problems.error) ? (t`Couldn't load problems. Try again.`) : (problems.error instanceof Error ? problems.error.message : t`This content is no longer available for your access.`)} action={isRetryable(problems.error) ? { label: t`Retry`, onClick: () => { void problems.refetch(); } } : undefined} />
-          : <div className="grid gap-3"><p className="text-sm text-muted">{problems.data ? <Trans>Checked <RelativeTime date={problems.data.checked_at} />.</Trans> : null}{" "}{t`Checks also run every 15 minutes through the platform scheduler.`}</p>
+          : <div className="grid gap-3"><p className="text-sm text-muted">{problems.data ? <Trans>Checked <RelativeTime date={problems.data.checked_at} inline />.</Trans> : null}{" "}{t`Checks also run every 15 minutes through the platform scheduler.`}</p>
             {problems.data?.results.map((row, index) => <ListRow key={`${row.key}:${row.makerspace_id}:${index}`} title={row.message}
               meta={<StatusPill tone={row.status === "error" ? "danger" : row.status === "warn" ? "warn" : "success"} label={row.status === "ok" ? t`OK` : row.status === "warn" ? t`Warning` : t`Error`} />}
               right={<a className="desk-button" href={problemHref(row)}>{t`Open in control panel`}</a>} />)}</div>,

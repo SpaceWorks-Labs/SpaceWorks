@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Callout, RelativeTime } from "../../../components/ui";
@@ -11,7 +12,7 @@ export function DeviceEnrollmentModal({ grant, onClose }: { grant: EnrollmentGra
     onCancel={onClose} leaveGuard={copied ? undefined : t`This token cannot be shown again. If you have not copied it, you will need to issue a new one.`} footer={{ next: { label: t`I’ve copied it`, onClick: onClose } }} work={<div className="grid gap-4">
     <Callout size="inline" tone="warn" lead={t`Copy this now.`} body={t`It won’t be shown again.`} />
     <p>{t`Copy this bearer token to the device now. Closing discards it; it cannot be read again.`}</p>
-    <p className="text-sm text-muted">{t`Purpose: ${ph({ purpose: grant.purpose })} · Expires `}<RelativeTime date={grant.expires_at} /></p>
+    <p className="text-sm text-muted"><Trans>Purpose: {ph({ purpose: grant.purpose })} · Expires <RelativeTime date={grant.expires_at} inline /></Trans></p>
     <label>{t`Enrollment identifier`}<input className="desk-input block w-full" readOnly value={grant.enrollment_id} /></label>
     <label>{t`Enrollment token`}<textarea className="desk-input block min-h-32 w-full bg-ink text-panel tabular-nums slashed-zero tracking-wide" readOnly value={grant.token} /></label>
     <button className="desk-button mt-3" onClick={async () => {

@@ -158,7 +158,7 @@ function RefundList({ refunds }: { refunds: PaymentRow["refunds"] }) {
         {refund.reason ? ` · ${refund.reason}` : ""}
         {refund.method ? ` · ${paymentMethodLabel(refund.method)}` : ""}
         {refund.reference ? ` · ${refund.reference}` : ""}
-        {refund.refunded_at ? <>{" · "}<Trans>Returned <RelativeTime date={refund.refunded_at} /></Trans></> : null}
+        {refund.refunded_at ? <>{" · "}<Trans>Returned <RelativeTime date={refund.refunded_at} inline /></Trans></> : null}
       </>}
       right={<StatusPill label={statusLabels[refund.status]}
         tone={refund.status === "succeeded" ? "success" : refund.status === "failed" ? "danger" : "warn"} />} />)}

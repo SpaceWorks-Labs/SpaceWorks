@@ -33,14 +33,14 @@ describe("registration queue", () => {
     expect(await screen.findByText("Ada")).toBeInTheDocument();
     expect(screen.getByText("Unnamed registration")).toBeInTheDocument();
     expect(screen.getAllByText(`Event ${formatDateTime("2026-12-01T18:00:00Z")} · registered ${formatDateTime("2026-11-20T09:00:00Z")}`).length).toBe(2);
-    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Give a place" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve Ada" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Give a place to / })).toBeInTheDocument();
   });
 
   it("approves once and refreshes the queue", async () => {
     showQueue();
     const reads = () => api.staffRequest.mock.calls.filter(([path, init]) => String(path).includes("registration-queue") && !init?.method).length;
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve Ada" }));
     const before = reads();
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/event-registrations/5/approve/", expect.objectContaining({ method: "POST" })));
     await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(before));
@@ -48,7 +48,7 @@ describe("registration queue", () => {
 
   it("turns down only after the confirm that says the person is told", async () => {
     showQueue();
-    fireEvent.click(await screen.findByRole("button", { name: "Turn down" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn down Ada" }));
     const confirm = await screen.findByRole("dialog", { name: "Turn down registration" });
     expect(within(confirm).getByText("Ada will be told their registration for Build night was not approved.")).toBeInTheDocument();
     expect(api.staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
@@ -82,7 +82,7 @@ describe("registration queue", () => {
     api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST"
       ? Promise.reject(new StructuredApiError(409, { detail: "The event is full." })) : queue());
     showQueue();
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve Ada" }));
     expect(await screen.findByText("The event is full.")).toBeInTheDocument();
     expect(screen.getByText("Ada")).toBeInTheDocument();
   });

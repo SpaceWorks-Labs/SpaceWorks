@@ -55,6 +55,9 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   const invited = Boolean(invite?.valid);
   const inviteEnded = Boolean(inviteCode) && invite?.valid === false;
   const blocked = mode === "closed" || (mode === "invite_only" && !invited);
+  // Only the default plan is shut: the space is not, and a listed plan can still be joined.
+  const pickAnother = blocked && !chosen && !invited && !["closed", "invite_only"].includes(settings.join_mode)
+    && plans.some((item) => !["closed", "invite_only"].includes(item.join_mode ?? settings.join_mode));
   const plan = chosen ? { name: chosen.name, amount: chosen.amount, currency: chosen.currency } : settings.default_plan;
   const paid = showPrice && (Number(plan?.amount ?? 0) > 0 || Number(chosen?.joining_fee ?? settings.joining_fee) > 0);
   const payFirst = paid && settings.payment_timing === "before_activation";
@@ -84,8 +87,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
     }
   };
   return <section id="join-form" className="desk-panel p-5">
-    <h2 className="title-panel">{mode === "closed" ? t`Membership applications are closed` : blocked ? t`Invite-only makerspace` : t`Join this makerspace`}</h2>
-    <p className="mt-1 text-sm text-muted">{mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? inviteEnded ? t`This invite link has expired or was already used. Ask for a new one.` : t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
+    <h2 className="title-panel">{pickAnother ? t`Choose another plan` : mode === "closed" ? t`Membership applications are closed` : blocked ? t`Invite-only makerspace` : t`Join this makerspace`}</h2>
+    <p className="mt-1 text-sm text-muted">{pickAnother ? t`The default plan is not taking new members. Choose another plan.` : mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? inviteEnded ? t`This invite link has expired or was already used. Ask for a new one.` : t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
     {invited ? <LiveStatus className="mt-2 text-sm text-ink">{t`You are joining with an invite link`}{invite?.plan_name ? t` for the ${ph({ planName: invite.plan_name })} plan` : ""}.</LiveStatus> : null}
     {inviteEnded && !blocked ? <p className="mt-2 text-sm text-ink">{t`This invite link has expired or was already used. You can still join without it.`}</p> : null}
     {!blocked ? unitSlot : null}

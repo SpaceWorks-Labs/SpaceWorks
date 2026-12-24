@@ -12,27 +12,33 @@ from .config_models import ReimbursementProgramme
 from .request_models import GrantRequest
 from .claim_models import ReimbursementClaim
 from .projections import programme_detail, request_detail, claim_detail
-from .person_scope import narrow
+from .person_scope import narrow, require_budget, sees_pool
 from .queue_filters import CLAIM_QUEUE_STATES, REQUEST_QUEUE_STATES, filtered, state_parameter
+
+
+def _budget_event(request, pk):
+    event, _ = admin_event(request, pk, finance_only=True)
+    require_budget(request.user, event)
+    return event
 
 
 class ProgrammeView(PrivateView):
     @extend_schema(tags=TAGS, summary="Read reimbursement programme", description=FINANCE, responses={200: reads.ProgrammeFinanceDetail, **ERRORS})
     def get(self, request, pk):
-        event, _ = admin_event(request, pk, finance_only=True)
+        event = _budget_event(request, pk)
         return Response(programme_detail(ReimbursementProgramme.objects.filter(event=event).first(), finance=True))
 
     @extend_schema(tags=TAGS, summary="Create reimbursement programme", description=FINANCE, parameters=IDEMPOTENCY, request=f.ProgrammeCreateOrGetCommand,
                    responses={200: s.CommandResult, 201: s.CommandResult, **ERRORS})
     def post(self, request, pk):
-        admin_event(request, pk, finance_only=True)
+        _budget_event(request, pk)
         value = programme_workflow.create_or_get(request=request, event_id=pk, data=body(request, f.ProgrammeCreateOrGetCommand))
         return Response(value, status=201 if value["created"] else 200)
 
     @extend_schema(tags=TAGS, summary="Update reimbursement programme", description=FINANCE, parameters=IDEMPOTENCY, request=f.ProgrammeFinanceCommand,
                    responses={200: s.CommandResult, **ERRORS})
     def patch(self, request, pk):
-        admin_event(request, pk, finance_only=True)
+        _budget_event(request, pk)
         return Response(programme_workflow.configure(request=request, event_id=pk, data=body(request, f.ProgrammeFinanceCommand)))
 
 
@@ -51,8 +57,9 @@ class RequestListView(PrivateView):
         event, finance = admin_event(request, pk)
         rows, counts = filtered(request, _visible_requests(request, event, finance).exclude(state="draft")
             .order_by("submitted_at", "pk"), REQUEST_QUEUE_STATES)
-        own_ids = actor_ids_for(request.user)
-        response = paginated(request, rows, lambda row: request_detail(row, sensitive=finance, screening=True, own_ids=own_ids))
+        own_ids, pool = actor_ids_for(request.user), sees_pool(request.user, event, finance)
+        response = paginated(request, rows, lambda row: request_detail(
+            row, sensitive=finance, screening=True, own_ids=own_ids, pool_amount=pool))
         response.data["state_counts"] = counts
         return response
 
@@ -142,7 +149,7 @@ class CrewPoolView(PrivateView):
     @extend_schema(tags=TAGS, summary="Create a crew budget pool", description=FINANCE + " 409 crew_pool_exists; 404 feature_disabled when events.crew_claims is off.",
                    parameters=IDEMPOTENCY, request=hm.CrewPoolCommand, responses={201: s.CommandResult, **ERRORS})
     def post(self, request, pk):
-        admin_event(request, pk, finance_only=True)
+        _budget_event(request, pk)
         return Response(pools.create_crew_pool(request=request, event_id=pk, data=body(request, hm.CrewPoolCommand)),
                         status=201)
 

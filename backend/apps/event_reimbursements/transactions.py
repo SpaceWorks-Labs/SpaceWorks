@@ -18,6 +18,7 @@ from apps.events.programme_locks import fences, lock_authority
 from apps.events.runtime_admission import boundary_scope, declare_private_scope
 from apps.events.staged_forms.transactions import Context, changed, require_outer
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.payments.event_payouts.authority import refuse_own
@@ -27,6 +28,8 @@ from apps.tenant_migration.gate_runtime import boundary_tenant_write, assert_wri
 
 # Asking for money is the member's own act, also through the staff form; a colleague decides it.
 OWN_STAFF_ACTIONS = frozenset({"staff_claim.file"})
+# The event's one budget has no unit part: creating, changing and funding it needs the whole space (decision 2296).
+WHOLE_SPACE_ACTIONS = frozenset({"programme.initialize", "programme.configure", "programme.crew_pool"})
 
 
 def require_reimbursement_locked(space):
@@ -42,7 +45,8 @@ def check_origin(request, event, *, owner=False):
     require(allowed, "not_found", status=404)
 
 
-def authorize(actor, event, *, owner=False, finance=False, permission=None, request=None, audience=True):
+def authorize(actor, event, *, owner=False, finance=False, permission=None, request=None, audience=True,
+              whole_space=False):
     require(is_person(actor) or is_platform(actor), "full_session_required", status=403)
     require(claim_context(actor) is None, "full_session_required", status=403)
     require_active_principal(actor, event.makerspace)
@@ -69,6 +73,8 @@ def authorize(actor, event, *, owner=False, finance=False, permission=None, requ
             require_registration_access(event, actor, collaborative=via is not None, via=via)
     elif finance:
         require(rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id), "finance_required", status=403)
+        if whole_space:
+            require_space_wide(actor, event.makerspace_id, rbac.Action.VIEW_FINANCE)
         require(request is not None, "full_session_required", status=403)
         request.user = actor
         require_recent_reauth(request)
@@ -96,7 +102,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     series_ids = tuple(sorted({row.series_id for row in seeds if row.series_id}))
     from apps.events.services_preflight import fresh_actor
     actor = fresh_actor(actor)
-    authorize(actor, seed, owner=owner, finance=finance, permission=permission, request=request)
+    whole_space = action in WHOLE_SPACE_ACTIONS
+    authorize(actor, seed, owner=owner, finance=finance, permission=permission, request=request, whole_space=whole_space)
     # Direct services need the same refusal before key creation as HTTP callers.
     from apps.makerspaces.module_registry import module_available
     extend_clock = finance and action.startswith("claim.extend:") and module_available("event_reimbursements")
@@ -105,7 +112,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         require_module(seed.makerspace, "event_reimbursements")
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):
-        authorize(fresh_actor(actor), fresh, owner=owner, finance=finance, permission=permission, request=request)
+        authorize(fresh_actor(actor), fresh, owner=owner, finance=finance, permission=permission, request=request,
+                  whole_space=whole_space)
         require_module(fresh.makerspace, "events")
         if not extend_clock:
             require_module(fresh.makerspace, "event_reimbursements")

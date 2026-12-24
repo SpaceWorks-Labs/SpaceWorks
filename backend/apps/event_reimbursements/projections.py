@@ -37,7 +37,8 @@ def programme_detail(row, *, finance=False):
     return value
 
 
-def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset()):
+def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset(), pool_amount=True):
+    """``pool_amount=False``: a unit-limited reviewer is not told what the whole event has left (decision 2296)."""
     value = {"id": row.pk, "uuid": str(row.uuid), "version": row.version, "state": row.state, "kind": row.kind,
         "member_id": row.member_id, "currency": row.currency, "estimated_total_minor": row.estimated_total_minor,
         "category_estimates": row.category_estimates, "submitted_at": row.submitted_at, "reason_code": row.reason_code}
@@ -48,9 +49,10 @@ def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset()
         from .pools import read_pool
         award = GrantAward.objects.filter(request=row).select_related("pool").first()
         pool = award.pool if award else read_pool(row.programme, row.kind)  # G14
-        value.update(budget={"pool_id": pool.pk, "pool_version": pool.version,
-            "available_minor": pool.total_minor - pool.reserved_minor - pool.committed_minor},
-            award=award_detail(award, row.programme) if award else None)
+        budget = {"pool_id": pool.pk, "pool_version": pool.version}
+        if pool_amount:
+            budget["available_minor"] = pool.total_minor - pool.reserved_minor - pool.committed_minor
+        value.update(budget=budget, award=award_detail(award, row.programme) if award else None)
         from .staff_projection import request_extras
         value.update(request_extras(row, award))
         if row.member_id in own_ids:

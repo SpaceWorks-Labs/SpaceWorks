@@ -50,7 +50,7 @@ class AwardDetail(s.Serializer):
 class BudgetPreview(s.Serializer):
     pool_id = s.IntegerField()
     pool_version = s.IntegerField()
-    available_minor = s.IntegerField()
+    available_minor = s.IntegerField(required=False, help_text="Left out for staff limited to one unit: the budget is the whole space's.")
 
 
 class RequestDetail(RequestStaffFields):

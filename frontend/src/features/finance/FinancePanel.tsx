@@ -15,6 +15,7 @@ import { EventMoneySection } from "./EventMoneySection";
 import { CashInHand } from "./CashInHand";
 import { CollectionSheet } from "./CollectionSheet";
 import { AccountingExport } from "./AccountingExport";
+import { UnitViewNote } from "./UnitViewNote";
 import { financeApi, financeKeys } from "./financeApi";
 import { useRoutedSubTab } from "../staff/useRoutedSubTab";
 import { AreaOverview } from "../staff/areaOverview/AreaOverview";
@@ -73,6 +74,7 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
         : t`No finance screens are switched on for this space. A Space Manager turns them on under Features.`}</p> : null}
     {sections.length ? <Tabs tabs={sections} activeKey={active ?? ""} label={t`Finance sections`} onChange={route.select} /> : null}
     {active ? <ScreenHelp screen={`finance.${active}`} /> : null}
+    {(active === "overview" || active === "events") && access.data ? <UnitViewNote makerspaceId={makerspace.id} /> : null}
     {active === "overview" && access.data ? <FinanceOverview makerspaceId={makerspace.id} timeZone={makerspace.timezone} /> : null}
     {active === "areas" && access.data ? <AreaOverview makerspaceId={makerspace.id} section="finance" /> : null}
     {active === "entries" && access.data ? <LedgerEntriesSection makerspaceId={makerspace.id} timeZone={makerspace.timezone} access={access.data} /> : null}

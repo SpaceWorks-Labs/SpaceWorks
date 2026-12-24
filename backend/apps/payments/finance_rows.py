@@ -112,9 +112,10 @@ def money_rows(space, date_range=None, *, payer_ids=None):
             provider=method if row["row_kind"] in ("online_settlement", "refund") and method in ONLINE_PAYMENT_PROVIDERS else "",
             method=method, subject_type=subject_type, row_id=f"{row['row_kind']}:{row['row_id']}",
             subject_id=subject_id)
+    # A payout has an owner member, so a unit's own are counted; expenses and other receipts have none.
     if payer_ids is None:
         yield from _ledger_rows(space, date_range)
-        yield from _payout_rows(space, date_range)
+    yield from _payout_rows(space, date_range, owner_ids=payer_ids)
 
 
 def _ledger_rows(space, date_range):
@@ -144,13 +145,15 @@ def _ledger_rows(space, date_range):
                        account=entry.account, method=entry.method, row_id=f"ledger:{entry.pk}")
 
 
-def _payout_rows(space, date_range):
+def _payout_rows(space, date_range, *, owner_ids=None):
     from apps.operations.reports_finance_sources import finance_window, in_window
     from apps.payments.event_payouts.payout_models import EventPayoutEntry
     from apps.payments.money import minor_unit_exponent
 
     bounds = finance_window(space, date_range)
     rows = EventPayoutEntry.objects.filter(obligation__makerspace=space, is_void=False, amended_by__isnull=True)
+    if owner_ids is not None:
+        rows = rows.filter(obligation__owner_member_id__in=owner_ids)
     if bounds[0] is not None:
         rows = rows.filter(paid_at__gte=bounds[0])
     if bounds[1] is not None:

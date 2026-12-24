@@ -28,6 +28,7 @@ from .views_email_templates_common import (
     _resolve_type,
     _space_detail_payload,
     _visible_streams,
+    require_template_write,
 )
 from .views_email_templates_common import STREAM_ACTIONS
 
@@ -97,6 +98,7 @@ class EmailTemplateDetailView(SpaceTemplateMixin, APIView):
     )
     def patch(self, request, makerspace_id, stream, audience, key, *args, **kwargs):
         makerspace = self._resolve_template(request, makerspace_id, stream, audience, key)
+        require_template_write(request.user, makerspace, stream)
         from apps.integrations.notification_catalog_money import assert_template_write
         assert_template_write(request.user, makerspace, stream, key)
         payload = EmailTemplateUpdateSerializer(data=request.data, context={
@@ -127,6 +129,7 @@ class EmailTemplateResetView(SpaceTemplateMixin, APIView):
     )
     def post(self, request, makerspace_id, stream, audience, key, *args, **kwargs):
         makerspace = self._resolve_template(request, makerspace_id, stream, audience, key)
+        require_template_write(request.user, makerspace, stream)
         from apps.integrations.notification_catalog_money import assert_template_write
         assert_template_write(request.user, makerspace, stream, key)
         with tenant_write(makerspace.pk), transaction.atomic():

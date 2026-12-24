@@ -1,3 +1,5 @@
+import time
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.http import Http404
@@ -21,6 +23,7 @@ from apps.integrations.models import EmailTemplate, MachineTypeEmailTemplate
 from apps.machines import role_scope
 from apps.machines.models import MachineType
 from apps.machines.printer_capabilities import PRINTER_SLUG
+from apps.makerspaces.member_unit_scope import holds_space_wide, require_space_wide_any
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
 
@@ -30,6 +33,7 @@ from .serializers_email_templates import (
     EmailTemplatePreviewRequestSerializer,
     EmailTemplatePreviewResponseSerializer,
     EmailTemplateUpdateSerializer,
+    LIST_CHECK_SECONDS,
     template_problem,
 )
 
@@ -88,6 +92,13 @@ def _resolve_makerspace(actor, makerspace_id, stream):
         from apps.makerspaces.folded_capabilities import require_any_capability
         require_any_capability(makerspace, STREAM_CAPABILITIES[stream])
     return makerspace
+
+
+def require_template_write(actor, makerspace, stream):
+    """Decision 2252: wording goes to the whole space, so staff limited to one unit read it only."""
+    require_space_wide_any(actor, makerspace.pk, STREAM_ACTIONS[stream])
+
+
 def email_template_type_scope(actor, makerspace_id, stream):
     """None is unrestricted; a set (including empty) is narrowed type authority.
 
@@ -247,10 +258,15 @@ def _list_payload(actor, makerspace, visible_streams):
         for stream in visible_streams
         for audience in TYPE_OVERRIDABLE_AUDIENCES.get(stream, ())
     }
+    editable = {stream for stream in visible_streams
+                if holds_space_wide(actor, makerspace.pk, STREAM_ACTIONS[stream])}
+    deadline = time.monotonic() + LIST_CHECK_SECONDS
     payload = []
     for (stream, audience, key), entry in iter_entries():
         from apps.integrations.notification_catalog_money import template_live
         if stream not in visible_streams or not template_live(makerspace, stream, key):
+            continue
+        if stream not in editable:  # the list offers only what this person may change
             continue
         type_scope = scopes[stream]
         from apps.integrations.notification_catalog_money import template_editable
@@ -260,7 +276,7 @@ def _list_payload(actor, makerspace, visible_streams):
             row = type_rows.get((stream, audience, key, machine_type.pk))
             types.append({"id": machine_type.pk, "name": machine_type.name,
                           "is_active": row.is_active if row else True,
-                          "is_overridden": row is not None, "problem": template_problem(row)})
+                          "is_overridden": row is not None, "problem": template_problem(row, deadline=deadline)})
         if not can_edit_default and not types:
             continue
         row = space_rows.get((stream, audience, key))
@@ -270,7 +286,7 @@ def _list_payload(actor, makerspace, visible_streams):
             "stream": stream, "audience": audience, "key": key, "label": gettext(entry.label),
             "is_active": row.is_active if row and can_edit_default else True,
             "is_overridden": row is not None if can_edit_default else False,
-            "problem": template_problem(row) if can_edit_default else "",
+            "problem": template_problem(row, deadline=deadline) if can_edit_default else "",
             "can_edit_space_default": can_edit_default, "overridable_types": types,
         })
     return sorted(payload, key=lambda item: (item["stream"], item["audience"], item["key"]))

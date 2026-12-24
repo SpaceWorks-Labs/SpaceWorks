@@ -14,6 +14,7 @@ from .views_email_templates_common import (
     _resolve_makerspace,
     _resolve_type,
     _type_detail_payload,
+    require_template_write,
 )
 
 
@@ -47,6 +48,7 @@ class MachineTypeEmailTemplateDetailView(TypeTemplateMixin, APIView):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id
         )
+        require_template_write(request.user, makerspace, stream)
         payload = EmailTemplateUpdateSerializer(data=request.data, context={
             "stream": stream, "audience": audience, "key": key
         })
@@ -76,6 +78,7 @@ class MachineTypeEmailTemplateResetView(TypeTemplateMixin, APIView):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id
         )
+        require_template_write(request.user, makerspace, stream)
         MachineTypeEmailTemplate.objects.filter(
             makerspace=makerspace, machine_type=machine_type, stream=stream,
             audience=audience, key=key,

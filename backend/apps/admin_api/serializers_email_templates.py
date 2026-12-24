@@ -7,21 +7,55 @@ without the submodules ever depending on each other -- the barrel-split cycle th
 keep that module under the ~300-line ceiling.
 """
 
+import hashlib
+import json
+import logging
+import time
+
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.translation import get_language
 from rest_framework import serializers
 
 from apps.integrations.email_templates_registry import validate_email_template_strings
 
 
-def template_problem(row):
-    """Why sending skips this stored template and uses the built-in text; "" when it is used."""
+logger = logging.getLogger(__name__)
+# One list request spends at most this long on rows it has not checked before (B13-r3 F2).
+LIST_CHECK_SECONDS = 2.0
+CACHE_SECONDS = 86400
+
+
+def template_problem(row, *, deadline=None):
+    """Why sending skips this stored template and uses the built-in text; "" when it is used.
+
+    The answer is cached by the text itself, so a changed template is checked again. ``None`` means
+    not checked: there was no cached answer and ``deadline`` had passed. It does not mean it works.
+    """
     if row is None:
         return ""
+    strings = (row.stream, row.audience, row.key, row.subject, row.text_body, row.html_body)
+    key = "email-template-problem:" + hashlib.sha256(
+        json.dumps([get_language(), *strings]).encode()).hexdigest()
     try:
-        validate_email_template_strings(row.stream, row.audience, row.key, row.subject, row.text_body, row.html_body)
+        known = cache.get(key)
+    except Exception:  # A cache outage costs time, never the screen.
+        logger.warning("email_template_check_cache_read_failed", exc_info=True)
+        known = None
+    if known is not None:
+        return known
+    if deadline is not None and time.monotonic() >= deadline:
+        return None
+    try:
+        validate_email_template_strings(*strings)
+        problem = ""
     except DjangoValidationError as exc:
-        return " ".join(exc.messages)
-    return ""
+        problem = " ".join(str(message) for message in exc.messages)
+    try:
+        cache.set(key, problem, CACHE_SECONDS)
+    except Exception:
+        logger.warning("email_template_check_cache_write_failed", exc_info=True)
+    return problem
 
 
 class MachineTypeOptionSerializer(serializers.Serializer):
@@ -29,7 +63,7 @@ class MachineTypeOptionSerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     is_overridden = serializers.BooleanField(read_only=True)
-    problem = serializers.CharField(read_only=True)
+    problem = serializers.CharField(read_only=True, allow_null=True)
 
 
 class EmailTemplateDetailSerializer(serializers.Serializer):
@@ -57,7 +91,7 @@ class EmailTemplateListItemSerializer(serializers.Serializer):
     label = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     is_overridden = serializers.BooleanField(read_only=True)
-    problem = serializers.CharField(read_only=True)
+    problem = serializers.CharField(read_only=True, allow_null=True)
     can_edit_space_default = serializers.BooleanField(read_only=True)
     overridable_types = MachineTypeOptionSerializer(many=True, read_only=True)
 

@@ -41,6 +41,9 @@ def routes(lab):
         ("post", f"{migration}/exports/{ZERO}/quiesce", {}),
         ("post", f"{migration}/pairings/{ZERO}/archive-source", {}),
         ("post", f"{migration}/pairings/{ZERO}/recover", {}),
+        ("post", f"{migration}/pairings/{ZERO}/force-reopen", {}),
+        ("get", f"{migration}/source-pause", None),
+        ("post", f"{migration}/source-pause", {}),
     ]
 
 

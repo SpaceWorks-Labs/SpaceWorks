@@ -176,10 +176,15 @@ def _consume_locked_sources(seed, expected_reference, scopes, space_id):
     return filename, pdf
 
 def cleanup_grants(limit=500, *, after_id=0):
+    from apps.operations.cloud_jobs import rotation
+    from .mail_providers.budget_config import free_profile
     now = timezone.now()
     spent = Q(expires_at__lte=now) | Q(consumed_at__isnull=False)
-    seeds = list(NotificationMediaGrant.objects.filter(spent, pk__gt=after_id).order_by("pk").values_list(
-        "pk", "delivery__makerspace_id", "storage_makerspace_id")[:limit])
+    due = NotificationMediaGrant.objects.filter(spent, pk__gt=after_id)
+    # The free chunks keep their own cursor; a full run takes turns, so grants that stay (a frozen space, an
+    # error) never hold back the others.
+    rows = due.order_by("pk")[:limit] if free_profile() else rotation.batch(due, "notification-media-grants", limit)
+    seeds = list(rows.values_list("pk", "delivery__makerspace_id", "storage_makerspace_id"))
     counts = {"deleted": 0, "skipped": 0, "failed": 0}
     for pk, space_id, storage_space_id in seeds:
         from apps.operations.cloud_jobs.bounded import check
@@ -209,7 +214,6 @@ def cleanup_grants(limit=500, *, after_id=0):
             logger.warning("notification_media_cleanup_failed", extra={
                 "grant_id": pk, "failure_type": type(exc).__name__,
             })
-    from .mail_providers.budget_config import free_profile
     if free_profile():
         return {**counts, "cursor": seeds[-1][0] if seeds else 0, "remaining": len(seeds) == limit}
     return counts

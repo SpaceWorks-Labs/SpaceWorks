@@ -28,6 +28,8 @@ sequenceDiagram
 - Superadmin access on both servers, and a login on the new server itself (SSH).
 - A [verified backup](offsite-backups.md) of the old server.
 
+- Nobody added on the new server yet, except its superadmin. **Import the space before you invite people there**: an account with the same email address stops the import.
+
 Commands run on the **new server**, from the install folder (`/opt/spaceworks` unless you chose another).
 
 ## Steps
@@ -76,7 +78,7 @@ Commands run on the **new server**, from the install folder (`/opt/spaceworks` u
    | --- | --- |
    | `The file is not the one the old server made` | Compare the 16 characters. If they are right, copy the file again (step 5). |
    | `Add --admin and one of these usernames` | Run it again with `--admin <username>`: the superadmin of the new server who does the import. |
-   | An email address already belongs to someone here | Run it again with `--decisions <file>`: see [what travels](#what-travels-and-what-does-not). |
+   | `A created person's email already belongs to a target person` | Somebody from this space already has an account on the new server. Nothing was imported. Follow [Someone already has an account on the new server](#someone-already-has-an-account-on-the-new-server). |
 
 7. **Check.** Open the space on the new server and look at the members, the loans and the photos. Make new kiosk addresses and PINs. Everyone signs in again.
 
@@ -97,11 +99,86 @@ records that were already imported are kept, and the old server is never contact
 finishes an import that was made with `--no-activate` and whose files were cleaned up in the meantime. If the
 import stopped before it created the space, the script says so: run it again without `--retry`.
 
+### Someone already has an account on the new server
+
+You tell the import which account belongs to whom, in a small file. It must name **every** person of the space, so let
+the server write it.
+
+1. **Make the file (new server).** Put in the import number that the stopped import printed:
+
+   ```bash
+   cd /opt/spaceworks
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps -T backend --role management python manage.py shell -v 0 -c '
+   import json, sys
+   from apps.accounts.models import User
+   from apps.accounts.staff_identity import account_q
+   from apps.tenant_migration.models import ImportIdentityDecision
+   here = {user.email.lower(): user for user in User.objects.filter(account_q()).exclude(email="")}
+   rows = []
+   for person in ImportIdentityDecision.objects.filter(job_id="<import number>").order_by("pk"):
+       row = {"source_user_id": person.source_user_id, "identity_resolution": "create_walk_in",
+              "membership_disposition": "import_membership"}
+       user = here.get((person.source_email or "").lower())
+       if user:
+           row.update(identity_resolution="link_existing", target_user_id=user.pk, grant_staff_roles=False)
+           print(f"Link {user.email} to the account {user.username} (number {user.pk})", file=sys.stderr)
+       rows.append(row)
+   print(json.dumps(rows, indent=2))
+   ' > decisions.json
+   ```
+
+   **You should see** one line that starts with `Link` for each person who already has an account here. Check that it is
+   really the same person: the import joins the two for good.
+
+2. **Look at the file.** `nano decisions.json` opens it. For a space with three people, one of whom already has an
+   account here, it looks like this:
+
+   ```json
+   [
+     {
+       "source_user_id": "12",
+       "identity_resolution": "create_walk_in",
+       "membership_disposition": "import_membership"
+     },
+     {
+       "source_user_id": "15",
+       "identity_resolution": "link_existing",
+       "membership_disposition": "import_membership",
+       "target_user_id": 4,
+       "grant_staff_roles": false
+     },
+     {
+       "source_user_id": "31",
+       "identity_resolution": "create_walk_in",
+       "membership_disposition": "import_membership"
+     }
+   ]
+   ```
+
+   | Line | Meaning |
+   | --- | --- |
+   | `source_user_id` | The person's number on the old server. Do not change it. |
+   | `identity_resolution` | `create_walk_in` makes a new account; the person keeps their sign-in. `link_existing` uses the account that is here. |
+   | `membership_disposition` | Leave `import_membership`, so the person stays a member. |
+   | `target_user_id` | Only with `link_existing`: the number of the account here. |
+   | `grant_staff_roles` | Only with `link_existing`. **Write `true` for staff and Space Managers who keep their roles.** With `false` they arrive without them. |
+
+   A linked person signs in with the password of the account that is here.
+
+3. **Import again,** without `--retry`:
+
+   ```bash
+   bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef --decisions decisions.json
+   ```
+
+If the file holds only `[]`, the import number is wrong or older than seven days. Run the import again and use the new
+number.
+
 ## What travels and what does not
 
 - Every person is created. Staff keep their roles; staff and members keep their password, authenticator and recovery codes. Passkeys only travel when the destination answers on the same domain.
 - Sessions and devices never travel, so everyone signs in again.
-- If an email already exists on the destination, the import refuses. Pass a `--decisions` file that links that person instead.
+- If an email already exists on the destination, the import refuses until you [link that person](#someone-already-has-an-account-on-the-new-server).
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
 > **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.

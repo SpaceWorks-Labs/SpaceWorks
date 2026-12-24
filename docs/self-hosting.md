@@ -1066,8 +1066,8 @@ bash scripts/move-space.sh import ~/move.tar.age --sha256 <code shown on the old
 It runs the ordinary import (admission, staging, identity decisions, materialization) and activates the
 space. Every person is created: staff keep their roles, and staff and members keep their password,
 authenticator and recovery codes (passkeys only when this server answers on the same domain); sessions and
-devices never travel, so everyone signs in again. If an email already exists here, the import refuses: pass a
-`--decisions` file that links that person instead. Re-issue kiosk station URLs and PINs afterwards. Archive
+devices never travel, so everyone signs in again. If an email already exists here, the import refuses
+until you [link that person](how-to/move-a-space.md#someone-already-has-an-account-on-the-new-server). Re-issue kiosk station URLs and PINs afterwards. Archive
 the space on the source once the move is confirmed.
 
 If the import stops part way, run the same command again with `--retry <import number>` (printed when it

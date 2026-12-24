@@ -131,6 +131,7 @@ def test_app_readme(app):
                if any(part not in backend_words() for part in re.findall(r"[A-Za-z_][\w-]*", name))]
     assert unknown == [], f"{app}/README.md names things the code does not have"
     assert route_problems(text) == []
+    assert " ".join(text.split()).count('"Public" means no sign-in') <= 1
     assert task_problems(app, text) == []
     assert entry_point_problems(app, text) == []
 

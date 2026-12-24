@@ -30,8 +30,7 @@ Entry points for other apps: `write_policy.assert_space_writable`.
 
 2 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
 `/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
-a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
-link, a code or a key.
+a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

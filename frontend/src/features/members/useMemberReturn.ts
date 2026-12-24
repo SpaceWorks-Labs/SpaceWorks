@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 
 import { takeSocialReturnPath } from "../auth/socialSdk";
 import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
@@ -14,6 +15,16 @@ export function useMemberReturn(search: URLSearchParams, { unauthenticated, sign
 }) {
   const returnTo = safeReturnPath(search.get("next"));
   useEffect(() => { if (returnTo && unauthenticated) openSignIn(); }, [returnTo, unauthenticated, openSignIn]);
+  // persona-fx-public r2 F1: "Join now" (`?mode=signup`) and "Get a day pass" (`#day-passes`) need an account
+  // first, so a signed-out arrival opens the panel at once. Once per arrival: signing out later does not reopen it.
+  const arrived = useRef(false);
+  const { hash } = useLocation();
+  const wantsAccount = search.get("mode") === "signup" || hash === "#day-passes";
+  useEffect(() => {
+    if (!unauthenticated || !wantsAccount || arrived.current) return;
+    arrived.current = true;
+    openSignIn();
+  }, [unauthenticated, wantsAccount, openSignIn]);
   useEffect(() => {
     const here = window.location.pathname + window.location.search + window.location.hash;
     if (returnTo && signedIn && returnTo !== here) window.location.replace(returnTo);

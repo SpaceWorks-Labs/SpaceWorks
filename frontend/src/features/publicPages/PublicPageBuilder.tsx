@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { PageMetadata } from "../../components/PageMetadata";
 import { useLayoutMedia } from "../../components/layouts/useLayoutMedia";
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../components/ui";
@@ -41,6 +41,16 @@ function Builder({ owner }: { owner: PageOwner }) {
   useUnsavedChanges(dirty);
   // While an operation settles the editor cache can lead the local base by one version; that is not a conflict.
   const conflict = stale || Boolean(!operation.isPending && local && state && local.base.version !== state.version);
+  // The pressed button disappears with the conflict, so the focus goes on to the next step instead of the page top.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const settled = useRef<"reapplied" | "discarded" | null>(null);
+  useEffect(() => {
+    if (conflict || !settled.current) return;
+    const next = settled.current === "reapplied" && saveButton.current && !saveButton.current.disabled ? saveButton.current : heading.current;
+    settled.current = null;
+    next?.focus();
+  }, [conflict]);
   const pending = operation.isPending;
   const disabled = pending || !state?.capabilities.can_edit_details;
   const change = (document: PageDocument) => { setLocal(current => current ? { ...current, document } : current); setPreview(null); setMessage(""); };
@@ -65,7 +75,11 @@ function Builder({ owner }: { owner: PageOwner }) {
   const saved = Boolean(state.draft_revision_id);
   const currentPublished = saved && state.draft_revision_id === state.published_revision_id;
   const canUnpublish = caps.can_publish && Boolean(state.published_revision_id) && !pending && !dirty && !conflict;
-  const settle = (kept: PageDocument) => { setLocal({ base: state, document: kept }); setStale(false); setPreview(null); operation.reset(); };
+  const settle = (kept: PageDocument, how: "reapplied" | "discarded") => {
+    settled.current = how;
+    setLocal({ base: state, document: kept }); setStale(false); setPreview(null); operation.reset();
+    setMessage(how === "reapplied" ? t`Your edits are on the latest version. Review and save.` : t`The saved version is loaded.`);
+  };
   const more = <div className="flex flex-wrap gap-2">
     <button type="button" className="desk-button" disabled={pending || conflict || !caps.can_edit_details} onClick={() => run({ action: "preview", version: local.base.version, document })}>{t`Validate and preview draft`}</button>
     {state.published_revision_id ? <button type="button" className="desk-button" disabled={!canUnpublish} onClick={() => setUnpublishVersion(state.version)}>{t`Unpublish page`}</button> : null}
@@ -76,7 +90,7 @@ function Builder({ owner }: { owner: PageOwner }) {
   </>;
   return <section className="min-w-0 py-4" aria-label={t`Public page builder`}><div className="grid min-w-0 gap-6">
     <PageMetadata title={t`Public page builder · Space Works`} description={t`Private draft editor`} path={window.location.pathname} noindex />
-    <div className="flex flex-wrap items-center gap-3"><h2 className="title-panel">{t`Public page builder`}</h2><StatusPill label={state.published_revision_id ? currentPublished ? t`Published` : t`Draft changes pending` : t`Unpublished`} tone={currentPublished ? "success" : "neutral"} /></div>
+    <div className="flex flex-wrap items-center gap-3"><h2 ref={heading} tabIndex={-1} className="title-panel">{t`Public page builder`}</h2><StatusPill label={state.published_revision_id ? currentPublished ? t`Published` : t`Draft changes pending` : t`Unpublished`} tone={currentPublished ? "success" : "neutral"} /></div>
     <p className="text-sm text-muted">{t`Save creates a private draft. Publish selects the latest saved draft. Public collections and member links are checked live by the server.`}</p>
     <PageHandleForm key={state.handle ?? "unclaimed"} state={state} owner={owner} disabled={disabled || dirty || conflict} run={run} />
     <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
@@ -106,10 +120,10 @@ function Builder({ owner }: { owner: PageOwner }) {
       {conflict ? <div role="alert" className="grid gap-3 rounded-xl border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
         <p>{t`The server version changed. Your local edits are retained. Reload the saved version or reapply your edits to the latest version, then review and save.`}</p>
         <div className="flex flex-wrap gap-2">
-          <button className="desk-button" type="button" disabled={pending || query.isFetching} onClick={() => settle(state.document)}>{t`Discard edits and reload`}</button>
-          <button className="desk-button" type="button" disabled={pending || query.isFetching || local.base.version === state.version} onClick={() => settle(document)}>{t`Reapply local edits for review`}</button></div>
+          <button className="desk-button" type="button" disabled={pending || query.isFetching} onClick={() => settle(state.document, "discarded")}>{t`Discard edits and reload`}</button>
+          <button className="desk-button" type="button" disabled={pending || query.isFetching || local.base.version === state.version} onClick={() => settle(document, "reapplied")}>{t`Reapply local edits for review`}</button></div>
       </div> : <div className="flex flex-wrap gap-2">
-        <button type="submit" form={formId} className="desk-button-primary" disabled={disabled}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
+        <button ref={saveButton} type="submit" form={formId} className="desk-button-primary" disabled={disabled}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
         <button type="button" className="desk-button" disabled={pending || dirty || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
         {narrow ? null : more}
       </div>}

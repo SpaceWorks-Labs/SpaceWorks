@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
 import { PublicPageBuilder } from "./PublicPageBuilder";
@@ -42,4 +42,23 @@ it("keeps only the two saving buttons in the bar on a phone", async () => {
   mount();
   expect(within(await bar()).getAllByRole("button").map(button => button.textContent)).toEqual(["Save draft", "Publish saved draft"]);
   expect(screen.getByRole("button", { name: "Validate and preview draft" })).toBeVisible();
+});
+
+// screens-07 r3 F4: the pressed button disappeared and the focus fell to the top of the page without a word.
+it.each([["Reapply local edits for review", "Your edits are on the latest version. Review and save.", "Save draft"],
+  ["Discard edits and reload", "The saved version is loaded.", "Public page builder"]])("moves on after %s", async (button, status, focused) => {
+  let version = editorFixture().version;
+  request.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method && init.method !== "GET") { version += 1; throw new StructuredApiError(409, { detail: "Stale", code: "stale_version" }); }
+    return { ...editorFixture(), version };
+  });
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "edit presentation" }));
+  fireEvent.click(within(await bar()).getByRole("button", { name: "Save draft" }));
+  const choice = await within(await bar()).findByRole("button", { name: button });
+  await waitFor(() => expect(choice).toBeEnabled());
+  fireEvent.click(choice);
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(new RegExp(`^${focused}$`)));
+  expect(document.activeElement).not.toBe(document.body);
+  expect(screen.getByText(status)).toBeInTheDocument();
 });

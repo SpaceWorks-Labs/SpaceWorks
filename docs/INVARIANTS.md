@@ -10423,6 +10423,16 @@ Per-space limits (`resource_limit_overrides`, set only by the superadmin, defaul
 
 A staff member narrowed by `StaffUnitScope` (`makerspaces/member_unit_scope.py`) is narrowed in money too, through ONE helper, `payments/unit_payer_scope.py`: `reconcile_payments` (so single records, waives, maker-checker proposals and every collection-sheet row) answers "Payment not found." for a charge whose member is outside the scope or has no member at all, and `list_payments` hides those charges. The maker-checker confirm/reject step and the settlement-confirmations list are unit-narrowed the same way: a scoped actor confirming or rejecting a proposal on an out-of-scope charge gets "Payment not found.", and the list omits those rows. Cash in hand shows a scoped actor only their own receipts on in-scope charges; a scoped actor may record a cash hand-over only for themselves. The renewal forecast, approval times, collected revenue by plan and the unit/level leagues take the same narrowing (`manage_members` / `view_finance` as the action). The leagues are counts only -- never a name or an amount. Per-unit payment instructions reach only the charge's OWN member (`payments/unit_instructions.py`, resolved with `viewer=`); pay links, donations and staff views keep the space-wide text, and a unit's own instructions replace the space's UPI QR.
 
+**What a unit limit closes in the shop, cards and settings (decision 2304).** Shop orders follow the shop role (963), but a
+limited actor cancels, returns or mails to a typed address only the orders of their own unit's buyers; an order without an
+account belongs to no unit, except the cashier's own counter sale of the last 30 minutes (`shop/unit_scope.py`). The shop
+report, past drawers, confirming a count, prices and tax rates are whole-space; opening and closing one's own drawer is not.
+Changing a member, staff or ID-programme design goes through `card_designs/whole_space.py`, called by the services and never
+by `authority.require_edit`, which reading and previewing use; an organization default asks in every space it prints in.
+Wallet credentials, number patterns, the brand kit, the old card template, website origins, a self-host move, the public page
+(preview stays open) and the shared read mark of the old staff feed are whole-space too. A history keeps the entries of
+colleagues outside the unit and calls them "A colleague" (`makerspaces/colleague_names.py`).
+
 ## Card engine: one document, one renderer, certificates included (decisions 314, 315, 317)
 
 Read this section

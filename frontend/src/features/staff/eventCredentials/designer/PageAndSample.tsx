@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { PAGE_PRESETS, pagePreset, resizePage, type LayerDocument, type PagePreset } from "../layout";
 import { CERTIFICATE_KINDS, SAMPLE_NAMES, type CertificateKind } from "./samples";
@@ -43,10 +43,10 @@ export function KindPicker({ value, ownDesigns, usesDefault, onChange }: { value
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Design for`}<select className="desk-input font-normal" value={value} onChange={(event) => onChange(event.target.value as CertificateKind | "")}>
         <option value="">{t`Default design (every kind without its own)`}</option>
         {CERTIFICATE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>
-          {kind.label}{ownDesigns.includes(kind.value) ? t` (own design)` : ""}</option>)}
+          {ownDesigns.includes(kind.value) ? t`${ph({ kind: kind.label })} (own design)` : kind.label}</option>)}
       </select></label>
     {value && usesDefault ? <LiveStatus className="text-sm text-muted">
-      {t`This kind uses the default design. Saving here gives `}{CERTIFICATE_KINDS.find((kind) => kind.value === value)?.label.toLowerCase()} {t` certificates their own design.`}</LiveStatus> : null}
+      {t`${ph({ kind: CERTIFICATE_KINDS.find((kind) => kind.value === value)?.label ?? value })} uses the default design. Saving here gives it its own design.`}</LiveStatus> : null}
   </div>;
 }
 

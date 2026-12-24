@@ -44,14 +44,14 @@ describe("certificate library", () => {
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "Cup" } });
     fireEvent.click(save);
-    expect(await screen.findByText("Template saved. Issued certificates keep their original design.")).toBeVisible();
+    expect(await screen.findByText("Saved to the library. Issued certificates keep their original design.")).toBeVisible();
     expect(JSON.parse(writes()[0][1].body)).toMatchObject({ expected_version: 0, name: "Cup" });
   });
   it("copying a library revision to the event sends the event's version and says nothing about artwork it cannot own", async () => {
     show();
     await screen.findByRole("option", { name: "Winners" });
     fireEvent.change(screen.getByLabelText("Library template"), { target: { value: "4" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Copy revision 9 to this event" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy version 1 to this event" }));
     await waitFor(() => expect(writes().some(call => String(call[0]).endsWith("/copy-to-event/"))).toBe(true));
     const copy = writes().find(call => String(call[0]).endsWith("/copy-to-event/"))!;
     expect(JSON.parse(copy[1].body)).toMatchObject({ event_id: 5, revision_id: 9, expected_version: 8 });
@@ -62,7 +62,7 @@ describe("certificate library", () => {
     fireEvent.change(screen.getByLabelText("Library template"), { target: { value: "4" } });
     expect(screen.getByRole("button", { name: "Copy saved event revision with all artwork" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Append saved event design and artwork as a library revision" })).toBeDisabled();
-    expect(await screen.findByRole("button", { name: "Copy revision 9 to this event" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Copy version 1 to this event" })).toBeDisabled();
   });
   it("a refused save names the reason in an alert and keeps the typed name", async () => {
     show(() => Promise.reject(new StructuredApiError(403, { detail: "Library access needs the Event Manager role." })));

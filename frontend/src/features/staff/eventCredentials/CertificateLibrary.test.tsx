@@ -19,4 +19,6 @@ it("copies an immutable event revision rather than sending foreign resource IDs 
   expect(call[0]).toContain("from-event/");
   expect(JSON.parse(call[1].body)).toMatchObject({ name: "Workshop", event_id: 42, revision_id: 9, expected_version: 0, template_id: null });
   expect(call[1].body).not.toContain("resource_id");
+  // It says what happened, not "Template saved" for every button (screens-03 F32).
+  expect(await screen.findByText("Copied to the library with its artwork.")).toBeInTheDocument();
 });

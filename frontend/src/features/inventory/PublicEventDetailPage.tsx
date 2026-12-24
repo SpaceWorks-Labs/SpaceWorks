@@ -107,7 +107,7 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
         facts={event ? [{ identity: { kind: "date", date: event.starts_at, timeZone: eventZone }, primary: when(event.starts_at), secondary: t`Until ${ph({ when: when(event.ends_at) })}` },
           ...(event.location ? [{ identity: { kind: "icon" as const, icon: "Info" as const, tone: "neutral" as const }, primary: event.location }] : [])] : []}
         sections={event ? [{ id: "about", label: t`About`, content: <p className="whitespace-pre-wrap leading-7">{event.description}</p> },
-          ...(hasVenueDetails(event as VenueFields) || spaceAccessibilityNotes(event as VenueFields, bootstrap?.makerspace.accessibility_notes) ? [{ id: "where", label: t`Where`, content: <EventVenueDetails venue={event as VenueFields} accessibilityNotes={bootstrap?.makerspace.accessibility_notes} /> }] : []),
+          ...(hasVenueDetails(event as VenueFields) || spaceAccessibilityNotes(event as VenueFields, bootstrap?.makerspace.accessibility_notes) ? [{ id: "where", label: t`Where`, content: <EventVenueDetails venue={event as VenueFields} accessibilityNotes={bootstrap?.makerspace.accessibility_notes} spaceName={name} /> }] : []),
           ...(stagesOf(event).length ? [{ id: "submission-deadlines", label: t`Submission deadlines`, content: <PublicStageDeadlines stages={stagesOf(event)} timeZone={eventZone ?? "UTC"} /> }] : []),
           ...(canonicalUrl ? [{ id: "share", label: t`Share`, content: <PageShare title={event.title} description={event.description} canonicalUrl={canonicalUrl} /> }] : []),
           ...(event.website ? [{ id: "website", label: t`Event details`, content: <PublicEventWebsite website={event.website}

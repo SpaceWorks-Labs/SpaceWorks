@@ -106,9 +106,9 @@ contract.
 
 ## Machine integrations (integration schema 1; foundation only)
 
-The integration itself (an on-device agent, a vendor adapter, fleet scheduling, live controls,
-camera, shelf pointer) is **deferred**. These routes are the server side a future
-agent would use. They are **off by default**: unless the makerspace has the `machines.integrations`
+The program on the device (an on-device agent, a vendor adapter, firmware) and fleet scheduling are **not included**.
+These routes are the server side such an agent uses. Control commands, camera watch and the shelf pointer have their server
+side and staff screens too: see the [Device Adapter API](device-adapters/README.md). They are **off by default**: unless the makerspace has the `machines.integrations`
 capability (which needs `devices`, `machines` and `machine_service`), every route below answers
 **404** to staff and to devices. One exception: when the `devices` module itself is off, a signed device
 request fails earlier, at authentication, with 400 `{"module": ...}`. The signature protocol is unchanged (v1); there is no second,

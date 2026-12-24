@@ -37,11 +37,12 @@ SpaceWorks stays the system of record. A device can report what happened, but it
 
 These are planned for a later release and are not in 1.0.0:
 
-- an on-device printer agent program,
+- an on-device printer agent program and device firmware,
 - vendor adapters (for example for Bambu, Prusa, OctoPrint or Klipper machines),
-- automatic scheduling across a fleet of printers,
-- live controls and a richer camera view,
-- the staff-only shelf pointer for locating tools.
+- automatic scheduling across a fleet of printers.
+
+The server side and the staff screens for control commands, camera watching and the [shelf pointer](shelf-pointer.md) are
+in 1.0.0. They do something only when an adapter that supports them is connected: see [Adapter console](adapter-console.md).
 
 ## Building adapters against the Device Adapter API
 

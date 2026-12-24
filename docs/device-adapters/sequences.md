@@ -151,8 +151,8 @@ sequenceDiagram
 ```
 
 The run record is the existing printer job, so the legacy printer routes are untouched. An adapter binding never
-auto-applies a terminal report: it lands in `needs_review` and staff approve it through the existing printer-job
-approve route, which calls the same `complete` or `fail` workflow actions.
+auto-applies a terminal report: it lands in `needs_review` and staff apply it with
+`POST /api/v1/admin/printer-jobs/{id}/apply`, which calls the same `complete` or `fail` workflow actions.
 
 ## Kiosk checkout (`checkout.kiosk`, child switch `machines.integrations.kiosk`)
 

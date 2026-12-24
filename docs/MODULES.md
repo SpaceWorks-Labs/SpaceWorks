@@ -114,9 +114,9 @@ history intact. Deleting rows is a separate, deliberate second command — see [
 data](#deleting-a-modules-data).
 
 ```bash
-docker compose run --rm --no-deps backend --role management python manage.py list_modules
-docker compose run --rm --no-deps backend --role management python manage.py install_module bookings
-docker compose run --rm --no-deps backend --role management python manage.py uninstall_module bookings
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py list_modules
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py install_module bookings
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py uninstall_module bookings
 ```
 
 A module another installed module depends on cannot be uninstalled until the dependant goes first, and
@@ -826,7 +826,7 @@ stay independent, and member self-service recovery never resets a platform accou
 
 Personal delivery uses explicit-recipient envelopes and verified provider endpoints, with
 multi-select category preferences and email fallback. Space Managers configure encrypted channel
-credentials under Communication channels; staff manage their own connections under My channels,
+credentials under **Chat alerts**; staff manage their own connections under My channels,
 and a member Channels tab exists. Manager defaults prefer verified Telegram, otherwise email;
 other accounts default email/in-app. Tenant matrix/module/suppression rules still apply. WhatsApp
 is personal-only with `twilio|meta` providers and an independent default-off `whatsapp` module;
@@ -1152,7 +1152,7 @@ its parent module is off.
 | `safety.incidents` | none (served by the maintenance app) | | A space-level register of safety incidents and near misses: who, what, where (machine, room, event), severity, status and follow-up actions, with optional links to a loan, booking, event, guest pass or repair. Members report and see their own reports; staff triage. The Space Manager reads all; an area manager reads only the incidents of their own area (the audit-area rule). Other modules record into it through `record_incident` (for example a guest's incident on the sponsor's record). A purge deletes incidents and their actions | The register has no surface: reporting and triage answer 404 and `record_incident` writes nothing; incidents already recorded are kept |
 | `loans.fee_waivers` | `request_workflow` | ● | Staff waive a loan's rental, late, damage or lost fees with a recorded reason; a fee already paid opens a refund case for approval; the deposit is never waived | No waive tool; waivers already written keep their loans free |
 | `charges.machines` | `machines` | ● | Record a charge when a priced machine job completes or a metered session stops; quotes and prepay apply only while it is on | Machine use is free: no quote is sent, no job waits on a payment, sessions do not bill, and no machine price shows |
-| `machines.integrations` | `machines` (needs `devices`, `machine_service`) | | **Foundation only; the integration is deferred.** An enrolled printer device bound to a machine whose type has an enabled printer-agent binding may pull its approved jobs, report start/completion/failure through the machine-service workflow (failures held for staff) and send a bounded status snapshot. Staff console Device adapters screen (1.0.0) and `/control/`; each capability below has its own switch, all off by default | Every integration route answers 404; bindings and snapshots are kept |
+| `machines.integrations` | `machines` (needs `devices`, `machine_service`) | | **The server side and the staff screens are here; the program on the device, vendor adapters and firmware are not.** An enrolled printer device bound to a machine whose type has an enabled printer-agent binding may pull its approved jobs, report start/completion/failure through the machine-service workflow (failures held for staff) and send a bounded status snapshot. Staff console Device adapters screen (1.0.0) and `/control/`; each capability below has its own switch, all off by default | Every integration route answers 404; bindings and snapshots are kept |
 | `machines.integrations.access` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | A device adapter decides who may use a machine or open a door: card, NFC or PIN in, allow or deny out, through the existing session and machine-access rules | The adapter access call answers 404; doors and machines fall back to staff control |
 | `machines.integrations.usage_billing` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | A device adapter records what a machine measured (active and idle minutes, outcome) as immutable usage records | No new adapter usage records; existing records stay |
 | `machines.integrations.video` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | Staff open a short, audited camera watch on a machine through its adapter; nothing is recorded unless recording is on | No camera watch; watch history stays |

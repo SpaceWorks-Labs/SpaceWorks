@@ -17,6 +17,8 @@ usage: scripts/move-space.sh key
   --admin <username>   The platform superadmin of this server. Needed only when there are several.
   --slug <name>        Give the space another short name on this server.
   --decisions <file>   Say which person here belongs to an email address both servers know.
+  --decisions-draft <new file>
+                       Import nothing. Write that file, with one entry for each person, to fill in.
   --retry <number>     Finish an import that stopped. The number was printed when it started.
   --no-activate        Import the space but keep it closed.
 USAGE
@@ -43,10 +45,10 @@ if [[ "$action" == key ]]; then
   exit 0
 fi
 
-file='' code='' admin='' decisions='' options=()
+file='' code='' admin='' decisions='' draft='' options=()
 while (($#)); do
   case "$1" in
-    --sha256|--admin|--slug|--decisions|--retry)
+    --sha256|--admin|--slug|--decisions|--decisions-draft|--retry)
       [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || wrong_use "$1 needs a value." ;;
   esac
   case "$1" in
@@ -54,6 +56,7 @@ while (($#)); do
     --admin) admin="$2"; shift 2 ;;
     --slug) options+=(--slug "$2"); shift 2 ;;
     --decisions) decisions="$2"; shift 2 ;;
+    --decisions-draft) draft="$2"; shift 2 ;;
     --retry) options+=(--retry "$2"); shift 2 ;;
     --no-activate) options+=(--no-activate); shift ;;
     -*) wrong_use "Unknown option: $1" ;;
@@ -63,6 +66,10 @@ done
 [[ -n "$file" ]] || wrong_use 'Name the file to import.'
 [[ -f "$file" && -r "$file" ]] || refuse "There is no file $file that you can read."
 [[ -z "$decisions" || ( -f "$decisions" && -r "$decisions" ) ]] || refuse "There is no file $decisions that you can read."
+if [[ -n "$draft" ]]; then
+  [[ -z "$decisions" && ${#options[@]} == 0 ]] || wrong_use '--decisions-draft imports nothing; leave out the other choices.'
+  [[ ! -e "$draft" && ! -L "$draft" ]] || refuse "There is already a file $draft. Choose another name; nothing was changed."
+fi
 code="${code%…}"
 [[ "$code" =~ ^[0-9a-f]{16,64}$ ]] \
   || refuse 'Add --sha256 and the code the old server shows beside the move: 16 characters or more, 0-9 and a-f.'
@@ -92,6 +99,15 @@ into_app "$work.tar.age" "$file" || refuse 'The file could not be handed to the 
 if [[ -n "$decisions" ]]; then
   into_app "$work.json" "$decisions" || refuse 'The decisions file could not be handed to the app. Nothing was imported.'
   options+=(--decisions "$work.json")
+fi
+if [[ -n "$draft" ]]; then
+  app "$APP_SERVICE" --role management python manage.py import_portable_tenant_dump \
+    --archive "$work.tar.age" --sha256 "$digest" --actor-id "$actor" --decisions-draft "$work.json" < /dev/null >&2 \
+    || refuse 'The list of people could not be written; the reason is above. Nothing was imported.'
+  (set -C; app "$APP_SERVICE" --role management cat "$work.json" < /dev/null > "$draft") \
+    || refuse "The list of people could not be saved as $draft. Remove that file if it is there, and try again. Nothing was imported."
+  echo "[SpaceWorks move] Nothing was imported. Fill in every choice in $draft, then import with --decisions $draft"
+  exit 0
 fi
 echo '[SpaceWorks move] Importing. A large space can take a long time; leave this window open.'
 app "$APP_SERVICE" --role management python manage.py import_portable_tenant_dump \

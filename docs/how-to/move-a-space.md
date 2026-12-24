@@ -101,78 +101,82 @@ import stopped before it created the space, the script says so: run it again wit
 
 ### Someone already has an account on the new server
 
-You tell the import which account belongs to whom, in a small file. It must name **every** person of the space, so let
-the server write it.
+You tell the import which account belongs to whom, in a small file. It must have a choice for **every** person of the
+space. Commands run on the new server, in `/opt/spaceworks`.
 
-1. **Make the file (new server).** Put in the import number that the stopped import printed:
+1. **Let the server write the file.** This imports nothing:
 
    ```bash
-   cd /opt/spaceworks
-   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps -T backend --role management python manage.py shell -v 0 -c '
-   import json, sys
-   from apps.accounts.models import User
-   from apps.accounts.staff_identity import account_q
-   from apps.tenant_migration.models import ImportIdentityDecision
-   here = {user.email.lower(): user for user in User.objects.filter(account_q()).exclude(email="")}
-   rows = []
-   for person in ImportIdentityDecision.objects.filter(job_id="<import number>").order_by("pk"):
-       row = {"source_user_id": person.source_user_id, "identity_resolution": "create_walk_in",
-              "membership_disposition": "import_membership"}
-       user = here.get((person.source_email or "").lower())
-       if user:
-           row.update(identity_resolution="link_existing", target_user_id=user.pk, grant_staff_roles=False)
-           print(f"Link {user.email} to the account {user.username} (number {user.pk})", file=sys.stderr)
-       rows.append(row)
-   print(json.dumps(rows, indent=2))
-   ' > decisions.json
+   bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef --decisions-draft decisions.json
    ```
 
-   **You should see** one line that starts with `Link` for each person who already has an account here. Check that it is
-   really the same person: the import joins the two for good.
+   **You should see** `Nothing was imported. Fill in every choice in decisions.json`. The file has one entry for each
+   person, with a masked email address and no name.
 
-2. **Look at the file.** `nano decisions.json` opens it. For a space with three people, one of whom already has an
-   account here, it looks like this:
+2. **Find the number of the account that is already here.** Put in the person's email address:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -v 0 -c "from apps.accounts.models import User; print(*User.objects.filter(email__iexact='ada@example.org').values_list('id', 'username'))"
+   ```
+
+   **You should see** the number and the username, such as `(4, 'ada')`.
+
+3. **Fill in the people who already have an account.** Open the file with `nano decisions.json` and find each one by the
+   masked address. Check that it is really the same person: the import joins the two for good. Leave everybody else as
+   they are, then save.
+
+   | Line | What to write |
+   | --- | --- |
+   | `source_user_id` | The person's number on the old server. Do not change it. |
+   | `masked_email` | Only helps you to find the person. Do not change it. |
+   | `identity_resolution` | `link_existing` uses the account that is here. `create_walk_in` makes a new account, and the person keeps their sign-in. |
+   | `membership_disposition` | `import_membership`: the person stays a member. `no_membership`: the person does not. |
+   | `target_user_id` | Only with `link_existing`: the number from step 2. |
+   | `grant_staff_roles` | Only with `link_existing`. `true` for staff and Space Managers who keep their roles, `false` for everybody else. |
+
+   **Two entries with the same address?** Link only one of them: an account can be used once. The other may be a visitor
+   whom staff typed in at the desk, and stays as it is.
+
+4. **Fill in everybody else.** This gives each person who still has an empty choice a new account and keeps them as a
+   member:
+
+   ```bash
+   sed -i 's/"identity_resolution": ""/"identity_resolution": "create_walk_in"/; s/"membership_disposition": ""/"membership_disposition": "import_membership"/' decisions.json
+   ```
+
+   For a space with two people, one of whom already has an account here, the file now looks like this:
 
    ```json
    [
      {
        "source_user_id": "12",
-       "identity_resolution": "create_walk_in",
-       "membership_disposition": "import_membership"
-     },
-     {
-       "source_user_id": "15",
+       "masked_email": "a***@example.org",
        "identity_resolution": "link_existing",
        "membership_disposition": "import_membership",
        "target_user_id": 4,
-       "grant_staff_roles": false
+       "grant_staff_roles": true
      },
      {
-       "source_user_id": "31",
+       "source_user_id": "15",
+       "masked_email": "m***@example.org",
        "identity_resolution": "create_walk_in",
-       "membership_disposition": "import_membership"
+       "membership_disposition": "import_membership",
+       "target_user_id": null,
+       "grant_staff_roles": null
      }
    ]
    ```
 
-   | Line | Meaning |
-   | --- | --- |
-   | `source_user_id` | The person's number on the old server. Do not change it. |
-   | `identity_resolution` | `create_walk_in` makes a new account; the person keeps their sign-in. `link_existing` uses the account that is here. |
-   | `membership_disposition` | Leave `import_membership`, so the person stays a member. |
-   | `target_user_id` | Only with `link_existing`: the number of the account here. |
-   | `grant_staff_roles` | Only with `link_existing`. **Write `true` for staff and Space Managers who keep their roles.** With `false` they arrive without them. |
-
-   A linked person signs in with the password of the account that is here.
-
-3. **Import again,** without `--retry`:
+5. **Import again,** without `--retry`:
 
    ```bash
    bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef --decisions decisions.json
    ```
 
-If the file holds only `[]`, the import number is wrong or older than seven days. Run the import again and use the new
-number.
+   If it says `The decisions file still needs a choice for these people`, it names their numbers and the empty lines.
+   Fill them in and run it again. When the import is done, remove the file with `rm decisions.json`.
+
+A linked person signs in with the password of the account that is here.
 
 ## What travels and what does not
 
@@ -200,6 +204,7 @@ Keep the move page open on the source until the switch-over is done: it renews t
 - The import is no longer listed on the new server: open **Move a space** there, last step, and choose **Sign the abort receipt**. Take the receipt to the old server in the same way. To see it again later, choose **Show the abort receipt again**.
 - Once the abort receipt is signed, that archive can never go live on the new server, by the console or by the import command (`archive_aborted`). To move the space later, export it again. While another space from the same archive exists there, also an archived one, no receipt is signed: archive it and delete it for good first.
 - The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen (space name) without a receipt**. You confirm your identity and type the name of the space. The switch-over receipt is withdrawn. If the lost server comes back, keep it closed to everyone but you. If the copy is not active yet, choose **Stop the import of (space name) for good**. If it is already active, archive it there; no receipt is needed.
+- You restored one of the two servers from a backup made before the move: that server has forgotten the move. Do [this step of the restore guide](../runbooks/restore.md#spaces-that-moved-to-or-from-this-server) first.
 - The source is only paused, not archived: choose **Reopen**. It works once the pause has run out or its export has finished. Files exported before can no longer be used.
 
 A file handed over by hand (the self-host move above) has no such check, because the two servers never talk. Retire the source only when nobody changed it after the export.

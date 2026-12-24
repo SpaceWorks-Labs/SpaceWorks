@@ -15,6 +15,7 @@ APP = r'''printf '%s\n' "$*" | tr '\n' ' ' >> "$LOG"; echo >> "$LOG"
 case "$*" in
   *"shell -c"*) printf 'noise\n%s\n' "${ADMIN:-MOVE-ADMIN=7}" ;;
   *'cat > "$1"'*) cat > "$COPY" ;;
+  *' cat /var/lib/'*) [ -z "$NO_COPY" ] || exit 1; echo '[1]' ;;
   *import_portable*) echo "Import 1234 (keep this number for --retry)"; exit "${FAIL:-0}" ;;
 esac
 '''
@@ -74,6 +75,29 @@ def test_a_stopped_import_says_how_to_go_on(server):
     assert " rm -f -- " in log.splitlines()[-1]
 
 
+def test_the_draft_is_saved_and_nothing_is_imported(server):
+    run, folder = server
+    done, log = run("import", "my move.tar.age", "--sha256", DIGEST, "--decisions-draft", "people.json")
+    assert done.returncode == 0 and (folder / "people.json").read_text() == "[1]\n", done.stderr
+    assert [line for line in log.splitlines() if "import_portable" in line and "--decisions-draft /var/lib/" not in line] == []
+    assert "Nothing was imported" in done.stdout and "Done." not in done.stdout
+    assert " rm -f -- " in log.splitlines()[-1]
+    done, _log = run("import", "my move.tar.age", "--sha256", DIGEST, "--decisions-draft", "people.json")
+    assert done.returncode == 1 and "already a file" in done.stderr
+    assert (folder / "people.json").read_text() == "[1]\n"
+
+
+def test_a_draft_that_cannot_be_written_is_said(server):
+    for env in ({"FAIL": "1"}, {"NO_COPY": "1"}):
+        done, _log = server[0]("import", "my move.tar.age", "--sha256", DIGEST, "--decisions-draft", "people.json", **env)
+        assert done.returncode == 1 and "Nothing was imported" in done.stderr and "Fill in" not in done.stdout
+
+
+def test_a_draft_takes_no_other_choice(server):
+    done, log = server[0]("import", "my move.tar.age", "--sha256", DIGEST, "--decisions-draft", "p.json", "--slug", "x")
+    assert done.returncode == 64 and "leave out the other choices" in done.stderr and log == ""
+
+
 def test_several_superadmins_are_named(server):
     done, log = server[0]("import", "my move.tar.age", "--sha256", DIGEST, ADMIN="MOVE-ADMINS=ann, bob")
     assert done.returncode == 1 and "ann, bob" in done.stderr and "import_portable" not in log
@@ -87,7 +111,7 @@ def test_wrong_use_shows_the_help(server, args):
 
 def test_the_script_uses_options_the_import_has():
     source = read("backend/apps/tenant_migration/management/commands/import_portable_tenant_dump.py")
-    for option in ("--archive", "--sha256", "--actor-id", "--slug", "--decisions", "--retry", "--no-activate"):
+    for option in ("--archive", "--sha256", "--actor-id", "--slug", "--decisions", "--decisions-draft", "--retry", "--no-activate"):
         assert f'"{option}"' in source and option in read("scripts/move-space.sh")
 
 

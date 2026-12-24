@@ -119,7 +119,7 @@ Use the full, resolved path to the install directory.
 | `fetch_offsite_archive` | Fetch and verify an archive from an offsite destination |
 | `extract_space_restore_point` | Extract one space from a whole-platform archive |
 | `import_backup_archive`, `preflight_backup_import` | Import and check an archive |
-| `scripts/move-space.sh key`, `scripts/move-space.sh import <file> --sha256 <code>` | Receive a space from another server. See [Move a space](../how-to/move-a-space.md) |
+| `scripts/move-space.sh key`, `scripts/move-space.sh import <file> --sha256 <code>` | Receive a space from another server. With `--decisions-draft <new file>` it writes the list of people to fill in. See [Move a space](../how-to/move-a-space.md) |
 | `import_portable_tenant_dump` | The import that `move-space.sh` runs. It takes the file from the **Self-host moves** screen |
 | `export_portable_tenant_dump` | A complete encrypted copy of one space as a PostgreSQL dump with its files, to keep or to open with your own tools. **Not for a move:** the import refuses it |
 | `export_tenant_migration_archive` | The move format, locked to this server's own platform key. Another server cannot open it; export from the **Self-host moves** screen |

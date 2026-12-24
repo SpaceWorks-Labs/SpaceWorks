@@ -26,6 +26,9 @@ bundled_scanner_selected() {
   [[ ",$(deployment_value COMPOSE_PROFILES)," == *,clamav,* ]]
 }
 
+# Seconds to wait for the containers. The scanner alone may need its 6-minute start_period.
+start_wait_seconds() { if bundled_scanner_selected; then echo 600; else echo 300; fi; }
+
 append_deployment_layers() {
   local layer="$1" prefix="$2"
   local frontend storage database redis tunnel_port

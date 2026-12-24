@@ -188,6 +188,17 @@ def test_probe_target_urls_and_headers(installation, layer, env_settings, expect
     assert_no_refresh(root)
 
 
+@pytest.mark.parametrize(("profiles", "seconds"), [("clamav", "600"), ("mail,clamav", "600"), ("", "300")])
+def test_the_wait_covers_the_scanners_own_start_time(installation, profiles, seconds):
+    root, env = installation
+    (root / ".env").write_text(f"COMPOSE_PROFILES={profiles}\n", newline="\n")
+    result = subprocess.run([BASH, "-c", 'ROOT="$PWD"; source scripts/compose-deployment.sh; start_wait_seconds'],
+                            cwd=root, env=env, capture_output=True, text=True, timeout=10)
+    assert result.stdout.strip() == seconds, result.stderr
+    applied = (ROOT / "scripts/apply-settings.sh").read_text(encoding="utf-8")
+    assert applied.count('--wait-timeout "$(start_wait_seconds)"') == applied.count("--wait-timeout") == 2
+
+
 @pytest.mark.parametrize("args", [
     ["--unknown"],
     ["--allow-cidrs", "10.0.0.0/8"],

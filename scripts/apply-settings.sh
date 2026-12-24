@@ -126,7 +126,7 @@ rollback_control_plane() {
   if ! declare -F refresh_compose_config >/dev/null; then source "$APPLY_SCRIPT_DIR/setup-host-orchestration.sh" || return; fi
   refresh_compose_config || return
   ROLLBACK_STEP='restarting services'
-  "$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout 300 || return
+  "$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout "$(start_wait_seconds)" || return
   printf '%s\n' 'Rolled back to the previous control-plane settings.'
 }
 cleanup() {
@@ -250,7 +250,7 @@ fi
 APPLY_STARTED=1
 source "$APPLY_SCRIPT_DIR/setup-host-orchestration.sh"
 refresh_compose_config
-"$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout 300
+"$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout "$(start_wait_seconds)"
 for service in "${!identities[@]}"; do
   container="$(running_container "$service")"
   [[ -n "$container" && "$(docker inspect --format '{{.Image}}' "$container")" == "${identities[$service]}" ]] || die "Running image changed for $service."

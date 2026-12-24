@@ -114,15 +114,18 @@ def payment_due(registration):
     from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
     from apps.payments.models import Payment
 
+    from .quote_currency import quote_outdated
     from .service_payments import registration_amount
     if registration.status != "registered" or not registration.member_id or registration.is_crew:
         return False
     event = registration.event
     if Decimal(registration_amount(registration) or 0) <= 0 or not charge_tracking_enabled(event.makerspace, "events"):
         return False
-    return not Payment.objects.filter(makerspace=event.makerspace, subject_type="event_registration",
-                                      subject_id=registration.pk,
-                                      status__in=PAID_OR_WAIVED_PAYMENT_STATUSES).exists()
+    charges = Payment.objects.filter(makerspace=event.makerspace, subject_type="event_registration",
+                                     subject_id=registration.pk)
+    if quote_outdated(registration) and not charges.exists():
+        return False  # nothing is charged until staff quote it again (decision 2268)
+    return not charges.filter(status__in=PAID_OR_WAIVED_PAYMENT_STATUSES).exists()
 
 
 def with_payment_due(rendered, event_name, registration, *, due=None):

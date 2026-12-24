@@ -56,7 +56,8 @@ def owner_admission_projection(application, *, actor):
             "contact": {"name": registration.name, "email": registration.email, "phone": registration.phone},
             "quote": {"amount": str(registration.quoted_amount),
                       "discount_amount": str(registration.discount_amount),
-                      "currency": PublicEventSerializer().get_currency(application.event)},
+                      # The quoted number is shown in the currency it was quoted in (decision 2268).
+                      "currency": registration.quoted_currency or PublicEventSerializer().get_currency(application.event)},
             "invite_applied": bool(registration.invite_id), "promo_applied": bool(registration.promo_code_id),
             "host_waiver_acceptance": ({"id": registration.host_waiver_id,
                 "version": registration.host_waiver_version_accepted,

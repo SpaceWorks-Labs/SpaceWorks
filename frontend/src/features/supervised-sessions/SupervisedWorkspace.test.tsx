@@ -16,7 +16,7 @@ const session = (overrides: Partial<SupervisedSession> = {}): SupervisedSession 
   participants: [{ user: 21, name: "Mina", added_at: "2026-11-10T17:01:00Z", removed_at: null }],
   uses: [], ...overrides,
 });
-const page = (rows: SupervisedSession[]) => ({ count: rows.length, next: null, previous: null, results: rows });
+const page = <T,>(rows: T[]) => ({ count: rows.length, next: null, previous: null, results: rows });
 const calls = (method: string) => api.memberRequest.mock.calls.filter(([, init]) => init?.method === method).map(([path, init]) => [path, init.body]);
 
 function show(props: Partial<Parameters<typeof SupervisedWorkspace>[0]> = {}) {

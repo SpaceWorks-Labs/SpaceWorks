@@ -13,6 +13,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit.services import record
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 
 from . import consumable_profile_services as profiles
@@ -95,6 +96,8 @@ def _manager_space(actor, makerspace_id, *, write=False):
     if not write and rbac.can(actor, rbac.Action.MANAGE_MACHINES, space.pk):
         return space  # Machine Managers read the catalogue to re-apply a template to a type they manage
     if rbac.is_space_manager_identity(actor, space.pk):
+        if write:
+            require_space_wide(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2301: templates serve every unit
         return space
     if write:
         raise PermissionDenied()

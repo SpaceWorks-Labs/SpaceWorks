@@ -15,6 +15,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 
 from .consumable_profiles import validate_stock_link
@@ -89,6 +90,7 @@ def create(actor, space, machine_type, data, *, template_key=""):
             **data}
     _check(space, data)
     space = require_module_locked(space.pk, "machines")
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2301: every unit's jobs pay this price
     try:
         with transaction.atomic():
             row = MachineTypeConsumable.objects.create(
@@ -104,6 +106,7 @@ def create(actor, space, machine_type, data, *, template_key=""):
 @transaction.atomic
 def update(actor, row, data):
     space = require_module_locked(row.makerspace_id, "machines")
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2301: every unit's jobs pay this price
     row = get_object_or_404(MachineTypeConsumable.objects.select_for_update(), pk=row.pk, makerspace=space)
     merged = {key: getattr(row, key) for key in ("key", *EDITABLE)}
     merged.update({key: value for key, value in data.items() if key in EDITABLE})
@@ -123,6 +126,7 @@ def update(actor, row, data):
 def remove(actor, row):
     """Delete an unused row; a used one is switched off so its job history keeps resolving."""
     space = require_module_locked(row.makerspace_id, "machines")
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2301: every unit's jobs pay this price
     row = get_object_or_404(MachineTypeConsumable.objects.select_for_update(), pk=row.pk, makerspace=space)
     space, machine_type, key = row.makerspace, row.machine_type, row.key
     if row.usage.exists():

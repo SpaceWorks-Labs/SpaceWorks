@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit.services import record
 from apps.makerspaces.guards import require_feature, require_module_locked
-from .views_materials import IntakeSerializer, ERRORS, managed_space, type_for
+from .views_materials import IntakeSerializer, ERRORS, managed_space, type_for, whole_space
 
 
 class MachineTypeIntakeView(APIView):
@@ -23,7 +23,7 @@ class MachineTypeIntakeView(APIView):
                    responses={200: IntakeSerializer, **ERRORS})
     @transaction.atomic
     def put(self, request, makerspace_id, type_id):
-        space = managed_space(request.user, makerspace_id, "machines.structured_intake")
+        space = whole_space(request.user, makerspace_id, "machines.structured_intake")
         machine_type = type_for(space, type_id)
         if machine_type.makerspace_id is None:
             raise ValidationError({"detail": gettext("Built-in intake contracts are protected.")})

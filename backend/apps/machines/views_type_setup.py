@@ -9,9 +9,11 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
 
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 from . import type_documents, type_setup
 from .consumable_profile_services import space_and_type
@@ -86,6 +88,7 @@ class TypeSetupView(APIView):
                    request=MachineTypeSetupSerializer, responses={200: MachineTypeSetupSerializer, **ERRORS})
     def patch(self, request, makerspace_id, type_id):
         space, machine_type = space_and_type(request.user, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2301
         payload = MachineTypeSetupSerializer(data=request.data, partial=True)
         payload.is_valid(raise_exception=True)
         row = type_setup.update(request.user, space, machine_type, payload.validated_data)
@@ -100,6 +103,7 @@ class TypeBookingDefaultsApplyView(APIView):
                                "booking authority.", request=None, responses={200: AppliedSpacesSerializer, **ERRORS})
     def post(self, request, makerspace_id, type_id):
         space, machine_type = space_and_type(request.user, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 2301
         return Response({"spaces": type_setup.apply_booking_defaults(request.user, space, machine_type)})
 
 

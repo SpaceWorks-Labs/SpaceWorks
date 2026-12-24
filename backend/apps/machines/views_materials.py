@@ -18,6 +18,7 @@ from apps.makerspaces.guards import require_feature, require_module, require_mod
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.member_activity_service import active_membership
 from apps.makerspaces.platform import feature_enabled
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 from .models import MachineType
@@ -51,6 +52,13 @@ def managed_space(actor, pk, feature="machines.material_catalogue"):
         raise feature_off(feature, gettext("This machine feature is turned off."))
     if not rbac.is_space_manager_identity(actor, space.pk):
         raise PermissionDenied()
+    return space
+
+
+def whole_space(actor, pk, feature="machines.material_catalogue"):
+    """`managed_space` for a write: forms and materials serve every unit's jobs (decision 2301)."""
+    space = managed_space(actor, pk, feature)
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE)
     return space
 
 
@@ -204,6 +212,7 @@ class MaterialListView(generics.ListCreateAPIView):
     @extend_schema(summary="Create a machine material", request=MaterialSerializer,
                    responses={201: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def post(self, request, *args, **kwargs):
+        whole_space(request.user, kwargs["makerspace_id"])
         return super().post(request, *args, **kwargs)
 
     @transaction.atomic
@@ -230,10 +239,12 @@ class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView
     @extend_schema(summary="Update a machine material", request=MaterialSerializer,
                    responses={200: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def patch(self, request, *args, **kwargs):
+        whole_space(request.user, kwargs["makerspace_id"])
         return self.partial_update(request, *args, **kwargs)
 
     @extend_schema(summary="Delete a machine material", request=None, responses={204: None, **ERRORS})
     def delete(self, request, *args, **kwargs):
+        whole_space(request.user, kwargs["makerspace_id"])
         return self.destroy(request, *args, **kwargs)
 
     @transaction.atomic

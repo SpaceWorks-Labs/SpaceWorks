@@ -19,6 +19,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 from . import consumable_profile_services as profiles
 from .models import MachineType
@@ -35,6 +36,7 @@ def _slug(text):
 def _new_type(actor, space, template, name, slug):
     if not rbac.is_space_manager_identity(actor, space.pk):
         raise PermissionDenied(gettext("Only the Space Manager adds machine types."))
+    require_space_wide(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2301: a type is there for every unit
     spec = template["spec"]
     basics = spec.get("basics", {})
     name = str(name or template["name"]).strip()[:200]
@@ -73,6 +75,7 @@ def apply_template(actor, space, key, *, machine_type=None, name="", slug=""):
                      target_type="machine_type")
     else:
         _, machine_type = profiles.space_and_type(actor, space.pk, machine_type.pk, write=True)
+        require_space_wide(actor, space.pk, rbac.Action.MANAGE_MACHINES)  # the type's form and prices
         fields = spec.get("intake_fields") or []
         if machine_type.makerspace_id == space.pk and fields:
             machine_type = MachineType.objects.select_for_update().get(pk=machine_type.pk, makerspace=space)

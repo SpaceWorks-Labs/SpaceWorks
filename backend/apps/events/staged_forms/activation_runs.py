@@ -86,10 +86,31 @@ def process_activation_locked(*, job_id, event, locks, limit):
                  "skipped_reasons": sorted({row["reason"] for row in failures})})
 
 
-def recent_runs(definition, *, limit=5):
-    """What staff see: the latest runs of this stage form, with who was skipped and why."""
+def _visible_names(owner_ids, actor, makerspace_id):
+    """``{account id: name}`` for the people this viewer may see (decision 2237)."""
+    from apps.accounts.models import User
+    from apps.events import unit_scope
+
+    if not owner_ids:
+        return {}
+    allowed = unit_scope.allowed_ids(actor, makerspace_id)
+    rows = User.objects.filter(pk__in=owner_ids)
+    if allowed is not None:
+        rows = rows.filter(pk__in=allowed)
+    return {user.pk: user.display_name or user.username for user in rows}
+
+
+def recent_runs(definition, actor, *, limit=5):
+    """What staff see: the latest runs, who was skipped and why, and who a cancelled run never tried."""
+    jobs = list(definition.activation_jobs.order_by("-pk")[:limit])
+    untried = {job.pk: job.participant_ids[job.cursor:] if job.state == "cancelled" else [] for job in jobs}
+    names = _visible_names({owner for job in jobs for owner in
+                            [*untried[job.pk], *(row["participant_id"] for row in job.failures)]},
+                           actor, definition.event.makerspace_id)
     return [{"id": job.pk, "state": job.state, "due_at": job.effective_due_at, "created_at": job.created_at,
              "participant_count": len(job.participant_ids), "processed_count": job.cursor,
-             "skipped": [{"participant_id": row["participant_id"], "reason": row["reason"],
-                          "retrying": row["retry"] and job.state == "pending"} for row in job.failures]}
-            for job in definition.activation_jobs.order_by("-pk")[:limit]]
+             "never_tried": [{"participant_id": owner, "name": names.get(owner, "")} for owner in untried[job.pk]],
+             "skipped": [{"participant_id": row["participant_id"], "name": names.get(row["participant_id"], ""),
+                          "reason": row["reason"], "retrying": row["retry"] and job.state == "pending"}
+                         for row in job.failures]}
+            for job in jobs]

@@ -1,0 +1,154 @@
+{
+  "assignments": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "allowed_actions": [
+          "cancel",
+          "extend",
+          "reopen",
+          "reassign"
+        ],
+        "blocked_actions": [],
+        "current_submitted_revision": 1,
+        "detail_url": "/api/v1/admin/events/41/stage-responses/44/",
+        "due_at": "2030-01-01T09:00:00Z",
+        "due_revision": 1,
+        "finance_detail_available": false,
+        "finance_detail_url": null,
+        "id": 17,
+        "opens_at": "2030-01-01T09:00:00Z",
+        "organizer_detail_available": true,
+        "owner_label": "Asha Rao",
+        "pinned_form_revision_id": 31,
+        "published_revisions": [
+          {
+            "id": 31,
+            "published_at": "2030-01-01T09:00:00Z",
+            "revision": 2
+          }
+        ],
+        "required": true,
+        "response_id": 44,
+        "response_revision": 1,
+        "response_version": 2,
+        "schema": {
+          "form_id": "00000000-0000-0000-0000-000000000001",
+          "revision": 2,
+          "schema_version": 2
+        },
+        "stage_form_id": 6,
+        "stage_form_version": 3,
+        "state": "completed",
+        "submitted_revisions": [
+          1
+        ],
+        "title": "Travel form",
+        "version": 4
+      }
+    ]
+  },
+  "detail": {
+    "activation_point": "",
+    "activation_runs": [],
+    "allowed_actions": [
+      "stage_blocking_policy",
+      "stage_edit",
+      "stage_publish",
+      "stage_retire",
+      "stage_activate"
+    ],
+    "audience": {
+      "roles": [],
+      "track_ids": [],
+      "travel_requested": null
+    },
+    "blocked_actions": [],
+    "current_revision_id": 31,
+    "due_after_seconds": null,
+    "due_at": null,
+    "due_event_offset_seconds": -86400,
+    "due_mode": "event_start",
+    "form_id": "00000000-0000-0000-0000-000000000001",
+    "id": 6,
+    "lock_on_next_stage": true,
+    "missed_action": "none",
+    "opening_mode": "trigger",
+    "opening_offset_seconds": null,
+    "opens_at": null,
+    "published_revisions": [
+      {
+        "id": 31,
+        "published_at": "2030-01-01T09:00:00Z",
+        "revision": 2
+      }
+    ],
+    "reminder_offsets": [
+      -604800,
+      -86400
+    ],
+    "required": false,
+    "schema": {
+      "form_id": "00000000-0000-0000-0000-000000000001",
+      "questions": [
+        {
+          "id": "answer",
+          "label": "Answer",
+          "required": true,
+          "type": "short_text"
+        }
+      ],
+      "revision": 2,
+      "schema_version": 2
+    },
+    "slug": "travel",
+    "stage": "pre_event",
+    "state": "published",
+    "title": "Travel form",
+    "version": 3
+  },
+  "list": {
+    "allowed_actions": [
+      "stage_create",
+      "stage_blocking_policy"
+    ],
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "activation_point": "",
+        "audience": {
+          "roles": [],
+          "track_ids": [],
+          "travel_requested": null
+        },
+        "blocked_actions": [],
+        "current_revision_id": 31,
+        "due_after_seconds": null,
+        "due_at": null,
+        "due_event_offset_seconds": -86400,
+        "due_mode": "event_start",
+        "form_id": "00000000-0000-0000-0000-000000000001",
+        "id": 6,
+        "lock_on_next_stage": true,
+        "missed_action": "none",
+        "opening_mode": "trigger",
+        "opening_offset_seconds": null,
+        "opens_at": null,
+        "reminder_offsets": [
+          -604800,
+          -86400
+        ],
+        "required": false,
+        "slug": "travel",
+        "stage": "pre_event",
+        "state": "published",
+        "title": "Travel form",
+        "version": 3
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { StageFormBuilder } from "./StageFormBuilder";
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({ stageAdminPath: () => "/admin/events/41/", useStageDefinition: () => ({ data: undefined }),
+  useStageDefinitions: () => ({ data: undefined }),
   useDefinitionCommand: () => ({ mutate, isPending: false }) }));
 vi.mock("../EventInviteLimitFields", () => ({ useEventTracks: () => ({ data: { results: [] } }) }));
 afterEach(() => { mutate.mockReset(); });

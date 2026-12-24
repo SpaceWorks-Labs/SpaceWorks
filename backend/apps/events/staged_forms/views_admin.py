@@ -1,19 +1,21 @@
 """Organizer status is separate from organizer/finance answer disclosure."""
 from django.shortcuts import get_object_or_404
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from apps.accounts import rbac
-from apps.events import event_authority
+from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.events import event_authority, unit_scope
 from apps.events.models import Event
 from apps.payments.event_payouts.errors import require
 from .http import PrivateView, authorized_body, paginated, staff_event
 from . import serializers as s
 from . import serializers_results as result
 from .definition_models import EventStageForm
-from .response_models import StageFormAssignment, StageFormResponse
-from .projections import assignment_summary, detail
+from .response_models import StageFormAssignment, StageFormResponse, StageFormResponseRevision
+from .projections import detail
+from . import console
 from . import stage_workflow, assignment_workflow, milestone_workflow
 
 KEY = [OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)]
@@ -23,8 +25,10 @@ class StageDefinitionListView(PrivateView):
     @extend_schema(summary="List event stage forms", tags=["Event stage forms"], responses={200: result.DefinitionPage, **s.ERRORS})
     def get(self, request, pk):
         event = staff_event(request, pk, "edit_details")
-        return paginated(request, EventStageForm.objects.filter(event=event).order_by("pk"),
-                         lambda row: s.StageDefinitionSerializer(row).data)
+        response = paginated(request, EventStageForm.objects.filter(event=event).order_by("pk"),
+                             lambda row: s.StageDefinitionSerializer(row).data)
+        response.data["allowed_actions"] = console.authoring_actions(request.user, event)
+        return response
 
     @extend_schema(summary="Create an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
                    responses={201: result.StageDefinitionResult, **s.ERRORS})
@@ -38,7 +42,7 @@ class StageDefinitionDetailView(PrivateView):
     def get(self, request, pk, stage_form_id):
         event = staff_event(request, pk, "edit_details")
         row = get_object_or_404(EventStageForm, event=event, pk=stage_form_id)
-        return Response(s.StageDefinitionDetailSerializer(row).data)
+        return Response(s.StageDefinitionDetailSerializer(row, context={"actor": request.user}).data)
 
     @extend_schema(summary="Update an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
                    responses={200: result.StageDefinitionResult, **s.ERRORS})
@@ -77,13 +81,15 @@ class StageAssignmentListView(PrivateView):
         finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)
         require(manager or finance, "permission_denied", status=403)
         organizer = manager and rbac.can(actor, rbac.Action.VIEW_AUDIT, event.makerspace_id)
-        can_manage_required = manager and event_authority.can_manage_grants(actor, event)
-        return paginated(request, StageFormAssignment.objects.filter(event=event).select_related(
-            "stage_form", "response", "pinned_form_revision").filter(
+        rows = unit_scope.narrow(StageFormAssignment.objects.filter(event=event), actor, event.makerspace_id,
+                                 "owner_member_id")  # decision 2196: a unit-limited organiser lists their unit only
+        submitted = Prefetch("response__submitted_revisions",
+                             queryset=StageFormResponseRevision.objects.only("id", "response_id", "revision"))
+        return paginated(request, rows.select_related(
+            "stage_form", "response", "pinned_form_revision", "owner_member").prefetch_related(submitted).filter(
                 Q(registration__isnull=False) | Q(application__submitted_at__isnull=False)).annotate(
                     submitted_revision_number=F("response__current_submitted_revision__revision")).order_by("pk"),
-            lambda row: completion_summary(row, manager=manager, organizer=organizer, finance=finance,
-                                           can_manage_required=can_manage_required))
+            console.assignment_projector(actor, event, manager=manager, organizer=organizer, finance=finance))
 
 
 class StageActivateView(PrivateView):
@@ -144,6 +150,7 @@ class StageResponseDetailView(PrivateView):
         binding(request)
         event = staff_event(request, pk, "manage_registrations")
         response = get_object_or_404(StageFormResponse, pk=response_id, event=event)
+        unit_scope.require(request.user, event.makerspace_id, response.owner_member_id)
         revision = request.query_params.get("revision")
         require(revision is None or revision.isdecimal() and len(revision) <= 10 and int(revision) > 0, "invalid_revision", status=400)
         projection = detail(actor=request.user, response=response, revision=int(revision) if revision else None)
@@ -162,23 +169,10 @@ class StageResponseFinanceDetailView(PrivateView):
         authorize(request, response.event.makerspace)
         assert_write_allowed(response.event.makerspace_id)
         require_module(response.event.makerspace, "events")
+        require_user_in_scope(request.user, response.event.makerspace_id, response.owner_member_id,
+                              rbac.Action.VIEW_FINANCE)
         revision = request.query_params.get("revision")
         require(revision is None or revision.isdecimal() and len(revision) <= 10 and int(revision) > 0, "invalid_revision", status=400)
         admit_finance_read(response.event, request.user, lambda fresh: authorize(request, fresh.makerspace))
         projection = detail(actor=request.user, response=response, revision=int(revision) if revision else None, finance=True)
         return Response(s.StageResponseFinanceDetailSerializer(projection).data)
-
-
-def completion_summary(row, *, manager, organizer, finance, can_manage_required):
-    result = assignment_summary(row)
-    from .lifecycle import frozen_policy
-    policy = frozen_policy(row)
-    if policy.required and policy.missed_action == "block":
-        manager = manager and can_manage_required
-    revision = row.submitted_revision_number
-    prefix = f"/api/v1/admin/events/{row.event_id}/stage-responses/{result['response_id']}"
-    result.update(response_revision=revision,
-        detail_url=prefix + "/" if organizer and revision is not None else None,
-        finance_detail_url=prefix + "/finance/" if finance and revision is not None else None,
-        allowed_actions=(["reassign"] if row.state == "cancelled" else ["cancel", "reassign", "extend", "reopen"]) if manager else [])
-    return result

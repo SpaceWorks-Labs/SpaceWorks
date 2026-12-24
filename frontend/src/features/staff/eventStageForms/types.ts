@@ -11,7 +11,10 @@ export type StageDefinition = StageSettings & { id: number; version: number; sta
   form_id: string; current_revision_id: number | null; schema: FormSchemaV2 | null;
   allowed_actions: string[]; published_revisions: PublishedRevision[]; activation_runs?: ActivationRun[] };
 export type ActivationRun = { id: number; state: "pending" | "completed" | "partial" | "cancelled"; due_at: string; created_at: string;
-  participant_count: number; processed_count: number; skipped: { participant_id: number; reason: string; retrying: boolean }[] };
+  participant_count: number; processed_count: number; never_tried?: ActivationPerson[];
+  skipped: (ActivationPerson & { reason: string; retrying: boolean })[] };
+/** `name` is blank when the viewer may not see this person. */
+export type ActivationPerson = { participant_id: number; name?: string };
 export type StageDefinitionSummary = Pick<StageDefinition, "id" | "version" | "slug" | "title" | "stage" | "state" | "required" | "form_id" | "current_revision_id">;
 export type ManagedAssignment = StageAssignment & { stage_form_version: number; allowed_actions: string[];
   owner_label: string; submitted_revisions: number[]; current_submitted_revision: number | null;

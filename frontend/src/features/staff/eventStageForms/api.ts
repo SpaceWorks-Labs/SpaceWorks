@@ -5,8 +5,8 @@ import type { Page } from "../../events/stagedForms/types";
 import type { AssignmentCommand, StageCommand, StageDefinition, StageDefinitionSummary, ManagedAssignment, ActivationCommand, ActivationResult } from "./types";
 export const stageAdminKey = (scope: EventScope) => privateKey("event-stages", scope, true);
 export const stageAdminPath = (scope: EventScope) => `/admin/events/${scope.eventId}/`;
-export function useStageDefinitions(scope: EventScope, page: number) {
-  return usePrivateQuery<Page<StageDefinitionSummary>>([...stageAdminKey(scope), "definitions", page], `${stageAdminPath(scope)}stage-forms/?page=${page}`, true);
+export function useStageDefinitions(scope: EventScope, page: number, enabled = true) {
+  return usePrivateQuery<Page<StageDefinitionSummary> & { allowed_actions?: string[] }>([...stageAdminKey(scope), "definitions", page], `${stageAdminPath(scope)}stage-forms/?page=${page}`, true, enabled);
 }
 export function useStageDefinition(scope: EventScope, id?: number) {
   return usePrivateQuery<StageDefinition>([...stageAdminKey(scope), "definition", id], `${stageAdminPath(scope)}stage-forms/${id}/`, true, Boolean(id));

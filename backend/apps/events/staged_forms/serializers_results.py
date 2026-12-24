@@ -69,3 +69,4 @@ class DefinitionPage(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = StageDefinitionSerializer(many=True)
+    allowed_actions = serializers.ListField(child=serializers.CharField())

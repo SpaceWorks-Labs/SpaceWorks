@@ -92,6 +92,12 @@ class ShortlistCommand(StageCommand):
     reason_code = serializers.RegexField(r"^[a-z][a-z0-9_]{0,63}$")
 
 
+class StagePublishedRevisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    revision = serializers.IntegerField()
+    published_at = serializers.DateTimeField()
+
+
 class StageAssignmentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     stage_form_id = serializers.IntegerField()
@@ -112,6 +118,14 @@ class StageAssignmentSerializer(serializers.Serializer):
     detail_url = serializers.CharField(allow_null=True, required=False)
     finance_detail_url = serializers.CharField(allow_null=True, required=False)
     allowed_actions = serializers.ListField(child=serializers.CharField(), required=False)
+    # Staff completion list only.
+    stage_form_version = serializers.IntegerField(required=False)
+    owner_label = serializers.CharField(required=False)
+    published_revisions = StagePublishedRevisionSerializer(many=True, required=False)
+    submitted_revisions = serializers.ListField(child=serializers.IntegerField(), required=False)
+    current_submitted_revision = serializers.IntegerField(allow_null=True, required=False)
+    organizer_detail_available = serializers.BooleanField(required=False)
+    finance_detail_available = serializers.BooleanField(required=False)
 
 
 class StageAnswerReviewSerializer(serializers.Serializer):
@@ -165,8 +179,12 @@ class StageDefinitionSerializer(serializers.ModelSerializer):
 _STAGE_FORM_PROPERTIES = FORM_V2_EDITOR_SCHEMA["properties"]
 
 
-class StageActivationSkipSerializer(serializers.Serializer):
+class StageActivationPersonSerializer(serializers.Serializer):
     participant_id = serializers.IntegerField()
+    name = serializers.CharField(allow_blank=True, help_text="Blank when the viewer may not see this person.")
+
+
+class StageActivationSkipSerializer(StageActivationPersonSerializer):
     reason = serializers.CharField()
     retrying = serializers.BooleanField()
 
@@ -178,17 +196,31 @@ class StageActivationRunSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
     participant_count = serializers.IntegerField()
     processed_count = serializers.IntegerField()
+    never_tried = StageActivationPersonSerializer(many=True)
     skipped = StageActivationSkipSerializer(many=True)
 
 
 class StageDefinitionDetailSerializer(StageDefinitionSerializer):
     schema = serializers.SerializerMethodField()
     activation_runs = serializers.SerializerMethodField()
+    allowed_actions = serializers.SerializerMethodField()
+    published_revisions = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_allowed_actions(self, obj):
+        from .console import definition_actions
+        return definition_actions(self.context["actor"], obj)
+
+    @extend_schema_field(StagePublishedRevisionSerializer(many=True))
+    def get_published_revisions(self, obj):
+        from .console import published_revisions
+        rows = published_revisions(obj.event.makerspace_id, [obj.pk])[obj.pk]
+        return StagePublishedRevisionSerializer(rows, many=True).data
 
     @extend_schema_field(StageActivationRunSerializer(many=True))
     def get_activation_runs(self, obj):
         from .activation_runs import recent_runs
-        return StageActivationRunSerializer(recent_runs(obj), many=True).data
+        return StageActivationRunSerializer(recent_runs(obj, self.context["actor"]), many=True).data
 
     @extend_schema_field({
         **FORM_V2_EDITOR_SCHEMA,
@@ -208,4 +240,5 @@ class StageDefinitionDetailSerializer(StageDefinitionSerializer):
         return obj.current_revision.schema if obj.current_revision_id else None
 
     class Meta(StageDefinitionSerializer.Meta):
-        fields = (*StageDefinitionSerializer.Meta.fields, "schema", "activation_runs")
+        fields = (*StageDefinitionSerializer.Meta.fields, "schema", "activation_runs",
+                  "allowed_actions", "published_revisions")

@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import contract from "../../../../../backend/tests/events/programme/contracts/reimbursement_addon.json";
 import { AssignmentActionDialog } from "./AssignmentActionDialog";
+import sample from "./stageConsole.contract.json";
 import type { ManagedAssignment } from "./types";
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({ stageAdminPath: () => "/admin/events/41/", useAssignmentCommand: () => ({ mutate, isPending: false }) }));
 const scope = { actorId: 1, makerspaceId: 2, eventId: 41 };
-const assignment: ManagedAssignment = { id: 7, stage_form_id: 11, title: "Checklist", version: 3, state: "completed", response_id: 111, response_version: 2,
+// The row the server sends (checked by test_stage_console_contract.py), with this vector's numbers.
+const assignment: ManagedAssignment = { ...(sample.assignments.results[0] as unknown as ManagedAssignment), id: 7, stage_form_id: 11, title: "Checklist", version: 3, state: "completed", response_id: 111, response_version: 2,
   stage_form_version: 4, pinned_form_revision_id: 71, opens_at: "2026-12-01T00:00:00Z", due_at: "2026-12-02T00:00:00Z", due_revision: 1,
   required: true, blocked_actions: ["check_in"], allowed_actions: ["cancel", "reassign"], owner_label: "Maker", submitted_revisions: [1], current_submitted_revision: 1,
   organizer_detail_available: true, finance_detail_available: false, published_revisions: [{ id: 72, revision: 2, published_at: "2026-10-01T00:00:00Z" }] };

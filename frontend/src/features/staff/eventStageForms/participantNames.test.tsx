@@ -8,6 +8,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), staffRequest: request }));
 import { StageActivation } from "./StageActivation";
 import { StageMilestones } from "./StageMilestones";
+import sample from "./stageConsole.contract.json";
 
 const scope = { actorId: 1, makerspaceId: 2, eventId: 41 };
 const people = [{ id: 501, member_id: 11, name: "Asha Rao", status: "registered" }, { id: 502, member_id: 12, name: "Binu", status: "attended" },
@@ -19,7 +20,7 @@ beforeEach(() => {
   request.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path.includes("/registrations/")) return { count: 3, next: null, previous: null, results: people };
     if (init?.method === "POST") return { preview: true, eligible_participant_ids: [11] };
-    return { id: 6, version: 3, title: "Travel form", state: "published", allowed_actions: ["stage_activate"], published_revisions: [] };
+    return sample.detail;
   });
 });
 

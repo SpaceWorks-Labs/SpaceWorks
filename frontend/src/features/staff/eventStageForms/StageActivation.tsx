@@ -48,6 +48,7 @@ export function StageActivation({ scope, stageFormId, onDirtyChange }: { scope: 
       {previewReady && mutation.data?.eligible_participant_ids ? <LiveStatus>{eligible.length ? t`Can get this form: ${ph({ names: eligible.map(person => person.label).join(", ") })}.` : t`Nobody you chose can get this form.`}</LiveStatus> : null}
       <label className="flex min-h-11 items-start gap-3"><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t`I reviewed the participant selection and effective deadline.`}</label>
       {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.data?.id ? <LiveStatus>{t`Activation queued. Open completion to check assignments as they are created.`}</LiveStatus> : null}
-      <StageActivationRuns runs={query.data?.activation_runs ?? []} />
+      <StageActivationRuns runs={query.data?.activation_runs ?? []}
+        onChoose={people => choose(people.map(person => ({ id: person.participant_id, label: person.name ?? "" })))} />
     </div>} />;
 }

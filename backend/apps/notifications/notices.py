@@ -17,6 +17,7 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import feature_off, module_off, require_module_locked
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.notifications import notice_units
 from apps.notifications.models_notices import SpaceNotice, SpaceNoticeDismissal
 
 logger = logging.getLogger(__name__)
@@ -52,16 +53,17 @@ def public_notices(space, now=None):
     if not board_on(space):
         return SpaceNotice.objects.none()
     now = now or timezone.now()
-    return SpaceNotice.objects.filter(makerspace=space, audience=SpaceNotice.Audience.PUBLIC).filter(live_q(now))
+    return SpaceNotice.objects.filter(makerspace=space, audience=SpaceNotice.Audience.PUBLIC, unit__isnull=True
+                                      ).filter(live_q(now))
 
 
 def member_notices(space, user, now=None):
-    """A member's board: every live notice (members or public) they have not dismissed, pinned first."""
+    """A member's board: every live notice for the space or their unit they have not dismissed, pinned first."""
     if not board_on(space):
         return SpaceNotice.objects.none()
     now = now or timezone.now()
     gone = SpaceNoticeDismissal.objects.filter(user=user, makerspace=space).values("notice_id")
-    return SpaceNotice.objects.filter(makerspace=space).filter(live_q(now)).exclude(pk__in=gone)
+    return notice_units.for_reader(live_q_rows(space, now), user, space).exclude(pk__in=gone)
 
 
 def _validate(values, *, now, current=None):
@@ -83,10 +85,11 @@ def _staff_space(actor, space_id):
     return space
 
 
-def _locked_notice(space, notice_id):
+def _locked_notice(actor, space, notice_id):
     notice = SpaceNotice.objects.select_for_update().filter(pk=notice_id, makerspace=space).first()
     if notice is None:
         raise Http404
+    notice_units.require_editable(actor, space, notice)
     return notice
 
 
@@ -95,12 +98,13 @@ def post(actor, space_id, values):
     with tenant_write(space_id), transaction.atomic():
         space = _staff_space(actor, space_id)
         now = timezone.now()
+        unit = notice_units.for_post(actor, space, values.get("unit"), values.get("audience"))
         values = {key: values[key] for key in EDITABLE if key in values}
         values.setdefault("starts_at", now)
         _validate(values, now=now)
-        notice = SpaceNotice.objects.create(makerspace=space, created_by=actor, updated_by=actor, **values)
+        notice = SpaceNotice.objects.create(makerspace=space, unit=unit, created_by=actor, updated_by=actor, **values)
         audit.record(actor, "notice.posted", makerspace=space, target=notice, meta={
-            "notice_id": notice.pk, "audience": notice.audience, "pinned": notice.pinned,
+            "notice_id": notice.pk, "unit_id": notice.unit_id, "audience": notice.audience, "pinned": notice.pinned,
             "starts_at": notice.starts_at.isoformat(),
             "ends_at": notice.ends_at.isoformat() if notice.ends_at else None,
         })
@@ -112,12 +116,13 @@ def update(actor, space_id, notice_id, values):
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(space_id), transaction.atomic():
         space = _staff_space(actor, space_id)
-        notice = _locked_notice(space, notice_id)
+        notice = _locked_notice(actor, space, notice_id)
         if notice.removed_at is not None:
             raise ValidationError({"detail": gettext("A removed notice cannot be edited.")})
         now = timezone.now()
         values = {key: values[key] for key in EDITABLE if key in values}
         _validate(values, now=now, current=notice)
+        notice_units.check_audience(notice, values.get("audience"))
         moved = sorted(key for key, value in values.items() if getattr(notice, key) != value)
         if not moved:
             return notice
@@ -136,7 +141,7 @@ def remove(actor, space_id, notice_id):
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(space_id), transaction.atomic():
         space = _staff_space(actor, space_id)
-        notice = _locked_notice(space, notice_id)
+        notice = _locked_notice(actor, space, notice_id)
         if notice.removed_at is not None:
             return notice
         notice.removed_at, notice.removed_by = timezone.now(), actor
@@ -151,7 +156,7 @@ def dismiss(user, space, notice_id):
     with tenant_write(space.pk), transaction.atomic():
         space = require_module_locked(space.pk, "notifications")
         require_board(space)
-        notice = readable_live(space).filter(pk=notice_id).first()
+        notice = notice_units.for_reader(readable_live(space), user, space).filter(pk=notice_id).first()
         if notice is None:
             raise Http404
         row, created = SpaceNoticeDismissal.objects.get_or_create(
@@ -184,7 +189,8 @@ def _announce_if_due(actor, space, notice, now, *, system=False):
             from apps.makerspaces.notifications_p2_broadcasts import notify_broadcast
             from apps.notifications.broadcasts import segment_members
             from apps.notifications.models_broadcasts import MemberBroadcast
-            ids = segment_members(space, {}, actor=actor).order_by("user_id").values_list("user_id", flat=True)
+            members = notice_units.recipients(segment_members(space, {}, actor=actor), notice)
+            ids = members.order_by("user_id").values_list("user_id", flat=True)
             broadcast = MemberBroadcast.objects.create(
                 makerspace=space, created_by=actor, title=notice.title,
                 body=notice.body or gettext("A new notice was pinned on the space board."))
@@ -205,7 +211,7 @@ def _announce_if_due(actor, space, notice, now, *, system=False):
 
 
 def readable_live(space, now=None):
-    """Every notice a member may read right now (dismissal only hides it from the list, never from a direct read)."""
+    """Every live notice of the space; pass it through `notice_units.for_reader` (dismissal only hides it from the list, never from a direct read)."""
     if not board_on(space):
         return SpaceNotice.objects.none()
     return SpaceNotice.objects.filter(makerspace=space).filter(live_q(now or timezone.now()))
@@ -224,8 +230,10 @@ def set_image(actor, space_id, notice_id, file, alt_text):
     from apps.makerspaces.public_page_errors import PageConflict
 
     space = _checked_space(actor, space_id)
-    if not SpaceNotice.objects.filter(pk=notice_id, makerspace=space, removed_at__isnull=True).exists():
+    current = SpaceNotice.objects.filter(pk=notice_id, makerspace=space, removed_at__isnull=True).first()
+    if current is None:
         raise Http404  # refuse before any bytes are read
+    notice_units.require_editable(actor, space, current)
     typed = adapter("makerspace")
     for attempt in (1, 2):
         page = typed.page.objects.filter(**typed.lookup(space)).first()
@@ -239,7 +247,7 @@ def set_image(actor, space_id, notice_id, file, alt_text):
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(space.pk), transaction.atomic():
         space = _staff_space(actor, space.pk)
-        notice = _locked_notice(space, notice_id)
+        notice = _locked_notice(actor, space, notice_id)
         if notice.removed_at is not None:
             raise ValidationError({"detail": gettext("A removed notice cannot be edited.")})
         notice.image_asset_id, notice.image_alt, notice.updated_by = result["asset"]["id"], alt_text.strip(), actor
@@ -254,7 +262,7 @@ def clear_image(actor, space_id, notice_id):
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(space_id), transaction.atomic():
         space = _staff_space(actor, space_id)
-        notice = _locked_notice(space, notice_id)
+        notice = _locked_notice(actor, space, notice_id)
         if notice.image_asset_id is None:
             return notice
         asset_id = notice.image_asset_id

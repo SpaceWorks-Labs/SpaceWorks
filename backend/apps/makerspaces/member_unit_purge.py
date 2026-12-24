@@ -11,6 +11,9 @@ def _querysets(makerspace):
         ImportedMemberUnit, MemberUnit, MemberUnitSettings, MembershipRequestUnit, MembershipUnit, PlanUnit,
         StaffUnitScope,
     )
+    from apps.notifications.models_notices import SpaceNotice
+    # A unit's own notices go with it: without the unit they would become notices for the whole space.
+    yield SpaceNotice.objects.filter(makerspace=makerspace, unit__isnull=False)
     for model in (PlanUnit, MembershipRequestUnit, ImportedMemberUnit, MembershipUnit, StaffUnitScope):
         yield model.objects.filter(makerspace=makerspace)
     for level in range(3, -1, -1):
@@ -33,6 +36,8 @@ def module_delete(makerspace):
 
 def preview(makerspace):
     from apps.makerspaces.models import MemberUnit, MembershipUnit, StaffUnitScope
+    from apps.notifications.models_notices import SpaceNotice
     return {"member_units": MemberUnit.objects.filter(makerspace=makerspace).count(),
             "unit_assignments": MembershipUnit.objects.filter(makerspace=makerspace).count(),
-            "staff_unit_scopes": StaffUnitScope.objects.filter(makerspace=makerspace).count()}
+            "staff_unit_scopes": StaffUnitScope.objects.filter(makerspace=makerspace).count(),
+            "unit_notices": SpaceNotice.objects.filter(makerspace=makerspace, unit__isnull=False).count()}

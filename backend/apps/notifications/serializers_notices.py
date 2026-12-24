@@ -36,6 +36,8 @@ class SpaceNoticeWriteSerializer(serializers.Serializer):
     """Create (all but `title` optional) and PATCH (every field optional) share one shape."""
 
     title = serializers.CharField(max_length=120, trim_whitespace=True)
+    unit = serializers.IntegerField(required=False, allow_null=True, help_text="Member unit this notice is for; "
+                                    "omitted: the whole space, or the caller's own unit for unit-limited staff.")
     body = serializers.CharField(max_length=2000, allow_blank=True, required=False, trim_whitespace=True)
     link_url = serializers.URLField(max_length=500, allow_blank=True, required=False, validators=[_web_link])
     link_label = serializers.CharField(max_length=60, allow_blank=True, required=False, trim_whitespace=True)
@@ -49,6 +51,7 @@ class SpaceNoticeWriteSerializer(serializers.Serializer):
 
 
 class SpaceNoticePatchSerializer(SpaceNoticeWriteSerializer):
+    unit = None  # set once, at posting
     title = serializers.CharField(max_length=120, trim_whitespace=True, required=False)
 
 
@@ -64,13 +67,19 @@ class SpaceNoticeStaffSerializer(serializers.ModelSerializer):
     dismissed_count = serializers.SerializerMethodField()
     starts_local = serializers.SerializerMethodField()
     ends_local = serializers.SerializerMethodField()
+    unit_name = serializers.CharField(source="unit.name", default="", read_only=True)
+    can_edit = serializers.SerializerMethodField(help_text="False when the notice speaks for more than the caller's "
+                                                 "unit: every write answers 403 `unit_scope_forbids`.")
 
     class Meta:
         model = SpaceNotice
         fields = ("id", "title", "body", "link_url", "link_label", "pinned", "audience", "starts_at", "ends_at",
                   "starts_local", "ends_local", "status", "removed_at", "announced_at", "created_at", "updated_at", "created_by_name",
-                  "dismissed_count", "has_image", "image_alt")
+                  "dismissed_count", "has_image", "image_alt", "unit", "unit_name", "can_edit")
         read_only_fields = fields
+
+    def get_can_edit(self, obj) -> bool:
+        return getattr(obj, "can_edit", True)
 
     def get_status(self, obj) -> str:
         now = self.context["now"]

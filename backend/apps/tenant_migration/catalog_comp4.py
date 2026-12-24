@@ -7,7 +7,7 @@ or by its staff).
 """
 # Kept literal (not imported from data_export): the dump snapshot is a pinned, independent record.
 _FIELDS = {
-    "notifications.SpaceNotice": ("id makerspace title body link_url link_label pinned image_asset image_alt audience starts_at ends_at "
+    "notifications.SpaceNotice": ("id makerspace unit title body link_url link_label pinned image_asset image_alt audience starts_at ends_at "
                                   "created_by updated_by removed_by removed_at announced_at created_at updated_at"),
     "notifications.SpaceNoticeDismissal": "id notice makerspace user dismissed_at",
     "makerspaces.MembershipFreeze": ("id makerspace membership term status starts_at resume_at resumed_at "

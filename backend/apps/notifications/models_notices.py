@@ -21,6 +21,10 @@ class SpaceNotice(models.Model):
         PUBLIC = "public", _("Everyone (also on the public page)")
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE, related_name="+")
+    #: Decision 2242: null = the whole space; otherwise only this unit's members read it. Set once, at posting.
+    #: CASCADE, never SET_NULL: a notice whose unit is purged must not turn into a notice for everyone.
+    unit = models.ForeignKey("makerspaces.MemberUnit", null=True, blank=True, on_delete=models.CASCADE,
+                             related_name="+")
     title = models.CharField(max_length=120)
     body = models.TextField(max_length=2000, blank=True, default="")
     link_url = models.URLField(max_length=500, blank=True, default="")

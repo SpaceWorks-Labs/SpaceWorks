@@ -10,6 +10,7 @@ EDGES = {
        for action in ("notice.posted", "notice.updated", "notice.removed", "notice.dismissed", "notice.announced",
                       "notice.announce_skipped",
                       "notice.image_set", "notice.image_cleared")},
+    ("notice.posted", "unit_id"): AuditReference(R, "makerspaces.MemberUnit"),
     **{(action, "asset_id"): AuditReference(R, "makerspaces.MakerspacePublicPageAsset")
        for action in ("notice.image_set", "notice.image_cleared")},
     **{(action, "item_id"): AuditReference(R, ITEM)

@@ -22,8 +22,7 @@ from apps.makerspaces.member_activity_service import active_membership
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.paged_lists import paged_response
-from apps.notifications import notices
-from apps.notifications.models_notices import SpaceNotice
+from apps.notifications import notice_units, notices
 from apps.notifications.serializers_notices import (
     SpaceNoticePatchSerializer, SpaceNoticeWriteSerializer, SpaceNoticeReaderSerializer, SpaceNoticeStaffListSerializer,
     SpaceNoticeImageInputSerializer, SpaceNoticeStaffSerializer,
@@ -46,6 +45,11 @@ def _staff_payload(rows, space):
     return SpaceNoticeStaffSerializer(rows, many=True, context={"now": timezone.now(), "space": space}).data
 
 
+def _one(request, notice, space):
+    """One notice as this staff member may see it (`notice_units.staff_rows`)."""
+    return _staff_payload(notice_units.staff_rows(request.user, space).filter(pk=notice.pk), space)[0]
+
+
 def _resolved(space, validated):
     """Turn the space-wall-clock fields into instants in the SPACE's zone (decision 627), not the browser's."""
     from apps.makerspaces.local_time import local_wall_to_utc
@@ -62,7 +66,8 @@ class StaffNoticeListView(APIView):
 
     @extend_schema(tags=[TAG], summary="Notice history for staff",
                    description="Every notice ever posted here, newest first, with its status (live, scheduled, "
-                               "ended, removed). Requires manage_members and `notifications.notice_board`.",
+                               "ended, removed). Requires manage_members and `notifications.notice_board`. Staff limited "
+                               "to one unit see whole-space notices (read only) and their unit's.",
                    parameters=[OpenApiParameter("status", str, required=False),
                                OpenApiParameter("page", int, required=False),
                                OpenApiParameter("page_size", int, required=False)],
@@ -70,8 +75,7 @@ class StaffNoticeListView(APIView):
     def get(self, request, makerspace_id):
         space = notices.require_board(_staff_space(request, makerspace_id))
         now = timezone.now()
-        rows = (SpaceNotice.objects.filter(makerspace=space).select_related("created_by")
-                .prefetch_related("dismissals").order_by("-created_at", "-pk"))
+        rows = notice_units.staff_rows(request.user, space).order_by("-created_at", "-pk")
         wanted = request.query_params.get("status")
         if wanted == "removed":
             rows = rows.filter(removed_at__isnull=False)
@@ -83,14 +87,16 @@ class StaffNoticeListView(APIView):
             rows = rows.filter(notices.live_q(now))
         return paged_response(self, request, rows, SpaceNoticeStaffSerializer, now=now, space=space)
 
-    @extend_schema(tags=[TAG], summary="Post a notice", request=SpaceNoticeWriteSerializer,
+    @extend_schema(tags=[TAG], summary="Post a notice",
+                   description="Staff limited to one unit post to that unit's members only: `audience: public` "
+                               "answers 403 `unit_scope_forbids`.", request=SpaceNoticeWriteSerializer,
                    responses={201: SpaceNoticeStaffSerializer, **errors(400, 401, 403, 404, 423)})
     def post(self, request, makerspace_id):
         space = notices.require_board(_staff_space(request, makerspace_id))
         data = SpaceNoticeWriteSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         notice = notices.post(request.user, space.pk, _resolved(space, data.validated_data))
-        return Response(_staff_payload([notice], space)[0], status=201)
+        return Response(_one(request, notice, space), status=201)
 
 
 class StaffNoticeDetailView(APIView):
@@ -103,7 +109,7 @@ class StaffNoticeDetailView(APIView):
         data = SpaceNoticePatchSerializer(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         notice = notices.update(request.user, space.pk, pk, _resolved(space, data.validated_data))
-        return Response(_staff_payload([notice], space)[0])
+        return Response(_one(request, notice, space))
 
     @extend_schema(tags=[TAG], summary="Remove a notice", request=None,
                    description="The notice stops showing at once; its row stays in the history list.",
@@ -111,7 +117,7 @@ class StaffNoticeDetailView(APIView):
     def delete(self, request, makerspace_id, pk):
         space = notices.require_board(_staff_space(request, makerspace_id))
         notice = notices.remove(request.user, space.pk, pk)
-        return Response(_staff_payload([notice], space)[0])
+        return Response(_one(request, notice, space))
 
 
 def _member_space(request, makerspace_id):
@@ -178,20 +184,20 @@ class StaffNoticeImageView(APIView):
         data.is_valid(raise_exception=True)
         notice = notices.set_image(request.user, space.pk, pk, data.validated_data["file"],
                                    data.validated_data["alt_text"])
-        return Response(_staff_payload([notice], space)[0], status=201)
+        return Response(_one(request, notice, space), status=201)
 
     @extend_schema(tags=[TAG], summary="Detach a notice's picture", request=None,
                    responses={200: SpaceNoticeStaffSerializer, **errors(401, 403, 404, 423)})
     def delete(self, request, makerspace_id, pk):
         space = notices.require_board(_staff_space(request, makerspace_id))
-        return Response(_staff_payload([notices.clear_image(request.user, space.pk, pk)], space)[0])
+        return Response(_one(request, notices.clear_image(request.user, space.pk, pk), space))
 
     @extend_schema(tags=[TAG], summary="Preview a notice's picture", request=None,
                    responses={200: OpenApiResponse(bytes, description="Private WebP image; no-store."),
                               **errors(401, 403, 404)})
     def get(self, request, makerspace_id, pk):
         space = notices.require_board(_staff_space(request, makerspace_id))
-        notice = get_object_or_404(SpaceNotice.objects.select_related("image_asset"), pk=pk, makerspace=space)
+        notice = get_object_or_404(notice_units.staff_rows(request.user, space).select_related("image_asset"), pk=pk)
         return notices.image_response(space, notice)
 
 
@@ -204,7 +210,8 @@ class MemberNoticeImageView(APIView):
                               **errors(401, 404)})
     def get(self, request, makerspace_id, pk):
         space = _member_space(request, makerspace_id)
-        notice = get_object_or_404(notices.readable_live(space).select_related("image_asset"), pk=pk)
+        notice = get_object_or_404(notice_units.for_reader(
+            notices.readable_live(space), request.user, space).select_related("image_asset"), pk=pk)
         return notices.image_response(space, notice)
 
 

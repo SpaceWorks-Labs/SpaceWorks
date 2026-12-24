@@ -177,9 +177,9 @@ def test_final_graph_has_parent_constraint_and_both_histories():
                    ("accounts", "0041_reconcile_native_account_context"),
                    ("integrations", "0041_notification_cutover_expansion")]:
         assert parent in plan
-    # 0013-0015 add event choices, quiet hours and the notice board; reconciliation stays in the current leaf history.
+    # 0013-0016 add event choices, quiet hours, the notice board and its units; reconciliation stays in the current leaf history.
     assert leaf in loader.graph.forwards_plan(loader.graph.leaf_nodes("notifications")[0])
-    assert loader.graph.leaf_nodes("notifications") == [("notifications", "0015_space_notice_board")]
+    assert loader.graph.leaf_nodes("notifications") == [("notifications", "0016_space_notice_unit")]
     assert leaf in loader.graph.forwards_plan(("notifications", "0011_inbox_snooze_browser_alerts"))
     final = loader.project_state([leaf]).apps.get_model("notifications", "MemberPushDelivery")
     assert not final._meta.get_field("envelope_delivery").null

@@ -4,7 +4,8 @@
 announced when it went live. This sweep, riding the hourly membership sweep, finds live, pinned, never-announced notices
 and announces each exactly once: `announced_at` is stamped by the announcement itself and the row is locked while it
 is sent, so a repeat sweep, a concurrent edit or a post-time announcement cannot send it twice.
-The poster's live authority sends it. When the poster is gone (no creator) or no longer manages members, the space
+The poster's live authority sends it. When the poster is gone (no creator), no longer manages members or has since
+been limited to a unit the notice is not for, the space
 itself announces it to all its members (decision 2075, line-messages-02-r3): no person is the sender, and the
 `notice.announced` audit row has no actor. The module and `membership.broadcasts` switches, the row lock and the
 once-only `announced_at` stamp apply either way. `counts["skipped"]` stays in the result for its callers; nothing
@@ -20,14 +21,9 @@ from apps.core.lock_order import enter_pii_fence, lock_makerspace
 logger = logging.getLogger(__name__)
 
 
-def _may_announce(actor, space):
-    from apps.accounts import rbac
-    return actor is not None and actor.is_active and rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk)
-
-
 def run_notice_announcements(*, now=None):
     from apps.makerspaces.servability import servable_queryset
-    from apps.notifications import notices
+    from apps.notifications import notice_units, notices
     from apps.notifications.models_notices import SpaceNotice
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
@@ -54,7 +50,7 @@ def run_notice_announcements(*, now=None):
                         actor = notice.updated_by or notice.created_by
                         announced = False
                         if notice.announced_at is None:
-                            as_space = not _may_announce(actor, live_space)
+                            as_space = not notice_units.may_announce(actor, live_space, notice)
                             notices._announce_if_due(None if as_space else actor, live_space, notice, now,
                                                      system=as_space)
                             announced = notice.announced_at is not None

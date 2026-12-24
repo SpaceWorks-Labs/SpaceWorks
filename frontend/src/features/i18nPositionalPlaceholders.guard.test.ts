@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { extractMessages, transform } from "@lingui/native-tools";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /** line-web-placeholders (decision 2174, line-web-02-r4 F10): a translator sees `{0}` and cannot tell a name from
@@ -14,9 +15,9 @@ const POSITIONAL = /\{\s*\d+\s*[,}]/;
 /** line-web-placeholders-r2 F2, F3: the catalogue is refreshed by hand, so the source is checked too, with the native
  *  extractor and transform that `vite.config.ts` uses. Both together take well under a minute for all of `src/`. */
 const SRC = join(__dirname, "..");
-const MACRO_IMPORT = /from ["']@lingui\/(?:core|react)\/macro["']/;
+const MACRO_MODULE = /@lingui\/(?:core|react)\/macro/;
 /** Names of the call that made the value; they tell a translator nothing about it. */
-const EMPTY_NAMES = new Set(["ceil", "data", "finite", "floor", "now", "num", "round", "show", "stringify", "sum"]);
+const EMPTY_NAMES = new Set(["ceil", "data", "finite", "floor", "minorMoney", "now", "num", "round", "show", "stringify", "sum"]);
 /** A trailing digit means "the second one of these" unless the digit belongs to the word. */
 const DIGIT_NAMES = new Set(["sha256"]);
 
@@ -42,6 +43,54 @@ function messageProblems(message: string, values: Record<string, string>): strin
   return problems;
 }
 
+/** Names a scope declares itself (a parameter or a local), which hide an imported macro of the same name. */
+function declares(scope: ts.Node, name: string): boolean {
+  const binds = (binding: ts.BindingName): boolean => ts.isIdentifier(binding) ? binding.text === name
+    : binding.elements.some(element => !ts.isOmittedExpression(element) && binds(element.name));
+  const listed = (list: ts.VariableDeclarationList) => list.declarations.some(declaration => binds(declaration.name));
+  if (ts.isFunctionLike(scope)) return scope.parameters.some(parameter => binds(parameter.name));
+  if (ts.isBlock(scope)) return scope.statements.some(statement => ts.isVariableStatement(statement) ? listed(statement.declarationList)
+    : ts.isFunctionDeclaration(statement) && statement.name?.text === name);
+  if (ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope)) {
+    return Boolean(scope.initializer && ts.isVariableDeclarationList(scope.initializer) && listed(scope.initializer));
+  }
+  return ts.isCatchClause(scope) && Boolean(scope.variableDeclaration && binds(scope.variableDeclaration.name));
+}
+
+/** line-web-placeholders-r3 F1: the transform compiles only a macro that a file imports by its own name and uses on
+ *  the spot. Every other form loses the import and crashes on screen, so only that form is allowed. */
+function macroFormProblems(file: string, code: string): string[] {
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const problems: string[] = [];
+  const add = (node: ts.Node, problem: string) =>
+    problems.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${problem}`);
+  const macros = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isStringLiteralLike(node) && /^@lingui\/(?:core|react)\/macro$/.test(node.text)) {
+      const bindings = ts.isImportDeclaration(node.parent) ? node.parent.importClause?.namedBindings : undefined;
+      if (!bindings || !ts.isNamedImports(bindings)) add(node, "macros must be imported by name");
+      else for (const element of bindings.elements) {
+        if (element.propertyName) add(element, `macro renamed: ${element.propertyName.text}`);
+        macros.add(element.name.text);
+      }
+    }
+    if (ts.isImportDeclaration(node)) { visit(node.moduleSpecifier); return; }
+    if (ts.isIdentifier(node) && macros.has(node.text)) {
+      const { parent } = node;
+      const used = (ts.isTaggedTemplateExpression(parent) && parent.tag === node) || (ts.isCallExpression(parent) && parent.expression === node)
+        || ((ts.isJsxOpeningLikeElement(parent) || ts.isJsxClosingElement(parent)) && parent.tagName === node);
+      const otherName = (ts.isPropertyAccessExpression(parent) && parent.name === node) || (ts.isPropertyAssignment(parent) && parent.name === node)
+        || ts.isJsxAttribute(parent) || ts.isPropertySignature(parent) || (ts.isBindingElement(parent) && parent.propertyName === node);
+      let scope: ts.Node | undefined = node.parent;
+      while (scope && !declares(scope, node.text)) scope = scope.parent;
+      if (!used && !otherName && !scope) add(node, `macro used as a value: ${node.text}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return problems;
+}
+
 async function sourceProblems(file: string, code: string): Promise<string[]> {
   const [{ messages }, output] = await Promise.all([
     // The generated binding types `options` as a Buffer; the wrapper takes the same plain object as `transform`.
@@ -50,6 +99,7 @@ async function sourceProblems(file: string, code: string): Promise<string[]> {
   ]);
   const problems = messages.flatMap(({ message = "", placeholders, origin }) =>
     messageProblems(message, placeholders).map(problem => `${file}:${origin?.line}: ${problem}`));
+  problems.push(...macroFormProblems(file, code));
   // A `ph()` the transform did not reach (brackets, a condition) stays in the output without its import and crashes.
   if (/(?<![\w.])ph\(/.test(output.code)) problems.push(`${file}: ph() left in the compiled file`);
   return problems;
@@ -135,11 +185,32 @@ describe("message sources carry named, truthful placeholders (line-web-placehold
       .toEqual(["sample.ts:2: positional", "sample.ts: ph() left in the compiled file"]);
   });
 
+  it.each([
+    ["a renamed macro", "import { ph as named, t } from \"@lingui/core/macro\";\nconst count = named({ n: x });\nexport const a = t`a ${count}`;", ["1: macro renamed: ph"]],
+    ["a namespace import", "import * as m from \"@lingui/core/macro\";\nexport const a = m.t`a ${x.y}`;", ["1: macros must be imported by name"]],
+    ["a re-export", "export { ph, t } from \"@lingui/core/macro\";", ["1: macros must be imported by name"]],
+    ["a re-export of everything", "export * from \"@lingui/react/macro\";", ["1: macros must be imported by name"]],
+    ["an import that is exported again", "import { t } from \"@lingui/core/macro\";\nexport { t };", ["2: macro used as a value: t"]],
+    ["a dynamic import", "export const load = () => import(\"@lingui/core/macro\");", ["1: macros must be imported by name"]],
+    ["a macro handed to a function", "import { plural } from \"@lingui/core/macro\";\nexport const a = xs.map(plural);", ["2: macro used as a value: plural"]],
+    ["a macro under another name", "import { plural } from \"@lingui/core/macro\";\nexport const p = plural;", ["2: macro used as a value: plural"]],
+  ])("refuses %s", (_form, code, expected) => {
+    expect(macroFormProblems("sample.ts", code)).toEqual(expected.map(problem => `sample.ts:${problem}`));
+  });
+
+  it("allows a local that hides a macro's name, and a property of that name", () => {
+    expect(macroFormProblems("sample.ts", [
+      "import { select, t } from \"@lingui/core/macro\";",
+      "export const a = (rows: Row[]) => rows.map(t => [t, t.id]);",
+      "export const b = (row: Row) => { const select = row.select; return { t: t`Hello`, select }; };",
+    ].join("\n"))).toEqual([]);
+  });
+
   it("every message in src passes", async () => {
     const problems: string[] = [];
     for (const file of sources(SRC)) {
       const code = readFileSync(file, "utf8");
-      if (MACRO_IMPORT.test(code)) problems.push(...await sourceProblems(relative(SRC, file).split("\\").join("/"), code));
+      if (MACRO_MODULE.test(code)) problems.push(...await sourceProblems(relative(SRC, file).split("\\").join("/"), code));
     }
     expect(problems).toEqual([]);
   }, 60_000);

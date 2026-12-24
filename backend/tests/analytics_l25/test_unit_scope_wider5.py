@@ -59,3 +59,20 @@ def test_a_login_made_by_a_now_limited_manager_is_named_to_whole_space_staff():
     AuditLog.objects.create(actor=whole, action="analytics.login_rotated", makerspace=makerspace,
                             target_type="analytics.analyticsconnection", target_id=str(row.pk))
     assert client_for(whole).get(url).data["login"]["narrow_maker"] == ""
+
+
+OPENS = (("admin-makerspace-analytics-embed", 7), ("admin-makerspace-grafana-embed", "main"),
+         ("admin-makerspace-grafana-render", "main"))
+
+
+def test_a_limited_viewer_opens_no_dashboard_and_the_summary_says_why():
+    makerspace = space("w5o")
+    limited, whole = manager(makerspace), manager(makerspace)
+    limit(makerspace, limited)
+    client = client_for(limited)
+    for name, key in OPENS:
+        response = client.get(reverse(name, args=[makerspace.pk, key]))
+        assert (response.status_code, response.data.get("code")) == (403, "unit_scope_forbids"), name
+    assert not AuditLog.objects.filter(action__contains="dashboard_viewed").exists()
+    assert client.get(space_url("", makerspace)).data["can_open"] is False
+    assert client_for(whole).get(space_url("", makerspace)).data["can_open"] is True

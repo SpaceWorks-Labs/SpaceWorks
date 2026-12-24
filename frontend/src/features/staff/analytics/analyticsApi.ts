@@ -20,10 +20,11 @@ export type AnalyticsSummary = {
   configured: boolean;
   dashboards: AnalyticsDashboard[];
   can_manage: boolean;
+  can_open?: boolean;
   provider?: AnalyticsProvider;
 };
 
-export type AnalyticsConnection = Omit<AnalyticsSummary, "can_manage"> & {
+export type AnalyticsConnection = Omit<AnalyticsSummary, "can_manage" | "can_open"> & {
   metabase_url: string;
   embed_secret_set: boolean;
   show_member_details: boolean | null;

@@ -39,7 +39,8 @@ export function AnalyticsPanel({ scope }: { scope: AnalyticsScope }) {
     if (selected === null || !dashboards.some((entry) => entry.id === selected)) setSelected(dashboards[0]?.id ?? null);
   }, [dashboards, selected]);
   const metabase = usesMetabase(summary.data?.provider);
-  const embed = useAnalyticsEmbed(scope, summary.data?.configured && metabase ? selected : null);
+  const embed = useAnalyticsEmbed(
+    scope, summary.data?.configured && metabase && summary.data.can_open !== false ? selected : null);
   const expired = useExpired(embed.data?.expires_at);
   const title = scope.kind === "platform" ? t`Platform analytics` : t`Analytics`;
 
@@ -62,7 +63,9 @@ export function AnalyticsPanel({ scope }: { scope: AnalyticsScope }) {
       </div>
       {managing && data.can_manage ? <><AnalyticsSettings scope={scope} /><WebTelemetrySettings key={scope.kind === "platform" ? "platform" : `space:${scope.makerspaceId}`} scope={scope} /></> : null}
       {scope.kind === "platform" ? <PublicFirebaseSettings /> : !(managing && data.can_manage) ? null : <p className="text-sm text-muted">{t`Ask a platform administrator to configure Firebase web notifications.`}</p>}
-      {!metabase ? null : !data.configured || dashboards.length === 0 ? (
+      {!metabase ? null : data.can_open === false ? (
+        <EmptyState message={t`Dashboards cover the whole space, so staff limited to a unit cannot open them.`} />
+      ) : !data.configured || dashboards.length === 0 ? (
         <EmptyState message={data.can_manage
           ? t`Connect Metabase and list the dashboards to show here. Open Connection settings to start.`
           : t`No dashboards yet. Ask your Space Manager to connect Metabase.`} />

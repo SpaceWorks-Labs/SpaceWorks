@@ -81,7 +81,9 @@ export function GrafanaViewer({ scope }: { scope: AnalyticsScope }) {
   return (
     <section className="grid gap-3" aria-label={t`Grafana dashboards`}>
       <h2 className="title-section">{t`Grafana`}</h2>
-      {!summary.data.configured || dashboards.length === 0 || !current ? (
+      {summary.data.can_open === false ? (
+        <EmptyState message={t`Dashboards cover the whole space, so staff limited to a unit cannot open them.`} />
+      ) : !summary.data.configured || dashboards.length === 0 || !current ? (
         <EmptyState message={summary.data.can_manage
           ? t`Connect Grafana and list the dashboards to show here. Open Connection settings to start.`
           : t`No Grafana dashboards yet. Ask your Space Manager to connect Grafana.`} />

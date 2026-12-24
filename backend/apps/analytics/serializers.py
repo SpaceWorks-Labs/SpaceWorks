@@ -20,6 +20,7 @@ class MetabaseSummarySerializer(serializers.Serializer):
     configured = serializers.BooleanField(help_text="Metabase is on and its URL and embedding secret are set.")
     dashboards = MetabaseDashboardSerializer(many=True)
     can_manage = serializers.BooleanField()
+    can_open = serializers.BooleanField(help_text="False for staff limited to a unit: dashboards cover the whole space.")
 
 
 class MetabaseLoginStateSerializer(serializers.Serializer):

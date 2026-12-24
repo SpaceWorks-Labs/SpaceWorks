@@ -13,6 +13,7 @@ export type GrafanaSummary = {
   configured: boolean;
   dashboards: GrafanaDashboard[];
   can_manage: boolean;
+  can_open?: boolean;
   views_version: number;
 };
 

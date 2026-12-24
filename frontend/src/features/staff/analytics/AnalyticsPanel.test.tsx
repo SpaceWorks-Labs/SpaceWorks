@@ -158,3 +158,16 @@ describe("analytics tab gating", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("AnalyticsPanel for staff limited to a unit", () => {
+  it("says why no dashboard opens and asks for none", async () => {
+    staffRequest.mockReset();
+    staffRequest.mockImplementation(async (path: string) => {
+      if (path === "/admin/makerspaces/7/metabase") return summary({ can_open: false });
+      throw new Error(path);
+    });
+    renderPanel();
+    expect(await screen.findByText(/staff limited to a unit cannot open them/)).toBeInTheDocument();
+    expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("/embed"))).toEqual([]);
+  });
+});

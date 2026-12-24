@@ -36,7 +36,8 @@ class GrafanaSummaryView(_Scoped):
                    responses={200: GrafanaSummarySerializer, **errors(401, 403, 404)})
     def get(self, request, **kwargs):
         scope = self.viewer(request, kwargs)
-        body = {**grafana_services.summary(scope), "can_manage": access.can_manage(request.user, scope)}
+        body = {**grafana_services.summary(scope), "can_manage": access.can_manage(request.user, scope),
+                "can_open": access.can_open(request.user, scope)}
         return Response(GrafanaSummarySerializer(body).data)
 
 
@@ -121,7 +122,7 @@ class GrafanaEmbedView(_Scoped):
     @extend_schema(tags=TAGS, summary="The public (shared) dashboard URL of one listed Grafana dashboard",
                    request=None, responses={200: GrafanaEmbedSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, uid, **kwargs):
-        scope = self.viewer(request, kwargs)
+        scope = self.opener(request, kwargs)
         try:
             body = grafana_live.embed(scope, request.user, uid)
         except AnalyticsError as exc:
@@ -136,7 +137,7 @@ class GrafanaRenderView(_Scoped):
                        OpenApiParameter("theme", str, enum=["light", "dark"], required=False)],
                    responses={(200, "image/png"): OpenApiTypes.BINARY, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, uid, **kwargs):
-        scope = self.viewer(request, kwargs)
+        scope = self.opener(request, kwargs)
         width = _bounded(request.query_params.get("width"), 1600, 320, 3840)
         height = _bounded(request.query_params.get("height"), 900, 240, 4320)
         theme = "dark" if request.query_params.get("theme") == "dark" else "light"

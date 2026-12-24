@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
-from apps.makerspaces.member_unit_scope import holds_space_wide, require_space_wide
+from apps.makerspaces.member_unit_scope import holds_space_wide, is_narrowed, require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 
@@ -62,6 +62,17 @@ def viewer_scope(user, makerspace_id):
     if not rbac.can(user, rbac.Action.VIEW_ANALYTICS, makerspace.pk):
         raise PermissionDenied(gettext("Viewing analytics needs view_analytics in this space."))
     return Scope(makerspace)
+
+
+def opener_scope(user, makerspace_id):
+    """`viewer_scope` for opening a dashboard: it draws the whole space (decision 2297)."""
+    scope = viewer_scope(user, makerspace_id)
+    require_space_wide(user, scope.makerspace.pk, rbac.Action.VIEW_ANALYTICS)
+    return scope
+
+
+def can_open(user, scope):
+    return scope.platform or not is_narrowed(user, scope.makerspace.pk, rbac.Action.VIEW_ANALYTICS)
 
 
 def manager_scope(user, makerspace_id):

@@ -46,6 +46,10 @@ class _Scoped(APIView):
         return access.platform_scope(request.user) if self.platform else access.viewer_scope(
             request.user, kwargs["makerspace_id"])
 
+    def opener(self, request, kwargs):
+        return access.platform_scope(request.user) if self.platform else access.opener_scope(
+            request.user, kwargs["makerspace_id"])
+
     def manager(self, request, kwargs):
         return access.platform_scope(request.user) if self.platform else access.manager_scope(
             request.user, kwargs["makerspace_id"])
@@ -62,7 +66,8 @@ class AnalyticsSummaryView(_Scoped):
                    responses={200: MetabaseSummarySerializer, **errors(401, 403, 404)})
     def get(self, request, **kwargs):
         scope = self.viewer(request, kwargs)
-        body = {**services.summary(scope), "can_manage": access.can_manage(request.user, scope)}
+        body = {**services.summary(scope), "can_manage": access.can_manage(request.user, scope),
+                "can_open": access.can_open(request.user, scope)}
         return Response(MetabaseSummarySerializer(body).data)
 
 
@@ -142,7 +147,7 @@ class AnalyticsEmbedView(_Scoped):
                                "leaves the server. Audited.",
                    responses={200: MetabaseEmbedSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, dashboard_id, **kwargs):
-        scope = self.viewer(request, kwargs)
+        scope = self.opener(request, kwargs)
         try:
             body = services.embed(scope, request.user, dashboard_id)
         except services.AnalyticsError as exc:

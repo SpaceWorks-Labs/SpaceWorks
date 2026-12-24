@@ -24,6 +24,7 @@ class GrafanaSummarySerializer(serializers.Serializer):
     configured = serializers.BooleanField(help_text="Grafana is on, has a URL and lists dashboards.")
     dashboards = GrafanaDashboardViewSerializer(many=True)
     can_manage = serializers.BooleanField()
+    can_open = serializers.BooleanField(help_text="False for staff limited to a unit: dashboards cover the whole space.")
 
 
 class GrafanaConnectionSerializer(serializers.Serializer):

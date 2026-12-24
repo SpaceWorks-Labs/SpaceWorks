@@ -70,16 +70,20 @@ describe("MaintenanceTab (screens-02b F7, S4)", () => {
   const schedule = { id: 1, machine_id: 4, description: "Clean the optics", interval_days: 1, trigger: "both", usage_hours: "1", job_count: 2, anchor: "calendar",
     next_due: "2026-12-01", is_active: true, overdue: false, blocks_use: true };
 
-  it("completes a schedule in a dialog and says when only the first entries are listed", async () => {
+  it("completes a schedule in a dialog, and pages to a machine's older entries (r2 F6)", async () => {
     staffRequest.mockImplementation(async (path: string) => path.includes("maintenance/schedules") ? { ...empty, count: 1, results: [schedule] }
-      : path.includes("maintenance") && path.includes("log") ? { ...empty, count: 240, results: [{ id: 5, summary: "Belt changed", performed_at: "2026-12-01T00:00:00Z", parts_note: "", documents: [], cost: null }] }
+      : path.includes("maintenance") && path.includes("log") ? { ...empty, count: 150, results: [{ id: 5, summary: path.endsWith("?page=2") ? "First belt" : "Belt changed", performed_at: "2026-12-01T00:00:00Z", parts_note: "", documents: [], cost: null }] }
         : path.endsWith("/downtime") ? { summary: { days: 30, uptime_percent: 100, periods: 0, mean_hours_to_repair: null }, periods: [] }
           : path.endsWith("/lockout") ? { locked: false, schedules: [] } : empty);
     render(wrap(<MaintenanceTab makerspaceId={1} machineId={4} canEdit canOperate enabled retired={false} />));
     fireEvent.click(await screen.findByRole("button", { name: "Complete" }));
     const dialog = screen.getByRole("dialog", { name: "Complete scheduled maintenance" });
     expect(within(dialog).getByLabelText("Summary")).toHaveValue("Clean the optics");
-    expect(screen.getByText("Showing 1 of 240 entries.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Belt changed")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("First belt")).toBeVisible();
+    expect(screen.queryByText("Belt changed")).toBeNull();
   });
 
   it("writes the interval and the usage rule as whole sentences with the right plural (F22)", () => {

@@ -1,13 +1,14 @@
-import { ph, plural, t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { MaintenanceFeedControl } from "./MaintenanceFeedControl";
 import { useState } from "react";
 
-import { EmptyState, ErrorBlock, ListRow, Modal, RelativeTime } from "../../../../components/ui";
+import { EmptyState, ErrorBlock, ListRow, Modal, Pagination, RelativeTime } from "../../../../components/ui";
 import { MaintenanceDocuments } from "./MaintenanceDocuments";
 import { MaintenanceSchedules } from "./MaintenanceSchedules";
 import { DowntimePanel, LockoutNotice } from "./DowntimePanel";
 import { MachineWorkOrders } from "./workOrders/MachineWorkOrders";
 import {
+  MAINTENANCE_PAGE_SIZE,
   useLogMaintenance,
   useMaintenanceLogs,
   useMaintenanceSchedules,
@@ -19,6 +20,8 @@ import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { formatMoney } from "../../../../lib/money";
 import { isRetryable } from "../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type MaintenanceTabProps = {
   metersEnabled?: boolean;
@@ -35,8 +38,12 @@ export function MaintenanceTab({
   makerspaceId, machineId, canEdit, canOperate, enabled, retired, metersEnabled = false, feedEnabled = false,
 }: MaintenanceTabProps) {
   const [completing, setCompleting] = useState<MaintenanceSchedule | null>(null);
-  const schedules = useMaintenanceSchedules(makerspaceId, machineId, enabled);
-  const logs = useMaintenanceLogs(makerspaceId, machineId, enabled);
+  const [schedulePage, setSchedulePage] = useState(1);
+  const [logPage, setLogPage] = useState(1);
+  const schedules = useMaintenanceSchedules(makerspaceId, machineId, enabled, schedulePage);
+  const logs = useMaintenanceLogs(makerspaceId, machineId, enabled, logPage);
+  const leavingSchedules = useStepBackPage(schedules, schedulePage, setSchedulePage);
+  const leavingLogs = useStepBackPage(logs, logPage, setLogPage);
 
   if (schedules.isLoading || logs.isLoading) {
     return (
@@ -44,7 +51,7 @@ export function MaintenanceTab({
     );
   }
 
-  const queryError = schedules.error ?? logs.error;
+  const queryError = (leavingSchedules ? null : schedules.error) ?? (leavingLogs ? null : logs.error);
   if (queryError instanceof Error) {
     return <ErrorBlock error={queryError} resource={t`maintenance`} onRetry={[schedules.error, logs.error].filter(Boolean).some(isRetryable) ? () => { void schedules.refetch(); void logs.refetch(); } : undefined} />;
   }
@@ -67,7 +74,7 @@ export function MaintenanceTab({
         retired={retired}
         onComplete={setCompleting}
       />
-      <OnlyFirst shown={scheduleRows.length} total={schedules.data?.count} />
+      <Pages page={schedulePage} onChange={setSchedulePage} list={schedules} />
       {completing ? (
         <ScheduleCompletionForm
           key={completing.id}
@@ -89,7 +96,6 @@ export function MaintenanceTab({
             message={t`No maintenance logged. Record the first completed maintenance.`}
           />
         ) : null}
-        <OnlyFirst shown={logRows.length} total={logs.data?.count} />
         {logRows.map((log) => (
           <details key={log.id} className="grid gap-3">
             <summary className="flex min-h-11 cursor-pointer list-none flex-col justify-center text-sm marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
@@ -109,15 +115,16 @@ export function MaintenanceTab({
             </div>
           </details>
         ))}
+        <Pages page={logPage} onChange={setLogPage} list={logs} />
       </section>
     </div>
   );
 }
 
-/** The server sends at most 100 here; say so rather than let a list look complete. */
-function OnlyFirst({ shown, total }: { shown: number; total?: number }) {
-  return total !== undefined && total > shown
-    ? <p className="text-sm text-muted">{t`Showing ${ph({ shown })} of ${plural(ph({ total }), { one: "# entry", other: "# entries" })}.`}</p> : null;
+function Pages({ page, onChange, list }: { page: number; onChange: (page: number) => void; list: { data?: { count: number }; isPlaceholderData: boolean } }) {
+  const count = list.data?.count ?? 0;
+  return <Pagination page={page} onChange={onChange} count={count} pageSize={MAINTENANCE_PAGE_SIZE}
+    totalPages={Math.max(1, Math.ceil(count / MAINTENANCE_PAGE_SIZE))} disabled={list.isPlaceholderData} />;
 }
 
 function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, onCompleted }: {
@@ -131,6 +138,7 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
   const [performedAt, setPerformedAt] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
   const [partsNote, setPartsNote] = useState("");
+  useUnsavedWork([performedAt, partsNote].some(Boolean));
   const [setIdle, setSetIdle] = useState(false);
   const complete = useLogMaintenance(makerspaceId, machineId);
 
@@ -192,6 +200,7 @@ function MaintenanceLogForm({ makerspaceId, machineId }: {
   const [performedAt, setPerformedAt] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
   const [partsNote, setPartsNote] = useState("");
+  useUnsavedWork([summary, performedAt, partsNote].some(Boolean));
   const [setIdle, setSetIdle] = useState(false);
   const log = useLogMaintenance(makerspaceId, machineId);
 

@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
 import { imageUploadMime } from "../../../../components/ui/galleryUpload";
@@ -94,26 +94,32 @@ const schedulePath = (makerspaceId: number, machineId: number) =>
 const logPath = (makerspaceId: number, machineId: number) =>
   `/admin/makerspaces/${makerspaceId}/machines/${machineId}/maintenance/logs/`;
 
+/** Rows the server sends per page (`MaintenancePagination`). */
+export const MAINTENANCE_PAGE_SIZE = 100;
+const onPage = (path: string, page: number) => page > 1 ? `${path}?page=${page}` : path;
+
 export function useMaintenanceSchedules(
-  makerspaceId: number, machineId: number, enabled: boolean,
+  makerspaceId: number, machineId: number, enabled: boolean, page = 1,
 ) {
   return useQuery({
-    queryKey: maintenanceKeys.schedules(machineId),
+    queryKey: [...maintenanceKeys.schedules(machineId), page],
     queryFn: () => staffRequest<MaintenancePage<MaintenanceSchedule>>(
-      schedulePath(makerspaceId, machineId),
+      onPage(schedulePath(makerspaceId, machineId), page),
     ),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }
 
 export function useMaintenanceLogs(
-  makerspaceId: number, machineId: number, enabled: boolean,
+  makerspaceId: number, machineId: number, enabled: boolean, page = 1,
 ) {
   return useQuery({
-    queryKey: maintenanceKeys.logs(machineId),
+    queryKey: [...maintenanceKeys.logs(machineId), page],
     queryFn: () => staffRequest<MaintenancePage<MaintenanceLog>>(
-      logPath(makerspaceId, machineId),
+      onPage(logPath(makerspaceId, machineId), page),
     ),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }

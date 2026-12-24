@@ -211,3 +211,34 @@ def test_staff_move_leaves_a_charge_someone_is_paying_without_asking_the_provide
     start, end = slot(3, 3)
     confirmed(edit_booking_time, booking, actor=staff, starts_at=start, ends_at=end)
     assert not asked and [(row.status, row.amount) for row in debts(maker, booking)] == [("pending", D("10.00"))]
+
+
+def test_a_move_refused_after_the_link_was_closed_leaves_a_payable_charge(monkeypatch):
+    """Audit backend-B20-r3 F4: the retry fails, so the closed page must not stay on the charge."""
+    from rest_framework.exceptions import ValidationError
+
+    from apps.bookings import services_staff_edit
+    from apps.payments import reconciliation_rail
+
+    maker, staff, booking, old_pk, _ = _linked_charge("rp-refused", monkeypatch, True)
+    closed, admit = [], services_staff_edit.validate_admission
+    monkeypatch.setattr(reconciliation_rail, "_expire_checkout_best_effort",
+                        lambda payment, **kwargs: closed.append(payment.pk) or True)
+
+    def admit_until_closed(*args, **kwargs):
+        if closed:
+            raise ValidationError({"starts_at": "taken meanwhile"})
+        return admit(*args, **kwargs)
+
+    start, end = slot(3, 3)
+    with pytest.raises(PriceChanged) as changed:
+        edit_booking_time(booking, actor=staff, starts_at=start, ends_at=end)
+    monkeypatch.setattr(services_staff_edit, "validate_admission", admit_until_closed)
+    with pytest.raises(ValidationError):
+        edit_booking_time(booking, actor=staff, starts_at=start, ends_at=end,
+                          price_confirmation=changed.value.detail["confirmation"]["price_confirmation"])
+    charge, = debts(maker, booking)
+    assert closed == [old_pk]
+    assert (charge.status, charge.amount, charge.checkout_url, charge.external_order_id) == (
+        "pending", D("10.00"), "", None)
+    assert AuditLog.objects.filter(action="payment.checkout_expired", makerspace=maker).count() == 1

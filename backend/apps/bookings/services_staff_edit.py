@@ -87,14 +87,18 @@ def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_
 
 
 def edit_booking_time(booking, *, actor, starts_at, ends_at, price_confirmation=None):
-    from .booking_move_money import CheckoutMustClose, close_for_move, with_closed_rail
+    from .booking_move_money import CheckoutMustClose, close_for_move, release_closed_link, with_closed_rail
 
     values = dict(actor=actor, starts_at=starts_at, ends_at=ends_at, price_confirmation=price_confirmation)
     try:
         return _edit_booking_time(booking, **values)
     except CheckoutMustClose as needed:
-        with with_closed_rail(close_for_move(needed.payment_id)):
-            return _edit_booking_time(booking, **values)
+        rail = close_for_move(needed.payment_id)
+        try:
+            with with_closed_rail(rail):
+                return _edit_booking_time(booking, **values)
+        finally:  # a refused or charge-keeping retry must not leave the closed page on the charge
+            release_closed_link(rail, actor)
 
 
 @transaction.atomic

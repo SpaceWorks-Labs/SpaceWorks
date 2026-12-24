@@ -12,17 +12,20 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db import connection
+from django.db import connection, transaction
 
+from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
+from apps.payments.availability import online_payments_enabled
 from apps.payments.checkout_coordination import settlement_in_progress
-from apps.payments.checkout_expiry import live_checkout_url
+from apps.payments.checkout_expiry import forget_closed_checkout, live_checkout_url
 from apps.payments.models import Payment
 from apps.payments.reconciliation import cancel_pending
 from apps.payments.reconciliation_rail import close_rail_unlocked
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 from .models import Booking
-from .service_payments import raise_moved_charge
+from .service_payments import _schedule_checkout, raise_moved_charge
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,24 @@ def close_for_move(payment_id):
     payment = Payment.objects.get(pk=payment_id)
     assert_write_allowed(payment.makerspace_id)
     return close_rail_unlocked(payment, require_remote_close=True)
+
+
+@transaction.atomic
+def release_closed_link(rail, actor):
+    """The provider closed the page but the charge outlived the move (refused, or left as it was):
+    forget the dead link and raise a fresh one, so the charge stays payable."""
+    if not rail.closed:
+        return
+    makerspace_id = Payment.objects.values_list("makerspace_id", flat=True).get(pk=rail.payment_id)
+    lock_makerspaces((makerspace_id,), role="write")
+    payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=rail.payment_id)
+    if payment.status != Payment.Status.PENDING or not rail.covers(payment) or not _has_checkout(payment):
+        return
+    payment.save(update_fields=[*forget_closed_checkout(payment), "updated_at"])
+    audit.record(actor, "payment.checkout_expired", makerspace=payment.makerspace, target=payment,
+                 meta={"reason": "booking_move"})
+    if online_payments_enabled(payment.makerspace, "bookings"):
+        _schedule_checkout(payment)
 
 
 def current_charge(booking):

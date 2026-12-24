@@ -1,6 +1,7 @@
-import { formatLocale } from "../../lib/format";
+import { formatLocale, formatZonedDateTime } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { ListRow, Pagination, SegmentedControl, StatusPill } from "../../components/ui";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
@@ -8,6 +9,7 @@ import { OUTCOME_LABELS } from "../bookings/DepartureForm";
 import { opsQueryState } from "./opsPresentation";
 import { useBookingIssues, useResolveIssue, type BookingIssue } from "./bookingQueueApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** Check-out issues (damaged, left early, something wrong), for one space or the whole makerspace. */
 export function BookingIssuesList({ makerspaceId, spaceId, onOpenBooking }: {
@@ -16,6 +18,7 @@ export function BookingIssuesList({ makerspaceId, spaceId, onOpenBooking }: {
   const [status, setStatus] = useState<"open" | "resolved" | "all">("open");
   const [page, setPage] = useState(1);
   const issues = useBookingIssues(makerspaceId, status, page, spaceId);
+  useStepBackPage(issues, page, setPage);
   const data = issues.data;
   return (
     <section aria-labelledby="booking-issues-title" className="grid gap-4">
@@ -44,7 +47,8 @@ function IssueRow({ issue, makerspaceId, onOpenBooking, showSpace }: {
   const resolve = useResolveIssue(makerspaceId);
   const [note, setNote] = useState("");
   const [open, setOpen] = useState(false);
-  const when = new Date(issue.starts_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
+  // The booking's time is on the space's clock (decision 2306); when it was resolved is history, on the reader's.
+  const when = formatZonedDateTime(issue.starts_at, useContext(StaffListContext).makerspace?.timezone);
   return (
     <li className="rounded-xl border border-line bg-panel">
       <ListRow title={`${OUTCOME_LABELS[issue.outcome]} · ${issue.booker_name}`} identity={{ kind: "icon", icon: "TriangleAlert", tone: issue.resolved_at ? "neutral" : "warn" }}

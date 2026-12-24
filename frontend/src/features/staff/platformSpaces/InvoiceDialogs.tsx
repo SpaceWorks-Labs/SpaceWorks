@@ -80,11 +80,12 @@ export function RecordPaymentDialog({ invoice, onClose }: { invoice: HostingInvo
   const action = useInvoiceAction();
   const [form, setForm] = useState({ method: "bank_transfer", reference: "", received: today(), note: "" });
   const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const [closePage, setClosePage] = useState(false);
   return <ActionDialog title={t`Record payment for ${ph({ invoiceNumber: invoice.number })}`} confirmLabel={t`Record payment`} pending={action.isPending} error={action.error}
-    canSubmit={form.reference.trim() !== "" && Boolean(form.received)} onCancel={onClose}
+    canSubmit={form.reference.trim() !== "" && Boolean(form.received) && (!invoice.page_open || closePage)} onCancel={onClose}
     message={t`${ph({ amountMinor: formatMoney(invoice.amount_minor, invoice.currency) })} from ${ph({ makerspaceName: invoice.makerspace_name })}, received outside the online rail. The receipt cannot be edited later.`}
     onSubmit={() => action.mutate({ path: `${invoice.id}/record-payment`, body: { method: form.method, reference: form.reference.trim(),
-      received_on: form.received, ...(form.note.trim() ? { note: form.note.trim() } : {}) } }, { onSuccess: () => { toast(t`Payment recorded.`); onClose(); } })}>
+      received_on: form.received, ...(form.note.trim() ? { note: form.note.trim() } : {}), ...(closePage ? { close_open_page: true } : {}) } }, { onSuccess: () => { toast(t`Payment recorded.`); onClose(); } })}>
     <Field label={t`Method`}>
       <select className="desk-input" value={form.method} onChange={event => set("method", event.target.value)}>
         {METHODS().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -93,6 +94,10 @@ export function RecordPaymentDialog({ invoice, onClose }: { invoice: HostingInvo
     <Field label={t`Reference`} hint={t`A bank reference, receipt or cheque number.`}><input className="desk-input" value={form.reference} onChange={event => set("reference", event.target.value)} /></Field>
     <Field label={t`Received on`}><input className="desk-input" type="date" value={form.received} onChange={event => set("received", event.target.value)} /></Field>
     <Field label={t`Note (optional)`}><input className="desk-input" value={form.note} onChange={event => set("note", event.target.value)} /></Field>
+    {invoice.page_open ? <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" checked={closePage} onChange={event => setClosePage(event.target.checked)} />
+      <span>{t`An online payment page is open, so money may still arrive through it. Close the page and record this payment. A second payment is shown here with a refund button.`}</span>
+    </label> : null}
   </ActionDialog>;
 }
 

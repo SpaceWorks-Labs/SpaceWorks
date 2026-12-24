@@ -39,11 +39,13 @@ export type PlanSaveResult = HostingPlan & {
 export type PlanBody = Omit<HostingPlan, "id" | "space_count" | "created_at" | "updated_at">;
 export type PlanAssignment = { makerspace_id: number; plan: HostingPlan; assigned_at: string; trial_ends_at: string | null; trial_expired: boolean };
 export type InvoiceReceipt = { method: string; reference: string; received_on: string; amount_minor: number; recorded_at: string; recorded_by?: string | null; note: string };
+export type HostingExtraPayment = { reference: string; method: string; amount_minor: number | null; currency: string; refunded: boolean };
 export type HostingInvoice = {
   id: number; number: string; makerspace: { id: number; name: string } | null; makerspace_name: string; description: string;
   amount_minor: number; currency: string; due_on: string; period_start: string | null; period_end: string | null;
   status: "open" | "paid" | "void"; overdue: boolean; paid_at: string | null; voided_at: string | null; void_reason: string;
   receipts: InvoiceReceipt[]; online_payable: boolean; created_at: string;
+  page_open?: boolean; extra_payments?: HostingExtraPayment[];
   billing_contact_ids?: number[]; billing_contact_options?: { id: number; name: string }[];
 };
 export type BillingSettings = {

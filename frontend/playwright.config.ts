@@ -8,6 +8,8 @@ declare const process: { env: Record<string, string | undefined> };
 
 const utility = process.env.E2E_OVERLAP_UTILITY === "1";
 const managed = process.env.E2E_OVERLAP_MANAGED === "1";
+// Layout and focus differ per engine: E2E_ALL_BROWSERS=1 also runs shared-components.spec.ts in Firefox and WebKit.
+const allBrowsers = process.env.E2E_ALL_BROWSERS === "1";
 const chartsOrigin = "http://localhost:5175";
 
 export default defineConfig({
@@ -32,6 +34,10 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/utility.spec.ts", grepInvert: /@managed-overlap/ },
     ...(managed ? [{ name: "managed-overlap", testMatch: "**/ui-overlap/overlap.spec.ts",
       grep: /@managed-overlap/, use: { ...devices["Desktop Chrome"] } }] : []),
+    ...(allBrowsers ? [
+      { name: "firefox", testMatch: "**/shared-components.spec.ts", use: { ...devices["Desktop Firefox"] } },
+      { name: "webkit", testMatch: "**/shared-components.spec.ts", use: { ...devices["Desktop Safari"] } },
+    ] : []),
     ...(utility ? [{ name: "utility-overlap", testMatch: "**/ui-overlap/utility.spec.ts",
       use: { ...devices["Desktop Chrome"], baseURL: chartsOrigin, trace: "off" as const } }] : []),
   ],

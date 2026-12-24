@@ -263,7 +263,8 @@ e2e_preview() {
   cd "$ROOT/frontend"
   # Playwright is a pinned devDependency; fetch the Chromium build that exact version expects (no-op once present).
   [[ -x ./node_modules/.bin/playwright || -x ./node_modules/.bin/playwright.cmd ]] || npm ci
-  npx playwright install chromium
+  # E2E_ALL_BROWSERS=1 also runs the shared component checks in Firefox and WebKit.
+  npx playwright install chromium ${E2E_ALL_BROWSERS:+firefox webkit}
   VITE_API_URL="http://localhost:$port/api" npm run build
   VITE_DEV_PROXY_TARGET="$api" node ./node_modules/vite/bin/vite.js preview     --host localhost --port "$port" --strictPort &
   PREVIEW_PID=$!

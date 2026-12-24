@@ -31,6 +31,13 @@ def member_scope_q(actor, makerspace_id):
     return about_members(allowed) | (Q(actor_id=actor.pk) & ~names_member)
 
 
+def reads_whole_space(actor, makerspace_id):
+    """Does the actor read every row of the space: every area, and no member limit?"""
+    from . import areas
+    held = areas.areas_for_actions(rbac.effective_actions(actor, makerspace_id))
+    return areas.PLATFORM in held and member_scope_q(actor, makerspace_id) is None
+
+
 def scope_audit_members(actor, queryset, *, makerspace_id=None):
     """Narrow one space's rows, or every space the reader is confined in."""
     if makerspace_id is None:

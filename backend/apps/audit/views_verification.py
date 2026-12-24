@@ -1,15 +1,18 @@
 """Staff API for asynchronous, tenant-scoped audit verification runs.
 
 POST always answers 202 (new or deduplicated run) or a bounded refusal; the work runs in
-Celery. Every route resolves the makerspace through ``scope_by_action(VIEW_AUDIT)`` with
+Celery. A run counts every row of the space and shows the filters others used, so all three
+routes need a reader of the whole space (``member_scope.reads_whole_space``). Every route resolves the makerspace through ``scope_by_action(VIEW_AUDIT)`` with
 archived spaces excluded, so an out-of-scope space is a 404, never a hint that it exists.
 """
 
 from django.http import Http404
+from django.utils.translation import gettext
 from drf_spectacular.utils import (
     OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema, inline_serializer,
 )
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -18,6 +21,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import verification_runs as runs
+from apps.audit.member_scope import reads_whole_space
 from apps.audit.models import AuditVerificationRun
 from apps.audit.serializers_verification import (
     VerificationAcceptedSerializer,
@@ -43,7 +47,7 @@ ERRORS = {
         resource_type_field_name=None,
     ), description="Invalid filters, `narrow_audit_range` or `audit_verification_scope_too_large`."),
     401: OpenApiResponse(DETAIL_ERROR, description="Not authenticated."),
-    403: OpenApiResponse(DETAIL_ERROR, description="Not active staff."),
+    403: OpenApiResponse(DETAIL_ERROR, description="Not active staff, or a reader of only part of the space's audit log."),
     404: OpenApiResponse(DETAIL_ERROR, description="Makerspace or run not in the caller's VIEW_AUDIT scope."),
 }
 
@@ -64,6 +68,9 @@ def _scoped_makerspace(user, makerspace_id):
     makerspace = spaces.filter(pk=makerspace_id).first()
     if makerspace is None:
         raise Http404
+    if not reads_whole_space(user, makerspace.pk):
+        raise PermissionDenied(gettext(
+            "Checking the audit log covers the whole space. Your role reads only a part of it."))
     return makerspace
 
 

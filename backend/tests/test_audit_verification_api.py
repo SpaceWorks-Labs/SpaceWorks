@@ -126,21 +126,44 @@ def test_malformed_filters_are_400(body):
     assert _post(client, makerspace, body).status_code == 400
 
 
-def test_scope_inventory_custom_and_org_readers_allowed_others_404():
+def test_only_a_reader_of_the_whole_space_may_use_checks():
+    """backend-B21 r2 F5: a run counts rows, and shows filters, that an area reader may not see."""
     makerspace, other = space("vapi-scope"), space("vapi-scope-other")
-    allowed = [
+    manager = member_with(makerspace, "vapi-manager", MakerspaceMembership.Role.SPACE_MANAGER)
+    run_id = _post(client_for(manager), makerspace).data["id"]
+    limited = [
         member_with(makerspace, "vapi-im", MakerspaceMembership.Role.INVENTORY_MANAGER),
         custom_role_member(makerspace, "vapi-cr", {rbac.Action.VIEW_AUDIT}),
         org_auditor(makerspace, "vapi-org"),
     ]
-    for reader in allowed:
-        assert client_for(reader).get(_url(makerspace)).status_code == 200, reader.username
+    for reader in limited:
+        client = client_for(reader)
+        answers = [client.get(_url(makerspace)), client.get(_url(makerspace, run_id)), _post(client, makerspace)]
+        assert [answer.status_code for answer in answers] == [403] * 3, reader.username
+        assert "whole space" in str(answers[0].data["detail"])
+    assert client_for(manager).get(_url(makerspace)).status_code == 200
     outsider = member_with(other, "vapi-out", MakerspaceMembership.Role.SPACE_MANAGER)
     plain_member = custom_role_member(makerspace, "vapi-none", set())  # the Member role: no staff standing
     no_audit = custom_role_member(makerspace, "vapi-mm", {rbac.Action.MANAGE_MACHINES})  # staff, no VIEW_AUDIT
     assert client_for(outsider).get(_url(makerspace)).status_code == 404
     assert _post(client_for(plain_member), makerspace).status_code == 404  # 733: a non-staff member has no staff standing
     assert _post(client_for(no_audit), makerspace).status_code == 403  # 593: local staff without VIEW_AUDIT
+
+
+def test_a_manager_limited_to_one_unit_may_not_use_checks():
+    from tests.unit_scope_helpers import confine, units
+    makerspace = space("vapi-unit")
+    manager = member_with(makerspace, "vapi-unit-sm", MakerspaceMembership.Role.SPACE_MANAGER)
+    client = client_for(manager)
+    run = AuditVerificationRun.objects.get(pk=_post(client, makerspace).data["id"])
+    confine(makerspace, manager, units(makerspace)[0])
+    assert client.get(_url(makerspace)).status_code == 403
+    assert client.get(_url(makerspace, run.pk)).status_code == 403
+    assert _post(client, makerspace, {"target_type": "makerspaces.makerspacemembership", "target_id": "5"}).status_code == 403
+    from apps.audit.verification_execution import execute_attempt
+    execute_attempt(run.pk)  # the worker asks again: the limit came while the run waited
+    event = runs.latest_event(run)
+    assert (event.state, event.failure_code) == (State.FAILED, "requester_authority_changed")
 
 
 def test_archived_makerspaces_are_404_for_a_superadmin():

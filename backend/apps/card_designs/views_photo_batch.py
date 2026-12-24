@@ -26,8 +26,8 @@ TAG = "Card photos (staff)"
 _ERR = errors(400, 401, 403, 404, 503)
 
 
-def _detail(batch, space, event):
-    return Response(service.review(batch, space, event), headers={"Cache-Control": PRIVATE_NO_STORE})
+def _detail(batch, space, event, actor):
+    return Response(service.review(batch, space, event, actor), headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 @extend_schema(tags=[TAG], summary="Start a bulk card-photo upload (confirm the holders agreed)",
@@ -43,7 +43,7 @@ class PhotoBatchCreateView(APIView):
         batch = service.create(request.user, space, values["kind"], event,
                                holders_consented=values["holders_consented"],
                                remove_backgrounds=values["remove_backgrounds"])
-        response = _detail(batch, space, event)
+        response = _detail(batch, space, event, request.user)
         response.status_code = status.HTTP_201_CREATED
         return response
 
@@ -55,7 +55,7 @@ class PhotoBatchView(APIView):
                    request=None, responses={200: BatchSerializer, **_ERR})
     def get(self, request, makerspace_id, batch_id):
         batch, space, event = service.get_batch(request.user, makerspace_id, batch_id)
-        return _detail(batch, space, event)
+        return _detail(batch, space, event, request.user)
 
     @extend_schema(tags=[TAG], summary="Cancel an open batch and delete its uploaded files", request=None,
                    responses={200: BatchSerializer, **_ERR})
@@ -67,7 +67,7 @@ class PhotoBatchView(APIView):
         with transaction.atomic():
             lock_makerspaces((space.pk,), role="write", for_pii=True)
             service.cancel(request.user, batch, space)
-        return _detail(batch, space, event)
+        return _detail(batch, space, event, request.user)
 
 
 @extend_schema(tags=[TAG], summary="Add photos or a zip to an open batch",
@@ -86,7 +86,7 @@ class PhotoBatchFilesView(APIView):
             service.add_files(batch, space, event, uploads, actor=request.user)
         except StorageUnavailable:
             return storage_unavailable_response()
-        return _detail(batch, space, event)
+        return _detail(batch, space, event, request.user)
 
 
 @extend_schema(tags=[TAG], summary="Choose the person for a photo, or replace / keep / skip it",
@@ -102,7 +102,7 @@ class PhotoBatchItemView(APIView):
         values = data.validated_data
         service.choose(batch, space, event, item_id, holder_id=values.get("holder_id"),
                        decision=values.get("decision"), set_holder="holder_id" in values, actor=request.user)
-        return _detail(batch, space, event)
+        return _detail(batch, space, event, request.user)
 
 
 @extend_schema(tags=[TAG], summary="Apply the batch: attach the chosen photos through the normal photo path",
@@ -117,6 +117,6 @@ class PhotoBatchApplyView(APIView):
         data = BatchApplySerializer(data=request.data)
         data.is_valid(raise_exception=True)
         batch = service.apply(request.user, batch, space, data.validated_data.get("remove_backgrounds"))
-        response = _detail(batch, space, event)
+        response = _detail(batch, space, event, request.user)
         response.status_code = status.HTTP_202_ACCEPTED
         return response

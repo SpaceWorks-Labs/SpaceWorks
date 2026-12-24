@@ -54,7 +54,7 @@ def _attach(actor, kind, card, data, upload_key):
 
 
 def _apply_item(batch, space, event, item):
-    card = roster.load_card(batch.kind, space, item.holder_id, event)
+    card = roster.load_card(batch.kind, space, item.holder_id, event, actor=batch.created_by)
     data = get_bytes(item.file_key) if item.file_key else None
     if card is None:
         return "holder_gone"

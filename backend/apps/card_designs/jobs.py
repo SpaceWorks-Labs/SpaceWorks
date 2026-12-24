@@ -168,8 +168,9 @@ def requester_can_manage(job):
         scoped = narrow_cards(rows, actor, job.makerspace_id)
         return scoped is rows or scoped.count() == len(set(job.targets))
     if job.scope == "staff_cards":
-        from .staff_card_services import can_manage
-        return can_manage(actor, job.makerspace_id)
+        from apps.makerspaces.member_unit_scope import holds_space_wide
+        from .staff_card_access import MANAGE
+        return holds_space_wide(actor, job.makerspace_id, MANAGE)
     if job.scope == "id_programme":
         from apps.id_programmes.access import can_manage
         from apps.id_programmes.models import IdProgramme
@@ -180,7 +181,14 @@ def requester_can_manage(job):
         from apps.events.event_permissions import EDIT_DETAILS
         from apps.events.models import Event
         event = Event.objects.select_related("makerspace").filter(pk=job.scope_id, makerspace_id=job.makerspace_id).first()
-        return event is not None and event_authority.can(actor, event, EDIT_DETAILS)
+        if event is None or not event_authority.can(actor, event, EDIT_DETAILS):
+            return False
+        from apps.events import unit_scope
+        from apps.events.models import EventIdCard
+        rows = EventIdCard.objects.filter(event=event, pk__in=job.targets)
+        # A role limited to one unit after queueing no longer holds a file with other units' people (2196).
+        scoped = unit_scope.narrow(rows, actor, job.makerspace_id, "registration__member_id")
+        return scoped is rows or scoped.count() == len(set(job.targets))
     return False
 
 

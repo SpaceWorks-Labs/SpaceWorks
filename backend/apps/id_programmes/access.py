@@ -5,6 +5,8 @@ available through the organisation branch, so organisation governors can run
 programmes without a space role. No new scoping axis: every programme
 query is `rbac.scope_by_action` on the host makerspace. The capability
 `membership.id_programmes` must be on, or every route is 404.
+A programme's holders belong to no member unit, so a role limited to one unit is refused
+(403 `unit_scope_forbids`, decision 2242).
 """
 from django.utils.translation import gettext
 from django.http import Http404
@@ -12,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
 from apps.card_designs.switches import programmes_on
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 
 from .models import IdProgramme, IdProgrammeCard
 
@@ -38,6 +41,7 @@ def _visible(actor, pk, model, relations, refusal, action):
         raise Http404
     if action == MANAGE and not rbac.can(actor, MANAGE, row.makerspace_id):
         raise PermissionDenied(refusal)
+    require_space_wide(actor, row.makerspace_id, action)
     return row
 
 
@@ -52,4 +56,12 @@ def card_for(actor, pk, action=VIEW):
 
 
 def can_manage(actor, programme):
-    return rbac.can(actor, MANAGE, programme.makerspace_id)
+    return rbac.can(actor, MANAGE, programme.makerspace_id) and not is_narrowed(actor, programme.makerspace_id, MANAGE)
+
+
+def whole_space_rows(actor, rows):
+    """The programmes of spaces the actor sees whole. When the unit limit hides every one, say so, not "none"."""
+    shown = [row for row in rows if not is_narrowed(actor, row.makerspace_id, VIEW)]
+    if rows and not shown:
+        require_space_wide(actor, rows[0].makerspace_id, VIEW)
+    return shown

@@ -4,6 +4,8 @@ Only live cards that this very design would print are offered: member cards in t
 design's space, approved cards of the design's programme, active cards of the design's
 event. A ticket design (EVENT-DESIGNS) is previewed with the event's confirmed registrations: a person holds a ticket,
 not a card, so those rows are registrations of the design's event (and ticket type when the design is a type's own).
+A role limited to one unit is offered only that unit's people; staff and programme cards belong to no unit, so it is
+refused those (403 `unit_scope_forbids`, decision 2242).
 The preview never shows the opt-in sensitive extras, and a superadmin needs an open PII window (it shows a person's data).
 """
 import re
@@ -44,8 +46,9 @@ def _ticket_rows(design):
 
 
 def _queryset(design, actor):
+    from apps.events import unit_scope
     if design.domain == "event_ticket":
-        return TICKET_KIND, _ticket_rows(design)
+        return TICKET_KIND, unit_scope.narrow(_ticket_rows(design), actor, design.makerspace_id, "member_id")
     kind = DOMAIN_KIND.get(design.domain)
     if kind is None:
         return None, None
@@ -60,10 +63,16 @@ def _queryset(design, actor):
         from .job_targets_filter import narrow_cards
         rows = narrow_cards(rows, actor, design.makerspace_id)
     elif kind == "staff_card":
+        from apps.makerspaces.member_unit_scope import require_space_wide_any
+        from .staff_card_access import MANAGE
+        require_space_wide_any(actor, design.makerspace_id, MANAGE)
         rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True, membership__status="active",
                                     membership__track="staff", membership__user__is_active=True,
                                     membership__user__access_status="active")
     elif kind == "programme_card":
+        from apps.id_programmes.access import MANAGE as MANAGE_PROGRAMMES
+        from apps.makerspaces.member_unit_scope import require_space_wide
+        require_space_wide(actor, design.makerspace_id, MANAGE_PROGRAMMES)
         rows = model.objects.filter(makerspace_id=design.makerspace_id, programme_id=design.programme_id, status="approved").filter(
             Q(expires_at__isnull=True) | Q(expires_at__gt=now))
     else:
@@ -74,6 +83,7 @@ def _queryset(design, actor):
             rows = rows.filter(registration__ticket_type_id=design.ticket_type_id)
         if design.card_role:
             rows = rows.filter(role=design.card_role)
+        rows = unit_scope.narrow(rows, actor, design.makerspace_id, "registration__member_id")
     return kind, rows.select_related(*batch_cards.RELATIONS[kind])
 
 

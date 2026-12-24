@@ -4,7 +4,7 @@
 cards, a space's live staff cards (their photo is their member card's), or one event's active ID cards.
 `authorise` answers 404 for another tenant and for an actor without the kind's card authority, exactly like the
 single-photo routes it reuses (member cards MANAGE_MEMBER_CARDS, staff cards `staff_card_access`, event cards an
-organiser of the event).
+organiser of the event). An organiser limited to one unit matches only that unit's people (decisions 2196, 2242).
 """
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
@@ -70,24 +70,44 @@ def _staff_cards(space):
                "email": user.email or "", "has_photo": card.has_member_photo}
 
 
-def _event_cards(event):
+def authorise_batch(actor, batch):
+    """`authorise` for an open batch. A colleague's event batch shows photos and file names of the whole event, so
+    an organiser limited to one unit reads only the batches they started themselves (404 otherwise)."""
+    space, event = authorise(actor, batch.kind, batch.makerspace_id, batch.event_id)
+    if batch.kind == "event_card" and batch.created_by_id != actor.pk:
+        from apps.accounts import rbac
+        from apps.makerspaces.member_unit_scope import is_narrowed
+        if is_narrowed(actor, space.pk, rbac.Action.MANAGE_EVENTS):
+            raise NotFound()
+    return space, event
+
+
+def _event_rows(event, actor):
+    from apps.events import unit_scope
     from apps.events.models import EventIdCard
+    rows = EventIdCard.objects.filter(event=event, status=EventIdCard.Status.ACTIVE)
+    return unit_scope.narrow(rows, actor, event.makerspace_id, "registration__member_id")
+
+
+def _event_cards(event, actor):
     from .holders import spec_for
     spec = spec_for("event_card")
-    rows = EventIdCard.objects.filter(event=event, status=EventIdCard.Status.ACTIVE).select_related(
+    rows = _event_rows(event, actor).select_related(
         "person", "registration")[:MAX_HOLDERS]
     for card in rows:
         yield {"id": card.pk, "name": card.printed_name or _user_name(card.person), "number": "",
                "email": spec.email(card) or "", "has_photo": bool(card.photo_object_key)}
 
 
-def holders(batch, space, event):
+def holders(batch, space, event, actor=None):
+    """`actor` is who is looking; without one it is the batch's creator."""
+    actor = actor or batch.created_by
     source = {"member_card": lambda: _member_cards(space), "staff_card": lambda: _staff_cards(space),
-              "event_card": lambda: _event_cards(event)}[batch.kind]
+              "event_card": lambda: _event_cards(event, actor)}[batch.kind]
     return list(source())
 
 
-def load_card(kind, space, holder_id, event=None):
+def load_card(kind, space, holder_id, event=None, actor=None):
     """The card row a holder id names, in this batch's scope (None when it is gone or out of scope)."""
     if kind == "member_card":
         from apps.makerspaces.models import MemberCard
@@ -95,5 +115,4 @@ def load_card(kind, space, holder_id, event=None):
     if kind == "staff_card":
         from .models_staff_cards import StaffCard
         return StaffCard.objects.filter(pk=holder_id, makerspace=space, revoked_at__isnull=True).first()
-    from apps.events.models import EventIdCard
-    return EventIdCard.objects.filter(pk=holder_id, event=event, status=EventIdCard.Status.ACTIVE).first()
+    return _event_rows(event, actor).filter(pk=holder_id).first()

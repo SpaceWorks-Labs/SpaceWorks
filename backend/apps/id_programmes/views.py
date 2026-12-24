@@ -11,11 +11,12 @@ from rest_framework.views import APIView
 
 from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.card_designs.serializers import CardDesignSerializer
 from apps.card_designs.serializers_openapi import ApprovalLevelRequestSerializer, ApprovalLevelSerializer
 
 from . import services
-from .access import MANAGE, VIEW, programme_for, programmes_for
+from .access import MANAGE, VIEW, programme_for, programmes_for, whole_space_rows
 from .serializers import CARD_STATUSES, IdProgrammeCreateSerializer, IdProgrammeSerializer
 from .serializers_openapi import ProgrammePatchRequestSerializer, ProgrammeStaleVersionSerializer
 
@@ -39,7 +40,7 @@ class OrganizationProgrammeListView(APIView):
                                                              archived_at__isnull=not archived).annotate(**{
             f"count_{status}_cards": Count("cards", filter=Q(cards__status=status)) for status in CARD_STATUSES
         })
-        rows = [row for row in programmes if programmes_on(row.makerspace)]
+        rows = whole_space_rows(request.user, [row for row in programmes if programmes_on(row.makerspace)])
         return Response(IdProgrammeSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Create a programme hosted by a space this organisation owns",
@@ -64,6 +65,7 @@ class OrganizationProgrammeListView(APIView):
             raise Http404
         if not rbac.can(request.user, rbac.Action.MANAGE_ID_PROGRAMMES, space.pk):
             raise PermissionDenied()
+        require_space_wide(request.user, space.pk, MANAGE)
         values = {"name": data.validated_data["name"], "preset": data.validated_data.get("preset", "")}
         programme = services.create(request.user, organization, space, values)
         return Response(IdProgrammeSerializer(programme, context={"request": request}).data,

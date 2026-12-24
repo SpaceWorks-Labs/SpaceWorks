@@ -2,9 +2,13 @@
 
 A space or card outside the actor's reach answers 404; local staff with standing who cannot manage staff cards
 answer 403 after the module/capability gate (593(1), 673). The surface is gated by module `membership` + capability `membership.staff_cards` (typed 404 when off).
+Staff belong to the space, not to a unit, so a role limited to one unit is refused the whole surface
+(403 `unit_scope_forbids`), like the staff-roster export (decision 2242).
 """
 from django.http import Http404
 
+from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import require_space_wide_any
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import Makerspace
 
@@ -15,6 +19,9 @@ from .staff_card_roles import held_roles, machine_scope_text, role_name, role_sl
 from .staff_card_services import can_manage, eligible
 
 
+MANAGE = (rbac.Action.MANAGE_MEMBER_CARDS, rbac.Action.MANAGE_STAFF)  # either opens staff cards (`can_manage`)
+
+
 def space_for(actor, makerspace_id):
     space = Makerspace.objects.filter(pk=makerspace_id).first()
     if space is None:
@@ -23,6 +30,7 @@ def space_for(actor, makerspace_id):
         from apps.admin_api.permissions import deny_local
         deny_local(actor, space.pk, before=lambda _id: require_membership_feature(space, "staff_cards"))
     require_membership_feature(space, "staff_cards")
+    require_space_wide_any(actor, space.pk, MANAGE)
     return space
 
 

@@ -43,7 +43,7 @@ def get_batch(actor, space_id, batch_id):
     batch = CardPhotoBatch.objects.filter(pk=batch_id, makerspace_id=space_id).first()
     if batch is None:
         raise NotFound()
-    space, event = roster.authorise(actor, batch.kind, space_id, batch.event_id)
+    space, event = roster.authorise_batch(actor, batch)
     require_pii_access(actor, space.pk)
     return batch, space, event
 
@@ -85,7 +85,7 @@ def add_files(batch, space, event, uploads, *, actor=None):
     if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
         raise ValidationError({"detail": gettext("This batch is no longer open.")})
     intake = plan_uploads(uploads, existing=batch.file_count)
-    people = roster.holders(batch, space, event)
+    people = roster.holders(batch, space, event, actor)
     index, by_id = HolderIndex(people), {person["id"]: person for person in people}
     rows, names, written = [], [], []
     try:
@@ -167,8 +167,8 @@ def _status(item):
     return "has_photo" if item.has_photo else "matched"
 
 
-def review(batch, space, event):
-    people = roster.holders(batch, space, event)
+def review(batch, space, event, actor=None):
+    people = roster.holders(batch, space, event, actor)
     by_id = {person["id"]: person for person in people}
     expired = batch.expires_at <= timezone.now()
     short = lambda p: {"id": p["id"], "name": p["name"], "number": p["number"]}  # noqa: E731
@@ -207,7 +207,7 @@ def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_h
             if holder_id is None:
                 item.holder_id, item.has_photo, item.decision = None, False, "skip"
             else:
-                person = next((p for p in roster.holders(batch, space, event) if p["id"] == holder_id), None)
+                person = next((p for p in roster.holders(batch, space, event, actor) if p["id"] == holder_id), None)
                 if person is None:
                     raise ValidationError({"holder_id": gettext("That person is not part of this batch's cards.")})
                 if batch.items.exclude(pk=item.pk).filter(holder_id=holder_id).exists():

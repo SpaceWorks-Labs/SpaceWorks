@@ -24,6 +24,7 @@ from .registry import fields_for, makerspace_id_for
 
 # The form this system writes: a positive version without leading zeros, inside the column's range.
 NAMED_VERSION = re.compile(r"pii:gcm:v1:([1-9][0-9]{0,9}):")
+NONCE_CHARACTERS = 16  # the fifth part of every value this system writes: 12 bytes in base64
 # Rows the system writes from other people's text, where nobody could act on a refusal.
 COMPOSED_LABELS = frozenset({
     "integrations.EmailLog", "integrations.NotificationEnvelope", "notifications.NotificationInboxRow",
@@ -69,31 +70,40 @@ class KeyHistory:
         """True only when no key of the space can have written this value, so it is typed text."""
         if not is_envelope(raw) or not can_be_typed(field):
             return False
+        if not self.had(named_version(raw)):
+            return True
         try:
             parse_envelope(raw)
         except PiiMalformedEnvelope:
-            return True  # this system writes a complete value or none, and no key opens an incomplete one
-        return not self.had(named_version(raw))
+            # A cut or changed real value keeps its nonce part. It must stay an error: read as text,
+            # the next save would encrypt the damage and nothing would report it any more.
+            return len(raw.split(":")[4]) != NONCE_CHARACTERS
+        return False
 
 
-def encryption_was_on():
+def encryption_was_on(*, using="default", enabled=None):
     """Encryption cannot be switched on before a search key is bound, and that row is never deleted."""
     from .models import SearchKeyGeneration
 
-    return settings.PII_ENCRYPTION_ENABLED or SearchKeyGeneration.objects.exists()
+    enabled = settings.PII_ENCRYPTION_ENABLED if enabled is None else enabled
+    return enabled or SearchKeyGeneration.objects.using(using).exists()
 
 
-def key_history(makerspace_id):
-    """Every version the space ever had. Key rows are never deleted; the audit log says so twice."""
+def key_history(makerspace_id, *, using="default", enabled=None):
+    """Every version the space ever had. Key rows are never deleted; the audit log says so twice.
+
+    For a restored copy of a database, ``using`` names it and ``enabled`` says if encryption was on there.
+    """
     from apps.audit.models import AuditLog
 
     from .models import MakerspaceEncryptionKey
 
-    versions = set(MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id).values_list("version", flat=True))
-    for meta in AuditLog.objects.filter(
+    versions = set(MakerspaceEncryptionKey.objects.using(using).filter(
+        makerspace_id=makerspace_id).values_list("version", flat=True))
+    for meta in AuditLog.objects.using(using).filter(
             makerspace_id=makerspace_id, action__startswith="encryption.dek_").values_list("meta", flat=True):
         versions.update((meta or {}).get("versions") or ())
-    return KeyHistory(encryption_was_on(), frozenset(versions))
+    return KeyHistory(encryption_was_on(using=using, enabled=enabled), frozenset(versions))
 
 
 def is_typed_text(instance, field, raw):

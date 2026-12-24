@@ -9,6 +9,7 @@ import type { LendingHistoryResponse } from "./InventoryPanelShared";
 import { useStaffGet } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const PAGE_SIZE = 10;
 
@@ -23,6 +24,7 @@ export function LendingHistory({ productId }: { productId: number }) {
     `/admin/inventory/${productId}/lending-history?limit=${PAGE_SIZE}&offset=${(page - 1) * PAGE_SIZE}`);
   const last = history.data?.last_borrower;
   const recent = history.data?.recent ?? [];
+  useStepBackPage({ ...history, data: { results: recent } }, page, setPage);
   const count = history.data?.count ?? recent.length;
   return <section className="grid gap-4"><h3 className="title-section">{t`Loan history`}</h3>
     {history.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : history.error ? <ErrorBlock error={history.error} resource={t`loan history`} onRetry={isRetryable(history.error) ? () => { void history.refetch(); } : undefined} /> : !recent.length ? <EmptyState message={t`No loan history yet. Handovers will appear here.`} /> : null}

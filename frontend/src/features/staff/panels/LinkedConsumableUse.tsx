@@ -8,6 +8,7 @@ import { definiteRefusal, submitLinkedUse, fetchLinkedUseSources, type LinkedUse
 import { PagePager } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Two plans can hold the same amounts, so each says what it is for, or its own number: never its place on the page. */
 function sourceLabel(source: UseSource, timeZone?: string) {
@@ -30,6 +31,7 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
     const unsubscribe = owner.subscribe(sync); sync(); return unsubscribe;
   }, [owner, scope, onLockChange]);
   const sources = useQuery({ queryKey: ["linked-consumable-sources", scope, product, page], enabled: !denied, retry: false, queryFn: () => { if (!admitted()) throw new Error(t`Session changed.`); return fetchLinkedUseSources(tenant, product, page); } });
+  useStepBackPage(sources, page, setPage);
   async function send(body: Readonly<LinkedUseBody>) {
     if (!admitted()) { setDenied(true); return; }
     const release = acquire(); if (!release) return;
@@ -64,7 +66,7 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
     {sources.isPending ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : sources.isError ? <p className="text-sm text-danger" role="alert">{t`Plans are unavailable.`}</p> : <>
       {!sources.data.results.length ? <p className="text-sm text-muted">{t`No open plans or requests use this item.`}</p> : null}
       {sources.data.results.map(source => <button key={`${source.kind}:${source.id}`} type="button" className="desk-button justify-start text-left" disabled={busy || uncertain} aria-pressed={selection?.kind === source.kind && selection.id === source.id} onClick={() => setSelection(source)}>{sourceLabel(source, timeZone)}</button>)}
-      <PagePager page={page} setPage={setPage} next={sources.data.next} disabled={busy || uncertain} />
+      <PagePager page={page} setPage={setPage} count={sources.data.count} next={sources.data.next} disabled={busy || uncertain} />
     </>}
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`How many were used`}<input className="desk-input font-normal" type="number" min="1" max="100000" value={quantity} disabled={busy || uncertain} onChange={event => setQuantity(event.target.value)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Note (optional)`}<input className="desk-input font-normal" maxLength={200} value={note} disabled={busy || uncertain} onChange={event => setNote(event.target.value)} /></label>

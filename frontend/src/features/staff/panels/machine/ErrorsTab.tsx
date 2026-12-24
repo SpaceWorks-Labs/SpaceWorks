@@ -9,6 +9,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { addMachineErrorLog, collectionResults, getMachineErrorLogs, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOperate: boolean }) {
   const queryClient = useQueryClient();
@@ -22,6 +23,7 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
     queryFn: () => getMachineErrorLogs(machineId, page),
     placeholderData: keepPreviousData,
   });
+  useStepBackPage(logs, page, setPage);
   const items = collectionResults(logs.data);
   const pageInfo = logs.data && !Array.isArray(logs.data) ? logs.data : undefined;
   const add = useMutation({

@@ -8,6 +8,7 @@ import { deleteReportView, getReportView, listReportViews, saveReportView, type 
 import { reportFieldLabel } from "./reportFieldLabels";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function ServerReportViews({ makerspaceId, state, fields, onColumns, onApply }: {
   makerspaceId: number; state: ReportViewState; fields: string[];
@@ -20,6 +21,7 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
   const [page, setPage] = useState(1);
   const key = ["saved-report-views", makerspaceId];
   const views = useQuery({ queryKey: [...key, page], queryFn: () => listReportViews(makerspaceId, page) });
+  useStepBackPage(views, page, setPage);
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const save = useMutation({
     mutationFn: () => saveReportView(makerspaceId, name.trim(), state, shared),
@@ -45,7 +47,7 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
       <button className="desk-button-ghost min-w-0 break-words text-left" disabled={open.isPending} onClick={() => open.mutate(view.id)}>{view.shared ? t`${ph({ name: view.name })} (shared)` : view.name}</button>
       <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${ph({ name: view.name })}`} onClick={() => { remove.reset(); setDeleting({ id: view.id, name: view.name }); }}>{t`Delete`}</button>
     </div>)}</div>
-    <PagePager page={page} setPage={setPage} next={views.data?.next} />
+    <PagePager page={page} setPage={setPage} count={views.data?.count} next={views.data?.next} />
     {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
     <ErrorBlock error={open.error} onRetry={() => { if (open.variables !== undefined) open.mutate(open.variables); }} />
     <ErrorBlock error={views.error} onRetry={() => void views.refetch()} />

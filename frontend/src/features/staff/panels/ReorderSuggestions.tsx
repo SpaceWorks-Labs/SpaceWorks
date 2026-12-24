@@ -9,6 +9,7 @@ import { inventoryQueryState } from "./inventoryPresentation";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Suggestion = { id: number; name: string; available_quantity: number; reorder_point: number; reorder_quantity: number; supplier: string; sku: string };
 
@@ -21,6 +22,7 @@ export function useReorderSuggestions({ makerspaceId, canProcure }: { makerspace
   const client = useQueryClient();
   const suggestions = useQuery({ queryKey: ["reorder-suggestions", makerspaceId, page],
     queryFn: () => staffRequest<{ count: number; results: Suggestion[] }>(`/admin/makerspace/${makerspaceId}/inventory/reorder-suggestions?page=${page}`) });
+  useStepBackPage(suggestions, page, setPage);
   const create = useMutation({ mutationFn: (productId: number) => staffRequest<{ id: number }>(
     `/admin/makerspace/${makerspaceId}/inventory/reorder-draft`, { method: "POST", body: JSON.stringify({ product_id: productId }) }),
     onSuccess: (result) => { setMessage(t`Procurement draft #${ph({ id: result.id })} is ready in To Buy.`);

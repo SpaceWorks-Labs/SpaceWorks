@@ -24,10 +24,12 @@ import { OrganizationMemberRollup } from "../../organizations/OrganizationMember
 import { EventInsightsCard, organizationInsightsPath } from "../eventProgramme/EventInsightsCard";
 import { isRetryable } from "../../../lib/api/errors";
 import { prefersReducedMotion } from "../../../lib/motion";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: { isSuperadmin?: boolean; makerspaces?: Makerspace[] }) {
   const [page, setPage] = useState(1);
   const organizations = useOrganizations(page);
+  useStepBackPage(organizations, page, setPage);
   const [selectedId, setSelectedId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get("org")) || null);
   const [creating, setCreating] = useState(false);
   const detail = useOrganization(selectedId);
@@ -115,5 +117,5 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
     main={[{ title: t`Your organizations`, isEmpty: !organizations.data?.results.length,
       empty: { message: canSelfCreate ? t`You're not part of an organization yet. Ask an organization admin for an invite, or create your own.` : t`You're not part of an organization yet. Ask an organization admin for an invite.`, action: createAction },
       content: <div className="grid gap-3 sm:grid-cols-2">{organizations.data?.results.map(org => <ListRow key={org.id} title={org.name} identity={{ kind: "avatar", name: org.name, seed: String(org.id) }} meta={org.slug} onClick={() => select(org.id)} />)}</div> }]}
-    progress={organizations.data ? <PagePager page={page} setPage={setPage} next={organizations.data.next} /> : undefined} />}</>;
+    progress={organizations.data ? <PagePager page={page} setPage={setPage} count={organizations.data.count} next={organizations.data.next} /> : undefined} />}</>;
 }

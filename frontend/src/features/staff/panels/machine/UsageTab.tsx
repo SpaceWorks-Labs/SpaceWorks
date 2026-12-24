@@ -9,6 +9,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { addMachineUsage, collectionResults, getMachineUsage, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 /** Where a usage row came from (`MachineUsageEntry.Source`). */
 function sourceLabel(source: string) {
@@ -38,6 +39,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
     queryFn: () => getMachineUsage(machineId, page),
     placeholderData: keepPreviousData,
   });
+  useStepBackPage(usage, page, setPage);
   const items = collectionResults(usage.data);
   const pageInfo = usage.data && !Array.isArray(usage.data) ? usage.data : undefined;
   const add = useMutation({

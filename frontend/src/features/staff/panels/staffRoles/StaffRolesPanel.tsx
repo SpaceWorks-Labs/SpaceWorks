@@ -54,6 +54,7 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
   // Authority can change after a refresh or a makerspace switch; always render a valid tab.
   const activeTab = tabs.some(item => item.key === tab) ? tab : "staff";
   const invites = useQuery({ queryKey: [...invitationsKey(space), invitePage], queryFn: () => listStaffInvitations(space, invitePage), enabled: activeTab === "invitations" });
+  useStepBackPage(invites, invitePage, setInvitePage);
   const roles = useQuery({ queryKey: spaceRolesKey(space), queryFn: () => listSpaceRoles(space), enabled: activeTab === "roles" });
   const refresh = () => {
     void client.invalidateQueries({ queryKey: staffRolesKey(space) });
@@ -109,7 +110,7 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
               onRevoke={row => { revoke.reset(); setReason(""); setRevoking(row); }} />
           </section>)}
           {filter.role && !shownStaff.length && !list.isPlaceholderData ? <p className="text-sm text-muted">{t`Nobody here holds that role.`}</p> : null}
-          <PagePager page={page} setPage={setPage} next={list.data?.next} />
+          <PagePager page={page} setPage={setPage} count={list.data?.count} next={list.data?.next} />
         </> }}
     detail={<>
       {bulkInviting && policy ? <StaffBulkInviteDialog space={space} policy={policy} onClose={() => setBulkInviting(false)}

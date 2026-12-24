@@ -12,12 +12,14 @@ import type { AnalyticsPeriod } from "./analyticsApi";
 import type { Makerspace } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function OrganizationAnalyticsPanel({ makerspaces }: { makerspaces: Makerspace[] }) {
   const [organizationValue, setOrganizationValue] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [page, setPage] = useState(1);
   const organizations = useOrganizations(page);
+  useStepBackPage(organizations, page, setPage);
   const [reportKey, setReportKey] = useState("summary");
   const [period, setPeriod] = useState<AnalyticsPeriod>({ start: "", end: "", grain: "day" });
   const parsed = Number(organizationValue);

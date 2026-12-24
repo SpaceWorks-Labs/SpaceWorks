@@ -27,6 +27,7 @@ import {
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { inventoryRefusalText } from "./inventoryRefusals";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function ItemModal({ title, open, onClose, pending, onSubmit, ...fields }: {
   title: string; open: boolean; onClose: () => void; form: ItemForm; setForm: (updater: (current: ItemForm) => ItemForm) => void; categories: Category[];
@@ -79,6 +80,7 @@ export function IndividualAssets({ productId, makerspaceId, refreshInventory, ca
   // The unit list is DRF-paginated at 24; without a pager units 25+ could never be seen or edited.
   const [page, setPage] = useState(1);
   const assets = useStaffGet<{ count?: number; results: InventoryAssetRow[] }>(["inventory-assets", productId, page], `/admin/inventory/${productId}/assets?page=${page}`);
+  useStepBackPage(assets, page, setPage);
   const saveAsset = () => {
     setEditingAssetId(null);
     queryClient.invalidateQueries({ queryKey: ["inventory-assets", productId] });

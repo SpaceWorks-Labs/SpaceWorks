@@ -12,7 +12,7 @@ const UNDO_WINDOW_MS = 5 * 60 * 1000;
 const stateLabel = (state: string) => ({ forming: t`Forming`, locked: t`Locked`, disbanded: t`Disbanded` } as Record<string, string>)[state] ?? state;
 
 /** One team for the organiser; with `events.team_moderation` on: rename, move a member, delete (five-minute undo). */
-export function OrganiserTeamCard({ eventId, team, teams, moderation }: { eventId: number; team: OrganiserTeam; teams: OrganiserTeam[]; moderation: boolean }) {
+export function OrganiserTeamCard({ eventId, team, moderation }: { eventId: number; team: OrganiserTeam; moderation: boolean }) {
   const command = useOrganiserTeamCommand(eventId); const client = useQueryClient();
   const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | null>(null);
   const close = () => { command.reset(); setDialog(null); };
@@ -39,11 +39,11 @@ export function OrganiserTeamCard({ eventId, team, teams, moderation }: { eventI
     </div> : null}
     {dialog === 'rename' ? <RenameTeamDialog team={team} pending={command.isPending} error={command.error} onCancel={close}
       onSave={name => command.mutate({ team, command: 'rename', body: { name } }, { onSuccess: () => { setDialog(null); toast(t`Team renamed to ${name}.`); } })} /> : null}
-    {dialog === 'move' ? <MoveMemberDialog eventId={eventId} team={team} targets={teams} pending={command.isPending} error={command.error} onCancel={close}
+    {dialog === 'move' ? <MoveMemberDialog eventId={eventId} team={team} pending={command.isPending} error={command.error} onCancel={close}
       onMove={(memberId, target) => command.mutate({ team, command: 'move-member', body: { member_id: memberId, to_team_id: target.id } },
         { onSuccess: () => { setDialog(null); toast(t`Member moved to ${ph({ name: target.name })}.`); } })} /> : null}
     <ConfirmDialog open={dialog === 'delete'} tone="danger" title={t`Delete ${ph({ teamName: team.name })}?`} confirmLabel={t`Delete team`} pending={command.isPending}
-      message={command.error ? commandErrorText(command.error) : t`Every member leaves the team and its invitation links stop working. You can undo this for five minutes. A team with a project submission cannot be deleted.`}
+      error={command.error ? new Error(commandErrorText(command.error)) : undefined} message={t`Every member leaves the team and its invitation links stop working. You can undo this for five minutes. A team with a project submission cannot be deleted.`}
       onCancel={close} onConfirm={remove} />
   </article>;
 }

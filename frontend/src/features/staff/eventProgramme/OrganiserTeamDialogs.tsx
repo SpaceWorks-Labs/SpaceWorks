@@ -1,6 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { ErrorText, Field, Modal } from '../../../components/ui';
+import { TeamPicker } from '../eventPickers';
+import type { PickerOption } from '../AsyncSearchPicker';
 import { commandErrorText } from '../../events/programmeCommandErrors';
 import { useOrganiserTeamMembers, type OrganiserTeam } from './organiserTeamApi';
 import { LogoLoader } from '../../../components/LogoLoader';
@@ -29,26 +31,23 @@ export function RenameTeamDialog({ team, pending, error, onCancel, onSave }: { t
 }
 
 /** C6 move: one active member to another open team of this event; the target's maximum size still applies. */
-export function MoveMemberDialog({ eventId, team, targets, pending, error, onCancel, onMove }: { eventId: number; team: OrganiserTeam;
-  targets: OrganiserTeam[]; pending: boolean; error: unknown; onCancel: () => void; onMove: (memberId: number, target: OrganiserTeam) => void }) {
+export function MoveMemberDialog({ eventId, team, pending, error, onCancel, onMove }: { eventId: number; team: OrganiserTeam;
+  pending: boolean; error: unknown; onCancel: () => void; onMove: (memberId: number, target: { id: number; name: string }) => void }) {
   const members = useOrganiserTeamMembers(eventId, team.id);
-  const [member, setMember] = useState(''); const [target, setTarget] = useState('');
-  const open = targets.filter(row => row.id !== team.id && row.state === 'forming');
-  const chosen = open.find(row => String(row.id) === target);
-  const label = (row: { member_id: number; display_name: string; is_leader: boolean }) =>
-    `${row.display_name || t`Member ${ph({ memberId: row.member_id })}`}${row.is_leader ? t` (leader)` : ''}`;
+  const [member, setMember] = useState(''); const [target, setTarget] = useState<PickerOption | null>(null);
+  const label = (row: { member_id: number; display_name: string; is_leader: boolean }) => {
+    const name = row.display_name || t`Member ${ph({ memberId: row.member_id })}`;
+    return row.is_leader ? t`${name} (leader)` : name;
+  };
   return <Modal open onClose={() => !pending && onCancel()} title={t`Move a member of ${ph({ teamName: team.name })}`}
-    footer={<Footer pending={pending} disabled={!member || !chosen} label={pending ? t`Moving…` : t`Move member`} onCancel={onCancel}
-      onConfirm={() => chosen && onMove(Number(member), chosen)} />}>
+    footer={<Footer pending={pending} disabled={!member || !target} label={pending ? t`Moving…` : t`Move member`} onCancel={onCancel}
+      onConfirm={() => target && onMove(Number(member), { id: target.id, name: target.label })} />}>
     <Body error={error ?? members.error}>
       {members.isLoading ? <LogoLoader label={t`Loading the roster…`} size={48} className="min-h-16 py-3" /> : null}
       <Field label={t`Member`}><select className="desk-input min-h-11" value={member} onChange={e => setMember(e.target.value)}>
         <option value="">{t`Choose a member`}</option>
         {(members.data?.members ?? []).map(row => <option key={row.member_id} value={row.member_id}>{label(row)}</option>)}</select></Field>
-      <Field label={t`Move to`} hint={open.length ? t`Only teams still forming are listed.` : t`No other team on this page is still forming.`}>
-        <select className="desk-input min-h-11" value={target} onChange={e => setTarget(e.target.value)}>
-          <option value="">{t`Choose a team`}</option>
-          {open.map(row => <option key={row.id} value={row.id}>{t`${ph({ name: row.name })} · ${ph({ memberCount: row.member_count })} members`}</option>)}</select></Field>
+      <TeamPicker eventId={eventId} label={t`Move to`} helper={t`Only teams still forming are listed.`} state="forming" exclude={team.id} value={target} onChange={setTarget} />
       <p className="text-xs text-muted">{t`If the leader moves, the longest-standing member who stays becomes leader. The moved member is notified.`}</p>
     </Body>
   </Modal>;

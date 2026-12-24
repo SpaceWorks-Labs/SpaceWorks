@@ -26,12 +26,12 @@ export function ProgrammeTeamsPanel({ eventId, canTriage, moderation = false }: 
   const projects = useQuery({ queryKey: ["programme-projects", eventId, projectPage, ...sessionScope()], gcTime: 0,
     queryFn: () => staffRequest<Page<Project>>(`/admin/events/${eventId}/submissions/?page=${projectPage}`), enabled: canTriage });
   return <div className="grid gap-6"><section className="grid gap-3" aria-label={t`Programme teams`}><h3 className="title-panel">{t`Teams`}</h3>
-    {teams.isPending ? <LogoLoader label={t`Loading teams…`} size={48} className="min-h-16 py-3" /> : null}{teams.error ? <ErrorBlock error={teams.error} /> : null}
+    {teams.isPending ? <LogoLoader label={t`Loading teams…`} size={48} className="min-h-16 py-3" /> : null}{teams.error ? <ErrorBlock error={teams.error} onRetry={() => void teams.refetch()} /> : null}
     {teams.isSuccess && !teams.data.results.length ? <p className="text-sm text-muted">{t`No teams yet.`}</p> : null}
-    {teams.data?.results.map(row => <OrganiserTeamCard key={row.id} eventId={eventId} team={row} teams={teams.data.results} moderation={moderation} />)}
+    {teams.data?.results.map(row => <OrganiserTeamCard key={row.id} eventId={eventId} team={row} moderation={moderation} />)}
     <Pager page={teamPage} data={teams.data} change={setTeamPage} />
   </section>{canTriage ? <section className="grid gap-3" aria-label={t`Programme projects`}><h3 className="title-panel">{t`Projects`}</h3>
-    {projects.error ? <ErrorBlock error={projects.error} /> : null}{projects.isPending ? <LogoLoader label={t`Loading projects…`} size={48} className="min-h-16 py-3" /> : null}
+    {projects.error ? <ErrorBlock error={projects.error} onRetry={() => void projects.refetch()} /> : null}{projects.isPending ? <LogoLoader label={t`Loading projects…`} size={48} className="min-h-16 py-3" /> : null}
     {projects.isSuccess && !projects.data.results.length ? <p className="text-sm text-muted">{t`No projects yet.`}</p> : null}
     {projects.data?.results.map(row => <ProjectCard key={row.id} eventId={eventId} row={row} onReinstate={() => setReinstating(row)} />)}
     <ReinstateDialog eventId={eventId} project={reinstating && { id: reinstating.id, version: reinstating.version, title: reinstating.title || t`Untitled draft` }}

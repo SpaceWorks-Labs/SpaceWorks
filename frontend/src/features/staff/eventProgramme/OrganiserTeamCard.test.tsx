@@ -13,7 +13,7 @@ afterEach(() => { vi.clearAllMocks(); clearToasts(); });
 const team = { id: 7, event_id: 42, name: 'Copper', state: 'forming', version: 4, member_count: 3, eligibility_issue: false };
 function renderCard(moderation = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><OrganiserTeamCard eventId={42} team={team} teams={[team]} moderation={moderation} /><ToastHost /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><OrganiserTeamCard eventId={42} team={team} moderation={moderation} /><ToastHost /></QueryClientProvider>);
   return client;
 }
 const body = (suffix: string) => JSON.parse(String(vi.mocked(staffRequest).mock.calls.find(([path]) => String(path).endsWith(suffix))?.[1]?.body));
@@ -52,4 +52,20 @@ describe('organiser team delete with undo (C6)', () => {
     expect(screen.queryByRole('button', { name: 'Delete team' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
+});
+
+it('moves a member to a team that is on another page of the list (screens-03 F25)', async () => {
+  vi.mocked(staffRequest).mockImplementation(async (path) => {
+    if (String(path).includes('/teams/?')) return { results: [{ id: 61, name: 'Zinc', state: 'forming', member_count: 2 }, team] } as never;
+    if (String(path).includes('/move-member/')) return { ...team, version: 5 } as never;
+    return { members: [{ member_id: 31, display_name: 'Asha Rao', is_leader: true }] } as never;
+  });
+  renderCard();
+  fireEvent.click(screen.getByRole('button', { name: 'Move a member' }));
+  fireEvent.change(await screen.findByLabelText('Member'), { target: { value: (await screen.findByRole('option', { name: 'Asha Rao (leader)' }) as HTMLOptionElement).value } });
+  fireEvent.change(screen.getByLabelText('Move to'), { target: { value: 'Zinc' } });
+  await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([path]) => String(path).includes('q=Zinc') && String(path).includes('state=forming'))).toBe(true));
+  fireEvent.mouseDown(await screen.findByRole('option', { name: /Zinc/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move member' }));
+  await waitFor(() => expect(body('/move-member/')).toMatchObject({ member_id: 31, to_team_id: 61 }));
 });

@@ -7,6 +7,7 @@ last-manager rule reads STAFF-track rows, where makerspace authority lives.
 from collections import Counter
 from django.apps import apps
 from django.db.models import Count, F, Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -36,66 +37,96 @@ def blocker(code, *, makerspace_id=None, organization_id=None, count=1, detail):
             "count": count, "detail": detail}
 
 
-def _counts(label, user, filters, tenant="makerspace_id", owner="member", ownership=None):
+_DETAILS = {
+    "unpaid_charges": "Settle all outstanding charges.",
+    "refund_in_progress": "Wait for pending refunds to finish.",
+    "refund_under_review": "Wait for staff to decide your refund.",
+    "active_loans": "Return all borrowed hardware.",
+    "open_requests": "Close open hardware requests.",
+    "problem_report_open": "Ask staff to resolve open problem reports.",
+    "upcoming_bookings": "Cancel or finish upcoming bookings.",
+    "upcoming_registrations": "Cancel or finish upcoming event registrations.",
+    "open_service_jobs": "Finish and collect outstanding machine service jobs.",
+    "deposit_held": "Ask staff to return held loan deposits.",
+}
+
+
+def _counts(label, ids, filters, tenant="makerspace_id", owner="member", ownership=None):
+    """Counter of (makerspace id, account id) over one kind of open row."""
     try:
         model = apps.get_model(label)
     except LookupError:
         return Counter()
-    # ``user`` is the person's alias ids: obligations kept on a merged shell still block.
-    rows = every_row(model).filter(ownership if ownership is not None else Q(**{f"{owner}__in": user}), **filters)
-    counts = rows.order_by().values(tenant).annotate(count=Count("pk"))
-    return Counter(dict(counts.values_list(tenant, "count")))
+    # ``ids`` are the person's alias ids: obligations kept on a merged shell still block.
+    rows = every_row(model).filter(ownership if ownership is not None else Q(**{f"{owner}__in": ids}), **filters)
+    owner = Coalesce("member_id", "requester_id") if ownership is not None else F(owner)
+    counts = rows.order_by().annotate(owed_by=owner).values(tenant, "owed_by").annotate(count=Count("pk"))
+    return Counter({(row[0], row[1]): row[2] for row in counts.values_list(tenant, "owed_by", "count")})
+
+
+def open_obligations(ids, now):
+    """What these accounts still have open: Counter of (code, makerspace id, account id)."""
+    from apps.payments.reconciliation import with_refunds
+    predicates = (
+        ("unpaid_charges", "payments.Payment", {"status": "pending"}, "makerspace_id", "member"),
+        ("refund_in_progress", "payments.Refund", {"status": "pending"}, "payment__makerspace_id", "payment__member"),
+        ("refund_under_review", "payments.RefundCase", {"status__in": ("open", "approval_failed")},
+         "payment__makerspace_id", "payment__member"),
+        ("active_loans", "hardware_requests.HardwareRequest", {"status__in": ACTIVE_LOAN_STATUSES},
+         "makerspace_id", "requester"),
+        ("active_loans", "hardware_requests.PublicToolLoan", {"status": "checked_out"}, "makerspace_id", "requester"),
+        ("open_requests", "hardware_requests.HardwareRequest", {"status__in": ("draft", "pending_approval", "accepted")},
+         "makerspace_id", "requester"),
+        ("problem_report_open", "hardware_requests.PublicProblemReport", {"resolved_at__isnull": True},
+         "makerspace_id", "requester"),
+        ("upcoming_bookings", "bookings.Booking", {"status__in": LIVE_BOOKING_STATUSES, "ends_at__gt": now},
+         "space__makerspace_id", "member"),
+        ("upcoming_registrations", "events.EventRegistration",
+         {"status__in": ("pending_approval", "registered", "waitlisted"),
+          "event__status__in": ("draft", "published"), "event__ends_at__gt": now}, "event__makerspace_id", "member"),
+    )
+    totals = Counter()
+    for code, label, filters, tenant, owner in predicates:
+        for (tenant_id, owner_id), count in _counts(label, ids, filters, tenant, owner).items():
+            totals[code, tenant_id, owner_id] += count
+    jobs = _counts("machines.MachineServiceRequest", ids,
+                   {"status__in": ("pending", "accepted", "in_progress", "completed")},
+                   ownership=Q(member__in=ids) | Q(member__isnull=True, requester__in=ids))
+    for (tenant_id, owner_id), count in jobs.items():
+        totals["open_service_jobs", tenant_id, owner_id] += count
+    paid_deposits = Payment.objects.filter(
+        member__in=ids, subject_type=Payment.SubjectType.LOAN_DEPOSIT, status__in=PAID_PAYMENT_STATUSES,
+    ).order_by().values("pk", "makerspace_id", "member_id", "amount")
+    held_deposits = with_refunds(paid_deposits).prefetch_related(None).filter(refunded_amount__lt=F("amount"))
+    for tenant_id, owner_id in held_deposits.values_list("makerspace_id", "member_id").iterator():
+        totals["deposit_held", tenant_id, owner_id] += 1
+    return totals
+
+
+def obligations_in_space(users, makerspace_id, *, now=None):
+    """`{user id: [{code, count}]}` at ONE space: the same rule for a per-space erasure (decision 2263b).
+
+    One set of queries however many people a staff page lists. The code order is stable.
+    """
+    from apps.accounts.staff_identity import actor_ids_for
+    people = {alias: user.pk for user in users for alias in actor_ids_for(user)}
+    totals = {user.pk: Counter() for user in users}
+    if people:
+        for (code, tenant_id, owner_id), count in open_obligations(sorted(people), now or timezone.now()).items():
+            if tenant_id == makerspace_id:
+                totals[people[owner_id]][code] += count
+    return {pk: [{"code": code, "count": rows[code]} for code in _DETAILS if rows[code]] for pk, rows in totals.items()}
 
 
 def collect(user, *, now=None, gated=(), organizations=None):
     """Caller holds all domain locks for Stage A, or an atomic preview transaction."""
     from apps.accounts.staff_identity import actor_ids_for
-    from apps.payments.reconciliation import with_refunds
     now = now or timezone.now()
-    result, ids = [], sorted(actor_ids_for(user))
-    predicates = (
-        ("unpaid_charges", "payments.Payment", {"status": "pending"}, "makerspace_id", "member",
-         "Settle all outstanding charges."),
-        ("refund_in_progress", "payments.Refund", {"status": "pending"}, "payment__makerspace_id", "payment__member",
-         "Wait for pending refunds to finish."),
-        ("refund_under_review", "payments.RefundCase", {"status__in": ("open", "approval_failed")},
-         "payment__makerspace_id", "payment__member", "Wait for staff to decide your refund."),
-        ("active_loans", "hardware_requests.HardwareRequest", {"status__in": ACTIVE_LOAN_STATUSES},
-         "makerspace_id", "requester", "Return all borrowed hardware."),
-        ("active_loans", "hardware_requests.PublicToolLoan", {"status": "checked_out"},
-         "makerspace_id", "requester", "Return all borrowed hardware."),
-        ("open_requests", "hardware_requests.HardwareRequest", {"status__in": ("draft", "pending_approval", "accepted")},
-         "makerspace_id", "requester", "Close open hardware requests."),
-        ("problem_report_open", "hardware_requests.PublicProblemReport", {"resolved_at__isnull": True},
-         "makerspace_id", "requester", "Ask staff to resolve open problem reports."),
-        ("upcoming_bookings", "bookings.Booking", {"status__in": LIVE_BOOKING_STATUSES, "ends_at__gt": now},
-         "space__makerspace_id", "member", "Cancel or finish upcoming bookings."),
-        ("upcoming_registrations", "events.EventRegistration",
-         {"status__in": ("pending_approval", "registered", "waitlisted"),
-          "event__status__in": ("draft", "published"), "event__ends_at__gt": now},
-         "event__makerspace_id", "member", "Cancel or finish upcoming event registrations."),
-    )
-    totals, details = Counter(), {}
-    for code, label, filters, tenant, owner, detail in predicates:
-        for tenant_id, count in _counts(label, ids, filters, tenant, owner).items():
-            totals[code, tenant_id] += count
-            details[code] = detail
+    result, totals = [], Counter()
+    for (code, tenant_id, _owner), count in open_obligations(sorted(actor_ids_for(user)), now).items():
+        totals[code, tenant_id] += count
     for (code, tenant_id), count in totals.items():
-        result.append(blocker(code, makerspace_id=tenant_id, count=count, detail=details[code]))
-    jobs = _counts("machines.MachineServiceRequest", ids,
-                   {"status__in": ("pending", "accepted", "in_progress", "completed")},
-                   ownership=Q(member__in=ids) | Q(member__isnull=True, requester__in=ids))
-    for tenant_id, count in jobs.items():
-        result.append(blocker("open_service_jobs", makerspace_id=tenant_id, count=count,
-                              detail="Finish and collect outstanding machine service jobs."))
-    paid_deposits = Payment.objects.filter(
-        member__in=ids, subject_type=Payment.SubjectType.LOAN_DEPOSIT, status__in=PAID_PAYMENT_STATUSES,
-    ).order_by().values("pk", "makerspace_id", "amount")
-    held_deposits = with_refunds(paid_deposits).prefetch_related(None).filter(refunded_amount__lt=F("amount"))
-    deposits = Counter(held_deposits.values_list("makerspace_id", flat=True).iterator())
-    for tenant_id, count in deposits.items():
-        result.append(blocker("deposit_held", makerspace_id=tenant_id, count=count,
-                              detail="Ask staff to return held loan deposits."))
+        result.append(blocker(code, makerspace_id=tenant_id, count=count, detail=_DETAILS[code]))
     if user.access_status != User.AccessStatus.ACTIVE:
         result.append(blocker("access_restricted", detail="Ask staff to resolve the account restriction."))
     result.extend(_manager_blockers(user))

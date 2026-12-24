@@ -20,14 +20,14 @@ from apps.accounts import rbac
 from apps.admin_api import bulk_import_members as planner
 from apps.admin_api import import_sources
 from apps.admin_api.bulk_import_members_apply import apply_members
-from apps.admin_api.bulk_import_members_units import in_scope_imports
+from apps.admin_api.bulk_import_members_units import in_scope_imports, resolve_import_unit
 from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.admin_api.bulk_import_parsers import (
     MAX_IMPORT_ROWS, MAX_IMPORT_UPLOAD_BYTES, InvalidImportEncoding, rows_from_upload,
 )
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_membership_l4 import (
-    ErasureDecisionInputSerializer, ImportedMemberSerializer, StaffErasureSerializer,
+    ErasureBlockedSerializer, ErasureDecisionInputSerializer, ImportedMemberSerializer, StaffErasureSerializer,
 )
 from apps.admin_api.views_membership_l4_common import scoped_row, staff_space
 from apps.admin_api.views_roles import ERRORS
@@ -99,7 +99,9 @@ class MemberImportPreviewView(APIView):
                    responses={200: _PREVIEW, **ERRORS, **import_sources.SHEET_ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "import")
-        _upload, rows, headers, mapping, _data, sheet = _read(request, space)
+        _upload, rows, headers, mapping, data, sheet = _read(request, space)
+        # The same unit rule as apply, so a limited importer is told before reading a whole dry run.
+        resolve_import_unit(request.user, space, data.get("unit_id"), bool(data.get("verify")))
         planned = planner.plan_rows(space, rows, mapping, existing=planner.existing_state(space, request.user))
         return Response({**planner.preview_payload(headers, mapping, planned),
                          **(sheet.response_fields() if sheet else {})})
@@ -149,7 +151,8 @@ class ErasureQueueView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Erasure requests in this space",
-                   description="24 rows a page, undecided requests first.", parameters=[PAGE_PARAMETER],
+                   description="24 rows a page, undecided requests first. `blockers` lists what is still open here "
+                               "(loans, money, bookings, jobs); an approval waits until it is empty.", parameters=[PAGE_PARAMETER],
                    responses={200: page_schema("PaginatedStaffErasureList", StaffErasureSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "erasure")
@@ -159,7 +162,8 @@ class ErasureQueueView(APIView):
         rows = rows.order_by(Case(When(status=MembershipErasureRequest.Status.REQUESTED, then=0), default=1),
                              "-created_at", "-pk")
         return paginated_response(request, self, rows, lambda page: StaffErasureSerializer(
-            page, many=True, context={"request": request}).data)
+            page, many=True, context={"request": request,
+                                  "blockers": membership_erasure.blockers_for(page, space.pk)}).data)
 
 
 class ErasureDecisionView(APIView):
@@ -169,9 +173,12 @@ class ErasureDecisionView(APIView):
     @extend_schema(tags=TAGS, summary="Decide an erasure request",
                    description="Approve: this space's membership data is anonymised and the membership ends; "
                                "money rows and the audit log are kept; the account is never deleted. Reject: "
-                               "a note for the member is required. The member is told. Audited.",
+                               "a note for the member is required. The member is told. Audited. An approval "
+                               "answers 409 `erasure_blocked` while the member has tools out, money owed or "
+                               "other open work at this space.",
                    request=ErasureDecisionInputSerializer,
                    responses={200: StaffErasureSerializer, 400: OpenApiResponse(description="Already decided."),
+                              409: OpenApiResponse(response=ErasureBlockedSerializer, description="erasure_blocked"),
                               **ERRORS})
     def post(self, request, pk):
         row = scoped_row(request.user, MembershipErasureRequest.objects.all(), pk, "erasure")

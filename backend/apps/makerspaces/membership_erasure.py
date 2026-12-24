@@ -9,14 +9,18 @@ Approval anonymises what THIS space holds about the membership and ends it:
   its terms (paid ones open a refund due under the policy, #68), its card and sessions;
 * the record (state code, GSTIN, staff notes), titles, member profile, application
   answers, durable member answers and any imported-row details are blanked or removed;
+* their gift pledges here are cancelled, so no new charge is raised;
 * money rows (payments, refunds, settlements) and the audit log are KEPT, and the
   account itself is never deleted (account deletion belongs to U-C).
+
+Approval waits until nothing is open here: no tools out, no money owed, no open work. It is the
+rule of account deletion (`accounts/account_deletion_blockers.py`) limited to this space (2263b).
 """
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -26,6 +30,24 @@ from apps.makerspaces.models import MakerspaceMembership, MembershipErasureReque
 
 REASON = "Erasure request approved"
 IMPORTED_BLANKS = dict.fromkeys(("name", "email", "phone", "state_code", "gstin", "staff_notes", "external_number"), "")
+
+
+class ErasureBlocked(APIException):
+    """409 `erasure_blocked`: `blockers` lists what the member still has open at this space."""
+
+    status_code = 409
+
+    def __init__(self, blockers):
+        super().__init__()
+        self.error_code = "erasure_blocked"
+        self.detail = {"code": self.error_code, "blockers": blockers, "detail": gettext(
+            "This person still has open business here. Finish it before you erase their records.")}
+
+
+def blockers_for(rows, makerspace_id):
+    """`{user id: [{code, count}]}` for the undecided requests among `rows`."""
+    from apps.accounts.account_deletion_blockers import obligations_in_space
+    return obligations_in_space([row.membership.user for row in rows if row.status == row.Status.REQUESTED], makerspace_id)
 
 
 def _lock(makerspace_id):
@@ -96,10 +118,17 @@ def approve(actor, row, note=""):
     with transaction.atomic():
         space = _lock(row.makerspace_id)
         row = _open(actor, space, row)
+        # Under the space lock, so a loan or a charge made after the dialog opened still counts.
+        if blockers := blockers_for([row], space.pk).get(row.membership.user_id):
+            raise ErasureBlocked(blockers)
         membership = MakerspaceMembership.objects.select_for_update().get(pk=row.membership_id)
         if membership.status == "active":
             from apps.makerspaces.membership_revocation import _revoke_locked
             _revoke_locked(actor, membership, space, REASON, self_leave=True)
+        # Decision 2264: a gift pledge here would go on asking the person for money. Leaving or being removed
+        # from the space does not end it, because giving never needs a membership.
+        from apps.accounts.repeating_ends import end_pledges
+        end_pledges({membership.user_id}, (space.pk,), actor=actor)
         anonymise(membership)
         row.status, row.decision_note, row.member_note = row.Status.APPROVED, (note or "").strip()[:500], ""
         row.decided_by, row.decided_at = actor, timezone.now()

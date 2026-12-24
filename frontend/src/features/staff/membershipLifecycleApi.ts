@@ -36,7 +36,10 @@ export type MemberRecord = { state_code: string; gstin: string; staff_notes: str
 export type TimelineEntry = { at: string; kind: string; text: string; plan: string; until: string | null; lifetime: boolean; reason: string };
 export type ConsentRow = { id: number; purpose: string; notice_version: string; source: string; given_at: string; withdrawn_at: string | null };
 export type ErasureRow = { id: number; membership: number; member_name: string; member_email: string; status: string;
-  member_note: string; decision_note: string; created_at: string; decided_at: string | null };
+  member_note: string; decision_note: string; created_at: string; decided_at: string | null;
+  /** What is still open here and stops an approval (decision 2263b). */
+  blockers?: ErasureBlocker[] };
+export type ErasureBlocker = { code: string; count: number };
 export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown> };
 export type ImportPreview = { headers: string[]; mapping: Record<string, string>; suggested_mapping: Record<string, string>;
   counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; total_rows: number;

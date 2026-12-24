@@ -4,6 +4,7 @@ Every serializer that returns registry PII (GSTIN, notes, imported contact detai
 account's email/name adopts `PiiMaskingSerializerMixin`, so a superadmin without an open
 PII window on the space sees masks (#114.1).
 """
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
@@ -144,15 +145,32 @@ class BulkDecideResultSerializer(serializers.Serializer):
     code = serializers.CharField(allow_blank=True)
 
 
+class ErasureBlockerSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="The account-deletion blocker codes: active_loans, unpaid_charges, ...")
+    count = serializers.IntegerField()
+
+
+class ErasureBlockedSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    detail = serializers.CharField()
+    blockers = ErasureBlockerSerializer(many=True)
+
+
 class StaffErasureSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     pii_account_fields = ("member_name", "member_email")
     member_name = serializers.CharField(source="membership.user.display_name", read_only=True)
     member_email = serializers.CharField(source="membership.user.email", read_only=True)
+    blockers = serializers.SerializerMethodField(
+        help_text="What is still open here and stops an approval. Empty once the request is decided.")
+
+    @extend_schema_field(ErasureBlockerSerializer(many=True))
+    def get_blockers(self, row):
+        return self.context.get("blockers", {}).get(row.membership.user_id, []) if row.status == row.Status.REQUESTED else []
 
     class Meta:
         model = MembershipErasureRequest
         fields = ("id", "membership", "member_name", "member_email", "status", "member_note", "decision_note",
-                  "created_at", "decided_at")
+                  "created_at", "decided_at", "blockers")
         read_only_fields = fields
 
 

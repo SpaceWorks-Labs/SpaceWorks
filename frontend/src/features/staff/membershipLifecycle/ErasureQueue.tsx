@@ -1,17 +1,27 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, ErrorBlock, Field, ListRow, Modal, Pagination, StatusPill } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { StructuredApiError } from "../../../lib/api";
-import { lifecycleApi, lifecycleKeys, type ErasureRow } from "../membershipLifecycleApi";
+import { lifecycleApi, lifecycleKeys, type ErasureBlocker, type ErasureRow } from "../membershipLifecycleApi";
 import { Panel } from "../panels/shared";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 function erasureStatusLabel(status: string) {
   return status === "approved" ? t`Approved` : status === "rejected" ? t`Rejected` : status === "requested" ? t`Requested` : t`Closed`;
+}
+/** The account-deletion codes, in the words of the staff member who has to close them. */
+function blockerLabel(code: string) {
+  const labels: Record<string, string> = {
+    active_loans: t`Tools or hardware not returned`, unpaid_charges: t`Unpaid charges`, refund_in_progress: t`Refunds being paid out`,
+    refund_under_review: t`Refunds waiting for a decision`, deposit_held: t`Deposits not returned`, open_requests: t`Open hardware requests`,
+    problem_report_open: t`Open problem reports`, upcoming_bookings: t`Upcoming bookings`,
+    upcoming_registrations: t`Upcoming event registrations`, open_service_jobs: t`Machine jobs not finished or collected`,
+  };
+  return labels[code] ?? t`Other open business`;
 }
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 
@@ -32,8 +42,14 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
     onError: () => { void client.invalidateQueries({ queryKey: lifecycleKeys.erasure(makerspaceId) }); },
   });
   // Each opening starts empty: a note written about one person must never reach another.
-  const open = (row: ErasureRow, decision: "approve" | "reject") => { setNote(""); decide.reset(); setDeciding({ row, decision }); };
+  const open = (row: ErasureRow, decision: "approve" | "reject") => { setNote(""); decide.reset(); setDeciding({ row, decision });
+    if (decision === "approve") void client.invalidateQueries({ queryKey: lifecycleKeys.erasure(makerspaceId) }); };
   const rejecting = deciding?.decision === "reject";
+  // The list is read again when the dialog opens; a refusal shows its own list until that has arrived.
+  const refused = decide.error instanceof StructuredApiError && decide.error.code === "erasure_blocked" ? decide.error : null;
+  const current = rows.data?.results?.find((row) => row.id === deciding?.row.id) ?? deciding?.row;
+  const refusedFor = refused && (rows.isFetching || rows.isError) ? refused.body.blockers as ErasureBlocker[] | undefined : undefined;
+  const blockers = rejecting ? [] : current?.blockers?.length ? current.blockers : refusedFor ?? [];
   return <Panel title={t`Erasure requests`}>
     <p className="mb-3 text-sm text-muted">{t`Approving anonymises what this space holds about the membership and ends it. Payment records and the audit log are kept; the account is never deleted.`}</p>
     {rows.isPending ? <LogoLoader label={t`Loading erasure requests…`} size={48} className="min-h-16 py-3" /> : null}
@@ -51,15 +67,20 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button className="desk-button" type="button" disabled={decide.isPending} onClick={() => setDeciding(null)}>{t`Cancel`}</button>
         <button className={rejecting ? "desk-button-primary" : "desk-button-danger"} type="button"
-          disabled={decide.isPending || (rejecting && !note.trim())} onClick={() => deciding && decide.mutate(deciding)}>
+          disabled={decide.isPending || (rejecting && !note.trim()) || blockers.length > 0} onClick={() => deciding && decide.mutate(deciding)}>
           {decide.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : rejecting ? t`Reject` : t`Approve and erase`}</button>
       </div>}>
       <div className="grid gap-3">
+        {blockers.length ? <div className="grid gap-2 rounded-control border border-warn p-3 text-sm" role="status">
+          <p className="font-semibold text-ink">{t`You can't erase these records yet. This person still has open business here:`}</p>
+          <ul className="list-disc ps-5 text-ink">{blockers.map((row) => <li key={row.code}>{t`${ph({ blocker: blockerLabel(row.code) })}: ${ph({ count: row.count })}`}</li>)}</ul>
+          <p className="text-muted">{t`Finish these first, then approve the request.`}</p>
+        </div> : null}
         {!rejecting ? <p className="text-sm text-ink">{t`The membership ends now. Their record, titles, profile and application answers here are erased. This cannot be undone.`}</p> : null}
         <Field label={rejecting ? t`Note for the member (required)` : t`Note for the member (optional)`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
-        {decide.error ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
+        {decide.error && !blockers.length ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
       </div>
     </Modal>
   </Panel>;

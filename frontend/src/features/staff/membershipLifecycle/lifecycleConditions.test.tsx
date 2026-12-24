@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../../lib/api";
 import { BulkDecideBar } from "./BulkDecideBar";
 import { ErasureQueue } from "./ErasureQueue";
 
@@ -38,6 +39,37 @@ describe("erasure queue", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve and erase" }));
     await waitFor(() => expect(spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))).toEqual(expect.arrayContaining([
       JSON.stringify(["membership-l4", 7, "register"]), JSON.stringify(["members", 7])])));
+  });
+});
+
+describe("erasure while something is still open (2263b)", () => {
+  it("lists what is left and keeps the approval closed until it is finished", async () => {
+    let blockers = [{ code: "active_loans", count: 2 }, { code: "unpaid_charges", count: 1 }];
+    staffRequest.mockImplementation(async () => ({ count: 1, results: [{ ...erasure, blockers }] }));
+    const { client } = wrap(<ErasureQueue makerspaceId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Tools or hardware not returned: 2")).toBeVisible();
+    expect(within(dialog).getByText("Unpaid charges: 1")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Approve and erase" })).toBeDisabled();
+    blockers = [];
+    await client.invalidateQueries();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Approve and erase" })).toBeEnabled());
+    expect(posts()).toHaveLength(0);
+  });
+  it("shows what the server found when a tool went out after the dialog opened", async () => {
+    let left: object[] = [];
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return { count: 1, results: [{ ...erasure, blockers: left }] };
+      left = [{ code: "active_loans", count: 1 }];
+      throw new StructuredApiError(409, { code: "erasure_blocked", detail: "Open business", blockers: left });
+    });
+    wrap(<ErasureQueue makerspaceId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve and erase" }));
+    expect(await within(dialog).findByText("Tools or hardware not returned: 1")).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Approve and erase" })).toBeDisabled();
   });
 });
 

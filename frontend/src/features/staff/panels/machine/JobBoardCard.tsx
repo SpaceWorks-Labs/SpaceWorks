@@ -3,7 +3,7 @@ import { formatMoney } from "../../../../lib/money";
 import { ph, t } from "@lingui/core/macro";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 
-import { OverflowMenu, StatusBadge, StatusPill } from "../../../../components/ui";
+import { ErrorBlock, OverflowMenu, StatusBadge, StatusPill } from "../../../../components/ui";
 import type { MachineServiceRequest } from "../../../../generated/api";
 import type { DialogAction } from "./jobActionBody";
 import { atRiskLabels, changeCodes } from "./jobLabels";
@@ -26,6 +26,8 @@ export type CardHandlers = {
 };
 type Props = CardHandlers & {
   job: StaffJob; makerspaceId: number; overdue?: boolean; noShow?: boolean; pending?: boolean;
+  /** Why the last action on this job was refused. */
+  error?: unknown;
   move?: { up: number | null; down: number | null };
   select?: { checked: boolean; onChange: (checked: boolean) => void };
   drag?: CardDrag;
@@ -37,7 +39,7 @@ const JOB_PAYMENT_KEYS = [["machine-job-board"], ["machine-service-requests"], [
 const changeLabel = (code?: string) => changeCodes().find(([value]) => value === code)?.[1];
 
 /** One job on the queue board: what it is, why it needs attention, and the next step as the primary button. */
-export function JobBoardCard({ job, makerspaceId, overdue, noShow, pending, move, select, drag, onDialog, onDirect, onUncollected, onFiles, onConsumables }: Props) {
+export function JobBoardCard({ job, makerspaceId, overdue, noShow, pending, error, move, select, drag, onDialog, onDirect, onUncollected, onFiles, onConsumables }: Props) {
   const quoteTotal = job.quote_snapshot?.total ? formatMoney(job.quote_snapshot.total, job.quote_snapshot.currency ?? "") : "";
   const paid = PAID.has(job.payment?.status ?? "");
   const neededBy = job.needed_by ? formatCalendarDate(job.needed_by) : "";
@@ -97,6 +99,7 @@ export function JobBoardCard({ job, makerspaceId, overdue, noShow, pending, move
       </> : null}
       {overflow.length ? <OverflowMenu actions={overflow} /> : null}
     </div>
+    {error ? <ErrorBlock error={error} /> : null}
   </li>;
 }
 

@@ -7,6 +7,7 @@ import { toast } from "../../../../components/ui/toastStore";
 import type { MachineServiceRequest } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
 import type { Paginated } from "../../../../lib/usePaginatedQuery";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 import { ChargeSettle } from "../../areaPayments/ChargeSettle";
 import { useStaffGet } from "../shared";
 import type { ServiceJobCounts } from "./ServiceConsoleSections";
@@ -40,6 +41,7 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
   const term = useDebouncedValue(search.trim());
   const waiting = useStaffGet<Paginated<MachineServiceRequest> & { counts?: ServiceJobCounts; search_incomplete?: boolean }>([...queryKey, term, page],
     `/admin/makerspaces/${makerspaceId}/machine-service/requests?status=completed&counts=true${term ? `&q=${encodeURIComponent(term)}` : ""}&page=${page}`, enabled);
+  const leaving = useStepBackPage(waiting, page, setPage);
   const searchFor = (value: string) => { setSearch(value); setPage(1); };
   // UX-B P2 stale lists: a hand-over or "not collected" also moves the job on the type's job board and list
   // console, and changes the Pickups count on the handover home (dashboard queue tiles).
@@ -52,9 +54,11 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
   if (!enabled) return null;
   const rows = waiting.data?.results ?? [];
   const now = Date.now();
+  // The live row, so a charge settled inside the dialog stops asking to be settled.
+  const handing = collecting ? rows.find(row => row.id === collecting.id) ?? collecting : null;
   return <ListLayout standalone={false}
     header={{ title: t`Ready to collect`, subtitle: t`Finished jobs waiting for their owners.` }}
-    state={{ status: waiting.isLoading ? "loading" : waiting.isError ? "error" : "ready", error: isRetryable(waiting.error) ? (t`Couldn't load finished jobs. Try again.`) : (waiting.error instanceof Error ? waiting.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(waiting.error) ? () => void waiting.refetch() : undefined }}
+    state={{ status: waiting.isLoading || leaving ? "loading" : waiting.isError ? "error" : "ready", error: isRetryable(waiting.error) ? (t`Couldn't load finished jobs. Try again.`) : (waiting.error instanceof Error ? waiting.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(waiting.error) ? () => void waiting.refetch() : undefined }}
     stats={[{ label: t`Waiting`, value: waiting.data?.count ?? rows.length }, { label: t`Unpaid`, value: waiting.data?.counts?.unpaid ?? "—" }]}
     // paged-lists-r3 F1: the server could not check every job whose requester name matches, so say so above
     // the list (r4), where it shows even when the search leaves no rows.
@@ -78,9 +82,8 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
     }) }}
     detail={<>
       <PagePager page={page} setPage={setPage} count={waiting.data?.count} next={waiting.data?.next} disabled={waiting.isFetching} />
-      {markUncollected.error ? <p role="alert" className="text-sm text-danger">{markUncollected.error.message}</p> : null}
-      {collecting ? <HandoverCollectDialog job={collecting} makerspaceId={makerspaceId} onClose={() => setCollecting(null)}
-        onDone={() => { toast(t`Handed to ${ph({ requester: requester(collecting) })}.`); setCollecting(null); refresh(); }} /> : null}
+      {handing ? <HandoverCollectDialog job={handing} makerspaceId={makerspaceId} onClose={() => setCollecting(null)}
+        onDone={() => { toast(t`Handed to ${ph({ requester: requester(handing) })}.`); setCollecting(null); refresh(); }} /> : null}
       <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`}
         pending={markUncollected.isPending} error={markUncollected.error}
         message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}

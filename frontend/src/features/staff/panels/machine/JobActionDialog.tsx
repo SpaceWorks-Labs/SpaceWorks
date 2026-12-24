@@ -5,7 +5,7 @@ import type { PrinterPool } from "../../../../generated/api";
 import { Modal } from "../../../../components/ui";
 import { EntryFields } from "../../../machine-consumables/EntryFields";
 import type { EntryValues } from "../../../machine-consumables/entries";
-import { activeRows, consumableBlocker, consumableEntries, CONSUMABLE_ACTIONS } from "./jobConsumableGate";
+import { activeRows, claimedValues, consumableBlocker, consumableEntries, CONSUMABLE_ACTIONS } from "./jobConsumableGate";
 import { useJobConsumables } from "./jobConsumablesApi";
 import type { Machine } from "../../machinesApi";
 import { JobActionFields } from "./JobActionFields";
@@ -33,14 +33,18 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
   const [action, setAction] = useState<DialogAction>(initialAction);
   const [values, setValues] = useState<JobFormValues>(() => initialJobValues(job));
   const [notice, setNotice] = useState("");
-  const [entries, setEntries] = useState<EntryValues>({});
+  const [typed, setEntries] = useState<EntryValues>({});
   const run = useJobAction(makerspaceId, typeId);
-  const set = (patch: Partial<JobFormValues>) => setValues(current => ({ ...current, ...patch }));
+  const set = (patch: Partial<JobFormValues>) => setValues(current => ({ ...current,
+    // A pool belongs to a machine: another machine drops it, or the hidden old pool would still be sent (F8).
+    ...(patch.machine_id !== undefined && patch.machine_id !== current.machine_id ? { consumable_pool_id: "" } : {}), ...patch }));
   const code = errorCode(run.error);
   const help = actionErrorHelp();
   // Decision 341: the type's consumable profile. A refused or absent profile simply adds nothing to the form.
   const profile = useJobConsumables(makerspaceId, job.id, CONSUMABLE_ACTIONS.includes(action));
   const profileRows = activeRows(profile.data);
+  const claimed = action === "complete" || action === "fail" ? claimedValues(profile.data) : {};
+  const entries: EntryValues = { ...claimed, ...typed };
   const blocker = jobFormBlocker(action, values) ?? (consumableBlocker(action, profile.data, entries) || null);
   const submit = () => run.mutate({ id: job.id, action, machineId: job.assigned_machine?.id, body: jobActionBody(action, values, { hasPool, printer, entries: consumableEntries(action, profile.data, entries) }) }, {
     onSuccess: onClose,
@@ -60,11 +64,12 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
         unitLabel={unitLabel} hasPool={hasPool} showOverride={action === "accept" && (code === "job_too_long" || values.override_length)} />
       {CONSUMABLE_ACTIONS.includes(action) && profileRows.length ? <section className="grid gap-2" aria-label={t`Consumables`}>
         <h3 className="title-section">{action === "quote" ? t`What the job will use` : t`What was used`}</h3>
+        {Object.keys(claimed).length ? <p className="text-sm text-muted">{t({ id: "machines.consumables.claimPrefilled", message: "Filled in from the member’s report. Check each amount and correct it before saving." })}</p> : null}
         <EntryFields rows={action === "complete" ? profileRows.map(row => ({ ...row, required: row.required && !!profile.data?.missing_required.includes(row.key) })) : profileRows.map(row => ({ ...row, required: false }))} values={entries} onChange={setEntries} disabled={run.isPending} />
       </section> : null}
       {run.error ? <p role="alert" className="text-sm text-danger">{(code && help[code]) ?? run.error.message}
         {code && help[code] && run.error.message !== help[code] ? <span className="mt-1 block text-muted">{run.error.message}</span> : null}</p> : null}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-line bg-panel pt-3">
         {blocker ? <p className="mr-auto self-center text-sm text-muted">{blocker}</p> : null}
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className={action === "reject" || action === "fail" ? "desk-button-danger" : "desk-button-primary"}

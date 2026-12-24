@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+
 import type { PrinterPool } from "../../../../generated/api";
 import type { Machine, MeteringUnit } from "../../machinesApi";
 
@@ -7,13 +9,14 @@ export const poolQueryKey = (makerspaceId: number) => ["machine-service-pools", 
 export const poolPath = (makerspaceId: number) =>
   `/admin/makerspaces/${makerspaceId}/machine-service/consumable-pools`;
 
-export const unitLabels: Record<MeteringUnit, string> = {
-  weight: "grams",
-  volume: "milliliters",
-  length: "millimeters",
-  count: "count",
-  minutes: "minutes",
-};
+/** A function, not a constant: a module-level `t` would keep the language the app was opened in. */
+export const unitLabels = (): Record<MeteringUnit, string> => ({
+  weight: t`grams`,
+  volume: t`milliliters`,
+  length: t`millimeters`,
+  count: t({ message: "count", context: "unit of measure" }),
+  minutes: t`minutes`,
+});
 
 export const poolUnits: Partial<Record<MeteringUnit, PoolUnit>> = {
   weight: "grams",

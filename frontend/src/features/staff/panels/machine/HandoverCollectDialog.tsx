@@ -36,7 +36,7 @@ export function HandoverCollectDialog({ job, makerspaceId, onDone, onClose }: {
         ? t`That pickup code does not match this job. Check it with the member and try again.`
         : (code && actionErrorHelp()[code]) ?? collect.error.message}</p> : null}
       {code === "payment_due" ? <ChargeSettle makerspaceId={makerspaceId} charge={job.payment}
-        invalidateKeys={[["machine-service-handover", makerspaceId]]} /> : null}
+        invalidateKeys={["machine-service-handover", "machine-service-requests", "machine-job-board"].map(list => [list, makerspaceId])} /> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button-primary" disabled={collect.isPending}>

@@ -34,7 +34,7 @@ describe("service console on small screens", () => {
     expect(confirm.parentElement).toHaveClass("sticky", "bottom-0", "flex-wrap");
     expect(within(dialog).getByLabelText("Estimated minutes")).toHaveAttribute("inputmode", "decimal");
     // A modal is ~32rem wide: fields pair up from `sm`, never three or four abreast.
-    expect(within(dialog).getByLabelText("Estimated minutes").closest(".grid.gap-2")).toHaveClass("sm:grid-cols-2");
+    expect(within(dialog).getByLabelText("Estimated minutes").closest(".grid.gap-3")).toHaveClass("sm:grid-cols-2");
   });
 
   it("lays the manual usage form out in two columns inside its dialog", async () => {

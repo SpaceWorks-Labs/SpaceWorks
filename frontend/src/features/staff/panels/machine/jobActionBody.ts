@@ -16,7 +16,8 @@ export function initialJobValues(job: StaffJob): JobFormValues {
   const estimate = job.estimated_minutes || job.member_estimate_minutes || 60;
   return {
     machine_id: job.preassigned_machine_id ? String(job.preassigned_machine_id) : "", consumable_pool_id: "",
-    estimated_minutes: String(estimate), quantity: "", actual_minutes: String(job.estimated_minutes || 0),
+    estimated_minutes: String(estimate), quantity: "", // Blank, never 0, when nothing was estimated: staff must say how long it ran (F6).
+    actual_minutes: job.estimated_minutes ? String(job.estimated_minutes) : "",
     percent_complete: "0", reason: "", code: "", message: "", fault: "", pickup_location: job.pickup_location ?? "",
     pickup_code: "", collector_name: "", note: "", override_length: false,
   };
@@ -51,6 +52,7 @@ export function jobFormBlocker(action: DialogAction, values: JobFormValues): str
   if (action === "request-changes" && (!values.code || !values.message.trim())) return t`Choose a reason and write a message.`;
   if ((action === "reject" || action === "fail" || action === "urgent") && !values.reason.trim()) return t`Add a reason.`;
   if (action === "start" && !values.machine_id) return t`Choose a machine.`;
+  if ((action === "complete" || action === "fail") && !/^\d+$/.test(values.actual_minutes.trim())) return t`Enter how many minutes it ran.`;
   if ((action === "accept" || action === "start" || action === "quote") && !(Number(values.estimated_minutes) >= 0 && values.estimated_minutes !== "")) return t`Enter the estimated minutes.`;
   return null;
 }

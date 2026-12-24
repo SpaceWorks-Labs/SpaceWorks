@@ -47,7 +47,7 @@ describe("MachineServiceConsole", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/1/machine-service/requests?machine_type_id=7&counts=true&page=1"));
 
     fireEvent.click(screen.getByRole("tab", { name: "Manual usage" }));
-    expect(await screen.findByText("60 min")).toBeVisible();
+    expect(await screen.findByText(/^60 min/)).toBeVisible();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Pagination" })).getByRole("button", { name: "Next" }));
     expect(await screen.findByText("61 min")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/1/machine-service/typed-manual-usage?machine_type_id=7&page=2");
@@ -98,9 +98,12 @@ describe("MachineServiceConsole", () => {
     fireEvent.change(dialog.getByLabelText("What went wrong"), { target: { value: "machine_fault" } });
     fireEvent.click(dialog.getByLabelText("The space or machine"));
     fireEvent.change(dialog.getByLabelText("What happened"), { target: { value: "Tube died" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Mark job failed" }));
+    // Nothing was estimated, so the minutes start blank and must be typed (screens-02b F6).
+    expect(dialog.getByRole("button", { name: "Mark failed" })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Minutes run"), { target: { value: "12" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Mark failed" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/4/fail", { method: "POST",
-      body: JSON.stringify({ actual_minutes: 0, percent_complete: 0, reason: "Tube died", code: "machine_fault", fault: "space" }) }));
+      body: JSON.stringify({ actual_minutes: 12, percent_complete: 0, reason: "Tube died", code: "machine_fault", fault: "space" }) }));
   });
 
   it("uses its fixed machine type without rendering a type selector", async () => {

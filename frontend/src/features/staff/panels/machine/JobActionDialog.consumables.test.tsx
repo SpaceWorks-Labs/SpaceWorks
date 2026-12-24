@@ -55,3 +55,19 @@ describe("JobActionDialog consumables", () => {
     expect(JSON.parse(post()![1].body).consumable_estimates).toEqual([{ key: "acrylic", quantity: "3", attributes: {} }]);
   });
 });
+
+it("drops the chosen pool when the machine changes, so another machine's material is never reserved (screens-02b F8)", async () => {
+  staffRequest.mockReset().mockResolvedValue({});
+  const pool = (id: number) => ({ id, material: `PLA ${id}`, color: "", brand: "" }) as never;
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <JobActionDialog job={{ ...job, status: "accepted" } as StaffJob} action="start" makerspaceId={1} typeId={7} machines={[{ id: 3, name: "A" }, { id: 4, name: "B" }] as never}
+      pools={machineId => machineId === "3" ? [pool(9)] : machineId === "4" ? [pool(10)] : []} unitLabel="grams" hasPool printer={false} onClose={() => undefined} />
+  </QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("Machine"), { target: { value: "3" } });
+  fireEvent.change(screen.getByLabelText("Consumable pool"), { target: { value: "9" } });
+  fireEvent.change(screen.getByLabelText("Machine"), { target: { value: "4" } });
+  expect(screen.getByLabelText("Consumable pool")).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Start job" }));
+  await waitFor(() => expect(post()).toBeTruthy());
+  expect(JSON.parse(post()![1].body)).not.toHaveProperty("consumable_pool_id");
+});

@@ -2,6 +2,11 @@ import { t } from "@lingui/core/macro";
 // Job-flow statuses whose backend word would read wrongly to staff (#141). A function, so each call reads the
 // active locale; a module-level `t` keeps the locale it was imported in (UX-B P2).
 const labels = (): Record<string, string> => ({
+  idle: t`Idle`,
+  running: t`Running`,
+  reserved: t`Reserved`,
+  maintenance: t`Maintenance`,
+  offline: t`Offline`,
   changes_requested: t`Needs changes`,
   quoted: t`Quote sent`,
   uncollected: t`Not collected`,

@@ -267,7 +267,7 @@ describe("MachinesPanel index and per-type subpages", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Start" }));
     fireEvent.change(screen.getByLabelText("Machine"), { target: { value: "1" } });
 
-    const startPool = screen.getByLabelText("Pool");
+    const startPool = screen.getByLabelText("Consumable pool");
     expect(within(startPool).getByRole("option", { name: /Shared acrylic/ })).toBeInTheDocument();
     expect(within(startPool).getByRole("option", { name: /One acrylic/ })).toBeInTheDocument();
     expect(within(startPool).getByRole("option", { name: /All lasers acrylic/ })).toBeInTheDocument();
@@ -363,13 +363,18 @@ describe("MachinesPanel index and per-type subpages", () => {
   // Drafts used to survive section COLLAPSE; with subpages the equivalent risk is
   // navigation. `useServiceDrafts` therefore lives in the container that stays mounted,
   // not in the type page which unmounts on every move.
-  it("preserves a service action draft across navigation to the index and back", async () => {
+  it("keeps a half-typed usage entry across navigation, while a closed job step starts clean", async () => {
     renderPanel(
       { types: [laserType, printerType], requests: { laser: [{ id: 10, title: "Cut acrylic", status: "in_progress", planned_quantity: "20", actual_consumed_quantity: "0" }] } },
       {},
       "/admin/machines/1-laser",
     );
     await typeTab("Service queue");
+    fireEvent.click(screen.getByRole("tab", { name: "Manual usage" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Log usage" }).at(-1)!);
+    fireEvent.change(screen.getByLabelText("Manual usage minutes"), { target: { value: "45" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: "Queue" }));
     fireEvent.click(screen.getByRole("tab", { name: /In progress/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Complete" }));
     fireEvent.change(screen.getByLabelText("Actual minutes"), { target: { value: "37" } });
@@ -382,7 +387,12 @@ describe("MachinesPanel index and per-type subpages", () => {
     await typeTab("Service queue");
     fireEvent.click(screen.getByRole("tab", { name: /In progress/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Complete" }));
-    expect(await screen.findByLabelText("Actual minutes")).toHaveValue("37");
+    // screens-02b F5: a job step that was closed never hands its values to the next opening, which may be another job.
+    expect(await screen.findByLabelText("Actual minutes")).toHaveValue("");
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: "Manual usage" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Log usage" }).at(-1)!);
+    expect(screen.getByLabelText("Manual usage minutes")).toHaveValue(45);
   });
 
   // A makerspace may legally create a LOCAL type slugged `3d_printer`. Backend printer

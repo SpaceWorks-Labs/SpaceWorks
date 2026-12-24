@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { machineRefusalText } from "../../machineRefusals";
-import { ConfirmDialog, ListRow, StatusPill, OverflowMenu } from "../../../../components/ui";
+import { isRetryable } from "../../../../lib/api/errors";
+import { ConfirmDialog, ErrorText, ListRow, StatusPill, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,7 +96,7 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
             </label>
             {measurement === "count" ? (
               <label className="eyebrow grid gap-1">{t`Inventory product`}<select className="desk-input" value={productId} onChange={(event) => setProductId(event.target.value)} required>
-                  <option value="">{t`Select a product`}</option>
+                  <option value="">{candidates.isLoading ? t`Loading…` : t`Select a product`}</option>
                   {eligible.map((item) => <option key={item.id} value={item.id}>{t`${ph({ name: item.name })} (${ph({ available: item.available })} available)`}</option>)}
                 </select>
               </label>
@@ -113,6 +114,8 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
                 value={lowThreshold} onChange={(event) => setLowThreshold(event.target.value)} />
             </label>
           </div>
+          {measurement === "count" && candidates.isError ? <ErrorText message={machineRefusalText(candidates.error)}
+            onRetry={isRetryable(candidates.error) ? () => { void candidates.refetch(); } : undefined} /> : null}
           <label className="eyebrow grid gap-1">{t`Note`}<input className="desk-input" maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <button className="desk-button-primary justify-self-start" type="submit"

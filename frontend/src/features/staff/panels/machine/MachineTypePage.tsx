@@ -97,19 +97,19 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
   } : queryView;
   const statuses = ["all", "idle", "running", "reserved", "maintenance", "offline"] as const;
   const main = <>
-    {view.active === "machines" ? <section aria-label={`${machineType.name} machines`} className="grid gap-4">
+    {view.active === "machines" ? <section aria-label={t`${ph({ typeName: machineType.name })} machines`} className="grid gap-4">
       {canManage ? <div className="flex justify-end"><SavedViewsMenu makerspaceId={makerspaceId} entity="machines" state={{ status: statusFilter }}
         onRestore={state => onStatusFilter((statuses as readonly string[]).includes(state.status) ? state.status as "all" | Machine["status"] : "all")} /></div> : null}
       <Tabs label={t`Machine status`} activeKey={statusFilter} onChange={key => onStatusFilter(key as typeof statusFilter & ("all" | Machine["status"]))}
-        tabs={statuses.map(key => ({ key, label: key === "all" ? t`All statuses` : key.charAt(0).toUpperCase() + key.slice(1), href: "#" }))}>
+        tabs={statuses.map(key => ({ key, label: key === "all" ? t`All statuses` : machineStatusLabel(key), href: "#" }))}>
       {!allMachines.length ? <EmptyState message={t`No machines are registered for this type. Add the first one with Add machine.`} /> :
         !visibleMachines.length ? <EmptyState message={t`No machines match the selected status. Choose another status.`} /> :
         <DataTable data={visibleMachines} columns={[
           { key: "name", header: t`Name`, render: machine => <button className="desk-button-ghost min-h-11 max-w-full justify-start text-left" onClick={() => onSelectMachine(machine.id)}><ImageThumbnail src={machine.image_url} alt={machine.name} className="h-10 w-10 shrink-0" /><span className="min-w-0 break-words">
-            <strong className="block">{machine.name}</strong><span className="block text-sm text-muted">{[machine.type_payload?.model, machine.location || "No location"].filter(Boolean).join(" · ")}</span>
+            <strong className="block">{machine.name}</strong><span className="block text-sm text-muted">{[machine.type_payload?.model, machine.location || t`No location`].filter(Boolean).join(" · ")}</span>
           </span></button> },
           { key: "status", header: t`Status`, render: machine => <StatusBadge status={machine.status} label={machineStatusLabel(machine.status)} /> },
-          { key: "usage_hours", header: t`Usage`, render: machine => <span className="tabular-nums">{machine.usage_hours} h</span> },
+          { key: "usage_hours", header: t`Usage`, render: machine => <span className="tabular-nums">{t`${ph({ hours: machine.usage_hours })} h`}</span> },
           ...(visibleMachines.some(machine => machine.service_queue_summary) ? [{ key: "service_queue", header: t`Service queue`,
             render: (machine: Machine) => <QueueSummary summary={machine.service_queue_summary} /> }] : []),
         ]} />}
@@ -150,7 +150,7 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
   return <div onClickCapture={view.onClickCapture}>
     <DetailLayout title={indexHref ? machineType.name : t`Machines`} identity={machineTypeIdentity(machineType)}
       back={indexHref ? { label: t`All machine types`, href: indexHref } : undefined}
-      meta={[...(indexHref ? [] : [machineType.name]), plural(ph({ allMachinesCount: allMachines.length }), { one: "# machine", other: "# machines" }), t`${ph({ allMachinesCount: allMachines.filter(machine => machine.status === "running").length })} running`]}
+      meta={[...(indexHref ? [] : [machineType.name]), plural(ph({ allMachinesCount: allMachines.length }), { one: "# machine", other: "# machines" }), t`${ph({ runningCount: allMachines.filter(machine => machine.status === "running").length })} running`]}
       actions={{ primary: canManage && machineType.can_create_machine === true ? { label: t`Add machine`, icon: "Plus", onClick: () => setCreating(true) } : undefined,
         secondary: service && view.active === "queue" ? { label: t`Log usage`, onClick: () => setLogging(true) } : undefined,
         overflow: onWorkOrders || onSessions ? [...(onWorkOrders ? [{ label: t`Work orders`, onClick: onWorkOrders }] : []),

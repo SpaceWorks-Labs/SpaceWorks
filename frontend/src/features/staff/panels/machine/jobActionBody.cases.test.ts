@@ -15,7 +15,7 @@ describe("initialJobValues", () => {
   it("seeds the machine from the preassignment and the pickup location from the job", () => {
     const initial = initialJobValues({ preassigned_machine_id: 8, pickup_location: "Shelf 2", estimated_minutes: 20 } as never);
     expect(initial).toMatchObject({ machine_id: "8", pickup_location: "Shelf 2", actual_minutes: "20", percent_complete: "0", override_length: false });
-    expect(initialJobValues({} as never)).toMatchObject({ machine_id: "", pickup_location: "", actual_minutes: "0" });
+    expect(initialJobValues({} as never)).toMatchObject({ machine_id: "", pickup_location: "", actual_minutes: "" });
   });
 });
 
@@ -71,7 +71,7 @@ describe("jobFormBlocker", () => {
   });
   it.each(["reject", "fail", "urgent"] as const)("needs a reason to %s", (action) => {
     expect(jobFormBlocker(action, values({ reason: "  " }))).toBe("Add a reason.");
-    expect(jobFormBlocker(action, values({ reason: "because" }))).toBeNull();
+    expect(jobFormBlocker(action, values({ reason: "because", actual_minutes: "0" }))).toBeNull();
   });
   it("needs a machine to start", () => {
     expect(jobFormBlocker("start", values({ machine_id: "" }))).toBe("Choose a machine.");
@@ -84,7 +84,12 @@ describe("jobFormBlocker", () => {
     expect(jobFormBlocker(action, values({ ...base, estimated_minutes: "abc" }))).toBe("Enter the estimated minutes.");
     expect(jobFormBlocker(action, values({ ...base, estimated_minutes: "0" }))).toBeNull();
   });
+  it.each(["complete", "fail"] as const)("never records 0 minutes on its own when staff %s a job (screens-02b F6)", (action) => {
+    const base = { reason: "because" };
+    for (const actual_minutes of ["", " ", "-1", "1.5", "abc"]) expect(jobFormBlocker(action, values({ ...base, actual_minutes }))).toBe("Enter how many minutes it ran.");
+    for (const actual_minutes of ["0", "25"]) expect(jobFormBlocker(action, values({ ...base, actual_minutes }))).toBeNull();
+  });
   it("has no blocker for actions that need no input", () => {
-    for (const action of ["complete", "collect", "assign"] as const) expect(jobFormBlocker(action, values({ estimated_minutes: "" }))).toBeNull();
+    for (const action of ["collect", "assign"] as const) expect(jobFormBlocker(action, values({ estimated_minutes: "" }))).toBeNull();
   });
 });

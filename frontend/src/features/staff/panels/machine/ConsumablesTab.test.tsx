@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../lib/api/errors";
 import { StaffListContext } from "../../StaffListContext";
 import { ConsumablesPanel } from "../ConsumablesPanel";
 import type { Makerspace } from "../shared";
@@ -51,6 +52,16 @@ async function openUnlink(name: string, index: number) {
 beforeEach(() => { request.mockReset(); resinLeft = "120.50"; });
 
 describe("machine consumables tab", () => {
+  it("says when the product list could not be loaded instead of offering an empty picker (screens-02b F19)", async () => {
+    request.mockImplementation(async (path: string) => {
+      if (path.endsWith("/consumable-candidates")) throw new StructuredApiError(503, { detail: "Try later." });
+      return [];
+    });
+    setup();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeVisible();
+  });
+
   it("warns when a linked product can no longer debit inventory and hides logging for it", async () => {
     request.mockImplementation(async (path: string) => path.endsWith("/consumables")
       ? [{ ...spool, available: null, can_log: false }, { ...resin, can_log: true }]

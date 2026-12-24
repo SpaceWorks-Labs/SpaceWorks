@@ -14,6 +14,7 @@ import { JobBoardCard, type CardHandlers } from "./JobBoardCard";
 import type { DialogAction } from "./jobActionBody";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { useJobAction, useJobBoard, useJobInvalidation, type StaffJob } from "./machineJobsApi";
+import { ReprintDialog } from "./ReprintDialog";
 import { poolUnits, unitLabels, usablePools } from "./servicePools";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { isRetryable } from "../../../../lib/api/errors";
@@ -28,9 +29,13 @@ type Props = {
 export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnabled, visible = true }: Props) {
   const board = useJobBoard(makerspaceId, machineType.id, visible);
   const direct = useJobAction(makerspaceId, machineType.id);
+  // Each confirmation has its own request, so it never opens with another action's refusal in it (screens-02b F10).
+  const confirmed = useJobAction(makerspaceId, machineType.id);
   const refresh = useJobInvalidation(makerspaceId, machineType.id);
   const [dialog, setDialog] = useState<{ job: StaffJob; action: DialogAction } | null>(null);
   const [uncollected, setUncollected] = useState<StaffJob | null>(null);
+  const [reprinting, setReprinting] = useState<StaffJob | null>(null);
+  const [closing, setClosing] = useState<StaffJob | null>(null);
   const [filesOf, setFilesOf] = useState<StaffJob | null>(null);
   const [consumablesOf, setConsumablesOf] = useState<StaffJob | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -41,12 +46,17 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const printer = isBuiltinPrinterType(machineType);
   const metering = (machineType.capability_config?.metering_unit ?? "count") as MeteringUnit;
   const poolUnit = printer ? "grams" : poolUnits[metering];
-  const unitLabel = printer ? "grams" : unitLabels[metering];
+  const unitLabel = unitLabels()[printer ? "weight" : metering];
   const poolsFor = (machineId: string) => usablePools(pools, poolUnit, machineId, machines, makerspaceId);
   const handlers: CardHandlers = {
     onDialog: (job, action) => setDialog({ job, action }),
-    onDirect: (job, action, body) => direct.mutate({ id: job.id, action, body, machineId: job.assigned_machine?.id }),
-    onUncollected: setUncollected,
+    onDirect: (job, action, body) => {
+      if (action === "reprint" || action === "close-failed") confirmed.reset();
+      if (action === "reprint") return setReprinting(job);
+      if (action === "close-failed") return setClosing(job);
+      direct.mutate({ id: job.id, action, body, machineId: job.assigned_machine?.id });
+    },
+    onUncollected: job => { confirmed.reset(); setUncollected(job); },
     onFiles: setFilesOf,
     onConsumables: setConsumablesOf,
   };
@@ -57,6 +67,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const overdue = new Set(data.overdue_pickup_ids);
   const noShows = new Set(data.no_show_member_ids);
   const card = (job: StaffJob, column?: StaffJob[]) => <JobBoardCard key={job.id} job={job} makerspaceId={makerspaceId} {...handlers} pending={direct.isPending}
+    error={direct.variables?.id === job.id ? direct.error : null}
     overdue={overdue.has(job.id)} noShow={!!job.requester?.id && noShows.has(job.requester.id)}
     move={column ? { up: reorderPosition(job, "up", column, data), down: reorderPosition(job, "down", column, data) } : undefined}
     drag={column && !direct.isPending ? drag.dragFor(job, column) : undefined}
@@ -69,7 +80,8 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const filesJob = filesOf ? everyJob.find(job => job.id === filesOf.id) ?? filesOf : null;
   const chosen = waiting.filter(job => selected.includes(job.id));
   return <div className="grid gap-6">
-    {direct.error ? <ErrorBlock error={direct.error} /> : null}
+    {/* A refusal shows on its own card; only one whose job has left the board is shown here. */}
+    {direct.error && !everyJob.some(job => job.id === direct.variables?.id) ? <ErrorBlock error={direct.error} /> : null}
     <p aria-live="polite" className="sr-only">{drag.announcement}</p>
     {batchEnabled ? <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
       <span>{chosen.length ? plural(ph({ chosenCount: chosen.length }), { one: "# queued job selected.", other: "# queued jobs selected." }) : t`Select two or more queued jobs to run them together.`}</span>
@@ -105,9 +117,16 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
       unitLabel={unitLabel} hasPool={!!poolUnit} onClose={() => setCompleting(null)} /> : null}
     {filesJob ? <JobFilesDialog title={filesJob.title} files={filesJob.files ?? []} onClose={() => setFilesOf(null)}
       upload={{ requestId: filesJob.id, extensions: filesJob.accepted_extensions, onUploaded: () => { void refresh([filesJob]); } }} /> : null}
-    <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={direct.isPending} error={direct.error}
+    {reprinting ? <ReprintDialog key={reprinting.id} job={reprinting} title={t({ id: "machines.reprint.title", message: "Reprint this job?" })}
+      confirmLabel={t({ id: "machines.reprint.confirm", message: "Reprint job" })} pending={confirmed.isPending} error={confirmed.error}
+      onCancel={() => setReprinting(null)}
+      onConfirm={body => confirmed.mutate({ id: reprinting.id, action: "reprint", body, machineId: reprinting.assigned_machine?.id }, { onSuccess: () => setReprinting(null) })} /> : null}
+    <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={confirmed.isPending} error={confirmed.error}
       message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}
-      onCancel={() => setUncollected(null)} onConfirm={() => { if (uncollected) direct.mutate({ id: uncollected.id, action: "uncollected" }, { onSuccess: () => setUncollected(null) }); }} />
+      onCancel={() => setUncollected(null)} onConfirm={() => { if (uncollected) confirmed.mutate({ id: uncollected.id, action: "uncollected" }, { onSuccess: () => setUncollected(null) }); }} />
+    <ConfirmDialog open={closing !== null} title={t`Close this job?`} confirmLabel={t`Close without a re-run`} pending={confirmed.isPending} error={confirmed.error}
+      message={t`${ph({ jobTitle: closing?.title ?? "" })} leaves "Needs a decision". It is not run again, and this cannot be undone.`}
+      onCancel={() => setClosing(null)} onConfirm={() => { if (closing) confirmed.mutate({ id: closing.id, action: "close-failed" }, { onSuccess: () => setClosing(null) }); }} />
   </div>;
 }
 

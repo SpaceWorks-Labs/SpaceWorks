@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MachineType } from "../../machinesApi";
 import { persistSelectedMakerspace, readStoredMakerspace } from "../../staffTabs";
 import { JobBoard } from "./JobBoard";
+import { ownStatus } from "../../../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../../lib/api", () => ({ staffRequest }));
@@ -43,6 +45,9 @@ describe("JobBoard", () => {
     expect(await screen.findByRole("heading", { name: /Needs a decision/ })).toBeVisible();
     expect(screen.getByText("Bracket")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Reprint" }));
+    // Decision 2193: the dialog says what the reprint will cost before it is created.
+    expect(await screen.findByText(/This reprint is new work/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Reprint job" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/6/reprint", { method: "POST", body: "{}" }));
   });
 
@@ -55,9 +60,27 @@ describe("JobBoard", () => {
     });
     renderBoard();
     fireEvent.click(await screen.findByRole("button", { name: "Close Bracket without a re-run" }));
+    // It cannot be undone, so it is asked first (screens-02b S1).
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/machine-service/requests/6/close-failed", expect.anything());
+    fireEvent.click(await screen.findByRole("button", { name: "Close without a re-run" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/6/close-failed", { method: "POST", body: "{}" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: /Needs a decision/ })).not.toBeInTheDocument());
     expect(screen.queryByText("Bracket")).not.toBeInTheDocument();
+  });
+
+  it("shows a refused action on its own card and never inside another confirmation (screens-02b F10)", async () => {
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST") throw coded("The queue changed. Load it again.", "stale");
+      return path.includes("/board?") ? board : {};
+    });
+    renderBoard();
+    fireEvent.click(await screen.findByRole("button", { name: "Move Coasters down" }));
+    const card = (await screen.findByText("The queue changed. Load it again.")).closest("li");
+    expect(within(card!).getByText("Coasters")).toBeVisible();
+    fireEvent.click(within(screen.getByText("Keyrings").closest("li")!).getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark not collected" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark not collected?" });
+    expect(within(dialog).queryByText("The queue changed. Load it again.")).toBeNull();
   });
 
   it("lays out lanes, queue, review, waiting and ready with their flags", async () => {
@@ -105,7 +128,7 @@ describe("JobBoard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Accept job" }));
     expect(await screen.findByRole("heading", { name: /Send quote: Sign/ })).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(/needs a quote/);
+    expect(ownStatus()).toHaveTextContent(/needs a quote/);
     fireEvent.click(screen.getByRole("button", { name: "Send quote" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/3/quote", expect.objectContaining({ method: "POST" })));
   });

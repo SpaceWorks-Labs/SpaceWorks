@@ -15,6 +15,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import MASK, pii_visible
 from apps.admin_api import bulk_import_members_units as reviews
@@ -141,17 +142,19 @@ class MemberImportReviewListView(APIView):
 
     @extend_schema(tags=[TAG], summary="Imported rows waiting for the unit lead",
                    description="Requires manage_members and membership.units. A unit-scoped lead sees only "
-                               "their own unit's rows. Names and emails are masked without a PII window.",
-                   responses={200: MemberImportReviewSerializer(many=True), **ERRORS})
+                               "their own unit's rows. Names and emails are masked without a PII window. "
+                               "24 rows a page.", parameters=[PAGE_PARAMETER],
+                   responses={200: page_schema("PaginatedMemberImportReviewList", MemberImportReviewSerializer),
+                              **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "units", MEMBERS)
         visible = pii_visible(request.user, space.pk)
-        return Response([{
+        rows = _reviews_qs(request, space).select_related("imported", "unit").order_by("imported__created_at", "pk")
+        return paginated_response(request, self, rows, lambda page: [{
             "id": row.imported_id, "unit_id": row.unit_id, "review_status": row.review_status,
             "row_status": row.imported.status, "name": row.imported.name if visible else MASK,
             "email": row.imported.email if visible else MASK, "created_at": row.imported.created_at,
-        } for row in _reviews_qs(request, space).select_related("imported", "unit")
-            .order_by("imported__created_at")[:500]])
+        } for row in page])
 
 
 class _ReviewDecision(APIView):

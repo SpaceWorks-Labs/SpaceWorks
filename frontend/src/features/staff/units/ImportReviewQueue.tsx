@@ -1,14 +1,14 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, ErrorText, ListRow } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, ListRow, Pagination } from "../../../components/ui";
 import { isSurfaceOff } from "../../../lib/api";
 import { formatDate } from "../../../lib/format";
 import { Panel } from "../panels/shared";
 import { unitErrorText, unitKeys, unitsApi, useMemberUnits, type ImportReviewRow } from "./unitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { isRetryable } from "../../../lib/api/errors";
+import { StructuredApiError, isRetryable } from "../../../lib/api/errors";
 
 /**
  * The unit lead's queue for imports run in verify mode: approve sends the normal invitation, reject
@@ -18,7 +18,12 @@ import { isRetryable } from "../../../lib/api/errors";
 export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const key = unitKeys.reviews(makerspaceId);
-  const rows = useQuery({ queryKey: key, queryFn: () => unitsApi.reviews(makerspaceId), retry: false });
+  const [page, setPage] = useState(1);
+  const rows = useQuery({ queryKey: [...key, page], queryFn: () => unitsApi.reviews(makerspaceId, page), retry: false,
+    placeholderData: keepPreviousData });
+  const count = rows.data?.count ?? 0;
+  // Deciding the last row of the last page leaves that page gone.
+  if (page > 1 && rows.error instanceof StructuredApiError && rows.error.status === 404) setPage(page - 1);
   const units = useMemberUnits(makerspaceId);
   const [rejecting, setRejecting] = useState<ImportReviewRow | null>(null);
   const decide = useMutation({
@@ -35,8 +40,8 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
     <p className="mb-3 text-sm text-muted">{t`Rows imported for a unit lead to check. Approving one sends that person the usual invitation; rejecting cancels it and sends nothing.`}</p>
     {rows.isPending ? <LogoLoader label={t`Loading rows…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.isError ? <ErrorText message={unitErrorText(rows.error)} onRetry={isRetryable(rows.error) ? () => void rows.refetch() : undefined} /> : null}
-    {rows.isSuccess && !rows.data.length ? <EmptyState message={t`Nothing waiting for review.`} /> : null}
-    <div className="grid gap-2">{rows.data?.map(row => {
+    {rows.isSuccess && !rows.data.results.length ? <EmptyState message={t`Nothing waiting for review.`} /> : null}
+    <div className="grid gap-2">{rows.data?.results.map(row => {
       const pending = decide.isPending && decide.variables?.id === row.id;
       return <ListRow key={row.id} title={row.name} identity={{ kind: "avatar", name: row.name, seed: String(row.id) }}
         meta={<>{row.email} · {unitName(row.unit_id)} · {t`imported ${ph({ createdAt: formatDate(row.created_at) })}`}</>}
@@ -47,6 +52,7 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
             onClick={() => { decide.reset(); setRejecting(row); }}>{t`Reject`}</button>
         </div>} />;
     })}</div>
+    <Pagination page={page} pageSize={24} count={count} totalPages={Math.ceil(count / 24)} onChange={setPage} />
     {decide.error && !rejecting ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)}
       onRetry={isRetryable(decide.error) ? () => { if (decide.variables) decide.mutate(decide.variables); } : undefined} /></div> : null}
     {/* UX-B P2: a reject cancels the row for good, so it is confirmed; a refusal shows inside the dialog. */}

@@ -15,7 +15,7 @@ const ravi = { id: 40, unit_id: 2, review_status: "pending", row_status: "pendin
 
 function routes(reject: () => Promise<unknown> = async () => ({ id: 40, review_status: "rejected" })) {
   staffRequest.mockImplementation((path: string) => {
-    if (path.endsWith("/member-import-reviews")) return Promise.resolve([ravi]);
+    if (path.endsWith("/member-import-reviews")) return Promise.resolve({ count: 1, results: [ravi] });
     if (path.endsWith("/reject")) return reject();
     return Promise.resolve(tree);
   });

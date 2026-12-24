@@ -5,17 +5,35 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models import Makerspace
 from apps.operations.report_exports_provenance import LEDGER_REPORT_KEY
-from apps.tenant_migration.gate_runtime import tenant_write
+from apps.space_controls.write_policy import BOTH, permitted
+from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 
 def record_ledger_download(actor, space_ids, fmt, provenance):
-    """One row per space in the file; an all-spaces file with no rows is recorded once, with no space."""
+    """One row per space in the file; an all-spaces file with no rows is recorded once, with no space.
+
+    A space frozen for a move cannot take a row. That never refuses the download: the others are recorded,
+    and one platform row names the skipped space as its target.
+    """
     meta = {"report_key": LEDGER_REPORT_KEY, "format": fmt, "filters": provenance.filters}
-    for space_id in space_ids or [None]:
+    if not space_ids:
+        audit.record(actor, "report.downloaded", meta=meta)
+        return
+    counts, recorded = {}, set()
+    for space_id in space_ids:
         # A GET bypasses the request write gate, so hold the service gate through the audit commit.
-        with tenant_write(space_id) if space_id is not None else transaction.atomic():
-            space = None
-            if space_id is not None:
-                lock_makerspaces((space_id,), role="write")
-                space = Makerspace.objects.get(pk=space_id)
-            audit.record(actor, "report.downloaded", makerspace=space, meta=meta)
+        # The row is evidence of a read that happens anyway, so a paused or read-only space keeps it too.
+        with permitted(BOTH):
+            with fanout_tenant_write(space_id, operation="ledger_download_audit", counts=counts) as should_process:
+                if should_process:
+                    _record_space(actor, space_id, meta, recorded)
+    for space_id in sorted(set(space_ids) - recorded):
+        audit.record(actor, "report.downloaded", target=Makerspace.objects.get(pk=space_id),
+                     meta={**meta, "not_recorded_in_space": "moving"})
+
+
+def _record_space(actor, space_id, meta, recorded):
+    with transaction.atomic():
+        lock_makerspaces((space_id,), role="write")
+        audit.record(actor, "report.downloaded", makerspace=Makerspace.objects.get(pk=space_id), meta=meta)
+    recorded.add(space_id)

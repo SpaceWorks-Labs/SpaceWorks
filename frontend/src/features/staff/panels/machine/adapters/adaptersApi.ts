@@ -120,7 +120,7 @@ export const adaptersApi = {
   removeWebhook: (id: string) => staffRequest<undefined>(`/admin/adapters/${id}/webhook`, send("DELETE")),
   deliveries: (id: string) => staffRequest<{ results: WebhookDelivery[] }>(`/admin/adapters/${id}/webhook/deliveries`),
   profile: (makerspace: number, type: number) => staffRequest<{ machine_type_id: number; config: TypeProfile; updated_at: string | null }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`),
-  setProfile: (makerspace: number, type: number, body: TypeProfile) => staffRequest<{ machine_type_id: number; config: TypeProfile }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`, send("PUT", body)),
+  setProfile: (makerspace: number, type: number, body: TypeProfile) => staffRequest<{ machine_type_id: number; config: TypeProfile; updated_at: string | null }>(`${space(makerspace)}/machine-types/${type}/adapter-profile`, send("PUT", body)),
   poll: (watch: string, after: number) => staffRequest<{ signals: Signal[]; ice_servers: IceServer[]; audio?: boolean; talk?: boolean }>(`/member/adapter-watch/${watch}/signal?after=${after}`),
   signal: (watch: string, body: { kind: Signal["kind"]; sdp?: string; candidate?: string }) => staffRequest<{ n: number }>(`/member/adapter-watch/${watch}/signal`, send("POST", body)),
   frame: (watch: string) => staffRequest<{ content_type: string | null; data: string | null }>(`/member/adapter-watch/${watch}/frame`),

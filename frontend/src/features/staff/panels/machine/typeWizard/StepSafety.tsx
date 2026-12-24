@@ -1,11 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LoadedForm } from "../../../LoadedForm";
 import { adapterErrorMessage } from "../adapters/adapterCopy";
 import { adapterKeys, adaptersApi, type TypeProfile } from "../adapters/adaptersApi";
+import { useSaveTypeProfile } from "../adapters/useSaveTypeProfile";
+import { draftAfterSave } from "../../../../../lib/keepTyped";
 import { ReadOnlyStep, yesNo } from "./ReadOnlyStep";
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
@@ -13,29 +15,31 @@ import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const minutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
 
+type Form = { idle: string; longest: string; clear: boolean; filter: boolean };
 type Profile = { config: TypeProfile; updated_at: string | null };
 
 function SafetyForm({ ctx, profile }: StepProps & { profile: Profile }) {
   const typeId = ctx.machineType!.id;
-  const client = useQueryClient();
   const suggested = ctx.prefill?.safety ?? ctx.spec?.safety;
   const saved = profile.config;
-  const [draft, setDraft] = useState<{ idle: string; longest: string; clear: boolean; filter: boolean } | null>(null);
-  const empty = !profile.updated_at;
-  const form = draft ?? { idle: String(saved.auto_off_idle_minutes ?? (empty ? suggested?.idle_auto_off_minutes : undefined) ?? ""),
-    longest: String(saved.max_session_minutes ?? (empty ? suggested?.max_session_minutes : undefined) ?? ""),
-    clear: saved.require_area_clear ?? (empty ? suggested?.area_clear_required : undefined) ?? false,
-    filter: saved.require_filter_ok ?? (empty ? suggested?.filter_ok_required : undefined) ?? false };
+  // Only what was typed: every other field follows a reload (screens-02b-r2 F3).
+  const [draft, setDraft] = useState<Partial<Form> | null>(null);
+  const hint = profile.updated_at ? undefined : suggested;
+  const stored: Form = { idle: String(saved.auto_off_idle_minutes ?? hint?.idle_auto_off_minutes ?? ""), longest: String(saved.max_session_minutes ?? hint?.max_session_minutes ?? ""),
+    clear: saved.require_area_clear ?? hint?.area_clear_required ?? false, filter: saved.require_filter_ok ?? hint?.filter_ok_required ?? false };
+  const suggesting = !profile.updated_at && (stored.idle !== "" || stored.longest !== "" || stored.clear || stored.filter);
+  const form: Form = { ...stored, ...draft };
   const bad = (value: string) => value.trim() !== "" && minutes(value) === undefined;
-  const save = useMutation({ mutationFn: (_sent: typeof draft) => adaptersApi.setProfile(ctx.makerspaceId, typeId, {
-    // The PUT replaces the whole profile, so limits this form does not show (laser power, time on) are sent back as stored.
-    ...saved, auto_off_idle_minutes: minutes(form.idle), max_session_minutes: minutes(form.longest),
-    require_area_clear: form.clear, require_filter_ok: form.filter }),
-  onSuccess: async (_result, sent) => { await client.invalidateQueries({ queryKey: adapterKeys.profile(ctx.makerspaceId, typeId) }); setDraft(current => current === sent ? null : current); } });
-  const edit = (patch: Partial<typeof form>) => { save.reset(); setDraft({ ...form, ...patch }); };
-  useReportUnsaved(draft !== null);
-  return <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!bad(form.idle) && !bad(form.longest)) save.mutate(draft); }}>
+  const save = useSaveTypeProfile(ctx.makerspaceId, typeId);
+  // The PUT replaces the whole profile, so limits this form does not show (laser power, time on) are sent back as stored.
+  const submit = () => save.mutate({ ...saved, auto_off_idle_minutes: minutes(form.idle), max_session_minutes: minutes(form.longest),
+    require_area_clear: form.clear, require_filter_ok: form.filter }, { onSuccess: () => setDraft(now => draftAfterSave(now, draft)) });
+  const edit = (patch: Partial<Form>) => { save.reset(); setDraft(now => ({ ...now, ...patch })); };
+  // A suggestion on screen protects nobody until it is stored, so leaving asks (screens-02b-r2 F4).
+  useReportUnsaved(draft !== null || suggesting);
+  return <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!bad(form.idle) && !bad(form.longest)) submit(); }}>
     <p className="text-sm text-muted">{t`Defaults for every adapter target on machines of this type. A single target can override them.`}</p>
+    {suggesting ? <p className="text-sm text-muted">{t`These are the template's suggestions. Save to keep them.`}</p> : null}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{t`Switch off when idle for (minutes)`}<input className="desk-input" inputMode="numeric" value={form.idle} onChange={event => edit({ idle: event.target.value })} />
         {bad(form.idle) ? <span className="text-xs text-danger">{t`Use a whole number from 1 to 1440.`}</span> : null}</label>

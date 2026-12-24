@@ -8,6 +8,7 @@ import { isRetryable, StructuredApiError } from "../../../../../lib/api/errors";
 import { adapterError, adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Webhook } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** The `whsec_` secret, shown exactly once after a save that created it or a rotation. */
 function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }) {
@@ -20,7 +21,7 @@ function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }
         try { await navigator.clipboard.writeText(secret); setState(t`Copied. Clear your clipboard after use.`); } catch { setState(t`Copy unavailable. Select the secret and copy it by hand.`); }
       }}>{t`Copy secret`}</button>
       <button type="button" className="desk-button-primary" onClick={onDone}>{t`I've copied it`}</button></div>
-    <p role="status" className="text-sm text-muted">{state}</p>
+    <LiveStatus className="text-sm text-muted">{state}</LiveStatus>
   </div>;
 }
 
@@ -37,7 +38,7 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
   const absent = hook.error instanceof StructuredApiError && hook.error.status === 404;
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.webhook(makerspaceId, adapterId) }); void client.invalidateQueries({ queryKey: adapterKeys.deliveries(makerspaceId, adapterId) }); };
   const save = useMutation({ mutationFn: (body: { url: string; include_data: boolean }) => adaptersApi.setWebhook(adapterId, body),
-    onSuccess: row => { setUrl(null); setNames(null); if (row.secret) setSecret(row.secret); refresh(); } });
+    onSuccess: (row, sent) => { setUrl(now => now?.trim() === sent.url ? null : now); setNames(now => now === sent.include_data ? null : now); if (row.secret) setSecret(row.secret); refresh(); } });
   const rotate = useMutation({ mutationFn: () => adaptersApi.rotateWebhook(adapterId), onSuccess: row => { setAsking(null); if (row.secret) setSecret(row.secret); refresh(); } });
   const remove = useMutation({ mutationFn: () => adaptersApi.removeWebhook(adapterId), onSuccess: () => { setAsking(null); refresh(); } });
   const shownUrl = url ?? current?.url ?? "";
@@ -46,7 +47,8 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
   const ask = (what: "rotate" | "off") => { rotate.reset(); remove.reset(); setAsking(what); };
   // Only a 404 means "no webhook yet". Anything else is unknown, and a Create form over an existing webhook would replace it (F19).
   if (hook.isError && !absent && !current) return <ErrorText message={adapterErrorMessage(hook.error)} onRetry={isRetryable(hook.error) ? () => { void hook.refetch(); } : undefined} />;
-  if (hook.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
+  // Pending, not loading: offline nothing loads, and "Create webhook" may not show while one may exist (screens-02b-r2 F2).
+  if (hook.isPending) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   return <div className="grid gap-5">
     <p className="text-sm text-muted">{t`A webhook only wakes the bridge up when work is waiting. It carries no member or job details, and the work is still fetched over the bridge's signed connection.`}</p>
     {secret ? <SecretReveal secret={secret} onDone={() => setSecret("")} /> : null}

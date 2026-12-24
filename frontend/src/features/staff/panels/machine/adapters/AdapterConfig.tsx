@@ -3,9 +3,10 @@ import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { adapterErrorMessage } from "./adapterCopy";
-import { adapterKeys, adaptersApi, type Binding, type SafetyConfig } from "./adaptersApi";
+import { adapterKeys, adaptersApi, type AdapterSummary, type Binding, type SafetyConfig } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { keepTyped } from "../../../../../lib/keepTyped";
 
 type Minutes = "auto_off_idle_minutes" | "max_session_minutes";
 type Flag = "require_area_clear" | "require_filter_ok";
@@ -35,7 +36,12 @@ export function AdapterConfig({ makerspaceId, binding, name, disabled }: { maker
     (["require_area_clear", "require_filter_ok"] as Flag[]).forEach(key => { const value = flagNow(key); if (value !== null) config[key] = value; });
     if (autoNow || own.auto_apply_terminal !== undefined) config.auto_apply_terminal = autoNow;
     return adaptersApi.setConfig(binding.id, config);
-  }, onSuccess: () => { setMinutes({}); setFlags({}); setAuto(null); void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); } });
+  }, onMutate: () => ({ minutes, flags, auto }), onSuccess: async (answer, _sent, sent) => {
+    // The answer replaces the stored values on screen at once; a slow or failed reload must not show the old ones as saved (screens-02b-r2 F2).
+    await client.cancelQueries({ queryKey: [...adapterKeys.root(makerspaceId), "detail"] });
+    client.setQueriesData<AdapterSummary>({ queryKey: [...adapterKeys.root(makerspaceId), "detail"] }, row => row && { ...row,
+      bindings: row.bindings.map(item => item.id === binding.id ? { ...item, config: answer.config, effective_config: answer.effective_config } : item) });
+    setMinutes(now => keepTyped(now, sent.minutes, {})); setFlags(now => keepTyped(now, sent.flags, {})); setAuto(now => now === sent.auto ? null : now); void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); } });
   const bad = (key: Minutes) => { const value = minutesNow(key); return value !== null && toMinutes(value) === undefined; };
   /** Save on a bad number goes to that box instead of doing nothing; the box names its own rule (F21). */
   const submit = () => { const wrong = (["auto_off_idle_minutes", "max_session_minutes"] as Minutes[]).find(bad); if (wrong) document.getElementById(`${formId}-${wrong}`)?.focus(); else save.mutate(); };

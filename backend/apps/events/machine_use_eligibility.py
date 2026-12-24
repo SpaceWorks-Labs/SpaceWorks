@@ -40,17 +40,19 @@ def eligible_events(user, makerspace):
 
 
 def supervised_events(user, makerspace, machine_id):
-    """`eligible_events`, plus the open induction events of a machine this person may instruct on.
+    """The open events a supervised session on this machine may be opened for, soonest first.
 
-    `machines.supervised.open_session` accepts those from any instructor, so its picker offers them. Every other
-    picker keeps the plain list (screens-09-r2 F11)."""
+    The same rule as `machines.supervised._may_bind_event`: an event this instructor works on, or an induction event
+    for the machine's type. Being registered for an event is not enough there, so it is not offered (decision 2282).
+    Every other picker keeps `eligible_events`."""
     from apps.machines.models import EventInductionLink, Machine
     from apps.machines.supervised import may_instruct
-    rows = eligible_events(user, makerspace)
+    base = linkable_events(makerspace)
     machine = Machine.objects.select_related("makerspace", "machine_type").filter(
         pk=machine_id, makerspace=makerspace).first()
     if machine is None or not may_instruct(user, machine):
-        return rows
+        return base.none()
     inductions = EventInductionLink.objects.filter(certification_type__machine_type_id=machine.machine_type_id)
-    return linkable_events(makerspace).filter(
-        Q(pk__in=rows.order_by().values("pk")) | Q(pk__in=inductions.values("event_id"))).order_by("starts_at", "id")
+    staff = event_authority.events_for(user, event_permissions.VIEW, base)
+    return base.filter(
+        Q(pk__in=staff.values("pk")) | Q(pk__in=inductions.values("event_id"))).order_by("starts_at", "id")

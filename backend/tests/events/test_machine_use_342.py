@@ -247,6 +247,14 @@ def test_a_supervised_session_offers_the_machines_induction_events_to_its_instru
     assert listed(instructor) == []
     assert listed(instructor, machine_id=machine.pk) == [w.event.pk]
     assert listed(instructor, machine_id=999_999) == []
+    # Being registered is enough to log machine use for an event, not to open a supervised session for it (2282).
+    joined = make_event(w.space, "Joined only")
+    register(joined, instructor)
+    assert listed(instructor) == [joined.pk]
+    assert listed(instructor, machine_id=machine.pk) == [w.event.pk]
+    from apps.events.machine_use_eligibility import linkable_events
+    from apps.machines.supervised import _may_bind_event
+    assert [e.pk for e in linkable_events(w.space) if _may_bind_event(instructor, machine, e)] == [w.event.pk]
     # A member who may use the machine but not instruct on it never sees it.
     from apps.machines.supervised import may_instruct
     assert not may_instruct(w.member, machine)

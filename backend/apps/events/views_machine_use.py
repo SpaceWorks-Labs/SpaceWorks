@@ -58,8 +58,8 @@ class MemberMachineUseEventsView(APIView):
 
     @extend_schema(tags=TAGS, summary="Events I may log machine use for", parameters=[
         OpenApiParameter("machine_id", int, description=(
-            "Opening a supervised session on this machine: its open induction events are listed too, "
-            "if you may instruct on it."))], responses={
+            "Opening a supervised session on this machine: only the open events that session accepts are listed, "
+            "the ones you work on and the machine's induction events. Empty if you may not instruct on it."))], responses={
         200: MachineUseEventOptionSerializer(many=True), **PUBLIC_ERROR_RESPONSES})
     def get(self, request, makerspace_id):
         user = request.user

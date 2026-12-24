@@ -96,6 +96,7 @@ services:
       context: ./backend
     container_name: spaceworks-backend
     environment: &backend-env
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PII_ENCRYPTION_ENABLED: ${PII_ENCRYPTION_ENABLED:-False}
       PII_ENCRYPTION_DUAL_READ: ${PII_ENCRYPTION_DUAL_READ:-True}
       PII_KEY_BROKER: ${PII_KEY_BROKER:-local}

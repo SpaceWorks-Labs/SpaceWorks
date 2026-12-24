@@ -1,6 +1,8 @@
 import json
 import logging
+from pathlib import Path
 
+import pytest
 from django.conf import settings
 
 from config.log_setup import JsonFormatter, RequestIdFilter, build_logging
@@ -96,3 +98,10 @@ def test_http_client_internals_stay_at_warning_even_at_debug():
     loggers = build_logging("DEBUG", json_output=False)["loggers"]
     for name in ("httpx", "httpcore", "hpack", "h2", "urllib3"):
         assert loggers[name]["level"] == "WARNING", name
+
+
+@pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.prod.yml", "docker-compose.cloud.yml",
+                                  "docker-compose.managed.yml", "docker-compose.managed-brokerless.yml"])
+def test_every_compose_backend_environment_passes_the_log_level(name):
+    text = (Path(__file__).resolve().parents[2] / name).read_text(encoding="utf-8")
+    assert "LOG_LEVEL: ${LOG_LEVEL:-INFO}" in text

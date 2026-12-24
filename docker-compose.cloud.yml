@@ -19,6 +19,7 @@ x-spaceworks-host-orchestration:
   writer_services: [backend, live, cron]
   sibling_lifecycle: provider-isolated-database
 x-app-env: &app-env
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
   PII_ENCRYPTION_ENABLED: ${PII_ENCRYPTION_ENABLED:-False}
   PII_ENCRYPTION_DUAL_READ: ${PII_ENCRYPTION_DUAL_READ:-True}
   PII_KEY_BROKER: ${PII_KEY_BROKER:-local}

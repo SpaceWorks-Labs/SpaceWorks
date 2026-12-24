@@ -11,6 +11,7 @@ x-app-security: &app-security
 # Run finite `--profile release run --rm release` before `up -d`.
 x-spaceworks-preparation: true
 x-runtime: &runtime
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
   MANAGED_UPLOAD_TRANSFER_BOUND_SECONDS: ${MANAGED_UPLOAD_TRANSFER_BOUND_SECONDS:-0}
   CLAMD_HOST: ${CLAMD_HOST:-}
   CLAMD_PORT: ${CLAMD_PORT:-3310}

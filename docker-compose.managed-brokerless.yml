@@ -11,6 +11,7 @@ x-app-security: &app-security
 # Release is finite, sequential and must exit before the steady-state services.
 x-spaceworks-preparation: true
 x-runtime: &runtime
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
   SPACEWORKS_DEPLOYMENT_MODE: managed
   SPACEWORKS_DEPLOYMENT_PROFILE: full
   SPACEWORKS_DEPLOYMENT_ID: ${SPACEWORKS_DEPLOYMENT_ID:?set persistent deployment identity}

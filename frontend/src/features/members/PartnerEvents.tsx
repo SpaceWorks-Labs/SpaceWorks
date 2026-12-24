@@ -16,6 +16,7 @@ import { hasQuestions, type VersionedCustomFormSchema } from "../forms/customFor
 import { useEventForm } from "../forms/useEventForm";
 import { staffRequest } from "../../lib/api";
 import { registrationStatusLabel } from "./registrationLabels";
+import { alreadyRegisteredText } from "../inventory/registrationRefusal";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const EVENT_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
@@ -71,7 +72,7 @@ export function PartnerEvents({
   const register = useMutation({
     // `body` is built once per press, so Try again resends the same request under the same operation id.
     mutationFn: ({ eventId, body }: { eventId: number; body: Record<string, unknown> }) =>
-      staffRequest<{ status: string }>(
+      staffRequest<{ status: string; already_registered?: boolean }>(
         `/member/makerspaces/${makerspaceId}/collaborative-events/${eventId}/register/`,
         {
           method: "POST",
@@ -247,6 +248,7 @@ export function PartnerEvents({
           );
         })}</ul></section>)}
       </div>
+      {register.data?.already_registered && openId === null ? <LiveStatus className="mt-2 text-sm text-ink">{alreadyRegisteredText(hasQuestions(rows.find(event => event.id === register.variables?.eventId)?.custom_form as VersionedCustomFormSchema))}</LiveStatus> : null}
       {register.error && openId === null ? <ErrorText message={registrationFields.general}
         onRetry={retryRegistration && rows.some(event => event.id === register.variables?.eventId && event.registration_open && !event.my_registration_status
           && !event.host_waiver) ? () => { if (register.variables) register.mutate(register.variables); } : undefined} /> : null}

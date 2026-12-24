@@ -236,6 +236,9 @@ class PublicEventRegistrationResponseSerializer(serializers.Serializer):
     registration_id = serializers.IntegerField(source="pk", read_only=True,
                                                help_text="The caller's own registration, so a client can open its ticket.")
     save_intent = serializers.SerializerMethodField()
+    already_registered = serializers.BooleanField(
+        read_only=True, required=False,
+        help_text="Present and true when the caller already held this place, so the answers just sent were not saved.")
 
     def to_representation(self, instance):
         replay = getattr(instance, "_registration_create_response", None)
@@ -245,6 +248,8 @@ class PublicEventRegistrationResponseSerializer(serializers.Serializer):
         snapshot = getattr(instance, "custom_answers", None)
         if not isinstance(snapshot, dict) or snapshot.get("version") != 2:
             result.pop("save_intent", None)
+        if getattr(instance, "_already_registered", False):
+            result["already_registered"] = True
         return result
 
     @extend_schema_field({"type": "object", "nullable": True, "properties": {

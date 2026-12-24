@@ -127,6 +127,8 @@ def response_reference(result, *, self_registration):
     reference = {"registration_id": result.pk}
     if self_registration:
         reference["status"] = str(result.status)
+        if getattr(result, "_already_registered", False):
+            reference["already_registered"] = True
         snapshot = result.custom_answers
         if isinstance(snapshot, dict) and snapshot.get("version") == 2:
             from .contracts.subjects import AnswerSubject, SubjectKind
@@ -135,6 +137,13 @@ def response_reference(result, *, self_registration):
                 kind=SubjectKind.REGISTRATION, subject_id=result.pk))
         result._registration_create_response = reference
     return reference
+
+
+def holds_place(event, member):
+    """Asked under the event lock: a repeated registration keeps the first answers, and the reply says so
+    (api-contract-r2 F6)."""
+    return member is not None and EventRegistration.objects.filter(event=event, member=member).exclude(
+        status__in=(EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED)).exists()
 
 
 def registration_receipt(function):
@@ -150,7 +159,10 @@ def registration_receipt(function):
         replay = lookup(function, values, event)
         if replay is not None:
             return replay
+        held = is_self_registration(function, values) and holds_place(event, values["member"])
         result = function(*args, **kwargs)
+        if held:
+            result._already_registered = True
         operation = operation_id(function, values)
         if operation is not None and values.get("actor") is not None:
             EventCommandReceipt.objects.create(event=event, actor=values["actor"], operation_uuid=operation,

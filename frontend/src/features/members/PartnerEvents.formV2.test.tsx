@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 // The real answer of the partner-events endpoint and a body its serializer accepts: `test_event_forms.py` proves both.
 import event from "../../../../backend/tests/answer_contracts/fixtures/collaborative-event-form-v2.json";
 import accepted from "../../../../backend/tests/answer_contracts/fixtures/event-registration-requests.json";
+import repeated from "../../../../backend/tests/answer_contracts/fixtures/registration-repeat.json";
 import { StructuredApiError } from "../../lib/api/errors";
 import { PartnerEvents } from "./PartnerEvents";
 
@@ -59,4 +60,12 @@ it("puts a missing answer and the server's refusal beside their questions, and g
   fireEvent.click(sheet.getByRole("button", { name: "Register" }));
   await waitFor(() => expect(posts()).toHaveLength(2));
   expect(posts()[1].operation_id).not.toBe(posts()[0].operation_id);
+});
+
+it("says that the first answers were kept when the place was held already (api-contract-r2 F6)", async () => {
+  request.mockImplementation((_path, init) => Promise.resolve(init?.method === "POST" ? repeated : [event]));
+  const sheet = await openForm();
+  fillIn(sheet);
+  fireEvent.click(sheet.getByRole("button", { name: "Register" }));
+  expect(await screen.findByText("You are already registered. Your first answers were kept.")).toBeVisible();
 });

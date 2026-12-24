@@ -81,6 +81,45 @@ it("warns above an open dialog, takes the focus and gives it back (screens-09-r2
   expect(field).toHaveFocus();
 });
 
+it("closes the warning only when the press on it is finished, so nothing underneath is pressed (screens-09-r3 F2)", async () => {
+  sessionStorage.setItem("spaceworks.public-desk", "/kiosk/lab");
+  const closeDialog = vi.fn();
+  render(<MemoryRouter initialEntries={["/events"]}><PublicDeskIdleReset /><Modal open onClose={closeDialog} title="Sign in"><input aria-label="Email" /></Modal></MemoryRouter>);
+  const field = screen.getByRole("textbox", { name: "Email" });
+  const warned = async () => { act(() => { field.focus(); }); await wait(KIOSK_IDLE_RESET_MS - 30_000); return screen.getByRole("button", { name: "Keep working" }); };
+  const open = () => screen.queryByRole("alertdialog") !== null;
+
+  let keep = await warned();
+  fireEvent.pointerDown(keep); fireEvent.touchStart(keep);
+  expect(open()).toBe(true);
+  fireEvent.click(keep);
+  expect(open()).toBe(false);
+
+  keep = await warned();
+  expect(fireEvent.keyDown(keep, { key: "Enter" })).toBe(false); // the browser makes no click of it
+  expect(open()).toBe(true);
+  expect(keep).toHaveFocus();
+  fireEvent.keyUp(keep, { key: "Enter" });
+  expect(open()).toBe(false);
+  await wait(0);
+  expect(field).toHaveFocus();
+
+  keep = await warned();
+  fireEvent.keyDown(keep, { key: "Escape" });
+  expect(open()).toBe(true);
+  fireEvent.keyUp(keep, { key: "Escape" });
+  expect(open()).toBe(false);
+  expect(closeDialog).not.toHaveBeenCalled();
+
+  keep = await warned();
+  const backdrop = keep.closest('[role="alertdialog"]')!.parentElement!;
+  fireEvent.pointerDown(backdrop);
+  expect(open()).toBe(true);
+  fireEvent.click(backdrop);
+  expect(open()).toBe(false);
+  expect(api.logout).not.toHaveBeenCalled();
+});
+
 it("still counts as used after coming back to the desk page", async () => {
   sessionStorage.setItem("spaceworks.public-desk", "/kiosk/lab");
   show("/events");

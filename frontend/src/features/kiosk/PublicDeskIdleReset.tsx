@@ -12,6 +12,6 @@ export function PublicDeskIdleReset() {
   const active = Boolean(desk) && pathname !== desk && !isStationPath(pathname);
   useEffect(() => { if (active) markPublicDeskUsed(); }, [active]);
   useEffect(() => skipLeaveQuestionOnReset(), []);
-  const { seconds, onKeep } = useIdleReset(active, null, () => { void resetPublicDesk(); });
+  const { seconds, onKeep } = useIdleReset(active, null, () => { void resetPublicDesk(); }, true);
   return seconds === null ? null : <SharedScreenWarning seconds={seconds} onKeep={onKeep} />;
 }

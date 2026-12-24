@@ -45,7 +45,7 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
     window.addEventListener("keydown", mark, { once: true });
     return () => { window.removeEventListener("pointerdown", mark); window.removeEventListener("keydown", mark); };
   }, []);
-  const idle = useIdleReset(used, null, () => { void resetPublicDesk(); });
+  const idle = useIdleReset(used, null, () => { void resetPublicDesk(); }, true);
   // line-web-03-r3 F7: a central desk whose space did not load says so, with Retry, instead of generic chrome.
   const state = bootstrapQuery.error && !bootstrap
     ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : { status: "ready" as const };

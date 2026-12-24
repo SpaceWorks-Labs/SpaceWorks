@@ -41,7 +41,15 @@ it("offers Stop collaborating on an accepted series and sends a decline after co
 it("keeps Accept and Decline for an open series invitation and offers no leave once declined", async () => {
   staffRequest.mockResolvedValue([row("invited"), { ...row("declined"), id: 12, series_title: "Laser course" }]);
   mount();
-  expect(await screen.findByRole("button", { name: "Accept" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Accept Welding course" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Decline Welding course" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Stop collaborating" })).toBeNull();
+});
+
+it("r2 F7: with two series invitations, each Accept and Decline names its series", async () => {
+  staffRequest.mockResolvedValue([row("invited"), { ...row("invited"), id: 12, series_title: "Laser course" }]);
+  mount();
+  expect(await screen.findByRole("button", { name: "Accept Welding course" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Accept Laser course" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Decline Laser course" })).toBeInTheDocument();
 });

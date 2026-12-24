@@ -9,7 +9,7 @@ keywords: choose space, switch makerspace, superadmin in space, audited, pii, pe
 1. After signing in, use **Find a makerspace** and pick one under **Your makerspaces**.
 2. A banner says you're working in that space as the platform superadmin, and that every change is audited there.
 3. Use any screen as the space's Space Manager would.
-4. Use **Switch makerspace** to move to another.
+4. Use **Switch space** to move to another.
 
 ![Screenshot: the superadmin banner inside a space](screenshot:sa-in-space)
 

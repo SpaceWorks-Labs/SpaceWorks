@@ -7,7 +7,7 @@ keywords: organisierte Veranstaltungen, Analysen, über Standorte hinweg, Organi
 ## Organisierte Veranstaltungen
 
 1. Öffne die Team-Konsole und wähle **Organisierte Veranstaltungen**.
-2. Wechsle zwischen **Alle Veranstaltungen**, **Anstehend** und **Vergangen**.
+2. Wechsle zwischen **Alle Veranstaltungen**, **Demnächst** und **Vergangen**.
 3. Öffne eine Veranstaltung, um sie in dem Space zu sehen, der sie ausrichtet.
 
 ![Screenshot: the Organized events list](screenshot:org-organised-events)

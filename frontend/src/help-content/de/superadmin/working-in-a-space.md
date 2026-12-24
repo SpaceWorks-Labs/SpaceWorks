@@ -9,7 +9,7 @@ keywords: Space wählen, Makerspace wechseln, Superadmin im Space, protokolliert
 1. Nutze nach der Anmeldung **Einen Makerspace finden** und wähle einen unter **Deine Makerspaces**.
 2. Ein Banner weist darauf hin, dass du in diesem Space als Plattform-Superadmin arbeitest und dass jede Änderung dort protokolliert wird.
 3. Nutze jeden Bildschirm so, wie es die Space-Leitung des Space täte.
-4. Mit **Makerspace wechseln** wechselst du zu einem anderen.
+4. Mit **Space wechseln** wechselst du zu einem anderen.
 
 ![Screenshot: das Superadmin-Banner in einem Space](screenshot:sa-in-space)
 

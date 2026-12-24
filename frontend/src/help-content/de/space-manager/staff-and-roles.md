@@ -18,7 +18,7 @@ Space-Leitung und Mitglied werden jeweils allein gehalten. Nur die Plattformverw
 
 ## Jemanden hinzufügen
 
-1. Öffne **Nutzer:innen** (angezeigt als **Team & Rollen**) und wähle **Teammitglied hinzufügen**.
+1. Öffne **Team & Rollen** und wähle **Teammitglied hinzufügen**.
 2. Wähle unter **Hinzufügen per** **Ein Mitglied dieses Space** und suche die Person, oder **Per E-Mail einladen**.
 3. Hake ihre Rollen an. Wähle bei Maschinenverwaltung oder Technik, was sie abdecken.
 4. Wähle **Rollen vergeben** oder **Einladung senden**.

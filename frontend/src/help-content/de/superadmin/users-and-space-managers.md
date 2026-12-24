@@ -8,7 +8,7 @@ Nur du vergibst, änderst oder entziehst die Rolle Space-Leitung.
 
 ## Jemandem die Rolle Space-Leitung geben
 
-1. Öffne **Nutzer:innen** (angezeigt als **Team & Rollen**) und wähle den Space.
+1. Öffne **Team & Rollen** und wähle den Space.
 2. Nutze **Rollen vergeben** für ein bestehendes Mitglied oder **Per E-Mail einladen**.
 3. Hake **Space-Leitung** allein an; sie lässt sich nicht mit anderen Rollen kombinieren.
 4. Klicke auf **Rollen speichern**.

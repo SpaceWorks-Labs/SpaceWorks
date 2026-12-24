@@ -15,7 +15,7 @@ Wer eine Team-Rolle erhält, sieht ein Banner mit dem Datum, an dem die Karenzze
 ## Wenn jemand sein Gerät verliert
 
 1. Bitte die Person, sich mit einem Wiederherstellungscode anzumelden, falls sie einen gespeichert hat.
-2. Öffne sonst **Nutzer:innen**, finde die Person und wähle **Authenticator zurücksetzen**. Gib einen Grund an.
+2. Öffne sonst **Team & Rollen**, finde die Person und wähle **Authenticator zurücksetzen**. Gib einen Grund an.
 3. Sie richtet sich bei der nächsten Anmeldung neu ein.
 
 > **Wer das tun kann:** die Space-Leitung (oder die Plattformverwaltung) setzt den Authenticator eines Teammitglieds zurück. Jedes Teammitglied richtet sich selbst ein.

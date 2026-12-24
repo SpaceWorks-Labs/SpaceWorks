@@ -6,9 +6,9 @@ keywords: Plattform-Übersicht, Probleme, Prüfungen, Nutzung, Limits, Scheduler
 ---
 1. Öffne die **Plattform-Übersicht**.
 2. Lies die Anzahl der Spaces sowie die Summen zu Zustellung und Nutzung.
-3. Sieh dir die **Probleme** an: Jede Prüfung zeigt OK, Warnung oder Fehler. Klicke bei einem Eintrag auf **Prüfen**.
+3. Sieh dir die **Probleme** an: Jede Prüfung zeigt OK, Warnung oder Fehler. Klicke bei einem Eintrag auf **In der Steuerzentrale öffnen**, um ihn zu bearbeiten.
 4. Klicke auf **Prüfungen jetzt ausführen**, um erneut zu prüfen. Die Prüfungen laufen außerdem alle 15 Minuten von selbst.
-5. Vergleiche die Spaces mit **Nutzung des Makerspace**, **Aktualität des Schedulers** und **Auswertungen**.
+5. Vergleiche die Spaces mit **Nutzung des Makerspace**, **Hintergrundaufgaben** und **Auswertungen**.
 6. Die Leiste **Sicherungsstatus** verlinkt auf die Sicherungseinstellungen.
 
 ![Screenshot: die Plattform-Übersicht mit Problemen](screenshot:sa-dashboard)

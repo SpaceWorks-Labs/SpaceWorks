@@ -2,6 +2,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
@@ -79,6 +80,7 @@ class EventStationRotateView(APIView):
         serializer = StationRotateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         require_space_wide(request.user, event.makerspace_id, unit_scope.ACTION)
+        require_pii_access(request.user, event.makerspace_id)  # the new PIN opens every name
         credential, pin = rotate(
             event, actor=request.user, create_only=serializer.validated_data["create_only"],
         )
@@ -106,6 +108,7 @@ class EventStationRevealView(APIView):
         serializer = StationRevealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         require_space_wide(request.user, event.makerspace_id, unit_scope.ACTION)  # the PIN opens every name
+        require_pii_access(request.user, event.makerspace_id)
         credential, pin = reveal(
             event,
             actor=request.user,

@@ -226,7 +226,10 @@ ROWS = {
     "events.views_checkin_offline.EventOfflineRosterView.get": ("person,file | unit,window",
         'An offline roster cannot be masked, so a superadmin without a window is refused.'),
     "events.views_checkin_offline.EventOfflineSyncView.post": "money | permission",
-    "events.views_checkin_station_admin.EventStationRotateView.post": "person | unit",
+    "events.views_checkin_station_admin.EventStationRevealView.post": (
+        "person | unit,window", "asks for the personal-data window: the PIN opens the whole roster"),
+    "events.views_checkin_station_admin.EventStationRotateView.post": (
+        "person | unit,window", "asks for the personal-data window: the answer carries the new PIN"),
     "events.views_collaborators.EventCollaboratorListView.put": "person | permission",
     "events.views_equipment_desk.EventEquipmentDeskView.get": "money,person | window",
     "events.views_equipment_window.EventEquipmentPlanView.post": "person | unit,window",

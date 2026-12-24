@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from apps.accounts import rbac
+from apps.accounts import pii_presentation, rbac
 from apps.audit import services as audit
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.integrations.dispatch import dispatch_email
@@ -137,7 +137,8 @@ def _skip_reason(schedule, definition):
         return reason
     creator = schedule.created_by
     from apps.admin_api.permissions import active_user
-    if creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id):
+    if (creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id)
+            or not pii_presentation.pii_visible(creator, schedule.makerspace_id)):
         return "creator_lacks_action"
     return ""
 

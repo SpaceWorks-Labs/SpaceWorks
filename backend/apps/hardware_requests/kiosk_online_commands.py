@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.accounts import rbac
+from apps.accounts import pii_presentation, rbac
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.qr_lookup import scanned_or_404
 from apps.boxes.serializers import QrCodeSerializer, qr_target_payload
@@ -188,7 +188,8 @@ def work_package(*, station, lease, user, kind, pk):
         data = {
             "status": hardware_request.status,
             "display_label": f"Request #{hardware_request.pk}",
-            "person_display": hardware_request.requester_name or "",
+            "person_display": (hardware_request.requester_name or ""
+                               if pii_presentation.pii_visible(user, makerspace.pk) else ""),
             "box": box.label if box else None,
             "issue_blocked_reason": issue_blocked_reason(hardware_request),
             "lines": [
@@ -207,7 +208,8 @@ def work_package(*, station, lease, user, kind, pk):
         data = {
             "status": "prospective",
             "display_label": "New direct handout",
-            "person_display": borrower.display_name or borrower.username,
+            "person_display": (borrower.display_name or borrower.username
+                               if pii_presentation.pii_visible(user, makerspace.pk) else ""),
             "box": None,
             "lines": [],
         }

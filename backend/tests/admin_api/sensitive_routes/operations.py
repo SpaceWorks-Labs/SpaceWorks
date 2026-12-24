@@ -15,9 +15,12 @@ ROWS = {
     "operations.views_report_export_jobs.ReportExportJobDownloadView.post": "file | unit,window",
     "operations.views_report_export_jobs.ReportExportJobTicketView.post": "file | unit,window",
     "operations.views_report_schedules.ReportScheduleDetailView.delete": "money,file | unit",
-    "operations.views_report_schedules.ReportScheduleDetailView.patch": "money,person | unit",
-    "operations.views_report_schedules.ReportScheduleListCreateView": "money,person | unit",
-    "operations.views_report_schedules.ReportScheduleRunNowView.post": "money,file | unit",
+    "operations.views_report_schedules.ReportScheduleDetailView.patch": (
+        "money,person | unit,window", "asks for the personal-data window: may change the report or its recipients"),
+    "operations.views_report_schedules.ReportScheduleListCreateView": (
+        "money,person | unit,window", "asks for the personal-data window: files with names are mailed out later"),
+    "operations.views_report_schedules.ReportScheduleRunNowView.post": (
+        "money,file | unit,window", "asks for the personal-data window: builds a file with names at once"),
     "operations.views_reports.ReportCatalogView.get": "money | unit",
     "operations.views_reports.ReportExportView.get": "money,file | unit,window",
     "operations.views_requests_hub.RequestsHubView.get": "money,person | window",

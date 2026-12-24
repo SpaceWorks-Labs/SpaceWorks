@@ -130,6 +130,8 @@ def reached_by(parts):
 # Handlers that return a person's plain `name` in a way the words cannot show.
 BY_HAND = {
     "events.id_cards_views.EventCardScanView.post": "person",
+    "events.views_checkin_station_admin.EventStationRevealView.post": "person",
+    "events.views_checkin_station_admin.EventStationRotateView.post": "person",
     "events.id_cards_views_settings.EventCardExtrasView.get": "person",
     "events.views_badge_prints.EventBadgeDeskView.get": "person",
     "events.views_checkin_offline.EventOfflineRosterView.get": "person",

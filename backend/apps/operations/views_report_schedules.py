@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
@@ -114,6 +115,7 @@ class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCre
         makerspace = self._makerspace()
         definition = REPORT_REGISTRY[serializer.validated_data["report_key"]]
         require_action(self.request.user, definition.required_action, makerspace.id)
+        require_pii_access(self.request.user, makerspace.id)  # its files are mailed out with names, as an export is
         if is_payout_report(definition):  # 224(c): a token must not schedule payee money out
             require_full_session(self.request)
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
@@ -141,6 +143,7 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
         serializer.is_valid(raise_exception=True)
         new_key = serializer.validated_data.get("report_key", schedule.report_key)
         require_action(request.user, REPORT_REGISTRY[new_key].required_action, schedule.makerspace_id)
+        require_pii_access(request.user, schedule.makerspace_id)
         old = REPORT_REGISTRY.get(schedule.report_key)
         if is_payout_report(REPORT_REGISTRY[new_key]) or (old is not None and is_payout_report(old)):
             require_full_session(request)  # 224(c)
@@ -183,6 +186,7 @@ class ReportScheduleRunNowView(APIView):
         if definition is None:
             raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
         require_action(request.user, definition.required_action, schedule.makerspace_id)
+        require_pii_access(request.user, schedule.makerspace_id)
         from apps.makerspaces.guards import require_feature
         from .report_sources import require_source
         if definition.required_feature:

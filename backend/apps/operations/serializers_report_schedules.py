@@ -3,7 +3,7 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from apps.accounts import rbac
+from apps.accounts import pii_presentation, rbac
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
 from apps.operations.report_schedule_reach import reach_matches
@@ -79,7 +79,8 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
         definition = REPORT_REGISTRY.get(delivery.schedule.report_key)
         if request is not None and definition is not None and is_payout_report(definition) and not full_session(request):
             return None  # 224(c): no presigned payout file for a token or OAuth client
-        if request is not None and not reach_matches(request.user, delivery, definition):
+        if request is not None and not (pii_presentation.pii_visible(request.user, delivery.schedule.makerspace_id)
+                                        and reach_matches(request.user, delivery, definition)):
             return None  # built with another reach than this reader has now
         try:
             return signed_download_url(delivery.object_key, delivery.created_at.date())

@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts import rbac
+from apps.accounts import pii_presentation, rbac
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.makerspaces.member_unit_scope import holds_space_wide
@@ -148,6 +148,8 @@ def update(scope, actor, data):
             row.provider, changed = data["provider"], [*changed, "provider"]
         if "show_member_details" in data and not scope.platform:
             if bool(data["show_member_details"]) != row.show_member_details:
+                if data["show_member_details"]:
+                    pii_presentation.require_pii_access(actor, scope.makerspace.pk)
                 row.show_member_details, changed = bool(data["show_member_details"]), [*changed, "show_member_details"]
         if changed:
             row.save()
@@ -175,6 +177,8 @@ def _credentials(scope, row, password):
 def _set_login(scope, actor, *, rotate):
     _require_available()
     makerspace_id = None if scope.platform else scope.makerspace.pk
+    if makerspace_id is not None:  # the login reads member names whenever the switch is on
+        pii_presentation.require_pii_access(actor, makerspace_id)
     with transaction.atomic():
         row = _row(scope, lock=True)
         if rotate and not row.login_role:
@@ -243,6 +247,8 @@ def embed(scope, actor, dashboard_id):
         raise AnalyticsError("analytics_not_configured", "Metabase is not connected yet.")
     if dashboard_id not in {entry["id"] for entry in row.dashboards or []}:
         raise AnalyticsError("analytics_dashboard_unknown", "That dashboard is not listed for this space.")
+    if not scope.platform and row.show_member_details:
+        pii_presentation.require_pii_access(actor, scope.makerspace.pk)
     url, expires_at = embedding.dashboard_url(row.metabase_url, row.get_embed_secret(), dashboard_id)
     record(actor, "analytics.dashboard_viewed", makerspace=scope.makerspace, target=row,
            meta={"scope": scope.label, "dashboard": dashboard_id})

@@ -196,10 +196,10 @@ EXEMPTIONS = {
         '4e96ac3280ab3bf2bfb7d3e7bee25337a6366a164e8ddbc56b96db2ccc29e698',
         'the function takes select_for_update (project = HackathonSubmission.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/transfers.py::_accept::save#1': (
-        'c6b3f9b22abafa864cf034c00900a4d2b7054be527a3d0da2e223b503162a2c2',
+        'f63ded664218a622812e216bcdb5a2dd00ebaf814559484a0d753207adddb81b',
         'the function takes select_for_update (transfer = EventTicketTransfer.objects.select_for_update().get(pk=transfer_id, registratio) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/transfers.py::offer_transfer::create#1': (
-        '4aeaf7ef9db01019d826269dba49810dd7ccb47bd7879f48984672ddaa52b029',
+    'apps/events/transfers.py::offer_transfer_once::create#1': (
+        '3efcceb53c1d9ec3da14845e887a0e25c937584aa35594a20b8d2565eb12837a',
         'the function takes select_for_update (row = EventRegistration.objects.select_for_update().select_related("event__makerspace").ge) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/venue_fees.py::configure::save#1': (
         '3ca266e9507c37d73c5d61ca31d04a87b34f8abd2a1eb8d066c48f9ee2d9fc3f',

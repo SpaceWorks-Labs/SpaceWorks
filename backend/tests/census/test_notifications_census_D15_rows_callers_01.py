@@ -130,7 +130,7 @@ CALLERS = (
     ('apps/events/submissions/deadlines.py::lock_event_submissions', '574623f54a18077203875b4bc2870de4375831b01569889d94ff955f20431523'),
     ('apps/events/submissions/workflow.py::command', 'c1c7e424484324c1e59ae37e852ce7382c4eda0d037b69bbe69baf3fa6c307a5'),
     ('apps/events/tasks_invites.py::_send_all', 'a58d8796938013ef9414211723b171039430faafd70dfbdc837cc9c13a6e9179'),
-    ('apps/events/transfers.py::offer_transfer', '4aeaf7ef9db01019d826269dba49810dd7ccb47bd7879f48984672ddaa52b029'),
+    ('apps/events/transfers.py::offer_transfer_once', '3efcceb53c1d9ec3da14845e887a0e25c937584aa35594a20b8d2565eb12837a'),
     ('apps/events/venue_step.py::_link_new', 'db9e5b023f1b1c9dbdf8de56ad05b44280fc7964afa4d36e33b900803eae701d'),
     ('apps/events/views_bulk_invites.py::EventBulkInviteView.post', '11682f870c02e8640b8644500312c4f646eb117b478987617f11017ea992ed30'),
     ('apps/events/views_calendar_feeds_r2.py::PersonalFeedSettingsView.delete', '3b3909211a2f3c687902b40cd9d5b0598623f42544f7753b7f64cf4751424b6a'),

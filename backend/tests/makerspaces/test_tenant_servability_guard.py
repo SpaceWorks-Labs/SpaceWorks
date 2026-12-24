@@ -146,6 +146,9 @@ EXEMPTIONS = {
     ("makerspaces/membership_join_units.py", "_invite_unit"),
     ("makerspaces/membership_join_units.py", "apply_request_unit"),
     ("makerspaces/membership_join_units.py", "unit_by_code"),
+    # The same MEMBER UNIT column: a retired unit takes no new people. Reached from the add, invite and walk-in
+    # routes after `rbac.can`, which grants nobody an action on an unservable space (rbac.effective_actions).
+    ("makerspaces/membership_join_units.py", "unit_for_added_member"),
     ("managed_hosting/extra_quota_counters.py", "member_units"),
     ("managed_hosting/extra_quota_counters.py", "membership_plans"),
     ("managed_hosting/extra_quota_counters.py", "shop_products"),

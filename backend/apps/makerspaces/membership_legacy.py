@@ -14,6 +14,7 @@ from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import user_in_scope
 from apps.makerspaces.membership_address_release import release_moved_address
 from apps.makerspaces.membership_plan_policy import plan_policy
 from apps.makerspaces.membership_activation import _activate_membership
@@ -88,14 +89,17 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
         if role.makerspace_id != makerspace.pk:
             raise ValidationError({"role_id": gettext("Role must belong to this makerspace.")})
         role_services.can_assign_role(actor, makerspace, role)
+        from apps.makerspaces.membership_join_units import place_added_member, unit_for_added_member
+        unit = unit_for_added_member(actor, makerspace, rbac.Action.MANAGE_MEMBERS)
         if _is_community_invitation(role):
             require_module(makerspace, "membership")
         user = User.objects.filter(person_q(), email__iexact=email).first()
         # The rule `refer_membership` already had. Approving an invitation for someone who is
         # already a member would silently rewrite their role; that is `change_role`'s job.
+        # Staff limited to a unit are not told about a member outside it: that invitation cannot be claimed.
         if user and MakerspaceMembership.objects.filter(
             makerspace=makerspace, user=user, status="active"
-        ).exists():
+        ).exists() and user_in_scope(actor, makerspace.pk, user.pk, rbac.Action.MANAGE_MEMBERS):
             raise ValidationError({"detail": gettext("This person is already an active member.")})
         release_moved_address(actor, makerspace, email, user)
         try:
@@ -106,6 +110,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
             )
         except IntegrityError as exc:
             raise ValidationError({"detail": gettext("An open invitation already exists.")}, code="conflict") from exc
+        place_added_member(actor, request, unit)
         audit.record(actor, "membership.invited", makerspace=makerspace, target=request,
                      meta={"role_id": role.id, "invite_email": email})
         from .notifications_p2_members import notify_invitation

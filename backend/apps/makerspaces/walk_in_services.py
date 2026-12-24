@@ -19,6 +19,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspace
+from apps.accounts import rbac
 from apps.accounts.staff_identity import PERSON_KIND, person_q
 from apps.accounts.models import User
 from apps.accounts.username_allocation import allocate_username
@@ -39,7 +40,12 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
         # concurrent role edit and walk-in creation otherwise take the two rows in
         # opposite orders and deadlock.
         makerspace = lock_makerspace(makerspace.pk, role="write")
+        from apps.makerspaces.member_unit_scope import require_space_wide
+        from apps.makerspaces.membership_join_units import place_added_member, unit_for_added_member
+        unit = unit_for_added_member(actor, makerspace, rbac.Action.ISSUE_DIRECT_LOAN)
         if walk_in_creates_guest_pass(makerspace):
+            # A guest belongs to no unit, so staff limited to one could never find the pass again.
+            require_space_wide(actor, makerspace.pk, rbac.Action.ISSUE_DIRECT_LOAN)
             return _create_walk_in_guest(actor, makerspace, display_name, email, phone)
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
         from apps.makerspaces.platform import module_enabled
@@ -49,6 +55,7 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
             from apps.makerspaces.membership_admission_direct import admit_walk_in
             membership = admit_walk_in(actor, makerspace, user, application_answers)
             from apps.makerspaces.models import MembershipRequest
+            place_added_member(actor, membership, unit)
             if isinstance(membership, MembershipRequest):
                 audit.record(actor, "member.walk_in_application_created", makerspace=makerspace,
                              target=membership, meta={"has_email": bool(email), "has_phone": bool(phone)})
@@ -57,6 +64,7 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
             membership = _activate_membership(
                 actor, makerspace, user, _member_role(makerspace), source="walk_in"
             )
+            place_added_member(actor, membership, unit)
         # Referral invitations auto-activate. A staff-created bearer identity must not
         # inherit that delegation from the model's historical default.
         if membership.can_refer:

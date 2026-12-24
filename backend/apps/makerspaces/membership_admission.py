@@ -17,7 +17,7 @@ from apps.accounts import rbac
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.audit import services as audit
 from apps.makerspaces import role_services
-from apps.makerspaces.member_unit_scope import require_request_in_scope
+from apps.makerspaces.member_unit_scope import require_request_in_scope, require_space_wide, user_in_scope
 from apps.makerspaces.membership_admission_forms import encode_answers
 from apps.makerspaces.membership_admission_settings import (
     AdmissionError, application_schema_for, ensure_join_allowed, settings_for, vouching_on,
@@ -127,6 +127,19 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
         return _outcome(outcome="requested", request=row)
 
 
+def _is_member_outside(staff, row, user):
+    """Has `user` been a member here, outside the unit `staff` is limited to? (decision 2252)"""
+    return (user is not None
+            and MakerspaceMembership.objects.filter(makerspace_id=row.makerspace_id, user=user).exists()
+            and not user_in_scope(staff, row.makerspace_id, user.pk, rbac.Action.MANAGE_MEMBERS))
+
+
+def _require_inviter_reach(row, user):
+    if _is_member_outside(row.invited_by, row, user):
+        raise AdmissionError("membership_invitation_unclaimable", gettext(
+            "You are or were a member of another unit here. Ask someone who manages the whole makerspace."))
+
+
 def claim_invitation(user, request_id, application_answers=None):
     require_member_account(user)
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -138,6 +151,8 @@ def claim_invitation(user, request_id, application_answers=None):
         user = lock_obligation_owner(user)
         require_module_for_request(makerspace, row)
         policy = ensure_join_allowed(makerspace, plan=row.selected_plan)
+        if not is_staff_invitation(row):
+            _require_inviter_reach(row, user)
         from apps.makerspaces.membership_import_accept import accept_import, pending_import_for
         imported = pending_import_for(row)
         if imported is not None:
@@ -193,13 +208,15 @@ def approve_request(actor, request, assigned_role, plan=None):
         if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
             raise PermissionDenied()
         require_request_in_scope(actor, row, rbac.Action.MANAGE_MEMBERS)
+        if row.state != "invited" and _is_member_outside(actor, row, row.user):
+            require_space_wide(actor, makerspace.pk, rbac.Action.MANAGE_MEMBERS)
         row.user = lock_obligation_owner(row.user)
         require_module_for_request(makerspace, row, outcome_role=assigned_role)
         policy = settings_for(makerspace)
         if is_staff_invitation(row) or (not policy.configured and not row.admission_managed):
             from apps.makerspaces.membership_legacy import legacy_approve_request
             return legacy_approve_request(actor, row, assigned_role, plan)
-        ensure_join_allowed(makerspace, plan=row.selected_plan)
+        ensure_join_allowed(makerspace, plan=plan or row.selected_plan)  # the plan staff picked, else the applicant's
         if row.kind == "invite" and not row.admission_managed:
             raise AdmissionError("membership_invitation_unclaimed", gettext("The applicant must claim this invitation first."))
         if not row.admission_managed:

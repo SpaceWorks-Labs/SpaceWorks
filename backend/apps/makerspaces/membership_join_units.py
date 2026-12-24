@@ -91,13 +91,41 @@ def apply_request_unit(membership, request, actor=None):
     choice = MembershipRequestUnit.objects.filter(request=request).select_related("unit").first()
     if choice is None or choice.unit.archived_at is not None:
         return None
+    return _place(membership, choice.unit, actor, "join")
+
+
+def _place(membership, unit, actor, source):
     row, created = MembershipUnit.objects.get_or_create(
-        membership=membership, defaults={"makerspace": membership.makerspace, "unit": choice.unit})
+        membership=membership, defaults={"makerspace": membership.makerspace, "unit": unit})
     if created:
         audit.record(actor, "membership.unit_changed", makerspace=membership.makerspace, target=membership,
-                     meta={"membership_id": membership.pk, "from_unit_id": None, "to_unit_id": choice.unit_id,
-                           "source": "join"})
+                     meta={"membership_id": membership.pk, "from_unit_id": None, "to_unit_id": unit.pk,
+                           "source": source})
     return row if created else None
+
+
+def unit_for_added_member(actor, space, action):
+    """Where a person this staff member adds belongs (decision 2252): None for whole-space staff, otherwise the
+    staff member's own unit. A limit no unit can express (groupings, an archived unit) is refused."""
+    from apps.groupings.scope import rules_for
+    from apps.makerspaces.member_unit_scope import require_space_wide, unit_paths_for
+    paths = unit_paths_for(actor, space.pk, action)
+    unit = MemberUnit.objects.filter(makerspace=space, path__in=paths or [], archived_at__isnull=True).order_by(
+        "path").first()
+    if unit is None or rules_for(actor, space.pk, action):
+        require_space_wide(actor, space.pk, action)
+    return unit
+
+
+def place_added_member(actor, added, unit):
+    """`added` is the new membership, or the request or invitation that will become one."""
+    from apps.makerspaces.models import MembershipRequest
+    if unit is None:
+        return
+    if isinstance(added, MembershipRequest):
+        record_request_unit(added, unit)
+    else:
+        _place(added, unit, actor, "staff_add")
 
 
 def unit_for_membership(membership):

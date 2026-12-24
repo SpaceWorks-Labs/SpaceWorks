@@ -124,8 +124,11 @@ def plan_rows(makerspace, raw_rows, mapping, *, existing):
 def existing_state(makerspace, actor=None):
     """What de-duplication compares against: this space's members and pending rows."""
     from apps.makerspaces.models import ImportedMember, MakerspaceMembership, MembershipPlan
-    member_emails = {(email or "").strip().lower() for email in MakerspaceMembership.objects.filter(
-        makerspace=makerspace, status="active").values_list("user__email", flat=True)}
+    from apps.makerspaces.member_unit_scope import narrow_memberships
+    # Staff limited to a unit are not told that an address belongs to a member outside it (decision 2252).
+    members = narrow_memberships(MakerspaceMembership.objects.filter(makerspace=makerspace, status="active"),
+                                 actor, makerspace.pk, "manage_members")
+    member_emails = {(email or "").strip().lower() for email in members.values_list("user__email", flat=True)}
     pending, numbers, blocked, visible = {}, {}, set(), None
     if actor is not None:
         from apps.admin_api.bulk_import_members_units import in_scope_imports

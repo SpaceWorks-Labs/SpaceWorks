@@ -5,6 +5,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_makerspace
+from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.username_allocation import allocate_username
 from apps.makerspaces import limits
@@ -43,6 +44,8 @@ def attach_staff_membership(
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
         from apps.makerspaces.platform import module_enabled
         policy = ensure_join_allowed(makerspace)
+        from apps.makerspaces.membership_join_units import place_added_member, unit_for_added_member
+        unit = unit_for_added_member(actor, makerspace, rbac.Action.MANAGE_MEMBERS)
         role = MakerspaceRole.objects.select_for_update().get(
             pk=role.pk, makerspace=makerspace
         )
@@ -57,12 +60,15 @@ def attach_staff_membership(
         user = allocate_username(username, create=create, prefix="")
         if policy.configured and module_enabled(makerspace, "membership") and not role.granted_actions:
             from apps.makerspaces.membership_activation import _activate_membership
-            return _activate_membership(actor, makerspace, user, role, source="staff_create"), True
+            membership = _activate_membership(actor, makerspace, user, role, source="staff_create")
+            place_added_member(actor, membership, unit)
+            return membership, True
         limits.check_quota(makerspace, "staff", adding=1)
         membership = MakerspaceMembership.objects.create(
             user=user, makerspace=makerspace, status="active", assigned_role=role,
             role=role.legacy_role or MakerspaceMembership.Role.CUSTOM,
         )
+        place_added_member(actor, membership, unit)
         from apps.makerspaces.role_membership_writes import replace_membership_roles
         from apps.audit import services as audit
         changes = replace_membership_roles(

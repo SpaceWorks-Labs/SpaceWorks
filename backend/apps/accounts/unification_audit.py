@@ -10,3 +10,9 @@ from apps.makerspaces.migration_support.fixed_roles_audit import record
 def record_conversion(space_id, user_id, *, holds, roles_kept, models, alias):
     return record(space_id, "account.converted", "accounts.user", user_id, models=models, alias=alias,
                   meta={"decision": "converted", "holds": list(holds), "roles_kept": list(roles_kept)})
+
+
+def record_password_ended(user_id, *, reason, models, alias):
+    """The same writer for accounts 0076: the upgrade ended a password a manager had set (decision 2292)."""
+    return record(None, "account.credentials_revoked", "accounts.user", user_id, models=models, alias=alias,
+                  meta={"reason": reason, "scope": "all"})

@@ -9,11 +9,57 @@ This guide covers updating to 1.0.0 from a published 0.9.x installation (0.9.0, 
 
 ## Before updating
 
-1. Record the installed immutable tag, image digests and hosting topology. Pause automatic deploys (above) and other writers or schedulers for the maintenance window. Keep the previous images available.
-2. Verify a current database and object-storage backup, deployment configuration, active database identity and encryption-key custody. The updater's pre-update SQL dump does not include uploaded objects. See [backups](self-hosting.md#backups) and [database recovery](update-recovery.md).
-3. If the installation still uses the retired all-in-one image, follow [moving off a single-box install](update-recovery.md#moving-off-a-single-box-install) before the update. Published deployments use the standard `spaceworks-backend` and `spaceworks-frontend` images.
-4. Coming from 0.9.x: if the database predates the fixed-role conversion, complete the [fixed-role preview and stopped-writer upgrade](update-recovery.md#fixed-role-upgrade-2026-10-16). Review obsolete notification recipient roles and Machine Manager type assignments. Account/role conversions marked irreversible require a verified backup first.
-5. Allow time for the `audit` concurrent index build on a large audit log (see [new migrations](#new-migrations)).
+These steps are for a server that was set up with the installer. Run the commands on the server unless a step says
+otherwise. Plan an hour in which nobody uses the site.
+
+1. **Pause automatic deploys** (above), and write down the release you have:
+
+   ```bash
+   cd /opt/spaceworks
+   cat .spaceworks-version
+   ```
+
+   **You should see** something like `0.9.3-main.29.c1f9518a5eed`.
+
+2. **Still on the all-in-one container?** `bash scripts/spaceworks-compose.sh bundled ps` then lists a container
+   named `app`. Follow [moving off a single-box install](update-recovery.md#moving-off-a-single-box-install) first.
+
+3. **Stop the app, so that nothing changes while you copy.** The site is offline from here until the update is done:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled stop backend worker beat live
+   ```
+
+4. **Copy the settings, the database and the uploaded files** into one folder:
+
+   ```bash
+   mkdir -m 700 ~/spaceworks-before-1.0.0
+   cp .env .spaceworks-version ~/spaceworks-before-1.0.0/
+   bash scripts/spaceworks-compose.sh bundled exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > ~/spaceworks-before-1.0.0/database.sql
+   bash scripts/spaceworks-compose.sh bundled cp minio:/data ~/spaceworks-before-1.0.0/uploads
+   tail -n 5 ~/spaceworks-before-1.0.0/database.sql
+   du -sh ~/spaceworks-before-1.0.0/uploads
+   ```
+
+   **You should see** the line `PostgreSQL database dump complete`, and a size that fits the photos and files of your
+   site. If one is missing, stop here. With outside storage or an outside database, make that copy with your provider.
+
+5. **Take the folder off the server.** On your own computer:
+
+   ```bash
+   scp -r you@your-server:spaceworks-before-1.0.0 .
+   ```
+
+   It holds your keys and everyone's data. Keep it private. Without `.env`, private fields in the database cannot be read.
+
+The installer also saves the database and the settings by itself, in `/opt/spaceworks/backups`. It does **not** save the
+uploaded files, and its copies stay on the same server. That is why you make your own. The pages about backups in this
+documentation describe 1.0.0; a 0.9.x server does not have those screens and commands yet.
+
+6. **Preview the new staff roles.** Every 0.9.x server needs the
+   [fixed-role preview](update-recovery.md#fixed-role-upgrade-2026-10-16). It shows what each person may do after the
+   update and names every notification rule that would stop it. Its last step is the update itself.
+7. A site with a very large audit log needs more time for one new index (see [new migrations](#new-migrations)).
 
 ## Apply the published release
 
@@ -97,6 +143,15 @@ ORDER BY s.name, a.created_at;
 If `charge_number` is filled, check that charge in the space's payment records, because it may still be waiting to be paid.
 
 Leave the old applications and audit entries as they are; do not edit the database. If two accounts of one person were merged, a line can be a false alarm.
+
+### Passwords set by a manager
+
+Before 1.0.0 a space manager could set or see the password of a member. Now only the owner of an account knows its password. Migration `accounts.0076` therefore ends every password that a manager set and the owner has not clearly replaced since, together with the sessions and devices of that account.
+
+- **What people see.** Their old password no longer works. They choose **Forgot password?** on the sign-in page and set a new one. Anyone with a confirmed e-mail address also gets the usual "Your password was changed" mail. Other ways to sign in still work.
+- **Who is not affected.** People who set a new password from a reset e-mail, whose password the platform administrator set, or who signed up themselves. A password change inside the app counts only for accounts the same manager created, because the audit log cannot show who made it on other accounts.
+- **What you do.** The migration prints the ids of accounts that need you: they have no e-mail address, or a new way to sign in was added after the manager set the password. Check with the person, then set a new password for them in `/control/`. The same accounts have the audit entry "Account credentials revoked" with the reason `upgrade.manager_password_ask_admin`.
+- **The only platform administrator is never locked out.** If this applies to that account, the migration prints a warning and leaves the password. Change it yourself right away.
 
 ## From a 0.11.0 candidate build
 

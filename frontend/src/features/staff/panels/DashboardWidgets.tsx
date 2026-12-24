@@ -7,6 +7,7 @@ import { usePaginatedQuery, type Paginated } from "../../../lib/usePaginatedQuer
 import { staffTabPath } from "../staffTabs";
 import { useStaffGet, type Makerspace } from "./shared";
 import type { HardwareRequest } from "./Queues";
+import type { AuditTargetLink } from "../../../generated/api";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -15,7 +16,7 @@ import { isRetryable } from "../../../lib/api/errors";
 const UNRECOGNIZED_AUDIT_LABEL = "Unrecognized audit action";
 
 type Routing = { makerspace: Makerspace; guestOnly: boolean; singleTenantLocked: boolean };
-type AuditEntry = { id: number; actor_display: string | null; action_label: string; created_at: string; target_link?: string | null };
+type AuditEntry = { id: number; actor_display: string | null; action_label: string; created_at: string; target_link: AuditTargetLink | null };
 
 // Callbacks fill layout slots while mounting each privileged query only after its gate passes.
 export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, children }: Routing & {
@@ -36,8 +37,8 @@ export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, c
   }]);
   return children({ title: t`Recent activity`, seeAll: all,
     items: readable.slice(0, 8).map(row => ({ key: String(row.id), actor: row.actor_display || "Space Works",
-      date: row.created_at, children: row.target_link?.startsWith("/") && !row.target_link.startsWith("//")
-        ? <RouteLink className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-focus" href={row.target_link}>{row.action_label}</RouteLink>
+      date: row.created_at, children: row.target_link?.path.startsWith("/") && !row.target_link.path.startsWith("//")
+        ? <RouteLink className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-focus" href={row.target_link.path}>{row.action_label}</RouteLink>
         : row.action_label })),
   });
 }

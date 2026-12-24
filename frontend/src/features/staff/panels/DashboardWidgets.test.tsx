@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DashboardPanel } from "./DashboardPanel";
+// A real audit page; `backend/tests/answer_contracts/test_small_answers.py` proves it.
+import auditPage from "../../../../../backend/tests/answer_contracts/fixtures/audit-log-page.json";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
@@ -38,6 +40,11 @@ it("shows projected audit fields without metadata and links to the scoped audit 
   expect(await screen.findByText(/Request issued/)).toBeVisible();
   expect(screen.queryByText(/never render/)).toBeNull();
   expect(screen.getByRole("link", { name: "See all activity →" })).toHaveAttribute("href", "/m/lab/admin/audit");
+});
+it("links an activity row to its record when the server sends one (api-contract F8)", async () => {
+  request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" } : auditPage);
+  show(["view_audit"], ["audit"]);
+  expect(await screen.findByRole("link", { name: auditPage.results[0].action_label })).toHaveAttribute("href", auditPage.results[0].target_link.path);
 });
 it("loads due loans with the existing active prefix and deep links to the active tab", async () => {
   request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" } : !path.includes("due=today") ? page

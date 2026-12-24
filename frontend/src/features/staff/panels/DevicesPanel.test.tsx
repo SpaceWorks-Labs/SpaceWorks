@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -116,6 +116,22 @@ describe("Devices identity panel", () => {
     expect(staffRequest.mock.calls.some(([path]) => path.endsWith("/revoke"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(`/admin/devices/${device.id}/revoke`, { method: "POST" }));
+  });
+
+  it("opens the revoke dialog without the error of an earlier save (screens-02a-r2 F9)", async () => {
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => options?.method ? Promise.reject(new Error("The name was not saved."))
+      : Promise.resolve(path.includes("?page=") ? listing : device));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /Bench printer/ }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Revoke device/ }));
+    expect(within(screen.getByRole("dialog", { name: "Revoke device" })).queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await within(screen.getByRole("dialog", { name: "Revoke device" })).findByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 });
 

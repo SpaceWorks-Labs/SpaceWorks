@@ -84,8 +84,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
     {quotaRefusal ? <ErrorText message={adapterErrorMessage(action.error)} /> : !confirmRevoke ? <ErrorBlock error={action.error}
       onRetry={action.variables && isRetryable(action.error) ? () => action.mutate(action.variables!) : undefined} /> : null}
     <DangerZone title={t`Revoke device`} consequence={t`Stops signed requests immediately. Enroll the device again to reactivate it.`}
-      action={{ label: t`Revoke device`, disabled: action.isPending || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : t`Wait for the current change to finish.`, onClick: () => setConfirmRevoke(true) }} />
-    <ConfirmDialog open={confirmRevoke} onCancel={() => setConfirmRevoke(false)} title={t`Revoke device`}
+      action={{ label: t`Revoke device`, disabled: action.isPending || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : t`Wait for the current change to finish.`, onClick: () => { action.reset(); setConfirmRevoke(true); } }} />
+    <ConfirmDialog open={confirmRevoke} onCancel={() => { setConfirmRevoke(false); action.reset(); }} title={t`Revoke device`}
       onConfirm={() => action.mutate("revoke")} pending={action.isPending} tone="danger" error={action.error}
       message={t`This immediately stops signed requests from this device. Re-enrollment is required to activate it again.`} />
   </section>;

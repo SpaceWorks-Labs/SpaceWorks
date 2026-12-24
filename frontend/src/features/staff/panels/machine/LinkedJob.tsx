@@ -1,8 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 
-import { DetailDrawer, KeyValueCard, StatusBadge } from "../../../../components/ui";
+import { DetailDrawer, ErrorText, KeyValueCard, StatusBadge } from "../../../../components/ui";
 import type { MachineServiceRequest } from "../../../../generated/api";
+import { isRetryable } from "../../../../lib/api/errors";
 import { formatDate, formatDateTime } from "../../../../lib/format";
 import { useCrossLink } from "../../crossLinks/staffHref";
 import { useStaffGet } from "../shared";
@@ -47,7 +48,8 @@ export function LinkedJob({ jobId }: { jobId: number }) {
   return <DetailDrawer open title={job.data?.title ?? t`Job`} onClose={close}>
     <section aria-label={t`Linked job`} className="grid gap-3">
       {job.isLoading ? <LogoLoader label={t`Loading job…`} size={48} className="min-h-16 py-3" /> : null}
-      {job.isError ? <p role="alert" className="text-sm">{t`Couldn't load this job. It may be outside your machines.`}</p> : null}
+      {job.isError ? <ErrorText message={isRetryable(job.error) ? t`Couldn't load this job. Try again.` : t`Couldn't load this job. It may be outside your machines.`}
+        onRetry={isRetryable(job.error) ? () => { void job.refetch(); } : undefined} /> : null}
       {job.data ? <JobFacts job={job.data} /> : null}
       <button type="button" className="desk-button-ghost justify-self-start text-sm" onClick={close}>{t`Close job`}</button>
     </section>

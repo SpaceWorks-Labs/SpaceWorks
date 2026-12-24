@@ -51,7 +51,7 @@ export function MachineDrawer({
   publicBase?: string;
 }) {
   const [params] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<MachineTab>(params.get("detail_tab") === "Maintenance" && maintenanceEnabled ? "Maintenance" : "Overview");
+  const [chosenTab, setActiveTab] = useState<MachineTab>(params.get("detail_tab") === "Maintenance" && maintenanceEnabled ? "Maintenance" : "Overview");
   const machine = useQuery({
     queryKey: machineKeys.detail(machineId),
     queryFn: () => getMachine(machineId),
@@ -60,12 +60,12 @@ export function MachineDrawer({
   const retired = details?.is_active === false;
   const changeStatus = useMachineStatus(machineId, makerspaceId, details?.status === "idle" ? "running" : "idle");
   const maintenanceAllowed = maintenanceEnabled && details?.can_operate === true;
+  const mainRef = useRef<HTMLDivElement>(null);
   // A tab tapped at the edge of the phone's scrolling tab row is brought fully into view
   // (iOS Safari does not focus a tapped button, so focus alone never scrolls it there).
-  const mainRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     mainRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [activeTab]);
+  }, [chosenTab]);
   const tabs: readonly MachineTab[] = [
     ...BASE_TABS.slice(0, 4),
     ...(maintenanceAllowed ? ["Maintenance" as const] : []),
@@ -83,6 +83,8 @@ export function MachineDrawer({
     // MC11: jobs, incidents and links into every other area that touches this machine.
     "Related" as const,
   ];
+  // A link may name a tab this person is not offered (or that a switch took away): show Overview, never an empty panel.
+  const activeTab: MachineTab = tabs.includes(chosenTab) ? chosenTab : "Overview";
 
   return <DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={720}
     title={details?.name ?? t`Machine details`} state={opsQueryState(machine, "machine")}
@@ -117,7 +119,7 @@ export function MachineDrawer({
               <MachineAccessPanel makerspaceId={makerspaceId} machineId={machineId} targets={{ machines: [], types: [] }} />
             </div> : null}
             {retired && ["Operators", "Consumables", "Usage", "Documents", "Errors"].includes(activeTab) ? (
-              <p className="text-sm text-muted">{t`Unretire this machine to make changes.`}</p>
+              <p className="text-sm text-muted">{t`Reactivate this machine on the Overview tab to make changes.`}</p>
             ) : null}
             {activeTab === "Operators" ? (
               <OperatorsTab key={String(retired)} machineId={machineId} canDelegate={!retired && details.can_delegate} />

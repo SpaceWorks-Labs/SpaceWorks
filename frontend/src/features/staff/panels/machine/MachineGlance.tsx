@@ -40,6 +40,10 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
   const reviewCount = review.data?.count;
   const queue = machine.service_queue_summary;
   const dash = "—";
+  // "Nothing needs attention" is a claim about every check, so it needs every check's answer (screens-02b F4).
+  const checks = [...(maintenanceAllowed ? [schedules] : []), consumables, ...(sessionsShown ? [live, review] : [])];
+  const failed = checks.filter(check => check.isError);
+  const allLoaded = checks.every(check => check.isSuccess);
 
   const cards: Card[] = [
     ...(queue && tabs.includes("Related") ? [{ key: "jobs", label: t`Service queue`, tab: "Related" as const,
@@ -47,17 +51,17 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
       detail: queue.length && queue.eta_minutes !== null ? t`Clears in about ${plural(ph({ etaMinutes: queue.eta_minutes }), { one: "# minute", other: "# minutes" })}` : t`Jobs waiting for this machine`,
     }] : []),
     ...(maintenanceAllowed && tabs.includes("Maintenance") ? [{ key: "maintenance", label: t`Maintenance`, tab: "Maintenance" as const,
-      value: schedules.isError ? dash : String(overdue), tone: overdue ? "danger" as const : "neutral" as const,
-      detail: schedules.isError ? t`Couldn’t load schedules` : overdue ? plural(overdue, { one: "# task overdue", other: "# tasks overdue" })
+      value: schedules.data ? String(overdue) : dash, tone: overdue ? "danger" as const : "neutral" as const,
+      detail: schedules.isError ? t`Couldn’t load schedules` : !schedules.data ? t`Loading…` : overdue ? plural(overdue, { one: "# task overdue", other: "# tasks overdue" })
         : nextDue ? t`Next due ${ph({ nextDue: formatDate(nextDue) })}` : t`No schedule set`,
     }] : []),
     ...(sessionsShown ? [{ key: "sessions", label: t`Sessions`, tab: "Sessions" as const,
       value: liveCount === undefined ? dash : String(liveCount), tone: reviewCount ? "attention" as const : "neutral" as const,
-      detail: live.isError || review.isError ? t`Couldn’t load sessions` : reviewCount ? t`In use now · ${reviewCount} to check` : t`In use now`,
+      detail: live.isError || review.isError ? t`Couldn’t load sessions` : !live.data || !review.data ? t`Loading…` : reviewCount ? t`In use now · ${reviewCount} to check` : t`In use now`,
     }] : []),
-    { key: "consumables", label: t`Consumables`, tab: "Consumables", value: consumables.isError ? dash : String(low),
+    { key: "consumables", label: t`Consumables`, tab: "Consumables", value: consumables.data ? String(low) : dash,
       tone: low ? "attention" : "neutral",
-      detail: consumables.isError ? t`Couldn’t load consumables` : items.length ? plural(low, { one: "# running low", other: "# running low" }) : t`None linked`,
+      detail: consumables.isError ? t`Couldn’t load consumables` : !consumables.data ? t`Loading…` : items.length ? plural(low, { one: "# running low", other: "# running low" }) : t`None linked`,
     },
   ];
 
@@ -71,7 +75,9 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
     {next ? <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
       <span className="font-semibold">{t`Next:`}</span> {next.text}
       <button type="button" className="desk-button-ghost min-h-11" onClick={() => onJump(next.tab)}>{t`Go there`}</button>
-    </p> : schedules.isLoading || consumables.isLoading ? null : <p className="text-sm text-muted">{t`Nothing needs attention on this machine.`}</p>}
+    </p> : !allLoaded ? null : <p className="text-sm text-muted">{t`Nothing needs attention on this machine.`}</p>}
+    {failed.length ? <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">{t`Some checks could not be loaded.`}
+      <button type="button" className="desk-button-ghost min-h-11" onClick={() => failed.forEach(check => { void check.refetch(); })}>{t`Try again`}</button></p> : null}
     <ul className="grid gap-3 sm:grid-cols-2">
       {cards.map(card => <li key={card.key}>
         <button type="button" onClick={() => onJump(card.tab)}

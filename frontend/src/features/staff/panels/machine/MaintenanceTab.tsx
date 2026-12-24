@@ -1,8 +1,8 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { MaintenanceFeedControl } from "./MaintenanceFeedControl";
 import { useState } from "react";
 
-import { EmptyState, ErrorBlock, ListRow, RelativeTime } from "../../../../components/ui";
+import { EmptyState, ErrorBlock, ListRow, Modal, RelativeTime } from "../../../../components/ui";
 import { MaintenanceDocuments } from "./MaintenanceDocuments";
 import { MaintenanceSchedules } from "./MaintenanceSchedules";
 import { DowntimePanel, LockoutNotice } from "./DowntimePanel";
@@ -67,6 +67,7 @@ export function MaintenanceTab({
         retired={retired}
         onComplete={setCompleting}
       />
+      <OnlyFirst shown={scheduleRows.length} total={schedules.data?.count} />
       {completing ? (
         <ScheduleCompletionForm
           key={completing.id}
@@ -88,6 +89,7 @@ export function MaintenanceTab({
             message={t`No maintenance logged. Record the first completed maintenance.`}
           />
         ) : null}
+        <OnlyFirst shown={logRows.length} total={logs.data?.count} />
         {logRows.map((log) => (
           <details key={log.id} className="grid gap-3">
             <summary className="flex min-h-11 cursor-pointer list-none flex-col justify-center text-sm marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
@@ -112,6 +114,12 @@ export function MaintenanceTab({
   );
 }
 
+/** The server sends at most 100 here; say so rather than let a list look complete. */
+function OnlyFirst({ shown, total }: { shown: number; total?: number }) {
+  return total !== undefined && total > shown
+    ? <p className="text-sm text-muted">{t`Showing ${ph({ shown })} of ${plural(ph({ total }), { one: "# entry", other: "# entries" })}.`}</p> : null;
+}
+
 function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, onCompleted }: {
   makerspaceId: number;
   machineId: number;
@@ -127,11 +135,10 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
   const complete = useLogMaintenance(makerspaceId, machineId);
 
   return (
-    <section aria-labelledby={`complete-maintenance-${schedule.id}`}>
-      <h3 id={`complete-maintenance-${schedule.id}`} className="title-section mb-3">
-        {t`Complete scheduled maintenance`}</h3>
+    <Modal open title={t`Complete scheduled maintenance`} onClose={onCancel} busy={complete.isPending}>
+      <p className="mb-3 break-words text-sm text-muted">{schedule.description}</p>
       <form
-        className="grid gap-2 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2"
+        className="grid gap-2 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           complete.mutate({
@@ -173,7 +180,7 @@ function ScheduleCompletionForm({ makerspaceId, machineId, schedule, onCancel, o
       {complete.error instanceof Error ? (
         <p className="mt-2 text-sm text-danger" role="alert">{complete.error.message}</p>
       ) : null}
-    </section>
+    </Modal>
   );
 }
 

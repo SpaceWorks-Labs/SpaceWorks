@@ -57,7 +57,7 @@ describe("machine quick status edit by state", () => {
     mount("offline", true, false);
     for (const name of ["Operators", "Consumables", "Usage", "Documents", "Errors"]) {
       fireEvent.click(await screen.findByRole("tab", { name }));
-      const notice = screen.getByText("Unretire this machine to make changes.");
+      const notice = screen.getByText("Reactivate this machine on the Overview tab to make changes.");
       expect(notice).toBeVisible();
       expect(notice.parentElement?.querySelector('button[type="submit"]')).toBeNull();
     }

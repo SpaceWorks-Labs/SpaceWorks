@@ -1,5 +1,5 @@
 import { formatCalendarDate, localDateIn } from "../../../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { MaintenanceMeterFields } from "./MaintenanceMeterFields";
 import { useId, useState } from "react";
 
@@ -52,14 +52,14 @@ export function MaintenanceSchedules({
   const fields = (
     value: ScheduleInput,
     change: (value: ScheduleInput) => void,
-    prefix: string,
+    descriptionLabel: string,
     wire: ReturnType<typeof wireFieldErrors>,
   ) => (
     <>
       <label className="eyebrow grid gap-1">
         {t`Description`}<input
           className="desk-input"
-          aria-label={`${prefix} description`}
+          aria-label={descriptionLabel}
           value={value.description}
           onChange={(event) => change({ ...value, description: event.target.value })}
           required
@@ -123,7 +123,7 @@ export function MaintenanceSchedules({
                 );
               }}
             >
-              {fields(editDraft, setEditDraft, "Edit schedule", wireFieldErrors(updatePlaced.on, `${errorIds}-edit`))}
+              {fields(editDraft, setEditDraft, t`Edit schedule description`, wireFieldErrors(updatePlaced.on, `${errorIds}-edit`))}
               <div className="flex flex-wrap gap-2 sm:col-span-3">
                 <button className="desk-button-primary" type="submit" disabled={update.isPending}>
                   {update.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save schedule`}
@@ -134,9 +134,9 @@ export function MaintenanceSchedules({
             </form>
           ) : (
             <ListRow title={schedule.description} meta={<span>
-                  {schedule.trigger !== "days" && schedule.trigger ? t`Usage: ${ph({ usageThresholds: [schedule.usage_hours && `${schedule.usage_hours} hours`, schedule.job_count && `${schedule.job_count} jobs`].filter(Boolean).join(" or ") })}. ` : ""}
-                  {schedule.trigger !== "usage" ? (schedule.anchor === "calendar" ? t`Every ${ph({ intervalDays: schedule.interval_days })} days (fixed calendar) · ${ph({ nextDue: formatDate(schedule.next_due) })}` : t`Every ${ph({ intervalDays: schedule.interval_days })} days (from completion) · ${ph({ nextDue: formatDate(schedule.next_due) })}`) : t`Resets when maintenance is completed.`}
-                  {schedule.blocks_use ? t` · Locks the machine when overdue` : ""}
+                  {schedule.trigger !== "days" && schedule.trigger ? `${usageText(schedule)} ` : ""}
+                  {schedule.trigger !== "usage" ? (schedule.anchor === "calendar" ? t`${plural(ph({ intervalDays: schedule.interval_days }), { one: "Every day", other: "Every # days" })} (fixed calendar) · ${ph({ nextDue: formatDate(schedule.next_due) })}` : t`${plural(ph({ intervalDays: schedule.interval_days }), { one: "Every day", other: "Every # days" })} (from completion) · ${ph({ nextDue: formatDate(schedule.next_due) })}`) : t`Resets when maintenance is completed.`}
+                  {schedule.blocks_use ? <>{" · "}{t`Locks the machine when overdue`}</> : ""}
                 </span>}
               right={<div className="flex flex-wrap items-center gap-2"><StatusPill
                 label={schedule.overdue ? t`Maintenance due` : schedule.is_active ? schedule.trigger === "usage" ? t`Within usage threshold` : t`Due as scheduled` : t`Inactive`}
@@ -182,7 +182,7 @@ export function MaintenanceSchedules({
           }}
         >
           <h4 className="title-section sm:col-span-3">{t`New schedule`}</h4>
-          {fields(draft, setDraft, "New schedule", wireFieldErrors(createPlaced.on, `${errorIds}-new`))}
+          {fields(draft, setDraft, t`New schedule description`, wireFieldErrors(createPlaced.on, `${errorIds}-new`))}
           <button className="desk-button-primary sm:col-span-3 sm:w-fit" type="submit" disabled={create.isPending}>
             {create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create schedule`}
           </button>
@@ -207,6 +207,13 @@ export function MaintenanceSchedules({
       />
     </section>
   );
+}
+
+/** A usage threshold as one sentence, so a translator can order the words. */
+function usageText({ usage_hours, job_count }: MaintenanceSchedule) {
+  const hours = Number(usage_hours ?? 0), jobs = job_count ?? 0;
+  if (hours && jobs) return t`Usage: ${plural(ph({ hours }), { one: "# hour", other: "# hours" })} or ${plural(ph({ jobs }), { one: "# job", other: "# jobs" })}.`;
+  return hours ? t`Usage: ${plural(ph({ hours }), { one: "# hour", other: "# hours" })}.` : t`Usage: ${plural(ph({ jobs }), { one: "# job", other: "# jobs" })}.`;
 }
 
 function formatDate(value: string) {

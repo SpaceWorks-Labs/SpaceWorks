@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { DangerZone, SettingsRow, SettingsSection, SettingsActions, StatCard } from "../../../../components/ui";
 import { PublicMachineDisclosure } from "./PublicMachineDisclosure";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -35,21 +35,13 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   canUnretire: boolean;
 }) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<MachineForm>({
-    name: "", location: "", notes: "", firmware_version: "", camera_feed_url: "",
-  });
-  const [status, setStatus] = useState<MachineStatus>(machine.status);
-
-  useEffect(() => {
-    setForm({
-      name: machine.name,
-      location: machine.location,
-      notes: machine.notes,
-      firmware_version: machine.firmware_version,
-      camera_feed_url: machine.camera_feed_url,
-    });
-    setStatus(machine.status);
-  }, [machine]);
+  // Only what was typed is held here. The machine is read again after a photo, a status change or a focus, and a copy
+  // of the whole record would then wipe the notes someone is writing (screens-02b F3).
+  const [draft, setDraft] = useState<Partial<MachineForm>>({});
+  const form: MachineForm = { name: machine.name, location: machine.location, notes: machine.notes,
+    firmware_version: machine.firmware_version, camera_feed_url: machine.camera_feed_url, ...draft };
+  const [statusDraft, setStatus] = useState<MachineStatus | null>(null);
+  const status = statusDraft ?? machine.status;
 
   const refreshMachine = async () => {
     await Promise.all([
@@ -58,14 +50,14 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
     ]);
   };
   const save = useMutation({
-    mutationFn: () => updateMachine(machine.id, {
+    mutationFn: (_sent: Partial<MachineForm>) => updateMachine(machine.id, {
       name: form.name.trim(),
       location: form.location.trim(),
       notes: form.notes.trim(),
       firmware_version: form.firmware_version.trim(),
       camera_feed_url: form.camera_feed_url.trim(),
     }),
-    onSuccess: refreshMachine,
+    onSuccess: async (_machine, sent) => { await refreshMachine(); setDraft(current => current === sent ? {} : current); },
   });
   // Going down for maintenance or offline opens a downtime period; its reason and expected-back time ride along.
   const [downReason, setDownReason] = useState("");
@@ -83,7 +75,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
     ]),
   });
   const updateField = (field: keyof MachineForm, value: string) =>
-    setForm((current) => ({ ...current, [field]: value }));
+    setDraft((current) => ({ ...current, [field]: value }));
   const canChangeLifecycle = machine.is_active ? canRetire : canUnretire;
   // UI-EDIT-A (FLOW-MACH decision 1131): a retired machine refuses edits (409 machine_retired), so its fields and status are
   // read-only with the reason, until it is reactivated.
@@ -101,8 +93,8 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
         <SettingsRow label={t`Notes`} htmlFor="machine-notes"><textarea id="machine-notes" className="desk-input min-h-24 w-full" value={form.notes} disabled={!editable} onChange={event => updateField('notes', event.target.value)} /></SettingsRow>
       </SettingsSection>
       {retired && canEdit ? <p className="text-sm text-muted">{t`This machine is retired, so its details and status are read-only. Reactivate it to change them.`}</p> : null}
-      {editable ? <SettingsActions onDiscard={() => setForm({ name: machine.name, location: machine.location, notes: machine.notes, firmware_version: machine.firmware_version, camera_feed_url: machine.camera_feed_url })}
-        onSave={() => save.mutate()} pending={save.isPending} disabled={!form.name.trim()} /> : null}
+      {editable ? <SettingsActions onDiscard={() => setDraft({})}
+        onSave={() => save.mutate(draft)} pending={save.isPending} disabled={!form.name.trim()} /> : null}
       {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{machineRefusalText(save.error)}</p> : null}
       <section className="border-t border-line pt-4">
         <h3 className="title-section mb-3">{t`Status`}</h3>
@@ -114,7 +106,7 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
             ))}
           </select>
           <button className="desk-button-primary" type="button"
-            disabled={!canOperate || retired || setStatusMutation.isPending} onClick={() => setStatusMutation.mutate()}>
+            disabled={!canOperate || retired || setStatusMutation.isPending} onClick={() => setStatusMutation.mutate(undefined, { onSuccess: () => { setStatus(null); setDownReason(""); setDownBack(""); } })}>
             {setStatusMutation.isPending ? <><BoxArt size={16} mono />{t`Setting...`}</> : t`Set status`}
           </button>
 

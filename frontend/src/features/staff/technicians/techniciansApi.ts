@@ -8,7 +8,7 @@ export type CoverageRow = { kind: "machine_type" | "inventory" | "room"; id: num
 export type Technician = {
   id: number; kind: "in_house" | "external"; person_id: number | null; name: string; email: string; phone: string;
   telegram_handle: string; channels: Channel[]; notes: string; is_archived: boolean; coverage: CoverageRow[];
-  consent: Record<Channel, boolean>; opt_in_pending: boolean; pii_masked?: boolean;
+  consent: Record<Channel, boolean>; opt_in_pending: boolean; pii_masked?: boolean; outside_my_unit?: boolean;
 };
 export type TechnicianInput = Partial<Pick<Technician, "name" | "email" | "phone" | "telegram_handle" | "notes" | "channels">>
   & { person_id?: number | null; coverage?: CoverageRow[] };

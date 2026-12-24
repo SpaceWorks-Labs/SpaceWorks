@@ -31,11 +31,15 @@ def _rows():
         Prefetch("coverage", queryset=TechnicianCoverage.objects.select_related("machine_type", "room")))
 
 
-def _contact(actor, pk):
+def _contact(actor, pk, *, change=False):
     row = get_object_or_404(rbac.scope_by_makerspace(actor, _rows()), pk=pk)
     require_any(row.makerspace, areas.REPAIRS)
-    if not svc.may_manage_directory(actor, row.makerspace_id):
+    reach = svc.people_in_reach(actor, row.makerspace_id) if change else None
+    hidden = reach is not None and row.person_id and row.person_id not in reach
+    if hidden or not svc.may_manage_directory(actor, row.makerspace_id):
         try:
+            if hidden:
+                raise Http404
             deny_local(actor, row.makerspace_id)  # 403 for staff standing, the uniform 404 for a member (593/733)
         except Http404:  # the exact wording a missing id gets
             raise Http404(
@@ -44,8 +48,12 @@ def _contact(actor, pk):
     return row
 
 
+def _context(request, space_id):
+    return {"request": request, "reach": svc.people_in_reach(request.user, space_id)}
+
+
 def _render(request, row):
-    return TechnicianContactSerializer(_rows().get(pk=row.pk), context={"request": request}).data
+    return TechnicianContactSerializer(_rows().get(pk=row.pk), context=_context(request, row.makerspace_id)).data
 
 
 class TechnicianListView(APIView):
@@ -61,7 +69,7 @@ class TechnicianListView(APIView):
         rows = _rows().filter(makerspace=space)
         if request.query_params.get("archived") != "1":
             rows = rows.filter(is_archived=False)
-        return Response(TechnicianContactSerializer(rows[:500], many=True, context={"request": request}).data)
+        return Response(TechnicianContactSerializer(rows[:500], many=True, context=_context(request, space.pk)).data)
 
     @extend_schema(tags=TAGS, summary="Add a technician (in-house person or external contractor)",
                    request=TechnicianContactWriteSerializer, responses={201: TechnicianContactSerializer, **ERRORS})
@@ -84,7 +92,7 @@ class TechnicianDetailView(APIView):
     @extend_schema(tags=TAGS, summary="Change a technician's details, channels or coverage",
                    request=TechnicianContactWriteSerializer, responses={200: TechnicianContactSerializer, **ERRORS})
     def patch(self, request, pk):
-        row = _contact(request.user, pk)
+        row = _contact(request.user, pk, change=True)
         data = request.data
         if isinstance(data, Mapping):
             data = data.copy()
@@ -101,7 +109,7 @@ class TechnicianDetailView(APIView):
     @extend_schema(request=None, tags=TAGS, summary="Archive a technician (history is kept)",
                    responses={200: TechnicianContactSerializer, **ERRORS})
     def delete(self, request, pk):
-        return Response(_render(request, svc.archive_contact(request.user, _contact(request.user, pk))))
+        return Response(_render(request, svc.archive_contact(request.user, _contact(request.user, pk, change=True))))
 
 
 class TechnicianOptInLinkView(APIView):
@@ -110,7 +118,7 @@ class TechnicianOptInLinkView(APIView):
     @extend_schema(tags=TAGS, summary="Create and email the one-time chat opt-in link",
                    request=None, responses={201: TechnicianOptInLinkSerializer, **ERRORS})
     def post(self, request, pk):
-        data = optin.create_link(request.user, _contact(request.user, pk))
+        data = optin.create_link(request.user, _contact(request.user, pk, change=True))
         return Response(TechnicianOptInLinkSerializer(data).data, status=status.HTTP_201_CREATED)
 
 
@@ -120,7 +128,7 @@ class TechnicianConsentView(APIView):
     @extend_schema(tags=TAGS, summary="Withdraw a technician's chat consent (they asked to stop)",
                    request=TechnicianConsentWithdrawSerializer, responses={200: TechnicianContactSerializer, **ERRORS})
     def post(self, request, pk):
-        contact = _contact(request.user, pk)  # authorize before validating (593/733)
+        contact = _contact(request.user, pk, change=True)  # authorize before validating (593/733)
         body = TechnicianConsentWithdrawSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         row = svc.withdraw_consent(request.user, contact, body.validated_data["channel"])
@@ -183,7 +191,10 @@ class TechnicianCandidatesView(APIView):
             raise PermissionDenied()
         taken = TechnicianContact.objects.filter(makerspace=space, person__isnull=False).values("person_id")
         rows = (MakerspaceMembership.staff_tracks.filter(makerspace=space, status="active").exclude(user_id__in=taken)
-                .select_related("user").order_by("user__username")[:500])
+                .select_related("user").order_by("user__username"))
+        reach = svc.people_in_reach(request.user, space.pk)
+        if reach is not None:
+            rows = rows.filter(user_id__in=reach)
         visible = pii_visible(request.user, space.pk)
         return Response([{"person_id": row.user_id, "name": (row.user.display_name or row.user.username) if visible else MASK,
-                          "is_technician": rbac.can(row.user, rbac.Action.WORK_REPAIRS, space.pk)} for row in rows])
+                          "is_technician": rbac.can(row.user, rbac.Action.WORK_REPAIRS, space.pk)} for row in rows[:500]])

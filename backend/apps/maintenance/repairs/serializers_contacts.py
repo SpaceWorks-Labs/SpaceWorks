@@ -3,7 +3,7 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.accounts.pii_presentation import MASK, PiiMaskingSerializerMixin
 from apps.core.ascii_int import MAX_BIGINT
 
 from .channels import consented
@@ -28,12 +28,25 @@ class TechnicianContactSerializer(PiiMaskingSerializerMixin, serializers.ModelSe
     coverage = serializers.SerializerMethodField()
     consent = serializers.SerializerMethodField()
     opt_in_pending = serializers.SerializerMethodField()
+    outside_my_unit = serializers.SerializerMethodField()
 
     class Meta:
         model = TechnicianContact
         fields = ["id", "kind", "person_id", "name", "email", "phone", "telegram_handle", "channels", "notes",
-                  "is_archived", "coverage", "consent", "opt_in_pending", "created_at", "updated_at"]
+                  "is_archived", "coverage", "consent", "opt_in_pending", "outside_my_unit",
+                  "created_at", "updated_at"]
         read_only_fields = fields
+
+    def get_outside_my_unit(self, row) -> bool:
+        """A person the reader's unit limit does not reach: named, with no contact details and no changes."""
+        reach = self.context.get("reach")
+        return reach is not None and bool(row.person_id) and row.person_id not in reach
+
+    def to_representation(self, row):
+        data = super().to_representation(row)
+        if data["outside_my_unit"]:
+            data.update({name: MASK for name in ("email", "phone", "telegram_handle") if data[name]})
+        return data
 
     @extend_schema_field(TechnicianCoverageRowSerializer(many=True))
     def get_coverage(self, row):

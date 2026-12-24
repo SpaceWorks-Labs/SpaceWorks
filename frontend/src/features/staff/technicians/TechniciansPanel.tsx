@@ -23,9 +23,10 @@ export function TechniciansPanel({ makerspace, canSetCoverage }: { makerspace: M
       primary: { label: t`Add technician`, icon: "Plus", onClick: () => setEditing("new") } }}
       state={opsQueryState(list, t`technicians`)} isEmpty={!rows.length}
       empty={{ message: t`No technicians yet. Add an in-house Technician or an outside contractor.` }}
-      body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.name} onClick={() => setEditing(row.id)}
+      body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.name} onClick={row.outside_my_unit ? undefined : () => setEditing(row.id)}
         identity={{ kind: "icon", icon: "HardHat", tone: row.kind === "in_house" ? "accent" : "neutral" }}
-        meta={[row.kind === "in_house" ? t`In-house` : t`Contractor`, row.coverage.map(item => item.label).join(", ") || t`No coverage set`].join(" · ")}
+        meta={[row.kind === "in_house" ? t`In-house` : t`Contractor`, row.coverage.map(item => item.label).join(", ") || t`No coverage set`,
+          ...(row.outside_my_unit ? [t`Outside your unit`] : [])].join(" · ")}
         right={<span className="flex flex-wrap gap-1.5">{(Object.keys(CHANNEL_LABELS()) as Channel[]).filter(channel => row.consent[channel])
           .map(channel => <StatusPill key={channel} tone="success" label={CHANNEL_LABELS()[channel]} />)}
           {row.opt_in_pending ? <StatusPill tone="warn" label={t`Opt-in sent`} /> : null}</span>} />) }} />

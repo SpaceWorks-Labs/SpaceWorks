@@ -31,12 +31,24 @@ def _require(actor, space_id):
         raise PermissionDenied()
 
 
-def _person(space, person_id):
+def people_in_reach(actor, space_id):
+    """None = everyone; otherwise whom staff limited to a unit may name, contact and change (decision 2297)."""
+    from apps.makerspaces.member_unit_scope import holds_space_wide
+    from apps.makerspaces.staff_limits import visible_user_ids
+    held = [action for action in areas.MANAGER_ACTION.values() if rbac.can(actor, action, space_id)]
+    if not held or holds_space_wide(actor, space_id, held):
+        return None
+    return visible_user_ids(actor, space_id, held[0])
+
+
+def _person(space, actor, person_id):
     from apps.accounts.models import User
     from apps.makerspaces.models import MakerspaceMembership
     if person_id is None:
         return None
-    if not MakerspaceMembership.both_tracks().filter(makerspace=space, user_id=person_id, status="active").exists():
+    reach = people_in_reach(actor, space.pk)
+    if (reach is not None and person_id not in reach) or not MakerspaceMembership.both_tracks().filter(
+            makerspace=space, user_id=person_id, status="active").exists():
         raise ValidationError({"person_id": gettext("Choose a person of this makerspace.")})
     return User.objects.get(pk=person_id)
 
@@ -92,7 +104,7 @@ def create_contact(actor, space, values):
     from apps.maintenance.models import TechnicianContact
     _require(actor, space.pk)
     lock_makerspaces((space.pk,), role="write", for_pii=True)
-    person = _person(space, values.get("person_id"))
+    person = _person(space, actor, values.get("person_id"))
     kind = TechnicianContact.Kind.IN_HOUSE if person is not None else TechnicianContact.Kind.EXTERNAL
     if person is not None and TechnicianContact.objects.filter(makerspace=space, person=person).exists():
         raise ValidationError({"person_id": gettext("This person already has a technician entry.")})

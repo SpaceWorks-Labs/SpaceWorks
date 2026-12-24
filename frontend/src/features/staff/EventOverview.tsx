@@ -11,6 +11,7 @@ import { EventLinkedFinancePanel } from "./EventLinkedFinancePanel";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { formatPrice } from "../../lib/money";
 import { isRetryable } from "../../lib/api/errors";
+import { guestCounts } from "./guestCounts";
 
 /** The latest registrations. Mounted only for staff who may read the roster, so nobody else requests it. */
 function RegistrationsPreview({ eventId, onRegistrations }: { eventId: number; onRegistrations?: () => void }) {
@@ -25,13 +26,13 @@ function RegistrationsPreview({ eventId, onRegistrations }: { eventId: number; o
 /** Each jump action is passed only when the viewer holds the matching EventDrawer tab. */
 export function EventOverview({ event, onRegistrations }: { event: StaffEvent; onRegistrations?: () => void }) {
   const counts = event.registration_counts;
-  const going = counts.registered + counts.attended;
+  const { going, checkedIn } = guestCounts(event);
   return <div className="grid gap-6">
     <div className="sw-stats">
       <StatCard label={t`Going`} value={going} of={event.capacity || undefined} progress={event.capacity ? going / event.capacity : undefined} />
       <StatCard label={t`Waitlist`} value={counts.waitlisted} />
       <StatCard label={t`Awaiting approval`} value={counts.pending_approval} />
-      <StatCard label={t`Checked in`} value={counts.attended} of={going || undefined} />
+      <StatCard label={t`Checked in`} value={checkedIn} of={going || undefined} />
     </div>
     {eventAccess(event).registrations ? <RegistrationsPreview eventId={event.id} onRegistrations={onRegistrations} /> : null}
     <EventLinkedFinancePanel tenant={event.makerspace_id} eventId={event.id} />

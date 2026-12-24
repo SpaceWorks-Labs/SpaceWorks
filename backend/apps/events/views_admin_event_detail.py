@@ -77,14 +77,15 @@ def _manageable_event(actor, pk, permission=None):
     return event_authority.get_event(actor, pk, permission)
 
 
-def _manageable_registration(actor, pk, permission=None):
+def _manageable_registration(actor, pk, permission=None, *, door=False):
     registration = get_object_or_404(
         EventRegistration.objects.select_related('event__makerspace').filter(
             event_id__in=event_authority.visible_events(actor, Event.objects.all()).values('pk'),
         ), pk=pk,
     )
     event_authority.require(actor, registration.event, permission)
-    unit_scope.require(actor, registration.event.makerspace_id, registration.member_id)
+    if not door:  # decision 2237: the door admits whoever stands there
+        unit_scope.require(actor, registration.event.makerspace_id, registration.member_id)
     return registration
 
 
@@ -96,7 +97,11 @@ def _annotate_registration_counts(queryset):
                 filter=Q(registrations__status=value),
             )
             for value in EventRegistration.Status.values
-        }
+        },
+        crew_going_count=Count('registrations', filter=Q(registrations__is_crew=True,
+                                                         registrations__status__in=('registered', 'attended'))),
+        crew_attended_count=Count('registrations', filter=Q(registrations__is_crew=True,
+                                                            registrations__status='attended')),
     )
 
 

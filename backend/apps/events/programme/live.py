@@ -39,7 +39,10 @@ def project_live(event, *, actor, now=None):
     envelope = aggregate(event, actor)
     now = now or timezone.now()
     available_from = event.starts_at - timedelta(hours=2)
-    counts = dict(event.registrations.values_list("status").annotate(n=Count("pk")))
+    # Decision 2254: "going" is guests only; crew is its own number.
+    counts, crew = ({}, {})
+    for status, is_crew, n in event.registrations.values_list("status", "is_crew").annotate(n=Count("pk")):
+        (crew if is_crew else counts)[status] = n
     # At most one day of buckets. Keep bucket boundaries relative to doors, independent of DST.
     end = min(now, event.ends_at)
     offset = max(0, int((end - available_from) / BUCKET))
@@ -56,4 +59,5 @@ def project_live(event, *, actor, now=None):
             "doors_open_at": event.starts_at, "seconds_until_doors": max(0, int((event.starts_at - now).total_seconds())),
             "active": available_from <= now <= event.ends_at,
             "going": counts.get("registered", 0) + checked_in, "checked_in": checked_in,
-            "arrivals": buckets, "first_run": checked_in == 0 and not EventCheckInEvent.objects.filter(event=event).exists()}
+            "crew": crew.get("registered", 0) + crew.get("attended", 0), "crew_checked_in": crew.get("attended", 0),
+            "arrivals": buckets, "first_run": checked_in == 0 and not crew.get("attended") and not EventCheckInEvent.objects.filter(event=event).exists()}

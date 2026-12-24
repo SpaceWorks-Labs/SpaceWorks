@@ -94,6 +94,8 @@ class LiveSerializer(AggregateSerializer):
     active = serializers.BooleanField()
     going = serializers.IntegerField(min_value=0)
     checked_in = serializers.IntegerField(min_value=0)
+    crew = serializers.IntegerField(min_value=0)
+    crew_checked_in = serializers.IntegerField(min_value=0)
     arrivals = ArrivalSerializer(many=True)
     first_run = serializers.BooleanField()
 

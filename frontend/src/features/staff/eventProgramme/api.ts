@@ -4,7 +4,7 @@ import { sessionScope, useClearDeniedQuery } from "./sessionScope";
 export const programmePath = (event: number) => `/admin/events/${event}/programme/`;
 export const programmeKey = (event: number) => ["event-programme", event] as const;
 export type Readiness = import('../../../generated/api').Readiness;
-export type Live = import('../../../generated/api').Live;
+export type Live = import('../../../generated/api').Live & { crew?: number; crew_checked_in?: number };
 export type Publishing = import('../../../generated/api').Publishing;
 export function useProgrammeQuery<T>(event: number, section: string, polling = false) {
   const key = [...programmeKey(event), section, ...sessionScope()];

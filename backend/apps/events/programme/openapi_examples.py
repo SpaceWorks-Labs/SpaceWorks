@@ -10,6 +10,7 @@ READINESS = {"event_id": 42, "generated_at": AT, "items": [
      "href": "/admin/events?event=42&tab=cover", "count": None}]}
 LIVE_PROGRAMME_EXAMPLE = {"event_id": 42, "generated_at": AT, "available_from": "2026-12-01T02:00:00Z",
         "doors_open_at": AT, "seconds_until_doors": 0, "active": True, "going": 24, "checked_in": 3,
+        "crew": 2, "crew_checked_in": 1,
         "arrivals": [{"starts_at": AT, "count": 3}], "first_run": False}
 PUBLISHING = {"event_id": 42, "version": 4, "is_public": False, "listing": "listed", "page_state": "live",
               "registration_audience": "accounts",

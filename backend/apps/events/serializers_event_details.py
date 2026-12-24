@@ -22,6 +22,11 @@ class EventRegistrationCountsSerializer(serializers.Serializer):
     attended = serializers.IntegerField(read_only=True)
 
 
+class EventCrewCountsSerializer(serializers.Serializer):
+    going = serializers.IntegerField(read_only=True)
+    attended = serializers.IntegerField(read_only=True)
+
+
 class EventAttendanceMarkSerializer(serializers.Serializer):
     source = serializers.ChoiceField(
         choices=("online", "qr"),
@@ -51,6 +56,7 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
     makerspace_slug = serializers.SerializerMethodField()
     created_by_id = serializers.IntegerField(allow_null=True, read_only=True)
     registration_counts = serializers.SerializerMethodField()
+    crew_counts = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
     organizers = EventOrganizerSummarySerializer(many=True, read_only=True)
     audience_organizations = EventOrganizerSummarySerializer(many=True, read_only=True)
@@ -97,6 +103,7 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
             'created_at',
             'updated_at',
             'registration_counts',
+            'crew_counts',
             'organizers',
             'audience_organizations',
             *PUBLIC_SURFACE_FIELDS,
@@ -243,6 +250,17 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
     @extend_schema_field(serializers.BooleanField())
     def get_offline_checkin_enabled(self, obj):
         return self._feature_enabled(obj, "events.offline_checkin")
+
+    @extend_schema_field(EventCrewCountsSerializer)
+    def get_crew_counts(self, obj):
+        """Crew places inside `registration_counts`; screens comparing with capacity take them out."""
+        going = getattr(obj, "crew_going_count", None)
+        attended = getattr(obj, "crew_attended_count", None)
+        if going is not None and attended is not None:
+            return {"going": going, "attended": attended}
+        return obj.registrations.filter(is_crew=True).aggregate(
+            going=Count("id", filter=Q(status__in=("registered", "attended"))),
+            attended=Count("id", filter=Q(status="attended")))
 
     @extend_schema_field(EventRegistrationCountsSerializer)
     def get_registration_counts(self, obj):

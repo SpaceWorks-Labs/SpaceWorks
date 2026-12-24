@@ -3,6 +3,7 @@ import { Card, StatCard } from "../../components/ui";
 import { EventCheckInOperator } from "./EventCheckInOperator";
 import { EventCheckInList } from "./EventCheckInList";
 import type { StaffEvent } from "./eventsApi";
+import { guestCounts } from "./guestCounts";
 
 /**
  * The Check-in tab. A draft keeps the tab so door staff know what to expect, but there is no
@@ -14,9 +15,9 @@ export function EventCheckInTab({ event, makerspaceId, active, checkable, canMan
 }) {
   if (!checkable) return active ? <Card><h2 className="title-panel">{t`Check-in opens once the event is published`}</h2>
     <p className="mt-2 text-sm text-muted">{event.offline_checkin_enabled ? t`This event is still a draft. When it is published, this tab gives you the attendance scanner, the checked-in list and offline check-in.` : t`This event is still a draft. When it is published, this tab gives you the attendance scanner and the checked-in list.`}</p></Card> : null;
-  const counts = event.registration_counts;
+  const guests = guestCounts(event);
   return <>
-    {active ? <StatCard label={t`Checked in`} value={counts.attended} of={counts.registered + counts.attended || undefined} /> : null}
+    {active ? <StatCard label={t`Checked in`} value={guests.checkedIn} of={guests.going || undefined} /> : null}
     <div className="grid gap-6 lg:grid-cols-2" hidden={!active}>
       <EventCheckInOperator visible={active} makerspaceId={makerspaceId} eventId={event.id} offlineEnabled={event.offline_checkin_enabled} canManageStation={canManageStation} />
       <EventCheckInList eventId={event.id} visible={active} />

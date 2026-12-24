@@ -69,6 +69,8 @@ export type StaffEvent = {
   created_at: string;
   updated_at: string;
   registration_counts: EventRegistrationCounts;
+  /** Crew places inside `registration_counts` (decision 2254: "going" counts guests only). */
+  crew_counts?: { going: number; attended: number };
   organizers: { id: number; slug: string; name: string }[];
   /** Selected audience organizations: registration eligibility only, never authority. */
   audience_organizations?: { id: number; slug: string; name: string }[];

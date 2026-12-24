@@ -35,7 +35,7 @@ def _scoped_links(space, scope):
 
 
 def build_machine_use_by_event(makerspace_id, *, limit=None, date_range=None, actor=None, **_kwargs):
-    from apps.events.models_machine_use import MachineEventCostApproval
+    from apps.events.machine_use_costs import approval_stands, current_charges
     rows, now = [], timezone.now()
     for space, scope in spaces(makerspace_id, ("machines", "events"), actor):
         start, end = window(date_range, now)
@@ -49,6 +49,9 @@ def build_machine_use_by_event(makerspace_id, *, limit=None, date_range=None, ac
         from apps.machines.consumable_usage import event_consumables
         for pk, lines in event_consumables(link.service_request_id for link in links if link.service_request_id).items():
             entries[pk] += len(lines)  # decision 341: profile actuals that do not restate the pool ledger
+        charges = {}
+        for maker_id in space_ids(space):
+            charges.update(current_charges(maker_id, [link for link in links if link.makerspace_id == maker_id]))
         groups = {}
         for link in links:
             key = (link.makerspace_id, link.event_id, link.machine_type_id)
@@ -56,8 +59,7 @@ def build_machine_use_by_event(makerspace_id, *, limit=None, date_range=None, ac
                 "makerspace_id": link.makerspace_id, "event_id": link.event_id, "event_title": link.event.title,
                 "machine_type": link.machine_type.name, "sessions": 0, "bookings": 0, "requests": 0, "machine_minutes": 0,
                 "consumable_entries": 0, "approved_to_event": 0})
-            latest = link.cost_approvals.first()
-            group["approved_to_event"] += int(bool(latest and latest.decision == MachineEventCostApproval.Decision.APPROVED))
+            group["approved_to_event"] += int(approval_stands(link.cost_approvals.first(), charges.get(link.pk)))
             if link.booking_id:
                 group["bookings"] += 1
             elif link.session_id:

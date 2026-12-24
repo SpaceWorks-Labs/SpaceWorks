@@ -184,6 +184,9 @@ def test_an_approval_of_a_replaced_charge_is_not_counted_and_can_be_given_again(
     row, = rows_for(event)
     assert row["approved_cost"] is None and row["cost_decision"] is None
     assert totals_for([row])["approved_to_event"] == {}
+    from apps.operations.reports_machine_event import build_machine_use_by_event
+    report = build_machine_use_by_event(maker.pk, actor=staff).records  # backend-B20-r3 F3
+    assert [line["approved_to_event"] for line in report] == [0]
     again = machine_use_costs.decide(staff, event, link.pk, "approved")
     assert again.amount == Decimal("40.00")
     assert rows_for(event)[0]["approved_cost"]["amount"] == Decimal("40.00")

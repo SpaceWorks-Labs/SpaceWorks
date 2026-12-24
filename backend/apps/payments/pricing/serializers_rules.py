@@ -163,6 +163,8 @@ class LoanChargesSerializer(serializers.Serializer):
                                                "damage/lost charge can be raised.")
     waivers_enabled = serializers.BooleanField()
     can_waive = serializers.BooleanField()
+    borrower_outside_unit = serializers.BooleanField(help_text="The caller is limited to one unit and the borrower "
+                                                     "is not in it: every charge or waiver write answers 404.")
     charges = LoanChargeSerializer(many=True)
     waivers = LoanFeeWaiverSerializer(many=True)
     accountability = LoanAccountabilityRowSerializer(many=True)

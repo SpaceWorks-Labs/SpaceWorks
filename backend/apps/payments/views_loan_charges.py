@@ -3,7 +3,8 @@
 Authority is `return_request` in the loan's space (the loan-charge subject action);
 finance staff and issuers may read. Waivers need `loans.fee_waivers`; damage/lost
 charges need `charges.pricing`. Waiving never reverses a paid charge: it opens a staff-
-approved refund case instead.
+approved refund case instead. A role limited to one unit charges, waives and revokes only for a
+borrower in that unit (404 otherwise, decision 2242); reading stays with the loan's area role (963).
 """
 
 from django.http import Http404
@@ -43,6 +44,15 @@ def _request(actor, makerspace_id, request_id, *actions, before=None):
         raise Http404
     if not any(rbac.can(actor, action, loan.makerspace_id) for action in (actions or READ_ACTIONS)):
         deny_local(actor, loan.makerspace_id, before=(lambda _pk: before(loan)) if before else None)
+    return loan
+
+
+def _money_request(actor, makerspace_id, request_id, before):
+    """The loan to write money on: a borrower outside the actor's unit reads like a missing loan."""
+    from apps.makerspaces.member_unit_scope import require_user_in_scope
+
+    loan = _request(actor, makerspace_id, request_id, rbac.Action.RETURN_REQUEST, before=before)
+    require_user_in_scope(actor, loan.makerspace_id, loan.requester_id, rbac.Action.RETURN_REQUEST)
     return loan
 
 
@@ -93,7 +103,7 @@ class LoanFeeWaiverView(APIView):
     def post(self, request, makerspace_id, request_id):
         from apps.payments.pricing.waivers import waive_loan
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST, before=_waivers_on)
+        loan = _money_request(request.user, makerspace_id, request_id, _waivers_on)
         _waivers_on(loan)
         body = LoanFeeWaiverCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -113,7 +123,7 @@ class LoanFeeWaiverRevokeView(APIView):
     def post(self, request, makerspace_id, request_id, waiver_id):
         from apps.payments.pricing.waivers import revoke_waiver
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST, before=_waivers_on)
+        loan = _money_request(request.user, makerspace_id, request_id, _waivers_on)
         _waivers_on(loan)
         waiver = get_object_or_404(LoanFeeWaiver, pk=waiver_id, request=loan, revokes__isnull=True)
         body = LoanFeeWaiverRevokeSerializer(data=request.data)
@@ -137,8 +147,7 @@ class AccountabilityChargeView(APIView):
         from apps.hardware_requests.loan_payments import charge_accountability
         from apps.hardware_requests.models import RequesterAccountability
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST,
-                        before=_all_charge_switches)
+        loan = _money_request(request.user, makerspace_id, request_id, _all_charge_switches)
         _all_charge_switches(loan)
         row = get_object_or_404(RequesterAccountability.objects.select_related("request_item__product", "makerspace"),
                                 pk=accountability_id, request=loan)

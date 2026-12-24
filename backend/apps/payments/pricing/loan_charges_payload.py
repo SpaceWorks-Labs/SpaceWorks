@@ -45,6 +45,9 @@ def loan_charges_payload(loan, actor):
                      "suggested_amount": amount, "suggested_source": source,
                      "charge": charge_row(payment) if payment else None,
                      "no_charge_decided": payment is None and item.pk in declined})
+    from apps.makerspaces.member_unit_scope import user_in_scope
+
+    outside_unit = not user_in_scope(actor, loan.makerspace_id, loan.requester_id, rbac.Action.RETURN_REQUEST)
     waivers_on = feature_enabled(loan.makerspace, WAIVERS_FEATURE)
     waivers = LoanFeeWaiver.objects.filter(request=loan).select_related("created_by") if waivers_on else []
     return {
@@ -52,7 +55,8 @@ def loan_charges_payload(loan, actor):
         "pricing_enabled": feature_enabled(loan.makerspace, PRICING_FEATURE),
         "charges_enabled": loans_enabled(loan.makerspace),
         "waivers_enabled": waivers_on,
-        "can_waive": waivers_on and rbac.can(actor, rbac.Action.RETURN_REQUEST, loan.makerspace_id),
+        "borrower_outside_unit": outside_unit,
+        "can_waive": waivers_on and not outside_unit and rbac.can(actor, rbac.Action.RETURN_REQUEST, loan.makerspace_id),
         "charges": [charge_row(payment) for payment in payments], "waivers": list(waivers),
         "accountability": rows,
     }

@@ -10,7 +10,8 @@
   not yet raised. Nothing already waived or refunded is reopened.
 
 Authority is `return_request` in the loan's space (the loan-charge subject action),
-scoped through rbac. The waiver's existence is never gated on a switch once written:
+scoped through rbac; a role limited to one unit waives only for a borrower in it (404 otherwise,
+decision 2242), whatever the charges' status. The waiver's existence is never gated on a switch once written:
 turning `loans.fee_waivers` off hides the tools, it does not start charging waived loans.
 """
 
@@ -89,6 +90,9 @@ def loan_charges(request, subject_types, *, lock=False):
 def _authorize(actor, request):
     if not rbac.can(actor, rbac.Action.RETURN_REQUEST, request.makerspace_id):
         raise PermissionDenied(gettext("Waiving loan fees needs the return permission in this space."))
+    from apps.makerspaces.member_unit_scope import require_user_in_scope
+
+    require_user_in_scope(actor, request.makerspace_id, request.requester_id, rbac.Action.RETURN_REQUEST)
 
 
 @transaction.atomic

@@ -134,6 +134,10 @@ def charge_accountability(row, actor, *, amount, note=""):
     ).select_for_update(of=('self',)).get()
     if not rbac.can(actor, rbac.Action.RETURN_REQUEST, request.makerspace_id):
         raise PermissionDenied(gettext("Charging for damage or loss needs the return permission in this space."))
+    from apps.makerspaces.member_unit_scope import require_user_in_scope
+
+    # A new debt on another unit's borrower: the loan does not exist for this role (decision 2242).
+    require_user_in_scope(actor, request.makerspace_id, request.requester_id, rbac.Action.RETURN_REQUEST)
     if not feature_enabled(request.makerspace, PRICING_FEATURE):
         raise PricingDisabled()
     if not loans_enabled(request.makerspace):

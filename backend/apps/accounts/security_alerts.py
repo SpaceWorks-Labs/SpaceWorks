@@ -54,8 +54,8 @@ def nonce_digest(nonce):
 
 
 @transaction.atomic
-def create(user, kind, *, network_label=None, ua_label=None, previous_email=""):
-    """Queue one security fact; mailbox first, then other proven personal media."""
+def create(user, kind, *, network_label=None, ua_label=None, previous_email="", mail=True):
+    """Queue one security fact; mailbox first, then other proven personal media (only those when ``mail`` is off)."""
     from apps.accounts.models import SecurityAlert
     if getattr(user, "pk", None) is None or user.is_tenant_dump_stub:
         return None
@@ -63,12 +63,13 @@ def create(user, kind, *, network_label=None, ua_label=None, previous_email=""):
     row = SecurityAlert.objects.create(
         user_id=user.pk, kind=kind, nonce_digest=PLACEHOLDER + secrets.token_hex(31),
         network_label=(network_label or None) and network_label[:120], ua_label=(ua_label or None) and ua_label[:120],
-        previous_email=previous_email,
+        previous_email=previous_email, **({} if mail else {"used_at": now, "delivery_state": "skipped"}),
         sent_at=now, expires_at=now + timedelta(days=settings.SECURITY_ALERT_LINK_TTL_DAYS))
     pk = row.pk
     from apps.accounts import audit_events
     audit_events.record_auth_event(user, "auth.security_alert_queued", target=user, meta={"kind": kind})
-    transaction.on_commit(lambda: enqueue(pk), robust=True)
+    if mail:
+        transaction.on_commit(lambda: enqueue(pk), robust=True)
     from apps.integrations.security_purpose import queue as queue_media
     try:
         with transaction.atomic():
@@ -89,6 +90,11 @@ def password_changed(user):
 def email_changed(user, previous_email):
     """Told at the address the account had, which is the only one its owner is sure to read."""
     return create(user, ALERT_EMAIL_CHANGED, previous_email=previous_email)
+
+
+def email_moved(user):
+    """The address moved in a way whose mails go out as plain notices: only the other media are told."""
+    return create(user, ALERT_EMAIL_CHANGED, mail=False)
 
 
 @transaction.atomic

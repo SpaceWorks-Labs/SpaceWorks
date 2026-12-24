@@ -53,6 +53,7 @@ This holds for every security alert, not only the one about the address. An aler
 - Going back to an earlier address counts as using its link, whether the person presses the link or changes the address back in the normal way. That link and every later alert end. The address left behind gets a plain mail without a link.
 - A change made by a superadmin in `/control/` ends every open alert and every session. The old address (if it was proven) and the new one get a plain mail without a link, and `auth.email_changed` is audited with `via: control`.
 - An undo tells the address it removes, if that address was proven: a plain mail without a link. It asks to contact the platform administrator at once if the undo was not expected, because the old mailbox may be the one in the wrong hands.
+- Every change, undo and return also alerts the person's other confirmed channels (push, SMS, chat). An account whose old address was never confirmed gets the ordinary "how you sign in changed" alert instead of an undo link.
 - A password reset or an ordinary alert never ends an undo link.
 
 ## Attacks considered

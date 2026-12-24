@@ -155,3 +155,28 @@ def test_the_session_payload_says_how_long_an_undo_is_possible(mail, settings): 
 
     settings.SECURITY_ALERT_LINK_TTL_DAYS = 9
     assert _signed_in(person("undo-days")).get("/api/v1/auth/me").data["email_undo_days"] == 9
+
+
+def test_a_changed_address_reaches_the_other_confirmed_media(monkeypatch):
+    from apps.accounts import security_alerts
+    from apps.integrations import security_purpose
+    from apps.integrations.models_contract import NotificationEnvelope
+    from tests.return_helpers import make_space
+
+    space, user = make_space("undo-media"), person("undo-media")
+    monkeypatch.setattr(security_purpose, "media_tenant_ids", lambda user_id: {space.pk})
+    alert = security_alerts.email_changed(user, user.email)
+    envelope = NotificationEnvelope.objects.get(source_kind=security_purpose.ALERT_SOURCE, source_id=str(alert.pk))
+    assert security_purpose.eligible(envelope) and not security_purpose.mailbox_attempted(envelope)
+    moved = security_alerts.email_moved(user)
+    envelope = NotificationEnvelope.objects.get(source_kind=security_purpose.ALERT_SOURCE, source_id=str(moved.pk))
+    assert security_purpose.eligible(envelope) and security_purpose.mailbox_attempted(envelope)
+
+
+def test_an_account_without_a_confirmed_address_gets_one_alert(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("undo-phone-only")
+    User.objects.filter(pk=user.pk).update(email="", email_verified_at=None)
+    user.refresh_from_db()
+    _change(user, mail, django_capture_on_commit_callbacks)
+    assert list(SecurityAlert.objects.filter(user=user).exclude(kind="new_device").values_list("kind", flat=True)) == ["mfa_changed"]
+    assert len([m for m in mail if m["event"] == "security_mfa_changed"]) == 1

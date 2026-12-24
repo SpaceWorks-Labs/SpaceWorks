@@ -44,6 +44,7 @@ def _control(monkeypatch, *, own=False, proven=True, walk_in=False):
                         lambda actor, action, **kw: steps.append(("audit", action, kw["meta"]["via"])))
     monkeypatch.setattr(email_change_undo, "tell",
                         lambda user, address, what: address and steps.append(("mail", address, what)))
+    monkeypatch.setattr("apps.accounts.security_alerts.email_moved", lambda user: steps.append(("media", user.pk)))
     request = SimpleNamespace(user=SimpleNamespace(pk=7 if own else 1), session={"credential_generation": 3})
     user = User(pk=7, username="u", email="new@example.test", credential_generation=3, is_walk_in=walk_in)
     before = SimpleNamespace(email="old@example.test", email_verified_at=timezone.now() if proven else None)
@@ -55,7 +56,7 @@ def test_a_change_in_control_ends_links_and_sessions_and_tells_both_addresses(mo
     steps, generation = _control(monkeypatch)
     assert steps == [("revoked", "account.email_changed", 1), ("ended", 7), ("audit", "auth.email_changed", "control"),
                      ("device", None), ("mail", "old@example.test", "control_old"),
-                     ("mail", "new@example.test", "control_new")]
+                     ("mail", "new@example.test", "control_new"), ("media", 7)]
     assert generation == 3
 
 
@@ -125,6 +126,17 @@ def test_an_undo_tells_only_the_proven_address_it_removes(monkeypatch, now_at, p
     monkeypatch.setattr(email_change, "_take", lambda user, address, now: True)
     monkeypatch.setattr(email_change.audit_events, "record_auth_event", lambda *a, **kw: None)
     monkeypatch.setattr(email_change_undo, "tell", lambda user, address, what: seen.append((address, what)))
+    monkeypatch.setattr(email_change.security_alerts, "email_moved", lambda user: None)
     user = User(pk=7, username="u", email=now_at, email_verified_at=timezone.now() if proven else None)
     assert email_change.restore(user, SimpleNamespace(previous_email="old@example.test")) is True
     assert seen == told
+
+
+def test_a_changed_address_reaches_the_other_media_as_a_changed_way_in():
+    from apps.accounts.login_security_contract import ALERT_EMAIL_CHANGED, ALERT_LOCKOUT, ALERT_PASSWORD_CHANGED
+    from apps.integrations import security_purpose
+
+    assert security_purpose.alert_event(ALERT_EMAIL_CHANGED) == "security_mfa_changed"
+    assert security_purpose.alert_event(ALERT_EMAIL_CHANGED) in security_purpose.ALERT_EVENTS
+    assert security_purpose.alert_event(ALERT_PASSWORD_CHANGED) == "security_password_changed"
+    assert security_purpose.alert_event(ALERT_LOCKOUT) not in security_purpose.ALERT_EVENTS

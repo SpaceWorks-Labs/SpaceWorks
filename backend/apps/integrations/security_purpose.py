@@ -5,6 +5,7 @@ configuration, proven destinations, legal suppression and revocation still apply
 The mailbox intent is reserved first by the producer; these envelopes add media.
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_noop
 
@@ -19,6 +20,15 @@ CHANNELS = ("sms", "whatsapp", "native_push", *CHAT_CHANNELS)
 SUBJECT = gettext_noop("Review your account security")
 BODY = gettext_noop("Your account security or authority changed. Sign in to review your account. "
                     "If you did not expect this change, contact the platform operator.")
+
+
+def alert_event(kind):
+    """The envelope event of an alert. A changed address travels as a changed way in: every medium sends the same
+    fixed text, so it needs no catalogue rows and no choice of its own."""
+    from apps.accounts.login_security_contract import ALERT_EMAIL_CHANGED, ALERT_MFA_CHANGED
+    from apps.accounts.security_alerts import EVENTS
+
+    return EVENTS.get(ALERT_MFA_CHANGED if kind == ALERT_EMAIL_CHANGED else kind)
 
 
 def designated(envelope):
@@ -41,10 +51,9 @@ def eligible(envelope):
     envelope.makerspace.refresh_from_db(fields=["enabled_modules", "enabled_features"])
     if envelope.source_kind == ALERT_SOURCE:
         from apps.accounts.models_login_risk import SecurityAlert
-        from apps.accounts.security_alerts import EVENTS
         alert = SecurityAlert.objects.filter(pk=envelope.source_id, user=user,
             expires_at__gt=timezone.now()).first()
-        return bool(alert and EVENTS.get(alert.kind) == envelope.event
+        return bool(alert and alert_event(alert.kind) == envelope.event
                     and str(alert.pk) == envelope.revision)
     from apps.audit.models import AuditLog
     receipt = AuditLog.objects.filter(pk=envelope.source_id, action="account.authority_notice_queued",
@@ -173,7 +182,9 @@ def mailbox_attempted(envelope):
         return True
     if envelope.source_kind == ALERT_SOURCE:
         from apps.accounts.models_login_risk import SecurityAlert
-        return SecurityAlert.objects.filter(pk=envelope.source_id, user_id=user.pk, delivery_attempts__gt=0).exists()
+        # "skipped" and "expired" end without an attempt: no mail will follow, so nothing is left to wait for.
+        return SecurityAlert.objects.filter(pk=envelope.source_id, user_id=user.pk).filter(
+            Q(delivery_attempts__gt=0) | Q(delivery_state__in=("skipped", "expired"))).exists()
     from .models_email import EmailLog
     return EmailLog.objects.filter(source_kind="accounts.authority_change", source_id=envelope.source_id,
         recipient_id=user.pk).exclude(status="pending", attempts=0).exists()
@@ -202,9 +213,8 @@ def queue(user, source, *, alert=False, event=None):
     from .models_contract import NotificationEnvelope
     from apps.makerspaces.models import Makerspace
     from .notification_outbox import emit
-    from apps.accounts.security_alerts import EVENTS
     kind = ALERT_SOURCE if alert else AUTHORITY_SOURCE
-    event = EVENTS[source.kind] if alert else event
+    event = alert_event(source.kind) if alert else event
     if event not in (ALERT_EVENTS if alert else AUTHORITY_EVENTS):
         return
     if alert:

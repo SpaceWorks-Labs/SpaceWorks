@@ -53,7 +53,7 @@ def changed_in_control(request, user, before):
     Runs in the caller's transaction, after the save. Every alert still open went to the address the account
     no longer has, so all of them end, and so does every session except the superadmin's own browser.
     """
-    from apps.accounts import device_memory
+    from apps.accounts import device_memory, security_alerts
     from apps.accounts.credential_revocation import revoke_sessions_only
 
     own = user.pk == request.user.pk
@@ -69,3 +69,4 @@ def changed_in_control(request, user, before):
     if not user.is_walk_in:  # the address on a walk-in is a contact staff typed, not an account's
         tell(user, before.email if before.email_verified_at else "", email_change_mail.CONTROL_OLD)
         tell(user, user.email, email_change_mail.CONTROL_NEW)
+        security_alerts.email_moved(user)

@@ -152,8 +152,11 @@ def confirm(user, token, request):
                                        meta={"email_hash": audit_events.fingerprint(address)})
         if email_change_undo.returned_to(locked, address, now=now):
             email_change_undo.tell(locked, previous, email_change_mail.RETURNED)
+            security_alerts.email_moved(locked)
         elif previous:
             security_alerts.email_changed(locked, previous)
+        else:  # nobody can be told at the old address, and the account just got a way in it did not have
+            security_alerts.signin_method_linked(locked)
     from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
     adopt_pending_memberships_for_user(locked)
     return address
@@ -176,4 +179,5 @@ def restore(user, alert):
         user.email = ""
         user.save(update_fields=["email"])
     audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={"restored": restored})
+    security_alerts.email_moved(user)
     return restored

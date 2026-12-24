@@ -69,7 +69,8 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
         makerspace = lock_makerspace(makerspace.pk, role="write")
         user = lock_obligation_owner(user)
         policy = ensure_join_allowed(makerspace, check_plan=False)  # the chosen plan is read below
-        if not policy.configured:
+        from apps.makerspaces.membership_admission_plans import plan_states_join_rule, resolve_join
+        if not policy.configured and not plan_states_join_rule(makerspace, policy, plan_id, invite_code):
             from apps.makerspaces.membership_legacy import legacy_request_membership
             return legacy_request_membership(user, makerspace)
         from apps.makerspaces.guards import require_module
@@ -78,7 +79,6 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
             raise ValidationError({"detail": gettext("An unrestricted account with a verified email is required.")})
         if MakerspaceMembership.objects.filter(makerspace=makerspace, user=user, status="active").exists():
             raise ValidationError({"detail": gettext("You are already an active member.")})
-        from apps.makerspaces.membership_admission_plans import resolve_join
         plan, policy = resolve_join(makerspace, user, policy, plan_id, invite_code)
         from apps.makerspaces import membership_join_order as join_order
         order = join_order.effective_order(makerspace, policy)

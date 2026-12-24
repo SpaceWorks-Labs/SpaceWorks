@@ -8,7 +8,28 @@ approval waits for staff, vouch collects vouches -- exactly the space modes, per
 """
 from django.utils.translation import gettext
 from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_plan_open
-from apps.makerspaces.membership_plan_policy import choose_plan, plan_policy
+from apps.makerspaces.membership_plan_policy import choose_plan, listed_plans, plan_policy
+from apps.makerspaces.models import MembershipInviteLink
+from apps.makerspaces.platform import module_enabled
+
+
+def plan_states_join_rule(makerspace, policy, plan_id, invite_code):
+    """Whether the plan being joined sets its own joining mode.
+
+    Such a plan is followed even where admission was never configured, so what its card
+    shows is what happens (decision 2280). Other requests keep the shipped flow.
+    """
+    if not module_enabled(makerspace, "membership"):
+        return False
+    link = None
+    if invite_code:
+        from apps.makerspaces.membership_invite_links import code_digest
+        link = MembershipInviteLink.objects.filter(makerspace=makerspace, code_digest=code_digest(invite_code)).first()
+    plan = link.plan if link and link.plan_id else None
+    if plan is None and plan_id not in (None, ""):
+        plan = listed_plans(makerspace).filter(pk=plan_id).first()
+    plan = plan or policy.default_plan
+    return bool(plan and plan.join_mode)
 
 
 def resolve_join(makerspace, user, policy, plan_id, invite_code):

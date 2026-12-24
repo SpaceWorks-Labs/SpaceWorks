@@ -89,3 +89,9 @@ describe("template spec editor", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "template_4", name: "लेज़र कटर" }));
   });
 });
+
+it("takes no more text than the server does (screens-02b-r2 F9)", () => {
+  show();
+  expect(screen.getByLabelText("Category")).toHaveAttribute("maxlength", "50");
+  expect(screen.getByLabelText("Description")).toHaveAttribute("maxlength", "500");
+});

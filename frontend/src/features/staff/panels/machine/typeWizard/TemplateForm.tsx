@@ -34,10 +34,10 @@ export function TemplateForm({ source, copy, takenKeys = [], saving, error: refu
       <label className="grid gap-1 text-sm">{t`Name`}<input className="desk-input" value={name} maxLength={100} required
         aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? nameId : undefined} onChange={event => setName(event.target.value)} />
         {nameTaken ? <span id={nameId} role="alert" className="text-sm text-danger">{nameTaken}</span> : null}</label>
-      <label className="grid gap-1 text-sm">{t`Category`}<input className="desk-input" value={category} maxLength={60} onChange={event => setCategory(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{t`Category`}<input className="desk-input" value={category} maxLength={50} onChange={event => setCategory(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Icon`}<input className="desk-input" value={icon} maxLength={40} onChange={event => setIcon(event.target.value)} /></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} />{t`Offer this template in the wizard`}</label>
-      <label className="grid gap-1 text-sm sm:col-span-2">{t`Description`}<textarea className="desk-input min-h-20" value={description} onChange={event => setDescription(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm sm:col-span-2">{t`Description`}<textarea className="desk-input min-h-20" value={description} maxLength={500} onChange={event => setDescription(event.target.value)} /></label>
     </div>
     <SpecEditor spec={spec} onChange={setSpec} problems={problems} serverSection={serverSection} serverText={error} />
     <p className="text-xs text-muted">{copy ? t`The copy starts with the same settings and can be changed above.` : t`Machine types already created from this template are not changed.`}</p>

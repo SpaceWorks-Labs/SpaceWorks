@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { LoadedForm } from "../../../LoadedForm";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { useApplyBookingDefaults, useSaveTypeSetup, useTypeSetup, type ApprovalMode, type TypeSetup } from "./typeSetupApi";
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
@@ -80,5 +81,5 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
 /** Step 7: booking defaults new bookable spaces of this type start with, and a one-time apply to the existing ones. */
 export function StepBookings({ ctx }: StepProps) {
   const setup = useTypeSetup(ctx.makerspaceId, ctx.machineType!.id);
-  return <LoadedForm query={setup}>{saved => <BookingsForm ctx={ctx} setup={saved} />}</LoadedForm>;
+  return <LoadedForm query={setup}>{saved => <WholeSpaceFieldset makerspaceId={ctx.makerspaceId}><BookingsForm ctx={ctx} setup={saved} /></WholeSpaceFieldset>}</LoadedForm>;
 }

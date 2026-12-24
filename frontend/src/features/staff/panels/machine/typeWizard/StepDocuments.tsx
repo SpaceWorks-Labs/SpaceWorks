@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LoadedForm } from "../../../LoadedForm";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { TypeDocuments } from "./TypeDocuments";
 import { useSaveTypeSetup, useTypeSetup, type TypeSetup } from "./typeSetupApi";
 import { useReportUnsaved } from "./unsavedStep";
@@ -45,7 +46,7 @@ export function StepDocuments({ ctx }: StepProps) {
   const type = ctx.machineType!;
   const setup = useTypeSetup(ctx.makerspaceId, type.id);
   return <div className="grid gap-5">
-    <LoadedForm query={setup}>{saved => <NotesForm ctx={ctx} setup={saved} />}</LoadedForm>
+    <LoadedForm query={setup}>{saved => <WholeSpaceFieldset makerspaceId={ctx.makerspaceId}><NotesForm ctx={ctx} setup={saved} /></WholeSpaceFieldset>}</LoadedForm>
     <TypeDocuments makerspaceId={ctx.makerspaceId} typeId={type.id} />
   </div>;
 }

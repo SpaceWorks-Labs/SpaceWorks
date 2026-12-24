@@ -6,6 +6,7 @@ import { BoxArt } from "../../../../../components/BoxSpinner";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { staffRequest } from "../../../../../lib/api";
 import { LoadedForm } from "../../../LoadedForm";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { freeKey } from "./freeKey";
 import type { IntakeFieldSpec } from "./templatesApi";
 import { useReportUnsaved } from "./unsavedStep";
@@ -93,6 +94,6 @@ export function IntakeFieldsEditor({ makerspaceId, typeId }: { makerspaceId: num
   return <section className="grid gap-3" aria-label={t`Intake fields`}>
     <h3 className="title-panel">{t`Questions for the member`}</h3>
     <LoadedForm query={saved} label={t`Loading intake fields…`}>{data =>
-      <IntakeForm key={typeId} makerspaceId={makerspaceId} typeId={typeId} saved={data.intake_schema?.fields ?? []} />}</LoadedForm>
+      <WholeSpaceFieldset makerspaceId={makerspaceId}><IntakeForm key={typeId} makerspaceId={makerspaceId} typeId={typeId} saved={data.intake_schema?.fields ?? []} /></WholeSpaceFieldset>}</LoadedForm>
   </section>;
 }

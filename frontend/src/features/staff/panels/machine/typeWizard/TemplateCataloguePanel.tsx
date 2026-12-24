@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { Badge, ConfirmDialog } from "../../../../../components/ui";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { TemplateForm } from "./TemplateForm";
 import { useDeleteTemplate, useSaveTemplate, useTemplates, type TypeTemplate } from "./templatesApi";
 
@@ -20,7 +21,7 @@ export function TemplateCataloguePanel({ makerspaceId }: { makerspaceId: number 
       <p className="text-sm text-muted">{t`Templates pre-fill the Add a machine type wizard. Save a customised copy of a built-in, or delete your copy to go back to the original.`}</p>
       {templates.isLoading ? <LogoLoader label={t`Loading templates…`} size={48} className="min-h-16 py-3" /> : null}
       {templates.isError ? <p role="alert" className="text-sm text-danger">{templates.error.message}</p> : null}
-      <ul className="grid gap-2">{(templates.data ?? []).map(row => <li key={`${row.key}-${row.id}`} className="grid gap-2 rounded-lg border border-line p-3">
+      <WholeSpaceFieldset makerspaceId={makerspaceId}><ul className="grid gap-2">{(templates.data ?? []).map(row => <li key={`${row.key}-${row.id}`} className="grid gap-2 rounded-lg border border-line p-3">
         {editing?.key === row.key ? <TemplateForm source={row} copy={editing.copy} takenKeys={(templates.data ?? []).map(item => item.key)} saving={save.isPending} error={save.error} onCancel={() => setEditing(null)} onSave={body => save.mutate(body, finish)} /> : <>
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words">{row.name}</strong>
             <span className="flex flex-wrap gap-1">{row.is_builtin && !row.customised ? <Badge tone="neutral">{t`Built-in`}</Badge> : row.customised ? <Badge tone="info">{t`Customised`}</Badge> : <Badge tone="accent">{t`Your template`}</Badge>}
@@ -30,7 +31,7 @@ export function TemplateCataloguePanel({ makerspaceId }: { makerspaceId: number 
             <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setEditing({ key: row.key, copy: false }); }}>{row.is_builtin && !row.customised ? t`Customise a copy` : t`Edit`}</button>
             <button type="button" className="desk-button-ghost min-h-11" onClick={() => { save.reset(); setEditing({ key: row.key, copy: true }); }}>{t`Duplicate as new`}</button>
             {!row.is_builtin || row.customised ? <button type="button" className="desk-button-danger min-h-11" onClick={() => setRemoving(row)}>{row.is_builtin ? t`Revert to built-in` : t`Delete`}</button> : null}</div></>}
-      </li>)}</ul>
+      </li>)}</ul></WholeSpaceFieldset>
       {remove.error ? <p role="alert" className="text-sm text-danger">{remove.error.message}</p> : null}
       <ConfirmDialog open={removing !== null} tone="danger" title={removing?.is_builtin ? t`Revert to the built-in template?` : t`Delete this template?`} confirmLabel={removing?.is_builtin ? t`Revert` : t`Delete`}
         message={t`Machine types already created from it are not changed.`} pending={remove.isPending} onCancel={() => setRemoving(null)}

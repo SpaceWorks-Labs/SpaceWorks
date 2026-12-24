@@ -1,14 +1,14 @@
 // screens-05 F6, F7, F12 and the copy suspicion: who wrote a message, typed text survives, lasting actions ask first.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TeamPage } from './TeamPage';
 import type { ProgrammeContext, Team } from './types';
 
-const { mutate, state, request } = vi.hoisted(() => ({ mutate: vi.fn(), request: vi.fn(), state: { team: null as unknown } }));
+const { mutate, state, request } = vi.hoisted(() => ({ mutate: vi.fn(), request: vi.fn(), state: { team: null as unknown, error: null as Error | null } }));
 vi.mock('./useTeams', () => ({
-  useTeams: () => ({ key: [], teams: { isLoading: false, error: null, data: { results: [state.team] }, refetch: vi.fn() },
+  useTeams: () => ({ key: [], teams: { isLoading: false, error: state.error, data: { results: [state.team] }, refetch: vi.fn() },
     action: { mutate, isPending: false, error: null } }),
 }));
 vi.mock('../../../lib/api', async original => ({ ...(await original<typeof import('../../../lib/api')>()), memberRequest: request }));
@@ -24,7 +24,7 @@ const tree = (client: QueryClient) => <QueryClientProvider client={client}><Memo
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 beforeEach(() => {
-  mutate.mockReset(); state.team = team();
+  mutate.mockReset(); state.team = team(); state.error = null;
   request.mockReset(); request.mockResolvedValue({ count: 0, results: [], next: null, previous: null });
 });
 
@@ -47,6 +47,32 @@ describe('team page', () => {
     state.team = team({ version: 8, seeking_members: false });
     view.rerender(tree(queries));
     expect(screen.getByLabelText('Finder introduction')).toHaveValue('We build better boats');
+    expect(screen.getByText('You have unsaved changes.')).toBeVisible();
+  });
+
+  it('keeps the page and the typed text when one refresh fails (r2 F5)', () => {
+    const queries = client(), view = render(tree(queries));
+    fireEvent.change(screen.getByLabelText('Finder introduction'), { target: { value: 'We build better boats' } });
+    state.error = new TypeError('Failed to fetch');
+    view.rerender(tree(queries));
+    expect(screen.getByText("Couldn't refresh.")).toBeVisible();
+    expect(screen.getByLabelText('Finder introduction')).toHaveValue('We build better boats');
+    state.error = null;
+    view.rerender(tree(queries));
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+    expect(screen.getByLabelText('Finder introduction')).toHaveValue('We build better boats');
+  });
+
+  it('keeps what was typed while a save ran, and says it is unsaved (r2 F5)', () => {
+    const queries = client(), view = render(tree(queries));
+    const intro = () => screen.getByLabelText('Finder introduction');
+    fireEvent.change(intro(), { target: { value: 'First' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save team' }));
+    fireEvent.change(intro(), { target: { value: 'First and second' } });
+    act(() => { mutate.mock.calls[0][1].onSuccess({}); });
+    state.team = team({ version: 8, finder_intro: 'First' });
+    view.rerender(tree(queries));
+    expect(intro()).toHaveValue('First and second');
     expect(screen.getByText('You have unsaved changes.')).toBeVisible();
   });
 

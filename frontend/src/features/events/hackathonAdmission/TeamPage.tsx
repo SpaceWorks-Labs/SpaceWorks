@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { DetailLayout } from '../../../components/layouts'
+import { blockingError, refreshFailedCallout } from '../../../components/layouts/refreshFailure'
 import { ActionControl, ErrorText, StatusBadge } from '../../../components/ui'
 import { AdmissionArtwork } from './AdmissionArtwork'
 import { TeamComments } from './TeamComments'
@@ -20,11 +21,14 @@ export function TeamPage({ context, accountId, inviteUrl }: { context: Programme
   const team = teams.data?.results[0]
   const together = team?.team_mode === 'team_together'
   const link = useCopyText()
+  // screens-05-r2 F5: a failed refresh keeps the loaded team and the text typed into it; only a first load or a refusal replaces the page.
+  const failure = blockingError(teams) ? teams.error : null
   const send = (suffix: string, body: Record<string, unknown> = {}, method: 'POST' | 'PATCH' = 'POST', onDone?: () => void) => action.mutate({
     suffix: '/teams/' + (team ? team.id + '/' : '') + suffix,
     body: { expected_version: team?.version ?? 0, ...body }, method }, { onSuccess: () => onDone?.() })
   return <DetailLayout title={team?.name ?? t`Your hackathon team`} state={teams.isLoading ? { status: 'loading' }
-    : teams.error ? { status: 'error', error: teams.error.message, onRetry: isRetryable(teams.error) ? () => { void teams.refetch() } : undefined } : { status: 'ready' }}
+    : failure ? { status: 'error', error: failure.message, onRetry: isRetryable(failure) ? () => { void teams.refetch() } : undefined } : { status: 'ready' }}
+    banner={refreshFailedCallout(teams)}
     status={team ? <StatusBadge status={team.state} label={teamStateLabel(team.state)} /> : undefined}
     main={<div className="grid gap-5">
       {action.error ? <ErrorText message={commandErrorText(action.error)} /> : null}

@@ -8,19 +8,28 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // Uses the existing authenticated phone-link OTP flow; verification never grants consent.
+const PHONE = /^\+[1-9][0-9]{7,14}$/;
+/** People type numbers with spaces, dashes and brackets; the server takes only the digits after "+". */
+const compact = (phone: string) => phone.replace(/[\s().-]/g, "");
+
 export function MemberPhoneVerification() {
   const client = useQueryClient();
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [badFormat, setBadFormat] = useState(false);
   const start = useMutation({ mutationFn: () => memberRequest<{ detail: string }>("/auth/phone/link/start", {
-    method: "POST", body: JSON.stringify({ phone }),
-  }), onSuccess: () => { setSentTo(phone); setCode(""); confirm.reset(); } });
+    method: "POST", body: JSON.stringify({ phone: compact(phone) }),
+  }), onSuccess: () => { setSentTo(compact(phone)); setCode(""); confirm.reset(); } });
   const confirm = useMutation({ mutationFn: () => memberRequest<{ phone_e164: string; verified: boolean }>("/auth/phone/link/confirm", {
     method: "POST", body: JSON.stringify({ phone: sentTo, code }),
   }), onSuccess: () => { setPhone(""); setCode(""); setSentTo(""); return client.invalidateQueries({ queryKey: ["notify-contract"] }); } });
   const pending = start.isPending || confirm.isPending;
-  const send = () => { if (!pending) { confirm.reset(); start.mutate(); } };
+  const send = () => {
+    if (pending) return;
+    if (!PHONE.test(compact(phone))) { setBadFormat(true); return; }
+    confirm.reset(); start.mutate();
+  };
   const check = () => { if (!pending && sentTo) confirm.mutate(); };
   const error = start.error || confirm.error;
   const fields = placeFieldErrors(error, sentTo ? ["phone", "code"] : ["phone"]);
@@ -28,8 +37,9 @@ export function MemberPhoneVerification() {
     <h2 className="title-panel">{t`Verify your phone`}</h2>
     <p className="text-sm text-muted">{t`Link your own number using a verification code, then choose SMS consent under Channels. WhatsApp needs its own connection proof.`}</p>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); send(); }}>
-      <Field label={t`Phone number (E.164)`} error={fields.on("phone")}><input className="desk-input" type="tel" autoComplete="tel" maxLength={32} value={phone} disabled={pending} required pattern="\+[1-9][0-9]{7,14}"
-        onChange={event => { setPhone(event.target.value); setSentTo(""); start.reset(); confirm.reset(); }} /></Field>
+      <Field label={t`Phone number`} hint={t`Include the country code, for example +91 98470 12345.`}
+        error={badFormat ? t`Start with + and your country code, then the number.` : fields.on("phone")}><input className="desk-input" type="tel" autoComplete="tel" maxLength={32} value={phone} disabled={pending} required
+        onChange={event => { setPhone(event.target.value); setBadFormat(false); setSentTo(""); start.reset(); confirm.reset(); }} /></Field>
       <button className="desk-button w-fit" disabled={pending}>{start.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send verification code`}</button>
     </form>
     {sentTo ? <form className="grid gap-3" onSubmit={event => { event.preventDefault(); check(); }}>

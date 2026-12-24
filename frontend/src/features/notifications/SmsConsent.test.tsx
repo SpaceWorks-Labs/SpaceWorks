@@ -63,7 +63,7 @@ it("verifies a phone through the link flow and refreshes channels without subscr
   });
   const { client } = renderMessaging(<MemberPhoneVerification />);
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  fireEvent.change(screen.getByLabelText("Phone number (E.164)"), { target: { value: "+14155550101" } });
+  fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+14155550101" } });
   fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
   fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "012345" } });
   fireEvent.click(screen.getByRole("button", { name: "Verify phone" }));

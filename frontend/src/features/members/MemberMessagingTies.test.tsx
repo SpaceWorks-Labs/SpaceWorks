@@ -64,7 +64,7 @@ describe("account-only messaging admission", () => {
   it("allows account-only owners to reach phone verification", async () => {
     mount("phone");
     expect(await screen.findByRole("heading", { name: "Verify your phone" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Phone number (E.164)" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Phone number" })).toBeInTheDocument();
   });
 
   it("hides the section after the API refuses a refreshed tie, including cached data", async () => {

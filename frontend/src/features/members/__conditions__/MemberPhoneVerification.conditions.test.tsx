@@ -21,7 +21,7 @@ const confirm = "/auth/phone/link/confirm";
 const phone = "+12025550100";
 
 function enterPhone() {
-  const input = screen.getByLabelText("Phone number (E.164)");
+  const input = screen.getByLabelText("Phone number");
   fireEvent.change(input, { target: { value: phone } });
   fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
   return input;
@@ -50,13 +50,27 @@ it("sends one code, verifies that number and refreshes notification channels", a
   expect(screen.queryByLabelText("Verification code")).toBeNull();
 });
 
+it("takes a number typed with spaces and explains one without a country code (screens-05 F17)", async () => {
+  request.mockResolvedValue({ detail: "Verification code sent." });
+  show(<MemberPhoneVerification />);
+  const input = screen.getByLabelText("Phone number"), send = screen.getByRole("button", { name: "Send verification code" });
+  fireEvent.change(input, { target: { value: "98470 12345" } });
+  fireEvent.click(send);
+  expect(input).toHaveAccessibleDescription(expect.stringContaining("Start with + and your country code, then the number."));
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "+91 98470-12345" } });
+  fireEvent.click(send);
+  expect(await screen.findByText("Verification code sent.")).toBeVisible();
+  expect(request).toHaveBeenCalledWith(start, { method: "POST", body: JSON.stringify({ phone: "+919847012345" }) });
+});
+
 it("places phone validation on the number and does not offer Retry", async () => {
   const detail = "Enter the number in full international format, starting with + and the country code (for example +14155552671).";
   request.mockRejectedValue(new StructuredApiError(400, { phone: [detail] }));
   show(<MemberPhoneVerification />);
   const input = enterPhone();
   expect(await screen.findByText(detail)).toBeVisible();
-  expect(input).toHaveAccessibleDescription(detail);
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(detail));
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
 

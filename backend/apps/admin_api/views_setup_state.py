@@ -1,5 +1,5 @@
 """Read-only first-run progress, derived from tenant rows rather than browser ticks."""
-from django.db.models import F
+from django.db.models import F, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -23,10 +23,16 @@ class SetupStateSerializer(serializers.Serializer):
     modules_chosen = serializers.BooleanField()
 
 
+def invitations_of_others(user):
+    """Invitations this person did not receive: being invited yourself is not "staff invited" (decision 2263c)."""
+    return StaffInvitation.objects.filter(revoked_at__isnull=True).exclude(Q(accepted_by=user) | Q(account=user))
+
+
 class MakerspaceSetupStateView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Makerspaces"], summary="Read derived makerspace setup progress",
+                   description="`staff_invited` counts invitations of other people, not the caller's own.",
                    request=None, responses={200: SetupStateSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         action = rbac.Action.MANAGE_MAKERSPACE
@@ -40,7 +46,7 @@ class MakerspaceSetupStateView(APIView):
             "logo_set": bool(space.logo_key),
             "hours_set": bool(hours.get("weekly") or hours.get("exceptions")),
             "first_item_added": scoped(InventoryProduct.objects.all()).exists(),
-            "staff_invited": scoped(StaffInvitation.objects.filter(revoked_at__isnull=True)).exists(),
+            "staff_invited": scoped(invitations_of_others(request.user)).exists(),
             # Defaults are installed automatically: they do not prove a choice.
             "modules_chosen": scoped(AuditLog.objects.filter(
                 action="makerspace.capabilities_changed", meta__before__has_key="modules", meta__after__has_key="modules",

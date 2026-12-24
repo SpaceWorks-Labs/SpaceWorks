@@ -56,6 +56,21 @@ def test_setup_progress_is_tenant_scoped_and_derived():
     assert all(response.data.values())
 
 
+@pytest.mark.parametrize("own", ["accepted_by", "account"])
+def test_an_invited_owner_has_not_invited_staff_yet(own):
+    """Decision 2263c: guided setup must open for an owner who came in through an invitation."""
+    space = make_space(f"ux-setup-invited-{own.replace('_', '-')}")
+    manager = make_member(f"ux-setup-invited-{own}", space)
+    role = MakerspaceRole.objects.get(makerspace=space, slug="space_manager")
+    common = {"makerspace": space, "role": role, "created_by": manager, "email_ciphertext": "",
+              "expires_at": timezone.now() + timedelta(days=1)}
+    StaffInvitation.objects.create(**common, **{own: manager}, accepted_at=timezone.now(), token_digest="b" * 64)
+    client = authenticated_client(manager)
+    assert client.get(setup_url(space)).data["staff_invited"] is False
+    StaffInvitation.objects.create(**common, token_digest="c" * 64)
+    assert client.get(setup_url(space)).data["staff_invited"] is True
+
+
 def test_inventory_manager_cannot_read_setup_state():
     space = make_space("ux-setup-denied")
     actor = make_member("ux-inventory-only", space, membership_role=MakerspaceMembership.Role.INVENTORY_MANAGER)

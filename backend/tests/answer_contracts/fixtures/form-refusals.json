@@ -1,0 +1,22 @@
+{
+  "old_revision": {
+    "status": 409,
+    "body": {
+      "code": "form_revision_changed",
+      "detail": "Review the current form revision.",
+      "fields": {},
+      "form": {
+        "schema_version": "2",
+        "form_id": "registration-4",
+        "revision": "2"
+      }
+    }
+  },
+  "version_one_request": {
+    "status": 400,
+    "body": {
+      "code": "operation_required",
+      "detail": "The questions of this event changed. Load the page again and check the answers."
+    }
+  }
+}

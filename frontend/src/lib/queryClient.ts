@@ -1,15 +1,15 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
-import { isVersionConflict } from "./api/errors";
+import { isFormChanged, isVersionConflict } from "./api/errors";
 import { onSessionCleared, type SessionContext } from "./api/sessionContext";
 
 /**
  * UI-EDIT-B (decision 1121): a write refused because someone saved the same record first (`stale_version` and its
- * siblings) reloads every query on screen, so the next save carries the current version. Forms keep their draft in
+ * siblings, or a form whose questions changed) reloads every query on screen, so the next save carries the current version. Forms keep their draft in
  * component state, so the person's input survives the reload; the error copy says the latest version is loaded.
  */
 export function reloadOnVersionConflict(client: QueryClient) {
   return (error: unknown) => {
-    if (isVersionConflict(error)) void client.invalidateQueries();
+    if (isVersionConflict(error) || isFormChanged(error)) void client.invalidateQueries();
   };
 }
 

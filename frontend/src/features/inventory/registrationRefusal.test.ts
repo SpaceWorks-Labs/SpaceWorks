@@ -19,3 +19,9 @@ it.each([
   expect(text).toBe(sentence);
   expect(text).not.toContain("raw server detail");
 });
+
+it("persona-fx-public r4 F2: a blank invitation code is told the address isn't on the list, never that a code failed", () => {
+  const refusal = new StructuredApiError(404, { code: "invitation_invalid", detail: "Invitation not found." });
+  expect(registrationRefusal(refusal, { codeEntered: false })).toBe("Your account's email address isn't on the invitation list. Enter your invitation code, or ask the organiser.");
+  expect(registrationRefusal(refusal, { codeEntered: true })).toBe("That invitation code can't be used. Check it, or ask the organiser for a new one.");
+});

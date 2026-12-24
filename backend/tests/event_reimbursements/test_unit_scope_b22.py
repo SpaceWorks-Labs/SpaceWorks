@@ -12,6 +12,7 @@ from apps.accounts import reauthentication
 from apps.accounts.models import User
 from apps.event_reimbursements import award_workflow, claim_workflow
 from apps.event_reimbursements.models import GrantAward, GrantRequest
+from apps.event_reimbursements.projections import member_summary
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit, StaffUnitScope
 from apps.payments.event_payouts.errors import PayoutError
@@ -133,6 +134,8 @@ def test_a_pause_gives_time_back_to_open_offers_and_unclaimed_awards(world, monk
     award.refresh_from_db(); world.programme.refresh_from_db()
     assert timedelta(hours=23) < claim_due(award, world.programme) - due <= timedelta(days=1, minutes=1)
     assert award.calculation_snapshot == snapshot  # what was accepted stays as evidence
+    shown = member_summary(world.event, world.owner)["award"]["claim_due_at"]
+    assert shown == award.claim_due_at and shown > due  # the member reads the moved date (r2 F6)
     assert ReimbursementWorkItem.objects.get(award=award, kind="claim_open", state="pending").due_at == world.event.ends_at
 
 

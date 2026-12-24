@@ -38,6 +38,7 @@ class AwardDetail(s.Serializer):
     amount_minor = s.IntegerField()
     currency = s.CharField()
     accept_by = s.DateTimeField()
+    claim_due_at = s.DateTimeField(help_text="The deadline to file the claim, moved later by a pause of the programme.")
     due_revision = s.IntegerField()
     award_revision = s.IntegerField()
     rule_revision = s.IntegerField()

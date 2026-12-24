@@ -50,7 +50,7 @@ def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset()
         pool = award.pool if award else read_pool(row.programme, row.kind)  # G14
         value.update(budget={"pool_id": pool.pk, "pool_version": pool.version,
             "available_minor": pool.total_minor - pool.reserved_minor - pool.committed_minor},
-            award=award_detail(award) if award else None)
+            award=award_detail(award, row.programme) if award else None)
         from .staff_projection import request_extras
         value.update(request_extras(row, award))
         if row.member_id in own_ids:
@@ -58,9 +58,10 @@ def request_detail(row, *, sensitive=False, screening=False, own_ids=frozenset()
     return value
 
 
-def award_detail(row):
+def award_detail(row, programme):
+    from .accepted_policy import claim_due
     return {"id": row.pk, "uuid": str(row.uuid), "version": row.version, "state": row.state,
-        "amount_minor": row.amount_minor, "currency": row.currency, "accept_by": row.accept_by,
+        "amount_minor": row.amount_minor, "currency": row.currency, "accept_by": row.accept_by, "claim_due_at": claim_due(row, programme),
         "due_revision": row.due_revision, "award_revision": row.revisions.order_by("-revision").first().revision,
         "rule_revision": row.rule_revision, "calculation_snapshot": row.calculation_snapshot,
         "accepted_at": row.accepted_at, "reason_code": row.reason_code}
@@ -155,7 +156,7 @@ def member_summary(event, actor):
     return {"available": available, "programme": programme_detail(programme),
         "request_context": context(programme) if available else None,
         "request": request_detail(row, sensitive=True) if row else None,
-        "award": award_detail(award) if award else None,
+        "award": award_detail(award, programme) if award else None,
         "claim": claim_detail(claim, owner=True) if claim else None,
         "allowed_actions": (["create_request"] if available and row is None else []) +
             (["accept_award", "decline_award"] if available and award and award.state == "offered"

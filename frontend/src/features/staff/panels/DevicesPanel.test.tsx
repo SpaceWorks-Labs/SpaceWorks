@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations } from "../../../test/axe";
@@ -16,7 +17,7 @@ const enrollment = { enrollment_id: "grant-1", device_id: device.id, purpose: "r
 const listing = { count: 1, next: null, previous: null, results: [device] };
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return { client, ...render(<QueryClientProvider client={client}><DevicesPanel makerspaceId={7} /></QueryClientProvider>) };
+  return { client, ...render(<QueryClientProvider client={client}><MemoryRouter><DevicesPanel makerspaceId={7} /></MemoryRouter></QueryClientProvider>) };
 }
 beforeEach(() => {
   staffRequest.mockReset();
@@ -54,6 +55,8 @@ describe("Devices identity panel", () => {
     expect(JSON.stringify(sessionStorage)).not.toContain(enrollment.token);
     expect(window.location.href).not.toContain(enrollment.token);
     fireEvent.keyDown(document, { key: "Escape" });
+    // screens-02a F9: the token is shown once, so leaving before copying it asks first.
+    fireEvent.click(await screen.findByRole("button", { name: "Leave task" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "One-time device enrollment" })).not.toBeInTheDocument());
     expect(rotate).toHaveFocus();
   });
@@ -148,4 +151,10 @@ describe("Devices create guards (UX-B 1.0.0)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create device" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This space has reached its device limit.");
   });
+});
+
+it("says what Rotate key does before it is pressed (screens-02a F7)", async () => {
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: /Bench printer/ }));
+  expect(await screen.findByText("The device keeps working with its current key until it is enrolled again with the new one-time token.")).toBeVisible();
 });

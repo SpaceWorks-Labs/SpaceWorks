@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useExitingItems } from "../../lib/motion";
 import { dismissToast, holdToast, releaseToast, toastStore, undoToast } from "./toastStore";
 import { BoxArt } from "../BoxSpinner";
@@ -33,10 +34,12 @@ export function ToastHost() {
     // A separate DOM update announces repeated messages too, without moving focus.
     timer.current = setTimeout(() => setAnnouncement({ text: changed.message, error: changed.tone === "error" }), 50);
   }, [rows]);
-  return <>
+  // At the end of <body> and above every dialog layer (z-50, camera z-100): an Undo must stay usable while a dialog
+  // is open. `data-toast-host` lets trapDialogFocus (dialogFocus.ts) include these buttons in the Tab order.
+  return createPortal(<div data-toast-host style={{ display: "contents" }}>
     <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement.error ? "" : announcement.text}</div>
     <div className="sr-only" role="alert" aria-atomic="true">{announcement.error ? announcement.text : ""}</div>
-    <aside aria-label={t`Notifications`} className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 grid max-h-[60dvh] w-[min(24rem,calc(100vw-2rem))] gap-2 overflow-y-auto overflow-x-clip overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <aside aria-label={t`Notifications`} className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[110] grid max-h-[60dvh] w-[min(24rem,calc(100vw-2rem))] gap-2 overflow-y-auto overflow-x-clip overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {shown.map(({ item: row, leaving }) => <div key={row.id} data-state={leaving ? "closed" : "open"} inert={leaving} className="sw-fx-toast desk-panel border-outline shadow-overlay p-4"
         onMouseEnter={() => hold(row.id, "hover", true)} onMouseLeave={() => hold(row.id, "hover", false)}
         onFocus={() => hold(row.id, "focus", true)}
@@ -49,5 +52,5 @@ export function ToastHost() {
         </div>
       </div>)}
     </aside>
-  </>;
+  </div>, document.body);
 }

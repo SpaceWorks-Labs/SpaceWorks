@@ -37,6 +37,36 @@ afterEach(() => {
 });
 
 describe("dialog focus store", () => {
+  it.each([["lower", [0, 1]], ["upper", [1, 0]]])("returns focus into the drawer when both layers left the page first, %s popped first", (_name, order) => {
+    const drawer = document.createElement("div");
+    const opener = document.createElement("button");
+    drawer.append(document.createElement("button"), opener);
+    const drawerLayer = addLayer("1");
+    drawerLayer.append(drawer);
+    tokens.push(pushDialog({ previousFocus: null, getPanel: () => drawer, getLayer: () => drawerLayer }));
+    const layers = [addLayer("2"), addLayer("3")];
+    const inside = document.createElement("button");
+    layers[0].append(inside);
+    const pair = [pushLayer(layers[0], opener), pushLayer(layers[1], inside)];
+    layers.forEach(layer => layer.remove());
+    order.forEach(index => popDialog(pair[index]));
+    consumePendingRestore(drawer);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("returns focus to the opener when a dialog and the question above it close together (screens-02a F9)", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    const flow = pushLayer(addLayer("1"), opener);
+    const inside = document.createElement("button");
+    document.body.append(inside);
+    const question = pushLayer(addLayer("2"), inside);
+    inside.remove();
+    popDialog(flow);
+    popDialog(question);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("tracks the top through push and order-independent, idempotent pops", () => {
     const first = pushLayer(addLayer("10"));
     const second = pushLayer(addLayer("20"));

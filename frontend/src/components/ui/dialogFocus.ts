@@ -24,24 +24,27 @@ export function focusFirstDialogElement(panel: HTMLElement) {
   target.focus();
 }
 
+const tabStops = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>(focusableSelector))
+  .filter((item) => !item.hasAttribute("disabled") && !item.closest("[inert]") && isRendered(item));
+
+/** Keeps Tab inside the dialog, plus the toasts shown above it: an Undo has a time limit, so it stays reachable. */
 export function trapDialogFocus(event: KeyboardEvent, panel: HTMLElement) {
   if (event.key !== "Tab") return;
-  const items = Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector))
-    .filter((item) => !item.hasAttribute("disabled") && isRendered(item));
+  const own = tabStops(panel);
+  const host = document.querySelector<HTMLElement>("[data-toast-host]");
+  const toasts = host ? tabStops(host) : [];
+  const items = [...own, ...toasts];
   if (!items.length) {
     event.preventDefault();
     panel.focus();
     return;
   }
-  const first = items[0];
-  const last = items[items.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
+  // The two groups are apart in the document, so moving between them (and around the end) is done here.
+  const edges = event.shiftKey ? [own[0], toasts[0]] : [own[own.length - 1], toasts[toasts.length - 1]];
+  const current = document.activeElement as HTMLElement;
+  if (!edges.includes(current)) return;
+  event.preventDefault();
+  items[(items.indexOf(current) + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
 }
 
 export type DialogEntry = {
@@ -114,17 +117,23 @@ export function popDialog(token: symbol) {
   const index = stack.findIndex((entry) => entry.token === token);
   if (index === -1) return;
 
-  const wasTopmost = topToken === token;
+  const before = topToken;
   const [entry] = stack.splice(index, 1);
+  // A dialog closed under another one (a "Leave this task?" question): the upper one was opened from inside it,
+  // so it takes over where focus goes back to. Otherwise that place is lost (screens-02a F9).
+  if (before !== token && stack[index]) stack[index].previousFocus = entry.previousFocus;
   recomputeTop();
 
-  if (wasTopmost) {
+  // Two dialogs unmounted together leave the page before either is popped, so the top can change on the lower one's turn.
+  if (topToken !== before) {
     if (topToken === null) {
       pendingRestore = null;
       restoreFocus(entry.previousFocus);
     } else {
       pendingRestore = { previousFocus: entry.previousFocus };
     }
+  } else if (pendingRestore && !pendingRestore.previousFocus?.isConnected) {
+    pendingRestore = { previousFocus: entry.previousFocus };
   }
 
   notifyListeners();

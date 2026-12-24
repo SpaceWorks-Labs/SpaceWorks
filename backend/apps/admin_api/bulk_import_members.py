@@ -33,6 +33,8 @@ ALIASES = {
 }
 _PHONE = re.compile(r"[^\d+]")
 PREVIEW_ROWS = 50
+OPEN_INVITATION_STATES = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                          "accepted_awaiting_form", "held")
 
 
 def suggest_mapping(headers):
@@ -129,12 +131,18 @@ def existing_state(makerspace, actor=None):
     members = narrow_memberships(MakerspaceMembership.objects.filter(makerspace=makerspace, status="active"),
                                  actor, makerspace.pk, "manage_members")
     member_emails = {(email or "").strip().lower() for email in members.values_list("user__email", flat=True)}
-    pending, numbers, blocked, visible = {}, {}, set(), None
+    pending, numbers, blocked, visible, stale = {}, {}, set(), None, []
     if actor is not None:
         from apps.admin_api.bulk_import_members_units import in_scope_imports
         visible = set(in_scope_imports(actor, makerspace, ImportedMember.objects.filter(makerspace=makerspace))
                       .values_list("pk", flat=True))
-    for row in ImportedMember.objects.filter(makerspace=makerspace).exclude(status=ImportedMember.Status.CANCELLED):
+    rows = ImportedMember.objects.filter(makerspace=makerspace).exclude(status=ImportedMember.Status.CANCELLED)
+    for row in rows.select_related("invitation"):
+        # `invited` only while the invitation is open: a withdrawn or lapsed one is imported afresh.
+        if row.status == ImportedMember.Status.INVITED and not (
+                row.invitation and row.invitation.state in OPEN_INVITATION_STATES):
+            stale.append(row)
+            continue
         if row.status in (ImportedMember.Status.INVITED, ImportedMember.Status.RECORD_ONLY) and row.email:
             pending[row.email.lower()] = row
             if visible is not None and row.pk not in visible:  # another unit's row is never overwritten
@@ -147,7 +155,7 @@ def existing_state(makerspace, actor=None):
         if plan.slug:
             plans[plan.slug.lower()] = plan
     return {"member_emails": member_emails, "pending": pending, "numbers": numbers, "plans": plans,
-            "blocked": blocked}
+            "blocked": blocked, "stale": stale}
 
 
 def counts(planned):

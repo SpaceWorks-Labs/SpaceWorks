@@ -21,6 +21,14 @@ def pending_import_for(row):
         invitation=row, status=ImportedMember.Status.INVITED).first()
 
 
+def cancel_import_for(row):
+    """An invitation closed without being accepted ends its import: the next import of them invites again."""
+    imported = pending_import_for(row)
+    if imported is not None:
+        imported.status = ImportedMember.Status.CANCELLED
+        imported.save(update_fields=["status", "updated_at"])
+
+
 def _open_term(user, membership, imported, space):
     from apps.makerspaces.membership_plan_services import create_term
     plan, now = imported.plan, timezone.now()

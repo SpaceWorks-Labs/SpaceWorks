@@ -15,7 +15,7 @@ Audited once as `membership.imported` with counts, the batch id and the source k
 """
 from django.db import transaction
 
-from apps.admin_api.bulk_import_members import existing_state, plan_rows
+from apps.admin_api.bulk_import_members import OPEN_INVITATION_STATES, existing_state, plan_rows
 from apps.audit import services as audit
 from apps.makerspaces.membership_address_release import release_moved_address
 from apps.makerspaces.membership_features import require_membership_feature_locked
@@ -28,8 +28,7 @@ def _invite(actor, space, imported, role):
     from apps.makerspaces.notifications_p2_members import notify_invitation
     release_moved_address(actor, space, imported.email, None)  # a moved account's row must not keep the address
     if MembershipRequest.objects.filter(makerspace=space, invite_email=imported.email,
-                                        state__in=("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
-                                                  "accepted_awaiting_form", "held")).exists():
+                                        state__in=OPEN_INVITATION_STATES).exists():
         return False
     request = MembershipRequest.objects.create(
         makerspace=space, user=None, invite_email=imported.email, kind=MembershipRequest.Kind.INVITE,
@@ -49,6 +48,15 @@ def _fill(imported, data, plans):
     imported.external_number = data["member_number"]
     imported.plan = plans.get(data["plan"].lower()) if data["plan"] else None
     imported.starts_on, imported.ends_on = data["starts_on"], data["ends_on"]
+
+
+def _retire(stale, data):
+    """Cancel dead import rows this new one replaces; a member number is unique among rows not cancelled."""
+    for row in stale:
+        if row.status != ImportedMember.Status.CANCELLED and (
+                row.email.lower() == data["email"] or (row.external_number and row.external_number == data["member_number"])):
+            row.status = ImportedMember.Status.CANCELLED
+            row.save(update_fields=["status", "updated_at"])
 
 
 def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), skip_rows=(),
@@ -78,6 +86,7 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
                 imported = ImportedMember(makerspace=space, batch=batch, email=data["email"], created_by=actor,
                                           status=ImportedMember.Status.RECORD_ONLY if record_only
                                           else ImportedMember.Status.INVITED)
+                _retire(state["stale"], data)
                 _fill(imported, data, state["plans"])
                 imported.save()
                 if not record_only and not _invite(actor, space, imported, role):

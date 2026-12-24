@@ -104,6 +104,8 @@ def revoke_request(actor, request, reason=""):
                                           "accepted_awaiting_form", "held")
         if open_request:
             close_admission(actor, request, "revoked")
+            from apps.makerspaces.membership_import_accept import cancel_import_for
+            cancel_import_for(request)
         request.state = MembershipRequest.State.REVOKED
         request.decided_by = actor
         request.decided_at = timezone.now()

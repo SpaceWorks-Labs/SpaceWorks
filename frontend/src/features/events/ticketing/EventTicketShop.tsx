@@ -15,6 +15,7 @@ import { basketNeedsOption, basketRequest, emptyBasket, TicketShopPicker, type B
 import {
   fetchShop, placeOrder, policyLine, quoteOrder, ticketingKeys, unlockShop, type OrderQuote, type OrderRequest, type TicketShop,
 } from "./ticketingApi";
+import { useLeavingPage } from "./useLeavingPage";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 const MESSAGES: Record<string, string> = {
@@ -45,6 +46,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const client = useQueryClient();
   const attempt = useRef<{ signature: string; key: string; body: OrderRequest } | null>(null);
   const inFlight = useRef(false);
+  const { leaving, leave } = useLeavingPage();
   const [basket, setBasket] = useState<Basket>(emptyBasket);
   const [codes, setCodes] = useState("");
   const [promo, setPromo] = useState("");
@@ -68,10 +70,10 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   const pay = useMutation({
     mutationFn: ({ body, key }: { body: OrderRequest; key: string }) => placeOrder(makerspaceId, eventId, body, key),
     onSuccess: result => {
-      attempt.current = null;
+      // The key stays until the basket changes: a second press gets this same order back, never a second one (screens-05-r2 F2).
       void client.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
       const url = safeExternalUrl(result.checkout_url);
-      window.location.assign(url ?? ordersHref(result.order.id));
+      leave(url ?? ordersHref(result.order.id));
     },
     onError: error => {
       if (error instanceof StructuredApiError && error.code === "price_changed") clearQuote();
@@ -96,8 +98,9 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
   // UIUX-AUDIT-1.0.0 (UX-A): a signed-out buyer signs in here instead of reading "Sign in to buy tickets." with no way to.
   const needsSignIn = [review.error, pay.error].some(error => error instanceof StructuredApiError && error.status === 401);
   const chosen = basketRequest(basket, shop.ticket_types).tickets.length > 0;
+  const placing = pay.isPending || leaving;
   const change = (next: Basket) => { setBasket(next); clearQuote(); };
-  return <fieldset className="grid min-w-0 gap-4" disabled={pay.isPending || review.isPending}>
+  return <fieldset className="grid min-w-0 gap-4" disabled={placing || review.isPending}>
     <TicketShopPicker tickets={shop.ticket_types} addons={shop.addons} currency={shop.currency}
       orderMax={shop.max_tickets_per_order} basket={basket} onChange={change} free={free} checkOptions={checkOptions} />
     <details className="grid gap-2"><summary className="cursor-pointer text-sm font-semibold">{t`Have a code?`}</summary>
@@ -118,8 +121,8 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
       onAuthenticated={() => { review.reset(); pay.reset(); setAuthMode(null); setSession("authenticated"); }} /></AccountPanelSection>
       : review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} />
       : session === "anonymous" ? <AccountNotice action="order" onOpen={setAuthMode} /> : null}
-    {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={submit}>
-      {pay.isPending ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
+    {quote ? <button type="button" className="desk-button-brand w-full" disabled={placing} onClick={submit}>
+      {placing ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
       : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={reviewBasket}>
         {review.isPending ? <><BoxArt size={16} mono />{t`Pricing…`}</> : t`Review order`}</button>}
   </fieldset>;

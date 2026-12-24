@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api";
 import { EventTicketShop } from "./EventTicketShop";
@@ -65,5 +65,36 @@ describe("event ticket shop recovery", () => {
     show();
     expect(await screen.findByText("Tickets are not on sale.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+  });
+});
+
+// screens-05-r2 F2: the same basket is one order, however often the button is pressed.
+describe("a second press while the payment page opens", () => {
+  const original = window.location;
+  const assign = vi.fn();
+  beforeEach(() => { assign.mockReset(); Object.defineProperty(window, "location", { value: { ...original, assign }, writable: true, configurable: true }); });
+  afterEach(() => { Object.defineProperty(window, "location", { value: original, writable: true, configurable: true }); });
+  const keys = () => mocks.member.mock.calls.filter(([path]) => !String(path).endsWith("/quote/")).map(([, init]) => init.headers["Idempotency-Key"]);
+  const pressPay = async (times: number) => {
+    const button = await screen.findByRole("button", { name: "Continue to payment" });
+    fireEvent.click(button);
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(times));
+  };
+
+  it("stays busy until the page is left, repeats the same order after Back, and a new basket gets a new key", async () => {
+    mocks.member.mockImplementation((path: string) => Promise.resolve(path.endsWith("/quote/") ? quote : { order: { id: 44 }, checkout_url: "https://pay.example/x" }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "More Early bird" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    await pressPay(1);
+    expect(screen.getByRole("button", { name: /Placing order/ })).toBeDisabled();
+    fireEvent(window, new Event("pageshow")); // Back restored the page
+    await pressPay(2);
+    expect(keys()[1]).toBe(keys()[0]);
+    fireEvent(window, new Event("pageshow"));
+    fireEvent.click(await screen.findByRole("button", { name: "More Early bird" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    await pressPay(3);
+    expect(keys()[2]).not.toBe(keys()[0]);
   });
 });

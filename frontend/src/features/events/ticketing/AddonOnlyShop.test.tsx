@@ -43,4 +43,32 @@ describe('add-ons for a confirmed place (G9)', () => {
     const { container } = renderShop();
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
+
+  // screens-05-r2 F2: the same basket is one order, however often the button is pressed.
+  it('repeats the same order on a second press, and a new basket gets a new key', async () => {
+    publicEvent.approval = true;
+    const original = window.location, assign = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...original, assign }, writable: true, configurable: true });
+    quoteOrder.mockResolvedValue({ quote: { currency: 'inr', lines: [], subtotal: '500.00', discount_total: '0', total: '500.00', digest: 'd' },
+      promo_saving: null, seats: 0, policy: { text: '', overridden: false, terms: null } });
+    placeOrder.mockReset().mockResolvedValue({ order: { id: 5 }, checkout_url: 'https://pay.example/x' });
+    const press = async (times: number) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(times));
+      expect(screen.getByRole('button', { name: /Placing order/ })).toBeDisabled();
+      fireEvent(window, new Event('pageshow'));
+    };
+    renderShop();
+    fireEvent.click(await screen.findByRole('button', { name: 'More Event T-shirt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review add-ons' }));
+    await press(1);
+    await press(2);
+    fireEvent.click(await screen.findByRole('button', { name: 'More Event T-shirt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review add-ons' }));
+    await press(3);
+    const keys = placeOrder.mock.calls.map(call => call[3]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    Object.defineProperty(window, 'location', { value: original, writable: true, configurable: true });
+  });
 });

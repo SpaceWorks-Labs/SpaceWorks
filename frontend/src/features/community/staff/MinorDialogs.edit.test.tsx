@@ -62,6 +62,15 @@ it("removes a guardian only through its own confirmed action", async () => {
   expect(await posted()).toEqual({ user_id: 40, remove_guardian: true });
 });
 
+// screens-07 r2 F3: the old contact stayed under the new name without a word when no consent was on file.
+it("asks about the old contact when another guardian is named and no consent is on file", async () => {
+  const dialog = await openEdit({ consent_state: "none", current_consent_id: null as unknown as number });
+  expect(within(dialog).queryByText("Is this a different person?")).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
+  expect(within(dialog).getByText("Is this a different person?")).toBeVisible();
+  expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
+});
+
 // screens-07 r2 F1: the dialog promised online signing and nothing ever happened.
 it.each([[true, /We sent new@example.org a link to sign the consent online/], [false, /no link could be sent to new@example.org/]])(
   "says after saving whether the guardian got a link (%s)", async (sent, text) => {

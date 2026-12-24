@@ -9,6 +9,7 @@ import { errorText } from "../../showcase/errorText";
 import { ProjectCard } from "../../showcase/ProjectCard";
 import { MemberSkillRow } from "../../showcase/SkillsDirectory";
 import { PAGE_SIZE } from "../../showcase/types";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Hide (and restore) an abusive skill or project in THIS space's lists. The member's own profile is never changed. */
 export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
@@ -23,6 +24,7 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
   const projects = useStaffProjects(makerspaceId, q, page, kind === "projects");
   const { hide, restore } = useHideMutations(makerspaceId);
   const query = kind === "skills" ? skills : projects;
+  useStepBackPage(query, page, setPage);
   const count = query.data?.count ?? 0;
   const act = (target: HideTarget) => hide.mutate({ ...target, ...(reason.trim() ? { reason: reason.trim() } : {}) }, {
     onSuccess: () => setReason(current => current === reason ? "" : current),

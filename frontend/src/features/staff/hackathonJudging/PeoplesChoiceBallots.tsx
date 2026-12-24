@@ -4,11 +4,13 @@ import { ActionControl, EmptyState, ErrorBlock, Field, Pagination, StatusPill } 
 import { usePeoplesChoiceBallots } from './peoplesChoiceApi';
 import type { Scope } from './types';
 import { isRetryable } from '../../../lib/api/errors';
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Who voted, to spot throwaway or duplicate accounts. Never which project each person chose. */
 export function PeoplesChoiceBallots({ scope }: { scope: Scope }) {
   const [page, setPage] = useState(1);
   const { list, voidBallot } = usePeoplesChoiceBallots(scope, page);
+  useStepBackPage(list, page, setPage);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   return <section className="grid gap-3" aria-label={t`People's choice ballots`}>
     <h4 className="font-semibold">{t`Ballots`}</h4>

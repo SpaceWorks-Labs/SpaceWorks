@@ -13,6 +13,7 @@ import { columnLabel, filterLabel, listLabel, listLoadingLabel, listSearchLabel,
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Each list: its saved-view entity and the filters the server allows (anything else answers 400). */
 export const LISTS = {
@@ -65,6 +66,7 @@ function StaffList({ eventId, makerspaceId, list, canSaveViews, features }: { ev
   const shown = guests ? guestFilterKeys(features) : Object.keys(spec.filters);
   const rows = useQuery({ queryKey: ['event-staff-list', eventId, list, query, state.page, ...sessionScope()], gcTime: 0, retry: false,
     queryFn: () => staffRequest<EventStaffListPage>(`/admin/events/${eventId}/lists/${list}/?${query}${query ? '&' : ''}page=${state.page}`) });
+  useStepBackPage(rows, state.page, state.replacePage);
   // Ready-made guest filters with their counts, and the open check-in lists for the per-list filter.
   const presets = useQuery({ queryKey: ['event-staff-list-presets', eventId, list, ...sessionScope()], enabled: guests, retry: false,
     queryFn: () => staffRequest<{ results: ListPreset[] }>(`/admin/events/${eventId}/lists/${list}/presets/`) });

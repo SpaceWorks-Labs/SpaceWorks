@@ -11,6 +11,7 @@ import type { Scope } from './types';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { useClearOnAccessLoss } from '../../events/hackathonGallery/accessLoss';
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type SponsorProject = { snapshot_id: number; title: string; description: string; track_ids: number[]; asset_ids: number[];
   resumes: { asset_id: number; download_url: string }[]; links: { kind: string; url: string }[] };
@@ -21,6 +22,7 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: [...judgingKey(scope), 'sponsor', sponsorId, page], retry: false,
     queryFn: () => staffRequest<Page<SponsorProject> & { prizes: { id: number; version: number; name: string }[] }>(`/admin/events/${scope.eventId}/sponsors/${sponsorId}/submissions/?page=${page}`) });
+  useStepBackPage(query, page, setPage);
   const prizeOptions = prizes ?? query.data?.prizes ?? [];
   const { mutate } = useJudging(scope, false); const [prizeId, setPrizeId] = useState('');
   const [downloadError, setDownloadError] = useState<unknown>(null); const [pending, setPending] = useState(false);

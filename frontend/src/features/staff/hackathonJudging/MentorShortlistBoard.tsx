@@ -8,6 +8,7 @@ import { judgingKey } from './api';
 import type { Scope } from './types';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Signal = { team_id: number; team_name?: string; fresh_nominations: number; repeat_nominations: number;
   final_rating_count: number; final_rating_mean: string | null; top_two_picks: number };
@@ -15,6 +16,7 @@ export function MentorShortlistBoard({ scope }: { scope: Scope }) {
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: [...judgingKey(scope), 'mentor-signals', page], retry: false,
     queryFn: () => staffRequest<Page<Signal>>(`/admin/events/${scope.eventId}/judging-signals/?page=${page}`) });
+  useStepBackPage(query, page, setPage);
   return <section className="grid gap-4" aria-label={t`Private mentor shortlist signals`}>
     <h3 className="title-section">{t`Private mentor shortlist signals`}</h3>
     <p className="text-sm text-muted">{t`Use these separate Mentor Desk observations during integrity and shortlist review. Judging calculations use only submitted rubric judgments or ranking ballots.`}</p>

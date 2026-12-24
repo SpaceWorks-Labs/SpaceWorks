@@ -9,6 +9,7 @@ import { Panel } from "../panels/shared";
 import { unitErrorText, unitKeys, unitsApi, useMemberUnits, type ImportReviewRow } from "./unitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { StructuredApiError, isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /**
  * The unit lead's queue for imports run in verify mode: approve sends the normal invitation, reject
@@ -21,6 +22,7 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const rows = useQuery({ queryKey: [...key, page], queryFn: () => unitsApi.reviews(makerspaceId, page), retry: false,
     placeholderData: keepPreviousData });
+  useStepBackPage(rows, page, setPage);
   const count = rows.data?.count ?? 0;
   // Deciding the last row of the last page leaves that page gone.
   if (page > 1 && rows.error instanceof StructuredApiError && rows.error.status === 404) setPage(page - 1);

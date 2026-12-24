@@ -19,6 +19,7 @@ import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateP
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Round lifecycle in words; the raw state stays the server's. */
 const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
@@ -37,6 +38,7 @@ function methodText(round: Round) {
 function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, galleryEnabled = false, pairwiseEnabled = false, features = [] }: {
   scope: Scope; timezone?: string; fullManager?: boolean; galleryEnabled?: boolean; pairwiseEnabled?: boolean; features?: readonly string[] }) {
   const [page, setPage] = useState(1); const { query, mutate, denied } = useJudging(scope, true, false, page);
+  useStepBackPage(query, page, setPage);
   const [judges, setJudges] = useState<number[]>([]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [strategy, setStrategy] = useState('balanced'); const [maxLoad, setMaxLoad] = useState(100);

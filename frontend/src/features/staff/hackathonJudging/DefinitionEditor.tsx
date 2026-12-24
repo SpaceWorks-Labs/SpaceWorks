@@ -11,6 +11,7 @@ import { RoundStageField } from './RoundStageField';
 import { BoxArt } from '../../../components/BoxSpinner';
 import { useUnsavedWork } from '../../../lib/unsavedWork';
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'UTC' }: { scope: Scope; pairwiseEnabled?: boolean; timezone?: string }) {
   const [kind, setKind] = useState<DefinitionKind>('tracks');
@@ -20,6 +21,7 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
   const [page, setPage] = useState(1); const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const set = (patch: Partial<DefinitionDraft>) => setDraft(current => ({ ...current, ...patch }));
   const { tracks, prizes } = useDefinitions(scope, page); const { query: rounds, mutate } = useJudging(scope, true, false, page);
+  useStepBackPage(kind === 'tracks' ? tracks : kind === 'prizes' ? prizes : rounds, page, setPage);
   const allTracks = useAllRows<Track>(scope, 'tracks', kind === 'prizes');
   const sponsors = useAllRows<{ id: number; label: string; active: boolean }>(scope, 'sponsors', kind === 'prizes');
   const countRows = (kind === 'tracks' ? tracks.data?.count : kind === 'prizes' ? prizes.data?.count : rounds.data?.count) ?? 0;

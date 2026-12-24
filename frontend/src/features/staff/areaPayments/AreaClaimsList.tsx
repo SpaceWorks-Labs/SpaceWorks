@@ -11,6 +11,7 @@ import { areaErrorText, areaKeys, areaPaymentsApi, type AreaClaim } from "./area
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /**
  * Decision 242(b): members' "I paid" claims on the caller's own-area charges. Confirming writes the
@@ -23,6 +24,7 @@ export function AreaClaimsList({ makerspaceId, area }: { makerspaceId: number; a
   const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<AreaClaim | null>(null);
   const claims = useQuery({ queryKey: [...areaKeys.claims(makerspaceId, area), page], queryFn: () => areaPaymentsApi.claims(makerspaceId, area, page), placeholderData: keepPreviousData });
+  useStepBackPage(claims, page, setPage);
   const decide = useMutation({
     mutationFn: ({ claim, note }: { claim: AreaClaim; note?: string }) => note === undefined
       ? areaPaymentsApi.confirmClaim(makerspaceId, claim.id) : areaPaymentsApi.rejectClaim(makerspaceId, claim.id, note),

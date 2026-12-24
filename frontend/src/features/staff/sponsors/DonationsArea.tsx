@@ -22,6 +22,7 @@ import { RefundCaseRow } from "../refunds/RefundCaseRow";
 import { RefundDecisionDialog } from "../refunds/RefundDecisionDialog";
 import { CASE_STATUS_TABS, type RefundCase } from "../refunds/refundsApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Space = { id: number; name?: string; enabled_modules?: string[]; enabled_features?: string[] };
 
@@ -36,6 +37,7 @@ function FundraisingRefunds({ makerspaceId, canDecide }: { makerspaceId: number;
       if (status) query.set("status", status);
       return staffRequest<RefundCaseListResponse>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
     } });
+  useStepBackPage(cases, page, setPage);
   return <section className="grid gap-3" aria-label={t`Refunds`}>
     <Tabs tabs={CASE_STATUS_TABS.map(([key, label]) => ({ key: key || "all", label }))}
       activeKey={status || "all"} label={t`Refunds`}

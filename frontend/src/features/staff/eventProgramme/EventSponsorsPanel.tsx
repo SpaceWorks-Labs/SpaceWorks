@@ -5,6 +5,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { isSurfaceOff, isRetryable } from "../../../lib/api/errors";
 import { errorText, useProgrammeCommand, useProgrammeList } from "../../events/contributions/api";
 import type { Aggregate, EventScope } from "../../events/contributions/types";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Sponsor = Aggregate & { label: string; active: boolean; track_ids: number[] };
 type Track = Aggregate & { name: string };
@@ -13,6 +14,7 @@ export function EventSponsorsPanel({ scope, programme }: { scope: EventScope; pr
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Sponsor | "new" | null>(null);
   const sponsors = useProgrammeList<Sponsor>(scope, "admin", "/sponsors/", page);
+  useStepBackPage(sponsors, page, setPage);
   return <Card>
     <ActionControl action={{ label: t`Add sponsor`, onClick: () => setEditing("new") }} />
     {editing ? <SponsorEditor key={editing === "new" ? editing : editing.id} scope={scope}
@@ -48,6 +50,7 @@ function SponsorEditor({ scope, sponsor, programme, onClose, onDeleted }: {
   const [trackPage, setTrackPage] = useState(1);
   const [deleting, setDeleting] = useState(false);
   const options = useProgrammeList<Track>(scope, "admin", "/tracks/", trackPage, false, programme);
+  useStepBackPage(options, trackPage, setTrackPage);
   const command = useProgrammeCommand(scope, "admin");
   const path = sponsor ? `/sponsors/${sponsor.id}/` : "/sponsors/";
   const version = sponsor?.version ?? 0;

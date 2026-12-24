@@ -11,6 +11,7 @@ import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
 import { AsyncSearchPicker, type PickerOption } from "../AsyncSearchPicker";
 import { groupingErrorText, useActivity, type ActivityFilters } from "./groupingsApi";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const PAGE_SIZE = 24;
 const NO_FILTERS: ActivityFilters = { actor: "", area: "", member: "", start: "", end: "" };
@@ -52,6 +53,7 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
   const [params] = useSearchParams();
   const memberHref = (id: number) => { const next = new URLSearchParams(params); next.set("member", String(id)); return `?${next}`; };
   const feed = useActivity(makerspaceId, page, filters);
+  useStepBackPage(feed, page, setPage);
   const set = (key: keyof ActivityFilters, value: string) => { setPage(1); setFilters(current => ({ ...current, [key]: value })); };
   const day = (key: "start" | "end", label: string) =>
     <label className="grid min-w-0 content-start gap-1 text-sm">{label}

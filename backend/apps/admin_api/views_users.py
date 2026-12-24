@@ -11,12 +11,13 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_audit import (
-    AuditLogListFilterSerializer,
+    AuditLogNameFilterSerializer,
     AuditLogSerializer,
     apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
 from apps.audit.member_scope import scope_audit_members
+from apps.audit.person_filter import filter_person
 from apps.admin_api.serializers_users import (
     StaffCreateSerializer,
     StaffMembershipSerializer,
@@ -129,7 +130,7 @@ class AuditLogPagination(PageNumberPagination):
         "a start/end range may span at most 366 days. A valid but out-of-scope makerspace "
         "yields an empty page."
     ),
-    parameters=[AuditLogListFilterSerializer, OpenApiParameter("ordering", str, enum=["created_at", "-created_at", "action", "-action", "target_type", "-target_type"]),
+    parameters=[AuditLogNameFilterSerializer, OpenApiParameter("ordering", str, enum=["created_at", "-created_at", "action", "-action", "target_type", "-target_type"]),
                 OpenApiParameter("platform_only", bool, description="Only platform-level rows (no makerspace). Superadmin scope only.")],
     responses={200: AuditLogSerializer(many=True), **{code: ErrorSerializer for code in (400, 401, 403, 404)}},
 )
@@ -142,7 +143,7 @@ class AuditLogListView(generics.ListAPIView):
     ordering = ["-created_at", "-pk"]
 
     def get_queryset(self):
-        filters = AuditLogListFilterSerializer(data=self.request.query_params)
+        filters = AuditLogNameFilterSerializer(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
         queryset = AuditLog.objects.select_related("actor").order_by("-created_at", "-pk")
         # Tenant/action scope, the reader's areas (#219e) and archived spaces are applied
@@ -160,4 +161,5 @@ class AuditLogListView(generics.ListAPIView):
             # #190: the platform's own rows (announcements, plans, platform settings) carry
             # no makerspace; only the superadmin's scope contains any.
             queryset = queryset.filter(makerspace__isnull=True)
+        queryset = filter_person(self.request.user, queryset, filters.validated_data.get("person"))
         return apply_audit_filters(queryset, filters.validated_data)

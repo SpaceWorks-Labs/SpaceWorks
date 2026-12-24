@@ -95,6 +95,14 @@ class AuditLogListFilterSerializer(AuditLogFilterSerializer):
     area = serializers.ChoiceField(choices=AREAS, required=False)
 
 
+class AuditLogNameFilterSerializer(AuditLogListFilterSerializer):
+    """The audit list also takes a person's name (2263f); the activity feed finds people with its own search."""
+
+    person = serializers.CharField(
+        required=False, allow_blank=True, max_length=100,
+        help_text="Words of a name or username: rows this person did and, where you manage members, rows about them.")
+
+
 def apply_audit_filters(queryset, filters):
     """Apply already-validated filters; never pass a raw query string to the ORM."""
     lookups = {

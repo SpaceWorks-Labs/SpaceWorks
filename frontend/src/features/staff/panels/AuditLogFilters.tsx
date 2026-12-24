@@ -6,6 +6,7 @@ export type AuditFilters = {
   makerspace: string;
   area: string;
   action: string;
+  person: string;
   actor: string;
   targetType: string;
   targetId: string;
@@ -14,7 +15,7 @@ export type AuditFilters = {
 };
 
 export const emptyAuditFilters: AuditFilters = {
-  makerspace: "", area: "", action: "", actor: "", targetType: "", targetId: "", start: "", end: "",
+  makerspace: "", area: "", action: "", person: "", actor: "", targetType: "", targetId: "", start: "", end: "",
 };
 
 // Query-string form of the filters, exactly as the audit list and the verification POST
@@ -25,6 +26,7 @@ export function auditFilterParams(filters: AuditFilters): Record<string, string>
   if (filters.makerspace) params.makerspace = filters.makerspace;
   if (filters.area) params.area = filters.area;
   if (filters.action) params.action = filters.action;
+  if (filters.person.trim()) params.person = filters.person.trim();
   if (filters.actor) params.actor = filters.actor;
   if (filters.targetType) params.target_type = filters.targetType;
   if (filters.targetId) params.target_id = filters.targetId;
@@ -42,7 +44,7 @@ export function auditFilterParams(filters: AuditFilters): Record<string, string>
 
 /** The filter's own field label, for its removable chip. */
 export function auditFilterLabel(key: string): string {
-  const labels: Record<string, string> = { makerspace: t`Makerspace ID`, area: t`Area`, action: t`Action`, actor: t`Actor ID`,
+  const labels: Record<string, string> = { makerspace: t`Makerspace ID`, area: t`Area`, action: t`Action`, person: t`Person's name`, actor: t`Actor ID`,
     targetType: t`Target type`, targetId: t`Target ID`, start: t`From`, end: t`To` };
   return labels[key] ?? key;
 }
@@ -71,6 +73,7 @@ export function AuditLogFilters({
         {areaOptions.map(area => <option key={area} value={area}>{auditAreaLabel(area)}</option>)}
       </select></Field> : null}
       <Field label={t`Action`}><input className="desk-input" placeholder={t`e.g. request.issued`} value={filters.action} onChange={set("action")} /></Field>
+      <Field label={t`Person's name`} hint={t`What this person did, and what was done to their membership.`}><input className="desk-input" type="search" maxLength={100} value={filters.person} onChange={set("person")} /></Field>
       <Field label={t`Actor ID`}><input className="desk-input" inputMode="numeric" value={filters.actor} onChange={set("actor")} /></Field>
       <Field label={t`Target type`}><input className="desk-input" placeholder={t`e.g. inventory.inventoryproduct`} value={filters.targetType} onChange={set("targetType")} /></Field>
       <Field label={t`Target ID`}><input className="desk-input" value={filters.targetId} onChange={set("targetId")} /></Field>

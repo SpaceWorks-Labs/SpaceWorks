@@ -28,8 +28,8 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
   const list = useUrlListState({ ...emptyAuditFilters, makerspace: makerspaceId ? String(makerspaceId) : "", platform_only: "", ordering: "-created_at", page: "1" });
   const filters: AuditFilters = list.values;
   const filterParams = auditFilterParams(filters);
-  // Verification selects by the server's audit filters; `area` is a list-only narrowing.
-  const verifyParams = Object.fromEntries(Object.entries(filterParams).filter(([key]) => key !== "area"));
+  // Verification selects by the server's audit filters; `area` and `person` are list-only narrowings.
+  const verifyParams = Object.fromEntries(Object.entries(filterParams).filter(([key]) => key !== "area" && key !== "person"));
   // A check covers every row of the space, so only a reader of the whole trail may start one. A manager
   // limited to one unit holds the same actions; only the server knows the limit, so ask it once.
   const wholeTrail = !platform && !areas && (!actions || actions.includes("view_audit"));

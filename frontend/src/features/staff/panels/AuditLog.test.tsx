@@ -149,6 +149,18 @@ describe("auditFilterParams", () => {
 });
 
 describe("audit filters inside one space (UX-B 1.0.0)", () => {
+  // Decision 2263f: people know a name, not an account number.
+  it("filters the list by a person's name and leaves the name out of a verification", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.includes("audit-verifications") ? { results: [] } : page);
+    renderPanel();
+    await screen.findByText("Request issued");
+    setFilter("Person's name", "Ana Silva");
+    await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).includes("/admin/audit-logs?person=Ana+Silva"))).toBe(true));
+    expect(await screen.findByRole("button", { name: /Person's name: Ana Silva/ })).toBeVisible();
+    expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("audit-verifications")).some(([path, init]) =>
+      /person/.test(String(path) + String((init as RequestInit | undefined)?.body ?? "")))).toBe(false);
+  });
+
   it("does not offer a Makerspace ID filter that could only refuse", async () => {
     staffRequest.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

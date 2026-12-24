@@ -29393,6 +29393,7 @@ export type PublicAdmission = {
   "join_order"?: string;
   "invite_only"?: boolean;
   "accepts_applications"?: boolean;
+  "vouching"?: boolean;
   "join_fields"?: {
   [key: string]: string;
 };

@@ -473639,6 +473639,10 @@
                         "type": "boolean",
                         "description": "False for invite-only and closed spaces: the join page offers no apply action."
                     },
+                    "vouching": {
+                        "type": "boolean",
+                        "description": "True when the space or one of its plans joins by member vouches: offer members the vouch form."
+                    },
                     "join_fields": {
                         "type": "object",
                         "additionalProperties": {

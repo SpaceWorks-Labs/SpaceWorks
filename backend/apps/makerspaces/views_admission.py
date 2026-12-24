@@ -1,7 +1,7 @@
 """Community admission reads and mutations, scoped to the person or active voucher."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -18,8 +18,9 @@ from apps.makerspaces.guards import require_module
 from apps.groupings.assign import join_dimensions
 from apps.makerspaces import membership_join_fields
 from apps.makerspaces.membership_admission_settings import application_schema_for, settings_for
-from apps.makerspaces.membership_plan_policy import public_schema
+from apps.makerspaces.membership_plan_policy import plan_policy, public_schema
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.serializers_admission import (
     AdmissionExportSerializer, AdmissionRequestSerializer, AdmissionVouchOutcomeSerializer, PublicAdmissionSerializer,
 )
@@ -44,21 +45,26 @@ def own_admission_space(user, makerspace_id):
 
 
 def public_admission_payload(space):
-    from apps.makerspaces.membership_admission_settings import vouching_on
+    from apps.makerspaces.membership_admission_settings import plan_feature_needs, vouching_on
     from apps.makerspaces.membership_join_order import effective_order
     policy = settings_for(space)
     plan = policy.default_plan
+    # Members can vouch when the space or any live plan joins by vouches.
+    vouching = vouching_on(space, policy) or (feature_enabled(space, "membership.vouching") and plan_feature_needs(space)[0])
+    rule = plan_policy(space, plan, policy)  # what applies to someone who picks no plan
     return {
         "join_mode": "approval" if policy.join_mode == "vouch" and not vouching_on(space, policy) else policy.join_mode,
         "vouches_required": policy.vouches_required,
         # X9: staff-only (`visibility: server`) questions never reach the public form.
         "application_schema": public_schema(application_schema_for(space, policy)),
-        "default_plan": {"id": plan.pk, "name": plan.name, "amount": str(plan.amount), "currency": plan.currency} if plan else None,
+        "default_plan": {"id": plan.pk, "name": plan.name, "amount": str(plan.amount), "currency": plan.currency,
+                         "join_mode": "approval" if rule.join_mode == "vouch" and not vouching_on(space, rule) else rule.join_mode} if plan else None,
         "joining_fee": policy.joining_fee, "joining_fee_currency": policy.joining_fee_currency,
         "payment_timing": policy.payment_timing,
         "join_order": effective_order(space, policy),  # decision 975
         "invite_only": policy.join_mode == "invite_only",
         "accepts_applications": policy.join_mode not in ("invite_only", "closed"),
+        "vouching": vouching,
         "join_fields": membership_join_fields.modes(space, plan),  # parity O-B2
         "groupings": join_dimensions(space),  # decision 960: dimensions the join form asks (empty while off)
     }
@@ -81,7 +87,8 @@ class MemberAdmissionView(APIView):
 
     @extend_schema(
         summary="Read my membership application",
-        tags=["Memberships"], responses={200: AdmissionRequestSerializer(allow_null=True), **ERRORS})
+        tags=["Memberships"], responses={
+            200: OpenApiResponse(AdmissionRequestSerializer, description="The application, or an empty body when there is none."), **ERRORS})
     def get(self, request, makerspace_id):
         space = own_admission_space(request.user, makerspace_id)
         row = MembershipRequest.objects.filter(makerspace=space, user=request.user).select_related("admission_payment").prefetch_related("vouches__voucher").first()

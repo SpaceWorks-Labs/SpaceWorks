@@ -35,7 +35,8 @@ export type AdmissionSettings = {
   auto_approval_conditions?: AutoApprovalCondition[];
 };
 export type PublicAdmission = Pick<AdmissionSettings, "join_mode" | "vouches_required" | "payment_timing" | "application_schema" | "joining_fee"> & {
-  default_plan: { id: number; name: string; amount: string; currency: string } | null;
+  /** `join_mode` is the default plan's joining rule: it applies to someone who picks no plan. */
+  default_plan: { id: number; name: string; amount: string; currency: string; join_mode?: JoinMode } | null;
   joining_fee_currency?: string;
   /** Parity O-B2: what the default plan's join form collects besides its questions. */
   join_fields?: JoinFieldModes;
@@ -43,6 +44,8 @@ export type PublicAdmission = Pick<AdmissionSettings, "join_mode" | "vouches_req
   join_order?: JoinOrder;
   invite_only?: boolean;
   accepts_applications?: boolean;
+  /** The space or one of its plans joins by member vouches. */
+  vouching?: boolean;
   /** Decision 960: the grouping dimensions the join form asks (empty while `membership.groupings` is off). */
   groupings?: import("./joinPlansApi").JoinGrouping[];
 };

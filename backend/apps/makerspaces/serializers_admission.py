@@ -68,6 +68,7 @@ class PublicAdmissionSerializer(serializers.Serializer):
     join_order = serializers.CharField(required=False)
     invite_only = serializers.BooleanField(required=False, help_text="True when only people holding an invite link may apply: show 'Invite only', no apply action.")
     accepts_applications = serializers.BooleanField(required=False, help_text="False for invite-only and closed spaces: the join page offers no apply action.")
+    vouching = serializers.BooleanField(required=False, help_text="True when the space or one of its plans joins by member vouches: offer members the vouch form.")
     join_fields = serializers.DictField(child=serializers.CharField(), required=False)
     groupings = serializers.ListField(
         child=serializers.DictField(), required=False,

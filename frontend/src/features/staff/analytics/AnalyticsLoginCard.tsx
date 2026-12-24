@@ -33,6 +33,10 @@ export function AnalyticsLoginCard({ scope, connection }: { scope: AnalyticsScop
   }
   return (
     <div className="grid gap-3">
+      {login.role && login.narrow_maker ? (
+        <Callout size="inline" tone="warn" lead={t`Rotate this login.`}
+          body={t`${ph({ name: login.narrow_maker })} set its password and does not have authority over the whole space. Rotating stops that password working.`} />
+      ) : null}
       {login.role ? (
         <dl className="grid gap-1 text-sm sm:grid-cols-[10rem_1fr]">
           <dt className="text-muted">{t`Login`}</dt><dd className="code-text break-all">{login.role}</dd>

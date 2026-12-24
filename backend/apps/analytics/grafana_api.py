@@ -53,7 +53,7 @@ class GrafanaConnectionView(RecentReauthenticationMixin, _Scoped):
                    request=GrafanaConnectionUpdateSerializer,
                    responses={200: GrafanaConnectionSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         data = GrafanaConnectionUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         body = grafana_services.update(scope, request.user, data.validated_data)
@@ -65,7 +65,7 @@ class GrafanaTokenView(RecentReauthenticationMixin, _Scoped):
                    description="Encrypted at rest and never returned. Audited as created or rotated.",
                    responses={200: GrafanaConnectionSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         data = GrafanaTokenSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         body = grafana_services.set_token(scope, request.user, data.validated_data["token"])
@@ -74,7 +74,7 @@ class GrafanaTokenView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Revoke (forget) the Grafana token", request=None,
                    responses={204: OpenApiResponse(description="Revoked."), 409: _CONFLICT, **errors(401, 403, 404)})
     def delete(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         try:
             grafana_services.revoke_token(scope, request.user)
         except AnalyticsError as exc:
@@ -88,7 +88,7 @@ class GrafanaTestView(RecentReauthenticationMixin, _Scoped):
                                "Grafana must be on a public address unless the deployment allows private ones.",
                    responses={200: GrafanaTestSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def post(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         try:
             body = grafana_live.check_connection(scope, request.user)
         except AnalyticsError as exc:

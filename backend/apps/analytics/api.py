@@ -50,6 +50,10 @@ class _Scoped(APIView):
         return access.platform_scope(request.user) if self.platform else access.manager_scope(
             request.user, kwargs["makerspace_id"])
 
+    def writer(self, request, kwargs):
+        return access.platform_scope(request.user) if self.platform else access.writer_scope(
+            request.user, kwargs["makerspace_id"])
+
 
 class AnalyticsSummaryView(_Scoped):
     @extend_schema(tags=TAGS, summary="Analytics dashboards available to the viewer", request=None,
@@ -75,7 +79,7 @@ class AnalyticsConnectionView(RecentReauthenticationMixin, _Scoped):
                    request=MetabaseConnectionUpdateSerializer,
                    responses={200: MetabaseConnectionSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         data = MetabaseConnectionUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         body = services.update(scope, request.user, data.validated_data)
@@ -97,7 +101,7 @@ class AnalyticsLoginView(RecentReauthenticationMixin, _Scoped):
                    responses={201: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
                               **errors(400, 401, 403, 404)})
     def post(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         data = LoginCreateSerializer(data=request.data)
         if not data.is_valid():
             raise ValidationError({"detail": gettext("Invalid request."), "code": "invalid", "fields": data.errors})
@@ -111,7 +115,7 @@ class AnalyticsLoginView(RecentReauthenticationMixin, _Scoped):
                    responses={204: OpenApiResponse(description="Revoked."), 409: _CONFLICT, 503: _FAILED,
                               **errors(401, 403, 404)})
     def delete(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         try:
             services.revoke_login(scope, request.user)
         except services.AnalyticsError as exc:
@@ -124,7 +128,7 @@ class AnalyticsLoginRotateView(RecentReauthenticationMixin, _Scoped):
                    responses={200: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
                               **errors(401, 403, 404)})
     def post(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         try:
             body = services.rotate_login(scope, request.user)
         except services.AnalyticsError as exc:

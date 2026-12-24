@@ -11,7 +11,10 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts import rbac
+from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.makerspaces.member_unit_scope import holds_space_wide
 
 from . import embedding, provisioning
 from .catalogue.registry import VIEWS_VERSION
@@ -84,9 +87,26 @@ def describe(scope, actor):
         "embed_secret_set": bool(row.embed_secret),
         "show_member_details": None if scope.platform else row.show_member_details,
         "login": {"role": row.login_role, "exists": login_exists,
-                  "created_at": row.login_created_at, "rotated_at": row.login_rotated_at},
+                  "created_at": row.login_created_at, "rotated_at": row.login_rotated_at,
+                  "narrow_maker": _narrow_maker(scope, actor, row)},
         "database": provisioning.connection_details(platform=scope.platform),
     }
+
+
+def _narrow_maker(scope, reader, row):
+    """For a whole-space reader: who last set the login's password without whole-space authority."""
+    if scope.platform or not row.login_role:
+        return ""
+    space_id, needed = scope.makerspace.pk, (rbac.Action.MANAGE_MAKERSPACE,)
+    if not holds_space_wide(reader, space_id, needed):
+        return ""
+    entry = AuditLog.objects.filter(
+        makerspace_id=space_id, action__in=("analytics.login_created", "analytics.login_rotated"),
+    ).select_related("actor").order_by("-id").first()
+    maker = entry.actor if entry else None
+    if maker is None or holds_space_wide(maker, space_id, needed):
+        return ""
+    return maker.get_full_name() or maker.username
 
 
 def update(scope, actor, data):

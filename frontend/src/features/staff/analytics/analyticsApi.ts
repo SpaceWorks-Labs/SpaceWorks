@@ -27,7 +27,7 @@ export type AnalyticsConnection = Omit<AnalyticsSummary, "can_manage"> & {
   metabase_url: string;
   embed_secret_set: boolean;
   show_member_details: boolean | null;
-  login: { role: string; exists: boolean; created_at: string | null; rotated_at: string | null };
+  login: { role: string; exists: boolean; created_at: string | null; rotated_at: string | null; narrow_maker?: string };
   database: { host: string; port: number; database: string; schema: string };
 };
 

@@ -29,7 +29,7 @@ class TelemetryView(_Scoped):
                    request=TelemetryEnvelopeSerializer,
                    responses={200: TelemetryEnvelopeSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, **kwargs):
-        scope = self.manager(request, kwargs)
+        scope = self.writer(request, kwargs)
         serializer = TelemetryEnvelopeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         config = telemetry_service.update(scope, request.user, serializer.validated_data["config"])

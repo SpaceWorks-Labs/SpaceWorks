@@ -27,6 +27,9 @@ class MetabaseLoginStateSerializer(serializers.Serializer):
     exists = serializers.BooleanField(help_text="The role exists in the database right now.")
     created_at = serializers.DateTimeField(allow_null=True)
     rotated_at = serializers.DateTimeField(allow_null=True)
+    narrow_maker = serializers.CharField(
+        allow_blank=True, help_text="For a whole-space reader: who set this password without whole-space "
+                                    "authority. Blank otherwise. Rotate the login when it is set.")
 
 
 class MetabaseDatabaseSerializer(serializers.Serializer):

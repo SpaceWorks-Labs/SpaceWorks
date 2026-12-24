@@ -8,9 +8,13 @@ import { staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 
-export function MemberEventCancel({ makerspaceId, makerspaceSlug, registrationId, status, canCancel = true, cutoffAt }: {
+export function MemberEventCancel({ makerspaceId, makerspaceSlug, registrationId, status, canCancel = true, cutoffAt, timeZone, onCancelled }: {
   makerspaceId: number; makerspaceSlug: string; registrationId: number; status: string;
   canCancel?: boolean; cutoffAt?: string;
+  /** persona-fx-public r2 F2: the event's own zone, as "When" on the same page uses it. */
+  timeZone?: string;
+  /** Lets the page say the cancellation worked once this control is gone. */
+  onCancelled?: () => void;
 }) {
   const queryClient = useQueryClient();
   const cancel = useMutation({
@@ -26,13 +30,14 @@ export function MemberEventCancel({ makerspaceId, makerspaceSlug, registrationId
       // The event page's place count and the ticket page change too (UIUX-AUDIT-1.0.0 UX-A).
       queryClient.invalidateQueries({ queryKey: ["public-event", makerspaceSlug] }),
       queryClient.invalidateQueries({ queryKey: ["event-ticket", makerspaceId] }),
-    ]); },
+      queryClient.invalidateQueries({ queryKey: ["member", "event-history"] }),
+    ]); onCancelled?.(); },
   });
   const [confirming, setConfirming] = useState(false);
   if (!["pending_approval", "registered", "waitlisted"].includes(status)) return null;
   if (!canCancel) return <p className="mt-1 text-sm text-muted">{t`The cancellation deadline has passed. Contact staff.`}</p>;
   return <div className="mt-1">
-    {cutoffAt ? <p className="text-xs text-muted"><time dateTime={cutoffAt}>{t`Cancel before ${ph({ cutoffAt: formatDateTime(cutoffAt) })}.`}</time></p> : null}
+    {cutoffAt ? <p className="text-xs text-muted"><time dateTime={cutoffAt}>{t`Cancel before ${ph({ cutoffAt: formatDateTime(cutoffAt, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone || undefined }) })}.`}</time></p> : null}
     <button className="desk-button-danger" type="button" disabled={cancel.isPending || cancel.isSuccess} onClick={() => setConfirming(true)}>
       {cancel.isPending ? <><BoxArt size={16} mono />{t`Cancelling...`}</> : cancel.isSuccess ? t`Registration cancelled` : t`Cancel registration`}
     </button>

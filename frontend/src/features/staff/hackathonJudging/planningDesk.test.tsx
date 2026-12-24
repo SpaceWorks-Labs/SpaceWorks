@@ -127,4 +127,28 @@ describe('the judging desk with many projects (F15)', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(calls().some(call => call.path.includes('state=scored'))).toBe(true));
   });
+  it('asks before Stop scoring drops unsent scores, and moves on without a question after a submit (screens-03-r2 F4)', async () => {
+    const queue = [1, 2];
+    answer((path, writing) => {
+      if (path.includes('/next-project/')) return { assignment_id: queue.shift() ?? null, snapshot_id: null, reason: 'fewest_reviews' };
+      if (writing) return { ...card(1, 'Kettle'), state: 'scored' };
+      if (path.endsWith('/judge-assignments/1/')) return card(1, 'Kettle');
+      if (path.endsWith('/judge-assignments/2/')) return card(2, 'Rover');
+      return path.includes('judge-assignments/?') ? page([card(1, 'Kettle')]) : {};
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Score next project' }));
+    await screen.findByRole('heading', { name: 'Now scoring: Kettle' });
+    const bar = within(screen.getByRole('region', { name: 'Score next project' }));
+    fireEvent.change(bar.getByRole('textbox', { name: 'Private notes' }), { target: { value: 'Neat wiring' } });
+    fireEvent.click(bar.getByRole('button', { name: 'Stop scoring' }));
+    const question = within(await screen.findByRole('dialog'));
+    expect(question.getByText(/^1 project on this page has scores/)).toBeInTheDocument();
+    fireEvent.click(question.getByRole('button', { name: 'Keep scoring' }));
+    expect(bar.getByRole('textbox', { name: 'Private notes' })).toHaveValue('Neat wiring');
+    for (const select of bar.getAllByRole('combobox')) fireEvent.change(select, { target: { value: '4' } });
+    fireEvent.click(bar.getByRole('button', { name: 'Submit judgment' }));
+    expect(await screen.findByRole('heading', { name: 'Now scoring: Rover' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

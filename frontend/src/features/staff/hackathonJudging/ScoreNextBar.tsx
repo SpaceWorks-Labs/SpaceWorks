@@ -17,9 +17,11 @@ export const finishesProject = (action: JudgeAction, fields: Record<string, unkn
  * D12 "Score next": opens the judge's started project, else the eligible one with the fewest reviews, right here;
  * finishing it opens the next on its own until the round is done ("You're all caught up").
  */
-export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { scope: Scope; assignments: Assignment[];
+export function ScoreNextBar({ scope, assignments, renderEditor, onOpen, beforeLeaving = go => go() }: { scope: Scope; assignments: Assignment[];
   /** The assignment open here (or null), so the list below can leave it out instead of showing it twice. */
   onOpen?: (assignmentId: number | null) => void;
+  /** Runs `go` once unsent scores of the open project are settled. A submitted project moves on without a question. */
+  beforeLeaving?: (go: () => void) => void;
   /** Render the editor; call `afterSubmit` once the server accepted the judge's action. */
   renderEditor: (assignment: Assignment, afterSubmit: (action: JudgeAction, fields: Record<string, unknown>) => void) => ReactNode }) {
   const next = useNextProject(scope);
@@ -43,9 +45,9 @@ export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { sco
       <p className="flex items-center gap-2 text-sm text-muted"><ListChecks aria-hidden="true" className="size-4 text-accent-ink" />
         {t`Work through your projects one at a time. The next one opens when you submit.`}</p>
       <div className="flex flex-wrap gap-2">{known.map(roundId => <button key={roundId} type="button" className="desk-button-primary min-h-11"
-        disabled={next.isPending || current?.roundId === roundId} onClick={() => advance(roundId)}>
+        disabled={next.isPending || current?.roundId === roundId} onClick={() => beforeLeaving(() => advance(roundId))}>
         {known.length > 1 ? t`Score next in ${ph({ roundKey: roundKey(roundId) })}` : t`Score next project`}</button>)}
-        {current ? <button type="button" className="desk-button min-h-11" onClick={() => setCurrent(null)}>{t`Stop scoring`}</button> : null}</div>
+        {current ? <button type="button" className="desk-button min-h-11" onClick={() => beforeLeaving(() => setCurrent(null))}>{t`Stop scoring`}</button> : null}</div>
     </div>
     <LiveStatus as="div" className="text-sm">
       {next.isPending ? <><BoxArt size={16} mono />{t`Finding your next project…`}</> : null}

@@ -11,30 +11,36 @@ import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateP
 import { StructuredApiError } from '../../../lib/api';
 import type { Assignment, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: { scope: Scope; renderAssets: (assetIds: number[]) => ReactNode; pairwiseEnabled?: boolean }) {
   const [page, setPage] = useState(1); const [filters, setFilters] = useState<JudgeFilters>({ state: '', q: '' });
   const { query } = useAssignments(scope, page, filters);
+  useStepBackPage(query, page, setPage);
   const [resets, setResets] = useState<Record<number, number>>({});
   const [scoring, setScoring] = useState<number | null>(null);
   const [dirty, setDirty] = useState<ReadonlySet<number>>(new Set()); const [lost, setLost] = useState<unknown>(null);
-  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null); const [filterKey, setFilterKey] = useState(0);
+  const [leaving, setLeaving] = useState<{ go: () => void; next?: boolean } | null>(null); const [filterKey, setFilterKey] = useState(0);
   const mark = useCallback((id: number, on: boolean) => setDirty(current => {
     if (current.has(id) === on) return current;
     const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; }), []);
-  const unsent = dirty.size > 0;
+  // The project "Score next" has open counts under its own (negative) key: the list may hold the same project.
+  const markNext = useCallback((id: number, on: boolean) => mark(-id, on), [mark]);
+  const unsent = dirty.size > 0; const unsentInList = [...dirty].some(id => id > 0);
   useUnsavedChanges(unsent);
   /** Another page or filter takes the cards away with their unsent scores, so ask first. */
-  const guarded = useCallback((go: () => void) => { if (unsent) setLeaving({ go }); else go(); }, [unsent]);
+  const guarded = useCallback((go: () => void) => { if (unsentInList) setLeaving({ go }); else go(); }, [unsentInList]);
+  /** Stopping, or another round, only takes the project of "Score next" away. */
+  const guardedNext = useCallback((go: () => void) => { if ([...dirty].some(id => id < 0)) setLeaving({ go, next: true }); else go(); }, [dirty]);
   const filter = useCallback((next: JudgeFilters) => guarded(() => { setFilters(next); setPage(1); }), [guarded]);
   const filtered = !!(filters.state || filters.q.trim());
   if (lost) return <ErrorBlock error={lost} />;
   return <DetailLayout title={t`Your judging desk`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-6">
       {pairwiseEnabled ? <PairwiseDesk scope={scope} renderAssets={renderAssets} /> : null}
-      <ScoreNextBar scope={scope} assignments={query.data?.results ?? []} onOpen={setScoring}
+      <ScoreNextBar scope={scope} assignments={query.data?.results ?? []} onOpen={setScoring} beforeLeaving={guardedNext}
         renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}:${row.version}`} scope={scope} assignment={row} renderAssets={renderAssets}
-          onLost={setLost} afterSubmit={afterSubmit} />} />
+          onLost={setLost} onDirty={markNext} afterSubmit={afterSubmit} />} />
       <JudgeListFilters key={filterKey} value={filters} counts={query.data?.state_counts} onChange={filter} />
       {!query.data?.count ? filtered ? <EmptyState title={t`No projects match`} description={t`Clear the search or choose another filter.`} />
         : <EmptyState title={t`No assigned projects`} description={t`Your projects will appear here when the organizer assigns this round.`} /> : null}
@@ -44,7 +50,7 @@ function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: {
         onReload={async () => { await query.refetch(); setResets(value => ({ ...value, [row.id]: (value[row.id] ?? 0) + 1 })); }} />)}
       <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={next => guarded(() => setPage(next))} />
       <ConfirmDialog open={leaving !== null} tone="danger" title={t`Leave these scores unsent?`} confirmLabel={t`Leave without saving`} cancelLabel={t`Keep scoring`}
-        message={plural(ph({ unsentCount: dirty.size }), { one: '# project on this page has scores or notes you have not saved or submitted. They will be lost.', other: '# projects on this page have scores or notes you have not saved or submitted. They will be lost.' })}
+        message={plural(ph({ unsentCount: [...dirty].filter(id => leaving?.next ? id < 0 : id > 0).length }), { one: '# project on this page has scores or notes you have not saved or submitted. They will be lost.', other: '# projects on this page have scores or notes you have not saved or submitted. They will be lost.' })}
         onCancel={() => { setLeaving(null); setFilterKey(key => key + 1); }} onConfirm={() => { leaving?.go(); setLeaving(null); }} />
     </div>} />;
 }

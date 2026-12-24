@@ -104,10 +104,15 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
 
   async function openDocument(documentId: number) {
     setDocumentError("");
+    // r2 F6: the tab is opened inside the click, before any await, or phone browsers block it silently.
+    const tab = window.open("", "_blank");
+    if (!tab) { setDocumentError(t`The document could not open in a new tab. Allow pop-ups for this site and try again.`); return; }
+    tab.opener = null;
     try {
       const { url } = await getWarrantyDocumentUrl(documentId);
-      window.open(requireUrl(safeStorageUrl(url), t`The download address is invalid.`), "_blank", "noopener");
+      tab.location.href = requireUrl(safeStorageUrl(url), t`The download address is invalid.`);
     } catch (err) {
+      tab.close();
       setDocumentError(err instanceof Error ? err.message : t`Could not open document.`);
     }
   }
@@ -224,9 +229,11 @@ function WarrantyInput({
   disabled: boolean;
   type?: "text" | "date";
 }) {
+  const id = useId();
   return (
-    <SettingsRow label={label}>
+    <SettingsRow label={label} htmlFor={id}>
       <input
+        id={id}
         className="desk-input min-w-0"
         type={type}
         value={value}

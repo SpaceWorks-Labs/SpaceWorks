@@ -43,6 +43,14 @@ describe("loading and display", () => {
     expect(screen.getByText("3.0 MB")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
+  it("names every field for a screen reader (journeys-leads-2 F8)", async () => {
+    mount();
+    await screen.findByDisplayValue("Hakko");
+    expect(screen.getByLabelText("Vendor", { selector: "input" })).toHaveValue("Hakko");
+    expect(screen.getByRole("textbox", { name: "Contact" })).toHaveValue("sales@hakko.test");
+    expect(screen.getByLabelText("Purchased", { selector: "input" })).toHaveValue("2026-01-05");
+    expect(screen.getByLabelText("Expires", { selector: "input" })).toHaveValue("2027-01-05");
+  });
   it("shows an unknown status and empty values for a record with nulls", async () => {
     api.getWarranty.mockResolvedValue(warranty({ purchased_on: null, warranty_expires_on: null, vendor_name: "", vendor_contact: "", status: "unknown", documents: [] }));
     mount();
@@ -114,18 +122,37 @@ describe("editing", () => {
 
 describe("documents", () => {
   it("opens a document through its signed URL in a new window", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    // r2 F6: the empty tab opens inside the click, before the link is fetched, and is then sent to it.
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    let answer!: (value: { url: string }) => void;
+    api.getWarrantyDocumentUrl.mockReturnValue(new Promise(resolve => { answer = resolve; }));
     mount();
     fireEvent.click((await screen.findAllByRole("button", { name: "View" }))[0]);
-    await waitFor(() => expect(open).toHaveBeenCalledWith("https://files.test/doc", "_blank", "noopener"));
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(tab.opener).toBeNull();
+    answer({ url: "https://files.test/doc" });
+    await waitFor(() => expect(tab.location.href).toBe("https://files.test/doc"));
     expect(api.getWarrantyDocumentUrl).toHaveBeenCalledWith(1);
     open.mockRestore();
   });
+  it("says so when the browser blocks the new tab", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    mount();
+    fireEvent.click((await screen.findAllByRole("button", { name: "View" }))[0]);
+    expect(await screen.findByText("The document could not open in a new tab. Allow pop-ups for this site and try again.")).toBeInTheDocument();
+    expect(api.getWarrantyDocumentUrl).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
   it("shows why a document could not be opened", async () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     api.getWarrantyDocumentUrl.mockRejectedValue(new Error("Link expired"));
     mount();
     fireEvent.click((await screen.findAllByRole("button", { name: "View" }))[0]);
     expect(await screen.findByText("Link expired")).toBeInTheDocument();
+    expect(tab.close).toHaveBeenCalled();
+    open.mockRestore();
   });
   it("removes a document only after confirmation, by id", async () => {
     mount();
@@ -191,9 +218,11 @@ describe("documents", () => {
 describe("fallback messages for non-Error failures", () => {
   it("says Could not open document when the URL request rejects without a message", async () => {
     api.getWarrantyDocumentUrl.mockRejectedValue("nope");
+    const open = vi.spyOn(window, "open").mockReturnValue({ opener: {}, location: { href: "" }, close: vi.fn() } as unknown as Window);
     mount();
     fireEvent.click((await screen.findAllByRole("button", { name: "View" }))[0]);
     expect(await screen.findByText("Could not open document.")).toBeInTheDocument();
+    open.mockRestore();
   });
   it("says Upload failed. when the upload rejects without a message", async () => {
     api.uploadWarrantyDocument.mockRejectedValue("nope");

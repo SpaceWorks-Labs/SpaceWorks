@@ -70,10 +70,15 @@ export function ProcurementReceipts({ itemId, receipts, onChanged, canDelete = t
 
   async function openReceipt(receiptId: number) {
     setError("");
+    // r2 F6: the tab is opened inside the click, before any await, or phone browsers block it silently.
+    const tab = window.open("", "_blank");
+    if (!tab) { setError(t`The receipt could not open in a new tab. Allow pop-ups for this site and try again.`); return; }
+    tab.opener = null;
     try {
       const { url } = await staffRequest<{ url: string }>(`/procurement/to-buy/receipts/${receiptId}/url`);
-      window.open(requireUrl(safeStorageUrl(url), t`The download address is invalid.`), "_blank", "noopener");
+      tab.location.href = requireUrl(safeStorageUrl(url), t`The download address is invalid.`);
     } catch (err) {
+      tab.close();
       setError(err instanceof Error ? err.message : t`Could not open receipt.`);
     }
   }

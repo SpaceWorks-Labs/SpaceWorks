@@ -1,3 +1,6 @@
+from django.utils.translation import gettext
+
+
 class TenantMigrationProtocolError(RuntimeError):
     """Base class for fail-closed cutover protocol errors."""
 
@@ -16,6 +19,14 @@ class ReceiptReplayError(TenantMigrationProtocolError):
 
 class TransitionConflictError(TenantMigrationProtocolError):
     pass
+
+
+class ReceiptWithdrawnError(TenantMigrationProtocolError):
+    code = "receipt_withdrawn"
+
+    def __init__(self):
+        super().__init__(gettext(
+            "This space was opened again here, so its switch-over receipt is withdrawn. Export the space again to move it."))
 
 
 class TenantStateAdapterError(TenantMigrationProtocolError):

@@ -24,12 +24,14 @@ class MoveSerializer(serializers.ModelSerializer):
     receipt_id = serializers.UUIDField(source="source_cutover_receipt_id", read_only=True)
     state = serializers.SerializerMethodField()
     can_recover = serializers.SerializerMethodField()
+    reopened_without_receipt = serializers.SerializerMethodField()
 
     class Meta:
         model = MigratedOutHandoff
         fields = (
             "id", "makerspace", "pairing_id", "migration_id", "archive_digest", "target_deployment_id",
             "target_fingerprint", "state", "migrated_out_at", "reopened_at", "receipt_id", "can_recover",
+            "reopened_without_receipt",
         )
         read_only_fields = fields
 
@@ -39,6 +41,9 @@ class MoveSerializer(serializers.ModelSerializer):
 
     def get_can_recover(self, obj) -> bool:
         return obj.reopened_at is None
+
+    def get_reopened_without_receipt(self, obj) -> bool:
+        return obj.reopened_at is not None and obj.abort_receipt_id is None
 
 
 class MovePageSerializer(serializers.Serializer):

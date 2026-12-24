@@ -9,10 +9,11 @@ from rest_framework.response import Response
 from apps.audit import services as audit
 
 from .models_protocol import MigratedOutHandoff, MigrationReceipt, ReceiptConsumption
+from .protocol_errors import ReceiptWithdrawnError
 from .receipts import persisted_envelope
 from .serializers_moves import MovePageSerializer, MoveSerializer, StoredReceiptSerializer
 from .views_admission_export import MigrationAPIView
-from .views_common import AUTH_ERRORS, NOT_FOUND
+from .views_common import AUTH_ERRORS, CONFLICT, NOT_FOUND, protocol_error
 
 
 class MovePagination(PageNumberPagination):
@@ -35,9 +36,13 @@ class MoveListView(MigrationAPIView):
 
 class MoveReceiptView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="Read the stored switch-over receipt of one move",
-                   responses={200: StoredReceiptSerializer, 404: NOT_FOUND, **AUTH_ERRORS})
+                   description="Refused with 409 `receipt_withdrawn` once the space was opened again here: the receipt "
+                               "would switch on a second live copy.",
+                   responses={200: StoredReceiptSerializer, 404: NOT_FOUND, 409: CONFLICT, **AUTH_ERRORS})
     def get(self, request, move_id):
         move = get_object_or_404(MigratedOutHandoff.objects.select_related("source_cutover_receipt"), pk=move_id)
+        if move.reopened_at is not None:
+            return protocol_error(ReceiptWithdrawnError())
         return _receipt(request, move.source_cutover_receipt)
 
 

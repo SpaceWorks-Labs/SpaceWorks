@@ -91,6 +91,23 @@ def test_a_reopened_move_stays_as_history(moved):
     cutover.reopen_source(pairing=pairing, makerspace=space, receipt_envelope=abort, actor=actor)
     row = _client(actor).get(reverse(MOVES)).json()["results"][0]
     assert (row["state"], row["can_recover"]) == ("reopened", False) and row["reopened_at"]
+    assert row["reopened_without_receipt"] is False
+
+
+@pytest.mark.parametrize("forced", [True, False])
+def test_a_reopened_move_no_longer_hands_out_its_switch_over_receipt(moved, forced):
+    actor, space, pairing, _receipt, (target, key) = moved
+    client, move = _client(actor), MigratedOutHandoff.objects.get()
+    assert client.get(_move_receipt(move.pk)).status_code == 200
+    if forced:
+        cutover.reopen_source_without_receipt(pairing=pairing, makerspace=space, actor=actor)
+    else:
+        cutover.reopen_source(pairing=pairing, makerspace=space, actor=actor,
+                              receipt_envelope=signed_envelope(pairing, "target_abort", target, key))
+    refused = client.get(_move_receipt(move.pk))
+    assert refused.status_code == 409 and refused.data["code"] == "receipt_withdrawn"
+    assert "signature" not in str(refused.data)
+    assert client.get(reverse(MOVES)).json()["results"][0]["reopened_without_receipt"] is forced
 
 
 def test_the_new_server_gives_its_abort_receipt_again_even_without_the_import(settings):

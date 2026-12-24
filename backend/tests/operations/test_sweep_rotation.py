@@ -1,0 +1,226 @@
+"""Bounded sweeps take turns, so rows that stay due never starve the rows behind them (servability L1)."""
+from contextlib import nullcontext
+from uuid import UUID
+
+import pytest
+from django.core.cache import cache
+
+from apps.makerspaces.models import Makerspace
+from apps.operations.cloud_jobs import bounded, rotation
+from tests.closed_space_helpers import sweep_queries
+
+
+class Rows:
+    """The few queryset calls `rotation` makes, over plain numbers."""
+
+    def __init__(self, values):
+        self.values = sorted(values)
+
+    def order_by(self, field):
+        assert field == "pk"
+        return self
+
+    def filter(self, **rule):
+        (name, bound), = rule.items()
+        keep = {"pk__gt": lambda v: v > bound, "pk__lte": lambda v: v <= bound, "pk__in": lambda v: v in bound}[name]
+        return Rows([value for value in self.values if keep(value)])
+
+    def values_list(self, field, flat):
+        return self.values
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def test_stuck_rows_do_not_hold_back_the_rows_behind_them():
+    stuck, waiting = {1, 2, 3}, {4, 5}
+    for _ in range(3):
+        waiting -= set(rotation.take(Rows(stuck | waiting), "t", 2))
+    assert waiting == set()
+
+
+def test_every_run_fills_its_batch_and_comes_round_to_the_start():
+    rows = Rows([1, 2, 3])
+    assert [rotation.take(rows, "t", 2) for _ in range(3)] == [[1, 2], [3, 1], [2, 3]]
+
+
+def test_a_batch_that_holds_every_row_returns_every_row_each_time():
+    assert [sorted(rotation.take(Rows([1, 2]), "t", 10)) for _ in range(3)] == [[1, 2]] * 3
+
+
+def test_sweeps_keep_separate_places_and_a_lost_place_starts_again():
+    rows = Rows([1, 2, 3])
+    assert rotation.take(rows, "a", 1) == rotation.take(rows, "b", 1) == [1]
+    assert rotation.take(rows, "a", 1) == [2]
+    cache.clear()
+    assert rotation.take(rows, "a", 1) == [1]
+
+
+def test_nothing_due_keeps_the_place():
+    rotation.take(Rows([1, 2]), "t", 1)
+    assert rotation.take(Rows([]), "t", 1) == []
+    assert rotation.take(Rows([1, 2]), "t", 1) == [2]
+
+
+def test_groups_take_turns_to_go_first():
+    assert [rotation.shift("t", 2) for _ in range(4)] == [0, 1, 0, 1]
+    assert rotation.shift("one", 1) == rotation.shift("none", 0) == 0
+
+
+def events_expiry():
+    from apps.events import reminders_payments
+    reminders_payments.due_expiries(5)
+
+
+def events_reminder():
+    from apps.events import reminders_payments
+    reminders_payments.due_reminders(5)
+
+
+def pay_window():
+    from apps.events import pay_window as module
+    module.due(5)
+
+
+def broadcasts():
+    from apps.events.programme.broadcast_schedule import resume_scheduled_broadcasts
+    resume_scheduled_broadcasts.run()
+
+
+def certificate_batches():
+    from apps.events.tasks_cloud import resume_certificates_task
+    resume_certificates_task.run()
+
+
+def pledges():
+    from django.utils import timezone
+    from apps.payments.donations.pledges import due_pledge_ids
+    due_pledge_ids(5, timezone.localdate())
+
+
+def perks():
+    from django.utils import timezone
+    from apps.payments.donations.tasks import due_perk_ids
+    due_perk_ids(5, timezone.localdate())
+
+
+def job_flow():
+    from apps.machines.job_sweeps import run_job_flow_sweep
+    run_job_flow_sweep()
+
+
+def sessions():
+    from apps.machines import sessions_sweep
+    list(sessions_sweep._rows())
+
+
+def supervised():
+    from apps.machines import supervised_close
+    list(supervised_close.open_rows(5))
+
+
+def admissions():
+    from apps.makerspaces.membership_admission_payments import sweep_admissions
+    sweep_admissions(limit=5)
+
+
+def join_order():
+    from apps.makerspaces.membership_join_hold import sweep_join_order
+    sweep_join_order(limit=5)
+
+
+def missing_bills():
+    from apps.payments.bill_sweeper import issue_missing_bills
+    issue_missing_bills(limit=5)
+
+
+def releases():
+    from apps.payments.refund_case_sweeper import _release_cancelled_charges
+    _release_cancelled_charges(Makerspace(pk=1), limit=5, counts={}, events_live=True, bookings_live=True)
+
+
+def subject_exports():
+    from apps.data_export.subject_tasks import sweep_subject_exports_task
+    sweep_subject_exports_task.run()
+
+
+def artifacts():
+    from apps.backup.reconciliation import _reconcile_artifact_uploads
+    _reconcile_artifact_uploads(5)
+
+
+def expired_archives():
+    from apps.backup.services_access import purge_expired_archives
+    purge_expired_archives(limit=5)
+
+
+def photo_batches():
+    from apps.card_designs.photo_batch_apply import expire_stalled
+    expire_stalled(limit=5)
+
+
+def key_jobs():
+    from apps.encryption.rekey_tasks import advance_running
+    advance_running()
+
+
+def escalations():
+    from apps.integrations.operation_failure_policy import sweep
+    sweep(limit=5)
+
+
+def media_grants():
+    from apps.integrations.notification_media import cleanup_grants
+    cleanup_grants(5)
+
+
+def import_payloads():
+    from apps.admin_api.tasks import purge_expired_import_payloads
+    purge_expired_import_payloads.run()
+
+
+def trials():
+    from apps.managed_hosting.trials import sweep
+    sweep()
+
+
+def announcements():
+    from apps.space_controls.announcements import send_due_emails
+    send_due_emails()
+
+
+@pytest.mark.parametrize("sweep,passes", [
+    (events_expiry, 1), (events_reminder, 1), (pay_window, 1), (broadcasts, 1), (certificate_batches, 1),
+    (pledges, 1), (perks, 1), (job_flow, 5), (sessions, 1), (supervised, 1), (admissions, 4), (join_order, 2),
+    (missing_bills, 1), (releases, 1), (subject_exports, 1), (artifacts, 2), (expired_archives, 1),
+    (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
+    (import_payloads, 1), (trials, 1), (announcements, 2),
+], ids=lambda value: getattr(value, "__name__", ""))
+def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):
+    """The due list starts behind the row where the previous run stopped."""
+    uuid_keys = sweep in (artifacts, expired_archives, subject_exports)
+    last = UUID(int=41) if uuid_keys else 41
+    taken = []
+    real = rotation.take
+
+    def take(rows, label, limit, **options):
+        cache.set(rotation._key(label), last, timeout=None)
+        taken.append(label)
+        return real(rows, label, limit, **options)
+
+    monkeypatch.setattr(rotation, "take", take)
+    monkeypatch.setattr("apps.managed_hosting.hosting_type.hosting_active", lambda: True)
+    if sweep is missing_bills:
+        monkeypatch.setattr("apps.payments.bill_sweeper.feature_enabled", lambda *args: True)
+        monkeypatch.setattr("apps.payments.bill_sweeper.fanout_tenant_write", lambda *a, **k: nullcontext(True))
+        monkeypatch.setattr(bounded, "page", lambda *args, **kwargs: [Makerspace(pk=1)])
+
+    queries = sweep_queries(monkeypatch, sweep)
+
+    assert len(taken) == len(set(taken)) == passes
+    after = last.hex if uuid_keys else f"> {last}"
+    assert sum(" > " in sql and str(after) in sql.replace("-", "") for sql in queries) >= passes

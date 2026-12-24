@@ -107,13 +107,14 @@ def sweep_join_order(*, now=None, limit=200, counts=None):
     """Release holds whose expiry passed and send the one form-due reminder. Called by `sweep_admissions`."""
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.scheduled_scope import live_space_ids
-    from apps.operations.cloud_jobs import bounded
+    from apps.operations.cloud_jobs import bounded, rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
     counts = counts if counts is not None else {}
     scoped = rbac.scope_for_scheduled_work(MembershipRequest.objects.all()).filter(
         admission_managed=True, makerspace_id__in=live_space_ids("membership"))
-    due_holds = scoped.filter(state="held", hold_until__lte=now).order_by("hold_until", "pk")[:limit]
+    # Both passes take turns: a request that keeps failing stays due and must not hold back the others.
+    due_holds = rotation.turn(scoped.filter(state="held", hold_until__lte=now), "membership-admissions:unhold", limit)
     failure_count = "skipped" if bounded.active() else "failed"
     for row in bounded.page(due_holds, "membership-admissions:unhold"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_admission_unhold", counts=counts) as allowed:
@@ -129,8 +130,9 @@ def sweep_join_order(*, now=None, limit=200, counts=None):
             except Exception:  # noqa: BLE001 -- one request never stops the sweep
                 counts[failure_count] = counts.get(failure_count, 0) + 1
                 logger.warning("membership_admission_unhold_failed", extra={"request_id": row.pk})
-    soon = scoped.filter(state="accepted_awaiting_form", form_reminded_at__isnull=True,
-                         form_due_at__gt=now, form_due_at__lte=now + REMINDER_WINDOW).order_by("form_due_at", "pk")[:limit]
+    soon = rotation.turn(scoped.filter(
+        state="accepted_awaiting_form", form_reminded_at__isnull=True, form_due_at__gt=now,
+        form_due_at__lte=now + REMINDER_WINDOW), "membership-admissions:form-reminder", limit)
     for row in bounded.page(soon, "membership-admissions:form-reminder"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_form_reminder", counts=counts) as allowed:
             if not allowed:

@@ -1,7 +1,7 @@
 """First-term debt and settlement-driven admission; the payment rail stays optional."""
 from django.utils.translation import gettext
 from apps.core.lock_order import lock_makerspace
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 import logging
 
@@ -208,9 +208,9 @@ def sweep_admissions(*, now=None, limit=200):
         admission_managed=True, makerspace_id__in=live_space_ids("membership"),
     )
     # A held request waits for staff (or its hold expiry), so the expiry clock does not run on it (decision 975).
-    rows = scoped.filter(state__in=OPEN_STATES).exclude(state="held").filter(
-        expires_at__lte=now,
-    ).order_by("expires_at", "pk")[:limit]
+    # In turn: an application that cannot be closed stays due and must not hold back the others.
+    rows = rotation.turn(scoped.filter(state__in=OPEN_STATES).exclude(state="held").filter(
+        expires_at__lte=now), "membership-admissions:expiry", limit)
     # Cloud chunks checkpoint each pass independently after its row transaction.
     # Failed rows remain eligible on the next full cycle, after this page advances.
     failure_count = "skipped" if bounded.active() else "failed"
@@ -238,10 +238,10 @@ def sweep_admissions(*, now=None, limit=200):
             except Exception:
                 counts[failure_count] += 1
                 logger.warning("membership_admission_expiry_failed", extra={"request_id": row.pk})
-    settled = scoped.filter(
+    settled = rotation.turn(scoped.filter(
         Q(expires_at__gt=now) | Q(expires_at__isnull=True),
         state="awaiting_payment", admission_payment__status__in=PAID_OR_WAIVED_PAYMENT_STATUSES,
-    ).order_by("pk")[:limit]
+    ), "membership-admissions:settlement", limit)
     for row in bounded.page(settled, "membership-admissions:settlement"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_admission_settlement", counts=counts) as allowed:
             if not allowed:

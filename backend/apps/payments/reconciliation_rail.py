@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.db import transaction
 from django.utils import timezone
 
 from apps.payments import stripe_client
@@ -88,6 +89,19 @@ def _expire_checkout_best_effort(payment, *, require_remote_close=False):
             "payment_checkout_expiry_failed", extra={"payment_id": payment.pk}
         )
     return False
+
+
+def try_one_close_after_commit(close):
+    """A request tries to close one page only: each try can wait on the provider for longer than a
+    web request may run. Every other page is closed by the gateway poll, which also retries."""
+    if any(getattr(work, "closes_a_rail", False) for _, work, _ in transaction.get_connection().run_on_commit):
+        return
+
+    def work():
+        close()
+
+    work.closes_a_rail = True
+    transaction.on_commit(work, robust=True)
 
 
 _RAIL_HANDLES = ("provider", "online_rail", "external_order_id", "stripe_checkout_session_id",

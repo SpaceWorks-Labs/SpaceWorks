@@ -5,9 +5,9 @@ Every 5 minutes, both schedulers:
   are asked of the provider. A capture settles exactly as its webhook would
   (`online_settlement.settle_capture`, so flags and held receipts behave the same). An
   attempt still unpaid a week after it opened is closed and forgotten; the DEBT stays
-  pending, it simply no longer has a stale link. Cancelled event charges with retained
-  provider handles use a rotating page after refund polling. Unresolved attempts
-  wait for the cursor to wrap on a later sweep.
+  pending, it simply no longer has a stale link. Cancelled, waived and offline-paid charges
+  that still hold a provider handle use a rotating page after refund polling
+  (`terminal_rail_poll`) until the provider confirms the page can take no money.
 * PENDING provider refunds -- ones a staff member already approved -- are asked for
   their status for 30 days and flagged once when still pending after a day. A refund whose
   create call had an UNKNOWN outcome (no provider id bound yet) is looked up at the provider
@@ -23,8 +23,7 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import CharField, Exists, OuterRef, Q
-from django.db.models.functions import Cast
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -32,6 +31,9 @@ from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment, Refund
+from apps.payments.terminal_rail_poll import (
+    SETTLED, close_settled_page, flag_settled_capture, record_confirmed_closure, settled_attempts,
+)
 
 logger = logging.getLogger(__name__)
 ABANDON_AFTER = timedelta(days=7)
@@ -73,7 +75,7 @@ def run_gateway_poll(now=None, *, makerspace_id=None):
 def _poll_cancelled_event_page(spaces, now, counts, *, makerspace_id):
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
-    attempts = _cancelled_event_attempts(spaces)
+    attempts = settled_attempts(spaces)
     key = "cancelled-checkout" if makerspace_id is None else f"cancelled:{makerspace_id}"
     for pk in page(key, attempts, limit=CANCELLED_BATCH):
         try:
@@ -100,25 +102,6 @@ def _open_attempts(space):
     return _poll_batch(rows, f"poll-open:{space.pk}")
 
 
-def _confirmed_closures(makerspace_id, payment_id):
-    return AuditLog.objects.filter(
-        makerspace_id=makerspace_id, target_type="payments.payment", target_id=payment_id,
-        action="payment.checkout_abandoned", meta__provider_confirmed_closed=True,
-    )
-
-
-def _cancelled_event_attempts(spaces):
-    # The series-pass migration kept the handles on cancelled charges. A local
-    # expiry timestamp can also mean we merely stopped polling a native attempt.
-    live = Q(stripe_checkout_session_id__isnull=False) | Q(stripe_payment_intent_id__isnull=False) | Q(
-        external_order_id__isnull=False,
-    )
-    closures = _confirmed_closures(OuterRef("makerspace_id"), Cast(OuterRef("pk"), output_field=CharField()))
-    return (Payment.objects.filter(makerspace__in=spaces, status=Payment.Status.CANCELED,
-                                   subject_type="event_order")
-            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live, ~Exists(closures)))
-
-
 def _opened_at(payment):
     stamp = AuditLog.objects.filter(makerspace_id=payment.makerspace_id, action="payment.checkout_created",
                                     target_type="payments.payment", target_id=str(payment.pk)).order_by(
@@ -135,55 +118,41 @@ def _poll_attempt(payment, now):
         return False
     result = poll_checkout(payment, source)
     if result is not None and result.paid:
-        return _settle(payment.pk, result)
+        found = _settle(payment.pk, result)
+        if payment.status != Payment.Status.PENDING:  # a paid page takes no second payment
+            record_confirmed_closure(payment.pk)
+        return found
     if result is not None and result.failed_page and payment.status == Payment.Status.PENDING:
         from apps.payments.checkout_expiry import release_polled_failure
 
         return release_polled_failure(payment.pk, result.failed_page, result.capture_id)
-    if payment.status == Payment.Status.CANCELED:
-        if result is not None and result.closed:
-            return _record_confirmed_closure(payment.pk)
-        return False
+    if payment.status != Payment.Status.PENDING:
+        return close_settled_page(payment, result)
     if result is not None and now - _opened_at(payment) > ABANDON_AFTER:
         return _abandon(payment.pk, intent_id=result.capture_id)
     return False
 
 
 def _settle(payment_id, result):
-    from apps.payments.online_settlement import flag_terminal_capture, settle_capture
+    from apps.payments.online_settlement import settle_capture
     from apps.payments.services_refund_webhooks import _record_once
 
     with transaction.atomic():
         maker_id = Payment.objects.values_list("makerspace_id", flat=True).get(pk=payment_id)
         lock_makerspace(maker_id, role="write")
         payment = Payment.objects.select_for_update(of=("self",)).get(pk=payment_id, makerspace_id=maker_id)
-        late = payment.status == Payment.Status.CANCELED and payment.subject_type == "event_order"
-        if payment.status != Payment.Status.PENDING and not late:
+        status = payment.status
+        if status != Payment.Status.PENDING and status not in SETTLED:
             return False
         event_id = f"poll:{payment.pk}:{result.capture_id}"
         if not _record_once(payment.makerspace, event_id, payment.provider):
             return False
-        if late:
-            flag_terminal_capture(payment, provider=payment.provider, capture_id=result.capture_id,
-                                  event_id=event_id, minor=result.minor, currency=result.currency)
+        if status != Payment.Status.PENDING:
+            flag_settled_capture(payment, result, event_id)
         else:
             settle_capture(payment, provider=payment.provider, capture_id=result.capture_id,
                            event_id=f"poll:{payment.pk}", polled=True,
                            minor=result.minor, currency=result.currency, method_label=result.method_label)
-    return True
-
-
-def _record_confirmed_closure(payment_id):
-    with transaction.atomic():
-        rows = Payment.objects.select_related("makerspace").filter(pk=payment_id)
-        payment = lock_audited_rows(rows, role="write", of=("self",)).get()
-        if payment.status != Payment.Status.CANCELED or _confirmed_closures(
-            payment.makerspace_id, str(payment.pk),
-        ).exists():
-            return False
-        # Keep the handles so a later provider webhook can still match the charge.
-        audit.record(None, "payment.checkout_abandoned", makerspace=payment.makerspace, target=payment,
-                     meta={"provider": payment.provider, "provider_confirmed_closed": True})
     return True
 
 

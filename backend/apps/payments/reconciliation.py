@@ -24,7 +24,7 @@ from apps.payments.reconciliation_authority import (  # noqa: F401
     _require_subject_authority,
     payment_list_action,
 )
-from apps.payments.reconciliation_rail import _expire_checkout_best_effort  # noqa: F401
+from apps.payments.reconciliation_rail import _expire_checkout_best_effort, try_one_close_after_commit  # noqa: F401
 from apps.payments.reconciliation_settlement import _record_settlement, amend_settlement  # noqa: F401
 from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION, PAYMENT_WAIVED_ACTION
 
@@ -138,8 +138,8 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=
     if require_checkout_closed and (rail is None or rail.closed is not True):
         return None
     if rail is None:
-        transaction.on_commit(lambda payment_id=payment.pk: _close_rail_after_commit(
-            payment_id, actor, report_failure=True), robust=True)
+        try_one_close_after_commit(lambda payment_id=payment.pk: _close_rail_after_commit(
+            payment_id, actor, report_failure=True))
     elif rail.closed is False:
         _record_unclosed_rail(payment, actor)
     payment.status = Payment.Status.CANCELED
@@ -261,9 +261,6 @@ def _close_rail_after_commit(payment_id, actor=None, *, report_failure=False):
 def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):
     """Flip one LOCKED pending charge, writing its receipt in the same transaction."""
     action = PAYMENT_PAID_OFFLINE_ACTION if target_status == Payment.Status.PAID_OFFLINE else PAYMENT_WAIVED_ACTION
-    # Provider I/O never runs under the space lock (decision 2198): the page is closed after commit.
-    # The ledger is already right if that fails; money taken on the open page is refunded as paid twice.
-    transaction.on_commit(lambda payment_id=payment.pk: _close_rail_after_commit(payment_id))
     payment.status = target_status
     payment.save(update_fields=["status", "updated_at"])
     meta = None
@@ -282,4 +279,8 @@ def apply_reconciliation(payment, actor, target_status, settlement=None, *, reco
     if target_status == Payment.Status.PAID_OFFLINE:
         from apps.payments.notifications import notify_payment
         notify_payment(payment, "payment_received")
+    # Provider I/O never runs under the space lock (decision 2198). Registered last, so nothing
+    # waits for it; the gateway poll closes the page if this try fails or never runs, and finds
+    # money taken on it.
+    try_one_close_after_commit(lambda payment_id=payment.pk: _close_rail_after_commit(payment_id))
     return receipt

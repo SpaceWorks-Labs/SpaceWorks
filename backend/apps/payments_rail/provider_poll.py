@@ -78,7 +78,7 @@ def _stripe_checkout(payment, source):
             # A completed session whose debit is still processing already has its intent;
             # the poll's abandonment keeps it so a late success still matches (PAY-REVIEW).
             intent = _get(session, "payment_intent")
-            if _get(session, "status") == "expired" and payment.status == payment.Status.CANCELED:
+            if _get(session, "status") == "expired" and payment.status != payment.Status.PENDING:
                 intent = intent or payment.stripe_payment_intent_id
                 return _stripe_intent(source, intent) if intent else PolledCapture(False, closed=True)
             if _get(session, "status") == "complete" and isinstance(intent, str) and intent:

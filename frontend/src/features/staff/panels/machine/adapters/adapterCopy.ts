@@ -117,7 +117,27 @@ export function controlLabel(command: ControlCommand | string): string {
   }
 }
 
+/** Every capability in `backend/apps/devices/adapters/caps/`, as what the device can do. An unknown one keeps its code, readable. */
+export const capabilityNames = (): Record<string, string> => ({
+  "access.authorize": t`Check who may use it`, "access.cache": t`Keep working offline`, "artifact.upload": t`Send timelapses and files`, "checkout.kiosk": t`Self-checkout kiosk`,
+  "config.push": t`Receive settings`, consumables: t`Report material levels`, control: t`Pause, cancel and power`, "detection.report": t`Report problems seen by the camera`,
+  diagnostics: t`Health reports`, "door.access": t`Open doors`, events: t`Notes and errors`, "file.fetch": t`Fetch job files`, "job.dispatch": t`Run jobs`, "label.print": t`Print labels`,
+  "locate.calibrate": t`Save pointer positions`, "locate.indicate": t`Point at a shelf`, "maintenance.report": t`Report faults`, "media.audio": t`Camera sound`, "media.snapshot": t`Camera pictures`,
+  "media.stream": t`Live camera`, "media.talk": t`Talk through the camera`, safety: t`Safety checks`, "scan.report": t`Scan codes and tags`, "sensor.report": t`Sensor readings`,
+  "session.start": t`Start machine sessions`, status: t`Live status`, telemetry: t`Live measurements`, "telemetry.history": t`Measurement history`, "time.sync": t`Clock sync`, "usage.log": t`Record machine use`,
+});
 export const capabilityLabel = (cap: Capability | string) => {
   const name = typeof cap === "string" ? cap : cap.name;
-  return name.replace(/[._]/g, " ");
+  return capabilityNames()[name] ?? name.replace(/[._]/g, " ");
 };
+
+/** Commands and events in the adapter log, by their wire names. */
+export const logNames = (): Record<string, string> => ({
+  pause: t`Pause`, resume: t`Resume`, cancel: t`Cancel job`, cancel_job: t`Cancel job`, power: t`Power`, unlock: t`Unlock door`, print: t`Print labels`, aim: t`Aim the pointer`, jog: t`Move the pointer`,
+  indicate: t`Point at a shelf`, snapshot: t`Take a picture`, log_bundle: t`Collect logs`,
+  "adapter.note": t`Note`, "adapter.error": t`Error`, "calibration.position": t`Pointer position`, "consumable.level": t`Material level`, "consumable.runout": t`Material ran out`,
+  "detection.reported": t`Problem seen by the camera`, "door.opened": t`Door opened`, "door.closed": t`Door closed`, "door.forced": t`Door forced open`, "job.needs_attention": t`Job needs attention`,
+  "maintenance.fault": t`Fault reported`, "media.audio_state": t`Camera sound changed`, "media.stream_state": t`Live camera changed`, "media.talk_state": t`Talk through the camera changed`,
+  "safety.area_cleared": t`Work area confirmed clear`, "scan.reported": t`Code scanned`, "sensor.reading": t`Sensor reading`, "sensor.alarm": t`Sensor alarm`, "session.ending_soon": t`Session ending soon`,
+});
+export const logLabel = (code: string) => logNames()[code] ?? code.replace(/[._]/g, " ");

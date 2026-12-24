@@ -18,6 +18,7 @@ import {
 } from "../../machinesApi";
 import { invalidateInventoryViews } from "../../queryInvalidation";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 export function ConsumablesTab({ machineId, canEdit, canOperate }: {
   machineId: number;
@@ -31,6 +32,7 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
   const [remaining, setRemaining] = useState("");
   const [lowThreshold, setLowThreshold] = useState("");
   const [note, setNote] = useState("");
+  useUnsavedWork([label, remaining, lowThreshold, note].some(Boolean));
   const [unlinking, setUnlinking] = useState<MachineConsumable | null>(null);
   const consumables = useQuery({
     queryKey: machineKeys.consumables(machineId),
@@ -110,7 +112,7 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
                   onChange={(event) => setRemaining(event.target.value)} />
               </label>
             ) : null}
-            <label className="eyebrow grid gap-1">{t`Low threshold (${measurement})`}<input className="desk-input" type="number" min="0" step={measurement === "count" ? "1" : "0.01"}
+            <label className="eyebrow grid gap-1">{measurement === "count" ? t`Warn at or below (pieces)` : t`Warn at or below (grams)`}<input className="desk-input" type="number" min="0" step={measurement === "count" ? "1" : "0.01"}
                 value={lowThreshold} onChange={(event) => setLowThreshold(event.target.value)} />
             </label>
           </div>
@@ -146,6 +148,7 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
   onLogged: () => Promise<unknown>;
 }) {
   const [quantity, setQuantity] = useState("");
+  useUnsavedWork(quantity !== "");
   const balance = item.measurement === "count" ? item.available : Number(item.remaining);
   const threshold = item.low_threshold === null ? null : Number(item.low_threshold);
   const isLow = threshold !== null && balance !== null && Number(balance) <= threshold;
@@ -164,7 +167,7 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
         right={<div className="flex flex-wrap gap-2">{unavailable ? <StatusPill label={t`Unavailable`} tone="warn" /> : isLow ? <StatusPill label={t`Low`} tone="warn" /> : null}{canEdit ? <OverflowMenu actions={[{ label: t`Unlink`, tone: "danger", confirms: true, disabled: removing, disabledReason: t`Wait for the current change to finish.`, onClick: onRemove }]} /> : null}</div>} />
       {canOperate && !unavailable ? (
         <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); log.mutate(); }}>
-          <label className="eyebrow grid gap-1">{t`Use (${ph({ measurement: item.measurement })})`}<input className="desk-input w-32" type="number" min={item.measurement === "count" ? "1" : "0.01"}
+          <label className="eyebrow grid gap-1">{item.measurement === "count" ? t`Use (pieces)` : t`Use (grams)`}<input className="desk-input w-32" type="number" min={item.measurement === "count" ? "1" : "0.01"}
               step={item.measurement === "count" ? "1" : "0.01"} value={quantity}
               onChange={(event) => setQuantity(event.target.value)} required />
           </label>

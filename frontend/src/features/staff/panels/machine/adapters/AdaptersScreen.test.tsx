@@ -96,7 +96,7 @@ describe("device adapters console", () => {
     show("/staff/machines?view=adapters&adapter=a1&adapter_view=bindings");
     await screen.findByRole("heading", { name: "Bind a target" });
     fireEvent.change(await screen.findByLabelText("Machine"), { target: { value: "7" } });
-    fireEvent.click(screen.getByLabelText("control"));
+    fireEvent.click(screen.getByLabelText("Pause, cancel and power"));
     fireEvent.click(screen.getByRole("button", { name: "Bind" }));
     expect(await screen.findByText("That target is already bound to this adapter.")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/admin/adapters/a1/bindings", { method: "POST", body: JSON.stringify({ target_type: "machine", capabilities: ["control"], machine_id: 7 }) });

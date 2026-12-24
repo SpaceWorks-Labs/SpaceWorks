@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Field, RelativeTime, StatusPill } from "../../../../../components/ui";
-import { adapterErrorMessage } from "./adapterCopy";
+import { adapterErrorMessage, capabilityLabel, logLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type AdapterCommand, type AdapterEvent, type AdapterSummary } from "./adaptersApi";
 import { AccessLog, UsageLog } from "./AdapterLogLists";
 import { useTargetLabel } from "./bindingTargets";
@@ -35,9 +35,9 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
     Object.prototype.hasOwnProperty.call(statusLabels, status) ? statusLabels[status] : t`Unknown status`;
   const sameBinding = (row: { binding: string | null }) => !binding || row.binding === binding;
   const commandRows = (commands.data ?? []).filter(row => sameBinding(row)
-    && (!needle || `${row.capability} ${row.command} ${row.status} ${statusLabel(row.status)} ${row.result_code}`.toLowerCase().includes(needle)));
+    && (!needle || `${row.capability} ${row.command} ${logLabel(row.command)} ${capabilityLabel(row.capability)} ${row.status} ${statusLabel(row.status)} ${row.result_code}`.toLowerCase().includes(needle)));
   const eventRows = (events.data ?? []).filter(row => sameBinding(row)
-    && (!needle || `${row.event_type} ${row.capability} ${JSON.stringify(row.data)}`.toLowerCase().includes(needle)));
+    && (!needle || `${row.event_type} ${row.capability} ${logLabel(row.event_type)} ${capabilityLabel(row.capability)} ${JSON.stringify(row.data)}`.toLowerCase().includes(needle)));
   const query = kind === "commands" ? commands : events;
   const lists = kind === "access" || kind === "usage";
   const kinds: { key: Kind; label: string }[] = [{ key: "commands", label: t`Commands` }, { key: "events", label: t`Events` },
@@ -55,11 +55,11 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
     {!lists && query.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(query.error)}</p> : null}
     {!lists && query.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     {lists ? null : kind === "commands" ? <ul className="grid gap-2" aria-label={t`Commands`}>{commandRows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
-      <div className="min-w-0 flex-1"><p className="font-semibold break-words">{row.command} <span className="font-normal text-muted">· {row.capability}</span></p>
+      <div className="min-w-0 flex-1"><p className="font-semibold break-words">{logLabel(row.command)} <span className="font-normal text-muted">· {capabilityLabel(row.capability)}</span></p>
         <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.created_at} />{row.result_code ? ` · ${row.result_code}` : ""}{row.attempts > 1 ? ` · ${plural(ph({ attempts: row.attempts }), { one: "# attempt", other: "# attempts" })}` : ""}</p></div>
       <StatusPill label={statusLabel(row.status)} tone={commandTone(row.status)} /></li>)}</ul>
       : <ul className="grid gap-2" aria-label={kinds.find(row => row.key === kind)?.label}>{eventRows.map((row: AdapterEvent) => <li key={row.id} className="grid gap-1 rounded-2xl border border-line bg-panel p-3">
-        <p className="font-semibold break-words">{row.event_type} <span className="font-normal text-muted">· {row.capability}</span></p>
+        <p className="font-semibold break-words">{logLabel(row.event_type)} <span className="font-normal text-muted">· {capabilityLabel(row.capability)}</span></p>
         <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.observed_at} /></p>
         {Object.keys(row.data).length ? <p className="text-xs text-muted [overflow-wrap:anywhere]">{JSON.stringify(row.data)}</p> : null}</li>)}</ul>}
     {!lists && query.isSuccess && (kind === "commands" ? !commandRows.length : !eventRows.length) ? <p className="text-sm text-muted">{t`Nothing matches.`}</p> : null}

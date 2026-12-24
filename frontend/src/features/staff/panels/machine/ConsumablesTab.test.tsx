@@ -69,8 +69,9 @@ describe("machine consumables tab", () => {
     setup();
     expect(await screen.findByText("The linked product is unavailable. Use an active quantity-tracked product.")).toBeVisible();
     expect(screen.getByText("PLA spool")).toBeVisible();
-    expect(screen.queryByLabelText("Use (count)")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use (pieces)")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Use (grams)")).toBeVisible();
+    expect(screen.getByLabelText(/^Warn at or below \((pieces|grams)\)/)).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Log consumption" })).toHaveLength(1);
   });
 

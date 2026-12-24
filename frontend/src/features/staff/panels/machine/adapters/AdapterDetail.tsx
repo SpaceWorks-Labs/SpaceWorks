@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -45,12 +46,12 @@ export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
       state={opsQueryState(adapter, "this adapter")}
       status={data ? <StatusPill label={revoked ? t`Revoked` : online ? t`Online` : t`Offline`} tone={revoked ? "danger" : online ? "success" : "warn"} /> : undefined}
       meta={data ? [data.adapter_kind ? adapterKindLabel(data.adapter_kind) : t`Not introduced yet`, data.vendor || null, data.software_version ? `v${data.software_version}` : null,
-        data.offline_since ? <>{t`Offline since `}<RelativeTime date={data.offline_since} /></> : data.last_seen_at ? <>{t`Last seen `}<RelativeTime date={data.last_seen_at} /></> : t`Never seen`].filter(Boolean) as ReactNode[] : undefined}
+        data.offline_since ? <Trans>Offline since <RelativeTime date={data.offline_since} inline /></Trans> : data.last_seen_at ? <Trans>Last seen <RelativeTime date={data.last_seen_at} inline /></Trans> : t`Never seen`].filter(Boolean) as ReactNode[] : undefined}
       tabs={tabs} activeTab={active} onTabChange={key => setParams(current => { const next = new URLSearchParams(current); next.set("adapter_view", key); return next; })}
       banner={revoke.isError ? { size: "inline", tone: "danger", lead: t`Couldn't revoke.`, body: adapterErrorMessage(revoke.error) }
         : revoked ? { size: "inline", tone: "danger", lead: t`This adapter is revoked.`, body: t`It can no longer connect. Enrol a new bridge to replace it.` } : undefined}
       main={data ? <div className="grid gap-6">
-        {data.capabilities.length ? <p className="text-sm text-muted">{t`Declares: `}{data.capabilities.map(cap => capabilityLabel(cap)).join(", ")}</p> : null}
+        {data.capabilities.length ? <p className="text-sm text-muted">{t`Can do: ${ph({ capabilities: data.capabilities.map(cap => capabilityLabel(cap)).join(", ") })}`}</p> : null}
         {active === "status" ? <AdapterStatus makerspaceId={makerspaceId} adapter={data} disabled={revoked} /> : null}
         {active === "bindings" ? <AdapterBindings makerspaceId={makerspaceId} adapter={data} disabled={revoked} switches={switches} /> : null}
         {active === "pointer" ? <ShelfPointer makerspaceId={makerspaceId} adapter={data} /> : null}

@@ -1,4 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -57,7 +58,7 @@ export function AdaptersScreen({ makerspaceId, switches, onBack }: {
             meta={<>{adapter.adapter_kind ? adapterKindLabel(adapter.adapter_kind) : t`Not introduced yet`}{switches.kiosk && isKioskAdapter(adapter) ? ` · ${t`Kiosk`}` : ""}
               {" · "}{adapter.capabilities.length ? plural(ph({ capabilitiesCount: adapter.capabilities.length }), { one: "# capability", other: "# capabilities" }) : t`no capabilities declared`}
               {" · "}{bound ? plural(bound, { one: "# bound target", other: "# bound targets" }) : t`nothing bound`}
-              {" · "}{adapter.offline_since ? <>{t`Offline since `}<RelativeTime date={adapter.offline_since} /></> : adapter.last_seen_at ? <>{t`Last seen `}<RelativeTime date={adapter.last_seen_at} /></> : t`Never seen`}</>}
+              {" · "}{adapter.offline_since ? <Trans>Offline since <RelativeTime date={adapter.offline_since} inline /></Trans> : adapter.last_seen_at ? <Trans>Last seen <RelativeTime date={adapter.last_seen_at} inline /></Trans> : t`Never seen`}</>}
             right={<StatusPill label={state.label} tone={state.tone} />} />;
         }) }} />
     <ScreenHelp screen="machines.adapters" />

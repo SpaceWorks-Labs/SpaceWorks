@@ -31,7 +31,7 @@ describe("AdapterBindings states", () => {
     wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches()} />);
     await screen.findByRole("option", { name: "Prusa MK4" });
     fireEvent.change(screen.getByLabelText("Machine"), { target: { value: "7" } });
-    fireEvent.click(screen.getByLabelText("control"));
+    fireEvent.click(screen.getByLabelText("Pause, cancel and power"));
     fireEvent.click(screen.getByRole("button", { name: "Bind" }));
     await waitFor(() => expect(sent("POST", "/admin/adapters/a1/bindings")).toHaveLength(1));
     await waitFor(() => expect(screen.getByLabelText("Machine")).toHaveValue(""));
@@ -40,11 +40,11 @@ describe("AdapterBindings states", () => {
 
   it("offers a capability only while its child switch is on", async () => {
     const { unmount } = wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches()} />);
-    expect(await screen.findByLabelText("media snapshot")).toBeVisible();
+    expect(await screen.findByLabelText("Camera pictures")).toBeVisible();
     unmount();
     wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches({ video: false })} />);
     await screen.findByRole("heading", { name: "Bind a target" });
-    expect(screen.queryByLabelText("media snapshot")).toBeNull();
+    expect(screen.queryByLabelText("Camera pictures")).toBeNull();
   });
 
   it("says the adapter has not declared anything yet and keeps Bind disabled", async () => {
@@ -57,7 +57,7 @@ describe("AdapterBindings states", () => {
   it("needs a door name or the bridge's name before a door can be bound", async () => {
     wrap(<AdapterBindings makerspaceId={1} adapter={adapter()} disabled={false} switches={switches()} />);
     fireEvent.change(await screen.findByLabelText("What kind of thing"), { target: { value: "door" } });
-    fireEvent.click(screen.getByLabelText("control"));
+    fireEvent.click(screen.getByLabelText("Pause, cancel and power"));
     expect(screen.getByRole("button", { name: "Bind" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Door name"), { target: { value: "front" } });
     expect(screen.getByRole("button", { name: "Bind" })).toBeEnabled();

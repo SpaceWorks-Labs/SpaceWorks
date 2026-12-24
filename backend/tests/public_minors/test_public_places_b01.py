@@ -1,6 +1,6 @@
 """Decisions 2199, 2226, 2233: every page open without sign-in is listed here with what it shows of people.
 
-A new anonymous GET or POST route fails this test until somebody decides which line it belongs to. One that names,
+A new anonymous route, reading or writing, fails this test until somebody decides which line it belongs to. One that names,
 pictures or credits an account holder goes under CHECKED, naming the module that withholds a minor
 without a guardian's consent (`account_is_open_web`, or the consent test it is built on).
 """
@@ -27,7 +27,8 @@ def anonymous_places(verbs=("get", "list")):
             continue  # the superadmin control plane: every view there is behind the admin sign-in
         view = getattr(callback, "view_class", None) or getattr(callback, "cls", None)
         if view is None:
-            if "get" in verbs and not callback.__module__.startswith(("django.", "debug_toolbar", "unfold")):
+            # A function view answers every method it is sent, so it is listed for reads and writes alike.
+            if not callback.__module__.startswith(("django.", "debug_toolbar", "unfold")):
                 found.add(f"{callback.__module__}.{callback.__name__}")
             continue
         permissions = getattr(view, "permission_classes", [])
@@ -162,9 +163,13 @@ space_controls.views_announcements.PublicAvailabilityView
 """
 
 
-# Anonymous POST routes. Answers only about the caller, or about what a password, code, secret link,
+# Methods that change something.
+WRITES = ("post", "create", "put", "patch", "delete", "update", "partial_update", "destroy")
+# Anonymous POST, PUT, PATCH and DELETE routes. Answers only about the caller, or about what a password, code, secret link,
 # signature, device or station PIN session already gives them (or signed-in only, by get_permissions).
 POST_OWN = """
+accounts.control_mfa.control_mfa accounts.reauthentication_control.control_reauthentication
+apiclients.urls_tokens.authorize_redirect apiclients.urls_tokens.throttled
 accounts.passkeys.views.PasskeyAuthenticateVerifyView accounts.views_account_restore.AccountRestoreSocialCompleteView
 accounts.views_claim.ClaimRedemptionView accounts.views_device.DeviceLoginView
 accounts.views_device.DeviceRefreshView accounts.views_device_passkey.DevicePasskeyLoginView
@@ -251,8 +256,8 @@ def test_every_checked_place_still_calls_the_rule():
     assert missing == []
 
 
-def test_every_anonymous_post_route_says_what_it_answers_about_people():
-    places = _others(anonymous_places(("post", "create")))
+def test_every_anonymous_write_route_says_what_it_answers_about_people():
+    places = _others(anonymous_places(WRITES))
     listed = _listed(POST_OWN) | _listed(POST_NO_PERSON)
     assert places - listed == set(), "say whose details these answer with, and check minors if another person's"
     assert listed - places == set(), "these routes no longer exist"

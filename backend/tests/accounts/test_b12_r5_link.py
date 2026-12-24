@@ -11,6 +11,7 @@ from apps.accounts import mfa_reset, security_sign_in_link
 from apps.accounts.models import User
 from apps.accounts.models_login_methods import PlatformLoginMethods
 from apps.accounts.models_mfa import MFAChallenge
+from apps.integrations import delivery_sources, transient_mail
 from tests.accounts.login_risk_helpers import ORIGIN, mail, person  # noqa: F401
 from tests.accounts.mfa_helpers import enrolled
 
@@ -36,6 +37,27 @@ def test_a_platform_account_is_never_held_a_link(monkeypatch):
     assert made == []
 
 
+def test_a_mail_the_queue_would_not_take_is_recorded_as_never_sent(monkeypatch):
+    from apps.integrations import tasks_transient
+
+    seen = {}
+
+    def down(*args):
+        raise ConnectionError("broker down")
+
+    monkeypatch.setattr(tasks_transient.deliver_transient_email_task, "delay", down)
+    monkeypatch.setattr(transient_mail, "fail_email", lambda *args, **options: seen.update(options))
+    transient_mail._publish_email(1, "sealed")
+
+    assert seen["never_left"] is True
+
+
+def test_the_link_mail_has_its_own_source_and_needs_its_body():
+    source = delivery_sources.SOURCES[security_sign_in_link.SOURCE]
+
+    assert source.prepare(SimpleNamespace(text_body="", source_id=1)) is False
+
+
 @pytest.mark.django_db
 def test_a_reset_mails_one_link_that_signs_the_person_in(mail, django_capture_on_commit_callbacks):
     policy = PlatformLoginMethods.load()
@@ -53,3 +75,28 @@ def test_a_reset_mails_one_link_that_signs_the_person_in(mail, django_capture_on
     assert len(links) == 1
     answer = APIClient().post(SIGN_IN, {"sign_in_token": links[0]}, format="json", HTTP_ORIGIN=ORIGIN)
     assert answer.status_code == 200 and answer.data["access"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("failure", ["budget", "refused"])
+def test_a_mail_that_never_left_is_free_also_with_encrypted_pii(monkeypatch, settings, failure):
+    from apps.integrations.mail_providers import delivery
+    from apps.integrations.mail_providers.budget import BudgetDeferred
+
+    settings.PII_ENCRYPTION_ENABLED = True
+    settings.TRANSIENT_MESSAGES_VIA_CELERY = False
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
+
+    def fail(*args, **kwargs):
+        if failure == "budget":
+            raise BudgetDeferred("email_tick_budget_exhausted")
+        raise ConnectionRefusedError("no connection")
+
+    monkeypatch.setattr(delivery, "send", fail)
+    user = person("b12-r5-" + failure)
+    raw = security_sign_in_link.create(user)
+
+    security_sign_in_link.send(user, raw)
+
+    links = list(MFAChallenge.objects.filter(user=user))
+    assert security_sign_in_link._undelivered(links) == {links[0].pk}

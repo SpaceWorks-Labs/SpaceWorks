@@ -111,6 +111,7 @@ def test_three_definite_refusals_then_a_working_provider_sends(
     def refused(**kwargs):
         return EmailLog.objects.create(
             to_email=kwargs["to_email"], subject="x", event=kwargs["event"], status="failed",
+            source_kind=kwargs["source_kind"], source_id=kwargs["source_id"],
             source_metadata={"acceptance": "definite_nonacceptance"})
 
     MFAChallenge.objects.filter(user=user, context__purpose="sign_in_link").delete()

@@ -26,6 +26,7 @@ PURPOSE = "sign_in_link"
 TTL = timedelta(hours=24)
 MAX_LINKS = 3  # per used alert: a lost mail never locks the owner out, and the mailbox is not flooded
 EVENT = "security_sign_in_link"
+SOURCE = "accounts.sign_in_link"  # survives PII encryption, which stores a generic event name
 
 
 def needed(user, found):
@@ -108,13 +109,13 @@ def send(user, raw, *, to=None):
             subject = gettext("Your one-time Space Works sign-in link")
             text_body = render_to_string("email/security_sign_in_link.txt", context)
             html_body = render_to_string("email/security_sign_in_link.html", context)
+        link = _by_secret(raw)
         log = dispatch_email(
-            to_email=to or user.email,
+            source_kind=SOURCE, source_id=getattr(link, "pk", None), to_email=to or user.email,
             subject=subject, text_body=text_body, html_body=html_body,
             makerspace=None, stream="account", event=EVENT, audience="user",
             connection="platform", persist_body=False, sync=True, recipient_id=user.pk)
         sent = accepted(log)
-        _remember_mail(raw, log)
     except Exception:
         logger.exception("sign_in_link_send_failed")
         return False
@@ -152,27 +153,32 @@ def renewable(user, alert_id):
 
 
 def _undelivered(links):
-    """Ids of the mails that were definitely never accepted; an uncertain answer is not among them."""
+    """Ids of the links whose mail certainly never left; an uncertain answer is not among them."""
     from django.db.models import Q
 
     from apps.integrations.models import EmailLog
 
-    ids = [link.context["log"] for link in links if link.context.get("log")]
-    refused = Q(status="skipped") | Q(status="failed", source_metadata__acceptance="definite_nonacceptance")
-    return set(EmailLog.objects.filter(refused, pk__in=ids).values_list("pk", flat=True))
+    refused = Q(status="skipped") | Q(status__in=("failed", "pending"),
+                                      source_metadata__acceptance="definite_nonacceptance")
+    return set(EmailLog.objects.filter(refused, source_kind=SOURCE, source_id__in=[link.pk for link in links])
+               .values_list("source_id", flat=True))
 
 
-def _remember_mail(raw, log):
-    """Keep which mail carried this link, so a refusal (also one seen later by the worker) is known."""
+def _by_secret(raw):
     from apps.accounts.models_mfa import MFAChallenge
 
-    if not getattr(log, "pk", None):
-        return
-    with transaction.atomic():
-        link = MFAChallenge.objects.select_for_update().filter(token_digest=mfa_challenges.digest(raw)).first()
-        if link is not None:
-            link.context = {**link.context, "log": log.pk}
-            link.save(update_fields=["context"])
+    return MFAChallenge.objects.filter(token_digest=mfa_challenges.digest(raw)).first()
+
+
+def register():
+    from apps.integrations.delivery_sources import DeliverySource, register as register_source
+
+    register_source(SOURCE, DeliverySource(_may_send, digestible=False))
+
+
+def _may_send(log):
+    """The body is never stored, so only the copy still in memory or in its sealed task can go."""
+    return bool(log.text_body)
 
 
 def _unfinished(link):

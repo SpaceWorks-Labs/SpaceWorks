@@ -208,7 +208,7 @@ def _deliver(log):
         raise
     except Exception as exc:
         from .mail_providers.budget import BudgetDeferred
-        if log.source_kind == "accounts.security_alert":
+        if log.source_kind in {"accounts.security_alert", "accounts.sign_in_link"}:
             from .mail_providers.delivery import definite_nonacceptance
             refused = definite_nonacceptance(exc) or (isinstance(exc, BudgetDeferred)
                 and (exc.retry_at is not None or exc.code == "email_tick_budget_exhausted"))
@@ -216,12 +216,6 @@ def _deliver(log):
                 "definite_nonacceptance" if refused else "unknown"}
             log.email_retryable = False
             lease_save(log, ["source_metadata", "email_retryable", "updated_at"])
-        elif log.event == "security_sign_in_link":
-            # Only a definite refusal frees one of the three links (accounts.security_sign_in_link).
-            from .mail_providers.delivery import definite_nonacceptance
-            log.source_metadata = {**log.source_metadata, "acceptance":
-                "definite_nonacceptance" if definite_nonacceptance(exc) else "unknown"}
-            lease_save(log, ["source_metadata", "updated_at"])
         if isinstance(exc, BudgetDeferred):
             from .mail_providers.outbox import defer_delivery
             deferred = True

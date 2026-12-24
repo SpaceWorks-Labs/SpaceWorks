@@ -139,3 +139,5 @@ def prepare(log):
 def register():
     from apps.integrations.delivery_sources import DeliverySource, register as register_source
     register_source(SOURCE, DeliverySource(prepare, digestible=False))
+    from .security_sign_in_link import register as register_sign_in_link
+    register_sign_in_link()

@@ -89,13 +89,13 @@ def _publish_email(log_id, sealed):
     try:
         deliver_transient_email_task.delay(log_id, sealed)
     except Exception as exc:
-        fail_email(log_id, sanitize_email_error(exc), pending_only=True)
+        fail_email(log_id, sanitize_email_error(exc), pending_only=True, never_left=True)
         logger.error("transient_email_enqueue_failed",
                      extra={"email_log_id": log_id, "error_class": type(exc).__name__})
 
 
 @transaction.atomic
-def fail_email(log_id, error, *, pending_only=False):
+def fail_email(log_id, error, *, pending_only=False, never_left=False):
     from apps.core.lock_order import lock_audited_rows
     from .models_email import EmailLog
 
@@ -107,7 +107,9 @@ def fail_email(log_id, error, *, pending_only=False):
     log = lock_audited_rows(rows, role="write").first()
     if log is not None:
         log.status, log.error = EmailLog.Status.FAILED, error
-        log.save(update_fields=["status", "error"])
+        if never_left:  # the task was never queued, so no provider saw the mail
+            log.source_metadata = {**log.source_metadata, "acceptance": "definite_nonacceptance"}
+        log.save(update_fields=["status", "error", "source_metadata"])
 
 
 def queue_sms(*, to, body, purpose="authentication") -> bool:

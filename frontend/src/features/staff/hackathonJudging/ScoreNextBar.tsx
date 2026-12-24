@@ -7,6 +7,7 @@ import { useNextProject } from './l21bApi';
 import type { Assignment, Scope } from './types';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { BoxArt } from '../../../components/BoxSpinner';
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type JudgeAction = 'score' | 'rank' | 'recuse' | 'skip';
 /** Submitting, recusing or skipping finishes a project; a private draft does not. */
@@ -46,11 +47,11 @@ export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { sco
         {known.length > 1 ? t`Score next in ${ph({ roundKey: roundKey(roundId) })}` : t`Score next project`}</button>)}
         {current ? <button type="button" className="desk-button min-h-11" onClick={() => setCurrent(null)}>{t`Stop scoring`}</button> : null}</div>
     </div>
-    <div role="status" className="text-sm">
+    <LiveStatus as="div" className="text-sm">
       {next.isPending ? <><BoxArt size={16} mono />{t`Finding your next project…`}</> : null}
       {!next.isPending && caughtUp !== null ? <p className="flex items-center gap-2 font-semibold text-success-ink">
         <CheckCircle2 aria-hidden="true" className="size-4" />{t`You're all caught up. Nothing is left for you to score in this round.`}</p> : null}
-    </div>
+    </LiveStatus>
     <ErrorBlock error={next.error || opened.error} onRetry={opened.error ? () => void opened.refetch() : undefined} />
     {current && opened.data ? <div className="grid gap-3 border-t border-line pt-3">
       <h3 ref={heading} tabIndex={-1} className="title-section outline-none">{t`Now scoring: ${ph({ title: opened.data.title })}`}</h3>

@@ -88,14 +88,14 @@ export function BadgeDesigner({ eventId, design, info, roleLabel, onConverted }:
         <button type="button" className="desk-button-primary min-h-11" onClick={() => void working.keepMine()}>{t`Keep mine`}</button>
       </div> : null}
       {working.status === "error" && working.error ? <p role="alert" className="text-sm text-danger">{working.error} {t`Your changes are kept on this device.`}</p> : null}
-      {notice ? <div role={notice.tone === "danger" ? "alert" : "status"}
+      {notice ? <LiveStatus as="div" alert={notice.tone === "danger"}
         className={`flex flex-wrap items-center gap-2 rounded-control border border-line p-3 text-sm ${notice.tone === "danger" ? "text-danger" : "text-ink"}`}>
         <span className="flex-1">{notice.text}</span>
         {notice.unmatched?.length ? <button type="button" className="desk-button min-h-11"
           onClick={() => { removeKeys(notice.unmatched ?? []); setNotice(null); }}>
           {t`Remove ${ph({ unmatchedCount: notice.unmatched.length })} answers this event doesn't have`}</button> : null}
         <button type="button" className="desk-button-ghost min-h-11" onClick={() => setNotice(null)}>{t`Dismiss`}</button>
-      </div> : null}
+      </LiveStatus> : null}
     </div>
     <div className="grid min-w-0 lg:grid-cols-[300px_minmax(0,1fr)_272px]">
       <aside aria-label={t`Badge settings`} className="order-2 grid content-start gap-6 border-line p-4 lg:order-none lg:max-h-[78vh] lg:overflow-y-auto lg:border-r">

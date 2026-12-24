@@ -4,6 +4,7 @@ import { ConfirmDialog, Field } from "../../../components/ui";
 import { usePromoteNext } from "./api";
 import { stageErrorMessage } from "./stageDraft";
 import type { Shortlist } from "./types";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** S12: a shortlisted team withdrew; add the next ranked team(s) from the source round (ties together). */
 export function PromoteNext({ eventId, stageId, shortlist }: { eventId: number; stageId: number; shortlist: Shortlist }) {
@@ -14,7 +15,7 @@ export function PromoteNext({ eventId, stageId, shortlist }: { eventId: number; 
   const refunded = (promote.data?.current?.entries ?? [])
     .filter(entry => promote.data?.fee_refunded_submission_ids?.includes(entry.submission_id))
     .map(entry => entry.title || t`Team ${ph({ teamId: entry.team_id })}`).join(", ");
-  const note = refunded ? <p role="status" className="text-sm text-warn-ink">{t`The entry fee was already refunded or approved for refund, so these teams moved on without paying it: ${ph({ teamNames: refunded })}`}</p> : null;
+  const note = refunded ? <LiveStatus className="text-sm text-warn-ink">{t`The entry fee was already refunded or approved for refund, so these teams moved on without paying it: ${ph({ teamNames: refunded })}`}</LiveStatus> : null;
   if (!gone.length) return <div className="grid gap-2">{note}<p className="text-sm text-muted">{t`If a shortlisted team withdraws, you can promote the next ranked team here.`}</p></div>;
   return <div className="grid gap-3 rounded-2xl border border-line p-3">
     {note}

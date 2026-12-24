@@ -8,6 +8,7 @@ import { saveBlob } from "../../../components/card-designer/designerHistoryApi";
 import { OverflowMenu } from "../../../components/ui/OverflowMenu";
 import { exportDraft, type ExportOptions } from "./certificateStudioApi";
 import type { PlannedRow } from "./issueApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const BLEED_MM = 3;
 
@@ -37,7 +38,7 @@ export function CertificateExportMenu({ eventId, document, artworkId, kind, samp
     { label: t`Keyboard shortcuts`, onClick: onShortcuts }];
   return <>
     <OverflowMenu label={t`File`} showLabel actions={actions} />
-    {message ? <p role={message.tone === "error" ? "alert" : "status"}
-      className={`basis-full text-sm ${message.tone === "error" ? "text-danger" : "text-muted"}`}>{message.text}</p> : null}
+    {message ? message.tone === "error" ? <p role="alert" className="basis-full text-sm text-danger">{message.text}</p>
+      : <LiveStatus className="basis-full text-sm text-muted">{message.text}</LiveStatus> : null}
   </>;
 }

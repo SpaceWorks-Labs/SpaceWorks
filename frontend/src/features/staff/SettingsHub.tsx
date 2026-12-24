@@ -12,6 +12,7 @@ import { SettingsAuthorityCard } from "./SettingsAuthorityCard";
 import { SearchField } from "../../components/ui/SearchField";
 import { StaffListContext } from "./StaffListContext";
 import { focusSettingTarget, withQuery } from "./settingsDeepLink";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspace: Makerspace; sectionIds: readonly string[]; allowedTabs: readonly string[];
   tabHref: (tab: string, view?: string) => string;
@@ -69,7 +70,7 @@ export function SettingsHub({ makerspace, sectionIds, allowedTabs, tabHref, sect
         onChange={event => setQuery(event.target.value)} />
     </div>
     {query.trim() ? <section aria-label={t`Search results`} className="grid min-w-0 gap-1">
-      <p aria-live="polite" className="text-sm text-muted">{results.length ? plural(ph({ count: results.length }), { one: "# matching setting", other: "# matching settings" }) : t`No settings match. Try another word.`}</p>
+      <LiveStatus className="text-sm text-muted">{results.length ? plural(ph({ count: results.length }), { one: "# matching setting", other: "# matching settings" }) : t`No settings match. Try another word.`}</LiveStatus>
       <ul className="grid min-w-0 gap-1">{results.map((entry: HubEntry) => <li key={entry.id}>
         <Destination target={entry.target} tabHref={tabHref} sectionHref={sectionHref}><span className="grid min-w-0 gap-0.5">
           <span className="font-semibold text-ink">{entry.title}</span><span className="text-muted">{entry.description}</span></span></Destination>

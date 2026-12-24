@@ -8,6 +8,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { eventKeys } from "./eventsApi";
 import { eventErrorText } from "./eventUi";
 import { useCopyText } from "../../lib/useCopyText";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type StationStatus = {
   configured: boolean; enabled?: boolean; public_token?: string; version?: number;
@@ -57,7 +58,7 @@ export function EventStationSettings({ eventId }: { eventId: number }) {
       {clip.status === "failed" ? <code className="basis-full select-all break-all">{query.data.station_url}</code> : null}</div> : null}</div> : status ? <p className="mt-2 text-sm text-muted">{t`No station PIN has been created.`}</p> : null}
     {query.isPending ? <LogoLoader label={t`Checking the station…`} size={48} className="min-h-16 py-3" /> : null}
     <ErrorBlock className="mt-3" error={query.error} resource={t`the station status`} onRetry={() => { void query.refetch(); }} />
-    {pin ? <p className="mt-3 rounded-md border border-warn bg-warn-soft p-3 tabular-nums text-xl text-warn-ink" aria-live="polite">{t`PIN: ${pin}`}</p> : null}
+    {pin ? <LiveStatus className="mt-3 rounded-md border border-warn bg-warn-soft p-3 tabular-nums text-xl text-warn-ink">{t`PIN: ${pin}`}</LiveStatus> : null}
     <div className="mt-3 flex flex-wrap gap-2">{status ? <button className="desk-button-primary" type="button" disabled={rotate.isPending} onClick={() => (status.configured ? setConfirmRotate(true) : rotate.mutate(true))}>{status.configured ? t`Rotate PIN` : t`Create PIN`}</button> : null}{query.data?.enabled ? <button className="desk-button-danger" type="button" disabled={disable.isPending} onClick={() => setConfirmDisable(true)}>{t`Disable`}</button> : null}</div>
     {query.data?.enabled ? <form className="mt-3 flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); reveal.mutate(); }}><label className="sr-only" htmlFor="station-current-password">{t`Current password`}</label><input id="station-current-password" className="desk-input min-w-0 flex-1 basis-48" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t`Current password`} /><button className="desk-button" type="submit" disabled={!password || reveal.isPending}>{t`Reveal PIN`}</button></form> : null}
     {error ? <p className="mt-2 text-sm text-danger" role="alert">{eventErrorText(error)}</p> : null}

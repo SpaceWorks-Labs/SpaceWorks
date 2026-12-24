@@ -19,6 +19,7 @@ import { RunFreeDialog } from "./RunFreeDialog";
 import { poolUnits, unitLabels, usablePools } from "./servicePools";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { isRetryable } from "../../../../lib/api/errors";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 type Props = {
   makerspaceId: number; machineType: MachineType; machines: Machine[]; pools: PrinterPool[];
@@ -85,7 +86,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   return <div className="grid gap-6">
     {/* A refusal shows on its own card; only one whose job has left the board is shown here. */}
     {direct.error && !everyJob.some(job => job.id === direct.variables?.id) ? <ErrorBlock error={direct.error} /> : null}
-    <p aria-live="polite" className="sr-only">{drag.announcement}</p>
+    {drag.announcement ? <LiveStatus className="sr-only">{drag.announcement}</LiveStatus> : null}
     {batchEnabled ? <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
       <span>{chosen.length ? plural(ph({ chosenCount: chosen.length }), { one: "# queued job selected.", other: "# queued jobs selected." }) : t`Select two or more queued jobs to run them together.`}</span>
       <button type="button" className="desk-button-primary" disabled={chosen.length < 2} onClick={() => setBatching(true)}>{t`Start as batch`}</button>

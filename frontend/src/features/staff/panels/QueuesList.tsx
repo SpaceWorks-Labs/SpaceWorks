@@ -10,6 +10,7 @@ import type { HardwareRequest, RequestItem } from "./Queues";
 import { RequestDetail } from "./RequestDetail";
 import { LoanContextPanel } from "../loanContext/LoanContextPanel";
 import type { Makerspace } from "./shared";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Whole days past due (persona-fx-lending F9); 0 while less than a day late. */
 const overdueDays = (due: string) => Math.floor((Date.now() - new Date(due).getTime()) / 86_400_000);
@@ -72,7 +73,8 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
     } catch { setCopyMessage({ text: t`Couldn't copy the link. Try again from the request menu.`, error: true }); }
   };
   if (!rows.length) return <EmptyState message={t`No requests here yet. Choose another queue to keep going.`} />;
-  return <div className="grid gap-3">{copyMessage ? <p role={copyMessage.error ? "alert" : "status"} className={copyMessage.error ? "text-sm text-danger" : "text-sm text-muted"}>{copyMessage.text}</p> : null}{rows.map(row => {
+  return <div className="grid gap-3">{copyMessage ? copyMessage.error ? <p role="alert" className="text-sm text-danger">{copyMessage.text}</p>
+    : <LiveStatus className="text-sm text-muted">{copyMessage.text}</LiveStatus> : null}{rows.map(row => {
     const next = primary?.(row);
     const pending = row.status === "pending_approval";
     const flags = itemFlags(row);

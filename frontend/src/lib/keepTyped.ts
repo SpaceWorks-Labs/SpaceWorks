@@ -9,6 +9,10 @@ export function keepTyped<T extends object>(current: T, sent: T, answer: T): T {
   return { ...answer, ...Object.fromEntries(later.map(key => [key, current[key]])) };
 }
 
+/** Only the fields that differ from what was loaded: for a server that takes a partial save, so it never puts back a colleague's change. */
+export const changedOnly = <T extends object>(draft: T, loaded: T): Partial<T> =>
+  Object.fromEntries(Object.entries(draft).filter(([key, value]) => !same(value, loaded[key as keyof T]))) as Partial<T>;
+
 export const isRecord = (value: unknown): value is object => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The same for a draft that is `null` while nothing is typed: back to `null`, or what was typed after `sent` left. */

@@ -31,6 +31,16 @@ describe("JobSettingsEditor", () => {
     expect(await screen.findByText("Job settings saved.")).toBeVisible();
   });
 
+  // screens-02b-r3 F1: a page left open sent every field back, also those a colleague had changed.
+  it("sends only the field that was changed", async () => {
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "PUT" ? { ...settings, max_open_jobs: 3 } : settings);
+    show();
+    fireEvent.change(await screen.findByLabelText(/Open jobs per member/), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save job settings" }));
+    await screen.findByText("Job settings saved.");
+    expect(JSON.parse(staffRequest.mock.calls.find(([, init]) => init?.method === "PUT")![1].body)).toEqual({ max_open_jobs: 3 });
+  });
+
   it("turns read-only with the reason when the setting is not delegated", async () => {
     staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => {
       if (init?.method === "PUT") throw Object.assign(new Error("Forbidden"), { code: "setting_not_delegated", status: 403 });

@@ -4,6 +4,7 @@ import { useId } from "react";
 import { fileGroups } from "./jobLabels";
 import { errorCode, useJobSettings, useSaveJobSettings, type JobSettings } from "./machineJobsApi";
 import { UnitLimitNote, useUnitLimited } from "../../units/unitLimit";
+import { changedOnly } from "../../../../lib/keepTyped";
 import { useServerDraft } from "../../../../lib/useServerDraft";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
 import { useReportUnsaved } from "./typeWizard/unsavedStep";
@@ -43,7 +44,7 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
     {query.isLoading ? <LogoLoader label={t`Loading job settings…`} size={48} className="min-h-16 py-3" /> : null}
     {draft ? <form className="grid gap-3" onSubmit={event => { event.preventDefault();
       // A refused save shows the stored values read-only, never the edit the server would not take.
-      save.mutate(draft, { onSuccess: answer => saved(draft, answer), onError: error => { if (READ_ONLY()[errorCode(error) ?? ""]) reset(); } }); }}>
+      save.mutate(changedOnly(draft, query.data ?? {} as JobSettings), { onSuccess: answer => saved(draft, answer), onError: error => { if (READ_ONLY()[errorCode(error) ?? ""]) reset(); } }); }}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={readOnly || save.isPending}>
         <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.accepts_job_requests}
           onChange={event => set({ accepts_job_requests: event.target.checked })} />{t`Members can send job requests for this type`}</label>

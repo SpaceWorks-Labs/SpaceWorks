@@ -19,7 +19,20 @@ If you already use an authenticator or a passkey, you confirm with that instead 
 
 ## Security emails
 
-We email you after a new sign-in, a password change, a change to your two-step sign-in, and when your account is locked. Each email has a link for when it wasn't you.
+We email you after a new sign-in, a password change, a change of your e-mail address (sent to the old one), a change to your two-step sign-in, and when your account is locked. Each email has a link for when it wasn't you.
+
+## Changing your e-mail address
+
+You change it yourself on your account security page.
+
+1. Type the **New e-mail address** and press **Send the link**. You may have to confirm your password first.
+2. Open the link in the e-mail in the same browser and press **Use this address**. We sign you out everywhere; sign in again.
+
+Before you change it:
+
+- For some days after the change, whoever reads your old mailbox can bring the old address back. The page says for how many days. If someone else may have access to that mailbox, secure it first.
+- Use open invitations and ticket links sent to your old address, or ask for new ones after the change.
+- Linked sign-in providers stay linked. Remove them on the same page if you no longer want them.
 
 ## If it wasn't you
 

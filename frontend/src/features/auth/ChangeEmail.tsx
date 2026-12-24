@@ -32,6 +32,7 @@ export function ChangeEmail() {
       <input className="desk-input w-full" type="email" autoComplete="email" maxLength={254} value={email} disabled={change.isPending}
         onChange={event => { setEmail(event.target.value); if (change.error) change.reset(); }} />
     </Field>
+    <p className="text-sm text-muted">{t`Open invitations and ticket links sent to your old address stop working for this account. Use them first, or ask for new ones after the change.`}</p>
     <OldAddressWarning profile={profile.data} />
     {errors.general ? <ErrorText message={authErrorMessage(change.error, errors.general)} /> : null}
     <button type="submit" className="desk-button min-h-11 justify-self-start" disabled={!address || change.isPending}>

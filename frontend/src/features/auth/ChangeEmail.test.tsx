@@ -90,3 +90,11 @@ it("does not warn when the old address was never confirmed", async () => {
   expect(await screen.findByText("Your address is old@example.test.")).toBeVisible();
   expect(screen.queryByText(/whoever reads your old mailbox/)).not.toBeInTheDocument();
 });
+
+it("says what stays and what to use before the change", async () => {
+  const { unmount } = show(<ChangeEmail />);
+  expect(await screen.findByText(/Open invitations and ticket links sent to your old address/)).toBeVisible();
+  unmount();
+  show(<ConfirmEmailPage />);
+  expect(await screen.findByText(/Linked sign-in providers stay linked/)).toBeVisible();
+});

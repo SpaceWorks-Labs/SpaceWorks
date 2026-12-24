@@ -19,7 +19,20 @@ Nutzt du bereits eine Authenticator-App oder einen Passkey, bestätigst du statt
 
 ## Sicherheits-E-Mails
 
-Wir mailen dir nach einer neuen Anmeldung, einer Passwortänderung, einer Änderung deiner Zwei-Faktor-Anmeldung und wenn dein Konto gesperrt wird. Jede E-Mail enthält einen Link für den Fall, dass du es nicht warst.
+Wir mailen dir nach einer neuen Anmeldung, einer Passwortänderung, einer Änderung deiner E-Mail-Adresse (an die alte Adresse), einer Änderung deiner Zwei-Faktor-Anmeldung und wenn dein Konto gesperrt wird. Jede E-Mail enthält einen Link für den Fall, dass du es nicht warst.
+
+## Deine E-Mail-Adresse ändern
+
+Du änderst sie selbst auf der Seite für deine Kontosicherheit.
+
+1. Gib die **Neue E-Mail-Adresse** ein und tippe auf **Link senden**. Eventuell musst du vorher dein Passwort bestätigen.
+2. Öffne den Link in der E-Mail im selben Browser und tippe auf **Diese Adresse verwenden**. Wir melden dich überall ab; melde dich neu an.
+
+Vor der Änderung:
+
+- Einige Tage lang kann jede Person, die dein altes Postfach liest, die alte Adresse zurückholen. Die Seite nennt die Zahl der Tage. Hat vielleicht jemand anderes Zugriff auf dieses Postfach, sichere es zuerst.
+- Nutze offene Einladungen und Ticket-Links, die an deine alte Adresse gingen, oder bitte nach der Änderung um neue.
+- Verknüpfte Anmeldeanbieter bleiben verknüpft. Entferne sie auf derselben Seite, wenn du sie nicht mehr möchtest.
 
 ## Wenn du es nicht warst
 

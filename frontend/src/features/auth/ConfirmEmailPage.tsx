@@ -47,6 +47,7 @@ export function ConfirmEmailPage() {
     body={t`Sign in to the account that asked for this change, in this browser. Then open the link in the e-mail again.`} primary={signIn} />;
   return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
     body={<div className="grid gap-3"><p>{t`Your account will use this address to sign in. We then sign you out everywhere and tell your old address.`}</p>
+      <p>{t`Linked sign-in providers stay linked. You can remove them on your account security page.`}</p>
       {profile.isLoading ? null : <OldAddressWarning profile={profile.data} />}</div>}
     content={confirm.error ? <p role="alert" className="text-sm text-danger">{authErrorMessage(confirm.error, t`We couldn't change your address just now. Try again.`)}</p> : undefined}
     primary={{ label: t`Use this address`, pending: confirm.isPending, pendingLabel: t`Changing your address…`, onClick: () => confirm.mutate() }}

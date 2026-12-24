@@ -24,6 +24,8 @@ export type HolderPass = {
   id: number; kind: PassKind; status: PassStatus; valid_from: string; valid_until: string; entitlements: Entitlements;
   sponsor_name: string; waiver_accepted: boolean; waiver_required: boolean; payment_status: string | null;
   wallet_platforms?: string[];
+  /** What the desk scans or types to check the pass (decision 2263a); empty unless the pass can be used. */
+  code?: string;
 };
 /** The standard page of the holder's passes, newest first (line-web-02-r3 F9); `passes` repeats `results` for older clients. */
 export type HolderPasses = Paged<HolderPass> & { passes: HolderPass[]; visits_30d: number; join_threshold: number; should_prompt_join: boolean };

@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 
 import { ErrorText, PagePager, StatusPill } from "../../../components/ui";
 import { memberRequest } from "../../../lib/api";
+import { useCopyText } from "../../../lib/useCopyText";
+import { useUpiQr } from "../../members/MemberPaymentOffline";
 import { PayNextStep } from "../../payments/PayNextStep";
 import { guestErrorText, guestKeys, guestMemberApi, type HolderPass, type MemberWaiver } from "../api";
 import { entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, passWindow } from "../labels";
@@ -89,11 +91,29 @@ function PassCard({ pass, paymentsHref, accepting, onAccept, walletPending, onWa
     {live && pass.payment_status === "pending" ? <LiveStatus as="div" className="text-sm text-warn-ink">{t`This day pass goes live once it is paid.`}<PayNextStep paymentsHref={paymentsHref} /></LiveStatus> : null}
     {live && pass.waiver_required && !pass.waiver_accepted ? <WaiverStep makerspaceId={pass.makerspaceId} accepting={accepting} onAccept={onAccept} /> : null}
     {live && pass.waiver_accepted ? <p className="text-sm text-success-ink">{t`Waiver accepted.`}</p> : null}
+    {live && pass.code ? <PassCode code={pass.code} /> : null}
     {live && pass.wallet_platforms?.length ? <div className="flex flex-wrap gap-2">
       {pass.wallet_platforms.map((platform) => <button key={platform} type="button" className="desk-button-ghost min-h-11" disabled={walletPending}
         onClick={() => onWallet(platform)}>{WALLET_LABELS[platform] ?? platform}</button>)}
     </div> : null}
   </li>;
+}
+
+/** The code the desk checks, as a QR to scan and as text to type; the same one a wallet pass carries (decision 2263a). */
+function PassCode({ code }: { code: string }) {
+  const qr = useUpiQr(code);
+  const clip = useCopyText();
+  return <div className="flex flex-wrap items-center gap-4">
+    {qr ? <img src={qr} className="aspect-square w-56 max-w-full rounded-control border border-line bg-white p-2" alt={t`QR code of your guest pass`} />
+      : <div aria-hidden="true" className="grid aspect-square w-56 max-w-full place-items-center rounded-control border border-line text-xs text-muted">{t`Drawing QR…`}</div>}
+    <div className="grid min-w-0 flex-1 basis-56 gap-2">
+      <p className="text-sm text-muted">{t`Show this at the desk. Staff can scan it or type the code.`}</p>
+      <p className="text-sm font-semibold text-ink">{t`Pass code`}</p>
+      <p className="code-text break-all text-base text-ink">{code}</p>
+      <button type="button" className="desk-button-ghost min-h-11 justify-self-start" onClick={() => void clip.copy(code)}>{clip.status === "copied" ? t`Copied` : t`Copy code`}</button>
+      {clip.message ? <p role={clip.role} className={`text-sm ${clip.status === "failed" ? "text-danger" : "text-muted"}`}>{clip.message}</p> : null}
+    </div>
+  </div>;
 }
 
 /** The space's current waiver, shown before the guest accepts it: since 1.0.0 a live pass holder

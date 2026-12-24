@@ -102,15 +102,26 @@ def content(guest_pass):
             "description": "guest pass", "expires_at": guest_pass.valid_until.isoformat()}
 
 
+def _usable(guest_pass, now):
+    """A pass its holder may still show: feature on, live, not over, paid, and the account in good standing."""
+    return (guest_passes_on(guest_pass.makerspace) and guest_pass.status in GuestPass.LIVE_STATUSES
+            and guest_pass.valid_until > now and _holder_can_use(guest_pass))
+
+
+def code_for(guest_pass, now=None):
+    """The code the holder shows at the desk, wallet or not (decision 2263a); "" once the pass cannot be used.
+
+    It is the wallet QR's own token, so `scan` checks one kind of code. Only holder routes may send it.
+    """
+    return token_for(guest_pass) if _usable(guest_pass, now or timezone.now()) else ""
+
+
 def platforms_for(guest_pass, now=None):
     """The wallet buttons to show: switch on, credentials resolved, and a pass that can still be used."""
-    now = now or timezone.now()
     space = guest_pass.makerspace
-    if not (guest_passes_on(space) and feature_enabled(space, "membership.wallet_passes")):
+    if not feature_enabled(space, "membership.wallet_passes"):
         return []
-    if guest_pass.status not in GuestPass.LIVE_STATUSES or guest_pass.valid_until <= now:
-        return []
-    return list(configured_platforms(space)) if _holder_can_use(guest_pass) else []
+    return list(configured_platforms(space)) if _usable(guest_pass, now or timezone.now()) else []
 
 
 def _serial(guest_pass):

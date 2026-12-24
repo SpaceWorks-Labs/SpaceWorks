@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.models import User
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS, AccountFailureSerializer
+from apps.constants import PRIVATE_NO_STORE
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
 from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.guest_pass_policy import GuestPassError
@@ -67,7 +68,8 @@ class MyGuestPassesView(APIView):
                    description="Your own passes (never anyone else's), what each allows, whether the waiver "
                                "is still to accept, and the 30-day visit count behind the join prompt. "
                                "Newest first, 24 a page: `{count, next, previous, results}`; `passes` repeats "
-                               "`results` for older clients. Needs membership.guest_passes.",
+                               "`results` for older clients. `code` is what the desk scans or types to check a usable pass; "
+                               "it is empty on every other pass. Needs membership.guest_passes.",
                    parameters=[_PAGE], responses={200: HolderPassListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
@@ -79,7 +81,8 @@ class MyGuestPassesView(APIView):
         return Response(HolderPassListSerializer({
             "count": paginator.page.paginator.count, "next": paginator.get_next_link(),
             "previous": paginator.get_previous_link(), "results": page, "passes": page,
-            **{key: summary[key] for key in ("visits_30d", "join_threshold", "should_prompt_join")}}).data)
+            **{key: summary[key] for key in ("visits_30d", "join_threshold", "should_prompt_join")}}).data,
+            headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 class MyGuestPassWaiverView(APIView):
@@ -98,7 +101,7 @@ class MyGuestPassWaiverView(APIView):
         data.is_valid(raise_exception=True)
         row = guest_pass_lifecycle.stamp_waiver(request.user, _own_pass(request.user, space, pass_id),
                                                 read_version=data.validated_data.get("version") or None)
-        return Response(HolderPassSerializer(row).data)
+        return Response(HolderPassSerializer(row).data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 # line-web-02-r4 F4: both shapes the route answers, so a client generated from the schema types the default call.

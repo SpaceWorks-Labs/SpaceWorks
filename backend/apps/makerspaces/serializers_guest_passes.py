@@ -71,6 +71,12 @@ class HolderPassSerializer(_PassBase):
     waiver_required = serializers.SerializerMethodField()
     payment_status = serializers.SerializerMethodField()
     wallet_platforms = serializers.SerializerMethodField()
+    code = serializers.SerializerMethodField(
+        help_text="The code to show at the desk. Empty when the pass is revoked, over, converted or not paid yet.")
+
+    def get_code(self, row) -> str:
+        from apps.card_designs.wallet.guest import code_for
+        return code_for(row)
 
     def get_wallet_platforms(self, row) -> list[str]:
         # Decision 223(k)/(l) hook (lane L4): which "Add to wallet" buttons this pass may show.

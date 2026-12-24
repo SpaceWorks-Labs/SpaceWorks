@@ -77,7 +77,8 @@ that network, and an **allow** rule starts to lift the limits for it. Other rule
   ```
 
   The [fixed-role preview](update-recovery.md#fixed-role-upgrade-2026-10-16) names the deny rules among them too, as
-  `check before upgrading: IP rule`. Delete a rule that you do not want under **IP rules** in `/control/`.
+  `check before upgrading: IP rule`. Delete a rule that you do not want in the staff console under
+  **Platform security > IP access**.
 - **During the update** the migration prints one line for each rule that starts to work, and the audit log gets the entry
   "Platform IP rule saved". A deny rule that covers the address a superadmin last signed in to `/control/` from (sign-ins
   of the last 30 days) stays switched off: its end date is set to the time of the update, and the line starts with
@@ -179,7 +180,7 @@ Before 1.0.0 a space manager could set or see the password of a member. Now only
 
 - **What people see.** Their old password no longer works. They choose **Forgot password?** on the sign-in page and set a new one. Anyone with a confirmed e-mail address also gets the usual "Your password was changed" mail. Other ways to sign in still work.
 - **Who is not affected.** People who set a new password from a reset e-mail, whose password the platform administrator set, or who signed up themselves. A password change inside the app counts only for accounts the same manager created, because the audit log cannot show who made it on other accounts.
-- **What you do.** The migration prints the ids of accounts that need you: they have no e-mail address, or a new way to sign in was added after the manager set the password. Check with the person, then set a new password for them in `/control/`. The same accounts have the audit entry "Account credentials revoked" with the reason `upgrade.manager_password_ask_admin`.
+- **What you do.** The migration prints the ids of accounts that need you: they have no e-mail address, or a new way to sign in was added after the manager set the password. Check with the person, then set a new password for them in the control panel, which is off until you [open it](self-hosting.md#reaching-the-control-plane). The same accounts have the audit entry "Account credentials revoked" with the reason `upgrade.manager_password_ask_admin`.
 - **The only platform administrator is never locked out.** If this applies to that account, the migration prints a warning and leaves the password. Change it yourself right away.
 
 ## From a 0.11.0 candidate build
@@ -189,7 +190,9 @@ A candidate build was never a published tag, so the updater cannot select it as 
 ## Review changed behavior and settings
 
 **Prices quoted before a currency change** are not charged as the same number in the new currency: the event
-roster shows them and staff enter the price again, and nothing is charged until then.
+roster shows them and staff enter the price again, and nothing is charged until then. This covers changes made after
+the update only: the update marks every older quote with the present currency, so if the space changed currency before
+it, check waiting registrations that have a price before you approve them.
 
 - Loans can carry an event and/or booking context, and staff can manage published equipment kits. Existing loans stay ordinary (no context) until staff add one. See [equipment loan context](equipment-contexts.md) and [equipment kits](equipment-kits.md).
 - An event linked to a room booking has no event venue fee: the booking owns the single room charge. Linking is refused while an event venue fee is configured or has payment history, so review such events before linking.
@@ -220,7 +223,7 @@ roster shows them and staff enter the price again, and nothing is charged until 
 - **Sign-in guards.** Removing the last passkey, phone or social sign-in is refused; a linked identity provider's slug and issuer are locked. See [Sign-in methods](guide/sign-in-methods.md).
 - **Stripe webhook events.** In the Stripe dashboard, add `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` to every Stripe webhook endpoint this install uses (each space's, Connect, and hosting). The full list is under [Webhook events](payment-billing.md#webhook-events). Hosting invoice payment also needs the webhook signing secret saved: without it no payment page opens.
 - **Money owed is recorded without the Payments module.** Existing spaces keep their `charges.*` switches; a space with Payments off now records and settles debts by hand (a settlement receipt is required) instead of recording nothing. A debt with no gateway is stamped unclaimed and claimed by the first checkout that reaches a provider.
-- **Notification settings.** Quiet hours and per-event choices are per member and empty after the upgrade. The failure-alert cooldown (default 6 hours) and escalation (default 24 hours), operational wording and quota-summary recipients are platform operator settings in `/control/`; no environment variable sets them. Security mail is always sent.
+- **Notification settings.** Quiet hours and per-event choices are per member and empty after the upgrade. The failure-alert cooldown (default 6 hours) and escalation (default 24 hours), operational wording and quota-summary recipients are platform operator settings in the staff console under **Platform settings > Email**; no environment variable sets them. Security mail is always sent.
 - **Daily counters change day.** Guest-pass and machine-service-submission daily limits now reset at local midnight in each space's timezone. A space far from UTC will see its counters reset at a different hour.
 - **Input size limits (API clients).** Every writable API field is now bounded by its database column or stored data, and over-long input is refused with `400`. Third-party API clients that sent very large values before may now be rejected: JSON/dict child values over 50,000 characters, member-import strings over 100,000, editable descriptions over 20,000, maintenance summaries over 10,000, `asset_qr_payloads` over 2,000, re-authentication passwords over 4,096, the backup-recovery `acknowledgement` over 1,000. Normal use is unaffected; check any bulk import or integration that posts large free text.
 - **Switched-off answers.** Clients that matched the Shop's `shop_closed` or `feature_off` bodies must match `module_disabled` / `feature_disabled` (`404`); staff of a space whose module is off get that `404` instead of `403`.

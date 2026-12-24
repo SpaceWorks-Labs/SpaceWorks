@@ -22,6 +22,7 @@ from apps.evidence.models import (
     EvidencePhoto,
     EvidenceUploadFinalization,
 )
+from apps.evidence.receipt_recovery import settle_stuck_receipts
 from apps.evidence.retention_policy import lock_eligible_object, object_candidates, preview_object_expiry
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
@@ -111,6 +112,7 @@ def _logged_summary(summary, *, dry_run, **context):
 
 
 def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
+    settle_stuck_receipts(makerspace, now=now, run_id=run_id)
     queryset, _, _ = object_candidates(makerspace, as_of=now, pk_cursor=window.enabled)
     queryset = window.candidates(queryset, makerspace.pk)
     candidate_ids = list(queryset.values_list("pk", flat=True)[: batch_size + 1])

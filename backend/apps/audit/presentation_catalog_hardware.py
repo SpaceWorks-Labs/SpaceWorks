@@ -35,6 +35,7 @@ ENTRIES = (
           "type",
       ),
       request_refs=("request_id",)),
+    P("evidence.receipt_expiry_cancelled", gettext_noop("Receipt kept: its interrupted removal was cancelled")),
     P("evidence.object_expired", gettext_noop("Evidence object expired"),
       (
           "cutoff",

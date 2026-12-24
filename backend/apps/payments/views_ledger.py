@@ -168,21 +168,23 @@ class ReceiptUrlView(APIView):
                               503: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id, entry_id):
         from apps.evidence.models import EvidenceObjectRetentionState
-        from apps.evidence.storage import StorageUnavailable, presigned_get_url
+        from apps.evidence.storage import StorageUnavailable, object_exists, presigned_get_url
 
         _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
         if entry.receipt_id is None:
             return Response({"detail": gettext("This entry has no receipt."), "code": "receipt_missing"}, status=404)
         # Attached receipts are no longer expired, but one deleted before that rule is gone for good.
-        expired = EvidenceObjectRetentionState.objects.filter(
-            evidence_id=entry.receipt_id, status=EvidenceObjectRetentionState.Status.EXPIRED).first()
-        if expired is not None:
-            return Response(EvidenceExpiredResponseSerializer({
-                "code": "evidence_expired", "object_expired_at": expired.object_expired_at,
-                "detail": gettext("This receipt's file was removed under the evidence retention policy."),
-            }).data, status=410)
+        # An older sweep that crashed half-way left "expiring": then only the storage knows.
+        S = EvidenceObjectRetentionState.Status
+        state = EvidenceObjectRetentionState.objects.filter(
+            evidence_id=entry.receipt_id, status__in=(S.EXPIRED, S.EXPIRING)).first()
         try:
+            if state is not None and (state.status == S.EXPIRED or not object_exists(entry.receipt.object_key)):
+                return Response(EvidenceExpiredResponseSerializer({
+                    "code": "evidence_expired", "object_expired_at": state.object_expired_at or state.updated_at,
+                    "detail": gettext("This receipt's file was removed under the evidence retention policy."),
+                }).data, status=410)
             return Response({"url": presigned_get_url(
                 entry.receipt.object_key, filename=f"receipt-{entry.pk}", content_type=entry.receipt.content_type,
             )})

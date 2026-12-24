@@ -18,7 +18,7 @@ from django.apps import apps
 from .raw_projection import canonical_owner_q
 from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_formats import FORMAT, READABLE_FORMATS, convert_rows  # noqa: F401 -- FORMAT re-exported
-from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
+from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS, SUBJECT_RECORDS
 
 # Accounts are untouched by a space restore; the live audit trail is kept and the
 # archive's audit rows are never re-imported.
@@ -26,7 +26,7 @@ SKIPPED_APPS = frozenset({"accounts", "token_blacklist", "audit"})
 # Append-only records kept exactly as they are live. An archived row is inserted only
 # when the live table has lost it. Rows recorded after the restore point are flagged.
 KEPT_LIVE = (
-    *MONEY_RECORDS, *MONEY_PARENTS,
+    *MONEY_RECORDS, *MONEY_PARENTS, *SUBJECT_RECORDS,
     "evidence.EvidencePhoto", "evidence.EvidenceObjectRetentionState",
 )
 MONEY_LABELS = frozenset(MONEY_RECORDS)

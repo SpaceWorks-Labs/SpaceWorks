@@ -71,6 +71,7 @@ class MemberCardReissueSerializer(serializers.Serializer):
 
 
 class MemberCardRevokeSerializer(serializers.Serializer):
+    # A code of `MEMBER_REVOKE_REASONS`; the service stores anything else as "other".
     reason = serializers.CharField(max_length=32, required=False, allow_blank=True)
     # Release 2 L3: staff must say why (stored encrypted on the card, never in audit meta).
     note = serializers.CharField(max_length=500, min_length=3)

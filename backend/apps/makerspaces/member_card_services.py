@@ -23,6 +23,7 @@ from apps.makerspaces import member_card_storage
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.member_unit_scope import require_member_in_scope, require_user_in_scope
 from apps.makerspaces.models import MakerspaceMembership, MemberCard
+from apps.makerspaces.models_member_cards import MEMBER_REVOKE_REASONS
 
 REISSUE_REASONS = ("lost", "stolen", "damaged", "renewed")
 
@@ -233,7 +234,7 @@ def _revoke(actor, card, *, reason, note=""):
     if qr is not None:
         revoke_qr_code(actor, qr)
     card.revoked_at = timezone.now()
-    card.revoked_reason = reason[:32]
+    card.revoked_reason = reason = reason if reason in MEMBER_REVOKE_REASONS else "other"
     # The free-text reason is scoped PII on the row, never audit meta.
     card.revoked_note = (note or "")[:500]
     card.save(update_fields=["revoked_at", "revoked_reason", "revoked_note", "updated_at"])

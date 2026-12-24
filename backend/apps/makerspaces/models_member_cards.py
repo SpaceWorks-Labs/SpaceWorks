@@ -16,6 +16,9 @@ from django.utils import timezone
 
 from apps.encryption.mappers import ScopedPiiModelMixin
 
+# Closed vocabulary for `MemberCard.revoked_reason`, as decision 2059 for staff cards; the words go in `revoked_note`.
+MEMBER_REVOKE_REASONS = ("left", "lost", "stolen", "damaged", "renewed", "revoked", "other", "membership_revoked")
+
 
 class MemberCard(ScopedPiiModelMixin, models.Model):
     makerspace = models.ForeignKey(

@@ -88,11 +88,11 @@ def test_c1_non_object_answers_have_a_single_typed_message():
     ({"answers": {"a": "x"}}, v2([q2("a", required=True), q2("b", required=True)]), "invalid_answer",
      {"b": ["This question is required."]}),
     ({"answers": {"zzz": "x"}}, v2([q2("a")]), "invalid_answer", {"zzz": ["Unknown question ID."]}),
-    ({"answers": {"a": 7}}, v2([q2("a")]), "invalid_answer", {"a": ["Expected a string."]}),
+    ({"answers": {"a": 7}}, v2([q2("a")]), "invalid_answer", {"a": ["Enter text."]}),
     ({"answers": {"a": "x"}, "derivations": {"a": {}}}, v2([q2("a")]), "invalid_derivation",
      {"a": ["Only derived questions accept derivations."]}),
-    ({"answers": {"n": "abc"}}, v2([q2("n", "number")]), "invalid_answer", {"n": ["Enter a finite number."]}),
-    ({"answers": {"y": "yes"}}, v2([q2("y", "yes_no")]), "invalid_answer", {"y": ["Use a JSON boolean."]}),
+    ({"answers": {"n": "abc"}}, v2([q2("n", "number")]), "invalid_answer", {"n": ["Enter a number."]}),
+    ({"answers": {"y": "yes"}}, v2([q2("y", "yes_no")]), "invalid_answer", {"y": ["Answer yes or no."]}),
 ], ids=["required", "unknown-id", "wrong-type", "derivation-on-plain", "bad-number", "string-for-bool"])
 def test_c1_v2_submission_errors_use_one_typed_envelope(payload, schema, code, fields):
     with pytest.raises(ValidationError) as raised:
@@ -137,7 +137,7 @@ def test_c3_file_without_a_provider_or_with_a_refusing_resolver_is_unavailable_a
     ref = {"asset_id": 7, "generation": 1, "sha256": SHA}
     with pytest.raises(ValidationError) as raised:
         validate_submission(schema=schema, payload={"answers": {"f": [ref]}}, context="stage", file_resolver=None)
-    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This form has no authorized file provider."]
+    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This form cannot take files."]
     seen = []
 
     def refuse(**kwargs):
@@ -146,7 +146,7 @@ def test_c3_file_without_a_provider_or_with_a_refusing_resolver_is_unavailable_a
 
     with pytest.raises(ValidationError) as raised:
         validate_submission(schema=schema, payload={"answers": {"f": [ref]}}, context="stage", file_resolver=refuse)
-    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This file is unavailable in the current form context."]
+    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This file cannot be used here. Upload it again."]
     assert [kw["reference"] for kw in seen] == [ref] and seen[0]["question"]["id"] == "f"
 
 
@@ -178,7 +178,7 @@ def test_c7_a_foreign_owners_file_is_refused_by_the_resolver_and_its_id_is_never
         validate_submission(schema=schema, context="stage", file_resolver=resolver, payload={
             "answers": {"f": [{"asset_id": mine, "generation": 1, "sha256": SHA},
                               {"asset_id": foreign, "generation": 1, "sha256": SHA}]}})
-    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This file is unavailable in the current form context."]
+    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["This file cannot be used here. Upload it again."]
     assert str(foreign) not in str(raised.value.detail)
 
 

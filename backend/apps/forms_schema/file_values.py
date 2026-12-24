@@ -1,5 +1,6 @@
 """Closed file references. Domain adapters own authorization and attachment."""
 import re
+from django.utils.translation import gettext, ngettext
 from .profile_fields import ProfileValueError
 from apps.constants import MAX_SAFE_JSON_INTEGER
 
@@ -27,8 +28,9 @@ def file_schema(raw):
 
 
 def normalize_files(question, value):
-    if not isinstance(value, list) or len(value) > question["file"]["max_files"]:
-        raise ProfileValueError("Use a bounded array of ready file references.")
+    limit = question["file"]["max_files"]
+    if not isinstance(value, list) or len(value) > limit:
+        raise ProfileValueError(ngettext("Add at most %(count)s file.", "Add at most %(count)s files.", limit) % {"count": limit})
     result, seen = [], set()
     for ref in value:
         if (not isinstance(ref, dict) or set(ref) != {"asset_id", "generation", "sha256"}
@@ -36,7 +38,7 @@ def normalize_files(question, value):
                        for key in ("asset_id", "generation"))
                 or not isinstance(ref["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", ref["sha256"])
                 or ref["asset_id"] in seen):
-            raise ProfileValueError("Use unique ready file references with generation and SHA-256.")
+            raise ProfileValueError(gettext("Add each file once and wait until it is ready."))
         seen.add(ref["asset_id"])
         result.append(dict(ref))
     return result
@@ -49,7 +51,7 @@ def resolve_files(question, value, resolver):
     attaches bytes; the domain rechecks and attaches once inside its transaction.
     """
     if resolver is None:
-        raise ProfileValueError("This form has no authorized file provider.")
+        raise ProfileValueError(gettext("This form cannot take files."))
     for reference in value:
         if resolver(question=question, reference=dict(reference)) is not True:
-            raise ProfileValueError("This file is unavailable in the current form context.")
+            raise ProfileValueError(gettext("This file cannot be used here. Upload it again."))

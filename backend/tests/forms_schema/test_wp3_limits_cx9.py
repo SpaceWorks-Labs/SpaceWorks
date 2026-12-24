@@ -87,8 +87,8 @@ def test_c4_v2_declared_bounds_are_enforced_at_min_max_and_one_beyond():
     assert [row["value"] for row in ok.snapshot["answers"]] == [10, "abc"]
     ok = validate_submission(schema=schema, payload={"answers": {"n": 1, "t": "ab"}})
     assert [row["value"] for row in ok.snapshot["answers"]] == [1, "ab"]
-    for answers, message in (({"n": 11}, "Number is outside the allowed range."), ({"n": 0}, "Number is outside the allowed range."),
-                             ({"t": "abcd"}, "Use at most 3 characters."), ({"t": "a"}, "Answer is too short.")):
+    for answers, message in (({"n": 11}, "Enter a number between 1 and 10."), ({"n": 0}, "Enter a number between 1 and 10."),
+                             ({"t": "abcd"}, "Use at most 3 characters."), ({"t": "a"}, "Use at least 2 characters.")):
         with pytest.raises(ValidationError) as raised:
             validate_submission(schema=schema, payload={"answers": answers})
         assert [str(i) for i in list(raised.value.detail["fields"].values())[0]] == [message]
@@ -100,7 +100,7 @@ def test_c4_v2_file_count_bound_and_configuration_limits():
     refs = [{"asset_id": i, "generation": 1, "sha256": SHA} for i in (1, 2, 3)]
     with pytest.raises(ValidationError) as raised:
         validate_submission(schema=schema, payload={"answers": {"f": refs}}, context="stage", file_resolver=lambda **_: True)
-    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["Use a bounded array of ready file references."]
+    assert [str(i) for i in raised.value.detail["fields"]["f"]] == ["Add at most 2 files."]
     for bad in ({**file_cfg, "max_files": 6}, {**file_cfg, "max_bytes_each": 10_485_761}, {**file_cfg, "max_files": 0}):
         with pytest.raises(ValidationError) as raised:
             validate_submission(schema=v2([q2("f", "file", file=bad)]), payload={"answers": {}}, context="stage")

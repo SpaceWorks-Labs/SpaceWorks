@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
 from urllib.parse import urlsplit
+from django.utils.translation import gettext
 
 
 class ProfileValueError(ValueError):
@@ -75,14 +76,14 @@ def descriptor(field_key):
 
 def text(value, maximum, *, blank=False):
     if not isinstance(value, str):
-        raise ProfileValueError("Expected a string.")
+        raise ProfileValueError(gettext("Enter text."))
     value = unicodedata.normalize("NFC", value).strip()
     if not value and not blank:
-        raise ProfileValueError("This field is required.")
+        raise ProfileValueError(gettext("This field is required."))
     if len(value) > maximum:
-        raise ProfileValueError(f"Use at most {maximum} characters.")
+        raise ProfileValueError(gettext("Use at most %(maximum)s characters.") % {"maximum": maximum})
     if any(unicodedata.category(c) == "Cc" and c not in "\n\t" for c in value):
-        raise ProfileValueError("Remove control characters.")
+        raise ProfileValueError(gettext("Remove the invisible characters from this text."))
     return value
 
 
@@ -92,7 +93,7 @@ def normalize_phone(value):
     if compact.startswith("00"):
         compact = "+" + compact[2:]
     if not re.fullmatch(r"\+[1-9][0-9]{6,14}", compact):
-        raise ProfileValueError("Enter a valid phone.")
+        raise ProfileValueError(gettext("Enter a valid phone."))
     return compact
 
 
@@ -102,29 +103,29 @@ def https_url(value):
         parsed = urlsplit(value)
         port = parsed.port
     except ValueError:
-        raise ProfileValueError("Enter a valid HTTPS URL.") from None
+        raise ProfileValueError(gettext("Enter a full link that starts with https://.")) from None
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
             or parsed.password is not None or "\\" in value or any(c.isspace() for c in value)
             or port == 0):
-        raise ProfileValueError("Enter a valid HTTPS URL without credentials.")
+        raise ProfileValueError(gettext("Enter a full link that starts with https://, without a password in it."))
     return value
 
 
 def normalize_dob(value, *, today=None):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        raise ProfileValueError("Use YYYY-MM-DD.")
+        raise ProfileValueError(gettext("Use a date like 2026-12-31."))
     try:
         parsed = date.fromisoformat(value)
     except ValueError:
-        raise ProfileValueError("Enter a valid calendar date.") from None
+        raise ProfileValueError(gettext("Enter a valid calendar date.")) from None
     if parsed > (today or date.today()):
-        raise ProfileValueError("Date of birth cannot be in the future.")
+        raise ProfileValueError(gettext("Date of birth cannot be in the future."))
     return parsed.isoformat()
 
 
 def emergency_contact(value):
     if not isinstance(value, dict):
-        raise ProfileValueError("Invalid contact.", fields={"name": ["Expected an object."]})
+        raise ProfileValueError(gettext("Check the contact details."), fields={"name": ["Expected an object."]})
     limits = {"name": 200, "relationship": 100, "phone": 32}
     errors = {key: ["Unknown field."] for key in value if key not in limits}
     result = {}
@@ -132,7 +133,7 @@ def emergency_contact(value):
         return None
     for key, limit in limits.items():
         if key not in value:
-            errors[key] = ["This field is required."]
+            errors[key] = [gettext("This field is required.")]
             continue
         try:
             item = text(value[key], limit, blank=key == "relationship")
@@ -140,7 +141,7 @@ def emergency_contact(value):
         except ProfileValueError as exc:
             errors[key] = [str(exc)]
     if errors:
-        raise ProfileValueError("Invalid contact.", fields=errors)
+        raise ProfileValueError(gettext("Check the contact details."), fields=errors)
     return result
 
 
@@ -161,17 +162,17 @@ def normalize_profile_value(field_key, value, *, today=None):
                 or type(value["asset_id"]) is not int or value["asset_id"] < 1
                 or not isinstance(value["sha256"], str)
                 or not re.fullmatch(r"[a-f0-9]{64}", value["sha256"])):
-            raise ProfileValueError("Use a ready owner asset reference.")
+            raise ProfileValueError(gettext("Upload this file again and wait until it is ready."))
         return dict(value)
     if field_key == "skills":
         if not isinstance(value, list) or len(value) > 50:
-            raise ProfileValueError("Use at most 50 skills.")
+            raise ProfileValueError(gettext("Use at most 50 skills."))
         return list(dict.fromkeys(text(item, 60) for item in value))
     result = text(value, field.max_length)
     if field_key == "country":
         result = result.upper()
         if result not in COUNTRY_CODES:
-            raise ProfileValueError("Use a valid ISO country code.")
+            raise ProfileValueError(gettext("Choose a country from the list."))
     return result
 
 

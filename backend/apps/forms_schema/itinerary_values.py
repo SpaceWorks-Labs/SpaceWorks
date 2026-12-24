@@ -1,6 +1,7 @@
 """Closed event-specific travel values, never Saved details."""
 import re
 from datetime import datetime, timezone
+from django.utils.translation import gettext
 from .profile_fields import ProfileValueError, text
 
 MODES = ("rail", "air", "bus", "car", "other")
@@ -16,22 +17,22 @@ def itinerary_schema(raw):
 
 def _instant(value):
     if not isinstance(value, str) or len(value) > 40 or not re.match(r"^\d{4}-\d{2}-\d{2}T", value):
-        raise ProfileValueError("Use an ISO datetime with a timezone offset.")
+        raise ProfileValueError(gettext("Enter a date and a time."))
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.utcoffset() is None:
             raise ValueError
         return parsed.astimezone(timezone.utc)
     except (ValueError, OverflowError):
-        raise ProfileValueError("Use an ISO datetime with a timezone offset.") from None
+        raise ProfileValueError(gettext("Enter a date and a time.")) from None
 
 
 def normalize_itinerary(question, value):
     keys = {"mode", "origin", "destination", "depart_at", "arrive_at"}
     if not isinstance(value, dict) or set(value) - keys or "mode" not in value:
-        raise ProfileValueError("Use the configured itinerary fields.")
+        raise ProfileValueError(gettext("Choose how you travel."))
     if not isinstance(value["mode"], str) or value["mode"] not in question["itinerary"]["modes"]:
-        raise ProfileValueError("Select a configured travel mode.")
+        raise ProfileValueError(gettext("Choose how you travel."))
     result, instants, errors = {"mode": value["mode"]}, {}, {}
     # Missing or null optional fields mean unknown; blank strings are invalid.
     for key in keys - {"mode"}:
@@ -47,7 +48,7 @@ def normalize_itinerary(question, value):
         except ProfileValueError as exc:
             errors[key] = [str(exc)]
     if len(instants) == 2 and instants["arrive_at"] < instants["depart_at"]:
-        errors["arrive_at"] = ["Arrival must be on or after departure."]
+        errors["arrive_at"] = [gettext("Arrival cannot be before departure.")]
     if errors:
-        raise ProfileValueError("Check the journey details.", fields=errors)
+        raise ProfileValueError(gettext("Check the journey details."), fields=errors)
     return result

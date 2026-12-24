@@ -33,8 +33,7 @@ export function AttemptSummary({ attempt }: { attempt: MemberAttempt }) {
 /** The refused questions of a 400 `{ code, detail, fields: { <question id>: [...] } }`. */
 function refusedAnswers(error: unknown): FieldErrors {
   if (!(error instanceof StructuredApiError) || error.status !== 400 || !error.body.fields || typeof error.body.fields !== "object") return {};
-  return Object.fromEntries(Object.entries(error.body.fields as FieldErrors).map(([id, message]) =>
-    [id, String(message) === "This question is required." ? t`This question is required.` : message]));
+  return error.body.fields as FieldErrors; // already in the reader's language (screens-07 r2 F4)
 }
 
 function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; summary: MemberQuiz; onDone: () => void }) {

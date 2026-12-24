@@ -13,6 +13,7 @@ closed and `schema_version` stays 2. Old schemas contain none of these keys and 
     signature     {"consent": {"statement": "..."}}  answer: {"typed_name": str, "agreed": true}
 """
 import re
+from django.utils.translation import gettext
 from .pattern_safety import safe_fullmatch
 from .profile_fields import ProfileValueError, text
 
@@ -122,17 +123,17 @@ def normalize_extra_answer(question, value):
         cfg = question["scale"]
         low = 1 if kind == "rating" else cfg["min"]
         if type(value) is not int or not low <= value <= cfg["max"]:
-            raise ProfileValueError("Choose a value on the scale.")
+            raise ProfileValueError(gettext("Choose a value on the scale."))
         return value
     if kind in GRID_TYPES:
         return _grid_answer(question, value)
     if kind == "time":
         if not isinstance(value, str) or not _TIME.fullmatch(value):
-            raise ProfileValueError("Use a time as HH:MM.")
+            raise ProfileValueError(gettext("Use a time like 14:30."))
         return value
     if kind == "signature":
         if (not isinstance(value, dict) or set(value) != {"typed_name", "agreed"} or value["agreed"] is not True):
-            raise ProfileValueError("Agree and type your full name to sign.")
+            raise ProfileValueError(gettext("Agree and type your full name to sign."))
         return {"typed_name": text(value["typed_name"], 200), "agreed": True}
     raise ProfileValueError("Unsupported question type.")
 
@@ -142,9 +143,9 @@ def _grid_answer(question, value):
     rows = {row["id"] for row in question["grid"]["rows"]}
     columns = [column["id"] for column in question["grid"]["columns"]]
     if not isinstance(value, dict) or not value or set(value) - rows:
-        raise ProfileValueError("Answer the rows of the grid.")
+        raise ProfileValueError(gettext("Answer the rows of the grid."))
     if question["grid"]["require_each_row"] and set(value) != rows:
-        raise ProfileValueError("Answer every row.")
+        raise ProfileValueError(gettext("Answer every row."))
     result = {}
     for row in question["grid"]["rows"]:
         if row["id"] not in value:
@@ -153,7 +154,7 @@ def _grid_answer(question, value):
         picked = picked if multi else [picked]
         if (not isinstance(picked, list) or not picked or any(not isinstance(p, str) or p not in columns for p in picked)
                 or len(set(picked)) != len(picked)):
-            raise ProfileValueError("Pick configured columns without duplicates.")
+            raise ProfileValueError(gettext("Choose from the listed answers, each one only once."))
         result[row["id"]] = [c for c in columns if c in picked] if multi else picked[0]
     return result
 
@@ -162,5 +163,5 @@ def check_pattern(question, value):
     """Server-side regex validator for text-like answers; whole-value match on already length-capped input."""
     pattern = question.get("pattern")
     if pattern and not safe_fullmatch(pattern, value):
-        raise ProfileValueError(question.get("pattern_message") or "This answer does not match the required format.")
+        raise ProfileValueError(question.get("pattern_message") or gettext("This answer does not match the required format."))
     return value

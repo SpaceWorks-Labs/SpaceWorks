@@ -16,8 +16,8 @@ from .sensitive_policy import validate_context
 from .file_values import resolve_files
 
 
-def error(code, fields=None, detail="Invalid answer."):
-    raise ValidationError({"code": code, "detail": detail, "fields": fields or {}})
+def error(code, fields=None, detail=None):
+    raise ValidationError({"code": code, "detail": detail or gettext("Invalid answer."), "fields": fields or {}})
 
 
 class FormContextConflict(APIException):
@@ -77,7 +77,7 @@ def _derivation(value):
         try:
             source = {**source, "date_of_birth": normalize_dob(source["date_of_birth"])}
         except ProfileValueError:
-            error("invalid_derivation", detail="Enter a valid date of birth.")
+            error("invalid_derivation", detail=gettext("Enter a valid date of birth."))
     elif (source.get("kind") == "saved_detail" and set(source) == {"kind", "field_key", "version"}
           and source["field_key"] == "date_of_birth" and type(source["version"]) is int and source["version"] > 0):
         source = dict(source)
@@ -175,20 +175,20 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
             if qid in sources:
                 derivations[qid] = _derivation(sources[qid])
             elif question["required"]:
-                errors[qid] = ["This question is required."]
+                errors[qid] = [gettext("This question is required.")]
             continue
         if qid in sources:
             error("invalid_derivation", {qid: ["Only derived questions accept derivations."]})
         value = raw.get(qid)
         if unanswered(value):
             if question["required"]:
-                errors[qid] = ["This question is required."]
+                errors[qid] = [gettext("This question is required.")]
             continue
         try:
             value = normalize_answer(question, value)
             if value is None or value == {"option_ids": []} or value == []:
                 if question["required"]:
-                    errors[qid] = ["This question is required."]
+                    errors[qid] = [gettext("This question is required.")]
                 continue
             if kind == "file":
                 resolve_files(question, value, file_resolver)
@@ -197,7 +197,7 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
                 profile_value = value.get("option_id", value.get("option_ids")) if kind in {"single_choice", "multi_choice"} else value
                 profile_value = normalize_profile_value(key, profile_value)
                 if key in mapped and mapped[key] != profile_value:
-                    error("duplicate_profile_mapping", {qid: ["Mapped answers must agree."]})
+                    error("duplicate_profile_mapping", {qid: [gettext("This answer differs from the same detail given in another question.")]})
                 mapped[key] = profile_value
         except ProfileValueError as exc:
             errors[qid] = exc.fields if exc.fields is not None else [str(exc)]

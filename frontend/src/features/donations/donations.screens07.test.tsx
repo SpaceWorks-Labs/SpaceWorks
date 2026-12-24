@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
 import { DonatePage } from "./DonatePage";
@@ -60,7 +60,7 @@ it("says on the code box that the code is wrong, and puts the giver there", asyn
   expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
 });
 
-it.each([["claim_exists", "Transaction reference (UTR)", /already been reported/], ["claim_reference_invalid", "Transaction reference (UTR)", /Enter the transaction reference/],
+it.each([["claim_exists", "Transaction reference (UTR)", /already been reported/], ["claim_reference_invalid", "Transaction reference (UTR)", /6 to 35 letters, digits or hyphens/],
   ["claim_date_invalid", "Paid on", /can't be in the future/]])("puts a %s refusal on its input", async (code, label, words) => {
   api.claim.mockRejectedValue(new StructuredApiError(409, { code, detail: "raw" }));
   wrap(<GuestPaidClaim token="tok" />);
@@ -97,4 +97,19 @@ it("reads the gift again and offers Pay online after coming back", async () => {
   backFromCache();
   await waitFor(() => expect(screen.getByRole("button", { name: "Pay online" })).toBeEnabled());
   expect(api.gift).toHaveBeenCalledTimes(2);
+});
+
+afterEach(() => { vi.useRealTimers(); });
+
+// screens-07 r2 F6: the default was the giver's own day, which the server refuses while the space is still in yesterday.
+it("fills in the space's own day, never a later one", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T22:30:00Z") });
+  wrap(<GuestPaidClaim token="tok" timeZone="Europe/Berlin" />);
+  expect(screen.getByLabelText("Paid on")).toHaveValue("2026-12-24");
+  expect(screen.getByLabelText("Paid on")).toHaveAttribute("max", "2026-12-24");
+});
+it("fills in tomorrow for a space that is already there", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T22:30:00Z") });
+  wrap(<GuestPaidClaim token="tok" timeZone="Asia/Tokyo" />);
+  expect(screen.getByLabelText("Paid on")).toHaveValue("2026-12-25");
 });

@@ -7,10 +7,10 @@ import { donationsApi, giveFieldErrors } from "./donationsApi";
 import { localDateIn } from "../../lib/format";
 
 /** "I've paid": a guest tells the space they paid offline (UPI reference); staff confirm or reject it. */
-export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?: () => void }) {
+export function GuestPaidClaim({ token, timeZone, onClaimed }: { token: string; timeZone?: string; onClaimed?: () => void }) {
   const [reference, setReference] = useState("");
-  // The giver's own calendar date: a UTC date is tomorrow west of UTC in the evening, which the server refuses.
-  const [paidOn, setPaidOn] = useState(() => localDateIn());
+  // The space's calendar date, which the server checks against: a giver further east is already in tomorrow (decision 2236).
+  const [paidOn, setPaidOn] = useState(() => localDateIn(timeZone));
   const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }), onSuccess: () => onClaimed?.() });
   const errors = giveFieldErrors(claim.error, ["reference", "paid_on"]);
   // line-web-02-r7 F1 (WCAG 2.2 SC 4.1.3): the status node is child 0 and exists, empty and sr-only, before "Tell the
@@ -23,7 +23,7 @@ export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t`Transaction reference (UTR)`} error={errors.on("reference")}><input className="desk-input min-h-11" required maxLength={64} value={reference}
             onChange={event => setReference(event.target.value)} /></Field>
-        <Field label={t`Paid on`} error={errors.on("paid_on")}><input className="desk-input min-h-11" type="date" required value={paidOn}
+        <Field label={t`Paid on`} error={errors.on("paid_on")}><input className="desk-input min-h-11" type="date" required max={localDateIn(timeZone)} value={paidOn}
             onChange={event => setPaidOn(event.target.value)} /></Field>
         <button type="submit" className="desk-button min-h-11" disabled={claim.isPending}>{t`Tell the space`}</button>
       </div>

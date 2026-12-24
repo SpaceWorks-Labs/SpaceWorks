@@ -109,6 +109,7 @@ class GiftStatusSerializer(serializers.Serializer):
     checkout_url = serializers.CharField(allow_blank=True)
     status_token = serializers.CharField(allow_blank=True, help_text="Guests only: the signed link to this page.")
     offline = OfflineSerializer(allow_null=True)
+    timezone = serializers.CharField(help_text="The space's IANA zone: a claimed payment date may not be after today there.")
 
 
 class PledgeStatusSerializer(serializers.Serializer):
@@ -173,5 +174,5 @@ def gift_status(donation, *, payment=None, token="", checkout=""):
         "receipt_note": receipt_note(donation),
         "donor_pan_masked": mask_pan(donation.tax_detail.pan) if donation.tax_detail_id else "",
         "online_available": pending and online_payments_enabled_for(payment), "checkout_url": checkout,
-        "status_token": token, "offline": offline,
+        "status_token": token, "offline": offline, "timezone": donation.makerspace.timezone,
     }

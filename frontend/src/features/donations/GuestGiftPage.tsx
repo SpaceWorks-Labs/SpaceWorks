@@ -52,7 +52,7 @@ export function GuestGiftPage() {
         paying={pay.isPending || pay.isSuccess && Boolean(pay.data?.checkout_url)} />
       {gift.data.status === "pending" && ownClaim && !claimed ? <GuestClaimNotice claim={ownClaim} /> : null}
       {/* line-web-02-r8 F2: a refetch after the claim says `claimable: false`; keep this instance so the thanks stays. */}
-      {gift.data.status === "pending" && (claimed || gift.data.offline?.claimable && !claimIsOpen(ownClaim)) ? <GuestPaidClaim token={token} onClaimed={() => setClaimed(true)} /> : null}
+      {gift.data.status === "pending" && (claimed || gift.data.offline?.claimable && !claimIsOpen(ownClaim)) ? <GuestPaidClaim token={token} timeZone={gift.data.timezone} onClaimed={() => setClaimed(true)} /> : null}
       {pay.error ? <p role="alert" className="text-sm text-danger">{t`Online payment isn't available right now. Pay offline, or try again later. (${ph({ giveError: giveError(pay.error) })})`}</p> : null}
       <p className="text-xs text-muted">{t`Keep this link private: anyone with it can see this gift.`}</p>
     </div> : null}

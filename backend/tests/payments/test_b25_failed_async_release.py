@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from apps.audit.models import AuditLog
-from apps.payments import stripe_client
+from apps.payments import failure_notifications, services_webhooks, stripe_client
 from apps.payments.checkout_expiry import release_failed_checkout, release_polled_failure
 from apps.payments.models import Payment
 from apps.payments.services_webhooks import apply_webhook_event
@@ -65,6 +65,84 @@ def test_the_poll_reads_the_intent_of_a_completed_unpaid_page(monkeypatch, statu
     assert (result.failed_page, result.paid) == (failed_page, paid)
 
 
+ASYNC, INTENT = "checkout.session.async_payment_failed", "payment_intent.payment_failed"
+
+
+def _failure(kind, method="sepa_debit", suffix=""):
+    obj = {"id": "cs_m3", "payment_intent": "pi_m3"} if kind == ASYNC else {
+        "id": "pi_m3", "last_payment_error": {"payment_method": {"type": method}}}
+    return {"id": f"evt_{kind}{suffix}", "type": kind, "data": {"object": obj}}
+
+
+def _notices(monkeypatch):
+    """The real record_payment_failure over an in-memory audit table; returns the notices sent."""
+    rows, sent = [], []
+
+    class Told(list):
+        def exists(self):
+            return bool(self)
+
+        def filter(self, **wanted):
+            def matches(meta):
+                return all(wanted_value in meta if key == "meta__has_key" else meta.get(key[6:]) == wanted_value
+                           for key, wanted_value in wanted.items())
+            return Told(meta for meta in self if matches(meta))
+
+    def record(*_, meta, **__):
+        rows.append(meta)
+        return SimpleNamespace(pk=len(rows))
+
+    monkeypatch.setattr(failure_notifications, "AuditLog", SimpleNamespace(
+        objects=SimpleNamespace(filter=lambda **_: Told(rows))))
+    monkeypatch.setattr(failure_notifications, "audit", SimpleNamespace(record=record))
+    monkeypatch.setattr(failure_notifications, "notify_payment", lambda *_, **__: sent.append(1))
+    return sent
+
+
+def _report(source):
+    row = SimpleNamespace(pk=1, makerspace_id=1, makerspace=None, status=Payment.Status.PENDING,
+                          Status=Payment.Status)
+    page = "" if source in (INTENT, "card") else "cs_m3"
+    debit = "" if source == "card" else "pi_m3"
+    failure_notifications.record_payment_failure(row, event_id=source, provider="stripe", page=page,
+                                                 debit_intent=debit)
+
+
+@pytest.mark.parametrize("order", [
+    (ASYNC, INTENT, ASYNC, INTENT), (INTENT, ASYNC), ("poll", ASYNC, INTENT),
+    (INTENT, "poll", ASYNC), (ASYNC, "poll", INTENT),
+])
+def test_one_failed_debit_gives_one_notice_in_any_order(monkeypatch, order):
+    sent = _notices(monkeypatch)
+    for source in order:
+        _report(source)
+    assert len(sent) == 1
+
+
+def test_a_card_decline_does_not_swallow_the_later_failed_debit(monkeypatch):
+    sent = _notices(monkeypatch)
+    for source in ("card", ASYNC, INTENT):
+        _report(source)
+    assert len(sent) == 2
+
+
+@pytest.mark.parametrize(("method", "delayed"), [("sepa_debit", True), ("card", False), (None, True)])
+def test_an_intent_failure_names_its_kind(method, delayed):
+    error = {"payment_method": {"type": method}} if method else {}
+    assert services_webhooks._delayed_debit({"last_payment_error": error}) is delayed
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("order", [(ASYNC, INTENT), (INTENT, ASYNC)])
+def test_both_webhooks_of_one_debit_tell_the_payer_once(order):
+    space, payment = _setup("b25-both")
+    Payment.objects.filter(pk=payment.pk).update(
+        stripe_checkout_session_id="cs_m3", stripe_payment_intent_id="pi_m3", checkout_url="https://pay.invalid")
+    for kind in (*order, order[0]):
+        apply_webhook_event(space, _failure(kind))
+    assert AuditLog.objects.filter(action="payment.failed", target_id=str(payment.pk)).count() == 1
+
+
 @pytest.mark.django_db
 def test_the_poll_releases_once_and_the_later_webhooks_stay_quiet():
     space, payment = _setup("b25-poll")
@@ -72,8 +150,7 @@ def test_the_poll_releases_once_and_the_later_webhooks_stay_quiet():
     assert not release_polled_failure(payment.pk, "cs_old", "pi_m3")
     assert release_polled_failure(payment.pk, "cs_m3", "pi_m3")
     assert not release_polled_failure(payment.pk, "cs_m3", "pi_m3")
-    for kind, obj in (("checkout.session.async_payment_failed", {"id": "cs_m3", "payment_intent": "pi_m3"}),
-                      ("payment_intent.payment_failed", {"id": "pi_m3"})):
-        apply_webhook_event(space, {"id": f"evt_{kind}", "type": kind, "data": {"object": obj}})
+    for kind in (ASYNC, INTENT):
+        apply_webhook_event(space, _failure(kind))
     failed = AuditLog.objects.filter(makerspace=space, action="payment.failed", target_id=str(payment.pk))
     assert failed.count() == 1

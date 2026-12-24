@@ -61,7 +61,7 @@ def release_polled_failure(payment_id, session_id, intent_id):
             return False  # settled, or a newer page replaced the one that was asked about
         release_failed_checkout(payment, session_id, intent_id)
         record_payment_failure(payment, event_id=f"poll:{payment.pk}:{intent_id}", provider="stripe",
-                               page=session_id, polled_intent=intent_id)
+                               page=session_id, debit_intent=intent_id)
     return True
 
 

@@ -4,6 +4,7 @@ from django.db.models import Q
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace
+from apps.payments.provider_values import provider_value
 from apps.payments.checkout_expiry import forget_closed_checkout, release_failed_checkout
 from apps.payments.checkout_superseded import close_superseded_checkout
 from apps.payments.models import Payment
@@ -38,6 +39,19 @@ def _stripe_amount(obj, event_type):
         minor = _value(obj, "amount")
     currency = _value(obj, "currency") or ""
     return (int(minor) if isinstance(minor, int) and not isinstance(minor, bool) else 0), str(currency).lower()
+
+
+_DELAYED_METHODS = frozenset({"sepa_debit", "us_bank_account", "bacs_debit", "au_becs_debit", "acss_debit",
+                              "nz_bank_account", "boleto", "oxxo", "konbini", "multibanco", "customer_balance",
+                              "sofort"})
+
+
+def _delayed_debit(intent):
+    """Whether a failed intent was a delayed debit, which the page's event and the poll also report.
+    An unnamed method counts as one; a card decline is its own attempt."""
+    method = provider_value(provider_value(intent, "last_payment_error") or {}, "payment_method") or {}
+    kind = provider_value(method, "type")
+    return kind is None or kind in _DELAYED_METHODS
 
 
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
@@ -112,13 +126,13 @@ def apply_webhook_event(
         if not _record_once(makerspace, event_id):
             return None
         if event_type in {"payment_intent.payment_failed", "checkout.session.async_payment_failed"}:
-            page = ""
+            page, debit = "", _delayed_debit(obj)
             if event_type == "checkout.session.async_payment_failed":
                 release_failed_checkout(payment, session_id, intent_id)
-                page = session_id or ""
+                page, debit = session_id or "", True
             from apps.payments.failure_notifications import record_payment_failure
             return record_payment_failure(payment, event_id=event_id, provider="stripe", page=page,
-                                          intent_id=intent_id or "")
+                                          debit_intent=(intent_id or "") if debit else "")
         if event_type == "checkout.session.expired":
             if payment.status != Payment.Status.PENDING:
                 # Flow audit FLOW-MONEY: a late or duplicate "expired" for a charge that has since settled must not

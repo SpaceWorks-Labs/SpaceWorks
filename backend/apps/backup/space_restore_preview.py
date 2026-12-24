@@ -12,6 +12,7 @@ from django.apps import apps
 from django.conf import settings
 from itertools import batched
 from django.utils.dateparse import parse_datetime
+from django.utils.text import capfirst
 
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
 from .space_restore_keys import required_versions
@@ -24,6 +25,11 @@ from .space_restore_subjects import payments_without_subject
 from .space_restore_users import user_fk_names
 
 MONEY_LISTED = 200
+
+
+def type_name(label):
+    """A record type in words a person reads, instead of its code."""
+    return capfirst(str(apps.get_model(label)._meta.verbose_name_plural))
 
 
 def live_fingerprint(makerspace):
@@ -56,7 +62,7 @@ def compute_preview(makerspace, archive):
         archived = archive.pks(label) - planned.skipped.get(label, set())
         gone[label] = live - archived
         if live or archived:
-            models.append({"label": label, "live": len(live), "archived": len(archived),
+            models.append({"label": label, "name": type_name(label), "live": len(live), "archived": len(archived),
                            "removed": len(live - archived), "added": len(archived - live)})
         relinked += _foreign_inbound(makerspace.pk, label, archived & live)
     outcome = resolve(makerspace.pk, gone, apply=False)
@@ -90,6 +96,8 @@ def compute_preview(makerspace, archive):
         "objects": _objects(archive),
         "inbound_relinked": relinked,
         **outcome.summary(),
+        "blocking": [{**row, "model_name": type_name(row["model"]), "references_name": type_name(row["references"])}
+                     for row in outcome.summary()["blocking"]],
         "blocked": bool(outcome.blocked),
     }
 
@@ -149,7 +157,7 @@ def _amount(row):
 
 def rows_not_in_backup(makerspace, archive):
     """Record types this backup does not contain at all; their live rows are kept."""
-    rows = [{"label": label, "live": live_queryset(label, makerspace.pk).count()}
+    rows = [{"label": label, "name": type_name(label), "live": live_queryset(label, makerspace.pk).count()}
             for label in restorable_labels() if not archive.carries(label)]
     return [row for row in rows if row["live"]]
 
@@ -161,7 +169,7 @@ def money_kept(makerspace, archive):
         live = set(live_queryset(label, makerspace.pk).values_list("pk", flat=True))
         lost = len(archive.pks(label) - live)
         if live or lost:
-            rows.append({"label": label, "live": len(live), "returned": lost})
+            rows.append({"label": label, "name": type_name(label), "live": len(live), "returned": lost})
     return rows
 
 

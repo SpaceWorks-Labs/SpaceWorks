@@ -52,3 +52,25 @@ def test_the_gate_is_reopened_only_by_its_exact_owner(monkeypatch, token, opened
     monkeypatch.setattr(SourceMigrationGate, "objects", SimpleNamespace(filter=gates))
     runner._reopen_own_gate.__wrapped__(SimpleNamespace(pk=1), SimpleNamespace(owner_id="restore", fencing_token=3), None)
     assert calls.count("open") == opened
+
+
+def test_a_restore_that_only_misses_files_never_says_nothing_changed(monkeypatch):
+    from django.utils import timezone
+
+    from apps.backup import space_restore_notifications as notes
+    monkeypatch.setattr(notes, "staff_link", lambda *_args: "/admin")
+    op = SimpleNamespace(makerspace=SimpleNamespace(name="Lab"), stage="failed", report={}, snapshot_at=timezone.now())
+    op.error_code = "objects_incomplete"
+    assert "nothing was changed" not in notes.content(op)["text"]
+    op.error_code = "integrity_check_failed"
+    assert "nothing was changed" in notes.content(op)["text"]
+
+
+def test_a_blocked_preview_names_the_person_on_the_admin_page():
+    from django.template.loader import get_template
+
+    from apps.backup.space_restore_preview import type_name
+    page = get_template("admin/backup/space_restore.html")
+    source = page.template.source
+    assert "row.username" in source and "outside this space" not in source
+    assert type_name("events.EventRegistration") == "Event registrations"

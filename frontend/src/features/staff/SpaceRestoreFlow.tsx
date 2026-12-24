@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { FlowLayout } from "../../components/layouts";
 import { Callout, ErrorText, StatusPill } from "../../components/ui";
 import { abortSpaceRestore, confirmSpaceRestore, getSpaceRestore, type SpaceRestore } from "./spaceRestoreApi";
+import { SpaceRestorePreview } from "./SpaceRestorePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -52,7 +53,7 @@ export function SpaceRestoreFlow({ restoreId, onClose }: { restoreId: string; on
   const canConfirm = op?.stage === "preview_ready" && !op.blocked && slug === op.makerspace_slug;
   const next = op?.stage === "preview_ready"
     ? { label: t`Restore this space`, tone: "danger" as const, disabled: !canConfirm, pending: confirm.isPending, pendingLabel: t`Starting…`,
-        disabledReason: op.blocked ? t`Records in other spaces still point at what this restore would remove. Resolve them first.` : t`Type the space's slug to confirm.`, onClick: () => confirm.mutate() }
+        disabledReason: op.blocked ? t`This restore is blocked. The list above says what to resolve first.` : t`Type the space's slug to confirm.`, onClick: () => confirm.mutate() }
     : { label: t`Close`, onClick: onClose, disabled: false };
   return <FlowLayout presentation="dialog" open title={op ? t`Restore ${ph({ makerspaceName: op.makerspace_name })}` : t`Restore a space`}
     subject={t`Nothing changes until you confirm. A safety backup of the space as it is now is taken first.`}
@@ -66,6 +67,12 @@ export function SpaceRestoreFlow({ restoreId, onClose }: { restoreId: string; on
       ? { label: t`Cancel this restore`, onClick: () => abort.mutate(), pending: abort.isPending, pendingLabel: t`Cancelling…` } : undefined }} />;
 }
 
+/** After `objects_incomplete` the records are already back and only files are missing. */
+function failureText(op: SpaceRestore) {
+  const unchanged = t`Nothing was changed.`;
+  return op.error_code === "objects_incomplete" || op.error_detail.endsWith(unchanged) ? op.error_detail : `${op.error_detail} ${unchanged}`.trim();
+}
+
 function RestoreWork({ op, slug, onSlug }: { op: SpaceRestore; slug: string; onSlug: (value: string) => void }) {
   const preview = op.preview;
   if (op.stage === "requested" || op.stage === "staging") return <LogoLoader label={t`Preparing the preview…`} size={48} className="min-h-16 py-3" />;
@@ -75,22 +82,13 @@ function RestoreWork({ op, slug, onSlug }: { op: SpaceRestore; slug: string; onS
     <p className="text-sm text-muted">{t`Step: ${ph({ restoreStepLabel: restoreStepLabel(op.progress.step ?? "queued") })}. Members cannot change this space until it finishes.`}</p>
   </LiveStatus>;
   if (op.stage === "completed") return <Callout size="panel" tone="success" lead={t`Restored.`} body={t`${ph({ makerspaceName: op.makerspace_name })} is back at its restore point. Payment records made after it and kept for review: ${ph({ moneyAfterRestorePointCount: op.report.money_after_restore_point?.length ?? 0 })}. Files restored: ${ph({ objectsRestored: op.report.objects_restored ?? 0 })}.`} />;
-  if (op.stage === "failed") return <ErrorText message={t`${ph({ errorDetail: op.error_detail })} Nothing was changed.`} />;
+  if (op.stage === "failed") return <ErrorText message={failureText(op)} />;
   if (op.stage === "aborted") return <p className="text-sm text-muted">{t`This restore was cancelled.`}</p>;
   return <div className="grid gap-4 text-sm">
     <p>{t`Restore point taken ${ph({ snapshotAt: preview.snapshot_at ? new Date(preview.snapshot_at).toLocaleString(formatLocale()) : "—" })}. Records created since then that go: ${ph({ removedRows: preview.totals?.removed_rows ?? 0 })}. Records deleted since then that come back: ${ph({ addedRows: preview.totals?.added_rows ?? 0 })}. Memberships removed: ${ph({ removed: preview.memberships?.removed ?? 0 })}. Memberships restored: ${ph({ restored: preview.memberships?.restored ?? 0 })}.`}</p>
     <p>{t`Payment records kept and marked “after the restore point”: ${ph({ moneyAfterRestorePointCount: preview.money_after_restore_point?.length ?? 0 })}. Newer handover photos kept without their request: ${ph({ evidenceAfterRestorePoint: preview.evidence_after_restore_point ?? 0 })}. The activity history is kept.`}</p>
     <p>{t`Accounts are never changed. Records whose person no longer exists, shown as anonymous: ${ph({ reattributed: preview.accounts?.reattributed ?? 0 })}. Deleted accounts that stay deleted: ${ph({ erasedSince: preview.accounts?.erased_since ?? 0 })}. Records in other spaces linked again to restored ones: ${ph({ inboundRelinked: preview.inbound_relinked ?? 0 })}.`}</p>
-    {op.blocked ? <Callout size="inline" tone="danger" lead={t`This restore is blocked.`} body={t`Records in other spaces that point at what this restore would remove: ${ph({ blockingCount: preview.blocking_count ?? 0 })}.`} /> : null}
-    {preview.not_in_backup?.length ? <Callout size="inline" tone="warn" lead={t`This backup does not contain every record type.`} body={t`It was made before these were backed up, so they stay as they are now: ${ph({ keptTypes: preview.not_in_backup.map(row => row.label).join(", ") })}.`} /> : null}
-    {preview.money_kept?.length ? <details><summary className="min-h-11 cursor-pointer py-2">{t`Money records kept as they are now`}</summary>
-      <ul className="grid gap-1">{preview.money_kept.map(row =>
-        <li key={row.label} className="tabular-nums">{row.returned
-          ? t`${ph({ label: row.label })}: ${ph({ live: row.live })} kept, ${ph({ returned: row.returned })} missing ones come back`
-          : t`${ph({ label: row.label })}: ${ph({ live: row.live })} kept`}</li>)}</ul></details> : null}
-    <details><summary className="min-h-11 cursor-pointer py-2">{t`What changes, by record type`}</summary>
-      <ul className="grid gap-1">{preview.models?.filter(row => row.removed || row.added).map(row =>
-        <li key={row.label} className="tabular-nums">{t`${ph({ label: row.label })}: ${ph({ live: row.live })} now → ${ph({ archived: row.archived })}`}</li>)}</ul></details>
+    <SpaceRestorePreview op={op} />
     <label className="grid gap-2"><span><Trans>Type <code>{ph({ spaceSlug: op.makerspace_slug })}</code> to confirm</Trans></span><input className="desk-input" autoComplete="off" value={slug} onChange={event => onSlug(event.target.value)} /></label>
   </div>;
 }

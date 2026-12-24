@@ -1,0 +1,64 @@
+import { ph, t } from "@lingui/core/macro";
+import { Callout } from "../../components/ui";
+import { formatMoney } from "../../lib/money";
+import type { RestoreBlock, SpaceRestore } from "./spaceRestoreApi";
+
+type Named = { label: string; name?: string };
+
+/** A preview made before the server sent names shows the record type's code. */
+const typeName = (row: Named) => row.name || row.label;
+
+const total = (counts?: Record<string, number>) => Object.values(counts ?? {}).reduce((sum, count) => sum + count, 0);
+
+/** One row that stops the restore: what it is and what to do about it. */
+export function blockReason(row: RestoreBlock): string {
+  if (row.reason === "staff_after_restore_point")
+    return t`${ph({ username: row.username || row.pk })} got a staff role after the restore point. Remove that role first.`;
+  const record = `${row.model_name || row.model} #${row.pk}`;
+  const target = row.references_name || row.references;
+  if (row.reason === "target_deleted")
+    return t`${ph({ record })} is in the backup but needs a record that was deleted since (${ph({ target })}).`;
+  if (row.reason === "other_space")
+    return t`${ph({ record })} belongs to another space and points at a record this restore removes (${ph({ target })}).`;
+  if (row.reason === "append_only")
+    return t`${ph({ record })} is a permanent record and points at a record this restore removes (${ph({ target })}).`;
+  return t`${ph({ record })} cannot stay without a record this restore removes (${ph({ target })}).`;
+}
+
+/** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
+export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
+  const { preview } = op;
+  const payments = preview.payments_without_subject;
+  const cleared = total(preview.archive_references_cleared);
+  const skipped = total(preview.archive_rows_skipped);
+  const hidden = (preview.blocking_count ?? 0) - (preview.blocking?.length ?? 0);
+  return <>
+    {op.blocked ? <Callout size="inline" tone="danger" lead={t`This restore is blocked.`} body={t`Resolve these first, then make a new preview:`} /> : null}
+    {op.blocked && preview.blocking?.length ? <ul className="grid list-disc gap-1 ps-5">
+      {preview.blocking.map(row => <li key={`${row.model}-${row.pk}-${row.field}`} className="break-words">{blockReason(row)}</li>)}
+      {hidden > 0 ? <li>{t`More that are not shown: ${ph({ hidden })}`}</li> : null}</ul> : null}
+    {payments?.count ? <details open><summary className="min-h-11 cursor-pointer py-2">{t`Payments that lose what they were for: ${ph({ paymentCount: payments.count })}`}</summary>
+      <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
+      <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
+        {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
+          ? t`removed by the restore` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
+    {preview.seats_reopened ? <p>{t`Paid event places without their registration, open to be filled again: ${ph({ seats: preview.seats_reopened })}.`}</p> : null}
+    {preview.variants_unlinked?.length ? <div><p>{t`Shop items that lose their stock link, because the stock is newer than the backup:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.variants_unlinked.map(row => <li key={row.pk} className="break-words">{row.held
+        ? t`${ph({ name: row.name })} (${ph({ held: row.held })} held in open checkouts are released)` : row.name}</li>)}</ul></div> : null}
+    {preview.shop_sales_reapplied?.length ? <div><p>{t`Stock counts corrected for shop sales after the backup:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.shop_sales_reapplied.map(row => <li key={row.pk} className="break-words tabular-nums">{row.missing
+        ? t`${ph({ name: row.name })}: ${ph({ backup: row.backup })} in the backup → ${ph({ after: row.after })}. Sold but not in the backup's count: ${ph({ missing: row.missing })}`
+        : t`${ph({ name: row.name })}: ${ph({ backup: row.backup })} in the backup → ${ph({ after: row.after })}`}</li>)}</ul></div> : null}
+    {cleared || skipped ? <p>{t`Records in the backup that needed something deleted since: ${ph({ cleared })} come back without that link, ${ph({ skipped })} do not come back.`}</p> : null}
+    {preview.not_in_backup?.length ? <Callout size="inline" tone="warn" lead={t`This backup does not contain every record type.`} body={t`It was made before these were backed up, so they stay as they are now: ${ph({ keptTypes: preview.not_in_backup.map(typeName).join(", ") })}.`} /> : null}
+    {preview.money_kept?.length ? <details><summary className="min-h-11 cursor-pointer py-2">{t`Money records kept as they are now`}</summary>
+      <ul className="grid gap-1">{preview.money_kept.map(row =>
+        <li key={row.label} className="tabular-nums">{row.returned
+          ? t`${ph({ label: typeName(row) })}: ${ph({ live: row.live })} kept, ${ph({ returned: row.returned })} missing ones come back`
+          : t`${ph({ label: typeName(row) })}: ${ph({ live: row.live })} kept`}</li>)}</ul></details> : null}
+    <details><summary className="min-h-11 cursor-pointer py-2">{t`What changes, by record type`}</summary>
+      <ul className="grid gap-1">{preview.models?.filter(row => row.removed || row.added).map(row =>
+        <li key={row.label} className="tabular-nums">{t`${ph({ label: typeName(row) })}: ${ph({ live: row.live })} now → ${ph({ archived: row.archived })}`}</li>)}</ul></details>
+  </>;
+}

@@ -4,9 +4,12 @@ import type { BackupArchive } from "./backupApi";
 /** One makerspace rolled back to a restore point (owner decisions #110d, #111 Q5/Q15/Q16). */
 export type SpaceRestoreStage = "requested" | "staging" | "preview_ready" | "applying" | "completed" | "failed" | "aborted";
 export type FlaggedMoney = { model: string; pk: string; created_at: string; amount: string; currency: string; status: string };
+/** One row that stops the restore; `model_name` and `references_name` are the types in plain words. */
+export type RestoreBlock = { model: string; pk: string; field: string; references: string; model_name?: string; references_name?: string;
+  reason: "other_space" | "append_only" | "protected" | "staff_after_restore_point" | "target_deleted"; username?: string };
 export type SpaceRestorePreview = {
   snapshot_at: string | null;
-  models: Array<{ label: string; live: number; archived: number; removed: number; added: number }>;
+  models: Array<{ label: string; name?: string; live: number; archived: number; removed: number; added: number }>;
   totals: { archived_rows: number; live_rows: number; removed_rows: number; added_rows: number };
   memberships: { removed: number; restored: number };
   accounts: { referenced: number; reattributed: number; erased_since: number;
@@ -14,13 +17,22 @@ export type SpaceRestorePreview = {
     merged_since: number; merged_followed: { account: string; survivor: string }[] };
   money_after_restore_point: FlaggedMoney[];
   /** Money tables the restore leaves alone; `returned` rows were lost live and come back from the backup. */
-  money_kept: Array<{ label: string; live: number; returned: number }>;
+  money_kept: Array<{ label: string; name?: string; live: number; returned: number }>;
   /** Record types the backup does not contain; their live rows are kept. */
-  not_in_backup: Array<{ label: string; live: number }>;
+  not_in_backup: Array<{ label: string; name?: string; live: number }>;
   evidence_after_restore_point: number;
   objects: { count: number; bytes: number };
   inbound_relinked: number;
-  blocking: Array<{ model: string; pk: string; field: string; references: string; reason: string }>;
+  /** Kept payments whose subject goes, or comes back as it was before the money moved. */
+  payments_without_subject: { count: number; rows: Array<{ kind: string; name: string; person: string; amount: string;
+    currency: string; status: string; outcome: "removed" | "older" }> };
+  seats_reopened: number;
+  variants_unlinked: Array<{ pk: number; name: string; held: number }>;
+  shop_sales_reapplied: Array<{ pk: number; name: string; backup: number; change: number; after: number; missing: number }>;
+  /** Per type or field: rows of the backup that needed something deleted since. */
+  archive_references_cleared: Record<string, number>;
+  archive_rows_skipped: Record<string, number>;
+  blocking: RestoreBlock[];
   blocking_count: number;
   blocked: boolean;
 };
@@ -53,6 +65,7 @@ export type BackupSchedule = {
   on_demand_keep_days: number;
   server_restore_key_configured: boolean;
   last_platform_success_at: string | null;
+  upload_pause_minutes?: number;
   spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null }>;
 };
 

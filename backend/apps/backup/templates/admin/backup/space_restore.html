@@ -17,22 +17,39 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {{ erased_since }} deleted accounts stay erased. {{ inbound_relinked }} rows in other spaces re-link to restored rows.{% endblocktranslate %}</p>
 {% if preview.not_in_backup %}
 <p><strong>{% translate "This backup does not contain every record type." %}</strong> {% translate "It was made before these were backed up, so they stay as they are now:" %}</p>
-<ul>{% for row in preview.not_in_backup %}<li>{{ row.label }}: {{ row.live }}</li>{% endfor %}</ul>
+<ul>{% for row in preview.not_in_backup %}<li>{% firstof row.name row.label %}: {{ row.live }}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.money_kept %}
 <p>{% translate "Money records kept as they are now:" %}</p>
-<ul>{% for row in preview.money_kept %}<li>{{ row.label }}: {{ row.live }}{% if row.returned %} ({% blocktranslate trimmed with returned=row.returned %}{{ returned }} missing ones come back{% endblocktranslate %}){% endif %}</li>{% endfor %}</ul>
+<ul>{% for row in preview.money_kept %}<li>{% firstof row.name row.label %}: {{ row.live }}{% if row.returned %} ({% blocktranslate trimmed with returned=row.returned %}{{ returned }} missing ones come back{% endblocktranslate %}){% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.accounts.merged_since %}
 <p>{% blocktranslate trimmed with merged_since=preview.accounts.merged_since %}{{ merged_since }} account(s) were merged into another person since the restore point; their rows follow to that person:{% endblocktranslate %}</p>
 <ul>{% for row in preview.accounts.merged_followed %}<li>{% blocktranslate trimmed with account=row.account survivor=row.survivor %}Account #{{ account }} &rarr; #{{ survivor }}{% endblocktranslate %}</li>{% endfor %}</ul>
 {% endif %}
+{% if preview.payments_without_subject.count %}
+<p>{% blocktranslate trimmed with count=preview.payments_without_subject.count %}{{ count }} payment(s) stay but lose what they were for:{% endblocktranslate %}</p>
+<ul>{% for row in preview.payments_without_subject.rows %}<li>{{ row.kind }}: {{ row.name }}{% if row.person %}, {{ row.person }}{% endif %}, {{ row.amount }} {{ row.currency }} ({% if row.outcome == "removed" %}{% translate "removed by the restore" %}{% else %}{% translate "goes back to how it was before the payment" %}{% endif %})</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.seats_reopened %}<p>{% blocktranslate trimmed with seats=preview.seats_reopened %}Paid event places without their registration, open to be filled again: {{ seats }}.{% endblocktranslate %}</p>{% endif %}
+{% if preview.variants_unlinked %}
+<p>{% translate "Shop items that lose their stock link, because the stock is newer than the backup:" %}</p>
+<ul>{% for row in preview.variants_unlinked %}<li>{{ row.name }}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.shop_sales_reapplied %}
+<p>{% translate "Stock counts corrected for shop sales after the backup:" %}</p>
+<ul>{% for row in preview.shop_sales_reapplied %}<li>{{ row.name }}: {{ row.backup }} &rarr; {{ row.after }}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.archive_rows_skipped or preview.archive_references_cleared %}
+<p>{% translate "Records in the backup that needed something deleted since come back without that link, or not at all:" %}</p>
+<ul>{% for name, count in preview.archive_references_cleared.items %}<li>{{ name }}: {{ count }}</li>{% endfor %}{% for name, count in preview.archive_rows_skipped.items %}<li>{{ name }}: {{ count }} ({% translate "not restored" %})</li>{% endfor %}</ul>
+{% endif %}
 {% if preview.blocked %}
-<p><strong>{% translate "Blocked:" %}</strong> {% blocktranslate trimmed with blocking_count=preview.blocking_count %}{{ blocking_count }} rows outside this space would be left pointing at rows the restore removes.{% endblocktranslate %}</p>
-<ul>{% for row in preview.blocking %}<li>{% blocktranslate trimmed with model=row.model pk=row.pk references=row.references reason=row.reason %}{{ model }} #{{ pk }} &rarr; {{ references }} ({{ reason }}){% endblocktranslate %}</li>{% endfor %}</ul>
+<p><strong>{% translate "Blocked:" %}</strong> {% translate "Resolve these first, then make a new preview:" %}</p>
+<ul>{% for row in preview.blocking %}<li>{% if row.reason == "staff_after_restore_point" %}{% blocktranslate trimmed with username=row.username %}{{ username }} got a staff role after the restore point. Remove that role first.{% endblocktranslate %}{% else %}{% firstof row.model_name row.model %} #{{ row.pk }} &rarr; {% firstof row.references_name row.references %} ({% if row.reason == "other_space" %}{% translate "belongs to another space" %}{% elif row.reason == "target_deleted" %}{% translate "needs a record that was deleted since" %}{% elif row.reason == "append_only" %}{% translate "a permanent record" %}{% else %}{% translate "cannot stay without it" %}{% endif %}){% endif %}</li>{% endfor %}</ul>
 {% endif %}
 <table><thead><tr><th scope="col">{% translate "Records" %}</th><th scope="col">{% translate "Now" %}</th><th scope="col">{% translate "In the restore point" %}</th></tr></thead><tbody>
-{% for row in preview.models %}<tr><td>{{ row.label }}</td><td>{{ row.live }}</td><td>{{ row.archived }}</td></tr>{% endfor %}
+{% for row in preview.models %}<tr><td>{% firstof row.name row.label %}</td><td>{{ row.live }}</td><td>{{ row.archived }}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}
 

@@ -46,6 +46,10 @@ def content(op):
                 "count": flagged}
         return body(gettext("%(space)s was restored from a backup") % {"space": space.name}, text,
                     staff_link(space, "backup"))
+    if op.error_code == "objects_incomplete":  # the records are back; only files are missing
+        text = gettext("The records of %(space)s are back, but not every file could be restored yet. Open the restore to see what to do.")
+        return body(gettext("Restoring %(space)s failed") % {"space": space.name}, text % {"space": space.name},
+                    staff_link(space, "backup"))
     return body(gettext("Restoring %(space)s failed") % {"space": space.name},
                 gettext("The restore of %(space)s did not complete and nothing was changed. (%(code)s)")
                 % {"space": space.name, "code": op.error_code},

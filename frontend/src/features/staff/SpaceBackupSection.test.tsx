@@ -14,7 +14,7 @@ vi.mock("../deployment/DeploymentNotices", () => ({ DeploymentNotices: () => <p>
 const SCHEDULE = {
   automatic_backups_enabled: true, platform_nightly: "Every night at 02:00", spaces_nightly: "Nightly",
   spaces_per_tick: 2, daily_keep_days: 7, weekly_keep_weeks: 4, on_demand_keep_days: 30,
-  server_restore_key_configured: true, last_platform_success_at: null,
+  server_restore_key_configured: true, last_platform_success_at: null, upload_pause_minutes: 15,
   spaces: [{ makerspace_id: 7, slug: "lab", name: "Lab", last_nightly_at: null, last_backup_at: null }],
 };
 const POINT = { id: "a-1", scope: "makerspace", makerspace: 7, status: "available", manifest: {}, size_bytes: 2048,
@@ -53,6 +53,11 @@ beforeEach(() => {
 });
 
 describe("one-space backup and restore", () => {
+  it("says how long a backup keeps changes waiting", async () => {
+    mount();
+    expect(await screen.findByText(/nobody can save changes for about 15 minutes/)).toBeVisible();
+  });
+
   it("previews, then confirms only with the typed slug", async () => {
     mount();
     await screen.findByRole("option", { name: "One space: Lab" });
@@ -75,6 +80,47 @@ describe("one-space backup and restore", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/space-restores/r-1/confirm",
       { method: "POST", body: JSON.stringify({ confirm_slug: "lab" }) }));
+  });
+
+  const flow = (over: object) => {
+    staffRequest.mockResolvedValue({ ...RESTORE, ...over });
+    render(<QueryClientProvider client={new QueryClient()}><SpaceRestoreFlow restoreId="r-1" onClose={vi.fn()} /></QueryClientProvider>);
+  };
+
+  // B16-r2 F12: what the screen says about a failure and a refusal is what happened.
+  it("does not say that nothing changed once the records are back", async () => {
+    flow({ stage: "failed", error_code: "objects_incomplete", error_detail: "The records are back. Some files are missing." });
+    expect(await screen.findByText(/Some files are missing/)).toBeVisible();
+    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+  });
+
+  it("says that nothing changed exactly once for any other failure", async () => {
+    flow({ stage: "failed", error_code: "archive_key_mismatch", error_detail: "No key. Nothing was changed." });
+    expect(await screen.findByText("No key. Nothing was changed.")).toBeVisible();
+  });
+
+  it("names the person, the record and the reason that block a restore", async () => {
+    const block = { model: "events.Event", pk: "4", field: "space", references: "x.Y", model_name: "Events", references_name: "Rooms" };
+    flow({ blocked: true, preview: { ...PREVIEW, blocked: true, blocking_count: 3, blocking: [
+      { ...block, pk: "9", field: "track", reason: "staff_after_restore_point", username: "mira" }, { ...block, reason: "target_deleted" }] } });
+    expect(await screen.findByText(/^mira got a staff role after the restore point/)).toBeVisible();
+    expect(screen.getByText("Events #4 is in the backup but needs a record that was deleted since (Rooms).")).toBeVisible();
+    expect(screen.getByText("More that are not shown: 1")).toBeVisible();
+    expect(screen.queryByText(/other spaces that point/)).toBeNull();
+  });
+
+  it("lists payments, shop items and counts that the restore changes", async () => {
+    flow({ preview: { ...PREVIEW, seats_reopened: 2, archive_references_cleared: { "a.B.c": 1 }, archive_rows_skipped: { "a.D": 4 },
+      not_in_backup: [{ label: "events.EventStageForm", name: "Stage forms", live: 3 }],
+      payments_without_subject: { count: 1, rows: [{ kind: "Event", name: "Workshop", person: "Ada", amount: "5.00", currency: "usd", status: "paid", outcome: "removed" }] },
+      variants_unlinked: [{ pk: 1, name: "Filament - 1 kg", held: 2 }],
+      shop_sales_reapplied: [{ pk: 1, name: "Screws", backup: 3, change: -5, after: 0, missing: 2 }] } });
+    expect(await screen.findByText(/Workshop · Ada .*removed by the restore/)).toBeVisible();
+    expect(screen.getByText(/Filament - 1 kg \(2 held/)).toBeVisible();
+    expect(screen.getByText(/Screws: 3 in the backup → 0\. .*: 2/)).toBeVisible();
+    expect(screen.getByText(/1 come back without that link, 4 do not come back/)).toBeVisible();
+    expect(screen.getByText(/open to be filled again: 2/)).toBeVisible();
+    expect(screen.getByText(/as they are now: Stage forms\./)).toBeVisible();
   });
 
   it("starts a one-space backup now", async () => {

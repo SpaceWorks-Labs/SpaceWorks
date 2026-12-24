@@ -1,7 +1,7 @@
 import { formatDateTime } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { eventPermissionLabel } from "./eventStaffPermissions";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { ActionControl, Card, StatusBadge } from "../../components/ui";
 import { revokeGrantAction, revokeInviteAction, staffGrantName, staffGrantTitle } from "./staffGrantActions";
@@ -11,6 +11,7 @@ import type { EventPermission } from "./eventStaffPermissions";
 import { eventErrorText } from "./eventUi";
 import { EventInviteLimitFields, emptyInviteLimit, inviteLimitInput, inviteLimitText, useEventTracks, validateInviteLimit } from "./EventInviteLimitFields";
 import { EventPanelPager } from "./EventPanelPager";
+import { EventTimeZone } from "../events/EventTimeInput";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -28,6 +29,7 @@ export function EventStaffAccess({ target }: { target: StaffGrantTarget }) {
   const [editing, setEditing] = useState<EventStaffGrant | null>(null);
   const [limit, setLimit] = useState(emptyInviteLimit);
   const [problem, setProblem] = useState("");
+  const timeZone = useContext(EventTimeZone);
   const tracks = useEventTracks(target.id, target.kind === "event").data?.results ?? [];
   const grants = useEventStaffGrants(target, grantPage);
   const invites = useEventStaffInvites(target, invitePage);
@@ -100,7 +102,7 @@ export function EventStaffAccess({ target }: { target: StaffGrantTarget }) {
         return <article key={row.id} className={`${rowCard} sm:flex sm:flex-wrap sm:items-center sm:justify-between`}>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="title-section">{t`Invitation #${ph({ id: row.id })}`}</p><StatusBadge status={state} label={stateLabel} /></div>
             <p className="mt-1 text-sm text-muted">{t`Expires ${ph({ expiresAt: formatDateTime(row.expires_at) })}`}</p>
-            {inviteLimitText(row, tracks) ? <p className="text-sm text-muted">{inviteLimitText(row, tracks)}</p> : null}</div>
+            {inviteLimitText(row, tracks, timeZone) ? <p className="text-sm text-muted">{inviteLimitText(row, tracks, timeZone)}</p> : null}</div>
           {state === "pending" ? <ActionControl className="justify-self-start" action={revokeInviteAction(row.id, pending, () => revokeInvite.mutate(row.id))} /> : null}
         </article>;
       })}

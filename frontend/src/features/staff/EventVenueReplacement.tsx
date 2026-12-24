@@ -7,7 +7,8 @@ import type { BookableSpace, Paginated } from "./bookingsApi";
 import { EligibleMemberPicker } from "./EligibleMemberPicker";
 import type { StaffBookingQuote } from "./staffBookingApi";
 import { changedConfirmation, StaffPriceConfirmation } from "./StaffPriceConfirmation";
-import { StaffBookingAvailability, toLocalInput } from "./StaffBookingAvailability";
+import { StaffBookingAvailability } from "./StaffBookingAvailability";
+import { EventTimeInput } from "../events/EventTimeInput";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
 import { PagePager } from "../../components/ui";
 
@@ -42,7 +43,7 @@ export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId
       <option value={0}>{rooms.isPending ? (machine ? t`Loading machines…` : t`Loading rooms…`) : machine ? t`Select a machine` : t`Select a room`}</option>
       {eligible.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>
-    <PagePager page={page} setPage={next => { setPage(next); setRoomId(0); }} next={rooms.data?.next} />
+    <PagePager page={page} setPage={next => { setPage(next); setRoomId(0); }} count={rooms.data?.count} next={rooms.data?.next} />
     {rooms.isError ? <p className="text-sm text-danger" role="alert">{t`Booking choices are unavailable.`}</p> : null}
     {rooms.isSuccess && !eligible.length ? <p className="text-sm text-muted">{machine ? t`No active machine here takes staff reservations.` : t`No active room here takes staff reservations.`}</p> : null}
     {room ? <ReplacementForm key={room.id} room={room} makerspaceId={makerspaceId} eventId={eventId}
@@ -54,8 +55,8 @@ export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId
 function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, currentWindow, request, onReplaced, workshopLinkId }:
   Omit<Props, "queryKey"> & { room: BookableSpace }) {
   const [memberId, setMemberId] = useState("");
-  const [start, setStart] = useState(toLocalInput(currentWindow?.starts_at));
-  const [end, setEnd] = useState(toLocalInput(currentWindow?.ends_at));
+  const [start, setStart] = useState(currentWindow?.starts_at ?? "");
+  const [end, setEnd] = useState(currentWindow?.ends_at ?? "");
   const [confirmation, setConfirmation] = useState<StaffBookingQuote | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -90,8 +91,8 @@ function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, curre
   }
   return <div className="grid gap-2">
     <EligibleMemberPicker spaceId={room.id} label={t`Member`} memberId={Number(memberId)} onChange={id => { setMemberId(id ? String(id) : ""); unconfirm(); }} />
-    <label className="grid gap-1 text-sm">{t`Starts (your local time)`}<input className="desk-input" type="datetime-local" value={start} onChange={event => { setStart(event.target.value); unconfirm(); }} /></label>
-    <label className="grid gap-1 text-sm">{t`Ends (your local time)`}<input className="desk-input" type="datetime-local" value={end} onChange={event => { setEnd(event.target.value); unconfirm(); }} /></label>
+    <EventTimeInput label={t`Starts`} value={start} onChange={iso => { setStart(iso ?? ""); unconfirm(); }} />
+    <EventTimeInput label={t`Ends`} value={end} onChange={iso => { setEnd(iso ?? ""); unconfirm(); }} />
     <StaffBookingAvailability spaceId={room.id} start={start} end={end} />
     {confirmation ? <StaffPriceConfirmation confirmation={confirmation} approval={room.approval_mode === "approve"} machine={machine} /> : null}
     {message ? <p className="text-sm text-danger" role="alert">{message}</p> : null}

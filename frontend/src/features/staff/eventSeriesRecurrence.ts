@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
 
+import { knownZone } from "../../lib/format";
+
 /** RFC 5545 weekday codes in calendar order, for the series form's weekday checkboxes. */
 export const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as const;
 
@@ -15,10 +17,21 @@ export function toggleWeekday(byday: string, day: string, checked: boolean) {
   return next.sort((left, right) => rank(left) - rank(right)).join(",");
 }
 
+// Browsers list some zones under a name IANA retired (Chrome and Node offer "Asia/Calcutta"); people look for today's.
+const RENAMED: Record<string, string> = {
+  "Africa/Asmera": "Africa/Asmara", "America/Buenos_Aires": "America/Argentina/Buenos_Aires", "America/Catamarca": "America/Argentina/Catamarca",
+  "America/Coral_Harbour": "America/Atikokan", "America/Cordoba": "America/Argentina/Cordoba", "America/Godthab": "America/Nuuk",
+  "America/Indianapolis": "America/Indiana/Indianapolis", "America/Jujuy": "America/Argentina/Jujuy", "America/Louisville": "America/Kentucky/Louisville",
+  "America/Mendoza": "America/Argentina/Mendoza", "Asia/Calcutta": "Asia/Kolkata", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh", "Atlantic/Faeroe": "Atlantic/Faroe", "Europe/Kiev": "Europe/Kyiv", "Pacific/Enderbury": "Pacific/Kanton",
+  "Pacific/Ponape": "Pacific/Pohnpei", "Pacific/Truk": "Pacific/Chuuk",
+};
+const todaysName = (zone: string) => { const name = RENAMED[zone]; return name && knownZone(name) ? name : zone; };
+
 /** Every IANA zone the browser knows, plus UTC and the current value (older browsers list only those). */
 export function timeZoneChoices(current: string) {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
-  return [...new Set(["UTC", current, ...(intl.supportedValuesOf?.("timeZone") ?? [])])].filter(Boolean).sort();
+  return [...new Set(["UTC", current, ...(intl.supportedValuesOf?.("timeZone") ?? []).map(todaysName)])].filter(Boolean).sort();
 }
 
 function zoneOffsetMs(instant: number, zone: string) {

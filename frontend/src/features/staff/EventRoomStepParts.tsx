@@ -4,18 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { staffRequest } from "../../lib/api";
-import { formatLocale } from "../../lib/format";
+import { useEventWindow } from "../events/EventTimeInput";
 import type { BookableSpace, Booking, Paginated } from "./bookingsApi";
 import type { RoomChoice } from "./EventRoomStep";
 import { EligibleMemberPicker } from "./EligibleMemberPicker";
 import { previewStaffBookingPrice, type StaffBookingQuote } from "./staffBookingApi";
 import { StaffPriceConfirmation } from "./StaffPriceConfirmation";
 import { BoxArt } from "../../components/BoxSpinner";
-
-function span(row: { starts_at: string; ends_at: string }) {
-  const format = (value: string) => new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
-  return `${format(row.starts_at)} – ${format(row.ends_at)}`;
-}
 
 /** "Book for a member": pick the booker, then confirm the room price the server will charge (decision 216). */
 export function EventRoomMemberPrice({ space, startsAt, endsAt, value, onChange }: {
@@ -60,6 +55,7 @@ export function EventRoomMemberPrice({ space, startsAt, endsAt, value, onChange 
 export function EventRoomBookingChoices({ spaceId, startsAt, endsAt, value, onChange }: {
   spaceId: number; startsAt: string; endsAt: string; value: number; onChange: (bookingId: number) => void;
 }) {
+  const span = useEventWindow();
   // The list filter keeps bookings STARTING after `starts_at`, so look back a week for one that covers the event.
   const since = new Date(new Date(startsAt).getTime() - 7 * 86400000).toISOString();
   const query = new URLSearchParams({ page: "1", ordering: "starts_at", starts_at: since });

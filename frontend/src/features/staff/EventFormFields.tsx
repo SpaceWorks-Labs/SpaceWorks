@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import type { EventPayload, StaffEvent } from "./eventsApi";
+import { isoToWallTime, wallTimeToIso } from "../../lib/format";
 import { EventEssentialFields, EventMoreFields } from "./EventFieldGroups";
 
+/** The three times are wall-clock text on the clock of `timezone_name`, never the browser's (screens-01a-r2 F1). */
 export type EventFormValues = Omit<EventPayload, "starts_at" | "ends_at" | "registration_cutoff_at"> & {
   starts_at: string;
   ends_at: string;
@@ -11,7 +13,7 @@ export type EventFormValues = Omit<EventPayload, "starts_at" | "ends_at" | "regi
 
 export const emptyEventForm: EventFormValues = {
   accent_preset: "", title: "", description: "", starts_at: "", ends_at: "", location: "", venue_address: "", venue_map_url: "",
-  timezone_name: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  timezone_name: "", // the caller fills in the space's zone (useStaffSpaceZone)
   capacity: 0, payment_amount: "0.00", registration_requires_approval: false,
   registration_cutoff_at: null, registration_cutoff_lead_minutes: null,
   cancellation_cutoff_hours: null,
@@ -20,20 +22,16 @@ export const emptyEventForm: EventFormValues = {
   custom_form: null, listing: "listed", delivery_mode: "in_person",
 };
 
-function localDate(value: string) {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
 export function valuesFor(event: StaffEvent): EventFormValues {
+  const zone = event.timezone_name;
   return {
     accent_preset: event.accent_preset ?? "", title: event.title, description: event.description,
-    starts_at: localDate(event.starts_at), ends_at: localDate(event.ends_at),
-    timezone_name: event.timezone_name,
+    starts_at: isoToWallTime(event.starts_at, zone), ends_at: isoToWallTime(event.ends_at, zone),
+    timezone_name: zone,
     location: event.location, venue_address: event.venue_address ?? "", venue_map_url: event.venue_map_url ?? "", capacity: event.capacity,
     payment_amount: event.payment_amount,
     registration_requires_approval: event.registration_requires_approval,
-    registration_cutoff_at: event.registration_cutoff_at ? localDate(event.registration_cutoff_at) : null,
+    registration_cutoff_at: event.registration_cutoff_at ? isoToWallTime(event.registration_cutoff_at, zone) : null,
     registration_cutoff_lead_minutes: event.registration_cutoff_lead_minutes,
     cancellation_cutoff_hours: event.cancellation_cutoff_hours ?? null,
     show_registration_count: event.show_registration_count ?? true,
@@ -46,11 +44,12 @@ export function valuesFor(event: StaffEvent): EventFormValues {
 }
 
 export function payloadFor(values: EventFormValues): EventPayload {
+  const instant = (wall: string) => wallTimeToIso(wall, values.timezone_name) ?? wall;
   return {
     ...values, tags: (values.tags ?? []).map((tag) => tag.trim()).filter(Boolean), title: values.title.trim(), description: values.description.trim(),
-    location: values.location.trim(), venue_address: (values.venue_address ?? "").trim(), venue_map_url: (values.venue_map_url ?? "").trim(), starts_at: new Date(values.starts_at).toISOString(),
-    ends_at: new Date(values.ends_at).toISOString(),
-    registration_cutoff_at: values.registration_cutoff_at ? new Date(values.registration_cutoff_at).toISOString() : null,
+    location: values.location.trim(), venue_address: (values.venue_address ?? "").trim(), venue_map_url: (values.venue_map_url ?? "").trim(), starts_at: instant(values.starts_at),
+    ends_at: instant(values.ends_at),
+    registration_cutoff_at: values.registration_cutoff_at ? instant(values.registration_cutoff_at) : null,
   };
 }
 

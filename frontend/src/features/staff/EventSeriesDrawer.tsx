@@ -31,6 +31,7 @@ import { eventErrorText } from "./eventUi";
 import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
 import { pageStickyActions } from "./stickyActions";
 import { LogoLoader } from "../../components/LogoLoader";
+import { EventTimeZone } from "../events/EventTimeInput";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 
 type Action = "publish" | "cancel" | "complete" | "extend";
@@ -110,7 +111,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
     ...(access.manager ? [{ key: "team", label: t`Team` }] : []),
     ...(showSettings ? [{ key: "settings", label: t`Settings` }] : [])], "occurrences");
   const copy = confirmCopy(confirm, query.data?.future_occurrence_count ?? 0);
-  return <>
+  return <EventTimeZone.Provider value={query.data?.recurrence_timezone || undefined}>
     <div onClickCapture={tabs.onClickCapture}><DetailLayout title={query.data?.title ?? t`Recurring series`} back={{ label: t`All events`, onClick: onClose }}
       identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
       status={query.data ? <StatusBadge domain="event" status={query.data.status} label={opsStatusLabel(query.data.status)} /> : undefined}
@@ -165,5 +166,5 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       </ul>
       {update.error ? <ErrorText message={eventErrorText(update.error)} /> : null}
     </Modal> : null}
-  </>;
+  </EventTimeZone.Provider>;
 }

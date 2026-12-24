@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { ActionControl, Card, StatusBadge } from "../../components/ui";
 import { EventPanelPager } from "./EventPanelPager";
@@ -11,6 +11,7 @@ import {
   EventInviteLimitFields, inviteLimitError, inviteLimitFromMine, inviteLimitInput, inviteLimitText, useEventTracks, validateInviteLimit,
 } from "./EventInviteLimitFields";
 import type { StaffEvent } from "./eventsApiTypes";
+import { EventTimeZone } from "../events/EventTimeInput";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -47,6 +48,7 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
   const [limit, setLimit] = useState(() => inviteLimitFromMine(myLimit));
   const [problem, setProblem] = useState("");
   // Hackathon tracks, when the event has any and this co-organizer may read them.
+  const timeZone = useContext(EventTimeZone);
   const tracks = useEventTracks(eventId).data?.results ?? [];
   // screens-01a F6: every page is reachable, so a helper past the first 24 can still be revoked.
   const [grantPage, setGrantPage] = useState(1);
@@ -114,7 +116,7 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
         const open = !row.revoked_at && !row.redeemed_at && new Date(row.expires_at).getTime() > Date.now();
         return <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
           <p className="min-w-0 text-sm text-ink">{t`Invitation #${ph({ id: row.id })}`}: {row.permissions.map(permissionLabel).join(", ")}
-            {inviteLimitText(row, tracks) ? <span className="block text-muted">{inviteLimitText(row, tracks)}</span> : null}</p>
+            {inviteLimitText(row, tracks, timeZone) ? <span className="block text-muted">{inviteLimitText(row, tracks, timeZone)}</span> : null}</p>
           {open ? <ActionControl action={revokeInviteAction(row.id, pending, () => revokeInvite.mutate(row.id))} />
             : row.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} />
             : row.redeemed_at ? <StatusBadge status="active" label={t`Accepted`} />

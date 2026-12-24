@@ -1,7 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../components/ui";
-import { formatDateTime } from "../../lib/format";
+import { useEventWindow } from "../events/EventTimeInput";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Decision 216: a room outage, machine repair or closure meeting a linked reservation. Never applied. */
 export type VenueConflict = {
@@ -26,28 +27,23 @@ function copy(code: VenueConflict["code"], machine: boolean) {
   }
 }
 
-function span(row: VenueConflict) {
-  if (!row.starts_at || !row.ends_at) return "";
-  const format = (value: string) => formatDateTime(value);
-  return `${format(row.starts_at)} – ${format(row.ends_at)}`;
-}
-
 /** The conflicts the server reported, one line each; nothing here changes the booking or event. */
 export function VenueConflictList({ conflicts, machine = false }: { conflicts?: VenueConflict[]; machine?: boolean }) {
+  const windowText = useEventWindow();
   if (!conflicts?.length) return null;
   return <ul className="grid gap-2" aria-label={t`Venue conflicts`}>
     {conflicts.map((row, index) => {
       const [title, hint] = copy(row.code, machine);
-      const when = span(row);
-      return <li key={`${row.code}-${row.starts_at ?? index}`} className="grid gap-1 rounded-md border border-line p-2 text-sm"
-        role={row.severity === "block" ? "alert" : "status"}>
+      const when = row.starts_at && row.ends_at ? windowText({ starts_at: row.starts_at, ends_at: row.ends_at }) : "";
+      return <LiveStatus as="li" key={`${row.code}-${row.starts_at ?? index}`} className="grid gap-1 rounded-md border border-line p-2 text-sm"
+        alert={row.severity === "block"}>
         <span className="flex flex-wrap items-center gap-2">
           <StatusPill tone={row.severity === "block" ? "danger" : "warn"} label={row.severity === "block" ? t`Blocked` : t`Warning`} />
           <strong>{title}</strong></span>
         {when ? <span>{when}</span> : null}
         {row.reason ? <span>{t`Reason: ${ph({ reason: row.reason })}`}</span> : null}
         {hint ? <span className="text-muted">{hint}</span> : null}
-      </li>;
+      </LiveStatus>;
     })}
   </ul>;
 }

@@ -81,8 +81,8 @@ describe("event schedule permissions", () => {
     fireEvent.change(field("Ends"), { target: { value: "2026-10-21T12:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(update.mutate).toHaveBeenCalledExactlyOnceWith({
-      starts_at: new Date("2026-10-21T10:00").toISOString(),
-      ends_at: new Date("2026-10-21T12:00").toISOString(),
+      starts_at: "2026-10-21T10:00:00.000Z",
+      ends_at: "2026-10-21T12:00:00.000Z",
     }, expect.anything());
   });
 
@@ -94,6 +94,8 @@ describe("event schedule permissions", () => {
     expect(field(/Registration price/)).toBeDisabled();
     fireEvent.change(field("Title"), { target: { value: "Renamed" } });
     fireEvent.change(field(/Event time zone/), { target: { value: "Asia/Kolkata" } });
+    // Another zone asks first; this grant may not move the times, so only the clock can change (r2 F1).
+    fireEvent.click(screen.getByRole("button", { name: "Keep the moment" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(update.mutate).toHaveBeenCalledExactlyOnceWith({ title: "Renamed", timezone_name: "Asia/Kolkata" }, expect.anything());
   });

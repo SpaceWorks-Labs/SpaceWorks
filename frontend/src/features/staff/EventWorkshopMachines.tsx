@@ -5,7 +5,7 @@ import { useContext, useState } from "react";
 
 import { ConfirmDialog, PagePager } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
+import { useEventWindow } from "../events/EventTimeInput";
 import { bookingAccess } from "./bookingStaffPermissions";
 import type { BookableSpace, Booking, Paginated } from "./bookingsApi";
 import { VenueConflictList, type VenueConflict } from "./EventVenueConflicts";
@@ -28,11 +28,6 @@ type Row = {
 };
 type Listing = { event_window: Window; event_status: string; results: Row[]; withheld: number; max_links: number };
 type Props = { makerspaceId: number; eventId: number; readOnly: boolean; request: Request; queryKey: readonly unknown[] };
-
-function span(window: Window) {
-  const format = (value: string) => formatDateTime(value);
-  return `${format(window.starts_at)} – ${format(window.ends_at)}`;
-}
 
 /** Readiness warnings a server-reported conflict already explains are not repeated. */
 const COVERED: Record<string, VenueConflict["code"][]> = {
@@ -88,6 +83,7 @@ function MachineRow({ row, readOnly, makerspaceId, eventId, eventWindow, request
   row: Row; readOnly: boolean; makerspaceId: number; eventId: number; eventWindow: Window;
   request: Request; queryKey: readonly unknown[]; onReplaced: () => Promise<void>;
 }) {
+  const span = useEventWindow();
   const [replacing, setReplacing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
@@ -121,7 +117,8 @@ function MachineRow({ row, readOnly, makerspaceId, eventId, eventWindow, request
     {row.history?.length ? <p>{t`Earlier bookings kept on record: ${ph({ history: row.history.map(old => `#${old.booking_id} (${old.status})`).join(", ") })}`}</p> : null}
     <VenueConflictList conflicts={row.conflicts} machine />
     {row.warnings?.filter(warning => !(COVERED[warning.code] ?? []).some(code => row.conflicts?.some(item => item.code === code)))
-      .map(warning => <p key={warning.code} role={warning.state === "blocked" ? "alert" : "status"}>{warning.detail}</p>)}
+      .map(warning => warning.state === "blocked" ? <p key={warning.code} role="alert">{warning.detail}</p>
+        : <LiveStatus key={warning.code}>{warning.detail}</LiveStatus>)}
     {!readOnly && row.replaceable && row.current_booking_id ? <>
       <button type="button" className="desk-button w-fit" aria-expanded={replacing} onClick={() => setReplacing(value => !value)}>
         {replacing ? t`Hide replacement` : t`Replace this machine booking`}</button>
@@ -137,6 +134,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
   makerspaceId: number; path: string; eventWindow: Window; request: Request; queryKey: readonly unknown[];
   linked: number[]; onLinked: () => Promise<void>;
 }) {
+  const span = useEventWindow();
   const [spacePage, setSpacePage] = useState(1);
   const [spaceId, setSpaceId] = useState(0);
   const [bookingId, setBookingId] = useState(0);
@@ -187,7 +185,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
       <option value={0}>{spaces.isPending ? t`Loading machines…` : t`Select a machine`}</option>
       {machines.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>
-    <PagePager page={spacePage} setPage={next => { setSpacePage(next); setSpaceId(0); reset(); }} next={spaces.data?.next} />
+    <PagePager page={spacePage} setPage={next => { setSpacePage(next); setSpaceId(0); reset(); }} count={spaces.data?.count} next={spaces.data?.next} />
     {spaces.isSuccess && !machines.length ? <p className="text-sm text-muted">{t`No active machine here takes staff reservations.`}</p> : null}
     {space ? <>
       <label className="grid gap-1 text-sm">{t`Booking`}<select className="desk-input" value={bookingId}
@@ -195,7 +193,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
         <option value={0}>{t`Select a booking`}</option>
         {choices.map(booking => <option key={booking.id} value={booking.id}>#{booking.id} · {span(booking)} · {booking.status === "pending" ? t`Pending` : t`Confirmed`}</option>)}
       </select></label>
-      <PagePager page={bookingPage} setPage={next => { setBookingPage(next); setBookingId(0); }} next={bookings.data?.next} />
+      <PagePager page={bookingPage} setPage={next => { setBookingPage(next); setBookingId(0); }} count={bookings.data?.count} next={bookings.data?.next} />
       <button type="button" className="desk-button w-fit" aria-expanded={creating} onClick={() => setCreating(value => !value)}>
         {creating ? t`Hide new booking` : t`Book this machine for a member`}</button>
       {creating ? <StaffBookingForm makerspaceId={makerspaceId} space={space} initialWindow={eventWindow} onSingleCreated={id => {

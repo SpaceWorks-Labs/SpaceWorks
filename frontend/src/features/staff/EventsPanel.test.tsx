@@ -34,7 +34,8 @@ describe("event layout composition", () => {
     // Essentials are on show; everything else waits behind a collapsed "More options".
     for (const label of ["Starts", "Ends", "Location", /^Capacity/, /^Registration audience/]) expect(screen.getByLabelText(label)).toBeVisible();
     expect(screen.getByLabelText("Anyone with the link can open this event")).toBeVisible();
-    for (const label of ["Description", /^Registration price/, "Registration cutoff", /^Event time zone/, "Organizer approves each registration"]) expect(screen.getByLabelText(label)).not.toBeVisible();
+    expect(screen.getByLabelText("Event time zone")).toBeVisible(); // screens-01a-r2 F1: the zone sits beside the times
+    for (const label of ["Description", /^Registration price/, "Registration cutoff", "Organizer approves each registration"]) expect(screen.getByLabelText(label)).not.toBeVisible();
     expect(screen.getByRole("heading", { name: "Organizers & partners", hidden: true })).not.toBeVisible();
     fireEvent.click(screen.getByText("More options"));
     expect(screen.getByLabelText("Description")).toBeVisible();

@@ -29,7 +29,10 @@ vi.mock("./EventCollaborationReview", () => ({ useEventCollaborationReview: () =
 vi.mock("./ListViewControls", () => ({ ListViewControls: () => null }));
 
 it("creates the draft and its room in one call and reports a failed room step", () => {
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/admin/events"]}>
+  // r2 F1: the draft starts on the space's clock, not the browser's.
+  const client = new QueryClient();
+  client.setQueryData(["staff", "makerspaces"], [{ id: 3, timezone: "America/New_York" }]);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/admin/events"]}>
     <EventsPanel makerspaceId={3} enabledModules={["events", "bookings"]} /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(screen.getAllByRole("button", { name: "New event" })[0]);
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Robot night" } });
@@ -38,7 +41,7 @@ it("creates the draft and its room in one call and reports a failed room step", 
   fireEvent.click(screen.getByRole("button", { name: "Pick hall" }));
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
   expect(mocks.create).not.toHaveBeenCalled();
-  expect(mocks.withRoom).toHaveBeenCalledWith({ event: expect.objectContaining({ title: "Robot night" }), room: { mode: "house", space_id: 6 } }, expect.anything());
+  expect(mocks.withRoom).toHaveBeenCalledWith({ event: expect.objectContaining({ title: "Robot night", timezone_name: "America/New_York", starts_at: "2030-01-01T15:00:00.000Z" }), room: { mode: "house", space_id: 6 } }, expect.anything());
   const { onSuccess } = mocks.withRoom.mock.calls[0][1] as { onSuccess: (result: unknown) => void };
   act(() => onSuccess({ event: { id: 44 }, room: { mode: "house", status: "failed", booking_id: null, booking_status: null, code: "room_unavailable" } }));
   expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining("The room is already booked at this time."), { tone: "error" });

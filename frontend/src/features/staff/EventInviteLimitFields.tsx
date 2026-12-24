@@ -2,10 +2,11 @@ import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { StructuredApiError, staffRequest } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
-import { localDateTime } from "../events/stagedForms/formPayload";
+import { EventTimeInput } from "../events/EventTimeInput";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 
-/** Decision 221(i): an invitation limited to tracks and/or a time window. Empty = the inviter's own limit. */
+/** Decision 221(i): an invitation limited to tracks and/or a time window. Empty = the inviter's own limit.
+ *  Both times are UTC instants; the fields show them on the event's clock. */
 export type InviteLimit = { track_ids: number[]; valid_from: string; valid_until: string };
 export const emptyInviteLimit: InviteLimit = { track_ids: [], valid_from: "", valid_until: "" };
 type Track = { id: number; name: string };
@@ -21,7 +22,7 @@ export function useEventTracks(eventId: number, enabled = true) {
  *  invitation they send is the same track/window unless they narrow it. Null (unlimited) starts empty. */
 export function inviteLimitFromMine(mine: { track_ids: number[]; valid_from: string | null; valid_until: string | null } | null | undefined): InviteLimit {
   if (!mine) return emptyInviteLimit;
-  return { track_ids: [...mine.track_ids], valid_from: localDateTime(mine.valid_from), valid_until: localDateTime(mine.valid_until) };
+  return { track_ids: [...mine.track_ids], valid_from: mine.valid_from ?? "", valid_until: mine.valid_until ?? "" };
 }
 
 const iso = (value: string) => (value ? new Date(value).toISOString() : null);
@@ -47,14 +48,14 @@ export function inviteLimitError(error: unknown): string | null {
 }
 
 /** "Tracks: A, B · From … · Until …", or "" for an unlimited row. */
-export function inviteLimitText(row: { track_ids?: number[]; valid_from?: string | null; valid_until?: string | null }, tracks: Track[] = []) {
+export function inviteLimitText(row: { track_ids?: number[]; valid_from?: string | null; valid_until?: string | null }, tracks: Track[] = [], timeZone?: string) {
   const parts: string[] = [];
   if (row.track_ids?.length) {
     const names = row.track_ids.map((id) => tracks.find((track) => track.id === id)?.name ?? `#${id}`).join(", ");
     parts.push(t`Tracks: ${names}`);
   }
-  if (row.valid_from) parts.push(t`From ${ph({ validFrom: formatDateTime(row.valid_from) })}`);
-  if (row.valid_until) parts.push(t`Until ${ph({ validUntil: formatDateTime(row.valid_until) })}`);
+  if (row.valid_from) parts.push(t`From ${ph({ validFrom: formatEventDateTime(row.valid_from, timeZone) })}`);
+  if (row.valid_until) parts.push(t`Until ${ph({ validUntil: formatEventDateTime(row.valid_until, timeZone) })}`);
   return parts.join(" · ");
 }
 
@@ -72,10 +73,8 @@ export function EventInviteLimitFields({ value, onChange, tracks, disabled, hint
         <span className="[overflow-wrap:anywhere]">{track.name}</span></label>)}
     </div> : null}
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Valid from`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local"
-        value={value.valid_from} onChange={(event) => onChange({ ...value, valid_from: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Valid until`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local"
-        value={value.valid_until} onChange={(event) => onChange({ ...value, valid_until: event.target.value })} /></label>
+      <EventTimeInput label={t`Valid from`} value={value.valid_from} onChange={iso => onChange({ ...value, valid_from: iso ?? "" })} />
+      <EventTimeInput label={t`Valid until`} value={value.valid_until} onChange={iso => onChange({ ...value, valid_until: iso ?? "" })} />
     </div>
   </fieldset>;
 }

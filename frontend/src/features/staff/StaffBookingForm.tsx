@@ -1,15 +1,16 @@
-import { formatLocale } from "../../lib/format";
+import { formatLocale, isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { EventTimeZone } from "../events/EventTimeInput";
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState, type FormEvent } from "react";
+import { useContext, useRef, useState, type FormEvent } from "react";
 
 import { StructuredApiError } from "../../lib/api";
 import { CustomFormFields } from "../forms/CustomFormFields";
-import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
+import { customAnswerErrors, hasQuestions, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import type { BookableSpace } from "./bookingsApi";
 import { previewStaffBookingPrice, useBookingEligibleMembers, useStaffCreateBooking, type BookingEligibleMember, type StaffBookingQuote } from "./staffBookingApi";
 import { changedConfirmation, StaffPriceConfirmation } from "./StaffPriceConfirmation";
 import { StaffBookingReadiness } from "./BookingReadiness";
-import { StaffBookingAvailability, toLocalInput } from "./StaffBookingAvailability";
+import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { NumberInput } from "../../components/ui/NumberInput";
 import { ActionControl } from "../../components/ui";
 import { AsyncSearchPicker } from "./AsyncSearchPicker";
@@ -32,8 +33,12 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   const [created, setCreated] = useState(0);
   // Decision 223 (h): a house booking has no member booker, is never priced and is confirmed at once.
   const [house, setHouse] = useState(false);
-  const [start, setStart] = useState(() => toLocalInput(initialWindow?.starts_at));
-  const [end, setEnd] = useState(() => toLocalInput(initialWindow?.ends_at));
+  // Opened from an event, the window is typed on the event's clock; from Bookings, on the browser's.
+  const eventZone = useContext(EventTimeZone);
+  const [start, setStart] = useState(() => isoToWallTime(initialWindow?.starts_at, eventZone));
+  const [end, setEnd] = useState(() => isoToWallTime(initialWindow?.ends_at, eventZone));
+  const startsAt = wallTimeToIso(start, eventZone) ?? "";
+  const endsAt = wallTimeToIso(end, eventZone) ?? "";
   const [note, setNote] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -49,7 +54,7 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   const found = members.data?.results ?? [];
   const create = useStaffCreateBooking(makerspaceId, space.id);
   const [eventId, setEventId] = useState("");
-  const slot = () => ({ member_id: Number(memberId), starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString() });
+  const slot = () => ({ member_id: Number(memberId), starts_at: startsAt, ends_at: endsAt });
   const review = async () => {
     const mine = ++ticket.current;
     setPreviewing(true); setPreviewError("");
@@ -64,7 +69,7 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const nextErrors = validateCustomAnswers(space.custom_form ?? [], answers);
+    const nextErrors = validateCustomAnswers(space.custom_form, answers);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
     if (single && !house && !confirmation) { void review(); return; }
@@ -74,7 +79,7 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
       ...window, note, ...(house ? { house: true } : { member_id }),
       ...(single && eventId ? { event_id: Number(eventId) } : {}),
       ...(single && !house && confirmation ? { price_confirmation: confirmation.price_confirmation } : {}),
-      ...(space.custom_form?.length ? { custom_answers: answers } : {}),
+      ...(hasQuestions(space.custom_form) ? { custom_answers: answers } : {}),
     }, { onError: error => setConfirmation(changedConfirmation(error)), onSuccess: result => {
       setCreated(value => value + 1); setMember(null); setHouse(false); setAnswers({}); setNote(""); setConfirmation(null);
       // The room now holds this booking: the same times would be reported as a clash with itself (screens-01b-r2 F5).
@@ -100,15 +105,15 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
             setMember(id === undefined ? null : found.find(row => row.member_id === id) ?? null);
             setAnswers({}); setErrors({}); unconfirm();
           }} /></div>}
-        <label className="grid gap-1 text-sm">{t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
-        <label className="grid gap-1 text-sm">{t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Starts (event time, ${ph({ eventZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Ends (event time, ${ph({ eventZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
         {recurringEnabled && !house ? <div className="grid gap-2 sm:col-span-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={repeat} onChange={(event) => { setRepeat(event.target.checked); unconfirm(); }} />{t`Repeat weekly in makerspace local time`}</label>{repeat ? <><label className="grid gap-1 text-sm">{t`Occurrences`}<NumberInput min={2} max={52} value={count} onChange={setCount} /></label><label className="grid gap-1 text-sm">{t`Weeks between bookings`}<NumberInput min={1} max={12} value={intervalWeeks} onChange={setIntervalWeeks} /></label><p className="text-xs text-muted">{t`Each occurrence is booked and charged separately. The result lists every conflict.`}</p></> : null}</div> : null}
         {single && space.kind === "machine" ? <StaffBookingEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} disabled={create.isPending} /> : null}
         <label className="grid gap-1 text-sm sm:col-span-2">{t`Staff note`}<textarea className="desk-input" maxLength={5000} value={note} onChange={(event) => setNote(event.target.value)} /></label>
       </fieldset>
       <CustomFormFields schema={space.custom_form} answers={answers} onChange={setAnswers} disabled={create.isPending} errors={{ ...errors, ...customAnswerErrors(create.error instanceof StructuredApiError ? create.error.body.custom_answers : undefined) }} />
-      <StaffBookingAvailability spaceId={space.id} start={start} end={end} refresh={created} />
-      <StaffBookingReadiness spaceId={space.id} memberId={house ? "" : memberId} start={start} end={end} />
+      <StaffBookingAvailability spaceId={space.id} start={startsAt} end={endsAt} refresh={created} />
+      <StaffBookingReadiness spaceId={space.id} memberId={house ? "" : memberId} start={startsAt} end={endsAt} />
       {single && confirmation ? <StaffPriceConfirmation confirmation={confirmation} approval={space.approval_mode === "approve"} /> : null}
       {members.error || create.error || previewError ? <p className="text-sm text-danger" role="alert">{previewError || (create.error ?? members.error)?.message}</p> : null}
       {/* The form scrolls inside its dialog; keep the submit pinned to the dialog's bottom edge. */}

@@ -38,6 +38,8 @@ import { roomFailureText, useCreateEventWithRoom } from "./eventVenueApi";
 import { toast } from "../../components/ui/toastStore";
 import { EventInsightsCard, spaceInsightsPath } from "./eventProgramme/EventInsightsCard";
 import { guestCounts } from "./guestCounts";
+import { EventTimeZone } from "../events/EventTimeInput";
+import { wallTimeToIso } from "../../lib/format";
 
 export { EventDrawer };
 
@@ -77,9 +79,10 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
     setAudienceEdited(false); setSeriesAudienceEdited(false); setRoom(emptyRoomChoice);
   }, [makerspaceId]);
   const defaultAudience = events.data?.default_registration_audience;
-  const newValues = defaultAudience && !audienceEdited ? { ...values, registration_audience: defaultAudience } : values;
-  // F8: a new series starts in the space's own time zone until staff pick another.
+  // F8: a new event or series starts in the space's own time zone until staff pick another.
   const spaceZone = useStaffSpaceZone(makerspaceId);
+  const withZone = values.timezone_name ? values : { ...values, timezone_name: spaceZone };
+  const newValues = defaultAudience && !audienceEdited ? { ...withZone, registration_audience: defaultAudience } : withZone;
   const seriesWithZone = seriesValues.recurrence_timezone ? seriesValues : { ...seriesValues, recurrence_timezone: spaceZone };
   const newSeriesValues = defaultAudience && !seriesAudienceEdited ? { ...seriesWithZone, registration_audience: defaultAudience } : seriesWithZone;
   const [creationMode, setCreationMode] = useState<"single" | "series">("single");
@@ -166,11 +169,11 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
     : createSeries.error ? placeFieldErrors(createSeries.error, SERIES_SCHEDULE_FIELDS, eventErrorText(createSeries.error)).general : "";
   if (creating) return <FormPageLayout state={{ status: "ready" }} header={{ title: creationMode === "single" ? t`New event` : t`New series`, subtitle: t`Start with a draft. Publish when every detail is ready.` }}
     back={{ label: t`All events`, onClick: () => setCreating(false) }} cancel={{ label: t`Cancel`, onClick: () => setCreating(false) }}
-    form={<div data-create-event>{creationMode === "single" ? <><EventFields layout="split" organizationAudienceEnabled={organizationAudience} onlineEnabled={enabledFeatures.includes("events.online_delivery")} values={newValues} setValues={(next) => { if (next.registration_audience !== newValues.registration_audience) setAudienceEdited(true); setValues(next); }}
+    form={<EventTimeZone.Provider value={newValues.timezone_name}><div data-create-event>{creationMode === "single" ? <><EventFields layout="split" organizationAudienceEnabled={organizationAudience} onlineEnabled={enabledFeatures.includes("events.online_delivery")} values={newValues} setValues={(next) => { if (next.registration_audience !== newValues.registration_audience) setAudienceEdited(true); setValues(next); }}
         moreExtras={<EventPartnersSection values={partners} setValues={setPartners} hostId={makerspaceId} audienceSelected={newValues.registration_audience === "participating_organizations"} />} />
-        {creationMode === "single" && enabledModules.includes("bookings") ? <div className="mt-4"><EventRoomStep makerspaceId={makerspaceId} start={newValues.starts_at} end={newValues.ends_at} capacity={Number(newValues.capacity) || 0} value={room} onChange={setRoom} /></div> : null}</>
+        {creationMode === "single" && enabledModules.includes("bookings") ? <div className="mt-4"><EventRoomStep makerspaceId={makerspaceId} start={wallTimeToIso(newValues.starts_at, newValues.timezone_name) ?? ""} end={wallTimeToIso(newValues.ends_at, newValues.timezone_name) ?? ""} capacity={Number(newValues.capacity) || 0} value={room} onChange={setRoom} /></div> : null}</>
       : <EventSeriesFields organizationAudienceEnabled={organizationAudience} values={newSeriesValues} error={createSeries.error} setValues={(next) => { if (next.registration_audience !== newSeriesValues.registration_audience) setSeriesAudienceEdited(true); setSeriesValues(next); }} />}
-      {createErrorText ? <p className="mt-3 text-sm text-danger" role="alert">{createErrorText}</p> : null}</div>}
+      {createErrorText ? <p className="mt-3 text-sm text-danger" role="alert">{createErrorText}</p> : null}</div></EventTimeZone.Provider>}
     preview={{ label: t`Event preview`, content: <EventCreatePreview values={creationMode === "single" ? newValues : newSeriesValues} currency={spaceCurrency.data?.default_currency ?? events.data?.results[0]?.currency} /> }}
     submit={{ label: creationMode === "single" ? t`Create event` : t`Create series`, pending: create.isPending || createSeries.isPending || createWithRoom.isPending, pendingLabel: t`Creating…`,
       disabled: events.isPending || (creationMode === "single" && roomIncomplete), disabledReason: events.isPending ? t`Loading this space's default registration audience.` : creationMode === "single" && roomIncomplete ? t`Finish the venue step or choose “No room for now”.` : undefined, onClick: creationMode === "single" ? submit : submitSeries }} />;

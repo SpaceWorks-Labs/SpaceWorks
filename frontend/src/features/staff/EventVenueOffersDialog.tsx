@@ -4,17 +4,12 @@ import { useState } from "react";
 
 import { Modal } from "../../components/ui";
 import { StructuredApiError, staffRequest } from "../../lib/api";
-import { formatLocale } from "../../lib/format";
+import { useEventWindow } from "../events/EventTimeInput";
 import { venueKeys, type VenueOffer } from "./eventVenueApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { EVENT_CANCELLED_REASON } from "../bookings/bookingReasons";
 
-function windowText(window: { starts_at: string; ends_at: string }) {
-  const format = (value: string) => new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
-  return `${format(window.starts_at)} – ${format(window.ends_at)}`;
-}
-
-function offerText(offer: VenueOffer) {
+function offerText(offer: VenueOffer, windowText: ReturnType<typeof useEventWindow>) {
   if (offer.action === "cancel_booking") return t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} still holds the room. Cancel it too? Its own cancellation and refund rules apply.`;
   if (offer.action === "move_booking") return offer.proposed_window
     ? t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} no longer covers the event. Move it to ${ph({ windowText: windowText(offer.proposed_window) })}? Normal availability, pricing and approval apply.`
@@ -36,6 +31,7 @@ function failure(error: unknown) {
 export function EventVenueOffersDialog({ makerspaceId, eventId, offers, onClose, onReviewFee }: {
   makerspaceId: number; eventId: number; offers: VenueOffer[]; onClose: () => void; onReviewFee?: () => void;
 }) {
+  const windowText = useEventWindow();
   const client = useQueryClient();
   const [done, setDone] = useState<string[]>([]);
   const run = useMutation({
@@ -59,7 +55,7 @@ export function EventVenueOffersDialog({ makerspaceId, eventId, offers, onClose,
       <p>{t`Nothing was changed on the room booking or the venue fee. Choose what to do next.`}</p>
       <ul className="grid gap-3">
         {offers.map(offer => <li key={`${offer.action}:${offer.booking_id ?? ""}`} className="grid gap-2 rounded-md border border-line p-3">
-          <p>{offerText(offer)}</p>
+          <p>{offerText(offer, windowText)}</p>
           {done.includes(offer.action) ? <LiveStatus className="text-success-ink">{offer.action === "cancel_booking" ? t`Room booking cancelled.` : t`Room booking moved.`}</LiveStatus>
             : offer.action === "change_venue_fee" ? (offer.allowed && onReviewFee ? <button type="button" className="desk-button w-fit" onClick={onReviewFee}>{t`Review venue fee`}</button> : null)
             : offer.allowed && offer.booking_id && (offer.action === "cancel_booking" || offer.proposed_window)

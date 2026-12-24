@@ -3,14 +3,9 @@ import type { EventWebsite, WebsiteSession, WebsiteTarget } from "../events/webs
 import { firstUnusedSlug } from "../events/websiteTypes";
 import { EventWebsiteDelays } from "./EventWebsiteDelays";
 import { programmeWarnings } from "../events/websiteProgramme";
+import { EventTimeInput } from "../events/EventTimeInput";
 import { websiteCard, websiteCheck, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-
-function localInput(value: string) {
-  if (!value || Number.isNaN(Date.parse(value))) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 
 export function EventWebsiteSchedule({ page, target, onChange, disabled, saved }: {
   page: EventWebsite; target: WebsiteTarget; onChange: (page: EventWebsite) => void; disabled: boolean; saved: boolean;
@@ -22,7 +17,7 @@ export function EventWebsiteSchedule({ page, target, onChange, disabled, saved }
   const speakers = page.sections.filter((section) => section.kind === "speaker");
   return <section aria-label={t`Programme editor`} className="grid min-w-0 gap-4">
     <div><h3 className="title-section">{t`Programme`}</h3>
-      <p className="mt-1 text-sm text-muted">{t`Enter times in your browser's local timezone, inside the event window. A delay shifts this and later sessions in the same track by the largest delay so far.`}</p></div>
+      <p className="mt-1 text-sm text-muted">{t`Enter times inside the event window. A delay shifts this and later sessions in the same track by the largest delay so far.`}</p></div>
     {warnings.length ? <LiveStatus as="div" className="grid gap-2 rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn-ink">
       <h4 className="font-semibold">{t`Programme overlap warnings`}</h4>
       <ul className="list-inside list-disc">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
@@ -33,7 +28,7 @@ export function EventWebsiteSchedule({ page, target, onChange, disabled, saved }
         <label className={websiteLabel}>{t`Session slug`}<input className={`${websiteInput} code-text`} value={row.slug} required pattern="[a-zA-Z0-9_-]+" maxLength={80} onChange={(e) => update(index, { slug: e.target.value })} /></label>
         <label className={websiteLabel}>{t`Session title`}<input className={websiteInput} required maxLength={200} value={row.title} onChange={(e) => update(index, { title: e.target.value })} /></label>
         <label className={`${websiteLabel} sm:col-span-2`}>{t`Description`}<textarea className={websiteInput} maxLength={10000} value={row.body} onChange={(e) => update(index, { body: e.target.value })} /></label>
-        {(["starts_at", "ends_at"] as const).map((key) => <label key={key} className={websiteLabel}>{key === "starts_at" ? t`Start` : t`End`}<input className={websiteInput} required type="datetime-local" value={localInput(row[key])} onChange={(e) => update(index, { [key]: e.target.value ? new Date(e.target.value).toISOString() : "" })} /></label>)}
+        {(["starts_at", "ends_at"] as const).map((key) => <EventTimeInput key={key} label={key === "starts_at" ? t`Start` : t`End`} required value={row[key]} onChange={iso => update(index, { [key]: iso ?? "" })} />)}
         {(["track", "room"] as const).map((kind) => <label key={kind} className={websiteLabel}>{kind === "track" ? t`Track` : t`Room`}<select className={websiteInput} value={row[kind] ?? ""} onChange={(e) => update(index, { [kind]: e.target.value || null })}><option value="">{t`None`}</option>{page.sections.filter((section) => section.kind === kind).map((section) => <option key={section.slug} value={section.slug}>{section.title || section.slug}</option>)}</select></label>)}
         <fieldset className="grid min-w-0 gap-x-4 sm:col-span-2 sm:grid-cols-2"><legend className="mb-1 text-sm font-semibold text-ink">{t`Speakers`}</legend>
           {speakers.length ? speakers.map((speaker) => <label key={speaker.slug} className={websiteCheck}><input type="checkbox" checked={(row.speakers ?? []).includes(speaker.slug)} onChange={(e) => update(index, { speakers: e.target.checked ? [...(row.speakers ?? []), speaker.slug] : (row.speakers ?? []).filter((slug) => slug !== speaker.slug) })} />{speaker.title || speaker.slug}</label>)

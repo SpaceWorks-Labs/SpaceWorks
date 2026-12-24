@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
 import { EventHelperInvites } from "./EventHelperInvites";
 import { inviteLimitFromMine, inviteLimitInput, inviteLimitText } from "./EventInviteLimitFields";
+import { isoToWallTime } from "../../lib/format";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), staffRequest: request }));
@@ -67,7 +68,7 @@ it("prefills the form with the co-organizer's own track and window and sends it 
   show({ track_ids: [11], valid_from: null, valid_until: "2026-12-02T18:00:00Z" });
   expect(await screen.findByRole("checkbox", { name: "Hardware" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Software" })).not.toBeChecked();
-  expect(screen.getByLabelText("Valid until")).toHaveValue(inviteLimitFromMine({ track_ids: [], valid_from: null, valid_until: "2026-12-02T18:00:00Z" }).valid_until);
+  expect(screen.getByLabelText("Valid until")).toHaveValue(isoToWallTime("2026-12-02T18:00:00Z"));
   expect(screen.getByText(/Filled in with your own track and time limit/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Invite email"), { target: { value: "judge@example.test" } });
   fireEvent.click(screen.getByRole("button", { name: "Invite helper" }));

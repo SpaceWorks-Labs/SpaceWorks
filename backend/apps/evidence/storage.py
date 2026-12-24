@@ -99,14 +99,14 @@ def delete_object_strict(object_key, *, operation_key=None):
 
 
 def newest_version(object_key, *, accept=lambda row: True):
-    """The newest stored version (that `accept` takes) of a key a delete marker hides, or None."""
+    """The listing row of the newest stored version (that `accept` takes) of a hidden key, or None."""
     try:
         client, bucket = _client(), settings.AWS_STORAGE_BUCKET_NAME
         if deletion_contract(client, bucket):
             return None  # a never-versioned bucket keeps no history
         found = [row for page in version_pages(client, bucket=bucket, prefix=object_key)
                  for row in page.get("Versions", ()) if row.get("Key") == object_key and accept(row)]
-        return max(found, key=lambda row: row["LastModified"])["VersionId"] if found else None
+        return max(found, key=lambda row: row["LastModified"]) if found else None
     except (BotoCoreError, ClientError, OSError, ResponseParserError, KeyError, TypeError) as exc:
         raise StorageUnavailable from exc
 

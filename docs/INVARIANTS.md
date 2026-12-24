@@ -1284,6 +1284,7 @@ any version left does the row end as `expired`. With the switch on, a photo the 
 is left to the sweep. A ledger receipt never expires (decision 2209).
 The size recorded at acceptance counts, not today's limit, so a limit lowered later never spoils an
 accepted file (decision 2309); a file of another size is refused.
+A version of the final key without a recorded size counts with its own size.
 An older version of the final key wins over a staging file, because uploads can write only the staging key.
 A staging file becomes the photo only if it has the size recorded at acceptance and was stored before it
 (`EvidenceUploadFinalization`); any other one is refused. Readers ask for the same proof while the row is still `expiring`.
@@ -8291,6 +8292,10 @@ PORTABLE/Lane D path.
   comes back cancelled unless its live row still waits unchanged. A shop item whose stock link changed since the backup is
   named and its sales are left out. Each case is listed in the preview and the report; those lists are stored in plain
   text, so they never hold a sealed value.
+- **Nobody gets the money and the thing back** (`space_restore_refunds`). A registration, day pass, booking, membership,
+  application, uncollected loan, project or event that was ended live comes back ended, with the live end, when its
+  charge has a refund or an open or approved refund case; a refund alone is named as "comes back as paid". Every
+  `Payment.SubjectType` has its row in `AFTER_REFUND`, and a new one without a decision fails the build.
 - **A new SQL function goes into `managed/function_catalog*.py` in the same commit**, or a managed deployment cannot
   finish its grants. `test_every_function_the_migrations_leave_is_catalogued` replays the migrations without a database.
 - **People merged since the backup are followed as a group.** Rows a guard compares with each other

@@ -136,13 +136,15 @@ def _file_is_there(photo):
         for key in (final, staged):
             version = storage.newest_version(key)
             if version is not None:
-                storage.copy_object(key, key, version_id=version, exact_bytes=_accepted_size(photo))
+                storage.copy_object(key, key, version_id=version["VersionId"], exact_bytes=_accepted_size(photo))
                 return True
         return False
-    # Uploads never write the final key, so every version of it is the accepted file.
+    # Uploads never write the final key, so every version of it is the accepted file. Without a recorded
+    # size (older photos, photos of a moved space) its own size counts, never today's limit (decision 2309).
     version = storage.newest_version(final)
     if version is not None:
-        storage.copy_object(final, final, version_id=version, exact_bytes=_accepted_size(photo))
+        storage.copy_object(final, final, version_id=version["VersionId"],
+                            exact_bytes=_accepted_size(photo) or version["Size"])
         return True
     found, version = _accepted_staging(photo, staged)
     if found:
@@ -158,7 +160,7 @@ def _accepted_staging(photo, staged):
         return True, None
     version = storage.newest_version(staged, accept=lambda row: accepted(row["Size"], row["LastModified"]))
     if version is not None:
-        return True, version
+        return True, version["VersionId"]
     if head is not None or storage.newest_version(staged) is not None:
         raise storage.EvidenceObjectValidationError("not_accepted", "The staged file is not proven to be the accepted one.")
     return False, None

@@ -213,6 +213,18 @@ def test_an_oversized_file_is_told_from_an_unreachable_store(monkeypatch):
 ])
 def test_an_accepted_file_stays_good_under_a_lower_limit(monkeypatch, settings, stored, content, reason):
     """Decision 2309: the recorded size counts, not today's limit; the image check stays."""
+    _restore_a_hidden_final_file(monkeypatch, settings, stored, content, reason, SimpleNamespace(
+        status="finalized", size_bytes=20, updated_at=timezone.now()))
+
+
+@pytest.mark.parametrize("content,reason", [("image/png", None), ("text/html", "invalid_image")])
+@pytest.mark.parametrize("record", [None, SimpleNamespace(status="pending", size_bytes=None, updated_at=None)])
+def test_an_accepted_file_without_a_recorded_size_stays_good_too(monkeypatch, settings, content, reason, record):
+    """backend-B24-r5 F1: photos from before the records, and photos of a moved space."""
+    _restore_a_hidden_final_file(monkeypatch, settings, 20, content, reason, record)
+
+
+def _restore_a_hidden_final_file(monkeypatch, settings, stored, content, reason, record):
     import io
     copied = []
 
@@ -228,9 +240,8 @@ def test_an_accepted_file_stays_good_under_a_lower_limit(monkeypatch, settings, 
     monkeypatch.setattr(storage, "promote", promote)
     monkeypatch.setattr(storage, "detect_mime_for_key", lambda key, data: content)
     monkeypatch.setattr(storage, "object_exists", lambda key: False)
-    monkeypatch.setattr(storage, "newest_version", lambda key, **_: "v1" if key == FINAL else None)
-    photo = SimpleNamespace(object_key=FINAL, consumption_state="consumed", upload_finalization=SimpleNamespace(
-        status="finalized", size_bytes=20, updated_at=timezone.now()))
+    monkeypatch.setattr(storage, "newest_version", lambda key, **_: {"VersionId": "v1", "Size": stored} if key == FINAL else None)
+    photo = SimpleNamespace(object_key=FINAL, consumption_state="consumed", upload_finalization=record)
     if reason is None:
         assert receipt_recovery._file_is_there(photo) is True
         assert copied == [20]
@@ -401,3 +412,17 @@ def test_failing_files_of_one_space_never_hold_up_the_next_space(lab, monkeypatc
     receipt_recovery.recover_interrupted_expiries(now=timezone.now())
     receipt_recovery.recover_interrupted_expiries(now=timezone.now())
     assert list(EvidenceObjectRetentionState.objects.values_list("evidence_id", flat=True)) == [broken.pk]
+
+
+@pytest.mark.django_db
+def test_an_old_photo_over_todays_limit_is_live_again(lab, monkeypatch, settings):
+    """backend-B24-r5 F1 through the whole step: no record, a hidden final file, a lowered limit."""
+    photo = _stuck(lab, "old")
+    settings.EVIDENCE_MAX_BYTES = 10
+    copied = []
+    monkeypatch.setattr(storage, "object_exists", lambda key: False)
+    monkeypatch.setattr(storage, "newest_version", lambda key, **_: {"VersionId": "v1", "Size": 20})
+    monkeypatch.setattr(storage, "copy_object", lambda *args, **options: copied.append(options))
+    assert receipt_recovery.recover_interrupted_expiries(now=timezone.now()) == 1
+    assert copied == [{"version_id": "v1", "exact_bytes": 20}]
+    assert not EvidenceObjectRetentionState.objects.filter(evidence=photo).exists()

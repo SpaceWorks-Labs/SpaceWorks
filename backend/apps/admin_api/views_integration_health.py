@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.integrations import health as integration_health
+from apps.makerspaces.member_unit_scope import is_narrowed
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -97,6 +98,9 @@ class IntegrationHealthView(APIView):
             raise PermissionDenied(gettext("Not allowed to manage this makerspace."))
         from apps.operations.deployment_projection import deployment_projection
         facts = integration_health.build_integration_health(makerspace)
+        if is_narrowed(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE) and facts["email"].get("last_failure"):
+            # A subject can carry another unit's person; the email log itself is closed to a limited role.
+            facts["email"]["last_failure"]["subject"] = ""
         facts["deployment"] = deployment_projection(makerspace=makerspace)
         serializer = IntegrationHealthSerializer(facts)
         return Response(serializer.data)

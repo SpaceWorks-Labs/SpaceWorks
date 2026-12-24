@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, deny_local
@@ -21,6 +22,7 @@ from apps.admin_api.serializers_security_settings import (
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import security_settings as service
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.constants import PRIVATE_NO_STORE
 
@@ -37,7 +39,8 @@ def _space(request, makerspace_id):
 
 def _payload(request, space):
     via = service.editor_via(request.user, space)
-    return {"makerspace_id": space.pk, "settings": service.effective(space), "can_edit": via is not None,
+    editable = via is not None and not is_narrowed(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
+    return {"makerspace_id": space.pk, "settings": service.effective(space), "can_edit": editable,
             "can_lock": is_platform_superadmin(request.user), "edited_as": via}
 
 
@@ -73,6 +76,7 @@ class SecuritySettingsView(APIView):
                    request=SecuritySettingsUpdateSerializer, responses={200: SecuritySettingsSerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space = _space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         require_recent_reauth(request)
         body = SecuritySettingsUpdateSerializer(data=request.data)
         body.is_valid(raise_exception=True)

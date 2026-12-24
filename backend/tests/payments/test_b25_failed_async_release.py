@@ -154,3 +154,10 @@ def test_the_poll_releases_once_and_the_later_webhooks_stay_quiet():
         apply_webhook_event(space, _failure(kind))
     failed = AuditLog.objects.filter(makerspace=space, action="payment.failed", target_id=str(payment.pk))
     assert failed.count() == 1
+
+
+def test_two_declined_cards_on_one_app_payment_give_two_notices(monkeypatch):
+    sent = _notices(monkeypatch)
+    _report("card")
+    _report("card")
+    assert len(sent) == 2

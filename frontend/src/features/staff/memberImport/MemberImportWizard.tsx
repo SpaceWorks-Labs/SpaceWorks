@@ -52,7 +52,8 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
   const [skip, setSkip] = useState<number[]>([]);
   const [unit, setUnit] = useState<ImportUnitChoice>({ unitId: null, verify: false });
   const preview = useMutation({
-    mutationFn: () => lifecycleApi.importStep(makerspaceId, "preview", form({ source, file, url }, mapping, [], [])) as Promise<ImportPreview>,
+    mutationFn: () => lifecycleApi.importStep(makerspaceId, "preview",
+      appendImportUnit(form({ source, file, url }, mapping, [], []), unitsEnabled ? unit : { unitId: null, verify: false })) as Promise<ImportPreview>,
     onSuccess: (data) => { setMapping(data.mapping); setMappingChanged(false); setStep("preview"); },
   });
   const apply = useMutation({

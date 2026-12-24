@@ -9,6 +9,8 @@ const REASONS = (): Record<string, string> => ({
   dates_out_of_order: t`End is not after start`, plan_unknown: t`No active plan by that name`, duplicate_email: t`Email repeated in the file`,
   duplicate_phone: t`Phone repeated in the file`, duplicate_member_number: t`Member number already used`,
   already_member: t`Already an active member here`,
+  open_request_exists: t`An invitation or import for this person is already open`,
+  state_code_invalid: t`State code not understood`, gstin_invalid: t`GSTIN is not valid`,
 });
 
 export function ImportIntro() {

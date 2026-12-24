@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +38,7 @@ async function fillGuest() {
   fireEvent.change(await screen.findByLabelText("Code from the email"), { target: { value: "123456" } });
 }
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); window.localStorage.clear(); });
 
 describe("shop checkout", () => {
   it("lets a guest confirm their email with a code, then shows the pickup code for paying at the desk", async () => {
@@ -76,8 +76,8 @@ describe("shop checkout", () => {
     await waitFor(() => expect(bodies()).toHaveLength(2));
     expect(bodies()[1].quote_digest).toBe("d2");
     expect(await screen.findByText("K7Q2")).toBeVisible();
-    // The refused first attempt placed nothing, so the confirmed one is a new attempt with its own key.
-    expect(keys()[0]).not.toBe(keys()[1]);
+    // The refused first attempt stored no order, so its key is still good for the confirmed one.
+    expect(keys()[1]).toBe(keys()[0]);
   });
 
   it("sends the same Idempotency-Key when the order is submitted again after a lost response", async () => {
@@ -112,5 +112,57 @@ describe("shop checkout", () => {
     finish(placed);
     expect(await screen.findByText("K7Q2")).toBeVisible();
     expect(keys()).toHaveLength(1);
+  });
+
+  const orderAnswers = (...answers: unknown[]) => {
+    let next = 0;
+    mocks.tenant.mockImplementation((_slug: string, path: string) => {
+      if (path.endsWith("/quote/")) return Promise.resolve(quoteOf("100.00", "d1"));
+      if (path.endsWith("/email-code/")) return Promise.resolve(undefined);
+      const answer = answers[Math.min(next++, answers.length - 1)];
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    });
+  };
+  const submit = async (times: number) => {
+    const button = screen.getByRole("button", { name: "Place order, pay at the desk" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(keys()).toHaveLength(times));
+  };
+
+  it.each([
+    ["an expired code", new StructuredApiError(400, { detail: "Invalid code.", code: "email_code" })],
+    ["too many requests", new StructuredApiError(429, { detail: "Slow down." })],
+  ])("keeps the key after a lost response followed by %s", async (_name, refusal) => {
+    orderAnswers(new StructuredApiError(503, { detail: "Busy." }), refusal, placed);
+    show();
+    await fillGuest();
+    await submit(1);
+    await submit(2);
+    await submit(3);
+    expect(new Set(keys()).size).toBe(1);
+  });
+
+  it("uses the same key for the same basket after a reload", async () => {
+    orderAnswers(new TypeError("Failed to fetch"), placed);
+    show();
+    await fillGuest();
+    await submit(1);
+    cleanup();
+    show();
+    await fillGuest();
+    await submit(2);
+    expect(keys()[1]).toBe(keys()[0]);
+    expect(await screen.findByText("K7Q2")).toBeVisible();
+    expect(window.localStorage.getItem("spaceworks.shop.attempt:lab")).toBeNull();
+  });
+
+  it("takes a new key once the server says the old one belongs to another order", async () => {
+    orderAnswers(new StructuredApiError(409, { detail: "Used.", code: "idempotency_key_reused" }), placed);
+    show();
+    await fillGuest();
+    await submit(1);
+    await submit(2);
+    expect(keys()[1]).not.toBe(keys()[0]);
   });
 });

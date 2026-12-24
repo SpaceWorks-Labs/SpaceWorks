@@ -6,13 +6,14 @@ import { useRef, useState } from "react";
 
 import { StructuredApiError } from "../../lib/api";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
+import { forgetAttempt, nextAttempt, type Attempt } from "./checkoutAttempt";
 import { emptyGuest, GuestIdentityFields, guestReady, type GuestIdentity } from "./GuestIdentityFields";
 import {
   changedQuote, placeShopOrder, quoteCart, shopErrorMessage, shopKeys, unavailableShopVariants, type OrderRequest, type ShopQuote, type ShopSummary,
 } from "./shopApi";
 import { ShopOrderPlaced, type Placed } from "./ShopOrderPlaced";
 import { ShopPolicyNotes } from "./ShopPolicyNotes";
-import { forgetPickupEvent, initialPickup } from "./pickupPreference";
+import { forgetPickupEvent, initialPickup, pickupEventWhen, type PickupEvent } from "./pickupPreference";
 import { ShopQuoteSummary } from "./ShopQuoteSummary";
 import { cartRequest, type CartLine } from "./useShopCart";
 import type { MemberSession } from "./useShopSpace";
@@ -33,7 +34,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   // #135 Q-S18: an event page's merch link opens the checkout with that event's pickup chosen.
   const [start] = useState(() => initialPickup(slug, shop.pickup_events));
   const [pickup, setPickup] = useState<"space" | number>(start.pickup);
-  const pickupEvents = start.extra ? [...shop.pickup_events, start.extra] : shop.pickup_events;
+  const pickupEvents: PickupEvent[] = start.extra ? [...shop.pickup_events, start.extra] : shop.pickup_events;
   const signature = JSON.stringify(request);
   const [changedState, setChangedState] = useState<{ signature: string; quote: ShopQuote } | null>(null);
   const changed = changedState?.signature === signature ? changedState.quote : null;
@@ -45,11 +46,11 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   const labelFor = (variantId: number) => lines.find(line => line.variantId === variantId)?.label ?? "";
   // SH-3: one Idempotency-Key per checkout attempt (same basket, pickup and buyer). A double submit or a retry after a
   // lost response reuses it, so the server hands back the first order instead of charging twice. A new attempt gets a new key.
-  const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const attempt = useRef<Attempt | null>(null);
   const inFlight = useRef(false); // a second click lands before the re-render that disables the button
   const attemptKey = () => {
-    const current = JSON.stringify([signature, pickup, signedIn, signedIn ? "" : guest.email.trim().toLowerCase()]);
-    if (attempt.current?.signature !== current) attempt.current = { signature: current, key: crypto.randomUUID() };
+    attempt.current = nextAttempt(slug, attempt.current, JSON.stringify([signature, pickup, signedIn]),
+      signedIn ? "" : guest.email.trim().toLowerCase());
     return attempt.current.key;
   };
   const place = useMutation({
@@ -61,17 +62,23 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
     },
     onSuccess: result => {
       attempt.current = null;
+      forgetAttempt(slug);
       forgetPickupEvent(slug);
       onPlaced();
       const checkoutUrl = safeExternalUrl(result.checkout_url);
       if (checkoutUrl) window.location.assign(checkoutUrl);
-      else setPlaced({ ...result, signedIn });
+      // Online payment was expected but no usable address came back: the order keeps the short online hold, so the
+      // page must say the payment did not open, not "pay at the desk" as if settled (line-web-04a-r2 F10).
+      else setPlaced({ ...result, signedIn, paymentNotOpened: shop.pay_online && Number(result.order.amount_due) > 0 });
     },
     onSettled: () => { inFlight.current = false; },
     onError: error => {
-      // The server answered and refused (4xx): nothing was placed, so the next try is a new attempt. A network error or a 5xx
-      // may have placed the order, so the key is kept for the retry.
-      if (error instanceof StructuredApiError && error.status < 500) attempt.current = null;
+      // The key is kept on every other refusal: an earlier try may already have placed the order (its answer lost),
+      // and a refused order stores nothing, so reusing the key is safe. Only a key the server rejects is replaced.
+      if (error instanceof StructuredApiError && error.code === "idempotency_key_reused") {
+        attempt.current = null;
+        forgetAttempt(slug);
+      }
       const next = changedQuote(error);
       if (next) { setChanged(next); queryClient.setQueryData(shopKeys.quote(slug, signedIn, request), next); }
     },
@@ -92,7 +99,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       }}>
         <option value="space">{t`At ${ph({ shopName: shop.name })}`}</option>
         {pickupEvents.map(event => <option key={event.id} value={event.id}>
-          {t`At ${ph({ title: event.title })} (${ph({ startsAt: new Date(event.starts_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" }) })})`}</option>)}
+          {t`At ${ph({ title: event.title })} (${ph({ startsAt: pickupEventWhen(event) })})`}</option>)}
       </select></label> : null}
     {quoteQuery.isLoading ? <LiveStatus className="text-sm text-muted">{t`Pricing your basket…`}</LiveStatus> : null}
     {quoteQuery.error ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(quoteQuery.error, labelFor)}</p> : null}

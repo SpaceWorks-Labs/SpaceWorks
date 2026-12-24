@@ -98,3 +98,15 @@ def test_a_refused_basket_leaves_the_guest_code_usable():
     assert _guest(space, variant, key="k1", quantity=9).status_code == 409  # only 5 in stock
     switch(space, "shop.guest_checkout")
     assert _guest(space, variant, key="k2").status_code == 201
+
+
+def test_the_same_key_with_a_new_code_returns_the_first_order():
+    """The page keeps its key when the code it retries with has expired (backend-B23 r2 F3)."""
+    space, variant = _guest_shop("idem-guest-newcode")
+    _send_code(space, "g@example.test")
+    first = _guest(space, variant, key="guest-key")
+    _send_code(space, "g@example.test")
+    second = _guest(space, variant, key="guest-key")
+    assert first.status_code == 201 and second.status_code == 201, second.content
+    assert first.json()["order"]["id"] == second.json()["order"]["id"]
+    assert ShopOrder.objects.filter(makerspace=space).count() == 1

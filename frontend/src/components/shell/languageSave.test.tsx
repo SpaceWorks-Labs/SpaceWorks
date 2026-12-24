@@ -1,0 +1,80 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { localeSource, setExplicitLocale } from "../../lib/i18n";
+import { ToastHost } from "../ui/ToastHost";
+import { clearToasts } from "../ui/toastStore";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { UserMenu } from "./UserMenu";
+
+const lang = () => document.documentElement.lang;
+const notices = () => within(screen.getByRole("complementary", { name: "Notifications" }));
+const choose = (value: string) => fireEvent.change(screen.getByLabelText("Language"), { target: { value } });
+/** The page after the reload: a new shell with the same account, its menu closed. */
+const nextPage = (saveLanguage: (code: string | null) => Promise<unknown>) =>
+  render(<MemoryRouter><UserMenu user={{ name: "Asha", menu: [], saveLanguage }} /><ToastHost /></MemoryRouter>);
+
+beforeEach(() => { sessionStorage.clear(); clearToasts(); });
+afterEach(() => { vi.useRealTimers(); setExplicitLocale(null); });
+
+it("tells a refused save after the page reloaded, once, with a way to try again", async () => {
+  const save = vi.fn().mockRejectedValueOnce(new Error("refused")).mockResolvedValue({});
+  const page = render(<LanguageSwitcher variant="select" onPersist={save} />);
+  choose("de");
+  await waitFor(() => expect(lang()).toBe("de"));
+  page.unmount();
+  setExplicitLocale("en"); // Only to read this test's page in English.
+
+  const after = nextPage(save);
+  expect(notices().getByText(/could not be saved to your account\. It still applies in this browser/)).toBeVisible();
+  fireEvent.click(notices().getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(save.mock.calls).toEqual([["de"], ["de"]]));
+  await waitFor(() => expect(screen.getAllByText("Your language is saved to your account.").length).toBeGreaterThan(0));
+  expect(screen.queryByText(/could not be saved/)).toBeNull();
+  after.unmount();
+  clearToasts();
+  setExplicitLocale("en");
+  nextPage(save);
+  expect(notices().queryByRole("button")).toBeNull();
+});
+
+it("tells a save that took longer than three seconds", async () => {
+  vi.useFakeTimers();
+  const page = render(<LanguageSwitcher variant="select" onPersist={() => new Promise(() => undefined)} />);
+  choose("de");
+  expect(screen.getByRole("status")).toHaveTextContent("Saving…");
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(lang()).toBe("de");
+  page.unmount();
+  setExplicitLocale("en");
+  nextPage(async () => ({}));
+  expect(notices().getByText(/took too long, so emails may still use your old language/)).toBeVisible();
+});
+
+it("two quick choices end in the last one, which is also saved last", async () => {
+  const waiting: (() => void)[] = [];
+  const save = vi.fn((_code: string | null) => new Promise<void>((resolve) => { waiting.push(resolve); }));
+  const seen: string[] = [];
+  const watch = new MutationObserver(() => seen.push(lang()));
+  watch.observe(document.documentElement, { attributeFilter: ["lang"] });
+  render(<LanguageSwitcher variant="select" onPersist={save} />);
+  choose("de");
+  choose("en");
+  expect(save.mock.calls).toEqual([["de"]]);
+  await act(async () => waiting[0]());
+  expect(save.mock.calls).toEqual([["de"], ["en"]]);
+  await act(async () => waiting[1]());
+  watch.disconnect();
+  expect(seen).not.toContain("de"); // Applying German would have reloaded the page.
+  expect(lang()).toBe("en");
+  expect(screen.getByLabelText("Language")).toHaveValue("en");
+});
+
+it("keeps the language when the space's default is refused, and does not say that it applies", async () => {
+  setExplicitLocale("en");
+  render(<><LanguageSwitcher variant="select" onPersist={() => Promise.reject(new Error("refused"))} /><ToastHost /></>);
+  choose("");
+  await waitFor(() => expect(notices().getByText("The space's default could not be saved to your account, so your language stays as it is.")).toBeVisible());
+  expect(localeSource()).toBe("explicit");
+  expect(screen.getByLabelText("Language")).toHaveValue("en");
+});

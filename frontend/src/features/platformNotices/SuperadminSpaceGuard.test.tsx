@@ -21,6 +21,7 @@ describe("superadmin in a paused or read-only space (#195)", () => {
     const confirm = vi.fn(() => true);
     const guard = superadminWriteGuard(READ_ONLY, confirm);
     expect(guard("/admin/platform/spaces/7/read-only/lift")).toBe(true);
+    expect(guard("/auth/me")).toBe(true); // the person's own language (screens-06-r2 F2)
     expect(confirm).not.toHaveBeenCalled();
     expect(guard("/admin/makerspace/7/consumables")).toBe(true);
     expect(guard("/admin/makerspace/7/consumables")).toBe(true);

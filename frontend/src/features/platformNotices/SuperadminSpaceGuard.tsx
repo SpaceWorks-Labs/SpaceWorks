@@ -26,10 +26,10 @@ Continue with this change?`
 Continue with this change?`;
 }
 
-/** Asks once per space every ten minutes; the platform controls themselves never ask. */
+/** Asks once per space every ten minutes; the platform controls and the person's own account settings never ask. */
 export function superadminWriteGuard(notice: NoticeSpace, confirm: (message: string) => boolean = window.confirm.bind(window)) {
   return (path: string) => {
-    if (path.startsWith("/admin/platform/")) return true;
+    if (path.startsWith("/admin/platform/") || path === "/auth/me") return true;
     const at = acknowledged.get(notice.id);
     if (at !== undefined && Date.now() - at < ACKNOWLEDGED_FOR_MS) return true;
     const ok = confirm(confirmText(notice));

@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SUPPORTED_LOCALES } from "../../generated/locales";
 import { localeSource, setExplicitLocale } from "../../lib/i18n";
 import { expectNoA11yViolations } from "../../test/axe";
+import { ToastHost } from "../ui";
+import { clearToasts } from "../ui/toastStore";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
-afterEach(() => setExplicitLocale(null));
+afterEach(() => { setExplicitLocale(null); clearToasts(); });
 
 describe("LanguageSwitcher", () => {
   it("lists the registry: one English entry, checked, no dead option", async () => {
@@ -57,14 +59,14 @@ describe("LanguageSwitcher", () => {
       fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } }); // "Use the space's default": the account gets null
       expect(localeSource()).toBe("explicit");
       await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-      expect(localeSource()).not.toBe("explicit");
+      expect(localeSource()).toBe("explicit"); // Not confirmed by the account, so nothing changes (screens-06-r2 F2).
     } finally { vi.useRealTimers(); }
   });
 
   it("reports a failed account save without losing the browser choice", async () => {
-    render(<LanguageSwitcher variant="select" onPersist={() => Promise.reject(new Error("x"))} />);
+    render(<><LanguageSwitcher variant="select" onPersist={() => Promise.reject(new Error("x"))} /><ToastHost /></>);
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "en" } });
-    expect(await screen.findByRole("alert")).toHaveTextContent("could not be saved");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("could not be saved"));
     expect(localeSource()).toBe("explicit");
   });
 

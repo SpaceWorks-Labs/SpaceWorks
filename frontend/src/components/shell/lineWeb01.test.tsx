@@ -1,12 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Circle } from "lucide-react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
+import { setExplicitLocale } from "../../lib/i18n";
+import { ToastHost } from "../ui/ToastHost";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { UserMenu } from "./UserMenu";
 
 vi.mock("../../generated/locales", () => ({ SUPPORTED_LOCALES: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] }));
-vi.mock("../../lib/i18n", async original => ({ ...await original<typeof import("../../lib/i18n")>(), setExplicitLocale: vi.fn() }));
+vi.mock("../../lib/i18n", async original => ({ ...await original<typeof import("../../lib/i18n")>(), setExplicitLocale: vi.fn(), canonicalLocale: (code: unknown) => code }));
 
 it("scopes the More preference to an account even when display names match", () => {
   const entry = (key: string) => ({ key, label: key, href: "/" + key, icon: Circle });
@@ -35,10 +38,14 @@ it("leaves keyboard focus on the chosen item through an unrelated rerender", () 
 });
 
 it("shows language preference persistence failures visibly", async () => {
-  render(<LanguageSwitcher onPersist={vi.fn(async () => { throw new Error("Offline"); })} />);
+  const onPersist = vi.fn(async () => { throw new Error("Offline"); });
+  const page = render(<LanguageSwitcher onPersist={onPersist} />);
   fireEvent.click(screen.getByRole("button", { name: /Language/ }));
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Français" }));
-  const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("Your language could not be saved to your account.");
-  expect(alert).not.toHaveClass("sr-only");
+  await waitFor(() => expect(setExplicitLocale).toHaveBeenCalledWith("fr"));
+  // Another language reloads the page, so the message is told by the page that comes after.
+  page.unmount();
+  render(<MemoryRouter><UserMenu user={{ name: "Casey", menu: [], saveLanguage: onPersist }} /><ToastHost /></MemoryRouter>);
+  const message = within(await screen.findByRole("complementary", { name: "Notifications" })).getByText(/could not be saved to your account/);
+  expect(message).toBeVisible();
 });

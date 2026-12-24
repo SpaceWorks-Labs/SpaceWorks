@@ -9,15 +9,15 @@ import { Languages } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../generated/locales";
 import { activeLocale, localeSource, onLocaleChange, setExplicitLocale } from "../../lib/i18n";
+import { LiveStatus } from "../ui/LiveStatus";
+import { chooseLanguage, onSavingLanguage, savingLanguage, type SaveLanguage } from "./languageSave";
 import { focusRing } from "./types";
 
 type Choice = { code: LocaleCode | null; label: string };
-type Props = { variant?: "menu" | "select"; onPersist?: (code: LocaleCode | null) => Promise<unknown> };
+type Props = { variant?: "menu" | "select"; onPersist?: SaveLanguage };
 
 /** The registry as a plain list: its generated type has a fixed length, so comparing that length would not compile. */
 const LOCALES: readonly { code: LocaleCode; label: string }[] = SUPPORTED_LOCALES;
-/** The longest a choice waits for the account to be saved before it applies anyway. */
-const SAVE_WAIT_MS = 3000;
 
 const snapshot = () => `${activeLocale()}|${localeSource()}`;
 
@@ -29,47 +29,31 @@ function useLocaleState() {
 
 export function LanguageSwitcher({ variant = "menu", onPersist }: Props) {
   const { code, source } = useLocaleState();
-  const [error, setError] = useState("");
   const choices: Choice[] = [
     ...LOCALES,
     ...(onPersist && LOCALES.length > 1 ? [{ code: null, label: t`Use the space's default` }] : []),
   ];
-  const [saving, setSaving] = useState<{ code: LocaleCode | null } | null>(null);
+  const saving = useSyncExternalStore(onSavingLanguage, savingLanguage, savingLanguage);
   const selected = saving ? saving.code : source === "explicit" || !onPersist || LOCALES.length === 1 ? code : null;
-  const choose = async (next: LocaleCode | null) => {
-    setError("");
-    if (!onPersist) { setExplicitLocale(next); return; }
-    // Applying another language reloads the page, which would cut off a save that first has to renew the sign-in.
-    setSaving({ code: next });
-    let timer = 0;
-    try {
-      await Promise.race([onPersist(next), new Promise((resolve) => { timer = window.setTimeout(resolve, SAVE_WAIT_MS); })]);
-    } catch {
-      setError(t`Your language could not be saved to your account. It still applies in this browser.`);
-    } finally {
-      window.clearTimeout(timer);
-      setSaving(null);
-      setExplicitLocale(next);
-    }
-  };
+  const choose = (next: LocaleCode | null) => { if (onPersist) void chooseLanguage(next, onPersist); else setExplicitLocale(next); };
   const current = LOCALES.find((locale) => locale.code === code)?.label ?? code;
   if (variant === "select") {
     return <div className="grid gap-1">
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Language`}
         <select className={`min-h-11 rounded-control border border-line bg-panel px-3 text-ink ${focusRing}`}
-          value={selected ?? ""} onChange={(event) => void choose(event.target.value ? event.target.value as LocaleCode : null)}>
+          value={selected ?? ""} onChange={(event) => choose(event.target.value ? event.target.value as LocaleCode : null)}>
           {choices.map((choice) => <option key={choice.code ?? "default"} value={choice.code ?? ""} lang={choice.code ?? undefined}>{choice.label}</option>)}
         </select>
       </label>
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {saving ? <LiveStatus className="text-sm text-muted">{t`Saving…`}</LiveStatus> : null}
     </div>;
   }
-  return <LanguageMenu choices={choices} selected={selected} current={current} onChoose={choose} error={error} />;
+  return <LanguageMenu choices={choices} selected={selected} current={current} onChoose={choose} saving={saving !== null} />;
 }
 
-function LanguageMenu({ choices, selected, current, onChoose, error }: {
-  choices: Choice[]; selected: LocaleCode | null; current: string; error: string;
-  onChoose: (code: LocaleCode | null) => Promise<void>;
+function LanguageMenu({ choices, selected, current, onChoose, saving }: {
+  choices: Choice[]; selected: LocaleCode | null; current: string; saving: boolean;
+  onChoose: (code: LocaleCode | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -111,10 +95,10 @@ function LanguageMenu({ choices, selected, current, onChoose, error }: {
       {choices.map((choice, index) => <button key={choice.code ?? "default"} ref={(node) => { items.current[index] = node; }}
         type="button" role="menuitemradio" aria-checked={choice.code === selected} lang={choice.code ?? undefined}
         className={`flex min-h-11 w-full items-center justify-between rounded-control px-3 text-left hover:bg-surface ${focusRing}`}
-        onClick={() => { void onChoose(choice.code); close(); }}>
+        onClick={() => { onChoose(choice.code); close(); }}>
         <span>{choice.label}</span>{choice.code === selected ? <span aria-hidden="true">✓</span> : null}
       </button>)}
     </div> : null}
-    {error ? <p role="alert" className="absolute right-0 top-full z-40 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-control border border-line bg-panel p-2 text-sm text-danger shadow-overlay">{error}</p> : null}
+    {saving ? <LiveStatus className="sr-only">{t`Saving…`}</LiveStatus> : null}
   </div>;
 }

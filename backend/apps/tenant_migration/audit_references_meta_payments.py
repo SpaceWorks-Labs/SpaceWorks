@@ -11,7 +11,7 @@ from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
 R = AuditReferenceDisposition.REMAP
 
 _REFUND_ACTIONS = ("payment.refund_requested", "payment.refunded", "payment.refund_failed", "payment.refund_recorded", "payment.refund_amended",
-                   "payment.refund_reversed_by_provider")
+                   "payment.refund_reversed_by_provider", "payment.refund_duplicate")
 _LOAN_ACTIONS = ("loan.deposit_raised", "loan.late_fee_raised")
 
 

@@ -57,6 +57,11 @@ class Refund(models.Model):
     # must look up the provider outcome before retrying within its key lifetime.
     dispatch_requested = models.BooleanField(default=False, editable=False)
     dispatch_attempted_at = models.DateTimeField(null=True, editable=False)
+    # When the request really went to the provider (`dispatch_attempted_at` also moves on a lookup),
+    # and the first complete listing that did not know it.
+    first_sent_at = models.DateTimeField(null=True, editable=False)
+    last_sent_at = models.DateTimeField(null=True, editable=False)
+    not_found_at = models.DateTimeField(null=True, editable=False)
     # Staff-authored, short, shown on the receipt. Financial metadata: never a person's
     # contact details or free-form PII -- the same rule as `Payment.subject_label`.
     reason = models.CharField(max_length=255, blank=True, default="")

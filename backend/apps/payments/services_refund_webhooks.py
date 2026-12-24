@@ -141,7 +141,8 @@ def _capture_match(provider, capture_id):
 def _settle_entries(payment, entries, *, capture_id):
     settled = []
     for external_id, status, amount_minor, metadata in entries:
-        row = _match_refund(payment, external_id, amount_minor, capture_id=capture_id, metadata=metadata)
+        row = _match_refund(payment, external_id, amount_minor, capture_id=capture_id, metadata=metadata,
+                            succeeded=status == Refund.Status.SUCCEEDED)
         if row is None:
             logger.warning(
                 "payment_refund_unmatched",
@@ -154,7 +155,7 @@ def _settle_entries(payment, entries, *, capture_id):
     return settled or None
 
 
-def _match_refund(payment, external_id, amount_minor, *, capture_id=None, metadata=None):
+def _match_refund(payment, external_id, amount_minor, *, capture_id=None, metadata=None, succeeded=False):
     """Prefer a bound provider id, then the local refund and payment ids returned by the rail."""
     rows = Refund.objects.select_for_update().filter(payment=payment, provider=payment.provider)
     if capture_id:
@@ -172,6 +173,10 @@ def _match_refund(payment, external_id, amount_minor, *, capture_id=None, metada
         if ascii_int(local_payment_id) != payment.pk or (refund_pk := ascii_int(local_id)) is None:
             return None
         row = unbound.filter(pk=refund_pk).first()
+        if row is None and succeeded:
+            # Released as never made, and made after all. By our own ids only, never by amount.
+            row = rows.filter(pk=refund_pk, external_refund_id__isnull=True, status=Refund.Status.FAILED,
+                              dispatch_requested=True, last_sent_at__isnull=False).first()
         return row if row is not None and to_minor_units(row.amount, row.currency) == amount_minor else None
     if getattr(settings, "PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING", False):
         return None

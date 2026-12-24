@@ -162,10 +162,16 @@ def test_pre_0059_pending_refunds_lookup_before_reusing_the_original_provider_ke
         refund_api.create.assert_not_called()
         assert (refund.status, refund.external_refund_id) == ("succeeded", "re_existing")
     elif provider_state == "expired_key":
-        # backend-B25-r2 F3: never sent again; a complete empty list releases the money.
+        # backend-B25-r3 F2: never sent again, and one empty list does not release the money.
         refund_api.list.assert_called_once()
         refund_api.create.assert_not_called()
-        assert (refund.status, refund.external_refund_id) == ("failed", None)
+        assert (refund.status, refund.external_refund_id) == ("pending", None)
+        later = now + timedelta(days=1)
+        refund_dispatch_recovery.resume_refund_dispatches(later, makerspace_id=space.pk)
+        refund_dispatch_recovery.resume_refund_dispatches(later + timedelta(hours=2), makerspace_id=space.pk)
+        refund.refresh_from_db()
+        refund_api.create.assert_not_called()
+        assert refund.status == "failed"
         released = AuditLog.objects.get(
             action="payment.refund_failed", target_type="payments.payment", target_id=str(payment.pk))
         assert (released.makerspace_id, released.meta["refund_id"]) == (space.pk, refund.pk)

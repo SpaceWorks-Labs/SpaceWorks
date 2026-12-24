@@ -1,0 +1,37 @@
+"""backend-B25-r3 F2: a refund that arrives after it was released is booked, and a second one is flagged."""
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from apps.audit.models import AuditLog
+from apps.payments.models import Refund
+from apps.payments.services_refund_webhooks import apply_stripe_refund_event
+from tests.payments.test_refunds import paid_deposit, stripe_space
+
+pytestmark = pytest.mark.django_db
+
+
+def _event(payment, refund, status="succeeded"):
+    return {"id": f"evt_{status}", "type": "refund.updated", "data": {"object": {
+        "id": "re_late", "payment_intent": "pi_late", "status": status, "amount": int(refund.amount * 100),
+        "metadata": {"refund_id": str(refund.pk), "payment_id": str(payment.pk)}}}}
+
+
+@pytest.mark.parametrize(("sent", "second", "booked"), [(True, False, True), (True, True, True), (False, False, False)])
+def test_a_released_refund_that_arrives_is_booked(monkeypatch, sent, second, booked):
+    space, actor = stripe_space(f"b25-late-{sent}-{second}".lower(), monkeypatch, [])
+    payment = paid_deposit(space, actor, intent="pi_late")
+    refund = Refund.objects.create(
+        payment=payment, amount=payment.amount, currency=payment.currency, provider="stripe", created_by=actor,
+        dispatch_requested=True, status="failed", settled_at=timezone.now(),
+        last_sent_at=timezone.now() if sent else None)  # never sent: the provider refused it outright
+    if second:
+        Refund.objects.create(payment=payment, amount=Decimal(payment.amount), currency=payment.currency,
+                              provider="stripe", created_by=actor, status="succeeded", external_refund_id="re_2")
+
+    apply_stripe_refund_event(space, _event(payment, refund), provider=payment.stripe_provider)
+
+    refund.refresh_from_db()
+    assert refund.status == ("succeeded" if booked else "failed")
+    assert AuditLog.objects.filter(action="payment.refund_duplicate").exists() == second

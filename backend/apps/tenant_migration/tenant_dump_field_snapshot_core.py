@@ -20,7 +20,7 @@ FORK_EXTRA_FIELD_NAMES = {
     "makerspaces.MembershipTerm": "renewal_credit_review_at",
     "payments.LedgerEntry": "event_id_snapshot",
     "payments.Payment": "event_id_snapshot programme_generation",
-    "payments.Refund": "request_key_hash dispatch_requested dispatch_attempted_at",
+    "payments.Refund": "request_key_hash dispatch_requested dispatch_attempted_at first_sent_at last_sent_at not_found_at",
     "procurement.ToBuyItem": "estimated_currency actual_currency",
     "procurement.ToBuyReceipt": "size_bytes",
     "space_controls.PlatformAnnouncement": (

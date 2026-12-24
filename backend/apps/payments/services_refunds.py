@@ -16,7 +16,7 @@ from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowe
 from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
-from apps.payments.refund_dispatch_lookup import look_up_sent_refund
+from apps.payments.refund_dispatch_lookup import flag_duplicate_refund, follow_sent_refund
 from apps.payments.refund_reversal import record_late_failure
 from apps.payments.resolution import source_for_payment
 from apps.payments.unit_payer_scope import require_payer_in_scope
@@ -43,20 +43,9 @@ def dispatch_refund(refund, *, actor, now=None):
             or (last_attempt and now - last_attempt < DISPATCH_LEASE)):
         return refund, refund.status == Refund.Status.FAILED
     if last_attempt is not None:
-        window_elapsed = now - refund.created_at >= DISPATCH_RETRY_WINDOW
-        readable, found = look_up_sent_refund(refund, actor=actor, now=now, window_elapsed=window_elapsed)
-        if not readable:
-            refund.refresh_from_db()
-            return refund, refund.status == Refund.Status.FAILED
-        if found is not None:
-            external_id, status = found
-            settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)
-            return settled, settled.status == Refund.Status.FAILED
-        if window_elapsed:
-            # Never sent again; the provider's complete list does not know it, so the money is released.
-            refund = settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor,
-                                   only_current_attempt=True)
-            return refund, refund.status == Refund.Status.FAILED
+        decided = follow_sent_refund(refund, actor=actor, now=now, window=DISPATCH_RETRY_WINDOW)
+        if decided is not None:
+            return decided
     sent = _send_to_provider(refund, now)
     if sent is None:
         refund.refresh_from_db()
@@ -180,7 +169,7 @@ def _send_to_provider(refund, now):
             ),
         )
         attempt_at = max(now, timezone.now())
-        if refund.dispatch_attempted_at and attempt_at - refund.created_at >= DISPATCH_RETRY_WINDOW:
+        if refund.dispatch_attempted_at and attempt_at - (refund.first_sent_at or refund.created_at) >= DISPATCH_RETRY_WINDOW:
             return None
         with transaction.atomic():
             lock_makerspaces((payment.makerspace_id,), role="write")
@@ -190,8 +179,9 @@ def _send_to_provider(refund, now):
             ).first()
             if locked is None:
                 return None
-            locked.dispatch_attempted_at = attempt_at
-            locked.save(update_fields=["dispatch_attempted_at"])
+            locked.dispatch_attempted_at = locked.last_sent_at = attempt_at
+            locked.first_sent_at, locked.not_found_at = locked.first_sent_at or attempt_at, None
+            locked.save(update_fields=["dispatch_attempted_at", "first_sent_at", "last_sent_at", "not_found_at"])
         refund.dispatch_attempted_at = attempt_at
         return provider.create_refund(source, request), False
     except (DatabaseError, ValidationError, SourceMigrationGateError):
@@ -254,7 +244,9 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
         if external_refund_id and not locked.external_refund_id:
             locked.external_refund_id = external_refund_id
             fields.append("external_refund_id")
-        if locked.status != Refund.Status.PENDING:
+        # A released refund the provider made after all: its id is bound here for the first time.
+        late = bool(fields) and locked.status == Refund.Status.FAILED and status == Refund.Status.SUCCEEDED
+        if locked.status != Refund.Status.PENDING and not late:
             if fields:
                 locked.save(update_fields=fields)
             if status == Refund.Status.FAILED and locked.status == Refund.Status.SUCCEEDED:
@@ -285,6 +277,8 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
             from apps.payments.notifications import notify_payment
             notify_payment(locked.payment, "refund_issued", refund=locked)
             notify_approved(cases)
+            if late:
+                flag_duplicate_refund(locked, actor=actor)
         else:
             # Synchronous refusal or a later webhook: the approved case goes back to
             # staff for a retry or a decline (R2), whichever path reports the failure.

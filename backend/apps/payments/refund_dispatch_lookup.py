@@ -1,5 +1,6 @@
-"""Ask the provider about a refund that was already sent once, before anything else is done with it."""
+"""A refund that was already sent once is asked about before anything else is done with it."""
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -10,6 +11,40 @@ from apps.payments.models import Refund
 from apps.payments.resolution import source_for_payment
 
 logger = logging.getLogger("apps.payments.services_refunds")
+# One empty list never releases money: a second one, at least this much later, must agree.
+CONFIRM_AFTER = timedelta(hours=1)
+
+
+def follow_sent_refund(refund, *, actor, now, window):
+    """(refund, failed) once this attempt is decided; None when the same request may be sent again.
+
+    `window` is the life of the provider's key: nothing is sent after it has passed since the FIRST
+    send, and nothing is released before it has passed since the LAST one."""
+    from apps.payments.services_refunds import settle_refund
+
+    if refund.last_sent_at is None:  # sent before this was recorded
+        refund.last_sent_at = refund.dispatch_attempted_at
+        Refund.objects.filter(pk=refund.pk, last_sent_at__isnull=True).update(last_sent_at=refund.last_sent_at)
+    resend_closed = now - (refund.first_sent_at or refund.created_at) >= window
+    readable, found = look_up_sent_refund(refund, actor=actor, now=now, window_elapsed=resend_closed)
+    if not readable:
+        refund.refresh_from_db()
+        return refund, refund.status == Refund.Status.FAILED
+    if found is not None:
+        external_id, status = found
+        settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)
+        return settled, settled.status == Refund.Status.FAILED
+    if not resend_closed:
+        return None
+    silent = now - refund.last_sent_at >= window
+    if silent and refund.not_found_at and now - refund.not_found_at >= CONFIRM_AFTER:
+        refund = settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor,
+                               only_current_attempt=True)
+        return refund, refund.status == Refund.Status.FAILED
+    _back_off(refund, actor, now, "provider_key_window_elapsed",
+              **({"not_found_at": now} if silent and not refund.not_found_at else {}))
+    refund.refresh_from_db()
+    return refund, False
 
 
 def look_up_sent_refund(refund, *, actor, now, window_elapsed):
@@ -26,12 +61,12 @@ def look_up_sent_refund(refund, *, actor, now, window_elapsed):
         return False, None
 
 
-def _back_off(refund, actor, now, reason):
+def _back_off(refund, actor, now, reason, **marks):
     with transaction.atomic():
         if not Refund.objects.filter(
             pk=refund.pk, dispatch_requested=True, status=Refund.Status.PENDING,
             external_refund_id=refund.external_refund_id, dispatch_attempted_at=refund.dispatch_attempted_at,
-        ).update(dispatch_attempted_at=max(now, timezone.now())):
+        ).update(dispatch_attempted_at=max(now, timezone.now()), **marks):
             return
         payment = refund.payment
         # Once per reason: an unreadable provider is asked again for as long as it takes.
@@ -41,3 +76,16 @@ def _back_off(refund, actor, now, reason):
         ).exists():
             audit.record(actor, "payment.refund_dispatch_blocked", makerspace=payment.makerspace, target=payment,
                          meta={"refund_id": refund.pk, "provider": refund.provider, "reason": reason})
+
+
+def flag_duplicate_refund(refund, *, actor):
+    """A released refund arrived after all and a second one was sent meanwhile: staff are told."""
+    from apps.payments.refund_policy import refund_principal
+
+    payment = refund.payment
+    returned = Refund.counted_total(payment)
+    if refund.capture_payment_key or returned <= refund_principal(payment):
+        return
+    audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
+                 meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
+                       "currency": refund.currency})

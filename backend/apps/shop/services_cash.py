@@ -117,4 +117,7 @@ def confirm_cash(session, *, actor):
     if not (rbac.can(actor, rbac.Action.MANAGE_SHOP, space_id) or rbac.can(actor, rbac.Action.RECORD_PAYMENT,
                                                                             space_id)):
         raise ShopRefused("cash_session_check", gettext("Only a shop manager or finance staff can confirm a cash-up."))
+    from apps.makerspaces.member_unit_scope import require_space_wide_any
+    # Decision 2304: the drawer holds the takings of every unit.
+    require_space_wide_any(actor, space_id, (rbac.Action.MANAGE_SHOP, rbac.Action.RECORD_PAYMENT))
     return _finish(session, actor)

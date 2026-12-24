@@ -13,7 +13,6 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_sche
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
 
@@ -113,9 +112,11 @@ class ShopCashSessionListView(APIView):
                    tags=TAGS, summary="List cash drawer sessions", parameters=PAGE,
                    responses={200: page_schema("ShopCashSessionPage", ShopCashSessionSerializer), **ERRORS})
     def get(self, request, makerspace_id):
+        from apps.makerspaces.member_unit_scope import holds_space_wide
+
         space = require_feature(staff_space(request.user, makerspace_id, SELL), "shop.cash_up")
         rows = ShopCashSession.objects.filter(makerspace=space)
-        if not rbac.can(request.user, MANAGE, space.pk):
+        if not holds_space_wide(request.user, space.pk, (MANAGE,)):  # past takings span every unit (decision 2304)
             unfinished = Q(status__in=(ShopCashSession.Status.OPEN, ShopCashSession.Status.CLOSING))
             rows = rows.filter(Q(opened_by=request.user) | unfinished)
         return page(request, rows, ShopCashSessionSerializer)
@@ -154,7 +155,8 @@ class ShopCashSessionConfirmView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, request=None, responses={200: ShopCashSessionSerializer, **ERRORS},
-                   summary="Second-person check of a cash-up")
+                   summary="Second-person check of a cash-up",
+                   description="Staff limited to one unit get 403 `unit_scope_forbids`: the count holds every unit's sales.")
     def post(self, request, pk):
         from .services_cash import confirm_cash
         confirmed = confirm_cash(_session(request, pk), actor=request.user)
@@ -167,13 +169,17 @@ class ShopReportView(APIView):
     @extend_schema(tags=TAGS, parameters=[OpenApiParameter("from", str, OpenApiParameter.QUERY),
                                           OpenApiParameter("to", str, OpenApiParameter.QUERY)],
                    responses={200: ShopReportSerializer, **ERRORS},
-                   summary="Shop money and sales for the Shop Manager (no view_finance needed, #137)")
+                   summary="Shop money and sales for the Shop Manager (no view_finance needed, #137)",
+                   description="Totals of the whole space: staff limited to one unit get 403 `unit_scope_forbids`.")
     def get(self, request, makerspace_id):
         from apps.makerspaces.local_time import local_day_bounds
         from apps.operations.reports_shop import shop_summary
         from datetime import date
 
+        from apps.makerspaces.member_unit_scope import require_space_wide
+
         space = staff_space(request.user, makerspace_id, MANAGE)
+        require_space_wide(request.user, space.pk, MANAGE)  # the sales of every unit (decisions 2204, 2304)
         raw_start, raw_end = request.query_params.get("from"), request.query_params.get("to")
         try:
             start = local_day_bounds(space, date.fromisoformat(raw_start))[0] if raw_start else None

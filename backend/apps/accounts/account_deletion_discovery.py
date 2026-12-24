@@ -90,43 +90,35 @@ def tenant_ids(user):
     if model is not None:
         result.update(every_row(model).filter(member__isnull=True, requester=user)
                       .values_list("makerspace_id", flat=True))
-    # E-mail logs that predate recipient FKs. Mapped PII must be read through the model boundary; SQL equality would
-    # compare ciphertext.
-    address = user.email.strip().lower()
-    if getattr(user, "deletion_email_ciphertext", ""):
-        from apps.makerspaces.secrets import decrypt_value
-        address = decrypt_value(user.deletion_email_ciphertext).strip().lower()
-    email_log = _model("integrations.EmailLog")
-    from apps.accounts.models import User
-    exclusive = address and not User.objects.exclude(pk=user.pk).filter(email__iexact=address).exists()
-    if email_log is not None and exclusive:
-        for row in every_row(email_log).filter(recipient__isnull=True).exclude(makerspace__isnull=True).only(
-            "makerspace_id", "to_email",
-        ).iterator():
-            if row.to_email.strip().lower() == address:
-                result.add(row.makerspace_id)
-    result |= _confirmed_address_tenants(user)
+    result |= _own_address_tenants(user)
     from apps.accounts.models_account_purge import AccountPurgeObject
     result.update(AccountPurgeObject.objects.filter(user=user).values_list("makerspace_id", flat=True))
     return result - {None}
 
 
-def _confirmed_address_tenants(user):
-    """Spaces that know the person only by an address: records made without signing in, "invite me" forms and
-    recipients of report schedules. Only a confirmed address counts (decision 2287)."""
-    from apps.accounts.address_records import address_tenants, confirmed_address
-    address = confirmed_address(user)
-    if not address:
+def _own_address_tenants(user):
+    """Spaces that know the person only by an address: records made without signing in, "invite me" forms, recipients
+    of report schedules and mails logged without an account. Only a proven address counts (decision 2287)."""
+    from apps.accounts.address_ownership import OwnAddresses
+    from apps.accounts.address_records import address_tenants
+    own = OwnAddresses(user)
+    if not own:
         return set()
-    result = address_tenants(address)
+    result = address_tenants(own)
+    # Encrypted addresses are read through the model; an SQL comparison would see ciphertext.
     invitations = _model("makerspaces.InvitationRequest")
     if invitations is not None:
-        result.update(row.makerspace_id for row in every_row(invitations).only("makerspace_id", "email").iterator()
-                      if row.email.strip().lower() == address)
+        rows = every_row(invitations).only("makerspace_id", "email", "created_at")
+        result.update(row.makerspace_id for row in rows.iterator() if own.owns(row.email, row.created_at))
     schedules = _model("operations.ReportSchedule")
     if schedules is not None:
-        result.update(space for space, emails in every_row(schedules).values_list("makerspace_id", "recipient_emails")
-                      if address in {str(email).strip().lower() for email in emails or []})
+        rows = every_row(schedules).values_list("makerspace_id", "recipient_emails", "updated_at")
+        result.update(space for space, emails, when in rows if any(own.owns(email, when) for email in emails or []))
+    logs = _model("integrations.EmailLog")
+    if logs is not None:
+        rows = every_row(logs).filter(recipient__isnull=True).exclude(makerspace__isnull=True)
+        result.update(row.makerspace_id for row in rows.only("makerspace_id", "to_email", "created_at").iterator()
+                      if own.owns(row.to_email, row.created_at))
     return result
 
 

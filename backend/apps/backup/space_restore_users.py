@@ -77,8 +77,9 @@ def rescrub_deleted_accounts(makerspace, user_ids):
     """Re-run the tenant scrub for every referenced account already erased here."""
     from django.db.models import Q
 
-    from apps.accounts.account_purge import deleted_username, recorded_address
+    from apps.accounts.account_purge import deleted_username
     from apps.accounts.account_purge_scrub import scrub_tenant
+    from apps.accounts.address_ownership import OwnAddresses
 
     erased = User.objects.filter(pk__in=user_ids, deletion_requested_at__isnull=False).filter(
         Q(account_purged_at__isnull=False)
@@ -86,6 +87,6 @@ def rescrub_deleted_accounts(makerspace, user_ids):
     ).distinct().order_by("pk")
     count = 0
     for user in erased:
-        scrub_tenant(user, makerspace.pk, username=deleted_username(user), address=recorded_address(user))
+        scrub_tenant(user, makerspace.pk, username=deleted_username(user), own=OwnAddresses(user))
         count += 1
     return count

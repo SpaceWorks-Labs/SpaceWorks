@@ -155,10 +155,10 @@ def _attempt(request):
             raise DeletionBlocked(blockers)
         writable = {space.pk for space in spaces if space.archived_at is None}
         list(lock_makerspace_rows(writable, role="write"))
-        from apps.accounts.address_records import confirmed_address
+        from apps.accounts.address_ownership import OwnAddresses
         from apps.accounts.repeating_ends import end_repeating
         from apps.accounts.staff_identity import actor_ids_for
-        end_repeating(actor_ids_for(user), ids, actor=user, address=confirmed_address(user))
+        end_repeating(actor_ids_for(user), ids, actor=user, own=OwnAddresses(user))
         _depart(user, spaces, organizations, now)
         user.is_active = False
         user.set_unusable_password()

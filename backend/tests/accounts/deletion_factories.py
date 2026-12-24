@@ -18,6 +18,15 @@ def identity():
     return User.objects.create_user(username=f"delete-{uuid4().hex}")
 
 
+def moved_in_control(user, address):
+    """What ``/control/`` leaves behind when it changes a confirmed address: the new one unproven, the old in the audit."""
+    from apps.accounts.audit_events import fingerprint, record_auth_event
+    old, user.email = user.email, address
+    user.save(update_fields=["email"])
+    record_auth_event(None, "auth.email_changed", target=user, meta={
+        "previous_email_hash": fingerprint(old), "via": "control", "previous_confirmed": True})
+
+
 def space():
     slug = f"delete-{uuid4().hex}"
     return Makerspace.objects.create(name=slug, slug=slug)

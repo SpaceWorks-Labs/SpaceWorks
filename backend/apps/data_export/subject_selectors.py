@@ -9,7 +9,8 @@ from django.apps import apps
 from django.db.models import BooleanField, ExpressionWrapper, Q
 
 from apps.accounts import rbac
-from apps.accounts.address_records import address_pks, confirmed_address
+from apps.accounts.address_ownership import OwnAddresses
+from apps.accounts.address_records import address_pks
 from apps.accounts.staff_identity import actor_ids_for
 from apps.backup.capture_managers import every_row
 
@@ -138,8 +139,8 @@ def subject_query(model, user, makerspace_id):
         own = Q()
         for path in paths:
             own |= Q(**{f"{path}_id__in": ids})
-    # Decision 2287: records made without signing in, by the person's confirmed address; deletion clears the same rows.
-    typed = address_pks(label, confirmed_address(user), makerspace_id)
+    # Decision 2287: records made without signing in, by an address the person confirmed; deletion clears the same rows.
+    typed = address_pks(label, OwnAddresses(user), makerspace_id)
     predicate = DATASET_SPECS[label][1]
     query = every_row(model).filter(own | Q(pk__in=typed)).filter(predicate.as_q(makerspace_id))
     if typed:  # the whole row is theirs, although no account column says so

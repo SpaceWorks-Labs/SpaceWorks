@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
-from apps.accounts.address_records import confirmed_address
+from apps.accounts.address_ownership import confirmed_address
 from apps.audit import services as audit
 from apps.makerspaces.guest_pass_day import require_on_sale, sell_day_pass
 from apps.makerspaces.guest_pass_invites import invite_key

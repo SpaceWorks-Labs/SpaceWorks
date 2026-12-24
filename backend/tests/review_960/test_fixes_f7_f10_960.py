@@ -68,7 +68,7 @@ def test_answer_audit_notices_a_changed_value_on_an_entry_without_an_id():
 def test_account_purge_audits_the_erasure_of_application_answers():
     from apps.accounts.account_purge_scrub import scrub_tenant
     space, _, applicant, _, _, _ = admitted("rev960-purge")
-    scrub_tenant(applicant, space.pk, username="gone", address="")
+    scrub_tenant(applicant, space.pk, username="gone")
     entry = AuditLog.objects.get(action="membership.answers_changed", meta__via="account_purge")
     assert entry.meta["changed_keys"] == ["why"] and "Build a robot" not in json.dumps(entry.meta)
 

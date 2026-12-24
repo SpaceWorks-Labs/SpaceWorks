@@ -10,7 +10,6 @@ from django.conf import settings
 from django.db.models import Q
 
 from apps.accounts.account_deletion_discovery import _model
-from apps.accounts.address_records import confirmed_address
 from apps.accounts.erasure_catalog import scrub_catalogued
 from apps.accounts.models_account_purge import AccountPurgeObject
 from apps.backup.capture_managers import every_row
@@ -28,12 +27,6 @@ def _scrub(rows, values):
         for field, value in fields.items():
             setattr(row, field, value)
         row.save(update_fields=list(fields))
-
-
-def only_theirs(user, address):
-    """The recorded address belongs to this account and to no other one. Enough only for the mails we sent to it."""
-    from apps.accounts.models import User
-    return bool(address and not User.objects.exclude(pk=user.pk).filter(email__iexact=address).exists())
 
 
 def _imported_rows(user, makerspace_id):
@@ -57,17 +50,17 @@ def _minor_records(user, makerspace_id):
     })
 
 
-def _invitation_requests(makerspace_id, confirmed):
-    """Public "invite me" forms name no account; only an address the person confirmed is theirs (decision 2287)."""
-    if not confirmed:
+def _invitation_requests(makerspace_id, own):
+    """Public "invite me" forms name no account; only one with an address the person confirmed is theirs (2287)."""
+    if not own:
         return
     rows = _rows("makerspaces.InvitationRequest", makerspace_id=makerspace_id)
-    _scrub([row for row in rows if row.email.strip().lower() == confirmed],
+    _scrub([row for row in rows if own.owns(row.email, row.created_at)],
            {"name": "", "email": "", "phone": "", "message": ""})
 
 
-def scrub_email_logs(user, makerspace_id, address):
-    address_is_exclusive = only_theirs(user, address)
+def scrub_email_logs(user, makerspace_id, own):
+    """Mails to the account, and mails logged without one that went to an address it had confirmed then."""
     rows = _rows("integrations.EmailLog", makerspace_id=makerspace_id)
     values = {"to_email": "", "subject": "", "text_body": "", "html_body": "",
               "provider_message_id": ""}
@@ -75,13 +68,13 @@ def scrub_email_logs(user, makerspace_id, address):
         # Platform logs have no tenant DEK and are excluded from scoped encryption.
         # Read their keyless address projection only for ownership matching; the
         # strict mapped reader correctly refuses persisted non-envelope values.
-        for pk, recipient_id, to_email in rows.values_list("pk", "recipient_id", "to_email").iterator():
-            if recipient_id == user.pk or (recipient_id is None and address_is_exclusive and to_email.strip().lower() == address.lower()):
+        for pk, recipient_id, to_email, when in rows.values_list("pk", "recipient_id", "to_email", "created_at").iterator():
+            if recipient_id == user.pk or (recipient_id is None and own and own.owns(to_email, when)):
                 _scrub(rows.filter(pk=pk), values)
         return
     # Tenant to_email is ciphertext at rest; match only authenticated model reads.
     for row in rows.iterator():
-        if row.recipient_id == user.pk or (row.recipient_id is None and address_is_exclusive and row.to_email.strip().lower() == address.lower()):
+        if row.recipient_id == user.pk or (row.recipient_id is None and own and own.owns(row.to_email, row.created_at)):
             _scrub([row], values)
 
 
@@ -127,8 +120,10 @@ def _import_jobs(user, makerspace_id):
                      meta={"count": erased})
 
 
-def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, aliases=True):
-    """Scrub ``user``'s copies in one tenant, then (``aliases``) every shell merged into them."""
+def scrub_tenant(user, makerspace_id, *, username, own=None, journal_user=None, aliases=True):
+    """Scrub ``user``'s copies in one tenant, then (``aliases``) every shell merged into them.
+
+    ``own`` holds the addresses they proved; it covers the shells, whose own address was scrubbed at merge."""
     from apps.integrations.messaging.purge import purge_user
     purge_user(user, makerspace_id)
     _profiles(user, makerspace_id, journal_user or user)
@@ -168,12 +163,11 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
         erase_space_records(membership)
     _imported_rows(user, makerspace_id)
     _minor_records(user, makerspace_id)
-    confirmed = confirmed_address(user) if address else ""
-    _invitation_requests(makerspace_id, confirmed)
-    scrub_catalogued(user, makerspace_id, address=confirmed)
+    _invitation_requests(makerspace_id, own)
+    scrub_catalogued(user, makerspace_id, own=own)
     from apps.card_designs.erasure import erase_for_user  # ID cards, their files and wallet passes
     erase_for_user(user, makerspace_id)
-    scrub_email_logs(user, makerspace_id, address)
+    scrub_email_logs(user, makerspace_id, own)
     attempts = _model("integrations.PushDeliveryAttempt")
     if attempts is not None:
         # The recipient snapshot still owns history after device reassignment.
@@ -188,6 +182,6 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
     if aliases:
         from apps.accounts.account_deletion_discovery import aliases as merged
         for shell in merged(user)[1:]:
-            # A shell's own address was scrubbed at merge; recipient-linked rows still match.
-            scrub_tenant(shell, makerspace_id, username=username, address="",
+            # Without ``own``: recipient-linked rows still match.
+            scrub_tenant(shell, makerspace_id, username=username,
                          journal_user=journal_user or user, aliases=False)

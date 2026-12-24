@@ -40,29 +40,29 @@ NOT_THEIRS = {
 }
 
 
-def end_repeating(user_ids, makerspace_ids, *, actor, address=""):
+def end_repeating(user_ids, makerspace_ids, *, actor, own=None):
     """End it in these spaces. The caller holds the space rows; running it twice changes nothing.
 
-    ``address`` is the person's own e-mail address in sign-in form, given only when they confirmed it. Pledges made
-    with it without signing in end too: their contact details go, so nobody could be asked to pay (decision 2287).
+    ``own`` holds the e-mail addresses the person proved (``OwnAddresses``). Pledges made with one without signing in
+    end too: their contact details go, so nobody could be asked to pay (decision 2287).
     """
-    end_pledges(user_ids, makerspace_ids, actor=actor, address=address)
-    _end_report_schedules(user_ids, makerspace_ids, actor, address)
+    end_pledges(user_ids, makerspace_ids, actor=actor, own=own)
+    _end_report_schedules(user_ids, makerspace_ids, actor, own)
 
 
-def end_pledges(user_ids, makerspace_ids, *, actor, address=""):
+def end_pledges(user_ids, makerspace_ids, *, actor, own=None):
     from apps.accounts.address_records import address_pks
     from apps.payments.donations.pledges import cancel_locked
     from apps.payments.models import DonationPledge
 
-    typed = {pk for space in makerspace_ids for pk in address_pks("payments.DonationPledge", address, space)}
+    typed = {pk for space in makerspace_ids for pk in address_pks("payments.DonationPledge", own, space)}
     rows = DonationPledge.objects.select_for_update(of=("self",)).filter(
         Q(donor_id__in=user_ids) | Q(pk__in=typed), makerspace_id__in=makerspace_ids).exclude(status=DonationPledge.Status.CANCELLED)
     for pledge in rows.order_by("makerspace_id", "pk"):
         cancel_locked(pledge, actor=actor)
 
 
-def _end_report_schedules(user_ids, makerspace_ids, actor, address):
+def _end_report_schedules(user_ids, makerspace_ids, actor, own):
     from apps.audit import services as audit
     from apps.operations.models import ReportSchedule
 
@@ -72,8 +72,8 @@ def _end_report_schedules(user_ids, makerspace_ids, actor, address):
         if schedule.is_active and schedule.created_by_id in user_ids:
             schedule.is_active = False
             fields.append("is_active")
-        kept = [email for email in schedule.recipient_emails or [] if email.strip().lower() != address]
-        if address and len(kept) != len(schedule.recipient_emails or []):
+        kept = [email for email in schedule.recipient_emails or [] if not (own and own.owns(email, schedule.updated_at))]
+        if len(kept) != len(schedule.recipient_emails or []):
             schedule.recipient_emails = kept
             fields.append("recipient_emails")
         if fields:

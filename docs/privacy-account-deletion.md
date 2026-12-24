@@ -79,7 +79,12 @@ The purge also blanks what you wrote or what identifies you on these records; th
 **Records made without signing in (decision 2287).** Donations, pledges, shop orders and issue reports that name no
 account are cleared by the same rules when their address is one the account has confirmed. So are invitation requests,
 and the address leaves report schedules. This also holds in a space the person has no other tie to. An address that was
-never confirmed changes nothing, because it may belong to somebody else. Amounts, payments and a donor's name on a tax
+never confirmed changes nothing, because it may belong to somebody else: not as the account's own address, and not as
+one staff typed on a walk-in, which keeps no record of the confirmed owner either. An **earlier** confirmed address
+counts for what was made until the account left it; what a later holder of the mailbox made is theirs. The same rule
+decides about mails logged without an account. It reads the audit log's keyed fingerprints of given-up addresses
+(`apps/accounts/address_ownership.py`), so it does not reach back over a change of `SECRET_KEY` or into another
+deployment. Amounts, payments and a donor's name on a tax
 receipt stay. The deletion screen shows how many such records there are, and the person's own data export holds the same
 rows. Code: `apps/accounts/address_records.py`.
 

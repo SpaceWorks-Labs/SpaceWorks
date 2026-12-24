@@ -159,8 +159,7 @@ def test_stage_a_address_snapshot_finds_and_scrubs_old_address_only_logs():
     old_email = user.email
     row = EmailLog.objects.create(makerspace=tenant, to_email=old_email,
         subject="Private", text_body="Private", html_body="Private")
-    user.email = "replacement@example.test"
-    user.save(update_fields=["email"])
+    f.moved_in_control(user, "replacement@example.test")
     assert purge(user)["purged"] == 1
     row.refresh_from_db()
     assert row.to_email == row.subject == row.text_body == row.html_body == ""

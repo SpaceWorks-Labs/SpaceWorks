@@ -215,6 +215,7 @@ def restore(user, alert):
         # not even open the page where the person sets a new address.
         user.self_registered_at = None
         user.save(update_fields=["email", "self_registered_at"])
-    audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={"restored": restored})
+    audit_events.record_auth_event(user, "auth.email_change_undone", target=user, meta={
+        "restored": restored, "email_hash": audit_events.fingerprint(alert.previous_email)})
     security_alerts.email_moved(user)
     return restored

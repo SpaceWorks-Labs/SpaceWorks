@@ -12,6 +12,7 @@ from apps.accounts.account_purge import _global_rows
 from apps.accounts.account_purge_scrub import scrub_email_logs
 from apps.accounts.account_restore import identifier_fingerprint
 from apps.accounts.account_restore_email import confirm_email
+from apps.accounts.address_ownership import OwnAddresses
 from apps.accounts.models import PasswordResetEnvelope, User
 from apps.accounts.password_reset_crypto import credential_fingerprint, otp_digest
 from apps.accounts.services_password_reset import confirm_password_reset, request_password_reset
@@ -95,7 +96,9 @@ def test_email_scrub_preserves_staff_and_ambiguous_address_only_history():
     logs = [EmailLog.objects.create(recipient=recipient, to_email=member.email,
                 subject="Private subject", text_body="Private body", status="sent")
             for recipient in (member, staff, None)]
-    scrub_email_logs(member, None, member.email)
+    User.objects.filter(pk=member.pk).update(email_verified_at=timezone.now())  # only a proven address counts
+    member.refresh_from_db()
+    scrub_email_logs(member, None, OwnAddresses(member))
     for row in logs:
         row.refresh_from_db()
     assert logs[0].subject == logs[0].to_email == ""

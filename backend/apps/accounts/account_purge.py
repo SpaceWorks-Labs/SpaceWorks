@@ -15,7 +15,7 @@ from django.utils import timezone
 from apps.accounts.account_deletion_discovery import _model, alias_tenant_ids
 from apps.accounts.account_purge_aliases import purge_alias_globals, shred_account_keys
 from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
-from apps.accounts.address_records import confirmed_address
+from apps.accounts.address_ownership import OwnAddresses
 from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.accounts.repeating_ends import end_for_deleted_accounts, end_repeating
@@ -23,7 +23,6 @@ from apps.audit import services as audit
 from apps.backup.capture_managers import every_row
 from apps.core.lock_order import lock_makerspace_rows
 from apps.encryption.write_fence import lock_shared_pii_fences
-from apps.makerspaces.secrets import decrypt_value
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -31,10 +30,6 @@ logger = logging.getLogger(__name__)
 
 def deleted_username(user):
     return user.deletion_username or user.username
-
-
-def recorded_address(user):
-    return decrypt_value(user.deletion_email_ciphertext) if user.deletion_email_ciphertext else user.email
 
 
 @guarded()
@@ -91,9 +86,9 @@ def _scrub(user_id, tenant):
             raise RuntimeError("Account purge scope changed.")
         lock_account_deliveries(aliases, tenant, purge_push=True)
         clear_presentations(None)
-        address = recorded_address(user)
-        end_repeating(aliases, (tenant,), actor=None, address=confirmed_address(user))
-        scrub_tenant(user, tenant, username=deleted_username(user), address=address)
+        own = OwnAddresses(user)
+        end_repeating(aliases, (tenant,), actor=None, own=own)
+        scrub_tenant(user, tenant, username=deleted_username(user), own=own)
         progress.get_or_create(user=user, makerspace=space)
         audit.record(None, "account.tenant_identity_scrubbed", makerspace=space, target=user)
 
@@ -162,7 +157,6 @@ def _global_rows(user):
     installation = _model("notifications.BrowserFirebaseInstallation")
     if installation is not None:
         every_row(installation).filter(user=user).delete()
-    address = recorded_address(user)
     EmailVerificationChallenge.objects.filter(user=user).delete()
     PhoneVerificationChallenge.objects.filter(user=user).delete()
     MFAChallenge.objects.filter(user=user).delete()
@@ -190,7 +184,7 @@ def _global_rows(user):
     from apps.accounts.profile_photo_storage import remove as remove_profile_photo
     remove_profile_photo(user, audit_removal=False)
     # Platform-addressed logs have no tenant gate. Tenant logs were scrubbed above.
-    scrub_email_logs(user, None, address)
+    scrub_email_logs(user, None, OwnAddresses(user))
     for label in ("integrations.PushDevice", "notifications.NotificationInboxRow"):
         model = _model(label)
         if model is not None:

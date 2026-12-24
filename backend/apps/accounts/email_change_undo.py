@@ -78,7 +78,9 @@ def changed_in_control(request, user, before):
     _open(user).update(used_at=timezone.now())
     audit_events.record_auth_event(request.user, "auth.email_changed", target=user, meta={
         "email_hash": audit_events.fingerprint(user.email),
-        "previous_email_hash": audit_events.fingerprint(before.email), "via": "control"})
+        "previous_email_hash": audit_events.fingerprint(before.email), "via": "control",
+        # The account's own proof of the old address: deletion still finds what was made under it (address_records).
+        "previous_confirmed": bool(before.email_verified_at and not user.is_walk_in)})
     device_memory.restore(device)
     if own:
         request.session["credential_generation"] = user.credential_generation

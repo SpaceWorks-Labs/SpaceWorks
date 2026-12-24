@@ -10,6 +10,7 @@ from apps.accounts.account_deletion_discovery import tenant_ids
 from apps.accounts.address_records import address_counts
 from apps.accounts.models import User
 from apps.data_export.subject_selectors import subject_query
+from apps.integrations.models import EmailLog
 from apps.maintenance.models import IssueReport
 from apps.makerspaces.models import InvitationRequest
 from apps.operations.models import ReportSchedule
@@ -105,3 +106,46 @@ def test_the_preview_and_the_data_export_cover_the_same_records():
     User.objects.filter(pk=person.pk).update(email_verified_at=None)
     person.refresh_from_db()
     assert not subject_query(Donation, person, space.pk).exists()
+
+
+def test_records_under_an_earlier_confirmed_address_go_and_a_later_holders_stay():
+    person, space, elsewhere = account(), f.space(), f.space()
+    old = person.email
+    rows = _records(space, old)
+    f.moved_in_control(person, "moved@example.test")
+    later = account()  # the next owner of the mailbox
+    User.objects.filter(pk=later.pk).update(email=old)
+    later.refresh_from_db()
+    theirs = _gift(elsewhere, old)
+    assert tenant_ids(person) == {space.pk}
+    assert address_counts(person)["donations"] == 2 and address_counts(later)["donations"] == 1
+    assert set(subject_query(Donation, person, space.pk).values_list("pk", flat=True)) == {rows["gift"].pk, rows["receipt"].pk}
+    assert not subject_query(Donation, later, space.pk).exists()
+    assert purge(due(person))["purged"] == 1
+    _fresh({**rows, "theirs": theirs})
+    assert rows["gift"].donor_email == rows["order"].guest_email == rows["report"].reporter_email == rows["form"].email == ""
+    assert (theirs.donor_name, theirs.donor_email) == ("Private", old)
+
+
+def test_a_walk_in_with_the_same_typed_address_keeps_nothing_from_being_erased():
+    """unit-scope-2-r3 F4: staff typed the owner's address on a walk-in; that proves nothing."""
+    person, space = account(), f.space()
+    walk_in = account(verified=False)
+    User.objects.filter(pk=walk_in.pk).update(is_walk_in=True, email=person.email)
+    log = EmailLog.objects.create(makerspace=space, to_email=person.email, subject="Private")
+    platform = EmailLog.objects.create(to_email=person.email, subject="Private")
+    to_walk_in = EmailLog.objects.create(makerspace=space, recipient=walk_in, to_email=person.email, subject="Theirs")
+    assert tenant_ids(person) == {space.pk}
+    assert purge(due(person))["purged"] == 1
+    _fresh({"log": log, "platform": platform, "to_walk_in": to_walk_in})
+    assert log.to_email == log.subject == platform.to_email == platform.subject == ""
+    assert to_walk_in.subject == "Theirs"
+
+
+def test_an_unconfirmed_accounts_deletion_leaves_mails_that_name_no_account():
+    person, space = account(verified=False), f.space()
+    log = EmailLog.objects.create(makerspace=space, to_email=person.email, subject="Another person's")
+    f.request(person, space)
+    assert purge(due(person))["purged"] == 1
+    _fresh({"log": log})
+    assert log.subject == "Another person's"

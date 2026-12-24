@@ -34,6 +34,8 @@ def archived(settings):
     user.deletion_purge_after = timezone.now() - timedelta(days=1)
     user.deletion_email_ciphertext = encrypt_value(user.email)
     user.save()
+    User.objects.filter(pk=user.pk).update(email_verified_at=timezone.now())  # saving a new address clears the stamp
+    user.refresh_from_db()
     return user
 
 
@@ -175,8 +177,7 @@ def test_crash_after_byte_delete_resumes_quota_once(archived, monkeypatch):
 def test_address_snapshot_discovers_unlinked_delivery_tenant(archived):
     tenant = f.space()
     EmailLog.objects.create(makerspace=tenant, to_email=archived.email, subject="Private")
-    archived.email = "changed@example.test"
-    archived.save(update_fields=["email"])
+    f.moved_in_control(archived, "changed@example.test")
     assert tenant.pk in purge.alias_tenant_ids(archived)
     assert run(archived)["purged"] == 1
 

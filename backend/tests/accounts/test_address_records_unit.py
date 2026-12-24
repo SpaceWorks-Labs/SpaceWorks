@@ -2,18 +2,19 @@
 from types import SimpleNamespace as Row
 
 from apps.accounts import address_records as records
+from apps.accounts.address_ownership import confirmed_address
 from apps.accounts.erasure_catalog import SCRUBBED
 
 
 def _tables(monkeypatch, **tables):
-    monkeypatch.setattr(records, "address_rows", lambda label, address, space=None: [
-        row for row in tables.get(label.rpartition(".")[2], []) if address and row.address == address])
+    monkeypatch.setattr(records, "address_rows", lambda label, own, space=None: [
+        row for row in tables.get(label.rpartition(".")[2], []) if own and row.address == getattr(own, "current", own)])
 
 
 def test_only_a_confirmed_address_counts_and_in_sign_in_form():
-    assert records.confirmed_address(Row(email=" Ada@Example.test ", email_verified_at=None)) == ""
-    assert records.confirmed_address(Row(email=" Ada@Example.test ")) == ""
-    assert records.confirmed_address(Row(email=" Ada@Example.test ", email_verified_at="2026-01-01")) == "ada@example.test"
+    assert confirmed_address(Row(email=" Ada@Example.test ", email_verified_at=None)) == ""
+    assert confirmed_address(Row(email=" Ada@Example.test ")) == ""
+    assert confirmed_address(Row(email=" Ada@Example.test ", email_verified_at="2026-01-01")) == "ada@example.test"
 
 
 def test_nothing_is_read_without_an_address():

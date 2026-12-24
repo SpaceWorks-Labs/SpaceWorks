@@ -10,7 +10,6 @@ import { PeoplesChoicePayouts } from './PeoplesChoicePayouts';
 import { usePeoplesChoice, type PeoplesChoiceSettings } from './peoplesChoiceApi';
 import type { Prize, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const stateLabels = (): Record<PeoplesChoiceSettings['state'], string> => ({
@@ -30,7 +29,7 @@ export function PeoplesChoicePanel({ scope, payouts, timezone }: { scope: Scope;
       <div className="flex flex-wrap items-center gap-2"><h3 className="title-section">{t`People’s choice`}</h3><StatusPill label={stateLabels()[row.state]} tone={row.state === 'open' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{t`Signed-in members vote once for their favourite public gallery project. It is an extra award beside judging, which it never changes. Nobody but staff sees a count until you publish.`}</p></div></div>
     <ErrorBlock error={save.error || (!confirm && publish.error)} />
-    {final ? <LiveStatus className="text-sm text-muted">{t`Published. The settings and ballots are final.`}</LiveStatus>
+    {final ? <p className="text-sm text-muted">{t`Published. The settings and ballots are final.`}</p>
       : <SettingsForm key={row.version} row={row} scope={scope} timezone={timezone} pending={save.isPending} onSave={fields => save.mutate({ version: row.version, fields })} />}
     {row.enabled || final ? <p className="text-sm">{plural(ph({ ballots: row.ballots }), { one: "# ballot counted.", other: "# ballots counted." })}</p> : null}
     {standings.data ? <Standings data={standings.data} /> : <ErrorBlock error={standings.error} />}

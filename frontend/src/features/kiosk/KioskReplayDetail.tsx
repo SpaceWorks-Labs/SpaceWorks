@@ -6,7 +6,6 @@ import { evidenceErrorText } from "../staff/evidenceUi";
 import type { RecoveryReplay } from "./useKioskReplays";
 import { replayGuidance, replayResolutionLabel } from "./replayRecoveryGuidance";
 import { BoxArt } from "../../components/BoxSpinner";
-import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function KioskReplayDetail({ row }: { row: RecoveryReplay }) {
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +30,7 @@ export function KioskReplayDetail({ row }: { row: RecoveryReplay }) {
     {row.evidence_id && row.can_view_evidence ? <button type="button" className="desk-button-brand" disabled={pending} onClick={() => { void preview(); }}>{pending ? <><BoxArt size={16} mono />{t`Loading evidence…`}</> : t`Preview failed evidence`}</button> : null}
     {url ? <a className="desk-button-brand" href={url} target="_blank" rel="noopener noreferrer">{t`Open failed evidence photo`}</a> : null}
     {error ? <p role="alert" className="text-danger">{error}</p> : null}
-    {row.resolution_code ? <LiveStatus>{t`Resolved: ${ph({ replayResolutionLabel: replayResolutionLabel(row.resolution_code) })} · ${ph({ resolvedByDisplay: row.resolved_by_display ?? "" })}`}
-      {row.replacement_command_id ? t` · replacement ${ph({ replacementCommandId: row.replacement_command_id })}` : ""}</LiveStatus> : null}
+    {row.resolution_code ? <p>{t`Resolved: ${ph({ replayResolutionLabel: replayResolutionLabel(row.resolution_code) })} · ${ph({ resolvedByDisplay: row.resolved_by_display ?? "" })}`}
+      {row.replacement_command_id ? t` · replacement ${ph({ replacementCommandId: row.replacement_command_id })}` : ""}</p> : null}
   </div>;
 }

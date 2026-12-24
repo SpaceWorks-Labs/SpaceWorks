@@ -8,7 +8,7 @@ import { useContext, useRef, useState } from "react";
 import { staffRequest, StructuredApiError } from "../../lib/api";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { useIntakeScope } from "../inventory/useIntakeScope";
-import { formatDateTime } from "../../lib/format";
+import { useEventWindow } from "../events/EventTimeInput";
 import { StaffListContext } from "./StaffListContext";
 import { bookingAccess } from "./bookingStaffPermissions";
 import { StaffBookingReadiness } from "./BookingReadiness";
@@ -58,11 +58,6 @@ type LinkBody = {
 };
 type Scope = { makerspaceId: number; eventId: number; readOnly: boolean; active?: boolean };
 
-function displayWindow(window: Window) {
-  const format = (value: string) => formatDateTime(value);
-  return `${format(window.starts_at)} – ${format(window.ends_at)}`;
-}
-
 export function EventVenueBookingPanel(props: Scope) {
   const { actorId, makerspace, actions, isSuperadmin } = useContext(StaffListContext);
   const modules = makerspace?.enabled_modules;
@@ -74,6 +69,7 @@ export function EventVenueBookingPanel(props: Scope) {
 }
 
 function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true, context }: Scope & { actorId: number; context: ReturnType<typeof useIntakeScope>["context"] }) {
+  const eventWindowText = useEventWindow();
   const client = useQueryClient();
   const crossLink = useCrossLink();
   const [open, setOpen] = useState(false);
@@ -181,12 +177,12 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
         {/* EB8: the linked booking opens in its room's agenda in Bookings. */}
         {bookingLink ? <RouteLink className="desk-button w-fit" href={bookingLink}>{t`Open the booking in Bookings`}</RouteLink> : null}
         {link.history?.length ? <p>{t`Earlier bookings kept on record: ${ph({ history: link.history.map(row => `#${row.booking_id} (${row.status})`).join(", ") })}`}</p> : null}
-        <p>{t`Event: ${ph({ eventWindow: displayWindow(link.event_window) })}`}</p>
-        <p>{t`Booking: ${ph({ bookingWindow: displayWindow(link.booking_window) })}`}</p>
-        {link.reservation_state === "pending" ? <LiveStatus>{t`The room booking is awaiting approval.`}</LiveStatus> : null}
-        {link.reservation_state === "unavailable" ? <LiveStatus>{t`The linked booking no longer reserves the room. Review the venue with staff.`}</LiveStatus> : null}
+        <p>{t`Event: ${ph({ eventWindow: eventWindowText(link.event_window) })}`}</p>
+        <p>{t`Booking: ${ph({ bookingWindow: eventWindowText(link.booking_window) })}`}</p>
+        {link.reservation_state === "pending" ? <p>{t`The room booking is awaiting approval.`}</p> : null}
+        {link.reservation_state === "unavailable" ? <p>{t`The linked booking no longer reserves the room. Review the venue with staff.`}</p> : null}
         {link.reservation_state === "historical" ? <p>{t`This booking is retained for history.`}</p> : null}
-        {link.sync === "different" ? <LiveStatus>{t`The event and booking times differ. Review both schedules.`}</LiveStatus> : null}
+        {link.sync === "different" ? <p>{t`The event and booking times differ. Review both schedules.`}</p> : null}
         <EventVenueNotices eventStatus={link.event_status} coverage={link.coverage} reservationState={link.reservation_state}
           bookingId={link.current_booking_id} spaceId={link.current_space_id} conflicts={link.conflicts} />
       </div> : null}
@@ -223,7 +219,7 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
               setBookingId(Number(event.target.value)); setConfirmed(false); setCandidate(0);
             }}>
               <option value={0}>{t`Select a booking`}</option>
-              {choices.map(booking => <option key={booking.id} value={booking.id}>#{booking.id} · {displayWindow(booking)} · {booking.status === "pending" ? t`Pending` : t`Confirmed`}</option>)}
+              {choices.map(booking => <option key={booking.id} value={booking.id}>#{booking.id} · {eventWindowText(booking)} · {booking.status === "pending" ? t`Pending` : t`Confirmed`}</option>)}
             </select></label>
             <EventPanelPager page={bookingPage} count={bookings.data?.count} next={bookings.data?.next}
               setPage={next => { setBookingPage(next); setBookingId(0); setConfirmed(false); }} />

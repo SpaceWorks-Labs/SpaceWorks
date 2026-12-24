@@ -2,7 +2,6 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
-import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStaffHref } from "./crossLinks/staffHref";
 export type DomainStatus = "pending" | "verified" | "failed";
 export type DomainRecord = { host: string; type: "TXT"; value: string };
@@ -16,8 +15,8 @@ export function CustomDomainGuide({ domain, record, status }: {
   const href = useStaffHref();
   return <div className="grid min-w-0 gap-3">
     {verified ? <p className="text-sm text-ink">
-      {t`This domain is verified: sign-in, the staff console and browser API calls from it are trusted.`}</p> : <LiveStatus className="text-sm text-ink">
-      {t`Until the domain is verified it gets no trust: no sign-in or staff console from it, and browsers on it cannot call the API (CORS). Visitors keep using the space's usual address meanwhile.`}</LiveStatus>}
+      {t`This domain is verified: sign-in, the staff console and browser API calls from it are trusted.`}</p> : <p className="text-sm text-ink">
+      {t`Until the domain is verified it gets no trust: no sign-in or staff console from it, and browsers on it cannot call the API (CORS). Visitors keep using the space's usual address meanwhile.`}</p>}
     <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted">
       <li><Trans>Point <code>{domain}</code> at this deployment (a CNAME, or A/AAAA records), or at your own SpaceWorks frontend that talks to this API.</Trans></li>
       <li><Trans>Serve it over HTTPS with a valid certificate for <code>{domain}</code>, and forward both the public site and <code>/admin</code> to the frontend.</Trans></li>

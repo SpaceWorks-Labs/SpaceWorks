@@ -20,7 +20,6 @@ import { EquipmentSubjectReport } from "./EquipmentSubjectReport";
 import { RelatedFactsPanel } from "./RelatedFactsPanel";
 import { StaffEquipmentProposal } from "./StaffEquipmentProposal";
 import { useStaffIntakeOwners } from "./useStaffIntakeOwners";
-import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspaceId: number; spaceId: number; space: BookableSpace;
   /** Payment reconciliation is a space-manager power; a resource grant alone does not carry it. */
@@ -73,8 +72,8 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
           {space.kind === "machine" ? <EventLinkToggle makerspaceId={makerspaceId} kind="booking" id={booking.id} eventTitle={booking.event?.title} /> : null}
           {booking.is_house ? <p className="text-sm">{t`House booking (no member, no charge)`}</p> : null}
           {booking.organization_name ? <p className="text-sm">{t`For organization: ${ph({ organizationName: booking.organization_name })}`}</p> : null}
-          {booking.linked_event?.event_status === "cancelled" && ["pending", "confirmed"].includes(booking.status) ? <LiveStatus className="text-sm">
-            {t`The linked event was cancelled. This booking and its charges are kept; cancel it here if the room is no longer needed.`}</LiveStatus> : null}
+          {booking.linked_event?.event_status === "cancelled" && ["pending", "confirmed"].includes(booking.status) ? <p className="text-sm">
+            {t`The linked event was cancelled. This booking and its charges are kept; cancel it here if the room is no longer needed.`}</p> : null}
           <EquipmentSubjectReport tenant={makerspaceId} kind="booking" id={booking.id} />
           <RelatedFactsPanel tenant={makerspaceId} kind="booking" id={booking.id} />
           <BookingAnswers booking={booking} />

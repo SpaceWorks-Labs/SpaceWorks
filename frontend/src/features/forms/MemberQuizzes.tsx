@@ -89,10 +89,10 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
     {(!archived && quiz.isLoading) || history.isLoading ? <LogoLoader label={t`Loading test…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={archived ? [history] : [quiz, history]} />
     {display ? <><h3 className="title-section">{display.title}</h3>{display.description ? <p className="text-sm text-muted">{display.description}</p> : null}</> : null}
-    {archived ? <LiveStatus className="text-sm text-muted">{t`This test is archived. You can still view your attempts.`}</LiveStatus>
-      : left != null ? <LiveStatus className="text-sm text-muted">{t`Attempts left`}: {left}</LiveStatus> : null}
-    {awaitingReview ? <LiveStatus className="text-sm">{t`Your last attempt is waiting for staff to grade it.`}</LiveStatus> : null}
-    {archived ? null : locked ? <LiveStatus className="text-sm">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</LiveStatus>
+    {archived ? <p className="text-sm text-muted">{t`This test is archived. You can still view your attempts.`}</p>
+      : left != null ? <p className="text-sm text-muted">{t`Attempts left`}: {left}</p> : null}
+    {awaitingReview ? <p className="text-sm">{t`Your last attempt is waiting for staff to grade it.`}</p> : null}
+    {archived ? null : locked ? <p className="text-sm">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</p>
       : quiz.data?.schema ? <form ref={form} className="grid gap-4" onSubmit={e => {
         e.preventDefault();
         if (submitDisabled) return;

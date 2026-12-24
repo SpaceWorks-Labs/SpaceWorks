@@ -2,7 +2,6 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { LiveStatus } from "../../components/ui/LiveStatus";
 import { quiesceSource, tenantMigrationKeys, type MigrationExportJob } from "./tenantMigrationApi";
 
 const LONGEST_WAIT_SECONDS = 600;
@@ -40,7 +39,7 @@ export function SourceFreezeStatus({ job, tenantName }: { job: MigrationExportJo
     return <p className="mt-2 text-sm text-danger" role="alert">{t`The pause on ${tenantName} ran out before the switch-over. Nobody can make changes there yet. Reopen the space below so people can work again. To move it, export again and pair again.`}</p>;
   }
   if (job.source_freeze === "stale") {
-    return <LiveStatus className="mt-2 text-sm text-danger">{t`${tenantName} may have changed since this export was made, so it can no longer be used to switch over. Export again and pair again.`}</LiveStatus>;
+    return <p className="mt-2 text-sm text-danger">{t`${tenantName} may have changed since this export was made, so it can no longer be used to switch over. Export again and pair again.`}</p>;
   }
   return null;
 }

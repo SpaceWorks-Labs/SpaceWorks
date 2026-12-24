@@ -75,7 +75,8 @@ export function JobBoardCard({ job, makerspaceId, overdue, noShow, pending, erro
       {noShow ? <StatusPill tone="warn" label={t`Member has missed pickups before`} /> : null}
       {job.status === "changes_requested" && job.changes_code ? <StatusPill tone="warn" label={changeLabel(job.changes_code) ?? t`Changes asked`} /> : null}
       {job.status === "quoted" ? <StatusPill tone={job.quote_approved_at ? "success" : "neutral"} label={job.quote_approved_at ? (quoteTotal ? t`Approved ${quoteTotal}` : t`Approved`) : (quoteTotal ? t`Quote ${quoteTotal}` : t`Quote`)} /> : null}
-      {job.status === "quoted" && job.prepay && job.quote_approved_at && !paid ? <StatusPill tone="warn" label={t`Waiting for payment`} /> : null}
+      {job.status === "quoted" && job.prepay && job.quote_approved_at && !paid && !job.payment_refunded ? <StatusPill tone="warn" label={t`Waiting for payment`} /> : null}
+      {job.payment_refunded ? <StatusPill tone="danger" label={t({ id: "machines.board.refunded", message: "Payment refunded" })} /> : null}
       {job.batch_id ? <StatusPill tone="neutral" label={t`Batch ${ph({ batchId: job.batch_id })}`} /> : null}
       {job.pickup_location && job.status === "completed" ? <StatusPill tone="neutral" label={t`At ${ph({ pickupLocation: job.pickup_location })}`} /> : null}
     </div>
@@ -109,6 +110,10 @@ function closeLabel(title: string) {
 
 type Primary = { label: string; className: string; dialog?: DialogAction; direct?: BoardAction };
 function primaryAction(job: StaffJob, paid: boolean): Primary | null {
+  // Decision 2277: a refunded job neither queues nor starts until staff say it is free.
+  if (job.payment_refunded && (job.status === "accepted" || (job.status === "quoted" && job.quote_approved_at))) {
+    return { label: t({ id: "machines.runFree.action", message: "Run free" }), className: "desk-button-warn", direct: "run-free" };
+  }
   if (job.status === "pending") return { label: t`Accept`, className: "desk-button-success", dialog: "accept" };
   if (job.status === "accepted") return { label: t`Start`, className: "desk-button-primary", dialog: "start" };
   if (job.status === "in_progress") return { label: t`Complete`, className: "desk-button-success", dialog: "complete" };

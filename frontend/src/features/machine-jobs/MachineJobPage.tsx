@@ -25,6 +25,10 @@ import { isRetryable } from "../../lib/api/errors";
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(formatLocale(), { weekday: "short", day: "numeric", month: "short" });
 
 function outcomeBanner(job: MemberJob): CalloutProps | undefined {
+  if (job.label === "payment_refunded") return { size: "banner", tone: "warn",
+    lead: t({ id: "machines.member.refundedLead", message: "This job's payment was refunded." }),
+    body: t({ id: "machines.member.refundedBody", message: "It will not be made unless the space runs it free. Contact the space, or cancel it and send it again." }) };
+  if (job.label === "cancelled" && job.reason) return { size: "banner", tone: "warn", lead: job.reason };
   if (job.label === "failed") return { size: "banner", tone: "danger", lead: failureText(job), body: job.reason || undefined };
   if (job.label === "rejected") return { size: "banner", tone: "danger", lead: t`This job wasn't approved.`, body: job.reason || t`Contact the space if you have questions.` };
   if (job.label === "not_collected") return { size: "banner", tone: "warn", lead: t`Not collected in time.`, body: t`It wasn't picked up within 14 days, so it now belongs to the space.` };

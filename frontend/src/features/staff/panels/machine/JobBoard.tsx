@@ -15,6 +15,7 @@ import type { DialogAction } from "./jobActionBody";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { useJobAction, useJobBoard, useJobInvalidation, type StaffJob } from "./machineJobsApi";
 import { ReprintDialog } from "./ReprintDialog";
+import { RunFreeDialog } from "./RunFreeDialog";
 import { poolUnits, unitLabels, usablePools } from "./servicePools";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { isRetryable } from "../../../../lib/api/errors";
@@ -36,6 +37,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const [uncollected, setUncollected] = useState<StaffJob | null>(null);
   const [reprinting, setReprinting] = useState<StaffJob | null>(null);
   const [closing, setClosing] = useState<StaffJob | null>(null);
+  const [freeing, setFreeing] = useState<StaffJob | null>(null);
   const [filesOf, setFilesOf] = useState<StaffJob | null>(null);
   const [consumablesOf, setConsumablesOf] = useState<StaffJob | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -51,7 +53,8 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const handlers: CardHandlers = {
     onDialog: (job, action) => setDialog({ job, action }),
     onDirect: (job, action, body) => {
-      if (action === "reprint" || action === "close-failed") confirmed.reset();
+      if (action === "reprint" || action === "close-failed" || action === "run-free") confirmed.reset();
+      if (action === "run-free") return setFreeing(job);
       if (action === "reprint") return setReprinting(job);
       if (action === "close-failed") return setClosing(job);
       direct.mutate({ id: job.id, action, body, machineId: job.assigned_machine?.id });
@@ -121,6 +124,8 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
       confirmLabel={t({ id: "machines.reprint.confirm", message: "Reprint job" })} pending={confirmed.isPending} error={confirmed.error}
       onCancel={() => setReprinting(null)}
       onConfirm={body => confirmed.mutate({ id: reprinting.id, action: "reprint", body, machineId: reprinting.assigned_machine?.id }, { onSuccess: () => setReprinting(null) })} /> : null}
+    {freeing ? <RunFreeDialog key={freeing.id} jobTitle={freeing.title} pending={confirmed.isPending} error={confirmed.error} onCancel={() => setFreeing(null)}
+      onConfirm={body => confirmed.mutate({ id: freeing.id, action: "queue-now", body, machineId: freeing.assigned_machine?.id }, { onSuccess: () => setFreeing(null) })} /> : null}
     <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={confirmed.isPending} error={confirmed.error}
       message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}
       onCancel={() => setUncollected(null)} onConfirm={() => { if (uncollected) confirmed.mutate({ id: uncollected.id, action: "uncollected" }, { onSuccess: () => setUncollected(null) }); }} />

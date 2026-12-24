@@ -41,6 +41,7 @@ const SERVICE_STATUS_LABELS = (): Record<string, string> => ({
   needs_changes: t`Needs changes`,
   quote_sent: t`Quote sent`,
   awaiting_payment: t`Awaiting payment`,
+  payment_refunded: t({ id: "machines.member.paymentRefunded", message: "Payment refunded" }),
   in_queue: t`In the queue`,
   ready_to_collect: t`Ready to collect`,
   not_collected: t`Not collected`,

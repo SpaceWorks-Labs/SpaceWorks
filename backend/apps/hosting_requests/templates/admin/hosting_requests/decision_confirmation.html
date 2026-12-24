@@ -23,7 +23,7 @@
 
   <ul>
     {% for row in hosting_requests %}
-      <li>{% blocktranslate trimmed with space_name=row.space_name get_status_display=row.get_status_display created_at=row.created_at %}{{ space_name }} — {{ get_status_display }}, received {{ created_at }}{% endblocktranslate %}</li>
+      <li>{% blocktranslate trimmed with space_name=row.space_label get_status_display=row.get_status_display created_at=row.created_at %}{{ space_name }} — {{ get_status_display }}, received {{ created_at }}{% endblocktranslate %}</li>
     {% endfor %}
   </ul>
 

@@ -2,6 +2,7 @@
 
 1. Unconfirmed public submissions are deleted after the confirmation and recovery windows close.
 2. Dead requests keep their decision record but lose the applicant's personal details
+   and the space's name, proposed address and location (decision 2234)
    90 days after they died: rejected (from ``decided_at``), withdrawn (from
    ``withdrawn_at``), invitations never completed (from ``invite_expires_at``) and
    requests for changes never answered (from ``changes_requested_at``). Review-history
@@ -37,6 +38,7 @@ S = HostingRequest.Status
 REDACTED_VALUES = {
     "applicant_name": "", "applicant_email": "", "applicant_phone": "", "description": "",
     "space_website_url": "", "invite_note": "", "new_organization_name": "",
+    "space_name": "", "proposed_slug": "", "location": "",
     "invite_token_digest": None, "access_token_digest": None, "changes_note": "",
 }
 

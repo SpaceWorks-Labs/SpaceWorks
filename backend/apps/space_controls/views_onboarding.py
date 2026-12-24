@@ -26,6 +26,8 @@ TAGS = ["Platform onboarding"]
 
 
 class HostingRequestRowSerializer(serializers.ModelSerializer):
+    # A request wiped by retention has no name left; the list shows its number instead (decision 2234).
+    space_name = serializers.CharField(source="space_label", read_only=True)
     inviter_summary = serializers.SerializerMethodField()
     created_makerspace = serializers.SerializerMethodField()
 

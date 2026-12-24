@@ -6,7 +6,7 @@ they are deployment coordination state, omitted from every tenant export, and on
 ``apps.hosting_requests.workflow`` writes ``status``.
 """
 
-from django.utils.translation import gettext_noop
+from django.utils.translation import gettext, gettext_noop
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -128,7 +128,12 @@ class HostingRequest(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.space_name} ({self.get_status_display()})"
+        return f"{self.space_label} ({self.get_status_display()})"
+
+    @property
+    def space_label(self):
+        """The name staff read; a request wiped by retention has none left (decision 2234)."""
+        return self.space_name or gettext("Request {number}, details removed").format(number=self.pk)
 
 
 class HostingRequestRevision(models.Model):

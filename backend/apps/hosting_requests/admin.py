@@ -52,7 +52,7 @@ def _space_label(makerspace):
 class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     actions = ["approve_and_create_selected", "accept_selected", "request_changes_selected", "reject_selected",
                "resend_links_selected"]
-    list_display = ("space_name", "requested_kind", "applicant_email", "source", "status", "inviter_summary",
+    list_display = ("space_name_or_label", "requested_kind", "applicant_email", "source", "status", "inviter_summary",
                     "created_at", "verified_at")
     list_filter = ("status", "source", "requested_kind")
     search_fields = ("space_name", "applicant_email", "applicant_name")
@@ -77,6 +77,10 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @admin.display(description=gettext_lazy("Space name"), ordering="space_name")
+    def space_name_or_label(self, obj):
+        return obj.space_label
 
     @admin.display(description=gettext_lazy("Inviter"))
     def inviter_summary(self, obj):
@@ -147,7 +151,7 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
             except (APIException, Http404) as exc:
                 if isinstance(exc, Http404):
                     exc = NotFound()
-                self.message_user(request, f"{row.space_name}: {_error_detail(exc)}", messages.ERROR)
+                self.message_user(request, f"{row.space_label}: {_error_detail(exc)}", messages.ERROR)
             else:
                 count += 1
         if count:

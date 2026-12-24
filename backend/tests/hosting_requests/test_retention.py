@@ -1,6 +1,10 @@
 from datetime import timedelta
+from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
+from django.db import connection
 from django.http import Http404
 from django.utils import timezone
 
@@ -62,8 +66,10 @@ def test_redacts_rejected_and_withdrawn_rows_after_ninety_days_not_eighty_nine(m
         assert (row.applicant_name, row.applicant_email, row.applicant_phone, row.description,
                 row.space_website_url, row.invite_note, row.new_organization_name) == ("",) * 7
         assert row.invite_token_digest is None and row.access_token_digest is None
-    # The decision record survives.
-    assert old_rejected.space_name == "Row Space" and old_rejected.location == "Somewhere"
+        # Decision 2234: the name, the address made from it and the place identify the applicant too.
+        assert (row.space_name, row.proposed_slug, row.location) == ("",) * 3
+    # The decision record survives, under a neutral label.
+    assert str(old_rejected.pk) in str(old_rejected) and "Row Space" not in str(old_rejected)
     assert old_rejected.rejection_reason == "Not a fit for this platform."
     assert old_rejected.status == S.REJECTED and old_rejected.decided_at is not None
     assert young_rejected.redacted_at is None and young_rejected.applicant_email
@@ -94,6 +100,20 @@ def test_accepted_rows_are_kept_whole(managed):
     assert retention.sweep() == {"deleted": 0, "redacted": 0}
     accepted.refresh_from_db()
     assert accepted.redacted_at is None and accepted.applicant_email == "ada@example.test"
+    assert (accepted.space_name, accepted.location) == ("Row Space", "Somewhere")
+
+
+def test_the_migration_cleans_a_request_wiped_earlier(managed):
+    wiped, _ = public_row(status=S.REJECTED, decided_at=ago(days=200))
+    HostingRequest.objects.filter(pk=wiped.pk).update(redacted_at=ago(days=110), proposed_slug="row-space")
+    live, _ = public_row(status=S.ACCEPTED, decided_at=ago(days=200))
+    migration = import_module("apps.hosting_requests.migrations.0005_wipe_redacted_space_details")
+    migration.wipe(apps, SimpleNamespace(connection=connection))
+    wiped.refresh_from_db()
+    live.refresh_from_db()
+    assert (wiped.space_name, wiped.proposed_slug, wiped.location) == ("",) * 3
+    assert wiped.status == S.REJECTED and wiped.rejection_reason
+    assert live.space_name == "Row Space"
 
 
 def test_each_run_is_bounded(managed, monkeypatch):

@@ -4,8 +4,8 @@ Staff type a guardian's e-mail; nothing says whether an account exists under it,
 address gets a link instead. Whoever opens it signs in, and the link connects THAT account as the guardian only
 when its verified e-mail is the recorded one, so a forwarded link (to the minor, for example) is worth nothing.
 
-The token is signed and names the exact saved state of the record (`updated_at`). Connecting the account saves
-the record, and so does every later correction, removal or clearing by staff: each of them ends the link.
+The token is signed and names the audited sending it belongs to and the address it went to. A newer sending, a
+connected, disconnected or removed guardian, another address and clearing the record each end the link.
 The link never signs a consent. The guardian still reads the text and signs it in their own account.
 """
 import logging
@@ -15,6 +15,7 @@ from urllib.parse import quote
 from django.core import signing
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
@@ -25,14 +26,25 @@ from apps.makerspaces.models import MinorProfile
 logger = logging.getLogger(__name__)
 SALT = "makerspaces.guardian_link.v1"
 MAX_AGE = 14 * 24 * 3600
-RESENDS_PER_DAY = 5
+SENDS_PER_DAY = 5  # the mail after a save and "send again" together (decision 2313)
+SENDS = ("membership.minor_guardian_link_sent", "membership.minor_guardian_link_resent")
+DISCONNECTED = "membership.minor_guardian_disconnected"
+ENDS_LINKS = (*SENDS, DISCONNECTED, "membership.minor_guardian_linked", "membership.minor_guardian_removed")
+
+
+def _state(profile):
+    """What a link stands for: the newest audited sending or guardian change, and the recorded address."""
+    from apps.audit.models import AuditLog
+    last = AuditLog.objects.filter(makerspace=profile.makerspace, action__in=ENDS_LINKS, target_id=str(profile.pk)
+                                   ).order_by("-pk").values_list("pk", flat=True).first()
+    return [last, salted_hmac(SALT, address_key(profile.guardian_email)).hexdigest()[:16]]
 
 
 def make_token(profile):
-    return signing.dumps({"p": profile.pk, "v": profile.updated_at.isoformat()}, salt=SALT)
+    return signing.dumps({"p": profile.pk, "s": _state(profile)}, salt=SALT)
 
 
-def _address(value):
+def address_key(value):
     return (value or "").strip().casefold()
 
 
@@ -41,19 +53,86 @@ def _invalid():
         "This link has been used or is no longer valid. Ask the space to send a new one."), 404)
 
 
+def refused_addresses(makerspace, profiles):
+    """{record id: addresses whose owner said "I'm not the guardian" of it}. They are never mailed for it again.
+
+    The owner is the account that said so, or the one it was merged into. An address that was that account's when it
+    left also counts while it stays on the record, so a changed or deleted account does not open it again.
+    """
+    from apps.accounts.models import User
+    from apps.audit.models import AuditLog
+    wanted = {str(profile.pk): profile for profile in profiles}
+    said, unchanged = {}, set()
+    rows = AuditLog.objects.filter(
+        makerspace=makerspace, target_id__in=list(wanted),
+        action__in=(DISCONNECTED, "membership.minor_recorded", "membership.minor_guardian_removed"),
+    ).order_by("pk").values_list("target_id", "action", "actor_id", "meta") if wanted else ()
+    for target, action, actor_id, meta in rows:
+        if action == DISCONNECTED:
+            if meta.get("reason_code") == "not_the_guardian":
+                said.setdefault(target, set()).add(actor_id)
+                if meta.get("own_address"):
+                    unchanged.add(target)
+        elif action != "membership.minor_recorded" or meta.get("guardian_email_changed"):
+            unchanged.discard(target)
+    accounts, ask = {}, set().union(*said.values()) - {None}
+    while ask:  # a merged account points at the one that carries on
+        accounts.update({pk: (address_key(email), into) for pk, email, into in
+                         User._base_manager.filter(pk__in=ask).values_list("pk", "email", "merged_into_id")})
+        ask = {into for _email, into in accounts.values() if into} - set(accounts)
+    refused = {}
+    for target, people in said.items():
+        addresses = set()
+        for pk in people:
+            while pk in accounts:
+                email, pk = accounts[pk]
+                addresses.add(email)
+        if target in unchanged:
+            addresses.add(address_key(wanted[target].guardian_email))
+        refused[wanted[target].pk] = addresses - {""}
+    return refused
+
+
+def refuses(profile, email):
+    return address_key(email) in refused_addresses(profile.makerspace, [profile]).get(profile.pk, set())
+
+
+def _nobody_to_ask(profile):
+    from apps.makerspaces.minors import current_consent
+    return (profile.cleared_at is not None or profile.guardian_user_id is not None or not profile.guardian_email
+            or current_consent(profile) is not None)
+
+
+def _limit_reached(profile):
+    """Five mails a day for one record, and for one address over all records of the space."""
+    from apps.audit.models import AuditLog
+    own, address = str(profile.pk), address_key(profile.guardian_email)
+    sent = list(AuditLog.objects.filter(makerspace=profile.makerspace, action__in=SENDS,
+                                        created_at__gt=timezone.now() - timedelta(days=1)).values_list("target_id", flat=True))
+    others = MinorProfile.objects.filter(makerspace=profile.makerspace, pk__in={int(target) for target in sent if target != own})
+    same = {own, *(str(row.pk) for row in others if address_key(row.guardian_email) == address)}
+    return sum(target in same for target in sent) >= SENDS_PER_DAY
+
+
+def due_after_save(actor, profile):
+    """May the link go out for the new address just saved? Counts the sending; the caller holds the lock."""
+    if _nobody_to_ask(profile) or refuses(profile, profile.guardian_email) or _limit_reached(profile):
+        return False
+    audit.record(actor, "membership.minor_guardian_link_sent", makerspace=profile.makerspace, target=profile)
+    return True
+
+
 def send_link(profile):
-    """E-mail the link after a saved record. True when the mail was sent or queued; never raises.
+    """E-mail the link of a counted sending. True when the mail was sent or queued; never raises.
 
     Nothing is sent when an account is already linked, a consent stands, or no e-mail is recorded.
     """
     from apps.integrations.dispatch_outbox import dispatch_email
     from apps.integrations.transient_mail import accepted
-    from apps.makerspaces.minors import current_consent
     from apps.makerspaces.platform import member_area_url
     from config.locale_resolution import override_for
 
-    if (profile.guardian_user_id is not None or not profile.guardian_email or profile.cleared_at is not None
-            or current_consent(profile) is not None):
+    if _nobody_to_ask(profile):
         return False
     space = profile.makerspace
     try:
@@ -75,25 +154,23 @@ def send_link(profile):
 
 def resend(actor, makerspace, profile_id, record_version=None):
     """Send a fresh link for the same guardian; every earlier link ends. Returns (profile, was it sent)."""
-    from apps.audit.models import AuditLog
     from apps.makerspaces.guardian_change import require_current
-    from apps.makerspaces.minors import _write_gate, current_consent
+    from apps.makerspaces.minors import _write_gate
 
     _write_gate(makerspace)
     with transaction.atomic():
         lock_makerspace(makerspace.pk, role="write", no_key=True)
         profile = MinorProfile.objects.select_for_update().get(pk=profile_id, makerspace=makerspace)
         require_current(profile, record_version)
-        if (profile.cleared_at is not None or profile.guardian_user_id is not None or not profile.guardian_email
-                or current_consent(profile) is not None):
+        if _nobody_to_ask(profile):
             raise CommunityError("guardian_link_not_needed", gettext(
                 "There is no one to send a link to: the guardian is connected, has no e-mail, or the consent is on file."), 409)
-        recent = AuditLog.objects.filter(makerspace=makerspace, action="membership.minor_guardian_link_resent", target_id=str(profile.pk),
-                                         created_at__gt=timezone.now() - timedelta(days=1)).count()
-        if recent >= RESENDS_PER_DAY:
+        if refuses(profile, profile.guardian_email):
+            raise CommunityError("guardian_link_refused", gettext(
+                "This person said they are not the guardian. Enter another address, or take a signature at the desk."), 409)
+        if _limit_reached(profile):
             raise CommunityError("guardian_link_limit", gettext(
                 "The link was sent several times today. Check the guardian's e-mail address, or try again tomorrow."), 429)
-        profile.save(update_fields=["updated_at"])  # the token names the saved state, so this ends earlier links
         audit.record(actor, "membership.minor_guardian_link_resent", makerspace=makerspace, target=profile)
     return profile, send_link(profile)
 
@@ -104,7 +181,7 @@ def claim(user, makerspace, token):
 
     try:
         data = signing.loads(token, salt=SALT, max_age=MAX_AGE)
-        profile_id, version = data["p"], data["v"]
+        profile_id, state = data["p"], data["s"]
     except (signing.BadSignature, KeyError, TypeError):
         raise _invalid() from None
     _write_gate(makerspace)
@@ -116,9 +193,9 @@ def claim(user, makerspace, token):
             raise _invalid()
         if profile.guardian_user_id == user.pk:
             return profile
-        if profile.guardian_user_id is not None or profile.updated_at.isoformat() != version:
+        if profile.guardian_user_id is not None or _state(profile) != state:
             raise _invalid()
-        if not user.email_verified_at or not profile.guardian_email or _address(user.email) != _address(profile.guardian_email):
+        if not user.email_verified_at or not profile.guardian_email or address_key(user.email) != address_key(profile.guardian_email):
             raise CommunityError("guardian_link_other_email", gettext(
                 "Sign in with the account whose verified e-mail address this link was sent to."))
         if user.pk == profile.user_id or is_minor(profile_for(makerspace, user), policy_for(makerspace)):

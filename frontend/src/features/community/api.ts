@@ -20,7 +20,9 @@ export type MinorProfile = {
   /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
   cleared_at: string | null; created_at: string;
-  /** Only in the answer to a save: a single-use link to sign online was sent to the guardian's e-mail. */
+  /** The owner of `guardian_email` said they are not the guardian: no link is ever sent to it for this record. */
+  guardian_refused?: boolean;
+  /** Only after a save with a new guardian e-mail, or a resend: did a single-use link to sign online go out? */
   guardian_link_sent?: boolean;
 };
 export type MinorInput = {

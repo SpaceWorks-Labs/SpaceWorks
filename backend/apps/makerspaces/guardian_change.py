@@ -105,10 +105,11 @@ def is_correction(profile, guardian, change):
 def disconnect(actor, profile, account_id, reason):
     """End the consents that account signed and audit it. The caller holds the lock and clears the link."""
     from .minors import _revoke_live
+    own = _folded(profile.guardian_email) == _folded(profile.guardian_user.email)  # the recorded address is this person's
     revoked = _revoke_live(actor, profile, reason, guardian_user_id=account_id,
                            method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
     audit.record(actor, "membership.minor_guardian_disconnected", makerspace=profile.makerspace, target=profile,
-                 meta={"reason_code": reason, "consents_revoked": revoked})
+                 meta={"reason_code": reason, "consents_revoked": revoked, "own_address": own})
     return revoked
 
 
@@ -125,6 +126,6 @@ def leave(user, makerspace, profile_id):
             raise NotFound()
         disconnect(user, profile, user.pk, "not_the_guardian")
         profile.guardian_user = None
-        profile.save(update_fields=["guardian_user", "updated_at"])  # a new `updated_at` also ends every sent link
+        profile.save(update_fields=["guardian_user", "updated_at"])
         notify_declined(profile)
     return profile

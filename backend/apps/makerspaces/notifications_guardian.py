@@ -21,10 +21,11 @@ FEATURE = "membership.minors"
 
 
 def _version(profile):
-    """Includes the active terms version, so one publish is one fresh ask and a repeat is a no-op."""
+    """Includes the active terms version, so one publish is one fresh ask and a repeat, or a save that leaves the
+    guardian as they are, is a no-op (decision 2313)."""
     from .minors import active_terms
     terms = active_terms(profile.makerspace)
-    return revision(profile.pk, profile.updated_at, profile.guardian_user_id, terms.version if terms else "")
+    return revision(profile.pk, profile.guardian_user_id, terms.version if terms else "")
 
 
 @safe_adapter
@@ -101,6 +102,7 @@ def eligible(envelope):
     from apps.makerspaces.platform import feature_enabled
     from apps.makerspaces.servability import is_servable
 
+    from .guardian_link import refuses
     from .minors import current_consent
     from .models import MinorProfile
     profile = rbac.scope_notification_policy(MinorProfile.objects.all(),
@@ -112,7 +114,8 @@ def eligible(envelope):
     return bool(profile and envelope.audience == "requester" and profile.guardian_user_id == envelope.recipient_id
                 and profile.cleared_at is None and _version(profile) == envelope.revision
                 and current_consent(profile) is None and is_servable(profile.makerspace)
-                and feature_enabled(profile.makerspace, FEATURE))
+                and feature_enabled(profile.makerspace, FEATURE)
+                and not refuses(profile, profile.guardian_user.email))
 
 
 def register():

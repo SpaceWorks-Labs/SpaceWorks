@@ -29,8 +29,9 @@ function connectedAccountText({ guardian_user_id, guardian_account_name: name, g
 }
 
 /** After a save: can the guardian sign online, or only at the desk? Never says whether an account exists. */
-function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email, consent_state, user_name: name }: MinorProfile) {
-  if (guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
+function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email, consent_state, guardian_refused, user_name: name }: MinorProfile) {
+  if (guardian_link_sent === undefined || guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
+  if (guardian_refused) return t`${name} is saved. No link was sent, because the owner of ${guardian_email} said they are not the guardian.`;
   return guardian_link_sent ? t`${name} is saved. We sent ${guardian_email} a link to sign the consent online.`
     : t`${name} is saved, but no link could be sent to ${guardian_email}. Record the guardian's signature at the desk.`;
 }
@@ -85,6 +86,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
             <p className="text-sm text-muted">{minorSummaryText(row)}</p>
             {connectedAccountText(row) ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{connectedAccountText(row)}</p> : null}
             {row.guardian_email || row.guardian_phone ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{[row.guardian_email, row.guardian_phone].filter(Boolean).join(" · ")}</p> : null}
+            {row.guardian_refused && !row.cleared_at ? <p className="text-sm text-warn-ink">{t`This person said they are not the guardian. Enter another address, or take a signature at the desk.`}</p> : null}
             {row.current_consent_id !== null && !row.cleared_at ? <p className="text-sm text-muted">
               {row.current_consent_signed_at ? t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}, signed ${ph({ date: formatDate(row.current_consent_signed_at) })}` : t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}`}</p> : null}
           </div>
@@ -95,7 +97,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onS
             {!row.cleared_at ? <>
               <button type="button" className="desk-button min-h-11" onClick={() => setEditing(row)}>{t`Edit record`}</button>
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
-              {row.guardian_email && row.guardian_user_id === null && row.consent_state === "none" ? <button type="button" className="desk-button min-h-11" disabled={sendLink.isPending}
+              {row.guardian_email && row.guardian_user_id === null && !row.guardian_refused && row.consent_state === "none" ? <button type="button" className="desk-button min-h-11" disabled={sendLink.isPending}
                 onClick={() => sendLink.mutate(row)}>{sendLink.isPending && sendLink.variables?.id === row.id ? t`Sending…` : t`Send link again`}</button> : null}
               {row.current_consent_id !== null && lastConsent?.profile !== row.id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
                 onClick={() => { if (row.current_consent_id !== null) confirmRevoke(row, row.current_consent_id); }}>{t`Revoke consent`}</button> : null}

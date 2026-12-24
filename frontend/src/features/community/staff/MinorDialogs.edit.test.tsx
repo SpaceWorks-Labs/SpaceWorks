@@ -8,7 +8,7 @@ import { MinorsDesk } from "./MinorsDesk";
 
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../lib/api")>()), staffRequest: vi.fn() }));
 
-const minor = { id: 6, record_version: undefined as string | undefined, user_id: 40, user_name: "Sam Young", age: 14, declared_under_age: false, guardian_user_id: null as number | null,
+const minor = { id: 6, record_version: undefined as string | undefined, guardian_refused: false, user_id: 40, user_name: "Sam Young", age: 14, declared_under_age: false, guardian_user_id: null as number | null,
   guardian_account_name: "", guardian_account_email: "", guardian_name: "Pat Young", guardian_email: "pat@example.org", guardian_phone: "555 0100", consent_state: "valid",
   consent_valid_until: "2027-10-01T00:00:00Z", consent_terms_version: "v1", current_consent_id: 27 as number | null, current_consent_version: "v1",
   current_consent_signed_at: "2026-10-01T09:00:00Z", cleared_at: null, created_at: "2026-11-01T00:00:00Z" };
@@ -220,4 +220,21 @@ it("asks again before a desk signature is recorded for a guardian who was replac
   expect(within(desk).getByLabelText("Guardian's full name as signed")).toHaveValue("Lee Other");
   expect(within(desk).getByRole("button", { name: "Record signature" })).toBeDisabled();
   expect(bodies("/minors/6/consents")[0].record_version).toBe("0.old");
+});
+
+// screens-07 r4 F2 (decision 2313): the address of someone who said "not me" was asked again about a child.
+it("offers no link to an address whose owner is not the guardian", async () => {
+  await openEdit({ consent_state: "none", current_consent_id: null, guardian_refused: true });
+  expect(screen.getByText(/This person said they are not the guardian/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Send link again", hidden: true })).toBeNull();
+});
+
+it("says nothing about a link after a save that had none to send", async () => {
+  const dialog = await openEdit({ consent_state: "none", current_consent_id: null });
+  const list = vi.mocked(staffRequest).getMockImplementation()!;
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST" ? { ...minor, consent_state: "none" } : list(path, options));
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText(/no link could be sent/)).toBeNull();
 });

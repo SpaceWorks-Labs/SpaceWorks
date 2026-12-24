@@ -21,6 +21,7 @@ from apps.makerspaces.community_policy import CommunityError, policy_for
 from apps.makerspaces.guardian_change import (
     ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction, require_current, same_guardian,
 )
+from apps.makerspaces.guardian_link import address_key, due_after_save
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
 from django.utils.translation import gettext
 
@@ -145,6 +146,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
             profile.declared_under_age = not date_of_birth
         elif created or profile.cleared_at is not None:
             raise ValidationError({"date_of_birth": gettext("Give a birth date, or declare the person under age.")})
+        address = "" if profile.cleared_at is not None else address_key(profile.guardian_email)
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
         if is_correction(profile, guardian, guardian_change):
@@ -155,9 +157,13 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()
+        new_address = address_key(profile.guardian_email) != address
         audit.record(actor, "membership.minor_recorded", makerspace=makerspace, target=profile,
                      meta={"created": created, "has_guardian_account": profile.guardian_user_id is not None,
+                           "guardian_email_changed": new_address,
                            **({"consents_revoked_for_new_guardian": revoked} if revoked else {})})
+        # Only a new address is mailed the link (decision 2313); None says that this save had none to mail.
+        profile.guardian_link_due = due_after_save(actor, profile) if new_address and profile.guardian_email else None
         from .notifications_guardian import notify_requested
         notify_requested(profile)
     return profile

@@ -137,7 +137,7 @@ class MinorProfileListView(MinorChangeView):
                                "the guardian or ends a consent. Naming a different guardian ends the live consents. "
                                "A new e-mail over a connected account needs `guardian_change` (400 otherwise). "
                                "`remove_guardian` alone takes the guardian off and ends the consents. A guardian known "
-                               "only by e-mail is sent a single-use link to sign online. "
+                               "only by e-mail is sent a single-use link to sign online when the address is new or changed. "
                                "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. "
                                "Audited as "
                                "membership.minor_recorded or membership.minor_guardian_removed.",
@@ -162,8 +162,9 @@ class MinorProfileListView(MinorChangeView):
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, record_version=version,
                                       kept_account_id=guardian_id if kept else None, **values)
         payload, = with_guardian_accounts(request.user, space, [profile])
-        return Response({**payload, "guardian_link_sent": guardian_link.send_link(profile)},
-                        status=status.HTTP_201_CREATED)
+        if profile.guardian_link_due is not None:
+            payload["guardian_link_sent"] = profile.guardian_link_due and guardian_link.send_link(profile)
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 
 class MinorClearView(APIView):
@@ -185,8 +186,9 @@ class MinorGuardianLinkView(MinorChangeView):
 
     @extend_schema(tags=[TAG], summary="Send the guardian their link again",
                    description="For a guardian recorded by e-mail with no connected account and no current consent (409 "
-                               "`guardian_link_not_needed` otherwise). Every earlier link ends. At most five a day per "
-                               "record (429 `guardian_link_limit`). `guardian_link_sent` says whether the mail went out. "
+                               "`guardian_link_not_needed` otherwise). Every earlier link ends. At most five mails a day per "
+                               "record and address, the one after a save included (429 `guardian_link_limit`); never to an "
+                               "address whose owner said they are not the guardian (409 `guardian_link_refused`). `guardian_link_sent` says whether the mail went out. "
                                "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. "
                                "Audited as membership.minor_guardian_link_resent.",
                    request=MinorVersionInputSerializer, responses={200: MinorProfileSerializer, **ERRORS})

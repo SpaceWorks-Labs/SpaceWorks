@@ -126,6 +126,8 @@ class MinorProfileSerializer(serializers.Serializer):
     guardian_name = serializers.CharField(allow_blank=True)
     guardian_email = serializers.CharField(allow_blank=True)
     guardian_phone = serializers.CharField(allow_blank=True)
+    guardian_refused = serializers.BooleanField(
+        help_text="The owner of `guardian_email` said they are not the guardian: no link is ever sent to it for this record.")
     consent_state = serializers.ChoiceField(choices=("valid", "none"))
     consent_valid_until = serializers.DateTimeField(allow_null=True)
     consent_terms_version = serializers.CharField(allow_null=True)
@@ -135,8 +137,8 @@ class MinorProfileSerializer(serializers.Serializer):
     cleared_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
     guardian_link_sent = serializers.BooleanField(
-        required=False, help_text="Only after recording: a single-use link to sign online went to the guardian's "
-                                  "e-mail. It never says whether an account exists under that address.")
+        required=False, help_text="Only after a save with a new guardian e-mail, or a resend: did a single-use link "
+                                  "to sign online go to that address? It never says whether an account exists under that address.")
 
 
 class GuardianDependentSerializer(serializers.Serializer):
@@ -166,6 +168,7 @@ def staff_minor_payload(profile):
             "guardian_account_email": "",  # filled by `with_guardian_accounts` for a viewer who may read it
             "guardian_name": profile.guardian_name,
             "guardian_email": profile.guardian_email, "guardian_phone": profile.guardian_phone,
+            "guardian_refused": False,  # filled by `with_guardian_accounts`
             "consent_state": "valid" if consent else "none",
             "consent_valid_until": consent.valid_until if consent else None,
             "consent_terms_version": consent.terms_version if consent else None,

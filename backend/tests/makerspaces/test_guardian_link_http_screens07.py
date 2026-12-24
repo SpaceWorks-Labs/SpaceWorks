@@ -50,12 +50,12 @@ def test_the_link_connects_the_right_account_once_and_the_guardian_signs(mails):
     assert profile.guardian_user_id == pat.pk and minors.current_consent(profile) is None  # the link signs nothing
 
 
-def test_a_later_staff_change_ends_the_link(mails):
+def test_a_later_address_change_ends_the_link(mails):
     space, staff, child = _setup("guardian-link-late")
     _connect(space, child)
     profile = minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_name="Pat", guardian_email="pat@example.org")
     token = guardian_link.make_token(profile)
-    minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_phone="+14155550123")
+    minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_email="pat.l@example.org")
     late = _staff(_account("gl-late", "pat@example.org")).post(_url("member-guardian-consents", space), {"token": token}, format="json")
     assert (late.status_code, str(late.data["code"])) == (404, "guardian_link_invalid")
 
@@ -135,7 +135,7 @@ def test_staff_send_the_link_again_and_the_old_one_ends(mails):
 def test_a_resend_is_refused_when_no_link_is_needed_or_too_often(mails):
     space, staff, profile = _by_mail("guardian-often")
     url = _url("admin-minor-guardian-link", space, profile.pk)
-    assert [_staff(staff).post(url).status_code for _ in range(6)] == [200] * 5 + [429]
+    assert [_staff(staff).post(url).status_code for _ in range(5)] == [200] * 4 + [429]  # the save sent the first
     minors.clear_minor(staff, profile)
     refused = _staff(staff).post(url)
     assert (refused.status_code, str(refused.data["code"])) == (409, "guardian_link_not_needed")
@@ -170,3 +170,20 @@ def test_an_old_dialog_neither_reconnects_nor_signs_nor_sends(mails):
     profile.refresh_from_db()
     assert (profile.guardian_user_id, profile.guardian_email, profile.guardian_phone) == (None, "pat@example.org", "")
     assert minors.current_consent(profile) is None
+
+
+# screens-07 r4 F2 (decision 2313)
+def test_only_a_new_address_is_mailed_and_never_one_whose_owner_said_not_me(mails):
+    space, staff, child, profile, stranger = _connected("guardian-refused")
+    client, url = _staff(staff), _url("admin-minors", space)
+    assert _staff(stranger).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
+    assert client.get(url).data["results"][0]["guardian_refused"] is True
+    for years in range(9, 15):
+        saved = client.post(url, {"user_id": child.pk, "date_of_birth": _born(years)}, format="json")
+        assert saved.status_code == 201 and "guardian_link_sent" not in saved.data
+    again = client.post(_url("admin-minor-guardian-link", space, profile.pk))
+    assert (again.status_code, str(again.data["code"])) == (409, "guardian_link_refused") and mails == []
+    other = client.post(url, {"user_id": child.pk, "guardian_email": "pat.l@example.org"}, format="json")
+    assert other.data["guardian_link_sent"] is True and other.data["guardian_refused"] is False
+    back = client.post(url, {"user_id": child.pk, "guardian_email": "pat@example.org"}, format="json")
+    assert back.data["guardian_link_sent"] is False and [mail["to_email"] for mail in mails] == ["pat.l@example.org"]

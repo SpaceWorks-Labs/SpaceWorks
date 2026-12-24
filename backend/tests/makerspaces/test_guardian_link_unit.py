@@ -19,13 +19,25 @@ class _Profile(SimpleNamespace):
     def guardian_user_id(self):
         return self.guardian_user.pk if self.guardian_user else None
 
-    def save(self, update_fields):
+    def save(self, update_fields=("guardian_user", "updated_at")):
         assert set(update_fields) <= {"guardian_user", "updated_at"} and "updated_at" in update_fields
         self.updated_at += timedelta(seconds=1)
 
 
 def _account(pk=5, email="Pat@Example.org", verified=True):
     return SimpleNamespace(pk=pk, email=email, email_verified_at=SAVED if verified else None)
+
+
+class _Rows(list):
+    """The few queryset calls the link makes, over the audit rows a test wrote."""
+    def order_by(self, name):
+        return _Rows(sorted(self, key=lambda row: row.pk, reverse=name.startswith("-")))
+
+    def values_list(self, *names, flat=False):
+        return _Rows(getattr(row, names[0]) if flat else tuple(getattr(row, name) for name in names) for row in self)
+
+    def first(self):
+        return self[0] if self else None
 
 
 @pytest.fixture
@@ -43,11 +55,27 @@ def world(monkeypatch):
         return SimpleNamespace(status=state.status)
 
     monkeypatch.setattr(guardian_link, "MinorProfile", SimpleNamespace(
-        objects=SimpleNamespace(select_for_update=lambda: SimpleNamespace(filter=rows, get=lambda **wanted: rows(**wanted).first()))))
+        objects=SimpleNamespace(select_for_update=lambda: SimpleNamespace(filter=rows, get=lambda **wanted: rows(**wanted).first()),
+                                filter=lambda makerspace, pk__in: [row for row in state.others if row.pk in pk__in])))
+    state.log, state.people = [], []
+
+    def record(actor, action, meta=None, **kw):
+        state.audited.append((actor.pk, action))
+        state.log.append(SimpleNamespace(pk=len(state.log) + 1, action=action, target_id=str(kw["target"].pk),
+                                         actor_id=actor.pk, meta=meta or {}))
+
+    def logged(action__in, target_id=None, target_id__in=None, **kw):
+        wanted = target_id__in if target_id__in is not None else [target_id] if target_id else None
+        return _Rows(row for row in state.log if row.action in action__in and (wanted is None or row.target_id in wanted))
+
+    monkeypatch.setattr("apps.audit.models.AuditLog.objects", SimpleNamespace(filter=logged))
+    monkeypatch.setattr("apps.accounts.models.User", SimpleNamespace(_base_manager=SimpleNamespace(
+        filter=lambda pk__in: _Rows(row for row in state.people if row.pk in pk__in))))
+    state.others = []
     monkeypatch.setattr(guardian_link, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(guardian_link, "lock_makerspace", lambda *args, **kw: None)
     monkeypatch.setattr(guardian_link, "policy_for", lambda space: None)
-    monkeypatch.setattr(guardian_link.audit, "record", lambda actor, action, **kw: state.audited.append((actor.pk, action)))
+    monkeypatch.setattr(guardian_link.audit, "record", record)
     monkeypatch.setattr(minors, "_write_gate", lambda space: None)
     monkeypatch.setattr(minors, "profile_for", lambda space, user: user.pk)
     monkeypatch.setattr(minors, "is_minor", lambda pk, policy: pk in state.minors)
@@ -73,7 +101,7 @@ def test_the_guardian_with_the_verified_address_is_connected_once(world):
     guardian_link.claim(pat, SPACE, token)  # a double press changes nothing
     assert len(world.audited) == 1
     assert _refused(_account(8), token) == "guardian_link_invalid"
-    world.profile.guardian_user = None  # removed by staff: the used link does not bring them back
+    world.profile.guardian_user = None  # disconnected again: the used link does not bring them back
     assert _refused(pat, token) == "guardian_link_invalid"
 
 
@@ -99,7 +127,7 @@ def test_a_later_change_another_space_age_and_tampering_end_the_link(world, monk
     monkeypatch.setattr(guardian_link, "MAX_AGE", -1)
     assert _refused(_account(), token) == "guardian_link_invalid"
     monkeypatch.setattr(guardian_link, "MAX_AGE", 3600)
-    world.profile.updated_at += timedelta(seconds=1)
+    world.profile.guardian_email = "pat.l@example.org"
     assert _refused(_account(), token) == "guardian_link_invalid"
 
 
@@ -147,7 +175,7 @@ def test_the_guardian_on_record_is_kept_without_a_lookup(monkeypatch):
     monkeypatch.setattr(views_community_minors, "staff_space", lambda *args: SPACE)
     monkeypatch.setattr(views_community_minors, "_person", person)
     monkeypatch.setattr(minors, "profile_for", lambda space, user: SimpleNamespace(guardian_user_id=5, guardian_user=guardian))
-    monkeypatch.setattr(minors, "record_minor", lambda actor, space, user, **values: saved.update(values))
+    monkeypatch.setattr(minors, "record_minor", lambda actor, space, user, **values: saved.update(values) or SimpleNamespace(guardian_link_due=None))
     monkeypatch.setattr(views_community_minors, "with_guardian_accounts", lambda viewer, space, rows: [{} for _ in rows])
     monkeypatch.setattr(guardian_link, "send_link", lambda profile: False)
     request = SimpleNamespace(user=SimpleNamespace(pk=9), data={"user_id": 40, "guardian_user_id": 5, "guardian_phone": "555"})
@@ -161,13 +189,13 @@ def test_the_guardian_on_record_is_kept_without_a_lookup(monkeypatch):
 
 
 # screens-07 r3 F3
-def _resends(monkeypatch, count):
-    monkeypatch.setattr("apps.audit.models.AuditLog.objects", SimpleNamespace(
-        filter=lambda **kw: SimpleNamespace(count=lambda: count)))
+def _sent(world, count, profile=None):
+    for _ in range(count):
+        guardian_link.audit.record(_account(pk=9), "membership.minor_guardian_link_sent", target=profile or world.profile)
+    world.audited.clear()
 
 
-def test_sending_the_link_again_ends_the_old_one(world, monkeypatch):
-    _resends(monkeypatch, 0)
+def test_sending_the_link_again_ends_the_old_one(world):
     old = guardian_link.make_token(world.profile)
     profile, sent = guardian_link.resend(_account(pk=9), SPACE, 6)
     assert sent is True and len(world.sent) == 1 and world.audited == [(9, "membership.minor_guardian_link_resent")]
@@ -180,7 +208,7 @@ def test_sending_the_link_again_ends_the_old_one(world, monkeypatch):
 
 @pytest.mark.parametrize("why", ["connected", "no-email", "consent", "cleared", "limit"])
 def test_no_link_is_sent_again_when_none_is_needed_or_too_often(world, monkeypatch, why):
-    _resends(monkeypatch, 5 if why == "limit" else 0)
+    _sent(world, 5 if why == "limit" else 0)
     if why == "connected":
         world.profile.guardian_user = _account()
     elif why == "no-email":
@@ -189,9 +217,60 @@ def test_no_link_is_sent_again_when_none_is_needed_or_too_often(world, monkeypat
         world.consent = object()
     elif why == "cleared":
         monkeypatch.setattr(guardian_link, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
-            select_for_update=lambda: SimpleNamespace(get=lambda **kw: world.profile))))
+            select_for_update=lambda: SimpleNamespace(get=lambda **kw: world.profile), filter=lambda **kw: [])))
         world.profile.cleared_at = SAVED
     with pytest.raises(CommunityError) as refused:
         guardian_link.resend(_account(pk=9), SPACE, 6)
     assert refused.value.error_code == ("guardian_link_limit" if why == "limit" else "guardian_link_not_needed")
     assert world.sent == [] and world.audited == []
+
+
+# screens-07 r4 F2 (decision 2313)
+def _left(world, pk=5, email="pat@example.org", into=None, own=True):
+    world.people.append(SimpleNamespace(pk=pk, email=email, merged_into_id=into))
+    guardian_link.audit.record(_account(pk), guardian_link.DISCONNECTED, target=world.profile,
+                               meta={"reason_code": "not_the_guardian", "own_address": own})
+
+
+def test_a_save_and_a_resend_share_the_limit_and_so_do_two_records(world):
+    sibling = _Profile(pk=7, guardian_user=None, guardian_email="Pat@example.org")
+    world.others = [sibling]
+    _sent(world, 2)
+    _sent(world, 2, sibling)
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is True
+    assert world.audited == [(9, "membership.minor_guardian_link_sent")]
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is False
+    sibling.guardian_email = "someone@example.org"  # another address: only this record's own three count
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is True
+
+
+def test_an_address_whose_owner_said_not_me_is_never_mailed_again(world):
+    _left(world)
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is False
+    with pytest.raises(CommunityError) as refused:
+        guardian_link.resend(_account(pk=9), SPACE, 6)
+    assert refused.value.error_code == "guardian_link_refused" and world.sent == []
+    world.profile.guardian_email = "pat.l@example.org"
+    guardian_link.audit.record(_account(pk=9), "membership.minor_recorded", target=world.profile,
+                               meta={"guardian_email_changed": True})
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is True
+    world.profile.guardian_email = "pat@example.org"  # and back
+    assert guardian_link.refuses(world.profile, world.profile.guardian_email)
+
+
+def test_the_refusal_follows_a_merge_and_outlives_a_deleted_account(world):
+    _left(world, email="", into=8, own=False)
+    world.people.append(SimpleNamespace(pk=8, email="Pat@Example.org", merged_into_id=None))
+    assert guardian_link.refuses(world.profile, "pat@example.org")
+    world.people.clear()  # deleted; the address was not known to be theirs
+    assert not guardian_link.refuses(world.profile, "pat@example.org")
+    _left(world)
+    world.people.clear()
+    assert guardian_link.refuses(world.profile, "pat@example.org")
+
+
+def test_a_phone_correction_keeps_the_link_that_was_sent(world):
+    _sent(world, 1)
+    token = guardian_link.make_token(world.profile)
+    world.profile.save()
+    assert guardian_link.claim(_account(), SPACE, token).guardian_user_id == 5

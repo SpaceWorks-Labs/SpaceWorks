@@ -49,6 +49,8 @@ def world(monkeypatch):
     monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
     monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action))
     monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
+    state.mailed = []
+    monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
     state.save = lambda **values: minors.record_minor(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40), **values)
     state.guardian = lambda: (state.profile.guardian_user_id, state.profile.guardian_name,
                               state.profile.guardian_email, state.profile.guardian_phone)
@@ -223,3 +225,17 @@ def test_an_account_merge_is_a_new_version():
     before = _profile(guardian_user=_account(5, "Ada Account"))
     after = _profile(guardian_user=_account(6, "Ada Account"))
     assert guardian_change.record_version(before) != guardian_change.record_version(after)
+
+
+# screens-07 r4 F2 (decision 2313): every save mailed the guardian again, without the daily limit.
+def test_only_a_new_or_changed_address_is_mailed(world):
+    for day in range(1, 7):
+        world.save(date_of_birth=f"2014-03-0{day}", guardian_email="Pat@example.org")
+        assert world.profile.guardian_link_due is None
+    world.save(guardian_name="Pat Young", guardian_phone="+1 555 0199")
+    assert world.mailed == []
+    world.save(guardian_email="pat.l@example.org")
+    assert world.mailed == ["pat.l@example.org"] and world.profile.guardian_link_due is True
+    world.profile.cleared_at = SAVED  # recorded again after it was closed: a new record
+    world.save(date_of_birth="2014-03-01")
+    assert world.mailed == ["pat.l@example.org"] * 2

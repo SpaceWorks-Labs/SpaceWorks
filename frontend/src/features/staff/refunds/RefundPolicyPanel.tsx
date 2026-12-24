@@ -38,5 +38,5 @@ function AreaCard({ makerspaceId, policy, canEdit, title }: {
   return <RefundPolicyCard title={title ?? AREA_TITLES[policy.area]} policy={policy} canEdit={canEdit}
     saving={save.isPending} removing={remove.isPending} saveError={save.error ?? remove.error}
     onSave={(body, done) => save.mutate(body, { onSuccess: () => { done(); void refresh(); } })}
-    onRemove={() => remove.mutate()} />;
+    onStart={() => { save.reset(); remove.reset(); }} onRemove={() => remove.mutate()} />;
 }

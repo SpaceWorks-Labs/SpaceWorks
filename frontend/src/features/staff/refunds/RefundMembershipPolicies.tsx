@@ -59,5 +59,5 @@ function PlanCard({ makerspaceId, policy, canEdit, startEditing, onCancel, onSav
     startEditing={startEditing} onCancel={onCancel}
     saving={save.isPending} removing={remove.isPending} saveError={save.error ?? remove.error}
     onSave={(body, done) => save.mutate(body, { onSuccess: () => { done(); onSaved?.(); void refresh(); } })}
-    onRemove={() => remove.mutate()} />;
+    onStart={() => { save.reset(); remove.reset(); }} onRemove={() => remove.mutate()} />;
 }

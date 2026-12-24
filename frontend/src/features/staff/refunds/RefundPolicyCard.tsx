@@ -38,9 +38,11 @@ export function policyBody(membership: boolean, form: Record<"full" | "partial" 
   return [body, null];
 }
 
-export function RefundPolicyCard({ title, policy, canEdit, saving, removing, saveError, onSave, onRemove, startEditing = false, onCancel }: {
+export function RefundPolicyCard({ title, policy, canEdit, saving, removing, saveError, onSave, onStart, onRemove, startEditing = false, onCancel }: {
   title: string; policy: RefundPolicy; canEdit: boolean; saving: boolean; removing: boolean; saveError: unknown;
-  onSave: (body: PolicyBody, done: () => void) => void; onRemove?: () => void; startEditing?: boolean; onCancel?: () => void;
+  onSave: (body: PolicyBody, done: () => void) => void;
+  /** Editing or removing starts: a refusal of the attempt before it is no longer true. */
+  onStart?: () => void; onRemove?: () => void; startEditing?: boolean; onCancel?: () => void;
 }) {
   const membership = policy.area === "membership";
   const start = policy.configured ? policy : membership ? TERM_START : TIMED_START;
@@ -55,7 +57,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Every opening starts from what is saved; figures someone abandoned with Cancel must not look saved.
-  const edit = () => { setForm(fromPolicy()); setMode(start.partial_mode ?? "percent"); setProblem(null); setEditing(true); };
+  const edit = () => { onStart?.(); setForm(fromPolicy()); setMode(start.partial_mode ?? "percent"); setProblem(null); setEditing(true); };
   const input = (key: keyof typeof form, label: string, inputMode: "numeric" | "decimal" = "numeric") =>
     <Field label={label}><input className="desk-input" inputMode={inputMode} value={form[key]}
       onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></Field>;
@@ -95,7 +97,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
       {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
       {canEdit && !editing ? <div className="flex flex-wrap gap-2">
         <button className="desk-button" type="button" onClick={edit}>{policy.configured ? t`Edit policy` : t`Set a policy`}</button>
-        {policy.configured && onRemove ? <button className="desk-button" type="button" disabled={removing} onClick={() => setConfirmRemove(true)}>{t`Remove`}</button> : null}
+        {policy.configured && onRemove ? <button className="desk-button" type="button" disabled={removing} onClick={() => { onStart?.(); setProblem(null); setConfirmRemove(true); }}>{t`Remove`}</button> : null}
         <ConfirmDialog open={confirmRemove} tone="danger" pending={removing} title={t`Remove this refund policy?`} confirmLabel={t`Remove policy`}
           message={t`Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed.`}
           onCancel={() => setConfirmRemove(false)} onConfirm={() => { setConfirmRemove(false); onRemove?.(); }} />

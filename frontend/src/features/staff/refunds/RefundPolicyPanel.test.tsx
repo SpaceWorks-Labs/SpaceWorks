@@ -64,6 +64,18 @@ describe("RefundPolicyPanel", () => {
     expect(body).toMatchObject({ full_before_minutes: 2890, partial_before_minutes: 90 });
   });
 
+  it.each([0, -1])("a refused save is gone when the policy is opened again (screens-04-r2 F8, card %s)", async index => {
+    staffRequest.mockImplementation((path: string, options?: { method?: string }) => options?.method
+      ? Promise.reject(new Error("The policy was refused.")) : Promise.resolve(path.includes("membership-plans") ? plans : policies));
+    renderPanel(true);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Edit policy" })).at(index)!);
+    fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit policy" }).at(index)!);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("saves hours as minutes and refuses a partial window wider than the full one", async () => {
     renderPanel(true);
     fireEvent.click(await screen.findByRole("button", { name: "Set a policy" }));

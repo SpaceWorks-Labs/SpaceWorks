@@ -79,6 +79,22 @@ class ImportCrashRecovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.action("read")
 
+    def test_a_run_stopped_while_writing_the_journal_does_not_block_the_next_one(self):
+        def stopped(directory, name, value):
+            with os.fdopen(self.module.root_files.create(directory, name), "w") as handle:
+                handle.write('{"schema_ver')
+            raise OSError("stopped half-way")
+
+        with patch.object(self.module, "save", side_effect=stopped):
+            with self.assertRaises(OSError):
+                self.begin()
+        self.assertFalse(self.journal.exists())  # Nothing to recover, so recovery is not blocked either.
+        self.begin()
+        self.assertEqual(json.loads(self.journal.read_text())["phase"], "configuration")
+        self.assertFalse(self.journal.with_suffix(".new").exists())
+        with self.assertRaises(ValueError):  # A real pending import is never overwritten.
+            self.begin()
+
     def test_a_linked_journal_is_refused(self):
         self.begin()
         real = self.root / "elsewhere.json"

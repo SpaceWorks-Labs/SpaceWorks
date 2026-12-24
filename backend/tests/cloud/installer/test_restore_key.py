@@ -32,12 +32,12 @@ ensure_restore_key ${MODE:+"$MODE"}
 '''
 
 
-def make(root, settings=None, *, mode="", fail="", public=PUBLIC):
+def make(root, settings=None, *, mode="", fail="", public=PUBLIC, refusal=""):
     fakes = root / "fakes"
     fakes.mkdir(exist_ok=True)
     (root / "ops").mkdir(exist_ok=True)
     for name, body in {
-        "age-keygen": f'if [ "$1" = -o ]; then echo "{PRIVATE}" > "$2"; echo "Public key: x" >&2; else echo "{public}"; fi',
+        "age-keygen": (f'echo "{refusal}" >&2; exit 1; ' if refusal else "") + f'if [ "$1" = -o ]; then echo "{PRIVATE}" > "$2"; echo "Public key: x" >&2; else echo "{public}"; fi',
         "chown": 'echo "$*" >> "$ROOT/chown-calls"',
         "sync": ":",
     }.items():
@@ -107,6 +107,14 @@ def test_a_failure_leaves_the_settings_as_they_were(tmp_path, broken):
     result = make(tmp_path, "SECRET_KEY='existing'\n", **broken)
     assert result.returncode != 0
     assert saved(tmp_path) == "SECRET_KEY='existing'\n"
+
+
+def test_a_failure_of_the_key_tool_is_shown(tmp_path):
+    result = make(tmp_path, "SECRET_KEY='existing'\n", refusal="no space left on device")
+    assert result.returncode != 0
+    assert "The restore key could not be made: no space left on device" in result.stderr
+    assert not (tmp_path / "ops/restore-key/identity.txt").exists()
+    assert "Public key" not in make(tmp_path, "").stderr
 
 
 def test_setup_updates_and_the_first_1_0_update_all_make_the_key():

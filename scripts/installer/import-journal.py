@@ -38,6 +38,21 @@ def save(directory, name, value):
         handle.flush(); os.fsync(handle.fileno())
 
 
+def replace_journal(directory, value):
+    """The journal appears whole or not at all; a part file left by a stopped run is thrown away."""
+    discard_staged(directory)
+    save(directory, STAGED, value)
+    os.replace(STAGED, JOURNAL, src_dir_fd=directory, dst_dir_fd=directory)
+
+
+def discard_staged(directory):
+    try:
+        os.close(private_file(directory, STAGED))
+    except FileNotFoundError:
+        return
+    os.unlink(STAGED, dir_fd=directory)
+
+
 def load_journal(directory, ops):
     with os.fdopen(private_file(directory, JOURNAL), encoding="utf-8") as handle:
         value = json.load(handle)
@@ -89,7 +104,12 @@ def act(action, root_directory, ops):
             os.close(directory)
         value = {"schema_version": 1, "work": Path(work).name, "backup": backup, "image": image,
                  "phase": "configuration", "records_sha256": "".join(records)}
-        save(root_directory, JOURNAL, value)
+        try:
+            os.stat(JOURNAL, dir_fd=root_directory, follow_symlinks=False)
+        except FileNotFoundError:
+            replace_journal(root_directory, value)
+        else:
+            raise ValueError("An earlier import is still pending.")
     elif action == "read":
         value, work = load_journal(root_directory, ops)
         if value.get("phase") == "restore_registration":
@@ -106,16 +126,10 @@ def act(action, root_directory, ops):
             if not re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", restore):
                 raise ValueError("Invalid restore identity.")
             value["restore_id"] = restore
-        save(root_directory, STAGED, value)
-        os.replace(STAGED, JOURNAL, src_dir_fd=root_directory, dst_dir_fd=root_directory)
+        replace_journal(root_directory, value)
     elif action == "clear":
         load_journal(root_directory, ops)
-        try:
-            os.close(private_file(root_directory, STAGED))
-        except FileNotFoundError:
-            pass
-        else:
-            os.unlink(STAGED, dir_fd=root_directory)
+        discard_staged(root_directory)
         os.unlink(JOURNAL, dir_fd=root_directory)
     else:
         raise ValueError("Unknown continuity journal action.")

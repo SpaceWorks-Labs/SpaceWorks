@@ -16,7 +16,8 @@ key=/ops/restore-key/identity.txt
 [ ! -L "$key" ] || { echo 'The restore key file is a link; it was not used.' >&2; exit 1; }
 if [ ! -e "$key" ]; then
   rm -f "$key.new"
-  age-keygen -o "$key.new" 2>/dev/null
+  # Its public-key line stays off the screen; a failure is shown (age never prints a private key here).
+  said="$(age-keygen -o "$key.new" 2>&1)" || { printf 'The restore key could not be made: %s\n' "$said" >&2; exit 1; }
   sync "$key.new"
   mv "$key.new" "$key"
 fi

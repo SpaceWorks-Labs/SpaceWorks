@@ -10,6 +10,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { SmartGroupsPanel } from "./SmartGroupsPanel";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions, type GroupingDimension } from "./groupingsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type ArchivedRow = { id: number; name: string; kind: "dimension" | "value" | "group"; parentArchived?: boolean };
 
@@ -64,6 +65,7 @@ function ArchivedGroupings({ makerspaceId }: { makerspaceId: number }) {
 function DimensionCard({ makerspaceId, dimension, editable }: { makerspaceId: number; dimension: GroupingDimension; editable: boolean }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [parent, setParent] = useState("");
   // UX-B: archiving a dimension or value changes what members can pick and what scoped staff and smart groups match.
   const [confirm, setConfirm] = useState<{ kind: "dimension" } | { kind: "value"; id: number; name: string } | null>(null);
@@ -123,6 +125,7 @@ export function GroupingsSettings({ makerspaceId, canManage }: { makerspaceId: n
   const client = useQueryClient();
   const list = useGroupingDimensions(makerspaceId);
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [kind, setKind] = useState<"list" | "tree">("list");
   const create = useMutation({ mutationFn: () => groupingsApi.createDimension(makerspaceId, { name: name.trim(), kind, ask_on_join: false, required_on_join: false }),
     onSuccess: () => { setName(""); void client.invalidateQueries({ queryKey: groupingKeys.all(makerspaceId) }); } });

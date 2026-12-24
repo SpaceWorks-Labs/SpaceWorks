@@ -11,6 +11,7 @@ import { staffRequest } from "../../../../lib/api";
 import { requestsHubKeys } from "../../../requestsHub/requestsHubApi";
 import type { MemberCard } from "./types";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type PhotoToReview = { photo_review_state: string; photo_url: string | null };
 
@@ -22,6 +23,7 @@ export function PhotoReviewDialog({ makerspaceId, card, onClose, onDecided }: {
 }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
+  useUnsavedWork(Boolean(card) && note !== "");
   const [rejecting, setRejecting] = useState(false);
   const [confirmReject, setConfirmReject] = useState(false);
   const deciding = useRef(false);

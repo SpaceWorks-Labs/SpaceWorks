@@ -13,6 +13,7 @@ import { deliveryText, grantStaffRole, listStaffRoles, staffRoleErrorText } from
 import type { Makerspace } from "../panels/shared";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Each step saves through the same endpoint its Settings page uses, then refreshes setup progress. */
 /** `onStatus` lets the wizard footer show a pending save and disable "Save and continue" while no form can save (UX-B). */
@@ -115,6 +116,7 @@ export function StaffStep({ makerspace }: StepProps) {
   const roles = useQuery({ queryKey: ["staff-roles", makerspace.id, "wizard"], queryFn: () => listStaffRoles(makerspace.id, 1, false) });
   const refresh = useRefresh(makerspace.id);
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "");
   const [draft, setDraft] = useState<RoleDraft>({ roles: [], machine_type_ids: [], machine_ids: [] });
   const [sent, setSent] = useState<string[]>([]);
   const [notice, setNotice] = useState("");

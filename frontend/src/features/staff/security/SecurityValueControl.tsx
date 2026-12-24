@@ -3,6 +3,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { SecuritySetting } from "../../../lib/api/securitySettings";
 import { INT_RULES, asList, choiceLabel, rangeHint, strictnessProblem } from "./securityRules";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Props = { setting: SecuritySetting; id: string; disabled: boolean; onChange: (value: unknown) => void };
 
@@ -33,6 +34,7 @@ function IntControl({ setting, id, disabled, onChange }: Props) {
   const rule = INT_RULES[setting.key];
   const [draft, setDraft] = useState(String(setting.value ?? ""));
   const dirty = draft !== String(setting.value ?? "");
+  useUnsavedWork(dirty);
   const problem = dirty ? strictnessProblem(setting, draft.trim() === "" ? Number.NaN : Number(draft)) : null;
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (!problem && dirty) onChange(Number(draft)); }}>
     <div className="flex flex-wrap items-center gap-2">
@@ -59,6 +61,7 @@ function ListControl({ setting, id, disabled, onChange }: Props) {
   const [entries, setEntries] = useState(saved);
   const [entry, setEntry] = useState("");
   const dirty = entries.join("\n") !== saved.join("\n");
+  useUnsavedWork(dirty);
   const problem = dirty ? strictnessProblem(setting, entries) : null;
   const add = () => { const next = entry.trim(); if (next && !entries.includes(next)) setEntries([...entries, next]); setEntry(""); };
   return <div className="grid gap-3">

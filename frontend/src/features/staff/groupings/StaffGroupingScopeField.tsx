@@ -8,6 +8,7 @@ import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions, type GroupingDimension } from "./groupingsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnsavedWork } from "../../../lib/unsavedWork";
 
 /** Off switch, no `manage_member_units`, or a row outside the caller reach: the server says 404/403. */
 const hidden = (error: unknown) => error instanceof StructuredApiError && [403, 404].includes(error.status);
@@ -47,7 +48,7 @@ export function StaffGroupingScopeField({ makerspaceId, membershipId, name }: { 
   const live = (dimensions.data?.dimensions ?? []).filter(dimension => !dimension.archived && dimension.values.some(item => !item.archived));
   const toggle = (id: number, on: boolean) => { save.reset(); setChoice(on ? [...value, id] : value.filter(item => item !== id)); };
   const dirty = choice !== undefined && [...choice].sort().join() !== [...saved].sort().join();
-  return <section aria-labelledby={`grouping-scope-${membershipId}`} className="grid gap-3 border-t border-line pt-4">
+  return <section aria-labelledby={`grouping-scope-${membershipId}`} className="grid gap-3 border-t border-line pt-4"><UnsavedWork dirty={dirty} />
     <div className="grid gap-1">
       <h3 id={`grouping-scope-${membershipId}`} className="title-section">{t`Grouping limit`}</h3>
       <p className="text-sm text-muted">{t`Limit ${name} to members holding chosen grouping values, on top of any unit limit. Organization access is never limited.`}</p>

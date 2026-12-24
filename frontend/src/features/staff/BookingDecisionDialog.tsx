@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ErrorBlock, Modal } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
 import { bookingRefusalError } from "../bookings/bookingRefusals";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Reject (reason required) or cancel (reason optional) with text the requester will see. */
 export function BookingDecisionDialog({ action, bookerName, open, pending, onCancel, onConfirm, error }: {
@@ -18,6 +19,7 @@ export function BookingDecisionDialog({ action, bookerName, open, pending, onCan
 }) {
   const id = useId();
   const [reason, setReason] = useState("");
+  useUnsavedWork(open && reason !== "");
   const [touched, setTouched] = useState(false);
   const required = action === "reject";
   const missing = required && !reason.trim();

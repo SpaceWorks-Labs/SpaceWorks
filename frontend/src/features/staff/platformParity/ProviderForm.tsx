@@ -8,6 +8,7 @@ import { ProviderSecretInput } from "./ProviderSecretInput";
 import { useSaveProvider, type ProviderSettings } from "./providersApi";
 import type { ProviderSpec } from "./providerSpecs";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Draft = Record<string, string | boolean>;
 
@@ -24,6 +25,7 @@ export function ProviderForm({ spec, saved }: { spec: ProviderSpec; saved: Provi
   ]);
   const body = { ...changed, ...secretBody };
   const dirty = Object.keys(body).length > 0;
+  useUnsavedWork(dirty);
   const named = [...spec.fields.map(field => field.name), ...spec.secrets.map(secret => secret.name)];
   const general = save.error && !named.some(name => fieldError(save.error, name)) ? actionErrorText(save.error) : "";
   // UX-D: switching a way in OFF changes who can sign in, so it is confirmed with its consequence first.

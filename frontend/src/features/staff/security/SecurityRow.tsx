@@ -4,6 +4,7 @@ import { ConfirmDialog, SettingsRow, StatusPill } from "../../../components/ui";
 import type { SecuritySetting, SecuritySettings } from "../../../lib/api/securitySettings";
 import { SecurityValueControl } from "./SecurityValueControl";
 import { describeFloor, describeValue } from "./securityRules";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type RowProps = { setting: SecuritySetting; data: SecuritySettings; pending: boolean;
   onChange: (value: unknown) => void; onLock: (floor: unknown, note: string) => void; onUnlock: () => void };
@@ -16,6 +17,7 @@ type RowProps = { setting: SecuritySetting; data: SecuritySettings; pending: boo
 export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock }: RowProps) {
   const id = useId();
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const [confirmUnlock, setConfirmUnlock] = useState(false);
   const bool = setting.kind === "bool";
   const strict = setting.strict_value ?? true;

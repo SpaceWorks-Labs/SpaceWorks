@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Callout, ErrorText, Field, StatusPill } from "../../components/ui";
 import { closePiiAccess, getPiiAccess, openPiiAccess, piiAccessKey, type PiiAccessGrant, type PiiAccessStatus } from "../../lib/api/piiAccess";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const time = (value: string) => new Date(value).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" });
 
@@ -19,6 +20,7 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
   const key = piiAccessKey(makerspaceId);
   const status = useQuery({ queryKey: key, queryFn: () => getPiiAccess(makerspaceId), refetchInterval: 60_000 });
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const [asking, setAsking] = useState(false);
   const settle = (data: PiiAccessStatus) => {
     queryClient.setQueryData(key, data);

@@ -8,6 +8,7 @@ import { ErrorText } from "../../../components/ui";
 import { isSurfaceOff, StructuredApiError } from "../../../lib/api";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions } from "./groupingsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnsavedWork } from "../../../lib/unsavedWork";
 
 const INDENT = " ";
 
@@ -39,7 +40,7 @@ export function MemberGroupingsField({ makerspaceId, membershipId }: { makerspac
     return edited !== undefined ? edited : current.data.values[String(dimensionId)]?.id ?? null;
   };
   const dirty = Object.keys(draft).length > 0;
-  return <div className="grid gap-3">
+  return <div className="grid gap-3"><UnsavedWork dirty={dirty} />
     {live.map(dimension => {
       const assigned = current.data.values[String(dimension.id)];
       const options = dimension.values.filter(value => !value.archived || value.id === assigned?.id);

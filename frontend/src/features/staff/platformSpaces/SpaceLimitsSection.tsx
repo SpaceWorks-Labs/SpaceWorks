@@ -11,6 +11,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Case-insensitive match on the limit's plain-language name or its key (the search box of both limit screens). */
 export const matchesSearch = (row: Pick<UnifiedLimit, "key" | "label">, search: string) => {
@@ -34,6 +35,7 @@ export function SpaceLimitsEditor({ id, data, headingLevel = 4 }: { id: number; 
   const Heading = headingLevel === 3 ? "h3" : "h4";
   const invalid = Object.values(drafts).some(value => !validInput(value));
   const dirty = domain !== data.custom_domain || rows.some(row => drafts[row.key] !== undefined && drafts[row.key].trim() !== toInput(row, row.stored));
+  useUnsavedWork(dirty);
   const anySet = rows.some(row => row.editable && draftValue(row, drafts).trim() !== "");
   const set = (key: string, value: string) => setDrafts(current => ({ ...current, [key]: value }));
   const submit = () => save.mutate(buildOverrides(rows, drafts, domain), {

@@ -10,6 +10,7 @@ import { formatBytes } from "../platformOverview/overviewFormat";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function BookingWebsiteEditor({ space }: { space: BookableSpace }) {
   const query = useBookingWebsite(space.makerspace_id, space.id);
@@ -42,6 +43,7 @@ function WebsiteForm({ space, saved, onReload }: { space: BookableSpace; saved: 
   const edit = manager || space.staff_permissions?.includes("edit_details");
   const publish = manager || space.staff_permissions?.includes("publish_page");
   const dirty = JSON.stringify(page.sections) !== JSON.stringify(baseline.sections);
+  useUnsavedWork(dirty);
   const reload = async () => {
     setReloading(true);
     try {

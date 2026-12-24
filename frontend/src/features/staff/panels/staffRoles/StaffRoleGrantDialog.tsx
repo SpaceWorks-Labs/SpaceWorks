@@ -10,6 +10,7 @@ import { BoxArt } from "../../../../components/BoxSpinner";
 import { BoxSpinner } from "../../../../components/BoxSpinner";
 import { SearchField } from "../../../../components/ui/SearchField";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 type MemberOption = { id: number; user: { id: number; username: string; display_name: string } };
 type Person = { id: number; name: string };
@@ -22,6 +23,7 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<Person | null>(null);
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "");
   const [draft, setDraft] = useState<RoleDraft>({ roles: [], machine_type_ids: [], machine_ids: [] });
   const submitting = useRef(false);
   const search = useDebouncedValue(query.trim());

@@ -7,6 +7,7 @@ import { MAX_LEVELS } from "./unitHierarchy";
 import { unitErrorText, unitKeys, unitsApi, type LevelTemplate } from "./unitsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** The three ready-made templates, named in the viewer's language; the server's copy is the fallback. */
 const TEMPLATE_COPY = (): Record<string, { label: string; levels: string[] }> => ({
@@ -29,6 +30,7 @@ export function UnitLevelsEditor({ makerspaceId, levels, templates }: { makerspa
   });
   const copy = TEMPLATE_COPY();
   const dirty = draft.join("\u0000") !== levels.join("\u0000");
+  useUnsavedWork(dirty);
   const invalid = draft.some(name => !name.trim() || name.trim().length > 40);
   const submit = () => { if (dirty && !invalid && !save.isPending) save.mutate(); };
   const set = (index: number, value: string) => { save.reset(); setDraft(draft.map((name, at) => (at === index ? value : name))); };

@@ -12,6 +12,7 @@ import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Props = {
   makerspace: Makerspace;
@@ -31,6 +32,7 @@ type SubdomainRequestResponse = { results: SubdomainRequest[] };
 export function MakerspaceSubdomainSettings({ makerspace, settings }: Props) {
   const queryClient = useQueryClient();
   const [requestedLabel, setRequestedLabel] = useState("");
+  useUnsavedWork(requestedLabel !== "");
   const managed = settings?.platform_hosting ?? makerspace.platform_hosting ?? false;
   const requests = useStaffGet<SubdomainRequestResponse>(
     ["subdomain-requests", makerspace.id],

@@ -6,6 +6,7 @@ import { StructuredApiError, staffRequest } from "../../../../lib/api";
 import { StaffRoleFields, validRoleSet, type RoleDraft } from "./StaffRoleEditor";
 import { needsMachineScope, staffRoleErrorText, type StaffRolesPolicy } from "./staffRolesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
 
 const LIMIT = 50;
 type Row = { email: string; role: string };
@@ -31,6 +32,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
   space: number; policy: StaffRolesPolicy; onClose: () => void; onDone: (text: string) => void;
 }) {
   const [paste, setPaste] = useState("");
+  useUnsavedWork(paste !== "");
   /** How many addresses from the last paste did not fit; they stay in the box (screens-02b F12b). */
   const [left, setLeft] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);

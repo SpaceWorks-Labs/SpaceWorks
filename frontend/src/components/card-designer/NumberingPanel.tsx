@@ -12,6 +12,7 @@ import { MEMBER_TOKENS, patternProblem } from "./numberPattern";
 import { LogoLoader } from "../LogoLoader";
 import { BoxArt } from "../BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { UnsavedWork } from "../../lib/unsavedWork";
 
 const path = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/card-number-schemes`;
 const key = (makerspaceId: number) => ["card-number-schemes", makerspaceId] as const;
@@ -42,7 +43,7 @@ function NumberingDraft({ makerspaceId, titleId, canEdit }: Props) {
   const changed = draft.prefix !== (scheme?.draft_prefix ?? "") || draft.pattern !== (scheme?.draft_pattern ?? "");
   const invalid = Boolean(patternProblem(draft.prefix, draft.pattern, MEMBER_TOKENS));
 
-  return <section className="grid gap-3 rounded-card border border-line bg-panel p-4" aria-label={t`Card numbering`}>
+  return <section className="grid gap-3 rounded-card border border-line bg-panel p-4" aria-label={t`Card numbering`}><UnsavedWork dirty={canEdit && changed} />
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="text-sm font-semibold text-ink">{titleId === null ? t`Card numbering for this space` : t`Card numbering for this title`}</h3>
       {scheme?.pending ? <Badge tone="warn">{t`Draft: goes live when this design is published`}</Badge> : null}

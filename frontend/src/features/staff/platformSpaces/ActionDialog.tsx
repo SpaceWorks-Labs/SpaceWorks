@@ -4,6 +4,7 @@ import { Field, Modal } from "../../../components/ui";
 import { authErrorMessage } from "../../../lib/api/authErrorCopy";
 import { placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export type ReasonSpec = { label: string; min: number; max: number; hint?: string };
 
@@ -48,6 +49,7 @@ export function ActionDialog({ title, message, confirmLabel, tone = "default", r
   const blockedId = useId();
   const blocked = !canSubmit && !pending ? blockedReason : undefined;
   const [text, setText] = useState("");
+  useUnsavedWork(text !== "");
   const trimmed = text.trim();
   const reasonOk = !reason || (trimmed.length >= reason.min && trimmed.length <= reason.max);
   const submit = (event: FormEvent) => {

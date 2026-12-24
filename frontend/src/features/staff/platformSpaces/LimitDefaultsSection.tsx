@@ -10,6 +10,7 @@ import { useLimitDefaults, useSaveLimitDefaults, type LimitDefaultRow, type Limi
 import { fromInput, groupLimits, toInput, validInput, type UnifiedLimit } from "./limitsModel";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const asLimit = (row: LimitDefaultRow): UnifiedLimit => ({
   key: row.key, label: row.label, area: row.group || "other", unit: row.unit, limit: row.default, used: null, percent: null,
@@ -41,6 +42,7 @@ function DefaultsEditor({ data }: { data: LimitDefaults }) {
   const shown = rows.filter(row => !needle || limitLabel(row.key, row.label).toLowerCase().includes(needle) || row.key.includes(needle));
   const groups = groupLimits(shown, data.groups);
   const changed = rows.filter(row => drafts[row.key] !== undefined && drafts[row.key].trim() !== toInput(row, row.stored));
+  useUnsavedWork(changed.length > 0);
   const invalid = Object.values(drafts).some(value => !validInput(value));
   const submit = () => save.mutate(
     Object.fromEntries(changed.map(row => [row.key, drafts[row.key].trim() === "" ? null : fromInput(row, drafts[row.key])])),

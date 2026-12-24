@@ -10,6 +10,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnsavedWork } from "../../../lib/unsavedWork";
 
 /**
  * Which units a plan is offered in (`PUT membership-plans/<pid>/units`). Ticking a unit offers the plan
@@ -44,7 +45,7 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
   };
   const dirty = draft !== null && [...chosen].sort().join() !== [...current].sort().join();
   const submit = () => { if (dirty && !save.isPending) save.mutate([...chosen].filter(id => !coveredBy(id))); };
-  return <fieldset className="grid gap-3 rounded-xl border border-line p-4">
+  return <fieldset className="grid gap-3 rounded-xl border border-line p-4"><UnsavedWork dirty={dirty} />
     <legend className="px-1 text-sm font-semibold text-ink">{t`Units offering ${planName}`}</legend>
     {saved.data ? <p className="text-sm text-muted">{chosen.size
       ? t`Offered only in the ticked units and the units beneath them.`

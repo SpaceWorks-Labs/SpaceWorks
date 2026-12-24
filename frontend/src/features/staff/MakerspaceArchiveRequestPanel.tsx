@@ -9,6 +9,7 @@ import type { MakerspaceArchiveRequest } from "../../generated/api";
 import { StatusPill as Badge } from "../../components/ui";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const REASON_MAX_LENGTH = 2000;
 
@@ -33,6 +34,7 @@ function AuthorizedArchiveRequestPanel({ makerspaceId }: { makerspaceId: number 
   const queryClient = useQueryClient();
   const queryKey = ["staff", "archive-requests", makerspaceId] as const;
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const [formError, setFormError] = useState("");
   const requests = useQuery({
     queryKey,

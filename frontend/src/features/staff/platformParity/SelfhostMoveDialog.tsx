@@ -6,6 +6,7 @@ import { ActionDialog } from "../platformSpaces/ActionDialog";
 import { PiiAccessBanner } from "../PiiAccessBanner";
 import { useMoveWindowClosed } from "../useMoveWindowClosed";
 import { useMoveAction, type MoveAction, type SelfhostMove } from "./selfhostMovesApi";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Copy = { title: string; confirm: string; done: string; danger?: boolean; message: (space: string) => string };
 const getCopy = (): Record<MoveAction, Copy> => ({
@@ -28,6 +29,7 @@ export function SelfhostMoveDialog({ move, action, onClose }: { move: SelfhostMo
   const windowClosed = useMoveWindowClosed(move.makerspace, action === "export");
   const [note, setNote] = useState("");
   const [recipient, setRecipient] = useState("");
+  useUnsavedWork([note, recipient].some(Boolean));
   const key = recipient.trim();
   const keyError = key && !AGE_KEY.test(key) ? t`This is not a valid encryption key. It starts with age1.` : undefined;
   const body: Record<string, string> = action === "export" ? { recipient: key } : action === "discard" ? {} : { note: note.trim() };

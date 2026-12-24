@@ -50,6 +50,8 @@ class NotMeRemovedSerializer(serializers.Serializer):
     authenticator = serializers.BooleanField()
     passkeys = serializers.IntegerField()
     recovery_codes = serializers.BooleanField()
+    calendar_links = serializers.IntegerField(help_text="Calendar links made or renewed since the activity.")
+    browser_alerts = serializers.IntegerField(help_text="Browsers that got this person's notifications.")
 
 
 class NotMeResultSerializer(serializers.Serializer):

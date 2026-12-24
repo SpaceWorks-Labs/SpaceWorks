@@ -9,7 +9,8 @@ one transaction:
   device grants, pending proofs) and forgets every remembered device;
 - unlinks every phone number and social sign-in (decision 2191: the person has just proved
   the e-mail address and can link them again), and removes authenticators, passkeys and
-  recovery codes added since the earliest alert still unused (decision 2244);
+  recovery codes added since the earliest alert still unused (decision 2244), and calendar links and
+  browser alerts (``account_access_kinds`` decides every kind);
 - turns the password off (``set_unusable_password``) and requests a reset code to the
   account email through the ordinary recovery queue; where password sign-in is off and
   nothing else is left, e-mails a one-time sign-in link instead (``security_sign_in_link``); the same link
@@ -150,8 +151,8 @@ def preview(token):
     if user is None:
         raise SecurityAlertUsed()
     from apps.accounts import email_change, email_change_undo
-    found = plan(user, row)
     undo = email_change_undo.undo_link(row)
+    found = plan(user, row, undo=undo)
     returns = email_change.can_return(user, undo) if undo else None
     return {"preview": True, "removed": summary(found),
             "sign_in_link": returns is False or security_sign_in_link.needed(user, found),
@@ -179,7 +180,7 @@ def use(token, request):
         device_memory.revoke_all(locked, now=now)
         undo = email_change_undo.undo_link(row, lock=True)
         email_restored = email_change.restore(locked, undo) if undo else None
-        found = remove_added_methods(locked, row)
+        found = remove_added_methods(locked, row, undo=undo)
         removed = summary(found)
         link_needed = email_restored is False or security_sign_in_link.needed(locked, found)
         locked.set_unusable_password()

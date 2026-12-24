@@ -46,7 +46,7 @@ def test_phone_and_providers_go_and_older_factors_stay(mail, django_capture_on_c
     data = _use(user, mail, django_capture_on_commit_callbacks)
 
     assert data["removed"] == {"phone": True, "providers": ["google"], "authenticator": False,
-                               "passkeys": 0, "recovery_codes": False}
+                               "passkeys": 0, "recovery_codes": False, "calendar_links": 0, "browser_alerts": 0}
     user.refresh_from_db()
     assert user.phone_e164 == "" and user.phone_verified_at is None
     assert not SocialIdentity.objects.filter(user=user).exists()

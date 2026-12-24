@@ -4,7 +4,10 @@ Every phone number and social sign-in goes: the person has just proved the e-mai
 and can link them again. Second factors go only when added since the earliest alert of this
 person that is still unused and unexpired, not only the one opened: an intruder who added a
 passkey and then changed the password leaves two alerts, and using the newest one must not
-keep the passkey. Older factors stay, so an e-mail intruder cannot strip two-step sign-in.
+keep the passkey. Older factors stay, so an e-mail intruder cannot strip two-step sign-in. When a changed
+address comes back, alerts that were ended since that change count as well: a password reset at the new
+address ends them. ``account_access_kinds`` lists every other kind and ``security_not_me_links`` ends the ones
+that live outside the account.
 
 ``plan`` only reads, so the page can show the list before the person confirms.
 """
@@ -12,31 +15,40 @@ keep the passkey. Older factors stay, so an e-mail intruder cannot strip two-ste
 import uuid
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts import audit_events
+from apps.accounts import audit_events, security_not_me_links
 from apps.accounts.login_security_contract import ALERT_MFA_CHANGED
 
 # A two-step change is alerted right after it commits, so "at the event" reaches this far back.
 SAME_EVENT = timedelta(minutes=1)
 
 
-def _since(alert):
-    """When the earliest event the person has not dealt with began."""
+def _since(alert, undo=None):
+    """When the earliest event the person has not dealt with began.
+
+    ``undo`` is the undo link used with ``alert``: whoever changed the address may have ended the alerts
+    sent before it, so an alert used since then was not the person's doing. Rows made already used
+    (``security_alerts.email_moved``) were never mailed and tell nothing.
+    """
     from apps.accounts.models import SecurityAlert
 
+    open_then = Q(used_at__isnull=True)
+    if undo is not None:
+        open_then |= Q(used_at__gte=undo.sent_at)
     first = (SecurityAlert.objects.filter(
-        user_id=alert.user_id, used_at__isnull=True, expires_at__gt=timezone.now(),
-    ).order_by("sent_at", "pk").first()) or alert
+        open_then, user_id=alert.user_id, expires_at__gt=timezone.now(),
+    ).exclude(delivery_state="skipped").order_by("sent_at", "pk").first()) or alert
     return first.sent_at - SAME_EVENT if first.kind == ALERT_MFA_CHANGED else first.sent_at
 
 
-def plan(user, alert, row=None):
-    """What using ``alert`` would remove; ``row`` is the person's ``UserMFA``, if they have one."""
+def plan(user, alert, row=None, *, undo=None):
+    """What using ``alert`` would remove. ``row`` is the person's ``UserMFA``, ``undo`` the undo link used with it."""
     from apps.accounts.models import UserMFA, WebAuthnCredential
     from apps.audit.models import AuditLog
 
-    since = _since(alert)
+    since = _since(alert, undo)
     row = row or UserMFA.objects.filter(user=user).first()
     passkeys = list(WebAuthnCredential.objects.filter(user=user, created_at__gte=since))
     kept_passkeys = WebAuthnCredential.objects.filter(user=user, created_at__lt=since).exists()
@@ -50,21 +62,23 @@ def plan(user, alert, row=None):
     return {"phone": bool(user.phone_e164),
             "providers": sorted(user.social_identities.values_list("provider", flat=True)),
             "authenticator": authenticator, "passkeys": passkeys, "kept_passkeys": kept_passkeys,
-            "recovery_codes": codes}
+            "recovery_codes": codes, "since": since, **security_not_me_links.count(user, since)}
 
 
 def summary(found):
     """The answer's ``removed`` object."""
-    return {**{key: found[key] for key in ("phone", "providers", "authenticator", "recovery_codes")},
+    return {**{key: found[key] for key in ("phone", "providers", "authenticator", "recovery_codes",
+                                        "calendar_links", "browser_alerts")},
             "passkeys": len(found["passkeys"])}
 
 
-def remove_added_methods(user, alert):
+def remove_added_methods(user, alert, *, undo=None):
     """Unlink and remove for a locked ``user``, inside the caller's transaction; return the plan."""
     from apps.accounts.models import UserMFA
 
     row = UserMFA.objects.select_for_update().filter(user=user).first()
-    found = plan(user, alert, row)
+    found = plan(user, alert, row, undo=undo)
+    found.update(security_not_me_links.end(user, found["since"]))
     if found["phone"]:
         audit_events.record_auth_event(user, "member.phone_unlinked", target=user,
                                        meta={"phone_hash": audit_events.fingerprint(user.phone_e164)})

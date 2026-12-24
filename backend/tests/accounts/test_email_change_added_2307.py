@@ -1,0 +1,109 @@
+"""PostgreSQL: what was added to an account before its address moved goes when the address comes back."""
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts import security_alerts, security_not_me_links
+from apps.accounts.models import AccountMergeIntent, UserMFA, WebAuthnCredential
+from apps.accounts.services_password_reset_confirmation import alert_reset
+from tests.accounts.login_risk_helpers import mail, person  # noqa: F401
+from tests.accounts.mfa_helpers import enrolled
+from tests.accounts.test_email_change_2263 import _change, _not_me, _token
+from tests.return_helpers import make_space
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _no_reset_mail(monkeypatch):
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
+
+
+def _passkey(user, name, *, age=timedelta()):
+    return WebAuthnCredential.objects.create(user=user, credential_id=f"added-{name}", public_key=b"k",
+                                             rp_id="localhost", created_at=timezone.now() - age)
+
+
+def _preview(token):
+    return APIClient().post("/api/v1/auth/security-alerts/not-me", {"token": token, "preview": True}, format="json").data
+
+
+def _moved_and_reset(user, sent, capture):
+    """The address moves to the intruder's mailbox, who then resets the password there."""
+    _change(user, sent, capture)
+    user.refresh_from_db()
+    with capture(execute=True):
+        alert_reset(user)
+    return _token(sent, "security_email_changed")
+
+
+def test_a_passkey_added_before_the_change_goes_even_after_a_reset(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-passkey")
+    kept = _passkey(user, "owners", age=timedelta(days=3))
+    added = _passkey(user, "thiefs")
+    security_alerts.create(user, "mfa_changed")
+    token = _moved_and_reset(user, mail, django_capture_on_commit_callbacks)
+    assert _preview(token)["removed"]["passkeys"] == 1
+    used = _not_me(token, django_capture_on_commit_callbacks)
+    assert used.data["email_restored"] is True and used.data["removed"]["passkeys"] == 1, used.data
+    assert list(WebAuthnCredential.objects.filter(user=user).values_list("pk", flat=True)) == [kept.pk] != [added.pk]
+
+
+def test_an_authenticator_added_before_the_change_goes_too(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-app")
+    security_alerts.create(user, "new_device")
+    enabled = timezone.now()
+    _change(user, mail, django_capture_on_commit_callbacks)  # before the row below, or its sign-in asks for a code
+    row, _secret = enrolled(user, recovery_digests=["d1"])
+    UserMFA.objects.filter(pk=row.pk).update(enabled_at=enabled)
+    user.refresh_from_db()
+    alert_reset(user)
+    token = _token(mail, "security_email_changed")
+    assert _preview(token)["removed"]["authenticator"] is True
+    assert _not_me(token, django_capture_on_commit_callbacks).data["removed"]["authenticator"] is True
+    row.refresh_from_db()
+    assert row.enabled_at is None and row.recovery_digests == []
+
+
+def test_an_ordinary_reset_still_ends_an_ordinary_alert(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    user = person("added-plain")
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.create(user, "new_device")
+    alert_reset(user)
+    refused = _not_me(_token(mail, "security_login_new_device"), django_capture_on_commit_callbacks)
+    assert refused.status_code == 400 and refused.data["code"] == "security_alert_used"
+
+
+def test_calendar_links_browsers_and_a_merge_in_progress_end(mail, django_capture_on_commit_callbacks):  # noqa: F811
+    from apps.events.models import PersonalCalendarFeed
+    from apps.maintenance.models_feed import MaintenanceCalendarFeed
+    from apps.notifications.models_browser_alerts import BrowserAlertSubscription
+
+    space, user, other = make_space("added-links"), person("added-links"), person("added-other")
+    old = PersonalCalendarFeed.objects.create(makerspace=space, user=user, kind="shifts", token_digest=b"1" * 32, token_hint="1")
+    renewed = PersonalCalendarFeed.objects.create(makerspace=space, user=user, kind="combined", token_digest=b"2" * 32, token_hint="2")
+    PersonalCalendarFeed.objects.filter(user=user).update(created_at=timezone.now() - timedelta(days=9))
+    machines = MaintenanceCalendarFeed.objects.create(makerspace=space, user=user, token_digest=b"3" * 32, token_hint="3")
+    MaintenanceCalendarFeed.objects.filter(pk=machines.pk).update(created_at=timezone.now() - timedelta(days=9))
+    browser = BrowserAlertSubscription(makerspace=space, user=user, endpoint_sha256="a" * 64, p256dh="a" * 87)
+    browser.set_secrets("https://fcm.googleapis.com/x", "auth")
+    browser.save()
+    merge = AccountMergeIntent.objects.create(survivor=other, source=user, method="credentials", identifier_digest="x",
+                                              state="proved", expires_at=timezone.now() + timedelta(minutes=9))
+    with django_capture_on_commit_callbacks(execute=True):
+        security_alerts.create(user, "new_device")
+    PersonalCalendarFeed.objects.filter(pk=renewed.pk).update(rotated_at=timezone.now())
+    from apps.audit import services as audit
+    audit.record(user, "maintenance.feed_rotated", makerspace=space, target=machines)
+    token = _token(mail, "security_login_new_device")
+    assert (_preview(token)["removed"]["calendar_links"], _preview(token)["removed"]["browser_alerts"]) == (2, 1)
+    removed = _not_me(token, django_capture_on_commit_callbacks).data["removed"]
+    assert (removed["calendar_links"], removed["browser_alerts"]) == (2, 1)
+    for row in (old, renewed, machines, browser, merge):
+        row.refresh_from_db()
+    assert old.revoked_at is None and renewed.revoked_at and machines.revoked_at and browser.revoked_at
+    assert merge.state == "cancelled" and merge.cancelled_at
+    assert security_not_me_links.count(user, timezone.now() - timedelta(days=1)) == {"calendar_links": 0, "browser_alerts": 0}

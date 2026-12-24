@@ -197,6 +197,8 @@ x-app-env: &app-env
   SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.0}
   SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
   BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+  TENANT_MIGRATION_AGE_RECIPIENT: ${TENANT_MIGRATION_AGE_RECIPIENT:-}
+  TENANT_MIGRATION_AGE_IDENTITY_FILE: ${TENANT_MIGRATION_AGE_IDENTITY_FILE:-}
   BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY: ${BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY:-}
   BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY: ${BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY:-}
   BACKUP_OPS_DIR: /var/lib/spaceworks/ops/work
@@ -283,6 +285,7 @@ services:
     volumes:
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/work:/var/lib/spaceworks/ops/work
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/operation.lock:/var/lib/spaceworks/ops/operation.lock
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/restore-key:/run/spaceworks-restore-key:ro
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
       - ./scripts:/run/spaceworks-privileged-scripts:ro
     command: ["--role", "backend", "sh", "-c", "python manage.py collectstatic --noinput && exec gunicorn --config python:config.gunicorn_metrics config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout ${GUNICORN_TIMEOUT:-60} --graceful-timeout 30 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -"]
@@ -325,6 +328,7 @@ services:
     volumes:
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/work:/var/lib/spaceworks/ops/work
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/operation.lock:/var/lib/spaceworks/ops/operation.lock
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/restore-key:/run/spaceworks-restore-key:ro
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
       - ./scripts:/run/spaceworks-privileged-scripts:ro
     command:

@@ -21,6 +21,12 @@ x-runtime: &runtime
   SPACEWORKS_DEPLOYMENT_ID: ${SPACEWORKS_DEPLOYMENT_ID:?set persistent deployment identity}
   DATABASE_URL: ${DATABASE_URL:?set narrow runtime database URL}
   DATABASE_CONNECTION_MODE: ${DATABASE_CONNECTION_MODE:-direct}
+  # Backup and restore keys; the private restore key is a file in the read-only folder below.
+  BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+  BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY: ${BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY:-}
+  BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY: ${BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY:-}
+  TENANT_MIGRATION_AGE_RECIPIENT: ${TENANT_MIGRATION_AGE_RECIPIENT:-}
+  TENANT_MIGRATION_AGE_IDENTITY_FILE: ${TENANT_MIGRATION_AGE_IDENTITY_FILE:-}
   STORAGE_CAPABILITIES_FILE: ${STORAGE_CAPABILITIES_FILE:-}
   THROTTLE_BROWSER_STATE: ${THROTTLE_BROWSER_STATE:-1200/hour}
   STORAGE_CAPABILITY_TTL_SECONDS: ${STORAGE_CAPABILITY_TTL_SECONDS:-900}
@@ -180,6 +186,7 @@ services:
     healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/readiness/', timeout=3).read()"], interval: 15s, timeout: 5s, retries: 6, start_period: 45s}
     <<: *service
     command: ["--role", "backend", "python", "-m", "scripts.run_cloud_role", "web"]
+    volumes: ["${SPACEWORKS_RESTORE_KEY_DIR:-./restore-key}:/run/spaceworks-restore-key:ro"]
     ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
   worker:
     mem_limit: ${SPACEWORKS_WORKER_MEM_LIMIT:-1536m}
@@ -192,6 +199,7 @@ services:
       start_period: 60s
     <<: *service
     command: ["--role", "worker", "python", "-m", "scripts.run_cloud_role", "worker"]
+    volumes: ["${SPACEWORKS_RESTORE_KEY_DIR:-./restore-key}:/run/spaceworks-restore-key:ro"]
   beat:
     mem_limit: ${SPACEWORKS_SCHEDULER_MEM_LIMIT:-512m}
     stop_grace_period: 30s

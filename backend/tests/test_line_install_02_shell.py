@@ -25,14 +25,24 @@ work_path() {
     remove) for rel; do rm -f -- "$OPS_DIR/work/$rel"; done ;;
     remove-tree) rm -rf -- "$OPS_DIR/work/$1" ;;
     read) cat -- "$OPS_DIR/work/$1" ;;
+    copy) cat -- "$OPS_DIR/work/$1" > "$2" ;;
     *) return 90 ;;
   esac
 }
 """
-# line-install-02-r5 F2: root creates only the workspace itself (one name below work/).
+# line-install-02-r5 F2: root creates only the workspace itself (one name below work/) and its own
+# private directory beside work/.
 MKDIR_STUB = r"""
+if [[ "$1" == -p && "$2" == -- && "$3" == */ops/restore-* ]]; then exec /usr/bin/mkdir "$@"; fi
 printf '%s\n' "$*" >> "$TEST_TMP/mkdir-args"
 [[ "$1" == -p && "$2" == -- && "$3" == */ops/work/restore-* && "$3" != */bundle && -d "$3" ]]
+"""
+
+
+IMPORT_PRIVATE_STUB = r"""
+root_file() { case "$1" in read) cat -- "$ROOT/$2" ;; *) return 90 ;; esac; }
+prepare_import_private() { IMPORT_PRIVATE="$(mktemp -d "$OPS_DIR/import-private.XXXXXX")"; }
+remove_import_private() { [[ -z "${IMPORT_PRIVATE:-}" ]] || rm -rf -- "$IMPORT_PRIVATE"; }
 """
 
 
@@ -51,7 +61,8 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("bin/docker", 'echo "unexpected container command: $*" >&2; exit 90')
 
     def copy(self, *names):
-        for name in names:
+        # Every script that reads the settings file loads this one shared helper.
+        for name in ("scripts/installer/env-file.sh", *names):
             dst = self.root / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, dst)
@@ -139,8 +150,8 @@ class InstallerShellTests(unittest.TestCase):
     def test_unverified_compose_plugin_stage_is_removed(self):
         self.copy("scripts/installer/install-runtime.sh")
         self.stub("scripts/installer/host-paths.sh", "validate_host_path() { return 0; }")
-        self.stub("scripts/installer/host-preflight.sh", "HOST_KIND=linux; missing=()")
-        self.stub("scripts/installer/linux-dependencies.sh", ":")
+        self.stub("scripts/installer/host-preflight.sh", "HOST_KIND=linux; missing=(); PACKAGE_FAMILY=apt; MISSING_DOCKER=0; MISSING_COMPOSE=0")
+        self.copy("scripts/installer/linux-dependencies.sh")
         self.stub("scripts/setup-questions.sh", """
             ask_setup_questions() { HTTPS_MODE=3 STORAGE=2 HOSTING_MODEL=1; }
             persist_setup_answers() { return 0; }
@@ -235,7 +246,7 @@ class InstallerShellTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
 
     def test_restore_preflight_failure_discards_only_plaintext(self):
-        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/installer/restore-private.sh")
         self.recovery_stubs()
         self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
         self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
@@ -272,7 +283,7 @@ class InstallerShellTests(unittest.TestCase):
         for age_exit, preflight in ((0, "preflight-refused"), (1, "preflight-ok")):
             with self.subTest(age_exit=age_exit):
                 self.setUp()
-                self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+                self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/installer/restore-private.sh")
                 self.recovery_stubs()
                 self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
                 self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
@@ -320,7 +331,7 @@ class InstallerShellTests(unittest.TestCase):
         # line-install-02-r3 F1: $WORK is writable by the running uid-10001 containers, so a root
         # chown of a file inside it must not dereference a symlink swapped in after the copy.
         restore_id = "11111111-2222-3333-4444-555555555555"
-        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/installer/restore-private.sh")
         self.recovery_stubs()
         self.stub("bin/id", "echo 0")
         self.stub("bin/chown", 'printf "%s\\n" "$*" >> "$TEST_TMP/chown-args"')
@@ -371,7 +382,7 @@ class InstallerShellTests(unittest.TestCase):
 
     WORK_WRITE = re.compile(
         r'(?:>{1,2}\s*|\b(?:cp|install|tee|mv|ln|touch)\b[^\n|;&]*)"?\$\{?'
-        r"(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b")
+        r"(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b")
 
     def test_root_writes_into_the_work_dir_all_precede_its_hand_over(self):
         # line-install-02-r4 F1: once uid 10001 owns $WORK it can plant a symlink under any name
@@ -401,7 +412,8 @@ class InstallerShellTests(unittest.TestCase):
             self.stub(f"bin/{tool}", f'printf "{tool} %s %s\\n" "$PWD" "$*" >> "$TEST_TMP/events"; exec /usr/bin/{tool} "$@"')
         self.stub("bin/chown", 'printf "chown %s\\n" "$*" >> "$TEST_TMP/events"')
         self.stub("scripts/spaceworks-compose.sh", 'printf "compose %s\\n" "$*" >> "$TEST_TMP/events"; exit 1')
-        self.stub("scripts/installer/import-environment.sh", "rollback_import_environment() { return 0; }")
+        self.stub("scripts/installer/import-environment.sh",
+                  IMPORT_PRIVATE_STUB + "rollback_import_environment() { return 0; }")
         self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
         (self.root / "ops/work").mkdir(parents=True)
         (self.root / ".env").write_text("SECRET_KEY='target-secret'\n", encoding="utf-8")
@@ -447,10 +459,12 @@ class InstallerShellTests(unittest.TestCase):
         self.assertEqual(list((self.root / "ops/work").iterdir()), [])
 
     def test_root_restore_never_writes_into_the_handed_over_work_dir(self):
-        # line-install-02-r4 F1: the key copy, the pre-restore dump and the destructive marker are
-        # written by the runtime user from stdin, so root never opens a path inside $WORK.
+        # line-install-02-r4 F1: the key copy and the destructive marker are written by the runtime
+        # user from stdin, so root never opens a path inside $WORK. Both dumps that pg_restore reads
+        # stay in root's own directory beside work/ (S1).
         restore_id = "11111111-2222-3333-4444-555555555555"
-        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/restore-database-ops.sh")
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/restore-database-ops.sh",
+                  "scripts/installer/restore-private.sh", "scripts/installer/verify-archive-dump.py")
         self.recovery_stubs()
         self.stub("bin/id", "echo 0")
         self.stub("bin/chown", 'printf "%s\\n" "$*" >> "$TEST_TMP/chown-args"')
@@ -458,12 +472,21 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("bin/sync", "exit 0")
         self.stub("scripts/compose-deployment.sh", """
             deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }
-            deployment_value() { [[ "$1" != SPACEWORKS_DATABASE ]] || printf bundled; }
+            deployment_value() {
+              case "$1" in SPACEWORKS_DATABASE) printf bundled ;; BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY) printf fixture-key ;; esac
+            }
             """)
         self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
         self.stub("scripts/restore-database-identity.sh", "prove_restore_database() { RESTORE_DATABASE=fixture_db; }")
         self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
-        self.stub("bin/docker", '[[ "$1" == inspect || "$1 $2" == "image inspect" ]] || exit 90; echo fixture-image')
+        self.stub("bin/docker", """
+            case "$1" in
+              inspect|image) printf 'sha256:%064d\\n' 7 ;;
+              run) cat > "$TEST_TMP/verified-manifest"; printf '%s\\n' "$BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY" > "$TEST_TMP/verify-key"
+                   printf '%064d 1\\n' 5 ;;
+              *) exit 90 ;;
+            esac
+            """)
         self.stub("scripts/spaceworks-compose.sh", """
             case "$*" in
               *'cat > '*) name="${!#}"; { printf via-container:; cat; } > "$TEST_WORK/${name##*/}" ;;
@@ -498,7 +521,16 @@ class InstallerShellTests(unittest.TestCase):
         self.assertEqual((self.root / "tmp/seen-identity").read_text(encoding="utf-8"),
                          "via-container:AGE-SECRET-KEY-FIXTURE\n")
         self.assertFalse((work / "identity").exists())
-        self.assertEqual((work / "pre-restore.dump").read_text(encoding="utf-8"), "via-container:DUMP")
+        private = self.root / "ops" / f"restore-{restore_id}"
+        self.assertFalse((work / "pre-restore.dump").exists())
+        self.assertEqual((private / "pre-restore.dump").read_text(encoding="utf-8"), "DUMP")
+        self.assertEqual((private / "database.dump").read_text(encoding="utf-8"), "d")
+        self.assertEqual((self.root / "tmp/verified-manifest").read_text(encoding="utf-8"), "m")
+        self.assertEqual((self.root / "tmp/verify-key").read_text(encoding="utf-8"), "fixture-key\n")
+        copies = [line for line in (self.root / "tmp/work-path-args").read_text(encoding="utf-8").splitlines()
+                  if line.startswith("copy ")]
+        self.assertEqual(len(copies), 1, copies)
+        self.assertTrue(copies[0].endswith(f"/restore-{restore_id}/database.dump {5:064d} 1"), copies)
         self.assertEqual((work / "destructive-started").read_text(encoding="utf-8"), f"via-container:{restore_id}\n")
         self.assertFalse((self.root / "tmp/install-args").exists())
         calls = (self.root / "tmp/chown-args").read_text(encoding="utf-8").splitlines()
@@ -562,8 +594,10 @@ class InstallerShellTests(unittest.TestCase):
 
     def switch_fixture(self):
         self.copy("scripts/switch-services.sh")
-        for name in ("compose-deployment", "setup-question-input", "setup-write-environment"):
+        self.copy("scripts/installer/env-file.sh")
+        for name in ("setup-question-input", "setup-write-environment"):
             self.stub(f"scripts/{name}.sh", ":")
+        self.stub("scripts/compose-deployment.sh", "source scripts/installer/env-file.sh")
         self.stub("scripts/install-owner.sh", "require_install_owner() { return 0; }")
         self.stub("scripts/installer/outside-checks.sh", 'run_outside_checks() { [[ "$TEST_FAIL" != probe ]]; }')
         (self.root / ".env").write_text("EMAIL_HOST_PASSWORD=retired-fixture\n", encoding="utf-8")
@@ -624,8 +658,10 @@ class InstallerShellTests(unittest.TestCase):
         self.copy("scripts/update.sh")
         old, new = "1.0.0-main.1.aaaaaaaaaaaa", "1.0.0-main.2.bbbbbbbbbbbb"
         self.env["TEST_RELEASE"] = new
+        self.copy("scripts/installer/env-file.sh")
         self.stub("scripts/install-owner.sh", "require_install_owner() { return 0; }")
         self.stub("scripts/spaceworks-repository.sh", """
+            source scripts/installer/env-file.sh
             configure_release_repository() {
               SPACEWORKS_REPOSITORY=SpaceWorks-Labs/SpaceWorks
               MAKERSPACE_BACKEND_IMAGE=example/backend
@@ -674,6 +710,7 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("scripts/setup-host-orchestration.sh", """
             install_producer_capability() { :; }
             ensure_station_pepper() { :; }
+            ensure_restore_key() { echo "restore-key $1" >> "$ROOT/restore-key-calls"; }
             backfill_absent_continuity_keys() { :; }
             backfill_platform_staff_origin() { :; }
             refresh_compose_config() { :; }
@@ -717,6 +754,8 @@ class InstallerShellTests(unittest.TestCase):
                 self.assertIn(f"Release {new} is healthy.", result.stderr)
                 self.assertIn(f"bash scripts/update.sh --version {new} --no-module-changes", result.stderr)
                 self.assertEqual(marker.read_text(encoding="utf-8").strip(), new, result.stderr)
+                self.assertEqual((self.root / "restore-key-calls").read_text(encoding="utf-8").splitlines()[-1],
+                                 "restore-key no-refresh")
                 self.assertTrue((self.root / ".spaceworks-retention-pending").is_dir())
                 self.assertEqual((self.root / "actions").read_text(encoding="utf-8").splitlines(),
                                  ["deploy", "verified", "host-verified", "revision"] + (["timer"] if failure == "timer" else []))
@@ -735,7 +774,7 @@ class InstallerShellTests(unittest.TestCase):
 
     def restore_harness(self, identity=None):
         """Restore up to a refused preflight; returns (result, work, age args, writer args)."""
-        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/installer/restore-private.sh")
         self.recovery_stubs()
         self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
         self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
@@ -824,7 +863,8 @@ class InstallerShellTests(unittest.TestCase):
             self.stub(f"bin/{tool}", f'printf "{tool} %s\\n" "$*" >> "$TEST_TMP/events"; exec /usr/bin/{tool} "$@"')
         self.stub("bin/chown", "exit 0")
         self.stub("scripts/spaceworks-compose.sh", 'printf "compose %s\\n" "$*" >> "$TEST_TMP/events"; exit 1')
-        self.stub("scripts/installer/import-environment.sh", "rollback_import_environment() { return 0; }")
+        self.stub("scripts/installer/import-environment.sh",
+                  IMPORT_PRIVATE_STUB + "rollback_import_environment() { return 0; }")
         self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
         (self.root / "ops/work").mkdir(parents=True)
         (self.root / "ops/work/age-identity.txt").write_text("AGE-SECRET-KEY-WORK\n", encoding="utf-8")
@@ -863,7 +903,7 @@ class InstallerShellTests(unittest.TestCase):
 
     WORK_OPERAND = re.compile(
         r'(?:\b(?:rm|mkdir|cp|install|mv|ln|touch|cat)\b[^\n|;&]*|[<>]\s*)'
-        r'"?\$\{?(?:WORK\}?/|(?:ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b)')
+        r'"?\$\{?(?:WORK\}?/|(?:ARCHIVE|PLAIN|BUNDLE|JOURNAL|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b)')
 
     def test_root_touches_nothing_deeper_than_one_name_below_work(self):
         # r5 F2/F3: deletes, creates and reads below $WORK go through work_path only.
@@ -877,13 +917,14 @@ class InstallerShellTests(unittest.TestCase):
                 with self.subTest(script=name, line=number):
                     self.assertIsNone(self.WORK_OPERAND.search(line), line)
         source = (ROOT / "scripts/restore-database-ops.sh").read_text(encoding="utf-8")
-        self.assertEqual(source.count('work_path read "restore-$RESTORE_ID/'), 3)
+        self.assertNotIn("work_path", source)
+        self.assertNotIn("ops/work", source.replace("uid-10001 workspace", ""))
         self.assertIn('mkdir -p -- "$WORK"\n', (ROOT / "scripts/restore.sh").read_text(encoding="utf-8"))
 
     def test_root_never_syncs_through_a_swappable_work_entry(self):
         # r6 F2: coreutils sync opens its operand (following a final link) before syncfs, so it
         # names root-owned OPS_DIR's own work entry, never restore-<id> or anything below it.
-        derived = re.compile(r'\$\{?(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b')
+        derived = re.compile(r'\$\{?(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b')
         self.assertIn('sync -f -- "$OPS_WORK_DIR"\n', (ROOT / "scripts/restore.sh").read_text(encoding="utf-8"))
         for name in ("scripts/restore.sh", "scripts/import-backup.sh", "scripts/installer/restore-work.sh",
                      "scripts/restore-database-ops.sh", "scripts/installer/import-environment.sh"):
@@ -892,37 +933,64 @@ class InstallerShellTests(unittest.TestCase):
                     with self.subTest(script=name, line=number):
                         self.assertIsNone(derived.search(line), line)
 
-    def test_bundled_database_reads_stream_through_the_work_walk(self):
-        # r5 F3: pg_restore gets the dump bytes from work_path, and a refusal fails the step.
-        self.copy("scripts/restore-database-ops.sh")
+    def test_pg_restore_reads_only_the_root_only_dumps(self):
+        # S1: pg_restore runs as the database superuser, so it never reads the app's workspace.
+        self.copy("scripts/restore-database-ops.sh", "scripts/installer/restore-private.sh")
+        for name in ("work", "restore"):
+            folder = self.root / "ops" / (f"work/restore-{self.RESTORE_ID}/bundle" if name == "work" else f"restore-{self.RESTORE_ID}")
+            folder.mkdir(parents=True)
+            for dump in ("pre-restore.dump", "database.dump"):
+                (folder / dump).write_text(f"{name}:{dump}", encoding="utf-8")
         script = """
             set -euo pipefail
             RESTORE_ID=11111111-2222-3333-4444-555555555555 RESTORE_DATABASE=fixture_db
             COMPOSE=(compose_stub)
             deployment_value() { [[ "$1" != SPACEWORKS_DATABASE ]] || printf bundled; }
             die() { echo "$*" >&2; exit 1; }
-            work_path() {
-              printf '%s\\n' "$*" >> "$TEST_TMP/work-path-args"
-              [[ "${TEST_REFUSE:-}" != 1 ]] || return 1
-              printf 'DUMP:%s' "$2"
-            }
+            OPS_DIR="$PWD/ops"
             compose_stub() { { printf '%s|' "${*: -1}"; cat; printf '\\n'; } >> "$TEST_TMP/compose"; }
+            source scripts/installer/restore-private.sh
             source scripts/restore-database-ops.sh
             restore_db_rollback; restore_db_replace; restore_db_scratch_load spaceworks_restore_x
-            TEST_REFUSE=1
+            rm -- "$PRE_DB"
             if restore_db_rollback; then exit 3; fi
             echo refused
             """
         result = self.bash("-c", script)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "refused")
-        base = f"restore-{self.RESTORE_ID}"
-        self.assertEqual((self.root / "tmp/work-path-args").read_text(encoding="utf-8").splitlines(), [
-            f"read {base}/pre-restore.dump", f"read {base}/bundle/database.dump",
-            f"read {base}/bundle/database.dump", f"read {base}/pre-restore.dump"])
         received = (self.root / "tmp/compose").read_text(encoding="utf-8")
-        self.assertIn(f"DUMP:{base}/pre-restore.dump", received)
-        self.assertEqual(received.count(f"DUMP:{base}/bundle/database.dump"), 2)
+        self.assertEqual(received.count("restore:pre-restore.dump"), 1)
+        self.assertEqual(received.count("restore:database.dump"), 2)
+        self.assertNotIn("work:", received)
+
+    def test_a_failed_snapshot_never_takes_the_snapshot_name(self):
+        self.copy("scripts/installer/restore-private.sh")
+        script = f"""
+            set -euo pipefail
+            OPS_DIR="$PWD/ops" RESTORE_ID={self.RESTORE_ID}
+            mkdir -p ops; source scripts/installer/restore-private.sh; prepare_restore_private
+            printf good | hold_restore_snapshot && publish_restore_snapshot; cat "$PRE_DB"
+            if {{ printf half; exit 1; }} | hold_restore_snapshot && publish_restore_snapshot; then echo wrong; fi
+            cat "$PRE_DB"
+            """
+        self.stub("bin/sync", "exit 0")
+        result = self.bash("-c", script)
+        self.assertEqual((result.returncode, result.stdout), (0, "goodgood"), result.stderr)
+
+    def test_a_dump_without_a_valid_signature_is_refused_before_any_copy(self):
+        self.copy("scripts/installer/restore-private.sh", "scripts/installer/verify-archive-dump.py")
+        self.stub("bin/docker", "cat >/dev/null; exit 1")
+        script = f"""
+            OPS_DIR="$PWD/ops" RESTORE_ID={self.RESTORE_ID} RESTORE_SCRIPT_DIR="$PWD/scripts"
+            deployment_value() {{ printf key; }}
+            work_path() {{ printf '%s\\n' "$1" >> "$TEST_TMP/actions"; printf m; }}
+            mkdir -p ops; source scripts/installer/restore-private.sh; prepare_restore_private
+            if secure_archive_database id "sha256:{'a' * 64}"; then exit 3; fi
+            [[ ! -e "$ARCHIVE_DB" ]] && cat "$TEST_TMP/actions"
+            """
+        result = self.bash("-c", script)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "read"), result.stderr)
 
     def test_continuity_is_never_installed_from_a_work_path(self):
         # r5 F4 source guard.
@@ -931,9 +999,65 @@ class InstallerShellTests(unittest.TestCase):
             with self.subTest(script=name):
                 self.assertNotIn("target.env", source)
                 for call in re.findall(r"install_continuity_environment\s+(\S+)", source):
-                    self.assertIn(call, ('"$CONTINUITY_ENV"', '"$env_backup"', '"$1"'))
+                    self.assertIn(call, ('"$CONTINUITY_ENV"', '"$IMPORT_PRIVATE/rollback.env"', '"$1"'))
         source = (ROOT / "scripts/import-backup.sh").read_text(encoding="utf-8")
-        self.assertIn('installer/merge-continuity.py" .env "$CONTINUITY_JSON" "$CONTINUITY_ENV"', source)
+        self.assertIn('installer/merge-continuity.py" "$IMPORT_PRIVATE/current.env" "$CONTINUITY_JSON" "$CONTINUITY_ENV"', source)
+
+    def test_root_import_never_names_a_file_in_the_install_directory_itself(self):
+        # S3: that directory belongs to a less trusted account, so root-files.py is the only way in.
+        operand = re.compile(
+            r'(?:\b(?:cp|install|mv|ln|touch|cat|mktemp|chmod)\b[^\n|;&]*|[<>]\s*)"?(?:\$\{?ROOT\}?/|\.env|\$\{?env_backup)')
+        for name in ("scripts/import-backup.sh", "scripts/installer/import-environment.sh"):
+            for number, line in enumerate((ROOT / name).read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                with self.subTest(script=name, line=number):
+                    self.assertIsNone(operand.search(line), line)
+
+    def test_import_rollback_uses_the_recorded_topology_digest_and_a_complete_backup(self):
+        self.copy("scripts/installer/import-environment.sh")
+        self.stub("bin/docker", """
+            printf '%s\\n' "${*: -4}" >> "$TEST_TMP/docker-calls"
+            [[ "$*" != *' snapshot '* ]] || printf '%064d\\r\\n' 3
+            [[ "$1" != inspect ]] || printf 'sha256:%064d\\n' 7
+            """)
+        self.stub("bin/python3", """
+            case "$*" in
+              *root-files.py*' read '*) [[ "${TEST_READ_FAILS:-}" != 1 ]] || { printf partial; exit 1; }
+                                        cat "$ROOT_DIR/${!#}" ;;
+              *root-files.py*' create '*|*root-files.py*' replace '*) cat > "$ROOT_DIR/${!#}" ;;
+              *import-journal.py*) printf '%s\\n' "$*" >> "$TEST_TMP/journal-calls" ;;
+            esac
+            """)
+        self.stub("scripts/installer/record-snapshot.py", "")
+        self.stub("scripts/installer/retention.sh", "seal_recovery_batch() { :; }")
+        self.stub("scripts/setup-host-orchestration.sh", "refresh_compose_config() { return 1; }")
+        settings = self.root / ".env"
+        settings.write_text("OLD=1\n", encoding="utf-8", newline="\n")
+        script = """
+            set -uo pipefail
+            export ROOT_DIR="$PWD"; ROOT="$PWD" OPS_DIR="$PWD/ops" RESTORE_SCRIPT_DIR="$PWD/scripts"
+            WORK="$OPS_DIR/work/import-abc"; APP_SERVICE=backend; WORKER_SERVICES=()
+            compose_stub() { echo container; }; COMPOSE=(compose_stub)
+            die() { echo "$*" >&2; exit 1; }
+            mkdir -p "$WORK"; source scripts/installer/import-environment.sh; prepare_import_private
+            CONTINUITY_ENV="$IMPORT_PRIVATE/merged.env"; echo NEW=1 > "$CONTINUITY_ENV"
+            cp .env "$IMPORT_PRIVATE/current.env"
+            if install_import_environment; then exit 3; fi
+            grep -q NEW .env || exit 4
+            if TEST_READ_FAILS=1 rollback_import_environment; then exit 5; fi
+            grep -q NEW .env || exit 6
+            rollback_import_environment >/dev/null || exit 7
+            remove_import_private; ls "$OPS_DIR"
+            """
+        result = self.bash("-c", script.replace("TEST_READ_FAILS=1 rollback_import_environment",
+                                                "(export TEST_READ_FAILS=1; rollback_import_environment)"))
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "work"), result.stderr)
+        self.assertEqual(settings.read_text(encoding="utf-8"), "OLD=1\n")
+        expected = f"{3:064d}"
+        self.assertIn(f" {expected}", (self.root / "tmp/journal-calls").read_text(encoding="utf-8").splitlines()[0])
+        self.assertIn(f"restore /ops import-abc {expected}",
+                      (self.root / "tmp/docker-calls").read_text(encoding="utf-8").splitlines())
 
     def continuity_import(self, payload):
         """Run the import up to install_import_environment with a container continuity payload."""
@@ -954,7 +1078,7 @@ class InstallerShellTests(unittest.TestCase):
               *) exit 90 ;;
             esac
             """)
-        self.stub("scripts/installer/import-environment.sh", """
+        self.stub("scripts/installer/import-environment.sh", IMPORT_PRIVATE_STUB + """
             install_import_environment() { cp -- "$CONTINUITY_ENV" "$TEST_TMP/installed.env"; return 1; }
             rollback_import_environment() { return 0; }
             """)

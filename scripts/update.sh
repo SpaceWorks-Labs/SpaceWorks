@@ -191,11 +191,8 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   install_staged_host_bundle "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)"
   # Keep future runner and manual runs on the same configured repository.
   if [[ -f "$ROOT/.env" ]]; then
-    repository_file="$(mktemp "$ROOT/.deploy-env.XXXXXX")"
-    sed '/^SPACEWORKS_REPOSITORY=/d' "$ROOT/.env" > "$repository_file"
-    printf '\nSPACEWORKS_REPOSITORY=%s\n' "$SPACEWORKS_REPOSITORY" >> "$repository_file"
-    chmod 600 "$repository_file"
-    mv -f -- "$repository_file" "$ROOT/.env"
+    env_file_update "$ROOT/.env" "SPACEWORKS_REPOSITORY=$SPACEWORKS_REPOSITORY"
+    chmod 600 "$ROOT/.env"
   fi
   # Persist resolved host selectors before sealing the new configuration; ambient
   # values can never redirect a deployment after this repair.
@@ -204,7 +201,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
   [[ -z "$(deployment_value MAKERSPACE_IMAGE_TAG)" ]] || persist_release_image_tag ''
   for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
-    grep -q "^$selector=" "$ROOT/.env" || env_setting "$selector" "${!selector}"
+    env_file_has "$selector" "$ROOT/.env" || env_setting "$selector" "${!selector}"
   done
   # Pin the newly installed wrapper and record its new compose hashes before using it.
   # The direct Docker pull above did not depend on the still-old digest records.
@@ -217,6 +214,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   apply_key_backfill
   backfill_absent_continuity_keys || die 'Could not add the missing encryption keys.'
   backfill_platform_staff_origin || die 'Could not add the platform sign-in origin.'
+  ensure_restore_key no-refresh || die 'Could not make the restore key of this server.'
   refresh_compose_config
   COMPOSE=("$UPDATE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
   say "Pulling immutable release images."

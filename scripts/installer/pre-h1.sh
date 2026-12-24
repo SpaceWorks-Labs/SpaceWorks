@@ -170,23 +170,25 @@ PY
   source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
   [[ -z "$(deployment_value MAKERSPACE_IMAGE_TAG)" ]] || persist_release_image_tag ''
-  grep -q '^SPACEWORKS_REPOSITORY=' "$ROOT/.env" || env_setting SPACEWORKS_REPOSITORY "$SPACEWORKS_REPOSITORY"
+  env_file_has SPACEWORKS_REPOSITORY "$ROOT/.env" || env_setting SPACEWORKS_REPOSITORY "$SPACEWORKS_REPOSITORY"
   for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
-    grep -q "^$selector=" "$ROOT/.env" || env_setting "$selector" "${!selector}"
+    env_file_has "$selector" "$ROOT/.env" || env_setting "$selector" "${!selector}"
   done
   source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
   retire_update_tombstone
   apply_key_backfill
   backfill_absent_continuity_keys || die 'Could not add the missing encryption keys.'
   backfill_platform_staff_origin || die 'Could not add the platform sign-in origin.'
-  grep -q '^POSTGRES_APP_PASSWORD=' "$ROOT/.env" || printf '\nPOSTGRES_APP_PASSWORD=%s\n' "$(rand_key 32)" >> "$ROOT/.env"
-  grep -q '^SPACEWORKS_SCHEDULER_MODE=' "$ROOT/.env" || printf '\nSPACEWORKS_SCHEDULER_MODE=image\n' >> "$ROOT/.env"
-  grep -q '^EVENT_STATION_PIN_PEPPER=' "$ROOT/.env" || printf '\nEVENT_STATION_PIN_PEPPER=%s\n' "$(rand_key 50)" >> "$ROOT/.env"
+  env_file_has POSTGRES_APP_PASSWORD "$ROOT/.env" || env_file_update "$ROOT/.env" "POSTGRES_APP_PASSWORD=$(rand_key 32)"
+  env_file_has SPACEWORKS_SCHEDULER_MODE "$ROOT/.env" || env_file_update "$ROOT/.env" SPACEWORKS_SCHEDULER_MODE=image
+  env_file_has EVENT_STATION_PIN_PEPPER "$ROOT/.env" || env_file_update "$ROOT/.env" "EVENT_STATION_PIN_PEPPER=$(rand_key 50)"
   install_staged_host_bundle "$BUNDLE_STAGE/runtime"
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   SPACEWORKS_HOST_CONFIG_BUILD=0
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   prepare_compose_wrapper --image-pulled
+  source "$UPDATE_SCRIPT_DIR/installer/restore-key.sh"
+  ensure_restore_key || die 'Could not make the restore key of this server.'
   (umask 077; python3 -I - "$journal" "$version" "$SPACEWORKS_REPOSITORY" "$backup_name" <<'PY'
 import json, os, sys
 from pathlib import Path

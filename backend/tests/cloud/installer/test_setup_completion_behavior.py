@@ -46,6 +46,7 @@ say() { :; }
 checkpoint_install() { :; }
 prepare_compose_wrapper() { :; }
 ensure_station_pepper() { :; }
+ensure_restore_key() { echo made >> "$ROOT/restore-key-calls"; }
 install_producer_capability() { :; }
 compose() {
   case "$*" in
@@ -81,6 +82,8 @@ def test_setup_writes_proxy_before_probes_and_can_retry_after_enabling_it(tmp_pa
     instruction = ("--resume and SPACEWORKS_VERSION=1.0.0-main.1.aaaaaaaaaaaa" if published
                    else "rerun the same setup command")
     assert instruction in first.stdout
+
+    assert (tmp_path / "restore-key-calls").read_text().split() == ["made"]
 
     retry = setup_completion(tmp_path, storage="bundled")
     assert retry.returncode == 0, retry.stderr

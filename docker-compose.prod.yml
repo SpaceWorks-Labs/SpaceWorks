@@ -333,6 +333,8 @@ services:
       CACHE_URL: ${CACHE_URL:-}
       LIVE_REDIS_URL: ${LIVE_REDIS_URL:-}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      TENANT_MIGRATION_AGE_RECIPIENT: ${TENANT_MIGRATION_AGE_RECIPIENT:-}
+      TENANT_MIGRATION_AGE_IDENTITY_FILE: ${TENANT_MIGRATION_AGE_IDENTITY_FILE:-}
       BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY: ${BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY:-}
       BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY: ${BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY:-}
       BACKUP_OPS_DIR: /var/lib/spaceworks/ops/work
@@ -345,6 +347,7 @@ services:
     volumes:
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/work:/var/lib/spaceworks/ops/work
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/operation.lock:/var/lib/spaceworks/ops/operation.lock
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/restore-key:/run/spaceworks-restore-key:ro
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
       # The card photo clean-up model (manage.py fetch_card_photo_model), shared by web and worker.
       - card_models:/var/lib/spaceworks/models
@@ -410,6 +413,7 @@ services:
     volumes:
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/work:/var/lib/spaceworks/ops/work
       - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/operation.lock:/var/lib/spaceworks/ops/operation.lock
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/restore-key:/run/spaceworks-restore-key:ro
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
       # The card photo clean-up model (manage.py fetch_card_photo_model), shared by web and worker.
       - card_models:/var/lib/spaceworks/models

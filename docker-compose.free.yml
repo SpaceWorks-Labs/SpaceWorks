@@ -47,6 +47,7 @@ services:
       GUNICORN_THREADS: "1"
       GUNICORN_WORKERS: "1"
     command: ["--role", "backend", "python", "-m", "scripts.run_cloud_role", "web"]
+    volumes: ["${SPACEWORKS_RESTORE_KEY_DIR:-./restore-key}:/run/spaceworks-restore-key:ro"]
     restart: unless-stopped
     mem_limit: 512m
     cpus: 0.1

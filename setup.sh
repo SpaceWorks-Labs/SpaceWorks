@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Space Works - guided first-run setup (Linux, macOS, or Windows Git Bash/WSL).
+# Space Works - guided first-run setup (Linux, or Windows through WSL2).
 # Run it from the project folder:  bash setup.sh
 set +x
 set -euo pipefail
 cd "$(dirname "$0")"
+[[ "$(uname -s)" != Darwin ]] || { echo 'macOS cannot run a SpaceWorks server. Use a Linux server, or Windows through WSL2 (Ubuntu): https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md' >&2; exit 64; }
 
 ROOT="$PWD"
 case "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" in
@@ -112,8 +113,8 @@ fi
 if [[ ! -f .env ]]; then check_outside_email_tls || exit $?; fi
 
 # 1. Docker must be installed and running.
-command -v docker >/dev/null 2>&1 || die "Docker is missing. On Linux, run install.sh to install it; on macOS/Windows, install Docker Desktop."
-docker info >/dev/null 2>&1 || die "Docker is inaccessible. On Linux, run sudo systemctl start docker and sudo usermod -aG docker \$(id -un), then sign out and back in. On macOS/Windows, start Docker Desktop."
+command -v docker >/dev/null 2>&1 || die "Docker is missing. On Linux, run install.sh to install it; on Windows, install Docker Desktop."
+docker info >/dev/null 2>&1 || die "Docker is inaccessible. On Linux, run sudo systemctl start docker and sudo usermod -aG docker \$(id -un), then sign out and back in. On Windows, start Docker Desktop."
 docker compose version >/dev/null 2>&1 || die "The 'docker compose' plugin is missing. Update Docker Desktop."
 source "$ROOT/scripts/installer/compose-capabilities.sh"
 probe_compose_capabilities || die 'Compose lacks the required overlay/CLI capabilities.'
@@ -140,28 +141,28 @@ retire_update_tombstone
 source "$ROOT/scripts/retire-update-polling.sh"
 retire_update_polling
 configure_release_repository || die 'Invalid GitHub repository.'
-if ! grep -q '^SPACEWORKS_REPOSITORY=' .env; then
-  printf '\nSPACEWORKS_REPOSITORY=%s\n' "$SPACEWORKS_REPOSITORY" >> .env
+if ! env_file_has SPACEWORKS_REPOSITORY .env; then
+  env_file_update .env "SPACEWORKS_REPOSITORY=$SPACEWORKS_REPOSITORY"
 fi
 if [[ "$BUILD_FROM_SOURCE" == 0 ]]; then
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:${MAKERSPACE_IMAGE_TAG:-latest}"
 fi
-if ! grep -q '^SPACEWORKS_EDITION=' .env; then
-  printf '\nSPACEWORKS_EDITION=makerspace\n' >> .env
+if ! env_file_has SPACEWORKS_EDITION .env; then
+  env_file_update .env SPACEWORKS_EDITION=makerspace
 fi
 # Existing installations predate the non-owner runtime database role. The privileged
 # orchestration bootstrap creates/re-keys it before migrations or application startup.
-if ! grep -q '^POSTGRES_APP_PASSWORD=' .env; then
-  printf '\nPOSTGRES_APP_PASSWORD=%s\n' "$(rand_key 32)" >> .env
+if ! env_file_has POSTGRES_APP_PASSWORD .env; then
+  env_file_update .env "POSTGRES_APP_PASSWORD=$(rand_key 32)"
 fi
-if ! grep -q '^SPACEWORKS_SCHEDULER_MODE=' .env; then
-  printf '\nSPACEWORKS_SCHEDULER_MODE=image\n' >> .env
+if ! env_file_has SPACEWORKS_SCHEDULER_MODE .env; then
+  env_file_update .env SPACEWORKS_SCHEDULER_MODE=image
 fi
 source "$ROOT/scripts/setup-write-environment.sh"
 source "$ROOT/scripts/installer/environment-continuity.sh"
 forward_installer_environment || die 'Could not preserve explicit deployment settings.'
 for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
-  if ! grep -q "^$selector=" .env; then
+  if ! env_file_has "$selector" .env; then
     value="${!selector:-}"
     if [[ -z "$value" ]]; then
       [[ "$selector" == SPACEWORKS_OPS_HOST_DIR ]] && value=/var/lib/spaceworks/ops || value=/var/lib/spaceworks/host
@@ -180,7 +181,7 @@ prepare_setup_proxy || die 'Could not write the nginx example; see docs/self-hos
 source "$ROOT/scripts/installer/outside-checks.sh"
 run_outside_checks || die 'An outside service failed its test; fix it as described above, then run setup again.'
 prepare_compose_wrapper
-ensure_station_pepper
+ensure_station_pepper; ensure_restore_key || die 'Could not make the restore key of this server; fix the message above and run setup again.'
 deployment_services
 if [[ "$BUILD_FROM_SOURCE" == 1 ]]; then
   say "Building and starting the app from source (first run can take a few minutes)..."
@@ -194,20 +195,20 @@ fi
 # The deployment operation lock must be the same inode for backend, worker, beat and
 # the privileged host scripts. Docker performs the ownership step so setup does not
 # require host sudo merely to create uid 10001's bind mount.
-if ! grep -q '^BACKUP_AGE_RECIPIENT=' .env; then
+if ! env_file_has BACKUP_AGE_RECIPIENT .env; then
   ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" age-keygen \
     -o /var/lib/spaceworks/ops/work/age-identity.txt >/dev/null
   BACKUP_RECIPIENT="$(${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" age-keygen \
     -y /var/lib/spaceworks/ops/work/age-identity.txt | tr -d '\r\n')"
-  printf '\nBACKUP_AGE_RECIPIENT=%s\n' "$BACKUP_RECIPIENT" >> .env
+  env_file_update .env "BACKUP_AGE_RECIPIENT=$BACKUP_RECIPIENT"
   checkpoint_install services
   refresh_compose_config
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d
   BACKEND_RECREATED=1
 fi
-if ! grep -q '^BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY=' .env; then
+if ! env_file_has BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY .env; then
   SIGNING_PAIR="$(${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" python -c 'from apps.ed25519 import encode_key,generate_keypair; p,q=generate_keypair(); print(encode_key(p)); print(encode_key(q))' | tr -d '\r')"
-  printf '\nBACKUP_ARCHIVE_SIGNING_PRIVATE_KEY=%s\nBACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=%s\n' "$(printf '%s\n' "$SIGNING_PAIR" | sed -n '1p')" "$(printf '%s\n' "$SIGNING_PAIR" | sed -n '2p')" >> .env
+  env_file_update .env "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY=${SIGNING_PAIR%%$'\n'*}" "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=${SIGNING_PAIR##*$'\n'}"
   checkpoint_install services
   refresh_compose_config
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d
@@ -241,7 +242,6 @@ if [ "$FIRST_RUN" = 1 ]; then
   say "Creating your admin account and makerspace..."
   save_bootstrap_credential
   configure_setup_instance
-
   configure_setup_domain
   configure_setup_identity_provider \
     || die 'Could not add the Supabase/Firebase sign-in provider. Check the project details and retry setup, or add it later in /control/.'
@@ -281,7 +281,8 @@ if [ "$FIRST_RUN" = 1 ]; then
     echo "  SSH tunnel: ssh -L 8443:127.0.0.1:$tunnel_port <you>@<this server>, then https://localhost:8443/control/"
   fi
   [ "$GEN_PASS" != 1 ] || echo "  Admin password: made for you and saved in $ROOT/.spaceworks-bootstrap-credential.json (private; you choose a new one at first sign-in)."
-  print_key_backup_notice
+  [[ "${SPACEWORKS_INSTALL_REPOSITORY_PINNED:-0}" == 1 ]] || { source "$ROOT/scripts/installer/operator-commands.sh"; print_operator_commands "$ROOT" "$(deployment_value SPACEWORKS_OPS_HOST_DIR)"; }
+  print_key_backup_notice "$(deployment_value SPACEWORKS_OPS_HOST_DIR)"
   echo
   if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" == no && -z "${SITE_ORIGINS:-}" ]]; then
     echo "Next: connect your mobile app or integration to the API above. The staff console needs a website: host one and set its origin, or use /control/ (see docs/self-hosting.md)."

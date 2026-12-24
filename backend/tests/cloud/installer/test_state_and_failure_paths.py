@@ -52,6 +52,16 @@ def test_resume_binds_files_owner_release_and_exact_private_settings(tmp_path):
     assert result.returncode == 1 and "replaced" not in result.stderr
 
 
+def test_a_leftover_from_an_interrupted_write_never_blocks_the_next_phase(tmp_path):
+    installation(tmp_path)
+    assert state(tmp_path, "create").returncode == 0
+    (tmp_path / ".spaceworks-install.new").write_text("half")
+    result = state(tmp_path, "phase", "--phase", "copied")
+    assert result.returncode == 0, result.stderr
+    assert json.loads((tmp_path / ".spaceworks-install.json").read_text())["phase"] == "copied"
+    assert not list(tmp_path.glob(".spaceworks-install*.new"))
+
+
 def test_resume_refuses_modified_release_without_overwriting_it(tmp_path):
     installation(tmp_path)
     assert state(tmp_path, "create").returncode == 0
@@ -155,6 +165,26 @@ def test_all_restore_sql_paths_fail_fast_and_never_restore_ownership():
     commands = [line for line in source.splitlines() if "pg_restore " in line]
     assert len(commands) == 3
     assert all("--exit-on-error" in line and "--no-owner" in line and "--no-acl" in line for line in commands)
+
+
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+@pytest.mark.parametrize("helper", ["installer/setup-lock.sh", "update-lock.sh"])
+def test_a_lock_held_by_another_users_live_process_is_never_stale(tmp_path, helper):
+    lock = tmp_path / "lock"
+    lock.mkdir()
+    (lock / "pid").write_text("999999\n")
+    script = '''set -uo pipefail
+kill() { echo "bash: kill: (999999) - ${KILL_ERROR}" >&2; return 1; }
+source "$HELPER"
+lock_owner_alive 999999 && echo alive || echo gone
+'''
+    for error, expected in (("Operation not permitted", "alive"), ("No such process", "gone")):
+        result = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=10, env={
+            **os.environ, "KILL_ERROR": error, "ROOT": tmp_path.as_posix(),
+            "HELPER": (ROOT / "scripts" / helper).as_posix()})
+        assert result.stdout.strip() == expected, result.stderr
+    for name in ("installer/setup-lock.sh", "update-lock.sh"):
+        assert "lock_owner_alive \"$" in (ROOT / "scripts" / name).read_text()
 
 
 def test_import_preflight_precedes_environment_and_has_management_role():
@@ -287,6 +317,8 @@ prepare_compose_wrapper() {
 }
 install_producer_capability() { :; }
 ''', newline="\n")
+    (staged / "installer/restore-key.sh").write_text(
+        'ensure_restore_key() { echo made >> "$ROOT/restore-key-calls"; }\n', newline="\n")
     wrapper = staged / "spaceworks-compose.sh"
     wrapper.write_text(r'''#!/usr/bin/env bash
 printf 'compose|%s|%s|%s|%s\n' "$MAKERSPACE_IMAGE_TAG" "$*" \
@@ -388,6 +420,7 @@ transition_pre_h1
 @pytest.mark.skipif(not BASH, reason="requires Bash")
 def test_pre_h1_pins_every_compose_command_and_retries_failed_start(tmp_path, legacy_transition):
     first = start_transition(tmp_path, legacy_transition, failure="start")
+    assert (tmp_path / "restore-key-calls").read_text().split() == ["made"], first.stderr
     assert first.returncode == 1, first.stderr
     assert "Pre-H1 startup failed. Retry with:" in first.stderr and f"--version {VERSION}" in first.stderr
     record = json.loads((tmp_path / ".spaceworks-transition.json").read_text())

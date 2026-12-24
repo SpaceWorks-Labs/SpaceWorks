@@ -29,6 +29,8 @@ host_bundle_files() {
     scripts/installer/probe-external.py scripts/installer/outside-services.sh scripts/installer/outside-signin.sh scripts/installer/outside-checks.sh
     scripts/installer/external-db-dump.py scripts/installer/external-restore-db.py
     scripts/switch-services.sh
+    scripts/backup-now.sh
+    scripts/installer/operator-commands.sh
     scripts/installer/restore-terminal.py scripts/installer/retention-receipts.py
     scripts/installer/retention.sh
     scripts/installer/retention-run.sh
@@ -36,7 +38,7 @@ host_bundle_files() {
     scripts/installer/compose-capabilities.py
     scripts/installer/compose-capabilities.sh
     scripts/installer/compose-plugin.py
-    scripts/installer/credential.py
+    scripts/installer/credential.py scripts/installer/env-file.sh
     scripts/installer/host-paths.sh
     scripts/installer/host-preflight.sh
     scripts/installer/import-environment.sh
@@ -45,6 +47,7 @@ host_bundle_files() {
     scripts/installer/install-runtime.sh scripts/installer/install-entry.sh
     scripts/installer/key-backfill-probe.py
     scripts/installer/key-backfill.sh
+    scripts/installer/restore-key.sh
     scripts/installer/key-format.py
     scripts/installer/legacy-identity.py
     scripts/installer/linux-dependencies.sh
@@ -68,6 +71,9 @@ host_bundle_files() {
     scripts/installer/uninstall-admission.py
     scripts/installer/uninstall-files.py
     scripts/installer/work-path.py
+    scripts/installer/restore-private.sh
+    scripts/installer/verify-archive-dump.py
+    scripts/installer/root-files.py
     scripts/installer/update-backup.sh scripts/installer/update-rollback-record.py
     scripts/installer/update-rollback-state.sh scripts/installer/rollback-state.py scripts/installer/rollback_watermarks.py
     scripts/installer/update-restore-db.sh scripts/installer/update-restore-release.sh scripts/installer/update-options.sh

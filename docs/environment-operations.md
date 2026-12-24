@@ -78,8 +78,9 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `SPACEWORKS_OCI_DIGEST` | read outside `settings.py` |  |
 | `TENANT_DUMP_STAGING_DIR` | `''` |  |
 | `TENANT_DUMP_STAGING_MAX_AGE_SECONDS` | `7 * 24 * 60 * 60` |  |
-| `TENANT_MIGRATION_AGE_IDENTITY_FILE` | `''` |  |
-| `TENANT_MIGRATION_AGE_RECIPIENT` | `''` |  |
+| `TENANT_MIGRATION_AGE_IDENTITY_FILE` | `''` | Where the app finds the private half of this server's restore key. Setup and updates set it to `/run/spaceworks-restore-key/identity.txt`. |
+| `TENANT_MIGRATION_AGE_RECIPIENT` | `''` | The public half of the restore key. Setup makes the pair; an update adds it when both settings are absent and never replaces one. Restoring one space, restore drills and receiving a moved space need the pair. |
+| `SPACEWORKS_RESTORE_KEY_DIR` | `./restore-key` | Only for `docker-compose.managed*.yml` and `docker-compose.free.yml`: the folder on the server that holds `identity.txt`. Other installs use `restore-key` inside `SPACEWORKS_OPS_HOST_DIR`. |
 | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | `2 * 60 * 60` |  |
 | `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECOND...` |  |
 

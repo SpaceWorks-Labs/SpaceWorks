@@ -33,7 +33,9 @@ services:
   migrate:
     environment: *no-redis-env
   beat:
-    # This service also performs the worker lane when Redis is absent.
+    # This service also performs the worker lane when Redis is absent, so it opens archives too.
+    volumes:
+      - ${SPACEWORKS_OPS_HOST_DIR:-/var/lib/spaceworks/ops}/restore-key:/run/spaceworks-restore-key:ro
     mem_limit: ${SPACEWORKS_WORKER_MEM_LIMIT:-1536m}
     environment:
       <<: *no-redis-env

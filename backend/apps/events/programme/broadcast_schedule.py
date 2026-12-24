@@ -132,8 +132,9 @@ def release_due(campaign_id):
 def resume_scheduled_broadcasts():
     """G wires this task to periodic recovery; it also works after enqueue loss."""
     from apps.makerspaces.scheduled_scope import live_space_ids
-    # A space with event broadcasts switched off releases nothing; the rows wait (#183B).
-    due = EventBroadcast.objects.filter(status="scheduled", available_at__lte=timezone.now(),
+    from apps.makerspaces.servability import servable_q
+    # A closed space, or one with event broadcasts switched off, releases nothing; the rows wait (#183B).
+    due = EventBroadcast.objects.filter(servable_q("makerspace"), status="scheduled", available_at__lte=timezone.now(),
                                         makerspace_id__in=live_space_ids("events.broadcasts"))
     rows = list(due.order_by("available_at", "pk").values_list("makerspace_id", "pk")[:200])
     counts = {"skipped": 0}

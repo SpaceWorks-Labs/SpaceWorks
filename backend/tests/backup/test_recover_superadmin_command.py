@@ -91,6 +91,18 @@ def test_the_link_runs_out_and_a_member_link_never_opens_a_superadmin(settings):
         assert refused.status_code == 400
 
 
+def test_a_second_run_ends_the_first_link(settings):
+    from rest_framework.test import APIClient
+    from apps.accounts import superadmin_recovery
+    origin = "http://localhost:5173"
+    settings.PUBLIC_APP_BASE_URL, settings.PLATFORM_STAFF_ORIGINS = origin, [origin]
+    admin = User.objects.create_superuser(username="twice", password="original")
+    first, second = (superadmin_recovery.recover(admin).split("#signin=", 1)[1] for _ in range(2))
+    codes = [APIClient().post("/api/v1/auth/security-alerts/sign-in", {"sign_in_token": raw}, format="json",
+                              HTTP_ORIGIN=origin).status_code for raw in (first, second)]
+    assert codes == [400, 200]
+
+
 def test_a_running_server_refuses_staff_and_members():
     person = _create_test_user(username="plain-person", password="original")
     _enrol(person)

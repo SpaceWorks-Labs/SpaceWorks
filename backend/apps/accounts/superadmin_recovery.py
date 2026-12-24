@@ -12,9 +12,11 @@ from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.accounts.platform_authority import is_platform_superadmin
+from apps.accounts.staff_identity import is_platform
 
 LINK_TTL = timedelta(minutes=30)
 NOTICE_EVENT = "superadmin_recovered"
+MAIL_WAIT = 20  # seconds a background worker gets to hand the notice to the mail server
 
 
 class RecoveryRefused(Exception):
@@ -29,6 +31,9 @@ def sign_in_origin():
 
 
 def assert_recoverable(user):
+    if not is_platform_superadmin(user) and is_platform(user):
+        raise RecoveryRefused(gettext(
+            "This superadmin account is not active, or must first set a new password. Ask another superadmin."))
     if not is_platform_superadmin(user):
         raise RecoveryRefused(gettext(
             "Only an active platform superadmin can be recovered this way. For staff and members use reset_mfa."))
@@ -56,8 +61,8 @@ def recover(user):
 
 
 def tell_superadmins(user):
-    """Mail every active superadmin, the recovered one included; the count is what was handed over."""
-    from apps.backup.operator_notice import notify_superadmins
+    """Mail every active superadmin, the recovered one included; return how many were told, and of how many."""
+    from apps.backup.operator_notice import notify_superadmins, superadmin_emails
 
     text = gettext(
         "The sign-in of the superadmin %(username)s was recovered with a command on the server. Its "
@@ -65,4 +70,6 @@ def tell_superadmins(user):
         "If nobody you trust did this, someone else has access to the server: change the server's "
         "passwords and keys now, and check the audit log."
     ) % {"username": user.username}
-    return notify_superadmins(gettext("Superadmin sign-in recovered on the server"), text, event=NOTICE_EVENT)
+    told = notify_superadmins(gettext("Superadmin sign-in recovered on the server"), text, event=NOTICE_EVENT,
+                              wait=MAIL_WAIT)
+    return told, len(superadmin_emails())

@@ -14,6 +14,12 @@ from apps.accounts.models import User
 from apps.backup.models import DeploymentRecoveryState
 from apps.backup.recovery import set_recovery_principal
 
+NO_PASSWORD = (
+    "This account has no password, and two-step sign-in cannot be set up without one. Set one first: stop here and run\n"
+    "  bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management "
+    "python manage.py changepassword %(username)s\n"
+    "Then run this command again. A password that is set later ends the link.")
+
 
 class Command(BaseCommand):
     help = ("Let a superadmin who lost every second factor sign in again. After a disaster restore it also "
@@ -40,6 +46,9 @@ class Command(BaseCommand):
                                "changepassword. Nothing was changed.")
         try:
             superadmin_recovery.assert_recoverable(user)
+            has_password = user.has_usable_password()
+            if not has_password:
+                self.stdout.write(NO_PASSWORD % {"username": user.username})
             self._confirm(user, options["yes"])
             link = superadmin_recovery.recover(user)
         except superadmin_recovery.RecoveryRefused as exc:
@@ -50,9 +59,13 @@ class Command(BaseCommand):
                           "personal token has ended.")
         self.stdout.write(f"Open this link to sign in. It works once, for {minutes} minutes. Do not share it:")
         self.stdout.write(link)
-        self.stdout.write("Then set up two-step sign-in again. Your password has not changed.")
-        if not superadmin_recovery.tell_superadmins(user):
+        self.stdout.write("Then set up two-step sign-in again. Your password has not changed." if has_password else
+                          "This account still has no password, so this link is its only way in.")
+        told, everyone = superadmin_recovery.tell_superadmins(user)
+        if not told:
             self.stderr.write("No e-mail could be sent. Tell the other superadmins yourself.")
+        elif told < everyone:
+            self.stderr.write("Not every superadmin could be told by e-mail. Tell the others yourself.")
 
     def _confirm(self, user, yes):
         if yes:

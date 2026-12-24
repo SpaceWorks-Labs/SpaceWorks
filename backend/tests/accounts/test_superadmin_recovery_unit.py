@@ -35,7 +35,7 @@ class Rows:
 
 @pytest.fixture
 def host(monkeypatch):
-    state = SimpleNamespace(done=[], told=2, allowed=True)
+    state = SimpleNamespace(done=[], told=2, everyone=2, allowed=True, password=True)
 
     def assert_recoverable(user):
         if not state.allowed:
@@ -46,10 +46,11 @@ def host(monkeypatch):
 
     state.mode = mode
     mode("normal")
-    monkeypatch.setattr(command, "User", SimpleNamespace(objects=Rows(SimpleNamespace(username="root", pk=1))))
+    monkeypatch.setattr(command, "User", SimpleNamespace(objects=Rows(SimpleNamespace(
+        username="root", pk=1, has_usable_password=lambda: state.password))))
     monkeypatch.setattr(superadmin_recovery, "assert_recoverable", assert_recoverable)
     monkeypatch.setattr(superadmin_recovery, "recover", lambda user: state.done.append(user.username) or LINK)
-    monkeypatch.setattr(superadmin_recovery, "tell_superadmins", lambda user: state.told)
+    monkeypatch.setattr(superadmin_recovery, "tell_superadmins", lambda user: (state.told, state.everyone))
     return state
 
 
@@ -109,6 +110,54 @@ def test_it_waits_for_a_running_restore(host, mode):
 def test_it_says_when_nobody_could_be_told(host):
     host.told = 0
     assert "No e-mail could be sent" in run(yes=True)[1]
+    host.told = 1
+    assert "Not every superadmin could be told" in run(yes=True)[1]
+
+
+@pytest.mark.parametrize("statuses,told", [(["failed", "failed"], 0), (["sent", "failed"], 1), (["skipped", "pending"], 0),
+                                           (["sent", "delivered"], 2), ([None, OSError()], 0)])
+def test_only_mail_a_server_took_counts(monkeypatch, statuses, told):
+    from apps.backup import operator_notice
+    left = iter(statuses)
+
+    def dispatch(**_kw):
+        status = next(left)
+        if isinstance(status, Exception):
+            raise status
+        return SimpleNamespace(status=status) if status else None
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", dispatch)
+    monkeypatch.setattr(operator_notice, "superadmin_emails", lambda: ["a@example.test", "b@example.test"])
+    assert operator_notice.notify_superadmins("s", "t", event="e") == told
+
+
+def test_a_worker_gets_time_to_hand_the_mail_over(monkeypatch):
+    from apps.backup import operator_notice
+    log = SimpleNamespace(status="pending")
+    log.refresh_from_db = lambda fields: setattr(log, "status", "sent")
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", lambda **_kw: log)
+    monkeypatch.setattr(operator_notice, "superadmin_emails", lambda: ["a@example.test"])
+    monkeypatch.setattr(operator_notice.time, "sleep", lambda _s: None)
+    assert operator_notice.notify_superadmins("s", "t", event="e", wait=20) == 1
+
+
+def test_an_account_without_a_password_is_told_before_the_question(host, monkeypatch):
+    host.password = False
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda _prompt: asked.append(1) or "no")
+    out, err = StringIO(), StringIO()
+    with pytest.raises(CommandError, match="does not match"):
+        command.Command(stdout=out, stderr=err).handle(**{"username": "root", "password": None, "yes": False})
+    assert asked and "changepassword root" in out.getvalue() and host.done == []
+    assert "Your password has not changed" not in run(yes=True)[0]
+
+
+def test_a_switched_off_superadmin_is_not_sent_to_the_staff_command(monkeypatch):
+    monkeypatch.setattr(superadmin_recovery, "is_platform_superadmin", lambda _u: False)
+    monkeypatch.setattr(superadmin_recovery, "is_platform", lambda u: u.platform)
+    with pytest.raises(superadmin_recovery.RecoveryRefused, match="Ask another superadmin"):
+        superadmin_recovery.assert_recoverable(SimpleNamespace(platform=True))
+    with pytest.raises(superadmin_recovery.RecoveryRefused, match="reset_mfa"):
+        superadmin_recovery.assert_recoverable(SimpleNamespace(platform=False))
 
 
 @pytest.mark.parametrize("site,staff,expected", [

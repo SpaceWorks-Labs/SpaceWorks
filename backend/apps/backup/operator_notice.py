@@ -11,6 +11,7 @@ Platform mail goes through the platform connection on the governance stream; a d
 failure is logged and swallowed, never raised into the backup, drill or request flow.
 """
 import logging
+import time
 
 from django.core import signing
 from django.db import transaction
@@ -21,6 +22,7 @@ from apps.audit import services as audit
 logger = logging.getLogger(__name__)
 SALT = "backup.archive_ready_notice"
 LINK_MAX_AGE = 7 * 24 * 3600
+TAKEN = frozenset({"sent", "delivered"})
 
 
 def superadmin_emails():
@@ -30,18 +32,27 @@ def superadmin_emails():
     ).exclude(email="").values_list("email", flat=True) if email.strip()]
 
 
-def notify_superadmins(subject, text, *, event):
+def notify_superadmins(subject, text, *, event, wait=0):
+    """Mail each superadmin; count only what a mail server took. ``wait`` gives a worker that many seconds."""
     from apps.integrations.dispatch import dispatch_email
-    sent = 0
+    logs = []
     for email in superadmin_emails():
         try:
-            dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
+            logs.append(dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
                            connection="platform", stream="governance", event=event, audience="superadmin",
-                           persist_body=False, sync=True)
-            sent += 1
+                           persist_body=False, sync=True))
         except Exception:  # no exception text: provider errors can carry addresses
             logger.warning(f"{event}_failed")
-    return sent
+    until = time.monotonic() + wait
+    while any(_waiting(log) for log in logs) and time.monotonic() < until:
+        time.sleep(1)
+        for log in filter(_waiting, logs):
+            log.refresh_from_db(fields=["status"])
+    return sum(getattr(log, "status", "") in TAKEN for log in logs)
+
+
+def _waiting(log):
+    return getattr(log, "status", "") in ("pending", "sending")
 
 
 def _base_url():

@@ -2,7 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { useContext } from "react";
 
 import { RouteLink } from "../../../components/ui/RouteLink";
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { staffTabPath } from "../staffTabs";
 import { StaffHelpContext } from "../../help/staffHelpContext";
 import { useStaffGet } from "./shared";
@@ -18,6 +19,7 @@ export type PlannedShortage = {
 export function PlannedShortages({ makerspaceId, slug, enabledModules }: {
   makerspaceId: number; slug: string; enabledModules: readonly string[];
 }) {
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone; // planned use is on the space's clock (decision 2306)
   const shortages = useStaffGet<PlannedShortage[]>(["consumables", makerspaceId, "planned-shortages"],
     `/admin/makerspace/${makerspaceId}/consumables/planned-shortages`);
   const singleTenant = useContext(StaffHelpContext)?.singleTenant;
@@ -42,7 +44,7 @@ export function PlannedShortages({ makerspaceId, slug, enabledModules }: {
             : row.subject_kind === "booking" && enabledModules.includes("bookings")
               ? <RouteLink className="font-semibold text-accent-ink underline" href={href(row)}>{t`Booking: ${ph({ subjectTitle: row.subject_title })}`}</RouteLink>
               : row.subject_title}
-          {" · "}{formatDateTime(row.starts_at)}
+          {" · "}{formatZonedDateTime(row.starts_at, spaceZone)}
         </span>
         <span className="tabular-nums">
           {row.shortage_quantity > 0

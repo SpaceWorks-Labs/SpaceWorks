@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock, ListRow, StatusPill } from "../../../../components/ui";
 import { staffRequest } from "../../../../lib/api";
-import { formatDate, formatDateTime } from "../../../../lib/format";
+import { formatDate, formatZonedDateTime } from "../../../../lib/format";
 import { opsStatusLabel } from "../../opsPresentation";
 import { serviceStatusLabel, TERMINAL_SERVICE_STATUSES } from "../../../machine-service/types";
 import { openLinks, RelatedLinks, type RelatedCandidate } from "../../crossLinks/RelatedLinks";
@@ -96,7 +96,7 @@ export function MachineRelatedTab({ machine, makerspaceId, canManageMachines, ju
         : bookings.isError ? <ErrorBlock error={bookings.error} onRetry={() => { void bookings.refetch(); }} />
         : !bookingRows.length ? <p className="text-sm text-muted">{t`No bookings for this machine.`}</p>
         : <div className="grid gap-2">{bookingRows.slice(0, 10).map(row => <ListRow key={row.id} title={row.member_name || t`Booking #${ph({ id: row.id })}`}
-          identity={{ kind: "date", date: row.starts_at }} meta={`${formatDateTime(row.starts_at)} – ${formatDateTime(row.ends_at)}`}
+          identity={{ kind: "date", date: row.starts_at, timeZone: makerspace?.timezone }} meta={`${formatZonedDateTime(row.starts_at, makerspace?.timezone)} – ${formatZonedDateTime(row.ends_at, makerspace?.timezone)}`}
           right={<StatusPill tone={row.status === "confirmed" ? "success" : "neutral"} label={opsStatusLabel(row.status)} />} />)}</div>}
     </section> : null}
     {!incidents.hidden && incidents.rows.length ? <section className="grid gap-2" aria-label={t`Recent incidents`}>

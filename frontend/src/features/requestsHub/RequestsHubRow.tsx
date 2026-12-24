@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { StaffListContext } from "../staff/StaffListContext";
 import { StructuredApiError } from "../../lib/api/errors";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
 import { formatDate } from "../../lib/format";
@@ -17,6 +18,7 @@ type Props = { row: HubRow; makerspaceId: number; routing: AttentionRouting; onO
  */
 export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: Props) {
   const [asking, setAsking] = useState<string | null>(null);
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone; // a due day is the space's (decision 2306)
   const decide = useQuickDecision(makerspaceId);
   const href = attentionHref(row.link, routing);
   const title = row.title || typeLabel(row.type);
@@ -34,7 +36,7 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
     ? () => run(previous.decision, previous.reason) : undefined;
   // The bulk route's 409 names the refused row and why; reuse its plain-words copy.
   const failure = decide.error ? bulkErrorText(decide.error, [{ id: Number(row.id), label: title }]) : "";
-  const due = row.due_at ? (row.overdue ? t`Overdue since ${ph({ dueAt: formatDate(row.due_at) })}` : t`Due ${ph({ dueAt: formatDate(row.due_at) })}`) : "";
+  const due = row.due_at ? (row.overdue ? t`Overdue since ${ph({ dueAt: formatDate(row.due_at, { dateStyle: "medium", timeZone: spaceZone }) })}` : t`Due ${ph({ dueAt: formatDate(row.due_at, { dateStyle: "medium", timeZone: spaceZone }) })}`) : "";
   const meta = <>
     {[row.title ? typeLabel(row.type) : "", row.requester?.name ?? "", row.subtitle].filter(Boolean).join(" · ") || null}
     {row.title || row.requester ? " · " : null}<RelativeTime date={row.created_at} inline />

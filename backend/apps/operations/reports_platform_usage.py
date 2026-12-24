@@ -81,7 +81,7 @@ def build_platform_usage(makerspace_id=None, *, platform_context=None, limit=Non
                     add(space.pk, row["starts_at"], "booked_machine_hours", Decimal(str((row["ends_at"] - row["starts_at"]).total_seconds())) / 3600,
                         entity_kind="machine_type", entity_id=row["space__machine_type_id"], unit="hours")
         if module_enabled(space, "events"):
-            registrations = apply_range(EventRegistration.objects.filter(event__makerspace=space).exclude(status__in=("cancelled", "rejected")), "created_at", date_range)
+            registrations = apply_range(EventRegistration.objects.filter(event__makerspace=space, is_crew=False).exclude(status__in=("cancelled", "rejected")), "created_at", date_range)
             for row in registrations.values("created_at", "event_id").iterator():
                 add(space.pk, row["created_at"], "event_registrations", entity_kind="event", entity_id=row["event_id"])
         # Financial history remains core even when the online rail is absent.

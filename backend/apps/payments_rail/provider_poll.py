@@ -6,7 +6,7 @@ return None so one unreachable provider never stops the sweep.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from apps.payments.method_labels import razorpay_label, stripe_label
 from apps.payments.provider_values import provider_value as _get
@@ -27,6 +27,7 @@ class PolledCapture:
     currency: str = ""
     method_label: str = ""
     closed: bool = False
+    processing: bool = field(default=False, compare=False)  # money on its way: keep following
     failed_page: str = ""  # a completed page whose delayed debit can never be paid
 
 
@@ -100,7 +101,7 @@ def _delayed_debit(source, session_id, intent_id):
         return _capture(intent, intent_id, "amount_received", stripe_label(intent))
     if status in ("requires_payment_method", "canceled"):
         return PolledCapture(False, intent_id, closed=True, failed_page=session_id)
-    return PolledCapture(False, intent_id)
+    return PolledCapture(False, intent_id, processing=status == "processing")
 
 
 def _stripe_intent(source, intent_id):
@@ -109,7 +110,7 @@ def _stripe_intent(source, intent_id):
     intent = stripe_client.retrieve_payment_intent(source, intent_id)
     status = _status(intent, "status", INTENT_STATUSES)
     if status != "succeeded":
-        return PolledCapture(False, closed=status == "canceled")
+        return PolledCapture(False, closed=status == "canceled", processing=status == "processing")
     return _capture(intent, intent_id, "amount_received", stripe_label(intent))
 
 

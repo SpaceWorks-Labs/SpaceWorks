@@ -3,6 +3,7 @@
 import logging
 
 from apps.audit import services as audit
+from apps.payments.app_open import record_app_open
 from apps.payments.models import Payment
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, get_provider
@@ -70,7 +71,8 @@ def create_mobile_order(payment, source, *, actor):
                     logger.warning("razorpay_mobile_order_recovery_missing", extra={"payment_id": payment.pk})
                     raise PaymentsUnavailable("Razorpay order recovery failed.") from None
 
-    if not payment.external_order_id or payment.online_rail is None:
+    first_open = not payment.external_order_id or payment.online_rail is None
+    if first_open:
         payment.external_order_id = order["id"]
         payment.online_rail = Payment.OnlineRail.NATIVE_PAYMENT_INTENT
         payment.save(update_fields=["external_order_id", "online_rail", "updated_at"])
@@ -78,6 +80,7 @@ def create_mobile_order(payment, source, *, actor):
             actor, "payment.mobile_order_created", makerspace=payment.makerspace,
             target=payment, meta={"provider": "razorpay", "order_id": order["id"]},
         )
+    record_app_open(payment, actor=actor, audited=not first_open)
     return {
         "vendor": "razorpay", "payment_id": payment.pk,
         "key_id": source.publishable_key, "order_id": order["id"],

@@ -33,6 +33,7 @@ from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment, Refund
 from apps.payments.terminal_rail_poll import (
     SETTLED, close_settled_page, flag_settled_capture, record_confirmed_closure, settled_attempts,
+    settled_turn,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,9 @@ REFUND_POLL_FOR = timedelta(days=30)
 REFUND_FLAG_AFTER = timedelta(days=1)
 UNBOUND_GRACE = timedelta(minutes=5)  # an in-flight dispatch is not an unknown outcome
 BATCH = 200
+# The payer opening a page or the app payment; the week a charge is followed starts at the last one.
+OPENED_ACTIONS = ("payment.checkout_created", "payment.mobile_intent_created",
+                  "payment.mobile_order_created", "payment.mobile_checkout_opened")
 CANCELLED_BATCH = 5
 
 
@@ -77,7 +81,7 @@ def _poll_cancelled_event_page(spaces, now, counts, *, makerspace_id):
 
     attempts = settled_attempts(spaces)
     key = "cancelled-checkout" if makerspace_id is None else f"cancelled:{makerspace_id}"
-    for pk in page(key, attempts, limit=CANCELLED_BATCH):
+    for pk in settled_turn(key, attempts, now, CANCELLED_BATCH):
         try:
             owner = attempts.filter(pk=pk).values_list("makerspace_id", flat=True).first()
             if owner is None:
@@ -103,7 +107,7 @@ def _open_attempts(space):
 
 
 def _opened_at(payment):
-    stamp = AuditLog.objects.filter(makerspace_id=payment.makerspace_id, action="payment.checkout_created",
+    stamp = AuditLog.objects.filter(makerspace_id=payment.makerspace_id, action__in=OPENED_ACTIONS,
                                     target_type="payments.payment", target_id=str(payment.pk)).order_by(
         "-created_at").values_list("created_at", flat=True).first()
     return stamp or payment.created_at
@@ -128,7 +132,7 @@ def _poll_attempt(payment, now):
         return release_polled_failure(payment.pk, result.failed_page, result.capture_id)
     if payment.status != Payment.Status.PENDING:
         return close_settled_page(payment, result)
-    if result is not None and now - _opened_at(payment) > ABANDON_AFTER:
+    if result is not None and not result.processing and now - _opened_at(payment) > ABANDON_AFTER:
         return _abandon(payment.pk, intent_id=result.capture_id)
     return False
 

@@ -3,6 +3,7 @@ from django.db import transaction
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments import stripe_client
+from apps.payments.app_open import record_app_open
 from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.connect import refresh_connected_account
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
@@ -110,7 +111,8 @@ def create_mobile_intent(payment_id, *, actor):
             raise stripe_client.PaymentsUnavailable(
                 'Stripe returned an unexpected payment intent.'
             )
-        if payment.stripe_payment_intent_id is None:
+        first_open = payment.stripe_payment_intent_id is None
+        if first_open:
             payment.online_rail = Payment.OnlineRail.NATIVE_PAYMENT_INTENT
             payment.stripe_payment_intent_id = intent_id
             payment.stripe_checkout_session_expired_at = None
@@ -129,6 +131,7 @@ def create_mobile_intent(payment_id, *, actor):
                 target=payment,
                 meta={'stripe_provider': payment.stripe_provider},
             )
+        record_app_open(payment, actor=actor, audited=not first_open)
         return {
             'vendor': 'stripe',
             'payment_id': payment.pk,

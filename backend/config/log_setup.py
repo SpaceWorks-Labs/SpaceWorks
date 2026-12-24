@@ -49,12 +49,17 @@ class RequestIdFilter(logging.Filter):
         except Exception:  # noqa: BLE001 - the handler owns formatting failures
             pass
         request = getattr(record, 'request', None)
-        if request is not None:
-            rendered = str(request)
-            redacted_request = redact(rendered)
-            if redacted_request != rendered:
-                record.request = redacted_request
+        if request is not None and not isinstance(request, str):
+            record.request = _request_line(request)
         return True
+
+
+def _request_line(request):
+    """Method and redacted path. The query string holds search text, addresses and grants."""
+    path = getattr(request, "path", None)
+    if not isinstance(path, str):
+        return type(request).__name__  # django.server passes the socket here
+    return redact(f"{getattr(request, 'method', '')} {path}".strip())
 
 
 class RedactingFormatter(logging.Formatter):

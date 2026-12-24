@@ -77,3 +77,16 @@ def test_tracebacks_and_extra_fields_are_redacted_in_both_formats():
         assert "ValueError" in output and "s3cr3t-t0ken" not in output
     plain = build_logging("INFO", json_output=False)["formatters"]["plain"]
     assert plain["class"] == "config.log_setup.RedactingFormatter"
+
+
+def test_a_request_is_logged_without_its_query_string():
+    from django.test import RequestFactory
+
+    from config import gunicorn_metrics, gunicorn_metrics_shared
+
+    record = _record(request=RequestFactory().get("/api/v1/x", {"code": "SECRET", "q": "Ada"}), status_code=403)
+    payload = json.loads(JsonFormatter().format(record))
+    assert record.request == "GET /api/v1/x" == payload["request"]
+    for config in (gunicorn_metrics, gunicorn_metrics_shared):
+        assert not any(atom in config.access_log_format for atom in ("%(r)s", "%(q)s", "%(f)s"))
+        assert "%(m)s %(U)s %(H)s" in config.access_log_format

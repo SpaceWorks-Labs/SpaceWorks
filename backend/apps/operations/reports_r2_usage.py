@@ -15,6 +15,7 @@ def _usage_rows(space, start, end):
         ("schedules_paused", schedules.filter(is_active=False).count()),
         *[(f"schedules_{row['cadence']}", row["n"]) for row in by_cadence],
         ("deliveries_sent", deliveries.filter(status="sent").count()),
+        ("deliveries_waiting", deliveries.filter(status="waiting").count()),
         ("deliveries_failed", deliveries.filter(status="failed").count()),
         ("saved_views", SavedView.objects.filter(makerspace=space).count()),
     ]

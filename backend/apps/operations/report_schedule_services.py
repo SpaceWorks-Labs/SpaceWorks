@@ -18,6 +18,7 @@ from apps.integrations.transient_mail import accepted
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
+from apps.operations.report_delivery_mail import INTERRUPTED, SOURCE, settle, stored_mail
 from apps.operations.report_delivery_retention import queue_report_file, sweep_report_files
 from apps.operations.report_delivery_storage import (
     delete_report_object,
@@ -62,7 +63,7 @@ def run_report_schedules(*, now=None, limit=50):
             except Exception as exc:  # noqa: BLE001 - one schedule must never stop the sweep
                 logger.error("report_schedule_run_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
                 counts["failed"] += 1
-        if not bounded.active() and counts["delivered"] + counts["failed"] >= limit:
+        if not bounded.active() and counts["delivered"] + counts["failed"] + counts.get("waiting", 0) >= limit:
             break
     sweep_report_files(now, delete_object=delete_report_object)
     return counts
@@ -88,7 +89,8 @@ def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None)
     if delivery is None:
         counts["skipped"] += 1
         return None
-    counts["delivered" if delivery.status == ReportDelivery.Status.SENT else "failed"] += 1
+    outcome = {"sent": "delivered"}.get(delivery.status, delivery.status)
+    counts[outcome] = counts.get(outcome, 0) + 1
     return delivery
 
 
@@ -208,7 +210,7 @@ def _build_and_deliver(schedule, definition, now, actor):
         key = report_object_key(makerspace.id, definition.key, schedule.format)
         store_report_object(key, payload, schedule.format)
         object_key = key
-        url = signed_download_url(key, now.date())
+        signed_download_url(key, now.date())  # a store that cannot make links fails the run here, in sight
         built = True
     except Exception as exc:  # noqa: BLE001 - recorded on the delivery row instead
         logger.error("report_schedule_build_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
@@ -222,7 +224,7 @@ def _build_and_deliver(schedule, definition, now, actor):
             return None
         delivery = ReportDelivery.objects.create(
             schedule=schedule, object_key=object_key,
-            status=ReportDelivery.Status.FAILED, error="; ".join(errors)[:2000] or "interrupted",
+            status=ReportDelivery.Status.FAILED, error="; ".join(errors)[:2000] or INTERRUPTED,
             expires_at=(
                 now + timedelta(seconds=settings.REPORT_DELIVERY_URL_TTL_SECONDS) if object_key else None
             ),
@@ -233,34 +235,23 @@ def _build_and_deliver(schedule, definition, now, actor):
     if built:
         # As before: nothing is sent unless the build and presign both succeeded.
         try:
-            errors.extend(_send(schedule, definition, url, delivery=delivery))
+            errors.extend(_send(schedule, definition, delivery=delivery))
         except Exception as exc:
             errors.append(f"send:{type(exc).__name__}")
-    delivered = not errors
     with transaction.atomic():
-        delivery.status = ReportDelivery.Status.SENT if delivered else ReportDelivery.Status.FAILED
-        delivery.error = "; ".join(errors)[:2000]
-        delivery.save(update_fields=["status", "error"])
-        audit.record(actor, "report_schedule.delivered" if delivered else "report_schedule.failed",
-                     makerspace=makerspace, target=schedule,
-                     meta={"schedule_id": schedule.pk, "delivery_id": delivery.pk})
-    return delivery
+        # The same lock as the outbox's answers, so the last answer is never missed between the two.
+        lock_makerspaces((makerspace.pk,), role="write")
+        return settle(delivery, errors, actor=actor, final=True)
 
 
-def _send(schedule, definition, url, delivery=None):
+def _send(schedule, definition, delivery):
     """Keep external email; selected staff use envelopes and rooms get navigation."""
     from .notifications_p2 import staff_link
     makerspace = schedule.makerspace
     navigation = staff_link(makerspace, "reports")
-    title = definition.title or definition.key
-    hours = max(settings.REPORT_DELIVERY_URL_TTL_SECONDS // 3600, 1)
     # Addressed by mailbox or room, not by account: the makerspace default language.
     with override_for(makerspace=makerspace):
-        text = gettext("Scheduled report '{title}' for {name} ({format}) is ready. "
-                       "Download (link valid about {hours}h): {url}").format(
-            title=title, name=makerspace.name, format=schedule.format.upper(), hours=hours, url=url)
         room_text = gettext("Scheduled report is ready. Sign in to the staff console: {link}").format(link=navigation)
-        subject = gettext("[{name}] Scheduled report: {title}").format(name=makerspace.name, title=title)
     errors = []
     if schedule.destination_id:
         ok, error = deliver_text_to_destination(
@@ -275,19 +266,20 @@ def _send(schedule, definition, url, delivery=None):
     from .notifications_p2_reports import emailed_by_envelope
     # A selected staff member keeps the existing signed-link email unless their own
     # report envelope already emails them (navigation only), so nobody gets two.
-    personal = emailed_by_envelope(delivery, definition) if delivery is not None else set()
+    personal = emailed_by_envelope(delivery, definition)
     emails = [email for email in recipient_emails(schedule, definition) if email.strip().casefold() not in personal]
+    mail = stored_mail(schedule) if emails else {}
     for email in emails:
         try:
             log = dispatch_email(
                 makerspace=makerspace, to_email=email,
-                subject=subject, text_body=text,
                 stream="reports", event=NOTIFICATION_EVENT, audience="staff", sync=True,
+                source_kind=SOURCE, source_id=delivery.pk, **mail,
             )
         except Exception as exc:  # noqa: BLE001 - SMTP/fence failures are per-recipient facts
             errors.append(f"email:{type(exc).__name__}")
             continue
-        if not accepted(log):  # a mail held for quiet hours is waiting, not failed
+        if not accepted(log):  # a mail held for quiet hours is waiting: `settle` reads its row
             # SKIPPED means the `email` module is off for this makerspace; that leg did
             # not deliver, and the row must say so rather than count a silent skip as sent.
             errors.append(f"email:{log.status}")

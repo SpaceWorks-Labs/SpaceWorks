@@ -107,7 +107,8 @@ def test_live_role_and_action_recipients_stop_after_revocation_and_deduplicate(t
     emails = [item["to_email"] for item in sent]
     assert emails.count(user.email) == 1
     assert foreign.email not in emails
-    assert all("https://private.test/reports/" in item["text_body"] for item in sent)
+    # The link is a key to the file: it is made when the mail leaves, never stored with the text.
+    assert all("https://" not in item["text_body"] and item["source_id"] for item in sent)
     assert services.run_report_schedules(now=now)["delivered"] == 0
     membership.status = "revoked"
     membership.save(update_fields=["status"])

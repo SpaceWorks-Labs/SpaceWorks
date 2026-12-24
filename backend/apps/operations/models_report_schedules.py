@@ -115,6 +115,7 @@ class ReportSchedule(models.Model):
 
 class ReportDelivery(models.Model):
     class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting to be sent"  # a mail has no answer yet, e.g. held for quiet hours
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
 

@@ -13,6 +13,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.cloud_jobs import bounded
 from apps.operations.models_report_schedules import ReportDelivery, ReportFileCleanup, ReportSchedule
+from apps.operations.report_delivery_mail import WAIT_LIMIT, give_up
 from apps.operations.report_delivery_storage import delete_report_object
 from apps.space_controls.write_policy import fanout_context
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
@@ -70,6 +71,7 @@ def sweep_report_files(now, limit=100, *, delete_object=delete_report_object):
     queued = ReportFileCleanup.objects.values("object_key")
     expired = ReportDelivery.objects.filter(
         schedule__makerspace_id__in=servable_queryset(), expires_at__lte=now,
+    ).exclude(status=ReportDelivery.Status.WAITING, created_at__gt=now - WAIT_LIMIT,
     ).exclude(object_key__in=queued).exclude(object_key="").select_related("schedule__makerspace").order_by("pk")
     counts = {"skipped": 0}
     attempted = 0
@@ -105,6 +107,7 @@ def _delete_one(receipt, now, counts, delete_object):
 @transaction.atomic
 def _queue_expired_file(delivery, now):
     makerspace = delivery.schedule.makerspace
+    give_up(delivery)
     _, created = queue_report_file(makerspace, delivery.object_key, now)
     if created:
         audit.record(None, "report_schedule.file_cleanup_queued", makerspace=makerspace, target=delivery)

@@ -60,6 +60,7 @@ export function deliveryStatusLabel(status: string) {
   switch (status) {
     case "sent": return t`Sent`;
     case "failed": return t`Failed`;
+    case "waiting": return t`Waiting to be sent`;
     default: return t`Unknown status`;
   }
 }

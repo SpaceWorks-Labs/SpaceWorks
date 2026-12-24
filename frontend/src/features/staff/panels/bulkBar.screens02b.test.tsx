@@ -21,6 +21,32 @@ function Checkout({ ids }: { ids: number[] }) {
 }
 
 describe("adding to a label batch (screens-02b F23)", () => {
+  it("still fills that batch after the dialog was closed and opened again, and reloads the drafts (r2 F8)", async () => {
+    let adds = 0;
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/items/bulk")) { adds += 1; if (adds === 1) throw new StructuredApiError(503, { detail: "Try later." }); return { added: 1, skipped: [] }; }
+      if (init?.method === "POST") return { id: 8, title: "Shelf A", status: "draft" };
+      return { count: 1, next: null, previous: null, results: [{ id: 3, title: "Old draft", status: "draft" }] };
+    });
+    wrap(<Labels />);
+    const lists = () => staffRequest.mock.calls.filter(([, init]) => !init?.method).length;
+    fireEvent.click(screen.getByRole("button", { name: "Add to label batch" }));
+    await screen.findByRole("option", { name: "Old draft" });
+    fireEvent.change(screen.getByLabelText("Label batch"), { target: { value: "new" } });
+    fireEvent.change(screen.getByLabelText("New batch title"), { target: { value: "Shelf A" } });
+    const before = lists();
+    fireEvent.click(screen.getByRole("button", { name: "Add labels" }));
+    expect(await screen.findByText("Try later.")).toBeVisible();
+    await waitFor(() => expect(lists()).toBeGreaterThan(before));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to label batch" }));
+    expect(await screen.findByLabelText("New batch title")).toHaveValue("Shelf A");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add labels" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Add labels" }));
+    await waitFor(() => expect(adds).toBe(2));
+    expect(staffRequest.mock.calls.filter(([path, init]) => init?.method === "POST" && String(path).endsWith("/qr-print-batches"))).toHaveLength(1);
+  });
+
   it("fills the batch it already made when the first try stopped half way", async () => {
     let adds = 0;
     staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {

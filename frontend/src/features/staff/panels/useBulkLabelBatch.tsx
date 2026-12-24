@@ -20,8 +20,8 @@ export function useBulkLabelBatch({ makerspaceId, selectedIds, enabled }: { make
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [title, setTitle] = useState("");
-  /** The batch a failed attempt already created: a retry fills that one instead of making a twin (screens-02b F23). */
-  const [created, setCreated] = useState<{ title: string; batch: Batch } | null>(null);
+  /** The batch a failed attempt already created, kept until it is filled, also when the dialog was closed: a retry fills that one instead of making a twin (screens-02b F23, r2 F8). */
+  const [created, setCreated] = useState<{ space: number; title: string; batch: Batch } | null>(null);
   const path = `/admin/makerspace/${makerspaceId}/qr-print-batches`;
   const batches = useQuery({ queryKey: ["qr-batches", makerspaceId, "all"], enabled: open,
     queryFn: () => collectPublicPages(page => staffRequest<PaginatedResponse<Batch>>(page === 1 ? path : `${path}?page=${page}`)) });
@@ -31,9 +31,11 @@ export function useBulkLabelBatch({ makerspaceId, selectedIds, enabled }: { make
     mutationFn: async () => {
       const wanted = title.trim();
       const makeBatch = async () => {
-        if (created?.title === wanted) return created.batch;
+        if (created?.space === makerspaceId && created.title === wanted) return created.batch;
         const made = await staffRequest<Batch>(path, { method: "POST", body: JSON.stringify({ title: wanted }) });
-        setCreated({ title: wanted, batch: made });
+        setCreated({ space: makerspaceId, title: wanted, batch: made });
+        setTarget(NEW); // The reloaded list may start with another draft; the person's choice stays.
+        void queryClient.invalidateQueries({ queryKey: ["qr-batches", makerspaceId] });
         return made;
       };
       const batch = chosen === NEW ? await makeBatch() : drafts.find(row => String(row.id) === chosen)!;
@@ -52,7 +54,7 @@ export function useBulkLabelBatch({ makerspaceId, selectedIds, enabled }: { make
   });
   const blocked = chosen === NEW && !title.trim();
   return {
-    actions: enabled ? [{ label: t`Add to label batch`, pending: add.isPending, onClick: () => { add.reset(); setCreated(null); setOpen(true); } }] : [],
+    actions: enabled ? [{ label: t`Add to label batch`, pending: add.isPending, onClick: () => { add.reset(); setOpen(true); } }] : [],
     dialog: <Modal open={open} onClose={() => { if (!add.isPending) setOpen(false); }}
       title={plural(ph({ selectedIdsCount: selectedIds.length }), { one: "Add # item to a label batch", other: "Add # items to a label batch" })}
       footer={<div className="desk-actions flex flex-wrap justify-end gap-2">

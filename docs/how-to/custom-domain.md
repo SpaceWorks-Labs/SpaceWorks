@@ -53,7 +53,7 @@ Saving a domain in Settings does not change `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGI
 If a server is switched from managed to self-hosted after deployment, run this once to promote existing custom domains to trusted. Check the list of domains first, because it vouches for every one of them:
 
 ```bash
-python manage.py reconcile_selfhost_domains
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reconcile_selfhost_domains
 ```
 
 > **Warning** Changing the domain starts over. The new domain goes back to **Waiting for DNS proof** and the old one loses trust at once. Passkeys are tied to a domain, so people whose only second factor is a passkey on the old domain must use their password and recovery codes on the new one. The settings page shows how many people this affects before you save.

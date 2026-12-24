@@ -58,8 +58,8 @@ Uninstalling only hides. If you also want a module's rows *gone*, that is a sepa
 step — so that no single command can both hide and destroy:
 
 ```bash
-docker compose run --rm --no-deps backend --role management python manage.py purge_module_data bookings --list
-docker compose run --rm --no-deps backend --role management python manage.py purge_module_data bookings --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --list
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --makerspace my-space
 ```
 
 - **The module must already be uninstalled.** Purging an installed module is refused.

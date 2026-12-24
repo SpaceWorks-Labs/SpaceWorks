@@ -75,7 +75,7 @@ Evidence rules do not relax for the desk: an issue still needs a box scan or a s
 ## Check the result
 
 - **Staff & roles** has a role filter ("Nobody here holds that role" means exactly that) and a read-only role reference.
-- From the server, `python manage.py staff_mfa_readiness` lists new staff who still need a second factor.
+- From the server, `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py staff_mfa_readiness` lists new staff who still need a second factor.
 
 ## See also
 

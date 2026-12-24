@@ -35,8 +35,8 @@ flowchart LR
 Turning off never deletes. Deleting is a separate, deliberate step that only the platform administrator can take, and only for a module that is already off:
 
 ```bash
-python manage.py purge_module_data bookings --list
-python manage.py purge_module_data bookings --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --list
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --makerspace my-space
 ```
 
 It asks you to type the space's slug back and cannot be undone. Payment records are kept. Take a [backup](offsite-backups.md) first.
@@ -44,9 +44,9 @@ It asks you to type the space's slug back and cannot be undone. Payment records 
 ## From the server
 
 ```bash
-python manage.py list_modules --makerspace my-space
-python manage.py install_module bookings --makerspace my-space
-python manage.py uninstall_module bookings --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py list_modules --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py install_module bookings --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py uninstall_module bookings --makerspace my-space
 ```
 
 The installer's menu option **2) Change which areas are switched on** and `scripts/update.sh --modules-only` do the same interactively. Updates keep your choices.

@@ -72,8 +72,8 @@ scheduler check warns if it stops. See [Backups and restore](backups.md#verify-a
 
 Email, SMS, push, chat and webhook notifications are sent by the Celery worker. If the worker stops, requests keep working but nothing is delivered and the backlog grows (it is kept, and sends when the worker returns; sealed one-time codes expire after 15 minutes).
 
-- **Worker health.** The Platform dashboard shows the last worker heartbeat (each mail task records one). A stale heartbeat with a growing backlog means the worker is down: `docker compose ps worker` and `docker compose logs worker`.
-- **Backlog.** In `/control/`, open Email logs (status `pending`/`failed`) and Notification envelopes (`processed at` empty). Redis queue depth: `docker compose exec redis redis-cli llen celery`.
+- **Worker health.** The Platform dashboard shows the last worker heartbeat (each mail task records one). A stale heartbeat with a growing backlog means the worker is down: `bash scripts/spaceworks-compose.sh bundled ps worker` and `bash scripts/spaceworks-compose.sh bundled logs worker`.
+- **Backlog.** In `/control/`, open Email logs (status `pending`/`failed`) and Notification envelopes (`processed at` empty). Redis queue depth: `bash scripts/spaceworks-compose.sh bundled exec redis redis-cli llen celery`.
 - **Stuck jobs.** Fan-out jobs that failed six times are marked dead and log `fanout_job_dead`; one-time-code mail logs `transient_email_failed` for each failed attempt, `transient_email_gave_up` when no attempt is left and `transient_email_payload_expired` when the code expired first. See [Alerts and what to do](#alerts-and-what-to-do).
 - **Brokerless and free installs** have no separate worker; messages are sent inline by the web container and the scheduler tick drains retries.
 
@@ -83,8 +83,8 @@ The Platform dashboard runs the problem checks named in the last column. With Pr
 
 | Metric and condition | What it means | What to do | Check |
 | --- | --- | --- | --- |
-| `spaceworks_celery_broker_up` is 0 | Redis does not answer. Nothing is queued or delivered. | `docker compose ps redis`, then the Redis logs. | none |
-| `spaceworks_worker_up` is 0 for 5 minutes | No worker heartbeat. Messages wait in the queue. | `docker compose ps worker` and `docker compose logs worker`; restart it. | `email` |
+| `spaceworks_celery_broker_up` is 0 | Redis does not answer. Nothing is queued or delivered. | `bash scripts/spaceworks-compose.sh bundled ps redis`, then the Redis logs. | none |
+| `spaceworks_worker_up` is 0 for 5 minutes | No worker heartbeat. Messages wait in the queue. | `bash scripts/spaceworks-compose.sh bundled ps worker` and `bash scripts/spaceworks-compose.sh bundled logs worker`; restart it. | `email` |
 | `spaceworks_worker_heartbeat_age_seconds` keeps rising | The same, with how long it has been. | As above. | `email` |
 | `spaceworks_celery_queue_length` keeps growing for 10 minutes | The worker is down or slower than the work arriving. | Check the worker, then the outbound providers. | `email` |
 | `spaceworks_scheduled_task_failing` is 1 | The latest run of that task failed. | Search the logs for `scheduled_task_failed` or the task name. | `scheduler` |

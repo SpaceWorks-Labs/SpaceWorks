@@ -31,7 +31,7 @@ On wide screens the member and staff sign-in pages show a **sample staff ID card
 
 > **Note** These keys are separate from `GITHUB_API_TOKEN`, which only powers the optional contribution count on maker profiles.
 
-Setup can pre-select providers (`python manage.py set_login_methods --providers google,github` changes the install-time choice, and `configure_social_auth` sets Google client IDs from the host), but the console is the normal place.
+Setup can pre-select providers (`bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py set_login_methods --providers google,github` changes the install-time choice, and `configure_social_auth` sets Google client IDs from the host), but the console is the normal place.
 
 ## Your own identity provider (OIDC)
 

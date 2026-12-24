@@ -60,9 +60,9 @@ The full set of update and module flags is in [Install and update](install-and-u
 retained** and reinstalling brings it back:
 
 ```bash
-docker compose run --rm --no-deps backend --role management python manage.py list_modules
-docker compose run --rm --no-deps backend --role management python manage.py install_module bookings
-docker compose run --rm --no-deps backend --role management python manage.py uninstall_module bookings
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py list_modules
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py install_module bookings
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py uninstall_module bookings
 ```
 
 Core modules cannot be uninstalled, nor can one another installed module depends on.
@@ -73,8 +73,8 @@ Uninstalling only hides. If you also want a module's rows *gone*, that is a sepa
 second step — so that no single command can both hide and destroy:
 
 ```bash
-docker compose run --rm --no-deps backend --role management python manage.py purge_module_data bookings --list
-docker compose run --rm --no-deps backend --role management python manage.py purge_module_data bookings --makerspace my-space
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --list
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py purge_module_data bookings --makerspace my-space
 ```
 
 - **The module must already be uninstalled.** Purging an installed module is refused.
@@ -199,7 +199,7 @@ Uninstalling is per makerspace. A deployment that will *never* use an area can d
 too — no routes, no admin, no OpenAPI paths — while keeping every row and migration:
 
 ```bash
-docker compose run --rm --no-deps backend --role management python manage.py suggest_tombstones   # prints the line to paste
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py suggest_tombstones   # prints the line to paste
 ```
 
 Add the result to `.env` as `TOMBSTONED_APPS=`. It is deliberately conservative: an app is only

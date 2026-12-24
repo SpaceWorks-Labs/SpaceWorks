@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const request = vi.hoisted(() => vi.fn())
 vi.mock('../../../lib/api', async () => ({ ...await vi.importActual<typeof import('../../../lib/api')>('../../../lib/api'), staffRequest: request }))
 import { VolunteerManager } from './VolunteerManager'
+import { EventTimeZone } from '../../events/EventTimeInput'
 
 const scope = { accountId: 17, makerspaceId: 9, eventId: 42 }
 const envelope = { event_id: 42, state: 'open', version: 1, allowed_actions: [], created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z' }
@@ -33,6 +34,17 @@ describe('VolunteerManager shift signups (EV-30)', () => {
     show([signup({ id: 4 })])
     fireEvent.click(await screen.findByRole('button', { name: 'View signups and hours' }))
     expect(await screen.findByRole('heading', { name: 'Member 31 · Application 8' })).toBeTruthy()
+  })
+})
+
+describe('VolunteerManager shift times (screens-03 F17)', () => {
+  it("shows a shift on the event's clock", async () => {
+    request.mockResolvedValue({ count: 1, next: null, previous: null, results: [shift] })
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><EventTimeZone.Provider value="Pacific/Kiritimati">
+      <VolunteerManager scope={scope} /></EventTimeZone.Provider></QueryClientProvider></MemoryRouter>)
+    fireEvent.click(screen.getByRole('tab', { name: 'Shifts and hours' }))
+    // 10:00Z on 20 November is already midnight of the 21st there.
+    expect(await screen.findByText(/21.*(12:00|00:00)/)).toBeTruthy()
   })
 })
 

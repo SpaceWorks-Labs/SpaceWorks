@@ -1,10 +1,11 @@
 import { formatDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card, Field, SegmentedControl, StatusPill } from '../../../components/ui'
 import type { AdminSignup, EventScope, RoleApplication, Shift } from '../../events/contributions/types'
+import { EventTimeZone } from '../../events/EventTimeInput'
 import { errorText, useProgrammeCommand, useProgrammeDetail, useProgrammeList } from '../../events/contributions/api'
 import { contributionRoleLabel, contributionStateLabel, shiftActionLabel, shiftAttendanceLabel } from '../../events/contributions/labels'
 import { LogoLoader } from '../../../components/LogoLoader'
@@ -48,6 +49,7 @@ function SignupCard({ row, command }: { row: AdminSignup; command: ReturnType<ty
 export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
   scope: EventScope; setupTools?: ReactNode; renderRoleTools?: (row: RoleApplication) => ReactNode
 }) {
+  const timeZone = useContext(EventTimeZone)
   const [tab, setTab] = useState('roles')
   const [page, setPage] = useState(1)
   const [selectedShift, setSelectedShift] = useState<number | null>(null)
@@ -78,7 +80,7 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
             confirm: { title: t`Revoke this role?`, message: t`Its role and future shift permissions will end. Contribution history stays on record.` },
             onClick: () => command.mutate({ path: `/roles/${row.id}/revoke/`, version: row.version }) }} /> : null}</div>
       </div>{renderRoleTools?.(row)}</Card>) : shifts.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
-        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p>
+        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at, { dateStyle: 'medium', timeStyle: 'short', timeZone })} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p>
         {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${ph({ capacity: row.capacity })} places` : t`${ph({ taken: row.capacity - row.available })} of ${ph({ capacity: row.capacity })} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
         <ActionControl action={{ label: t`View signups and hours`, onClick: () => setSelectedShift(selectedShift === row.id ? null : row.id) }} /></div>
         {selectedShift === row.id ? <ShiftSignups scope={scope} shiftId={row.id} /> : null}</Card>)}

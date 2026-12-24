@@ -16,7 +16,7 @@ _ROUTES = (
     ("member-order-attendees", ("POST",)),
     ("member-order-chase", ("POST",)),
     ("member-order-cancel", ("POST",)),
-    ("member-order-seat-claim", ("POST",)),
+    ("member-order-seat-claim", ("GET", "HEAD", "POST")),
     ("member-ticket-transfer", ("POST",)),
     ("member-ticket-change-type", ("POST",)),
     ("member-series-passes", ("GET", "HEAD", "POST")),

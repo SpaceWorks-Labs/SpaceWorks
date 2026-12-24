@@ -141,6 +141,30 @@ POLICY_OVERRIDE_ALLOWLIST = {
     "apps.events.hackathons.api_base.ProgrammeCommandThrottle": {"get_cache_key"},
     # The browser-state probe budget only declares a scope/rate.
     "apps.accounts.views_browser_state.BrowserStateThrottle": set(),
+    # Ticket shop: picks the access-code budget for POST, the public read budget otherwise.
+    "apps.events.throttles.TicketShopThrottle": {
+        "_apply_space_limit", "_tier", "allow_request", "get_cache_key", "_consume_slot", "wait"
+    },
+    # Beside it: a registered client's code attempts, counted per caller network. POST only.
+    "apps.events.throttles.TicketShopCodeCallerThrottle": {"get_cache_key"},
+    # Keys on the client network, beside the client-tier submission budget.
+    "apps.hardware_requests.throttles.DonationCodeClientThrottle": {"get_cache_key"},
+    # Signed-in readers per account and section; anonymous readers spend the route's client-tier budget.
+    "apps.makerspaces.throttles.ProfileSectionThrottle": {"allow_request", "get_cache_key", "wait"},
+    "apps.makerspaces.throttles.ProfileSectionDailyThrottle": {"allow_request", "get_cache_key", "wait"},
+    # POST only, per signed-in account: every address tried as a guest counts.
+    "apps.makerspaces.throttles.SponsorGuestInviteThrottle": {"allow_request", "get_cache_key", "wait"},
+    # Keys the view's scoped budget on the client network even when a token is sent.
+    "apps.accounts.throttles.DoorRateThrottle": {"get_cache_key"},
+    # Refuses before a secret is checked once the account's or network's share is spent; safe methods pass.
+    "apps.accounts.secret_guess.SecretGuessThrottle": {"_door", "allow_request", "wait"},
+    # Per signed-in account, and per fingerprint of the new address.
+    "apps.accounts.views_email_change.EmailChangeThrottle": {"get_cache_key"},
+    "apps.accounts.views_email_change.EmailChangeAddressThrottle": {"get_cache_key"},
+    # Only picks the budget: the larger one applies solely to a body the view will treat as a preview.
+    "apps.accounts.views_security_alerts.PreviewThrottle": {"allow_request"},
+    # Per client network, on the signed-in phone link route.
+    "apps.accounts.throttles.PhoneLinkIPThrottle": {"get_cache_key"},
 }
 
 # Reviewed lifecycle overrides on claim-reachable views, keyed by the class that defines
@@ -184,4 +208,11 @@ LIFECYCLE_OVERRIDE_ALLOWLIST = {
     "apps.accounts.reauthentication_permissions.RecentReauthenticationMixin": {"initial"},
     # finalize_response: no-store and Vary headers on the cookie-presence probe.
     "apps.accounts.views_browser_state.BrowserStateView": {"finalize_response"},
+    # get_throttles: GET/HEAD spend the read budget, everything else the membership request budget.
+    "apps.makerspaces.views_admission_form.MemberAdmissionFormView": {"get_throttles"},
+    # get_throttles: POST keeps both creation budgets; reading one's own creation policy spends none.
+    "apps.organizations.views_self_service.OrganizationSelfServiceView": {"get_throttles"},
+    # finalize_response: private no-store header only.
+    "apps.accounts.views_profile_photo.ProfilePhotoView": {"finalize_response"},
+    "apps.member_answers.views.MemberDetailsView": {"finalize_response"},
 }

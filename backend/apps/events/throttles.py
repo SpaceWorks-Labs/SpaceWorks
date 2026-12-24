@@ -168,3 +168,15 @@ class TicketShopThrottle(ClientTierRateThrottle):
     def allow_request(self, request, view):
         view.throttle_scope = "event_access_code" if request.method == "POST" else "public_read"
         return super().allow_request(request, view)
+
+
+class TicketShopCodeCallerThrottle(SimpleRateThrottle):
+    """A registered API client's tier budget replaces `event_access_code` above, so codes sent through
+    one are also counted per caller network at the access-code rate. Other requests are not counted here."""
+
+    scope = "event_access_code"
+
+    def get_cache_key(self, request, view):
+        if request.method != "POST" or getattr(request, "api_client", None) is None:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": f"client-caller:{self.get_ident(request)}"}

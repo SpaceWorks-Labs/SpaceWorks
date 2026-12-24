@@ -6,6 +6,7 @@ B = "events/<int:pk>/"
 N = "events-programme-admin-"
 urlpatterns = [
     path(B + "help/", h.AdminHelpCollectionView.as_view(), name=N + "help-collection"),
+    path(B + "help-teams/", h.AdminHelpTeamsView.as_view(), name=N + "help-teams"),
     path(B + "help/<int:help_id>/", h.AdminHelpDetailView.as_view(), name=N + "help-detail"),
     path(B + "help/<int:help_id>/comments/", h.AdminHelpCommentsView.as_view(), name=N + "help-comments"),
     path(B + "help/<int:help_id>/claim/", h.AdminHelpClaimView.as_view(), name=N + "help-claim"),

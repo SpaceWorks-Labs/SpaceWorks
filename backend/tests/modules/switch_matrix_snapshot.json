@@ -675,6 +675,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/events/<int:pk>/help-teams/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/events/<int:pk>/help/": [
    404,
    "not_found",
@@ -6705,6 +6710,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/badges/desk": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
    404,
    "not_found",
@@ -8764,11 +8774,6 @@
    200,
    null,
    null
-  ],
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates": [
-   400,
-   null,
-   "[ErrorDetail(string='This field is required.', code='required')]"
   ],
   "POST /api/v1/admin/makerspaces": [
    400,
@@ -13698,6 +13703,11 @@
    null
   ],
   "GET /api/v1/admin/events/<int:pk>/help-types/<int:type_id>/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/events/<int:pk>/help-teams/": [
    404,
    "not_found",
    null
@@ -19732,6 +19742,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/badges/desk": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
    404,
    "not_found",
@@ -21791,11 +21806,6 @@
    200,
    null,
    null
-  ],
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates": [
-   400,
-   null,
-   "[ErrorDetail(string='This field is required.', code='required')]"
   ],
   "POST /api/v1/admin/makerspaces": [
    400,
@@ -31262,6 +31272,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/events/<int:pk>/help-teams/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/events/<int:pk>/help/": [
    404,
    "not_found",
@@ -37292,6 +37307,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/badges/desk": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
    404,
    "not_found",
@@ -39351,11 +39371,6 @@
    200,
    null,
    null
-  ],
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates": [
-   400,
-   null,
-   "[ErrorDetail(string='This field is required.', code='required')]"
   ],
   "POST /api/v1/admin/makerspaces": [
    400,

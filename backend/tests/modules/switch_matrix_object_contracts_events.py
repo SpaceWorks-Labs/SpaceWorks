@@ -152,6 +152,7 @@ OPERATIONS = (
       for action in ("approve", "withdraw", "check-in", "check-out", "verify-hours", "adjust-hours")),
     # Mentoring's shared guard is typed; alert-room configuration conceals its extra gate.
     event("help-collection", feature="events.mentoring"),
+    event("help-teams", feature="events.mentoring"),
     event("help-detail", feature="events.mentoring", params=(("help_id", "help"),)),
     event("help-comments", feature="events.mentoring", params=(("help_id", "help"),)),
     event("help-comments", "POST", "events.mentoring", status=400, code="invalid_input",

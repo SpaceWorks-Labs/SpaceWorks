@@ -26,7 +26,9 @@ def test_every_frozen_c_route_has_one_exact_path_and_method_set():
     # registered in accounts/programme_route_catalog.py and has its own tests.
     patterns = [p for p in patterns if p.name not in ("events-programme-admin-mentor-alert-routes",
                                                # backend-B01 F3: the no-show view existed unrouted; routed after v4 froze.
-                                               "events-programme-admin-shift-signup-no-show")]
+                                               "events-programme-admin-shift-signup-no-show",
+                                               # screens-03-r2 F2: a mentor's team list, added after v4 froze.
+                                               "events-programme-admin-help-teams")]
     assert len(patterns) == len({p.name for p in patterns}) == len(expected)
     assert {p.name for p in patterns} == set(expected)
     for pattern in patterns:

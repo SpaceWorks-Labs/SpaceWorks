@@ -106,6 +106,7 @@ ROUTES = (
     ('events-programme-member-help-cancel', ('POST',), 'event'),
     ('events-programme-member-help-reopen', ('POST',), 'event'),
     ('events-programme-admin-help-collection', ('GET', 'HEAD', 'POST'), 'event'),
+    ('events-programme-admin-help-teams', ('GET', 'HEAD'), 'event'),
     ('events-programme-admin-help-detail', ('GET', 'HEAD'), 'event'),
     ('events-programme-admin-help-comments', ('GET', 'HEAD', 'POST'), 'event'),
     ('events-programme-admin-help-claim', ('POST',), 'event'),

@@ -6,7 +6,7 @@ from datetime import datetime
 from django.apps import apps
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.contributions.commands import active_member
 from apps.events.contributions.errors import ProgrammeError
 from apps.events.contributions.models_roles import EventRoleAssignment
@@ -62,6 +62,30 @@ def visit_eligible(*, assignment, profile, team_id, skill_tags=(), at=None, prio
     if has_assigned and priority_until and now < priority_until:
         return False
     return not skill_tags or bool(set(profile.skills) & set(skill_tags))
+
+
+def may_raise(*, actor, event, team_id):
+    """A mentor limited to a unit only raises help for a team with someone of that unit in it."""
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
+    return allowed is None or bool(allowed & set(ports().teams.member_ids(event_id=event.pk, team_id=team_id)))
+
+
+def raisable_teams(*, actor, event):
+    """The teams a mentor may raise help for, by name, in a fixed number of queries.
+
+    The same rule as `visit_eligible`: never their own team or one they have a conflict with. Whether each
+    member still holds a confirmed place is checked for the one chosen team, when the request is sent.
+    """
+    assignment, _ = mentor_for(actor, event)
+    HackathonTeam = apps.get_model("events", "HackathonTeam")
+    rows = list(HackathonTeam.objects.filter(event=event, eligibility_issue=False).exclude(state="disbanded")
+                .exclude(pk__in=MentorConflict.objects.filter(mentor=assignment, active=True,
+                    kind__in=["declared", "affiliation"]).values("team_id"))
+                .order_by("normalized_name", "pk").values("id", "name"))
+    rosters = ports().teams.rosters(event_id=event.pk, team_ids=tuple(row["id"] for row in rows))
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
+    return [row for row in rows if actor.pk not in rosters[row["id"]]
+            and (allowed is None or allowed & set(rosters[row["id"]]))]
 
 
 def queue_manager(actor, event):

@@ -72,7 +72,8 @@ def create(*, actor, event_id, payload, mentor_origin=False):
             _attendee(actor, event)
         elif mentor_origin:
             assignment, profile = policy.mentor_for(actor, event)
-            if not policy.visit_eligible(assignment=assignment, profile=profile, team_id=team_id):
+            if (not policy.may_raise(actor=actor, event=event, team_id=team_id)
+                    or not policy.visit_eligible(assignment=assignment, profile=profile, team_id=team_id)):
                 raise ProgrammeError("mentor_not_eligible", gettext("You cannot visit this team."), status=403)
         else:
             _team(actor, event, team_id)

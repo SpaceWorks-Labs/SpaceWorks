@@ -1,6 +1,15 @@
 from django.db import migrations, models
 
 
+def back_to_unfinished(apps, schema_editor):
+    """Going back: the older release knows no `unusable`; to it, the row is an expiry that did not finish.
+
+    `last_error` keeps the reason, so going forward again ends in the same state after the same checks.
+    """
+    apps.get_model("evidence", "EvidenceObjectRetentionState").objects.using(
+        schema_editor.connection.alias).filter(status="unusable").update(status="expiring")
+
+
 class Migration(migrations.Migration):
     # One more final state (`unusable`): the choice, and the check constraint that has to allow it.
     dependencies = [("evidence", "0009_receipt_evidence_type")]
@@ -40,4 +49,6 @@ class Migration(migrations.Migration):
                 name="ck_evidence_retention_terminal_state",
             ),
         ),
+        # Last, so that it runs first on the way back, before the older check returns.
+        migrations.RunPython(migrations.RunPython.noop, back_to_unfinished),
     ]

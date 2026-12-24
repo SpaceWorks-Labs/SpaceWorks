@@ -15,7 +15,7 @@ export function RequoteRegistration({ row, makerspaceId, eventId }: { row: Quote
   const client = useQueryClient();
   const [amount, setAmount] = useState("");
   const requote = useMutation({
-    mutationFn: () => staffRequest<EventRegistration>(`/api/v1/admin/event-registrations/${row.id}/requote/`,
+    mutationFn: () => staffRequest<EventRegistration>(`/admin/event-registrations/${row.id}/requote/`,
       { method: "POST", body: JSON.stringify({ amount }) }),
     onSuccess: () => invalidateRegistrationViews(client, makerspaceId, eventId),
   });

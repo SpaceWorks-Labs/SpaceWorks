@@ -31,6 +31,6 @@ describe("RequoteRegistration", () => {
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "6" } });
     fireEvent.click(screen.getByRole("button", { name: "Quote again" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
-      "/api/v1/admin/event-registrations/7/requote/", { method: "POST", body: JSON.stringify({ amount: "6" }) }));
+      "/admin/event-registrations/7/requote/", { method: "POST", body: JSON.stringify({ amount: "6" }) }));
   });
 });

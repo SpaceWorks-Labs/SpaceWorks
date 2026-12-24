@@ -3,7 +3,7 @@ from datetime import timedelta
 import logging
 
 from celery import shared_task
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.operations.cloud_jobs import bounded
@@ -39,7 +39,9 @@ def process_saved_details():
          .order_by("created_at", "pk").values_list("pk", flat=True)[:bounded.rows(10, heavy=True)], build_export),
         (MemberSavedAsset.objects.filter(next_cleanup_at__lte=now, user__in=owners).exclude(state__in=["deleting", "deleted"])
          .order_by("user_id").values_list("user_id", flat=True).distinct()[:bounded.rows(100, heavy=True)], retire_unreferenced_resumes),
-        (SavedDetailsObjectCleanup.objects.filter(next_attempt_at__lte=now).order_by("next_attempt_at", "pk")
+        # A first deletion (never completed) goes ahead of the repeats, which only ever grow.
+        (SavedDetailsObjectCleanup.objects.filter(next_attempt_at__lte=now)
+         .order_by(F("completed_at").asc(nulls_first=True), "next_attempt_at", "pk")
          .values_list("pk", flat=True)[:bounded.rows(100, heavy=True)], run_object_cleanup),
     )
     for ids, run in groups:

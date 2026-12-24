@@ -25,7 +25,7 @@ function page() {
 describe("maker project draft", () => {
   it("does not submit an unsaved draft or invent public consent", async () => {
     page();
-    expect(screen.getByRole("button", { name: "Submit project" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Submit project" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByRole("textbox", { name: "Project title" }), { target: { value: "Workshop sensor" } });
     expect(screen.getByText("You have unsaved changes.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));

@@ -20,6 +20,7 @@ from apps.backup.models import (
     BackupDestination,
     BackupDestinationUpload,
 )
+from apps.backup.retention import superseded_archives
 
 
 logger = logging.getLogger(__name__)
@@ -34,12 +35,16 @@ def active_destinations():
 
 
 def eligible_archives(now=None):
-    """Deployment archives plus run-produced tenant archives; never ad-hoc tenant ones."""
+    """Deployment archives plus run-produced tenant archives; never ad-hoc tenant ones.
+
+    The last good backup outlives its expiry, so a new destination gets it too. Its copy
+    stays there for the same reason: the newest verified copy is never pruned.
+    """
     now = now or timezone.now()
     return BackupArchive.objects.filter(
         Q(scope=BackupArchive.Scope.DEPLOYMENT) | Q(backup_run__isnull=False),
+        Q(expires_at__gt=now) | ~Q(pk__in=superseded_archives(BackupArchive.objects.all()).order_by().values("pk")),
         status=BackupArchive.Status.AVAILABLE,
-        expires_at__gt=now,
     ).order_by("completed_at", "pk")
 
 

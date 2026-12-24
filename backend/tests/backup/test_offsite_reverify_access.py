@@ -107,3 +107,51 @@ def test_a_suspect_copy_never_stands_in_for_the_newest_verified_one(destination,
     _copy(destination, completed_days=1)
     assert prune_offsite_copies() == 2
     assert sorted(deleted) == sorted([good.remote_locator, suspect.remote_locator])
+
+
+def test_an_uploaded_copy_that_cannot_be_read_back_yet_is_kept(destination, monkeypatch):
+    """The key may write but not read: the bytes are there, so the copy is checked again later (B16-r2 F10)."""
+    from io import BytesIO
+    from types import SimpleNamespace
+
+    from apps.backup import offsite_push
+
+    archive = BackupArchive.objects.create(
+        scope="deployment", status="available", object_key="backup-archives/b16-write-only.tar.age",
+        completed_at=timezone.now(), expires_at=timezone.now() + timedelta(days=1))
+    row = _copy(destination, archive=archive)
+    Upload.objects.filter(pk=row.pk).update(state="pending", uploaded_at=None, verified_at=None,
+                                            verified_size_bytes=None, verified_sha256="")
+    monkeypatch.setattr(offsite_push.storage, "client",
+                        lambda: SimpleNamespace(get_object=lambda **_kwargs: {"Body": BytesIO(b"x")}))
+    monkeypatch.setattr(offsite_client, "stream_copy", lambda *_args: (10, DIGEST))
+    monkeypatch.setattr(offsite_client, "put_index", lambda *_args: None)
+    _reads(monkeypatch, "s3_AccessDenied")
+    push_due_uploads()
+    BackupArchive.objects.filter(pk=archive.pk).update(status="expired")
+    _due(row)
+    push_due_uploads()
+    row.refresh_from_db()
+    assert row.state == "suspect" and row.uploaded_at is not None
+
+    _due(row)
+    _reads(monkeypatch)
+    assert reverify_offsite_copies() == 1
+    row.refresh_from_db()
+    assert row.state == "bytes_verified"
+
+
+def test_a_new_destination_gets_the_kept_expired_backup(destination):
+    from apps.backup.offsite_enqueue import enqueue_offsite_uploads
+
+    def archive(days):
+        made = timezone.now() - timedelta(days=days)
+        return BackupArchive.objects.create(
+            scope="deployment", status="available", object_key=f"backup-archives/b16-{days}.tar.age", size_bytes=10,
+            archive_sha256=DIGEST, completed_at=made, expires_at=made + timedelta(days=7))
+
+    archive(40)
+    newest = archive(30)
+    assert enqueue_offsite_uploads() == 1
+    assert Upload.objects.get().archive_id_snapshot == newest.pk
+    assert prune_offsite_copies() == 0

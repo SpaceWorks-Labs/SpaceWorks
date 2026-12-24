@@ -47,9 +47,11 @@ def _lists(request, user, targets):
 
 
 def _inside(address, cidrs):
+    from apps.accounts.ip_rules import stored_cidr
+
     for cidr in cidrs:
         try:
-            network = ipaddress.ip_network(cidr, strict=False)
+            network = ipaddress.ip_network(stored_cidr(cidr), strict=False)
         except ValueError:
             continue
         if network.version == address.version and address in network:

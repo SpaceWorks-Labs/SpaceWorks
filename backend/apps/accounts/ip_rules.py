@@ -46,12 +46,23 @@ def canonical_cidr(value):
     return str(network)
 
 
+def stored_cidr(value):
+    """A saved network in the form it is matched in; text that is no network is returned as it is (it matches nobody).
+
+    Rules and allow-lists written by an older version may still hold an IPv4-mapped network, which looked active and
+    never matched anyone (aud-security R9)."""
+    try:
+        return canonical_cidr(value)
+    except ValueError:
+        return value
+
+
 def _load_from_database():
     from apps.accounts.models import IPAccessRule
 
     now = timezone.now()
     rows = IPAccessRule.objects.values_list("cidr", "action", "expires_at")
-    return [(cidr, action, expires.timestamp() if expires else None)
+    return [(stored_cidr(cidr), action, expires.timestamp() if expires else None)
             for cidr, action, expires in rows if expires is None or expires > now]
 
 

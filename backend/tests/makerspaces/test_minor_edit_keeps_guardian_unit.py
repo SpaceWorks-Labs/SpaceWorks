@@ -159,3 +159,26 @@ def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
     assert world.profile.guardian_user_id is None and told == [world.profile]
     assert world.signed[0]["guardian_user_id"] == 5
     assert world.audited == ["membership.guardian_consent_revoked", "membership.minor_guardian_disconnected"]
+
+
+# screens-07 r3 F2: naming a guardian recorded without a name ended the consent, and swapping their e-mail did not.
+@pytest.mark.parametrize("contact, sent", [
+    ({"guardian_phone": ""}, {"guardian_name": "Pat Young"}),
+    ({"guardian_email": ""}, {"guardian_name": "Pat Young", "guardian_email": "pat@example.org"}),
+    ({"guardian_phone": ""}, {"guardian_email": "pat.l@example.org", "guardian_change": "correction"}),
+], ids=["same-email", "same-phone", "said-to-be-a-correction"])
+def test_completing_an_unnamed_guardian_keeps_the_consent(world, contact, sent):
+    world.profile = _profile(guardian_name="", **contact)
+    world.save(**sent)
+    assert world.revoked == []
+
+
+@pytest.mark.parametrize("contact, sent", [
+    ({}, {"guardian_email": "lee@example.org"}),
+    ({}, {"guardian_name": "Lee Other", "guardian_email": "lee@example.org"}),
+    ({"guardian_email": ""}, {"guardian_phone": "+1 555 0199"}),
+], ids=["other-email", "other-email-and-name", "other-phone"])
+def test_changing_the_only_contact_of_an_unnamed_guardian_ends_the_consent(world, contact, sent):
+    world.profile = _profile(guardian_name="", **contact)
+    world.save(**sent)
+    assert world.revoked == [1]

@@ -141,3 +141,25 @@ it("opens the one record a notice links to and can show everyone again", async (
   expect(vi.mocked(staffRequest).mock.calls.some(([path]) => String(path).endsWith("/minors?page=1&id=6"))).toBe(true);
   expect(all).toHaveBeenCalled();
 });
+
+// screens-07 r3 F2: without a recorded name the contact says who the guardian is.
+it.each([["e-mail", { guardian_phone: "" }], ["phone", { guardian_email: "" }]])("lets staff name a guardian known by %s without ending the consent", async (_by, contact) => {
+  const dialog = await openEdit({ guardian_name: "", ...contact });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Pat Young" } });
+  expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("warns when the only contact of an unnamed guardian changes", async () => {
+  const dialog = await openEdit({ guardian_name: "", guardian_email: "" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  expect(within(dialog).getByText("Saving ends the consent on file.")).toBeVisible();
+});
+
+it("asks who an unnamed guardian's new e-mail belongs to before saving", async () => {
+  const dialog = await openEdit({ guardian_name: "", guardian_phone: "" });
+  email(dialog, "lee@example.org");
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  expect(within(dialog).getByText("Saving ends any consent on file.")).toBeVisible();
+});

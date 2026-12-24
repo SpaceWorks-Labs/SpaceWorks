@@ -83,6 +83,10 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
     onSuccess: onSaved,
   });
   const remove = useMutation({ mutationFn: (userId: number) => communityStaffApi.recordMinor(makerspaceId, { user_id: userId, remove_guardian: true }), onSuccess: onSaved });
+  // Without a recorded name the e-mail, else the phone, says who the guardian is (screens-07 r3 F2). A new e-mail asks above.
+  const contactGone = saved.guardian_email ? !guardian.guardian_email.trim()
+    : saved.guardian_phone ? guardian.guardian_phone.trim() !== saved.guardian_phone.trim() : Boolean(guardian.guardian_name.trim());
+  const endsConsent = Boolean(minor?.current_consent_id) && (otherGuardian || (!saved.guardian_name && minor?.guardian_user_id === null && contactGone));
   // A guardian on record always keeps a name to go by; taking them off is the separate action below.
   const nameCleared = answer !== "another_person" && !guardian.guardian_name.trim() && (Boolean(saved.guardian_name)
     || GUARDIAN_FIELDS.some((name) => saved[name] && !guardian[name].trim()));
@@ -103,8 +107,8 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
         {t`Record "under age" without a birth date`}</label>
       <fieldset className="grid gap-3"><legend className="text-sm font-semibold text-ink">{t`Guardian`}</legend>
         <Field label={t`Guardian's name`} error={nameCleared ? t`Type a name, or use "Remove guardian" to take the guardian off this record.` : errors.on("guardian_name")}><input className="desk-input" value={guardian.guardian_name} onChange={(event) => setGuardian({ ...guardian, guardian_name: event.target.value })} /></Field>
-        {otherGuardian ? <Callout size="inline" tone="warn" lead={minor?.current_consent_id ? t`Saving ends the consent on file.` : t`Is this a different person?`}
-          body={minor?.current_consent_id ? t`A new guardian has to sign again. Check the e-mail and phone below too.` : t`The e-mail and phone below belong to the guardian recorded before. Change or clear them.`} /> : null}
+        {otherGuardian || endsConsent ? <Callout size="inline" tone="warn" lead={endsConsent ? t`Saving ends the consent on file.` : t`Is this a different person?`}
+          body={endsConsent ? t`A new guardian has to sign again. Check the e-mail and phone below too.` : t`The e-mail and phone below belong to the guardian recorded before. Change or clear them.`} /> : null}
         <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={minor?.guardian_user_id ? t`This guardian signs with the account of ${ph({ name: minor.guardian_account_name || minor.guardian_account_email || "" })}.` : t`We send a link to this address. After signing in with it they can sign the consent online.`}>
           <input className="desk-input" type="email" value={guardian.guardian_email} onChange={(event) => answerChange(same(event.target.value, saved.guardian_email) ? null : change, event.target.value)} /></Field>
         {minor && asksChange ? <GuardianChangeQuestion minor={minor} value={change} onChange={answerChange} /> : null}

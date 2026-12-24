@@ -18,7 +18,7 @@ from rest_framework.exceptions import APIException, ValidationError
 from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
-from apps.makerspaces.guardian_change import ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction
+from apps.makerspaces.guardian_change import ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction, same_guardian
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
 from django.utils.translation import gettext
 
@@ -89,16 +89,15 @@ def current_consent(profile, now=None):
         profile=profile, terms=terms, revoked_at__isnull=True, valid_until__gt=now).order_by("-signed_at").first()
 
 
-def _revoke_for_new_guardian(actor, profile, guardian_user, guardian_name):
+def _revoke_for_new_guardian(actor, profile, guardian, change=None):
     """FLOW-MEMBER: a consent is one guardian's signature, so naming a DIFFERENT guardian ends it.
 
-    Same account (or, with no account, the same name) keeps its consents; anyone else must sign again. Returns how
-    many live consents were revoked (the caller holds the profile lock inside its transaction).
+    `same_guardian` says who counts as the same person; anyone else must sign again. Returns how many live
+    consents were revoked (the caller holds the profile lock inside its transaction).
     """
-    new_key = ("user", guardian_user.pk) if guardian_user is not None else ("name", guardian_name)
-    old_key = (("user", profile.guardian_user_id) if profile.guardian_user_id is not None
-               else ("name", (profile.guardian_name or "").strip().lower()))
-    return 0 if new_key == old_key else _revoke_live(actor, profile, "guardian_changed")
+    if change != ANOTHER_PERSON and same_guardian(profile, guardian, change):
+        return 0
+    return _revoke_live(actor, profile, "guardian_changed")
 
 
 def _revoke_live(actor, profile, reason, **signed):
@@ -145,12 +144,8 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         if is_correction(profile, guardian, guardian_change):
             disconnect(actor, profile, profile.guardian_user_id, "address_corrected")
             revoked = 0
-        elif created:
-            revoked = 0
-        elif guardian_change == ANOTHER_PERSON:
-            revoked = _revoke_live(actor, profile, "guardian_changed")
         else:
-            revoked = _revoke_for_new_guardian(actor, profile, guardian[0], guardian[1].strip().lower())
+            revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change)
         profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()

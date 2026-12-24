@@ -10222,7 +10222,8 @@ articles. A text with no German translation shows in English. The contributor ho
   row is never deleted by a request path; only a purge removes it.
 - **An edit never drops the guardian** (decision 2206). A blank or unsent guardian field keeps the stored guardian and the live consent;
   removing one takes the explicit `remove_guardian` (audited as `membership.minor_guardian_removed`), and naming a different guardian
-  revokes the consents the previous one signed.
+  revokes the consents the previous one signed. A guardian recorded without a name is identified by the e-mail, else the phone: adding the name
+  while that contact stays completes the record and keeps the consent, changing the contact is another guardian unless staff say it is a correction.
 - **A guardian known only by e-mail signs through a single-use link** (`makerspaces/guardian_link.py`). Saving the record mails it; the
   answer to staff says only that a link went out, never whether an account exists. The link is bound to the saved state of the record, so using it
   or any later staff change ends it, and it connects only an account whose VERIFIED e-mail is the recorded one and which is not a minor here. It

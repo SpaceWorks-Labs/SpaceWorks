@@ -49,6 +49,27 @@ def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phon
             sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
 
 
+def same_guardian(profile, guardian, change=None):
+    """Is the guardian after this save the person on record, whose consents then stay? (screens-07 r3 F2)
+
+    A connected account is the guardian. Without one it is the recorded name, else the e-mail, else the phone: adding
+    a name while that contact stays completes the record, and changing the contact of an unnamed guardian names
+    somebody else unless staff say it is a correction.
+    """
+    account, name, email, phone = guardian
+    if account is not None or profile.guardian_user_id is not None:
+        return account is not None and account.pk == profile.guardian_user_id
+    if profile.guardian_name:
+        return _folded(name) == _folded(profile.guardian_name)
+    if change == CORRECTION:
+        return True
+    if profile.guardian_email:
+        return _folded(email) == _folded(profile.guardian_email)
+    if profile.guardian_phone:
+        return phone == profile.guardian_phone
+    return not name  # nobody was on record: contact details alone name no one new
+
+
 def is_correction(profile, guardian, change):
     """Did this save only disconnect a wrong account, with the guardian staying the same person?"""
     account, name, _email, _phone = guardian

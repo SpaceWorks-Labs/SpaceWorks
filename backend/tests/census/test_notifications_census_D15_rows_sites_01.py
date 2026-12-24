@@ -52,7 +52,6 @@ SITES = (
     ('apps/events/notices_r2_l21a.py::_send', ('51c50ba110fc6170574a794faab3af8c36327b93a82ffed8f43e763b97dd208d', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notices_r2_l6.py::order_notice', ('484ba117d3407a248d3b69f8e2dd6c02e17e3e1f1c499a547a94e6c731783abd', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notification_envelopes.py::_emit', ('b2ba1e6a6bab4c54cf4e9065293cfea255420f2aa55b4eac9b96fb0683b6599b', ('apps.integrations.notification_outbox.emit',))),
-    ('apps/events/notification_envelopes.py::certificate_envelope', ('895693677ffeb3cdf80bebd532e0d6d80c4f3ed51b6782266b7269c524d3f8a3', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notifications.py::_rooms', ('160c859369be5a14124bc869e399225d3c6aa286ddee409f2950b2d95131fc95', ('apps.integrations.notify.notify_lifecycle',))),
     ('apps/events/orders_attendees.py::send_invite', ('5f2bff44f3eeedcaf0bfa58fe2b4bdd27b0bae8b9ded683f7ca3e114ab35e868', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/events/orders_pay_link.py::pay_link', ('e2d2e775fce76c6afa2577f5a9628f2903f0ac1dc4cb63012a696395afffc1af', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),

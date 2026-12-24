@@ -20,6 +20,7 @@ from apps.payments.refund_policy import assess, refundable_balance, round_down
 from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.payments.constants import PAID_PAYMENT_STATUSES
+from apps.operations.cloud_jobs import rotation
 
 logger = logging.getLogger(__name__)
 LOOKBACK = timedelta(days=7)
@@ -129,8 +130,10 @@ def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_li
     if bookings_live:
         subjects |= Q(subject_type=Payment.SubjectType.BOOKING,
                       subject_id__in=cancelled_bookings(space.pk).values("pk"))
-    pending = list(Payment.objects.filter(subjects, makerspace=space, status=Payment.Status.PENDING)
-                   .order_by("pk").values_list("subject_type", "subject_id")[:limit])
+    # In turn: a charge the provider will not release stays pending and must not hide the later ones.
+    rows = Payment.objects.filter(subjects, makerspace=space, status=Payment.Status.PENDING)
+    ids = rotation.take(rows, f"release-cancelled:{space.pk}", limit)
+    pending = list(Payment.objects.filter(pk__in=ids).order_by("pk").values_list("subject_type", "subject_id"))
     for subject_type, subject_id in pending:
         params = dict(makerspace=space, subject_type=subject_type, subject_id=subject_id, actor=None)
         try:

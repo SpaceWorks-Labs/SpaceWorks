@@ -1,5 +1,5 @@
 """Bounded recovery of optional bill issuance, isolated by tenant and payment."""
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 
 import logging
@@ -32,8 +32,9 @@ def issue_missing_bills(*, makerspace_id=None, limit=200):
                     continue
                 if not feature_enabled(space, "billing.documents"):
                     continue
-                ids = list(Payment.objects.filter(makerspace=space, status="pending")
-                           .exclude(documents__kind="bill").order_by("pk").values_list("pk", flat=True)[:limit])
+                # In turn: a charge whose bill keeps failing stays without one and must not hide the later charges.
+                ids = rotation.take(Payment.objects.filter(makerspace=space, status="pending")
+                                    .exclude(documents__kind="bill"), f"missing-bill:{space.pk}", limit)
                 for pk in bounded.items(ids):
                     try:
                         with transaction.atomic():

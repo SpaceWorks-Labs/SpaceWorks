@@ -17,6 +17,8 @@ export type HostingRequestRow = {
 };
 export type HostingRequestDetail = HostingRequestRow & {
   revisions: { kind: string; note: string; changed_fields: string[]; created_at: string }[];
+  /** The newest mail with the applicant's link; null when none was sent. */
+  latest_link_delivery?: string | null;
 };
 export type ApproveBody = { name?: string; slug?: string; organization_id?: number; new_organization_name?: string; invite_manager: boolean; kind?: SpaceKind };
 export type ApproveResult = { request: HostingRequestRow; makerspace: { id: number; name: string; slug: string };
@@ -71,11 +73,14 @@ export function useHostingDecision<T>(id: number, action: "approve" | "request-c
   });
 }
 
-/** Mails the applicant a new link (the old one stops working); the server answers 204. */
+/**
+ * Mails the applicant a new link (the old one stops working); the server answers 204. A refusal often means the
+ * applicant acted meanwhile, so the request is read again then too.
+ */
 export function useResendApplicantLink(id: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => post<void>(`${BASE}/${id}/resend-link`),
-    onSuccess: () => client.invalidateQueries({ queryKey: listKey }),
+    onSettled: () => client.invalidateQueries({ queryKey: listKey }),
   });
 }

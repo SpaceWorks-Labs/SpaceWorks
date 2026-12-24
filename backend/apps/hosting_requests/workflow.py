@@ -17,7 +17,7 @@ from apps.hosting_requests.applicant import (
 from apps.hosting_requests.exceptions import HostingLinkExpired, HostingRequestConflict
 from apps.hosting_requests.models import HostingRequest, HostingRequestRevision
 from apps.hosting_requests.open_cap import find_open_invitation, lock_invitation_scope
-from apps.hosting_requests.verification import rotate_access_token
+from apps.hosting_requests.verification import refuse_quick_repeat, rotate_access_token
 
 S = HostingRequest.Status
 INVITE_TTL = timedelta(days=14)
@@ -263,6 +263,7 @@ def resend_link(actor, row_id):
     row = _locked(pk=row_id)
     if row.redacted_at or row.status not in (S.PENDING_VERIFICATION, S.CHANGES_REQUESTED):
         raise HostingRequestConflict(gettext("This request has no applicant link to resend."))
+    refuse_quick_repeat(row)
     raw = rotate_access_token(row, timezone.now())
     row.save(update_fields=["access_token_digest", "verification_expires_at", "updated_at"])
     audit.record(actor, "hosting_request.link_resent", target=row, meta={"status": row.status})

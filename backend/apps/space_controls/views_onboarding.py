@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
-from apps.hosting_requests import workflow
+from apps.hosting_requests import notifications, workflow
 from apps.hosting_requests.availability import admin_available
 from apps.hosting_requests.models import HostingRequest
 from apps.openapi_errors import errors
@@ -62,10 +62,16 @@ class OnboardingRevisionSerializer(serializers.Serializer):
 
 class HostingRequestDetailSerializer(HostingRequestRowSerializer):
     revisions = OnboardingRevisionSerializer(many=True, read_only=True)
+    latest_link_delivery = serializers.SerializerMethodField(
+        help_text="The newest mail with the applicant's link: `pending`, `sending`, `sent`, `failed` or `skipped`; "
+                  "null when none was sent.")
 
     class Meta(HostingRequestRowSerializer.Meta):
-        fields = (*HostingRequestRowSerializer.Meta.fields, "revisions")
+        fields = (*HostingRequestRowSerializer.Meta.fields, "revisions", "latest_link_delivery")
         read_only_fields = fields
+
+    def get_latest_link_delivery(self, obj) -> str | None:
+        return notifications.latest_link_delivery(obj)
 
 
 class OnboardingApproveSerializer(serializers.Serializer):

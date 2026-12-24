@@ -102,12 +102,16 @@
       "fingerprint": "722d5ce64749b6107aba527b9df4fa62d5733a4d8890573eddb41a39db91d458",
       "reason": "Current boundary expressions: invite_expires_at__lte=now; verification_expires_at__lte=now; timezone.now()"
     },
+    "apps/hosting_requests/verification.py::refuse_quick_repeat": {
+      "fingerprint": "b8612a557fa28e79cde32a9e6aa6cbe8db38593ed24f48983a86e47dab9b12d6",
+      "reason": "Current boundary expressions: created_at__gt=timezone.now() - RESEND_PAUSE; timezone.now()"
+    },
     "apps/hosting_requests/verification.py::resend_expired_confirmation": {
-      "fingerprint": "bc008363d5a835e66cc9a859d1c21ee7ea2786ad053d37bccc1deac91a80fcba",
+      "fingerprint": "1f2f0c0d6fa824d1e713f40d89ae1155e3a25cad5ecfa6fd2bbc4b6cd6be2443",
       "reason": "Current boundary expressions: now - RECOVERY_WINDOW < row.verification_expires_at <= now < deadline; timezone.now()"
     },
     "apps/hosting_requests/workflow.py::resend_link": {
-      "fingerprint": "4758ff8d658aab27164acd12fb11a5b3a7fd454f935af17d1f984e8d137116f6",
+      "fingerprint": "6819b23ca164209bfa880dcc967b2076a7c867137842e2616cef031acf7cf585",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/integrations/delivery_services.py::retry_delivery": {
@@ -1667,47 +1671,47 @@
     },
     "apps/hosting_requests/workflow.py::_live_invitation": {
       "previous": "d3d504c2de1d09ad9fea7f83c24a467cc22e1016ccec81adc44808c96e0bb09c",
-      "fingerprint": "4701dc64a3c1a1fffd4c83ab70b067638612ffe69a983183f9a5535b5172262a",
+      "fingerprint": "89da56409e1800f48ae43b84b1a9f18742a53405eab7f63b9a1626789d7dee31",
       "reason": "Current boundary expressions: invite_expires_at__gt=timezone.now(); timezone.now()"
     },
     "apps/hosting_requests/workflow.py::accept": {
       "previous": "de04f9320368feadeb2533c890e3e2323a911118505ea57053e14b61016f1fe6",
-      "fingerprint": "de6eca95e93558e10169025421d6d2ed825b52f78ceafe67c6765f04ed2de198",
+      "fingerprint": "b5b6a9a650440b51616a103914176a74de141f4cb47f88d799e68dc025618306",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::cancel_invitation": {
       "previous": "aae74337b8690e3317e090cc5fa83eb3c5daf2c5a9c0692d7f278d6de8a07a40",
-      "fingerprint": "096092dbbbafff4b4c31bc8bdc0a8ca570ace6bb98d2b01b954e2ba796fa184f",
+      "fingerprint": "fc7f2da0d9e8e75cf9b16ea155d5f9ca0a503a402f924749b8d59703a7c07e80",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::create_invitation": {
       "previous": "eda58ea34f867e81a4b63d585e42c68a300077db1e5bb8dfeecee43d672ffced",
-      "fingerprint": "c3fb449eb6b2f8ebde203f6d1388cb454ec8c41d6389ce8c63619e56012ab551",
+      "fingerprint": "050b7683950008cb43628a99c8d6a30c97266b06ea97399462dcb6f8d144490a",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::create_public": {
       "previous": "a25d4ce02302fb0abf10d1c986783097484f68ab61853f8e3780bb62ac24e423",
-      "fingerprint": "05821afb88008cb9d2aaf757b42738bbd060ef9deff0b0f7ea56448d15bdad8b",
+      "fingerprint": "09968925a9eb145f8f66d42c3eb0ef8417e6a738cc1e709620994683c4de5a12",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::open_by_token": {
       "previous": "2acf07fe3a7f232305851f6119e996ee4c6bf284bd917a504dd9dc9038310171",
-      "fingerprint": "d3b7ba83f45dc737b99944a0bce28be0383ff91b5df279a6685fe801a6341245",
+      "fingerprint": "9ab46ab0b39d84dcd8ec85c604a44c5b9ba395576cf09239c6bd9472b6640fa2",
       "reason": "Current boundary expressions: row.verification_expires_at <= now; row.verification_expires_at is None; timezone.now()"
     },
     "apps/hosting_requests/workflow.py::reject": {
       "previous": "b1fadf64f42b8dcbd5355744b51fd6d015512779d0c763d0b51a375530951e43",
-      "fingerprint": "e7bb912603fa682b348dcef9c590ef9b64317fa96074fa747ec8241f4dc8f87f",
+      "fingerprint": "3c808ae453079e8a9f9bd2d2007a6969b7f418498c6938ffe17fb2d93b3b28dd",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::request_changes": {
       "previous": "d6fa252ef715f592df1ef83569436710e536cdb275dd4917e8c69482f4a8af92",
-      "fingerprint": "72269c7cfe0fc478d50c211488bd83bb8052a0fc61277fd1ac3062c729c387d2",
+      "fingerprint": "9da1ae430da472eb5b2c9b79878c69d6f45b3fd73a65062ef042f8c972ff5687",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/hosting_requests/workflow.py::submit_invited": {
       "previous": "8ab2bea873a1df99534126b3a546ac0c849f134503ff93de683d3234ba747cf4",
-      "fingerprint": "f3f5c87dfe9bc0d694048adc5938773f1e682a975b9b0236d01ad147a08a3586",
+      "fingerprint": "a97a5cc0ac0c9a6cab7034e03a8e89b6799cdd2c3e4dbcc472b9d2404ee839c0",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/id_programmes/cards.py::decide": {

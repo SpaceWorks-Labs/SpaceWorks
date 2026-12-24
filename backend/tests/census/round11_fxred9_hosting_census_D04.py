@@ -106,12 +106,33 @@ def admin_resend(invoke, case, patch):
                 assert (row.changes_note, row.changes_requested_at) == (note, requested_at)
 
 
+def quick_repeat(invoke, case, patch):
+    import pytest
+
+    from apps.audit.models import AuditLog
+    from apps.hosting_requests.exceptions import HostingRequestConflict
+    from tests.hosting_requests.helpers import public_row
+
+    end = case.bounds[1]
+    row, _ = public_row("pending_verification", applicant_email="d04-quick-repeat@example.test")
+    freeze(patch, end - timedelta(seconds=60))
+    AuditLog.objects.create(action="hosting_request.link_resent", target_type=row._meta.label_lower, target_id=str(row.pk))
+    for at, refused in ((end - EDGE, True), (end, False), (end + EDGE, False)):
+        freeze(patch, at)
+        if refused:
+            with pytest.raises(HostingRequestConflict):
+                invoke(row)
+        else:
+            assert invoke(row) is None
+
+
 CASES = {
     key(module, operation): callable_case(key(module, operation), exercise)
     for module, operation, exercise in (
         ("hosting_requests.open_cap", "under_open_cap", cap),
         ("hosting_requests.open_cap", "find_open_invitation", open_invitation),
         ("hosting_requests.verification", "resend_expired_confirmation", recovery),
+        ("hosting_requests.verification", "refuse_quick_repeat", quick_repeat),
         ("hosting_requests.workflow", "resend_link", admin_resend),
     )
 }

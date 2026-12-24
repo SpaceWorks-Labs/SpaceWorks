@@ -29,6 +29,17 @@ function changedFieldLabel(field: string) {
   }
 }
 
+/** How the newest mail with the applicant's link went (backend EmailLog.Status); an unknown one shows as sent. */
+function linkDeliveryLabel(status: string) {
+  switch (status) {
+    case "pending": case "sending": return t`On its way`;
+    case "sent": return t`Sent`;
+    case "failed": return t`Could not be sent`;
+    case "skipped": return t`Not sent: email is off`;
+    default: return status;
+  }
+}
+
 function NoteDialog({ request, kind, onClose }: { request: HostingRequestRow; kind: "request-changes" | "reject"; onClose: () => void }) {
   const decision = useHostingDecision<HostingRequestRow>(request.id, kind);
   const changes = kind === "request-changes";
@@ -47,7 +58,7 @@ function ResendLinkDialog({ request, onClose }: { request: HostingRequestRow; on
   return <ConfirmDialog open title={t`Send the applicant a new link?`} confirmLabel={t`Send link`}
     message={t`${ph({ applicantEmail: request.applicant_email })} gets an email with a new link. The earlier link stops working.`}
     pending={resend.isPending} error={resend.error} onCancel={onClose}
-    onConfirm={() => resend.mutate(undefined, { onSuccess: () => { toast(t`New link sent.`); onClose(); } })} />;
+    onConfirm={() => resend.mutate(undefined, { onSuccess: () => { toast(t`New link is on its way.`); onClose(); } })} />;
 }
 
 /** One hosting request with its revision history and the three decisions. */
@@ -81,6 +92,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         { label: t`Organization`, value: data.new_organization_name || (data.organization_choice ? organizationChoiceLabel(data.organization_choice) : t`None`) },
         ...(data.space_website_url ? [{ label: t`Website`, value: data.space_website_url }] : []),
         ...(data.inviter_summary ? [{ label: t`Invited by`, value: data.inviter_summary }] : []),
+        ...(data.latest_link_delivery ? [{ label: t`Latest link email`, value: linkDeliveryLabel(data.latest_link_delivery) }] : []),
         { label: t`Submitted`, value: <RelativeTime date={data.created_at} exact /> },
         ...(data.created_makerspace ? [{ label: t`Created space`, value: `${data.created_makerspace.name} (/m/${data.created_makerspace.slug})` }] : []),
       ]} />

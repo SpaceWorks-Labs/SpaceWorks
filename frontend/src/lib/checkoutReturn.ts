@@ -14,32 +14,49 @@ export function forgetAccountlessCheckouts() {
   for (const key of [PAY_LINK_CHECKOUT_KEY, GIFT_CHECKOUT_KEY, SHOP_CHECKOUT_KEY]) removeSession(key);
 }
 
-export function leaveForCheckout(key: string, value: string) {
-  forgetAccountlessCheckouts();
-  writeSession(key, value);
+/** Decision 2300: an entry lives until the next checkout starts, the tab closes, or this long has passed. */
+export const CHECKOUT_ENTRY_MS = 30 * 60 * 1000;
+export const PAY_LINK_ENTRY_MS = CHECKOUT_ENTRY_MS;
+
+/** A checkout entry and when it was left; `at` is kept when the entry is rewritten (a cancelled gift). */
+export type TimedEntry = { value: string; at: number };
+
+export function writeEntry(key: string, value: string, at = Date.now()) {
+  writeSession(key, JSON.stringify({ value, at }));
 }
 
-/** Decision 2300: a pay-link entry lives until the next checkout starts, the tab closes, or this long has passed. */
-export const PAY_LINK_ENTRY_MS = 30 * 60 * 1000;
-export const rememberPayLinkCheckout = (token: string) =>
-  leaveForCheckout(PAY_LINK_CHECKOUT_KEY, JSON.stringify({ token, at: Date.now() }));
-export function payLinkAtCheckout(now = Date.now()): string {
-  try {
-    const value: unknown = JSON.parse(readSession(PAY_LINK_CHECKOUT_KEY) ?? "null");
-    const { token, at } = (value ?? {}) as { token?: unknown; at?: unknown };
-    if (typeof token !== "string" || typeof at !== "number" || now - at > PAY_LINK_ENTRY_MS || now < at) return "";
-    return token;
-  } catch { return ""; }
+export function leaveForCheckout(key: string, value: string) {
+  forgetAccountlessCheckouts();
+  writeEntry(key, value);
 }
+
+/**
+ * persona-fx-public r4 F1: the one read for every kind. An entry older than 30 minutes (or malformed, or from an
+ * older format) is DELETED as it is read, token included, and reads as nothing.
+ */
+export function readEntry(key: string, now = Date.now()): TimedEntry | null {
+  const raw = readSession(key);
+  if (raw === null) return null;
+  try {
+    const { value, at } = (JSON.parse(raw) ?? {}) as { value?: unknown; at?: unknown };
+    if (typeof value === "string" && typeof at === "number" && at <= now && now - at <= CHECKOUT_ENTRY_MS) return { value, at };
+  } catch { /* fall through: not an entry we wrote */ }
+  removeSession(key);
+  return null;
+}
+
+export const rememberPayLinkCheckout = (token: string) => leaveForCheckout(PAY_LINK_CHECKOUT_KEY, token);
+export const payLinkAtCheckout = (now = Date.now()) => readEntry(PAY_LINK_CHECKOUT_KEY, now)?.value ?? "";
 
 /** A guest shop order: its space, and the order's status link when the buyer left from it. */
 export type ShopCheckoutEntry = { slug: string; token?: string };
 export const rememberShopCheckout = (entry: ShopCheckoutEntry) => leaveForCheckout(SHOP_CHECKOUT_KEY, JSON.stringify(entry));
-export function shopAtCheckout(): ShopCheckoutEntry | null {
+export function shopAtCheckout(now = Date.now()): (ShopCheckoutEntry & { at: number }) | null {
+  const entry = readEntry(SHOP_CHECKOUT_KEY, now);
   try {
-    const value: unknown = JSON.parse(readSession(SHOP_CHECKOUT_KEY) ?? "null");
-    if (!value || typeof value !== "object" || typeof (value as ShopCheckoutEntry).slug !== "string") return null;
+    const value: unknown = JSON.parse(entry?.value ?? "null");
+    if (!entry || !value || typeof value !== "object" || typeof (value as ShopCheckoutEntry).slug !== "string") return null;
     const { slug, token } = value as ShopCheckoutEntry;
-    return { slug, token: typeof token === "string" ? token : undefined };
+    return { slug, token: typeof token === "string" ? token : undefined, at: entry.at };
   } catch { return null; }
 }

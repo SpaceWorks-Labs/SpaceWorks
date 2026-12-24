@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { CenteredCardLayout } from "../../components/layouts";
 import { isRetryable } from "../../lib/api/errors";
 import {
-  SHOP_CHECKOUT_KEY, payLinkAtCheckout, rememberPayLinkCheckout, shopAtCheckout,
+  CHECKOUT_ENTRY_MS, PAY_LINK_CHECKOUT_KEY, SHOP_CHECKOUT_KEY, forgetAccountlessCheckouts, readEntry, rememberPayLinkCheckout,
+  shopAtCheckout,
 } from "../../lib/checkoutReturn";
 import { formatMoney } from "../../lib/money";
 import { removeSession } from "../../lib/safeStorage";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
-import { giftAtCheckout, markGiftCheckoutCancelled } from "../donations/giftCheckout";
+import { giftCheckoutEntry, markGiftCheckoutCancelled } from "../donations/giftCheckout";
 import { payLinkRequest } from "./financeApi";
 import type { PayLink } from "./PayLinkPage";
 
@@ -26,6 +27,20 @@ export function payLinkHome(data: PayLink, mode: "central" | "single") {
 
 const goHome = () => ({ label: t`Go home`, href: "/" });
 
+/** persona-fx-public r4 F1: a page left open stops showing what the entry named once its 30 minutes are over. */
+function useEntryExpired(leftAt?: number) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (leftAt === undefined) return;
+    const wait = leftAt + CHECKOUT_ENTRY_MS - Date.now();
+    if (wait <= 0) { setExpired(true); return; }
+    const timer = window.setTimeout(() => setExpired(true), wait);
+    return () => window.clearTimeout(timer);
+  }, [leftAt]);
+  useEffect(() => { if (expired) forgetAccountlessCheckouts(); }, [expired]);
+  return expired;
+}
+
 /**
  * persona-fx-public r2 F4 / r3 F1: every account-less checkout returns here. A receipt is shown only for the
  * charge this return belongs to: the pay link this tab left from AND whose `attempt` matches the one in the return
@@ -35,15 +50,19 @@ const goHome = () => ({ label: t`Go home`, href: "/" });
  */
 export function PayLinkComplete({ cancelled, attempt }: { cancelled: boolean; attempt: string }) {
   const mode = useOptionalTenant()?.mode ?? "central";
-  const [gift] = useState(giftAtCheckout); // a gift's checkout comes back here too (screens-07 r2 F5)
-  const [shop] = useState(shopAtCheckout);
-  const [token] = useState(() => gift || shop ? "" : payLinkAtCheckout());
+  const [giftEntry] = useState(giftCheckoutEntry); // a gift's checkout comes back here too (screens-07 r2 F5)
+  const [shopEntry] = useState(() => giftEntry ? null : shopAtCheckout());
+  const [payLink] = useState(() => giftEntry || shopEntry ? null : readEntry(PAY_LINK_CHECKOUT_KEY));
+  const expired = useEntryExpired(giftEntry?.at ?? shopEntry?.at ?? payLink?.at);
+  const gift = expired ? "" : giftEntry?.token ?? "";
+  const shop = expired ? null : shopEntry;
+  const token = expired ? "" : payLink?.value ?? "";
   useEffect(() => { if (cancelled) markGiftCheckoutCancelled(); }, [cancelled]);
   const link = useQuery({ queryKey: ["pay-link", token], queryFn: () => payLinkRequest<PayLink>(encodeURIComponent(token)),
     retry: false, enabled: Boolean(token) });
   const data = link.data;
   const ours = Boolean(data && attempt && data.attempt === attempt);
-  useEffect(() => { if (shop) removeSession(SHOP_CHECKOUT_KEY); }, [shop]);
+  useEffect(() => { if (shopEntry) removeSession(SHOP_CHECKOUT_KEY); }, [shopEntry]);
   if (gift) {
     const backToGift = { label: t`Back to your gift`, href: `/donate/gift/${encodeURIComponent(gift)}` };
     return <CenteredCardLayout media={cancelled ? { icon: "CircleAlert", tone: "warn" } : { icon: "CheckCircle", tone: "success" }}
@@ -59,7 +78,8 @@ export function PayLinkComplete({ cancelled, attempt }: { cancelled: boolean; at
       body={cancelled ? t`Nothing was charged. Your order is kept for a short while; you can pay it from your order link.`
         : t`Your order is paid once the provider confirms it. The confirmation e-mail has your order link.`} />;
   }
-  if (token && link.isLoading) return <CenteredCardLayout title={t`Checking your payment`} state={{ status: "loading" }} />;
+  if (token && link.isLoading) return <CenteredCardLayout title={t`Checking your payment`} state={{ status: "loading" }}
+    body="" primary={{ label: t`Loading`, disabled: true }} />;
   if (token && link.error && isRetryable(link.error)) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`We couldn't check your payment yet`}
       body={t`Your payment may still have gone through. Try again in a moment.`} state={{ status: "ready" }}

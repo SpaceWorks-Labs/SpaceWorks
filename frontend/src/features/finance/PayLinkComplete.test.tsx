@@ -1,6 +1,6 @@
 // persona-fx-public r3 F1: the return page shows only the payment that was just made.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +11,7 @@ vi.mock("../shop/shopApi", async (importOriginal) => ({ ...await importOriginal<
 
 import { StructuredApiError } from "../../lib/api";
 import { GIFT_CHECKOUT_KEY, PAY_LINK_CHECKOUT_KEY, SHOP_CHECKOUT_KEY, payLinkAtCheckout } from "../../lib/checkoutReturn";
-import { rememberGiftCheckout } from "../donations/giftCheckout";
+import { giftMayBePaid, rememberGiftCheckout } from "../donations/giftCheckout";
 import { ShopGuestPayOnline } from "../shop/ShopGuestPayOnline";
 import { PayLinkPage } from "./PayLinkPage";
 import { rememberCheckoutToken } from "./PayLinkComplete";
@@ -113,5 +113,61 @@ describe("the payment return page", () => {
     rememberCheckoutToken("tok-B");
     expect(window.sessionStorage.getItem(GIFT_CHECKOUT_KEY)).toBeNull();
     expect(payLinkAtCheckout()).toBe("tok-B");
+  });
+
+});
+
+describe("persona-fx-public r4 F1: decision 2300 holds for every kind", () => {
+  const start = Date.parse("2026-12-24T10:00:00Z");
+  const neutral = "If your payment went through, the space has it on record. You can close this page.";
+
+  it("a gift entry at 29 minutes still links back; at 31 minutes it is neutral and the key is gone", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
+    rememberGiftCheckout("gift-1");
+    now.mockReturnValue(start + 29 * 60 * 1000);
+    at("/pay/complete?attempt=att-G&checkout=success");
+    expect(screen.getByRole("link", { name: "Back to your gift" })).toHaveAttribute("href", "/donate/gift/gift-1");
+    cleanup();
+    now.mockReturnValue(start + 31 * 60 * 1000);
+    at("/pay/complete?attempt=att-G&checkout=success");
+    expect(screen.getByText(neutral)).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Back to your gift" })).toBeNull();
+    expect(window.sessionStorage.getItem(GIFT_CHECKOUT_KEY)).toBeNull();
+    now.mockRestore();
+  });
+
+  it("an expired pay-link entry is deleted, token included, when it is read", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
+    rememberCheckoutToken("tok-A");
+    now.mockReturnValue(start + 31 * 60 * 1000);
+    expect(payLinkAtCheckout()).toBe("");
+    expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBeNull();
+    now.mockRestore();
+  });
+
+  it("a cancelled gift keeps the time it was left: the limit does not restart", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
+    rememberGiftCheckout("gift-1");
+    now.mockReturnValue(start + 20 * 60 * 1000);
+    at("/pay/complete?checkout=cancelled");
+    expect(screen.getByRole("link", { name: "Back to your gift" })).toBeInTheDocument();
+    cleanup();
+    now.mockReturnValue(start + 31 * 60 * 1000);
+    expect(giftMayBePaid("gift-1")).toBe(false);
+    expect(window.sessionStorage.getItem(GIFT_CHECKOUT_KEY)).toBeNull();
+    now.mockRestore();
+  });
+
+  it("a receipt left open on screen turns neutral when the 30 minutes are over", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: start });
+    rememberCheckoutToken("tok-A");
+    finance.payLinkRequest.mockResolvedValue(linkA);
+    at("/pay/complete?attempt=att-A&checkout=success");
+    expect(await screen.findByText("Reference #42")).toBeVisible();
+    await act(async () => { vi.advanceTimersByTime(30 * 60 * 1000 + 1000); });
+    expect(screen.queryByText(/Reference/)).toBeNull();
+    expect(screen.getByText(neutral)).toBeVisible();
+    expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBeNull();
+    vi.useRealTimers();
   });
 });

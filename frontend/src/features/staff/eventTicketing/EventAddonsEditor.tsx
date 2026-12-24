@@ -1,42 +1,60 @@
 import { ph, t } from "@lingui/core/macro";
 import { ticketPrice } from "../eventTicketingApi";
-import { useState } from "react";
-import { ActionControl, Card } from "../../../components/ui";
+import { useRef, useState } from "react";
+import { ActionControl, Card, ErrorBlock } from "../../../components/ui";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
-import { useEventAddons } from "./staffTicketingApi";
+import { useEventAddons, type StaffAddon } from "./staffTicketingApi";
 
 /** G30: kit, lunch, T-shirts with sizes, session seats -- event-local stock, never hardware inventory. */
 export function EventAddonsEditor({ eventId, disabled = false, currency }: { eventId: number; disabled?: boolean; currency?: string }) {
   const { rows, create, update, remove } = useEventAddons(eventId);
+  const [editing, setEditing] = useState<StaffAddon | null>(null);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("0.00");
   const [kind, setKind] = useState("other");
   const [stock, setStock] = useState(0);
   const [sizes, setSizes] = useState("");
-  const error = rows.error || create.error || update.error || remove.error;
-  const submit = () => create.mutate({ name, amount, kind, stock,
-    variants: sizes.split(",").map(label => label.trim()).filter(Boolean).map(label => ({ label, stock: 0 })) },
-    { onSuccess: () => { setName(""); setSizes(""); } });
+  const [sizeStock, setSizeStock] = useState<Record<string, number>>({});
+  const nameBox = useRef<HTMLInputElement>(null);
+  const save = editing ? update : create;
+  const error = create.error || update.error || remove.error;
+  const labels = [...new Set(sizes.split(",").map(label => label.trim()).filter(Boolean))];
+  const fill = (addon: StaffAddon | null) => {
+    const sold = addon?.variants.filter(variant => variant.is_active !== false) ?? [];
+    setEditing(addon); setName(addon?.name ?? ""); setAmount(addon?.amount ?? "0.00"); setKind(addon?.kind ?? "other"); setStock(addon?.stock ?? 0);
+    setSizes(sold.map(variant => variant.label).join(", ")); setSizeStock(Object.fromEntries(sold.map(variant => [variant.label, variant.stock])));
+  };
+  const submit = () => {
+    const body = { name, amount, kind, stock, variants: labels.map(label => ({ label, stock: sizeStock[label] ?? 0 })) };
+    if (editing) update.mutate({ id: editing.id, patch: body }, { onSuccess: () => fill(null) });
+    else create.mutate(body, { onSuccess: () => fill(null) });
+  };
   return <section className="grid gap-3" aria-label={t`Ticket add-ons`}>
     <h3 className="title-section">{t`Add-ons`}</h3>
-    <Card><form className="grid gap-4" onSubmit={event => { event.preventDefault(); submit(); }}>
-      <label className={panelField}>{t`Name`}<input className={panelInput} required maxLength={100} value={name} disabled={disabled} onChange={event => setName(event.target.value)} /></label>
+    <Card><form className="grid gap-4" aria-label={editing ? t`Edit add-on` : t`New add-on`} onSubmit={event => { event.preventDefault(); submit(); }}>
+      <label className={panelField}>{t`Name`}<input ref={nameBox} className={panelInput} required maxLength={100} value={name} disabled={disabled} onChange={event => setName(event.target.value)} /></label>
       <label className={panelField}>{t`Kind`}<select className={panelInput} value={kind} disabled={disabled} onChange={event => setKind(event.target.value)}>
         <option value="kit">{t`Kit`}</option><option value="meal">{t`Meal`}</option><option value="merch">{t`Merchandise`}</option>
         <option value="session">{t`Session seat`}</option><option value="other">{t`Other`}</option></select></label>
-      <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={amount} disabled={disabled} onChange={event => setAmount(event.target.value)} /></label>
+      <label className={panelField}>{currency ? t`Price (${ph({ currency })})` : t`Price`}<input className={panelInput} type="number" min="0" step="any" value={amount} disabled={disabled || Boolean(editing?.sold)} onChange={event => setAmount(event.target.value)} /></label>
       <label className={panelField}>{t`Stock (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={stock} disabled={disabled} onChange={event => setStock(Number(event.target.value))} /></label>
       <label className={panelField}>{t`Sizes or options, comma separated (optional)`}<input className={panelInput} value={sizes} disabled={disabled} onChange={event => setSizes(event.target.value)} /></label>
-      <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || create.isPending}>{t`Add add-on`}</button>
+      {labels.map(size => <label key={size} className={panelField}>{t`Stock of ${ph({ size })} (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={sizeStock[size] ?? 0} disabled={disabled}
+        onChange={event => setSizeStock({ ...sizeStock, [size]: Number(event.target.value) })} /></label>)}
+      {editing?.sold ? <p className="text-sm text-muted">{t`The price is fixed because people bought this add-on. Add a new one for another price.`}</p> : null}
+      <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={disabled || save.isPending}>{editing ? t`Save add-on` : t`Add add-on`}</button>
+        {editing ? <button className="desk-button" type="button" onClick={() => { fill(null); update.reset(); }}>{t`Cancel`}</button> : null}</div>
     </form></Card>
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+    <ErrorBlock error={rows.error} resource={t`Add-ons`} onRetry={() => void rows.refetch()} />
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No add-ons yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(addon => <li key={addon.id} className={panelRow}>
       <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.is_active ? addon.name : t`${ph({ addonName: addon.name })} (not on sale)`}</span>
         <span className="text-sm text-muted">{addon.remaining != null ? t`${ph({ ticketPrice: ticketPrice(addon.amount, addon.currency ?? currency) })} · sold ${ph({ sold: addon.sold })} · ${ph({ addonRemaining: addon.remaining })} left`
           : t`${ph({ ticketPrice: ticketPrice(addon.amount, addon.currency ?? currency) })} · sold ${ph({ sold: addon.sold })}`}
           {addon.variants.length ? ` · ${addon.variants.map(variant => variant.label).join(", ")}` : ""}</span></span>
-      <span className="flex gap-2">
+      <span className="flex flex-wrap gap-2">
+        <button className="desk-button" type="button" disabled={disabled} aria-label={t`Edit ${ph({ name: addon.name })}`} onClick={() => { fill(addon); update.reset(); nameBox.current?.focus(); }}>{t`Edit`}</button>
         <button className="desk-button" type="button" disabled={disabled} onClick={() => update.mutate({ id: addon.id, patch: { is_active: !addon.is_active } })}>
           {addon.is_active ? t`Stop selling` : t`Sell again`}</button>
         {addon.sold === 0 ? <ActionControl action={{ label: t`Delete`, tone: "danger", disabled,

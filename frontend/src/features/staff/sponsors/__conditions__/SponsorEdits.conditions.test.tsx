@@ -104,4 +104,22 @@ describe("tiers and perks (TiersEditor)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("not recording donation or sponsor money");
     expect(name).toHaveValue("Bronze");
   });
+  it("corrects a tier that exists, with its description (screens-03 F22)", async () => {
+    serve();
+    wrap(<TiersEditor makerspaceId={1} canRecord />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Gold" }));
+    expect(screen.getByLabelText("Tier name")).toHaveValue("Gold");
+    fireEvent.change(screen.getByLabelText("Description (optional)"), { target: { value: "Logo on the wall" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save tier" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(String(writes()[0][0])).toMatch(/\/sponsors\/tiers\/2$/);
+    expect(writes()[0][1].method).toBe("PATCH");
+    expect(JSON.parse(writes()[0][1].body)).toEqual({ name: "Gold", rank: 1, amount: "500", description: "Logo on the wall" });
+  });
+  it("perks that failed to load are not called an empty tier (screens-03 F22)", async () => {
+    staffRequest.mockImplementation(async (path: string) => { if (String(path).includes("perks")) throw apiError(503, { detail: "Service unavailable" }); return [tier]; });
+    wrap(<TiersEditor makerspaceId={1} canRecord={false} />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("No perks in this tier yet.")).not.toBeInTheDocument();
+  });
 });

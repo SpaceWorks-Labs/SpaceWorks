@@ -55,6 +55,8 @@ export const sponsorApi = {
   tiers: (id: number) => staffRequest<Tier[]>(`${base(id)}/tiers`),
   createTier: (id: number, body: Pick<Tier, "name" | "rank" | "amount" | "description">) =>
     staffRequest<Tier>(`${base(id)}/tiers`, json("POST", body)),
+  updateTier: (id: number, tier: number, body: Pick<Tier, "name" | "rank" | "amount" | "description">) =>
+    staffRequest<Tier>(`${base(id)}/tiers/${tier}`, json("PATCH", body)),
   perks: (id: number, sponsor: number | "all") =>
     staffRequest<Perk[]>(`${base(id)}/perks${sponsor === "all" ? "" : `?sponsor=${sponsor}`}`),
   createPerk: (id: number, body: { tier?: number | null; sponsor?: number | null; description: string; due_on: string | null }) =>

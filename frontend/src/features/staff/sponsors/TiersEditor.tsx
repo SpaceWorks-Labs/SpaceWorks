@@ -1,14 +1,16 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Card, EmptyState } from "../../../components/ui";
+import { Card, EmptyState, ErrorBlock } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
 import { fundraisingError, sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
-function TierPerks({ makerspaceId, tier, perks, canRecord }: {
-  makerspaceId: number; tier: Tier; perks: { id: number; description: string; due_on: string | null }[]; canRecord: boolean;
+function TierPerks({ makerspaceId, tier, perks, canRecord, onEdit }: {
+  makerspaceId: number; tier: Tier; canRecord: boolean; onEdit: () => void;
+  /** Undefined until the list has loaded: an unknown list is not an empty one. */
+  perks: { id: number; description: string; due_on: string | null }[] | undefined;
 }) {
   const client = useQueryClient();
   const [description, setDescription] = useState("");
@@ -16,9 +18,10 @@ function TierPerks({ makerspaceId, tier, perks, canRecord }: {
     onSuccess: () => { setDescription(""); void client.invalidateQueries({ queryKey: ["staff-sponsor-perks", makerspaceId] }); } });
   return <Card><div className="grid gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="title-section">{tier.name}</h3>
-      {tier.amount ? <span className="text-sm tabular-nums text-muted">{formatMoney(tier.amount, tier.currency)}</span> : null}</div>
+      {tier.amount ? <span className="text-sm tabular-nums text-muted">{formatMoney(tier.amount, tier.currency)}</span> : null}
+      {canRecord ? <button type="button" className="desk-button" aria-label={t`Edit ${ph({ name: tier.name })}`} onClick={onEdit}>{t`Edit`}</button> : null}</div>
     {tier.description ? <p className="text-sm text-muted">{tier.description}</p> : null}
-    {perks.length ? <ul className="list-disc pl-5 text-sm">{perks.map(perk => <li key={perk.id}>{perk.description}</li>)}</ul>
+    {!perks ? null : perks.length ? <ul className="list-disc pl-5 text-sm">{perks.map(perk => <li key={perk.id}>{perk.description}</li>)}</ul>
       : <p className="text-sm text-muted">{t`No perks in this tier yet.`}</p>}
     {canRecord ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); add.mutate(); }}>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`Add a perk every ${ph({ tierName: tier.name })} sponsor gets`}<input className="desk-input" required maxLength={300} value={description} onChange={event => setDescription(event.target.value)} /></label>
@@ -33,28 +36,38 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
   const tiers = useQuery({ queryKey: sponsorKeys.tiers(makerspaceId), queryFn: () => sponsorApi.tiers(makerspaceId) });
   const perks = useQuery({ queryKey: sponsorKeys.perks(makerspaceId, "all"), queryFn: () => sponsorApi.perks(makerspaceId, "all") });
   const [form, setForm] = useState({ name: "", rank: "0", amount: "", description: "" });
+  const [editing, setEditing] = useState<number | null>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
+  const clear = () => { setEditing(null); setForm({ name: "", rank: "0", amount: "", description: "" }); };
   const create = useMutation({
-    mutationFn: () => sponsorApi.createTier(makerspaceId, { name: form.name, rank: Number(form.rank) || 0,
-      amount: form.amount || null, description: form.description }),
-    onSuccess: () => { setForm({ name: "", rank: "0", amount: "", description: "" });
+    mutationFn: () => {
+      const body = { name: form.name, rank: Number(form.rank) || 0, amount: form.amount || null, description: form.description };
+      return editing ? sponsorApi.updateTier(makerspaceId, editing, body) : sponsorApi.createTier(makerspaceId, body);
+    },
+    onSuccess: () => { clear();
       void client.invalidateQueries({ queryKey: sponsorKeys.tiers(makerspaceId) }); },
   });
-  const templates = (tier: number) => (perks.data ?? []).filter(perk => perk.tier === tier && perk.sponsor === null);
+  const templates = (tier: number) => perks.data?.filter(perk => perk.tier === tier && perk.sponsor === null);
   return <div className="grid gap-4">
     {tiers.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading tiers…`}</LiveStatus> : null}
-    {tiers.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(tiers.error)}</p> : null}
+    <ErrorBlock error={tiers.error} resource={t`Sponsor tiers`} onRetry={() => void tiers.refetch()} />
+    <ErrorBlock error={perks.error} resource={t`Sponsor perks`} onRetry={() => void perks.refetch()} />
     {tiers.data && !tiers.data.length ? <EmptyState message={t`No tiers yet. Tiers are optional.`} /> : null}
     {tiers.data?.map(tier => <TierPerks key={tier.id} makerspaceId={makerspaceId} tier={tier} perks={templates(tier.id)}
-      canRecord={canRecord} />)}
-    {canRecord ? <form className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end" aria-label={t`New tier`}
+      canRecord={canRecord} onEdit={() => { create.reset(); setEditing(tier.id); setForm({ name: tier.name, rank: String(tier.rank), amount: tier.amount ?? "", description: tier.description });
+        nameBox.current?.focus(); }} />)}
+    {canRecord ? <form className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr] sm:items-end" aria-label={editing ? t`Edit tier` : t`New tier`}
       onSubmit={event => { event.preventDefault(); create.mutate(); }}>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`New tier`}<input className="desk-input" required maxLength={80}
+      <label className="grid gap-1 text-sm font-semibold text-ink">{editing ? t`Tier name` : t`New tier`}<input ref={nameBox} className="desk-input" required maxLength={80}
         value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Order`}<input className="desk-input" type="number" min="0"
         value={form.rank} onChange={event => setForm({ ...form, rank: event.target.value })} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Suggested amount`}<input className="desk-input" inputMode="decimal"
         value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>
-      <button type="submit" className="desk-button" disabled={create.isPending}>{create.isPending ? t`Adding…` : t`Add tier`}</button>
+      <label className="grid gap-1 text-sm font-semibold text-ink sm:col-span-3">{t`Description (optional)`}<textarea className="desk-input" rows={2} maxLength={300}
+        value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
+      <div className="flex flex-wrap gap-2 sm:col-span-3"><button type="submit" className="desk-button" disabled={create.isPending}>{editing ? t`Save tier` : create.isPending ? t`Adding…` : t`Add tier`}</button>
+        {editing ? <button type="button" className="desk-button" onClick={() => { clear(); create.reset(); }}>{t`Cancel`}</button> : null}</div>
     </form> : null}
     {create.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(create.error)}</p> : null}
   </div>;

@@ -1,10 +1,11 @@
 import { ph, t } from "@lingui/core/macro";
 import { ticketPrice } from "../eventTicketingApi";
 import { formatMoney } from "../../../lib/money";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
-import { Callout, Card } from "../../../components/ui";
+import { Callout, Card, ErrorBlock } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
 import { ScreenHelp } from "../../help/HelpLink";
 import { capabilityOn } from "../../../lib/features";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
@@ -28,6 +29,7 @@ const blank: PassType = { name: "", amount: "0.00", capacity: 0, occurrence_refu
 export function SeriesPassTypes({ seriesId, disabled = false, seriesPublic = true }: { seriesId: number; disabled?: boolean; seriesPublic?: boolean }) {
   const { rows, save } = usePassTypes(seriesId);
   const [draft, setDraft] = useState<PassType>(blank);
+  const nameBox = useRef<HTMLInputElement>(null);
   const set = <K extends keyof PassType>(key: K, value: PassType[K]) => setDraft(current => ({ ...current, [key]: value }));
   // #184: a series pass is only ever sold, so a free events domain has nothing to set up here.
   const chargesOn = useStaffChargesOn("events");
@@ -38,20 +40,26 @@ export function SeriesPassTypes({ seriesId, disabled = false, seriesPublic = tru
       <ScreenHelp screen="events.series-passes" className="" /></div>
     {/* Persona F1: a pass covers public dates only, and members can only buy one for a public series. */}
     {!seriesPublic ? <Callout size="inline" tone="warn" lead={t`Passes cover public dates only.`} body={t`This series is not public, so members cannot buy a pass. Turn on Public occurrences in Settings to sell it.`} /> : null}
-    <Card><form className="grid gap-4" onSubmit={event => { event.preventDefault(); save.mutate(draft, { onSuccess: () => setDraft(blank) }); }}>
-      <label className={panelField}>{t`Name`}<input className={panelInput} required maxLength={100} value={draft.name} disabled={disabled} onChange={event => set("name", event.target.value)} /></label>
-      <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={draft.amount} disabled={disabled} onChange={event => set("amount", event.target.value)} /></label>
+    <Card><form className="grid gap-4" aria-label={draft.id ? t`Edit pass` : t`New pass`} onSubmit={event => { event.preventDefault(); save.mutate(draft, { onSuccess: () => setDraft(blank) }); }}>
+      {draft.id && draft.sold ? <p className="text-sm text-muted">{t`The price is fixed because passes were sold. Add a new pass for another price.`}</p> : null}
+      <label className={panelField}>{t`Name`}<input ref={nameBox} className={panelInput} required maxLength={100} value={draft.name} disabled={disabled} onChange={event => set("name", event.target.value)} /></label>
+      <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={draft.amount} disabled={disabled || Boolean(draft.id && draft.sold)} onChange={event => set("amount", event.target.value)} /></label>
       <label className={panelField}>{t`Passes available (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={draft.capacity} disabled={disabled} onChange={event => set("capacity", Number(event.target.value))} /></label>
       <label className={panelField}>{t`Owed back per cancelled occurrence`}<input className={panelInput} type="number" min="0" step="any" value={draft.occurrence_refund_amount} disabled={disabled} onChange={event => set("occurrence_refund_amount", event.target.value)} /></label>
       {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-      <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || save.isPending}>{t`Add pass`}</button>
+      <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={disabled || save.isPending}>{draft.id ? t`Save pass` : t`Add pass`}</button>
+        {draft.id ? <button className="desk-button" type="button" onClick={() => { setDraft(blank); save.reset(); }}>{t`Cancel`}</button> : null}</div>
     </form></Card>
+    {rows.isLoading ? <LogoLoader label={t`Loading passes…`} size={48} className="min-h-16 py-3" /> : null}
+    <ErrorBlock error={rows.error} resource={t`Series passes`} onRetry={() => void rows.refetch()} />
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No passes yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(pass => <li key={pass.id} className={panelRow}>
       <span className="grid gap-0.5"><span className="font-semibold text-ink">{pass.is_active ? pass.name : t`${ph({ passName: pass.name })} (not on sale)`}</span>
-        <span className="text-sm text-muted">{t`${ph({ ticketPrice: ticketPrice(pass.amount, pass.currency) })} · sold ${ph({ sold: pass.sold ?? 0 })} · ${ph({ passCurrency: pass.currency ? formatMoney(pass.occurrence_refund_amount, pass.currency) : pass.occurrence_refund_amount })} back per cancelled date`}</span></span>
-      <button className="desk-button" type="button" disabled={disabled} onClick={() => save.mutate({ ...pass, is_active: !pass.is_active })}>
-        {pass.is_active ? t`Stop selling` : t`Sell again`}</button>
+        <span className="text-sm text-muted">{t`${ph({ ticketPrice: ticketPrice(pass.amount, pass.currency) })} · sold ${ph({ sold: pass.sold ?? 0 })} · ${ph({ refundAmount: pass.currency ? formatMoney(pass.occurrence_refund_amount, pass.currency) : pass.occurrence_refund_amount })} back per cancelled date`}</span></span>
+      <span className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={disabled} aria-label={t`Edit ${ph({ name: pass.name })}`}
+        onClick={() => { setDraft(pass); save.reset(); nameBox.current?.focus(); }}>{t`Edit`}</button>
+        <button className="desk-button" type="button" disabled={disabled} onClick={() => save.mutate({ ...pass, is_active: !pass.is_active })}>
+          {pass.is_active ? t`Stop selling` : t`Sell again`}</button></span>
     </li>)}</ul>
   </section>;
 }

@@ -1,11 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
-import { staffRequest } from "../../../lib/api";
-import type { Paginated } from "../eventsApiTypes";
 
 import { opsStatusLabel } from "../opsPresentation";
-import type { StaffTicket } from "../eventTicketingApi";
+import { eventOptions, type StaffTicket } from "../eventTicketingApi";
 import type { RegistrationFilters } from "../eventsRegistrationApi";
 import { SearchField } from "../../../components/ui/SearchField";
 import { SegmentedControl } from "../../../components/ui";
@@ -48,6 +46,6 @@ export function TicketedFiltersBar({ eventId, value, onChange, counts }: {
   eventId: number; value: RegistrationFilters; onChange: (next: RegistrationFilters) => void; counts?: Record<string, number>;
 }) {
   const tickets = useQuery({ queryKey: ["event", eventId, "ticket-types", "roster"], retry: false,
-    queryFn: () => staffRequest<Paginated<StaffTicket>>(`/admin/events/${eventId}/ticket-types/?page=1`) });
-  return <RegistrationFiltersBar value={value} onChange={onChange} tickets={tickets.data?.results ?? []} counts={counts} />;
+    queryFn: () => eventOptions<StaffTicket>(`/admin/events/${eventId}/ticket-types/`) });
+  return <RegistrationFiltersBar value={value} onChange={onChange} tickets={tickets.data ?? []} counts={counts} />;
 }

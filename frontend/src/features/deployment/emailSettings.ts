@@ -45,8 +45,11 @@ export function emailForm(settings?: EmailSettings): EmailForm {
   };
 }
 export function emailValidation(form: EmailForm, saved?: EmailSettings): string | null {
+  // An emptied hours box is NaN, never 0; this form saves without the browser's own check (screens-01b F13).
+  const { cooldown_seconds, escalation_seconds } = form.operational_notices ?? {};
+  if ([cooldown_seconds, escalation_seconds].some(seconds => seconds !== undefined && Number.isNaN(seconds))) return t`Enter the hours for failure alerts.`;
   if (form.provider === "inherit") return null;
-  if (!form.sender.trim() || /[\r\n]/.test(form.sender)) return t`Enter a verified sender email address.`;
+  if (!form.sender.trim() || !/^[^\s@<>]+@[^\s@<>]+$/.test(form.sender.trim())) return t`Enter a verified sender email address.`;
   if (form.provider === "smtp") {
     if (!form.host.trim()) return t`Enter an SMTP host.`;
     if (!/^\d+$/.test(form.port) || Number(form.port) < 1 || Number(form.port) > 65535) return t`Enter an SMTP port from 1 to 65,535.`;

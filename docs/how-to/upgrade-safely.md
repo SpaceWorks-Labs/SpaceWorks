@@ -26,6 +26,7 @@ flowchart TD
 
 1. Read the upgrade guide for your target, for example [Upgrade to 1.0.0](../upgrade-to-1.0.0.md). It lists new migrations and changed behaviour.
 2. Verify a current database **and** object-storage backup, and keep a copy of `.env` off the server. The updater's pre-update dump covers the database only, not uploaded files. See [offsite backups](offsite-backups.md).
+   A whole-server backup restores only on the exact release that made it, so note the release in `.spaceworks-version` next to your last backup, and make a new backup after the update.
 3. Pause automatic deploys (set the GitHub repository variable `SPACEWORKS_DEPLOY` to `false`) and other writers for the maintenance window.
 4. If you come from 0.9.x, complete the [fixed-role upgrade](../update-recovery.md#fixed-role-upgrade-2026-10-16) preview first: it is irreversible.
 5. If you still run the retired all-in-one image, follow [moving off a single-box install](../update-recovery.md#moving-off-a-single-box-install).

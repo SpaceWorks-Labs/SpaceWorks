@@ -176,6 +176,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   refuse_release_downgrade
   handoff_release_bundle
   say "Updating ${current:-untracked installation} to $version."
+  [[ -z "$current" ]] || say "Whole-server backups made until now restore only on release $current. Write that number down next to them."
   admit_privileged_target "$UPDATE_SCRIPT_DIR" || die 'Cannot prove the privileged migration target; no host configuration was changed.'
   create_update_backup
   export MAKERSPACE_IMAGE_TAG="$version"
@@ -271,6 +272,7 @@ expire_recovery_batches "$UPDATE_SCRIPT_DIR" "$ROOT" "${retained_paths[@]}" \
   || warn 'Private backup retention was refused; inspect the retained backups.'
 finish_verified_release
 say "Release update complete: $version."
+[[ -z "$previous_version" || "$previous_version" == "$version" ]] || say "Make a new whole-server backup now: bash scripts/backup-now.sh. Older ones restore only on the release that made them; the last was $previous_version."
 if [[ "$MODULE_REQUESTED" == 1 ]]; then
   change_modules || die "Release $version is healthy, but one or more module changes were not applied."
 fi

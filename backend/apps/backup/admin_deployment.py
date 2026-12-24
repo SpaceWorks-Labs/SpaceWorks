@@ -39,6 +39,7 @@ class PlatformBackupSettingsAdmin(ReadOnlyBackupAdmin):
 
     def console_view(self, request):
         from apps.makerspaces.servability import servable_queryset
+        from .release_match import command_for, made_with, restores_here
         from .space_backup_schedule import schedule_overview
 
         scope = request.GET.get("scope", "platform")
@@ -50,7 +51,9 @@ class PlatformBackupSettingsAdmin(ReadOnlyBackupAdmin):
                                                 status=BackupArchive.Status.AVAILABLE).order_by("-completed_at")[:30]
         return TemplateResponse(request, "admin/backup/console.html", {
             **self.admin_site.each_context(request), "title": "Backup and restore",
-            "spaces": servable_queryset().order_by("name"), "archives": archives,
+            "spaces": servable_queryset().order_by("name"),
+            "archives": [{"row": row, "release": made_with(row.manifest), "here": restores_here(row.manifest),
+                          "command": command_for(row.manifest)} for row in archives],
             "schedule": schedule_overview(), "opts": self.model._meta,
         })
 

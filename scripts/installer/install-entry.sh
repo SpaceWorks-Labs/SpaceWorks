@@ -127,6 +127,8 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
   {
     IFS= read -r INSTALL_MENU_CHOICE || exit 1
     if [[ "$INSTALL_MENU_CHOICE" == 8 ]]; then
+      printf '%s\n' 'This uses the database backup that the last update made. A whole-server backup is different:' \
+        'it restores only on the exact release that made it. See docs/runbooks/restore.md.' >&2
       printf 'Check for post-update activity and restore the previous release if safe? [y/N]: ' >&2
       IFS= read -r rollback_answer || exit 130
       [[ "$rollback_answer" =~ ^[Yy]$ ]] || exit 130

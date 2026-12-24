@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.backup import release_match
 from apps.backup.key_copies import key_copies, key_copy_due
 from apps.backup.models import (
     ARCHIVE_PURGE_WARNING,
@@ -19,6 +20,12 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
     restorable_in_app = serializers.SerializerMethodField(
         help_text="A one-space restore point this server can open and restore (its own restore key)."
     )
+    made_with_release = serializers.SerializerMethodField(
+        help_text="Whole-server backups: the release that made it, and the only one that restores it. Empty when not known.")
+    restores_on_this_release = serializers.SerializerMethodField(
+        help_text="Whole-server backups: whether this server runs that release. Null when it cannot be told.")
+    release_command = serializers.SerializerMethodField(
+        help_text="Whole-server backups: the command that gets the needed release, when this server runs another.")
 
     class Meta:
         model = BackupArchive
@@ -26,11 +33,25 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
             "id", "scope", "makerspace", "status", "manifest", "size_bytes",
             "age_encrypted", "failure_detail", "started_at", "completed_at",
             "expires_at", "created_at", "purge_warning", "trigger", "format", "restorable_in_app",
+            "made_with_release", "restores_on_this_release", "release_command",
         )
         read_only_fields = fields
 
     def get_purge_warning(self, _instance) -> str:
         return ARCHIVE_PURGE_WARNING
+
+    def get_made_with_release(self, instance) -> str:
+        return release_match.made_with(instance.manifest) if self._whole_server(instance) else ""
+
+    def get_restores_on_this_release(self, instance) -> bool | None:
+        return release_match.restores_here(instance.manifest) if self._whole_server(instance) else None
+
+    def get_release_command(self, instance) -> str:
+        return release_match.command_for(instance.manifest) if self._whole_server(instance) else ""
+
+    @staticmethod
+    def _whole_server(instance):
+        return instance.scope == BackupArchive.Scope.DEPLOYMENT
 
     def get_restorable_in_app(self, instance) -> bool:
         from apps.backup.space_restore_plan import READABLE_FORMATS
@@ -127,6 +148,12 @@ class RestoreCreateSerializer(serializers.Serializer):
         )
     )
     kind = serializers.ChoiceField(choices=RestoreOperation.Kind.choices)
+
+    def validate_archive(self, archive):
+        # The host's preflight refuses it too, but only after the restore was asked for.
+        if release_match.restores_here(archive.manifest) is False:
+            raise serializers.ValidationError(release_match.refusal(archive.manifest))
+        return archive
 
 
 class RestoreDecisionSerializer(serializers.Serializer):

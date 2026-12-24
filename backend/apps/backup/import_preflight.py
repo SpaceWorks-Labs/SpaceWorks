@@ -15,6 +15,7 @@ from apps.backup.management.commands.backup_preflight import build_info
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.outer_manifest import PROTOCOL_VERSION, _digest_json, verify_outer_manifest
 from apps.backup.postgres_client import server_major
+from apps.backup.release_match import refusal
 from apps.backup.build_errors import BackupBuildError
 
 
@@ -228,7 +229,7 @@ def _validate_target_compatibility(manifest):
         )
     if not hmac.compare_digest(archived_build, current_build):
         raise ImportPreflightError(
-            "source_build", "archive and target source builds differ."
+            "source_build", f"archive and target source builds differ. {refusal(manifest)}"
         )
 
     postgres = manifest.get("postgres")

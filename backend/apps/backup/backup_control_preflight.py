@@ -20,6 +20,7 @@ from apps.backup.import_preflight_bundle import (
     validate_bundle,
 )
 from apps.backup.models import BackupArchive, RestoreOperation
+from apps.backup.release_match import refusal
 from apps.backup.restore_services import set_stage
 
 
@@ -124,11 +125,11 @@ def _validate_host(
     archived_build = manifest.get("build", {})
     current_build = build_info()
     if archived_build.get("source_hash") != current_build.get("source_hash"):
-        raise CommandError("Archive and running image build identities do not match.")
+        raise CommandError(f"Archive and running image build identities do not match. {refusal(manifest)}")
     archived_oci = manifest.get("oci_digest") or ""
     current_oci = current_oci_digest or os.environ.get("SPACEWORKS_OCI_DIGEST", "")
     if archived_oci and current_oci and archived_oci != current_oci:
-        raise CommandError("Archive and running OCI digests do not match.")
+        raise CommandError(f"Archive and running OCI digests do not match. {refusal(manifest)}")
     if archived_settings is not None:
         check_setting_policies(archived_settings)
     for bucket in (settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET):

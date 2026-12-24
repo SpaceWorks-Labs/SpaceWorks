@@ -17,6 +17,12 @@ export type BackupArchive = {
   format: string;
   /** A one-space restore point this server can open and restore. */
   restorable_in_app: boolean;
+  /** Whole-server backups only: the release that made it, the only one that can restore it ("" when not known). */
+  made_with_release?: string;
+  /** Whether this server runs that release; null when it can't be told. */
+  restores_on_this_release?: boolean | null;
+  /** The command that gets the needed release, when this server runs another one. */
+  release_command?: string;
 };
 
 export type RestoreOperation = {

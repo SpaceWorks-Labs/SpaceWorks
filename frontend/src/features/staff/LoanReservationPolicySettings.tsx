@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, SettingsRow } from "../../components/ui";
@@ -10,6 +10,7 @@ import { useStaffGet } from "./panels/shared";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 export type ReservationPolicy = { pickup_window_hours: number; reservation_max_days_ahead: number; waitlist_offer_hours: number };
 
@@ -36,18 +37,21 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
   const query = useStaffGet<ReservationPolicy>(reservationPolicyKey(makerspaceId), path);
   // P7-F2: the boxes hold text, so an emptied box stays empty and is refused, never saved as 0
   // (0 hours means "never expire" here, a permissive policy that needs a typed 0).
-  const [form, setForm] = useState<PolicyDraft | null>(null);
-  useEffect(() => { if (query.data) setForm(toDraft(query.data)); }, [query.data]);
+  // r3 F4: a refetch never replaces typed boxes; untouched ones follow the server.
+  const server = useMemo(() => query.data ? toDraft(query.data) : null, [query.data]);
+  const { value: form, set: setForm, reset, saved } = useServerDraft<PolicyDraft | null>(server);
   const save = useMutation({
     mutationFn: (value: ReservationPolicy) => staffRequest<ReservationPolicy>(path, { method: "PUT", body: JSON.stringify(value) }),
-    onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); setForm(toDraft(data)); },
+    onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); },
   });
   const parsed = form ? Object.fromEntries(FIELD_KEYS.map(field => [field, parseIntegerDraft(form[field], ...LIMITS[field])])) as Record<PolicyField, ReturnType<typeof parseIntegerDraft>> : null;
   const invalid = Boolean(parsed && FIELD_KEYS.some(field => parsed[field].error));
-  const dirty = Boolean(form && query.data && JSON.stringify(form) !== JSON.stringify(toDraft(query.data)));
+  const dirty = Boolean(form && server && JSON.stringify(form) !== JSON.stringify(server));
   const submit = () => {
     if (!parsed || invalid || !dirty || save.isPending) return;
-    save.mutate(Object.fromEntries(FIELD_KEYS.map(field => [field, parsed[field].value])) as ReservationPolicy);
+    const sent = form;
+    save.mutate(Object.fromEntries(FIELD_KEYS.map(field => [field, parsed[field].value])) as ReservationPolicy,
+      { onSuccess: data => { if (sent) saved(sent, toDraft(data)); } });
   };
   const errors = placeFieldErrors(save.error, FIELD_KEYS);
   return <SettingsQueryState query={query} resource={t`pickup and waitlist timing`}>{form ? <SettingsRow label={t`Pickup and waitlist timing`}
@@ -56,10 +60,10 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
       <div className="grid gap-3 @md:grid-cols-3">
         {FIELDS().map(([field, label, hint]) => <Field key={field} label={label} hint={hint} error={parsed?.[field].error ?? errors.on(field)}>
           <input className="desk-input" type="number" required min={LIMITS[field][0]} max={LIMITS[field][1]} step={1} value={form[field]} disabled={save.isPending}
-            onChange={event => setForm({ ...form, [field]: event.target.value })} />
+            onChange={event => { const typed = event.target.value; setForm(now => now && { ...now, [field]: typed }); }} />
         </Field>)}
       </div>
-      <div><SettingsEditorActions dirty={dirty} onDiscard={() => setForm(query.data ? toDraft(query.data) : null)} pending={save.isPending} disabled={save.isPending || invalid} /></div>
+      <div><SettingsEditorActions dirty={dirty} onDiscard={reset} pending={save.isPending} disabled={save.isPending || invalid} /></div>
       {errors.general ? <ErrorText message={errors.general} onRetry={dirty && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Pickup and waitlist timing saved.`}</LiveStatus> : null}
     </form></SettingsRow> : null}</SettingsQueryState>;

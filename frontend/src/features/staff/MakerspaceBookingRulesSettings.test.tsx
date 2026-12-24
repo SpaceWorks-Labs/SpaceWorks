@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
 import { MakerspaceBookingRulesSettings } from "./MakerspaceBookingRulesSettings";
@@ -46,4 +46,18 @@ it("r2 F3: a value above the server's limit is refused here, not sent and then r
   expect(buffer).toHaveAccessibleDescription("Enter a number from 0 to 1440.");
   fireEvent.submit(buffer.closest("form")!);
   expect(patches()).toEqual([]);
+});
+
+it("r3 F4: a colleague's save refreshing the room keeps the typed buffer and takes their change", async () => {
+  request.mockReset();
+  let served = rules;
+  request.mockImplementation(async () => ({ count: 1, next: null, previous: null, results: [served] }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><MakerspaceBookingRulesSettings makerspace={{ id: 7 }} /></QueryClientProvider>);
+  const before = await screen.findByRole("spinbutton", { name: "Buffer before (minutes) for Studio" });
+  fireEvent.change(before, { target: { value: "15" } });
+  served = { ...rules, max_booking_advance_days: 30 };
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Maximum booking advance (days) for Studio" })).toHaveValue(30));
+  expect(before).toHaveValue(15);
 });

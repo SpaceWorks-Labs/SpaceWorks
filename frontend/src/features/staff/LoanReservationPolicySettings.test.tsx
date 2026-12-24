@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { LoanReservationPolicySettings, type ReservationPolicy } from "./LoanReservationPolicySettings";
+import { LoanReservationPolicySettings, reservationPolicyKey, type ReservationPolicy } from "./LoanReservationPolicySettings";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", () => ({ staffRequest: request }));
@@ -66,4 +66,15 @@ it("r2 F3: 0 days ahead is refused with the server's range; 0 pickup hours is st
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/loan-reservation-policy", {
     method: "PUT", body: JSON.stringify({ ...policy, pickup_window_hours: 0 }),
   }));
+});
+
+it("r3 F4: a refresh with new values keeps the typed box and updates the others", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><LoanReservationPolicySettings makerspaceId={7} /></QueryClientProvider>);
+  const pickup = await screen.findByLabelText(/Hours to collect an accepted request/);
+  fireEvent.change(pickup, { target: { value: "6" } });
+  act(() => { client.setQueryData(reservationPolicyKey(7), { ...policy, waitlist_offer_hours: 30 }); });
+  // TanStack Query tells its observers on a later tick, so wait for the new value to arrive.
+  await waitFor(() => expect(screen.getByLabelText(/Hours a waitlist offer is held/)).toHaveValue(30));
+  expect(pickup).toHaveValue(6);
 });

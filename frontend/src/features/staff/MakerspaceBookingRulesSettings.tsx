@@ -3,7 +3,7 @@ import { SettingsQueryState } from "./SettingsQueryState";
 import { ErrorBlock, ErrorText, Pagination } from "../../components/ui";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StructuredApiError, staffRequest } from "../../lib/api";
@@ -15,6 +15,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useServerDraft } from "../../lib/useServerDraft";
 
 type SpaceRules = {
   id: number;
@@ -94,34 +95,19 @@ export function MakerspaceBookingRulesSettings({ makerspace }: { makerspace: Pic
 
 function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: SpaceRules }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<RuleDraft>(() => draftFromSpace(space));
+  // r3 F4: a refetch (a colleague saving another rule) never replaces typed boxes; untouched ones follow the server.
+  const server = useMemo(() => draftFromSpace(space), [space]);
+  const { value: draft, set: setDraft, reset, saved } = useServerDraft(server);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [rowError, setRowError] = useState("");
 
-  useEffect(() => {
-    setDraft(draftFromSpace(space));
-    setFieldErrors({});
-    setRowError("");
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- space is reseeded field by field (id and the listed rule fields); depending on the whole object would discard the draft on every refetch
-  }, [
-    space.id,
-    space.min_booking_duration_minutes,
-    space.max_booking_duration_minutes,
-    space.booking_lead_time_minutes,
-    space.max_booking_advance_days,
-    space.buffer_before_minutes,
-    space.buffer_after_minutes,
-    space.cancellation_cutoff_hours,
-    space.approval_mode,
-  ]);
-
   const updateRules = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: RuleDraft) =>
       staffRequest<SpaceRules>(`/admin/spaces/${space.id}/booking-rules/`, {
         method: "PATCH",
         body: JSON.stringify({
-          ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(draft[key])])),
-          approval_mode: draft.approval_mode,
+          ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(sent[key])])),
+          approval_mode: sent.approval_mode,
         }),
       }),
     onMutate: () => {
@@ -133,18 +119,19 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
       setFieldErrors(parsed.fieldErrors);
       setRowError(parsed.rowError);
     },
-    onSuccess: () => {
+    onSuccess: (_data, sent) => {
+      saved(sent);
       queryClient.invalidateQueries({ queryKey: ["booking-rule-spaces", makerspaceId] });
       queryClient.invalidateQueries({ queryKey: bookingKeys.spaces(makerspaceId) });
       queryClient.invalidateQueries({ queryKey: bookingKeys.detail(space.id) });
     },
   });
-  const dirty = JSON.stringify(draft) !== JSON.stringify(draftFromSpace(space));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(server);
   // P7-F2: an emptied box is refused here, never sent as 0 (0 cutoff = "cancel any time").
   const fields = NUMBER_FIELDS();
   const localErrors: FieldErrors = Object.fromEntries(fields.map(({ key, min, max }) => [key, parseIntegerDraft(draft[key], min, max).error ?? undefined]));
   const invalid = fields.some(({ key }) => localErrors[key]);
-  const submit = () => { if (dirty && !invalid && !updateRules.isPending) updateRules.mutate(); };
+  const submit = () => { if (dirty && !invalid && !updateRules.isPending) updateRules.mutate(draft); };
   const errorId = (key: RuleField) => `booking-rule-${space.id}-${key}-error`;
 
   return (
@@ -199,7 +186,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
         </label>
       </div>
       <div>
-        <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(draftFromSpace(space)); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending || invalid} />
+        <SettingsEditorActions dirty={dirty} onDiscard={() => { reset(); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending || invalid} />
       </div>
       {rowError ? <ErrorText message={rowError} onRetry={isRetryable(updateRules.error) && dirty ? submit : undefined} /> : null}
     </form>

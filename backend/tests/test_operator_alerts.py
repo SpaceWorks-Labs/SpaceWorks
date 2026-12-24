@@ -108,8 +108,9 @@ def test_after_a_start_the_clock_begins_then(monkeypatch, settings):
     _stale_database(monkeypatch, settings)
     start = timezone.now()
     assert operator_alerts.evaluate(start) == QUIET
-    assert _probed(start, 3) == {"backup": "ok", "scheduler": "silent"}
-    assert _probed(start + timedelta(hours=3), 34) == {"backup": "overdue", "scheduler": "silent"}
+    # A missed run gets two hours to catch up; the old backup is then said at once.
+    assert _probed(start, 2) == QUIET
+    assert _probed(start + timedelta(hours=2), 1) == {"backup": "overdue", "scheduler": "silent"}
 
 
 def test_hourly_restarts_do_not_reset_the_clock_but_being_off_does(monkeypatch, settings):
@@ -198,6 +199,41 @@ def test_the_mail_says_how_to_stop_it(monkeypatch):
     operator_alerts.notify(OVERDUE, timezone.now())
     assert "Backup & restore" in sent[0].body
     assert "untick \"Deployment backup failed\"" in sent[0].body
+
+
+def test_a_server_off_every_night_is_still_told_its_backup_stopped(monkeypatch, settings):
+    clock, marker, sent = {"now": timezone.now()}, {}, []
+    _stale_database(monkeypatch, settings)
+
+    class Rows:
+        def get_or_create(self, name, defaults):
+            marker.setdefault("at", defaults["last_run_at"])
+
+        def filter(self, name=None, name__in=None, last_run_at__lte=None):
+            def update(**values):
+                if marker["at"] > last_run_at__lte:
+                    return 0
+                marker["at"] = values["last_run_at"]
+                return 1
+
+            return type("Query", (), {"update": staticmethod(update),  # the other jobs do run
+                                      "aggregate": staticmethod(lambda **_: {"latest": clock["now"]})})()
+
+    monkeypatch.setattr(operator_alerts, "PeriodicTaskRun", type("Model", (), {"objects": Rows()}))
+    monkeypatch.setattr(operator_alerts, "timezone", type("Clock", (), {"now": lambda self: clock["now"]})())
+    monkeypatch.setattr(operator_alerts, "_messages", lambda state: ["mail"])
+    monkeypatch.setattr(operator_alerts, "_start", lambda job: job())
+    monkeypatch.setattr(operator_alerts, "_send", lambda messages, at: sent.extend(messages))
+    start = clock["now"]
+    for day in range(2):  # eight hours on, sixteen off
+        for step in range(25):
+            clock["now"] = start + timedelta(days=day, minutes=20 * step)
+            operator_alerts.cache.delete(operator_alerts.CACHE_KEY)
+            banner = operator_alerts.check()
+            if step == 0:
+                assert banner == QUIET
+        assert banner == {"backup": "overdue", "scheduler": "ok"}
+        assert len(sent) == day + 1  # one mail a day
 
 
 def test_managed_hosting_leaves_backups_to_the_provider(monkeypatch, settings):

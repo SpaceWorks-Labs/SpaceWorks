@@ -77,7 +77,10 @@ def evaluate(now=None):
             backup = "ok"
         else:
             since = config.last_success_at or first_seen(["backup"], now)["backup"]
-            backup = "overdue" if now - max(since, running) > BACKUP_AFTER else "ok"
+            # The backup's own age decides: a server switched off every night never runs for 36 hours.
+            # The grace after a start lets a missed run catch up first.
+            late = now - since > BACKUP_AFTER and now - running > SILENT_AFTER
+            backup = "overdue" if late else "ok"
     if running is None:
         return {"backup": backup, "scheduler": "ok"}
     latest = PeriodicTaskRun.objects.filter(

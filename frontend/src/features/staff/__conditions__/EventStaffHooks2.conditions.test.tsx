@@ -72,7 +72,7 @@ describe("badge template, duplicate, answers and restore", () => {
   });
   it("editing a registration's answers patches them and restoring posts to restore; both reload the roster", async () => {
     const edit = setup(() => useEditRegistrationAnswers(2, 4));
-    await act(async () => { await edit.result.current.mutateAsync({ registrationId: 12, answers: { diet: "veg" } as never }); });
+    await act(async () => { await edit.result.current.mutateAsync({ registrationId: 12, request: { custom_answers: { diet: "veg" } } }); });
     const restore = setup(() => useRestoreRegistration(2, 4));
     await act(async () => { await restore.result.current.mutateAsync(12); });
     expect(routes()).toEqual(["PATCH /admin/event-registrations/12/answers/", "POST /admin/event-registrations/12/restore/"]);

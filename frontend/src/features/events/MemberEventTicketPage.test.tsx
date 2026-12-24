@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import answers from "../../../../backend/tests/answer_contracts/fixtures/registration-answers.json";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -78,6 +79,8 @@ describe("member event ticket", () => {
     expect(await screen.findByText("Ticket account sign in")).toBeVisible();
   });
   it("reports ticket render throttling", async () => {
+    mocks.request.mockImplementation((path) => Promise.resolve(path === "/auth/me" ? { id: 19 }
+      : String(path).endsWith("/answers/") ? { ...answers.member, can_edit: false } : ticket));
     mocks.blob.mockRejectedValue(new StructuredApiError(429, { detail: "Please wait before downloading another ticket." })); show();
     fireEvent.click(await screen.findByRole("button", { name: "Download ticket PNG" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Please wait before downloading another ticket.");

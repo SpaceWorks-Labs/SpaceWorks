@@ -30,6 +30,7 @@ import { MemberEventEquipment, memberEventEquipmentEnabled } from "./MemberEvent
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { PayByNotice } from "./PayByNotice";
 import { MemberEventCancel } from "../members/MemberEventCancel";
+import { MemberEventAnswers } from "./MemberEventAnswers";
 import { TicketCheckInQrImage, useTicketQr } from "./TicketCheckInQr";
 
 export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTicket, 'event'> & {
@@ -162,6 +163,7 @@ export function MemberEventTicketPage() {
         </div>
         {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event}
           currentTicketTypeId={current.ticket_type_id ?? null} transfer={current.transfer} transferOffer={current.transfer_offer} /> : null}
+        {makerspaceId ? <MemberEventAnswers makerspaceId={makerspaceId} registrationId={current.registration_id} status={current.status} /> : null}
         {makerspaceId ? <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status}
           canCancel={current.can_cancel} cutoffAt={current.cancellation_cutoff_at} timeZone={current.event.timezone_name} onCancelled={() => setCancelledHere(true)} /> : null}
         {/* Decision 214: a confirmed registrant's own event equipment; hidden unless the space lends for events. */}

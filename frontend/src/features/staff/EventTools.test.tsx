@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import staffAnswers from "../../../../backend/tests/answer_contracts/fixtures/registration-answers.json";
 import { EventDuplicateAction } from "./EventDuplicateAction";
 import { EventRegistrationAnswers } from "./EventRegistrationAnswers";
 import { EventFeedbackPanel } from "./EventFeedbackPanel";
@@ -58,14 +59,16 @@ describe("event staff tools", () => {
   });
 
   it("prefills answer snapshots, validates required answers and uses the existing roster identity", async () => {
-    request.mockResolvedValue(registration);
+    // The answers are read when the form is opened; the shape is proven by `test_answer_edits.py`.
+    request.mockImplementation((_path, init) => Promise.resolve(init?.method === "PATCH" ? registration
+      : { ...staffAnswers.staff, form: [question], answers: { experience: "Beginner" }, stored: [] }));
     const { invalidate } = show(<EventRegistrationAnswers row={registration} schema={[question]} makerspaceId={7} eventId={3} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit answers" }));
-    const input = screen.getByRole("textbox", { name: /Experience/ });
+    const input = await screen.findByRole("textbox", { name: /Experience/ });
     expect(input).toHaveValue("Beginner");
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save answers" }));
-    expect(screen.getByText("This question is required.")).toBeVisible(); expect(request).not.toHaveBeenCalled();
+    expect(screen.getByText("This question is required.")).toBeVisible(); expect(request).toHaveBeenCalledTimes(1);
     fireEvent.change(input, { target: { value: "Intermediate" } });
     fireEvent.click(screen.getByRole("button", { name: "Save answers" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-registrations/4/answers/", { method: "PATCH", body: '{"custom_answers":{"experience":"Intermediate"}}' }));

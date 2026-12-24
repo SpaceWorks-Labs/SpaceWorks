@@ -1,9 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import { toast } from "../../components/ui/toastStore";
-import type { CustomAnswers } from "../forms/customFormTypes";
+import { readEditableAnswers } from "../events/registrationAnswers";
 import { eligibleMemberKey, eventKeys, type EventRegistration, type StaffEvent } from "./eventsApiTypes";
 import { organizedEventKeys } from "./organizedEventsApi";
 
@@ -33,12 +33,21 @@ export function useDuplicateEvent(makerspaceId: number, eventId: number) {
   });
 }
 
+/** The questions and the stored answers, read each time the form is opened. */
+export function useRegistrationAnswers(registrationId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["event-registration-answers", "staff", registrationId],
+    queryFn: async () => readEditableAnswers(await staffRequest<unknown>(`/admin/event-registrations/${registrationId}/answers/`)),
+    enabled, retry: false, gcTime: 0, staleTime: 0,
+  });
+}
+
 export function useEditRegistrationAnswers(makerspaceId: number, eventId: number) {
   const invalidate = useInvalidateTools(makerspaceId, eventId);
   return useMutation({
-    mutationFn: ({ registrationId, answers }: { registrationId: number; answers: CustomAnswers }) =>
+    mutationFn: ({ registrationId, request }: { registrationId: number; request: Record<string, unknown> }) =>
       staffRequest<EventRegistration>(`/admin/event-registrations/${registrationId}/answers/`, {
-        method: "PATCH", body: JSON.stringify({ custom_answers: answers }),
+        method: "PATCH", body: JSON.stringify(request),
       }),
     onSuccess: invalidate,
   });

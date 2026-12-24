@@ -109,6 +109,8 @@ export function PublicRequestPanel({
     onClear(); setRequestedFor(""); setWebsite(""); setPickup({ from: "", until: "" });
   };
   const reservations = Boolean(features?.includes("loans.reservations"));
+  // The collection window is typed on the space's clock (decision 2306).
+  const pickupZone = useTenantBootstrap(makerspaceSlug, reservations).data?.makerspace.timezone;
   const contactMode = requestAccess === "contact";
   // `request_access` only says "contact"; members vs any-account follows the membership module.
   const membershipBorrowing = modules.includes("membership");
@@ -125,7 +127,7 @@ export function PublicRequestPanel({
       const payload = {
         requested_for: requestedFor.trim(),
         items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })),
-        website, ...(reservations ? pickupWindowPayload(pickup) : {}), ...contact.payload,
+        website, ...(reservations ? pickupWindowPayload(pickup, pickupZone) : {}), ...contact.payload,
       };
       return contactMode ? submitPublicRequest(makerspaceSlug, payload)
         : submitPublicRequest(makerspaceSlug, payload, submission.keyFor(scope, payload));
@@ -164,7 +166,7 @@ export function PublicRequestPanel({
   const [choice, setChoice] = useState<ContextualChoice>();
   const contextualShown = Boolean(contextual && !contactMode && makerspaceId && verifiedOwner);
   const linked = contextualShown && choice?.chosen ? choice : undefined;
-  const fields = { requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup) : {}) };
+  const fields = { requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup, pickupZone) : {}) };
   const canSubmit =
     requestedFor.trim().length > 0 &&
     (linked ? linked.ready : items.length > 0) &&
@@ -173,13 +175,13 @@ export function PublicRequestPanel({
     // earlier one is still open. Only an ordinary request waits for those two (screens-09-r2 F5).
     (linked || !needsPresence && !contextualLocked) &&
     !accountRefusal && (contactMode || verifiedOwner && !identity.error) &&
-    !(reservations && pickupWindowProblem(pickup)) &&
+    !(reservations && pickupWindowProblem(pickup, Date.now(), pickupZone)) &&
     !submitMutation.isPending && !ordinary.busy && !ordinary.unknown;
   const sending = submitMutation.isPending || Boolean(contextualShown && choice?.sending);
   const blockReason = canSubmit || sending ? undefined : requestBlockReason({
     signedOut: !contactMode && !session.owner, checkingAccount: Boolean(accountRefusal) || !contactMode && (!verifiedOwner || Boolean(identity.error)),
     nothingChosen: linked ? linked.blocked === "items" : !items.length, choiceUnavailable: Boolean(linked && !linked.ready), contactIncomplete: !contact.ready,
-    purpose: requestedFor, pickupProblem: reservations ? pickupWindowProblem(pickup) : "",
+    purpose: requestedFor, pickupProblem: reservations ? pickupWindowProblem(pickup, Date.now(), pickupZone) : "",
     earlierRequest: ordinary.busy || ordinary.unknown || (linked ? linked.blocked === "earlier" : contextualLocked), needsPresence: !linked && needsPresence,
   });
 
@@ -248,7 +250,7 @@ export function PublicRequestPanel({
                     {contextualShown && makerspaceId ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId}
                       eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={fields} onChoice={setChoice} admitted={admitted} pendingOwner={pendingOwner ?? localOwner}
                       onLock={() => { setLockedScope(scope); setSubmitted(false); submitMutation.reset(); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
-                    {reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
+                    {reservations ? <PickupWindowFields value={pickup} onChange={setPickup} timeZone={pickupZone} /> : null}
                     {needsPresence && !linked && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
                 />
                 {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member

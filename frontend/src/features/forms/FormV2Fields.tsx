@@ -21,7 +21,9 @@ function errorText(error: FieldErrors[string] | undefined): string {
   if (Array.isArray(error)) return error.join(" ");
   return Object.entries(error).map(([key, message]) => `${key}: ${Array.isArray(message) ? message.join(" ") : message}`).join(" ");
 }
-export function FormV2Fields({ schema, value, onChange, errors = {}, renderAsset, context, uploadFiles, openFile, allowSavedDetails = true, showDisclosure = true }: {
+export function FormV2Fields({ schema, value, onChange, errors = {}, renderAsset, context, uploadFiles, openFile, allowSavedDetails = true, showDisclosure = true, stored = [] }: {
+  /** Questions whose answer is stored but not shown here; one stays as it is until a new answer is given. */
+  stored?: readonly string[];
   /** False for tests: answers there are graded, not shared with organizers, so the sharing note is not shown. */
   showDisclosure?: boolean;
   allowSavedDetails?: boolean;
@@ -46,9 +48,10 @@ export function FormV2Fields({ schema, value, onChange, errors = {}, renderAsset
     };
     const descriptionId = `question-${q.id}-description`;
     return <fieldset key={q.id} className="grid min-w-0 gap-2 rounded-2xl border border-line bg-panel p-4">
-      <legend className="px-1 text-sm font-semibold text-ink">{q.label}{q.required ? " (required)" : ""}{q.quiz?.points ? ` · ${t`Points: ${ph({ points: q.quiz.points })}`}` : ""}</legend>
+      <legend className="px-1 text-sm font-semibold text-ink">{q.label}{q.required ? ` ${t`(required)`}` : ""}{q.quiz?.points ? ` · ${t`Points: ${ph({ points: q.quiz.points })}`}` : ""}</legend>
       <div id={descriptionId} className="grid gap-1 text-sm text-muted">{q.help ? <p>{q.help}</p> : null}
-        {!showDisclosure ? null : q.sensitive && context === "application" && q.type === "file" ? <p>{t`Only you and the team that reviews your application can open this file.`}</p> : q.sensitive ? <p>{t`Only you and finance can see this answer.`}</p> : <p>{sharedWithText(q.disclosure)}</p>}</div>
+        {!showDisclosure ? null : q.sensitive && context === "application" && q.type === "file" ? <p>{t`Only you and the team that reviews your application can open this file.`}</p> : q.sensitive ? <p>{t`Only you and finance can see this answer.`}</p> : <p>{sharedWithText(q.disclosure)}</p>}
+        {stored.includes(q.id) ? <p>{t`An answer is stored. It stays unless you enter a new one.`}</p> : null}</div>
       {q.type === "age_at_event" ? <div className="grid gap-2">
         <p className="text-sm text-muted">{t`Age is calculated at the event start${ph({ eventContext: schema.event_context ? ` (${schema.event_context.as_of_date})` : "" })}. Your birth date is private unless this form separately asks for it.`}</p>
         {source?.kind === "saved_detail" ? <p className="text-sm">{t`Using your saved birth date.`}</p> : <label className="grid gap-1 text-sm">{t`Date of birth`}<input className="desk-input" type="date" required={q.required} value={source?.kind === "inline_dob" ? source.date_of_birth : ""} onChange={e => {

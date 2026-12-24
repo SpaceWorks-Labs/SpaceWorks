@@ -102,8 +102,8 @@ export function validateCustomAnswers(schema: VersionedCustomFormSchema, answers
       if (q.type === "age_at_event") continue;
       const value = answers[q.id];
       const empty = value === undefined || value === null || value === "" || Array.isArray(value) && value.length === 0;
-      if (q.required && empty) errors[q.id] = "This question is required.";
-      if (q.type === "number" && !empty && !Number.isFinite(Number(value))) errors[q.id] = "Enter a valid number.";
+      if (q.required && empty) errors[q.id] = t`This question is required.`;
+      if (q.type === "number" && !empty && !Number.isFinite(Number(value))) errors[q.id] = t`Enter a valid number.`;
     }
     return errors;
   }
@@ -111,9 +111,9 @@ export function validateCustomAnswers(schema: VersionedCustomFormSchema, answers
     const value = answers[question.id];
     const empty = value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
     if (question.required && empty) {
-      errors[question.id] = "This question is required.";
+      errors[question.id] = t`This question is required.`;
     } else if (question.type === "number" && !empty && !Number.isFinite(Number(value))) {
-      errors[question.id] = "Enter a valid number.";
+      errors[question.id] = t`Enter a valid number.`;
     }
   }
   return errors;

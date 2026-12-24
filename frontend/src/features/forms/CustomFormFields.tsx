@@ -87,7 +87,7 @@ function QuestionField({ question, inputId, value, error, yesNoAsCheckbox, onCha
   }
   if (question.type === "single_choice" || question.type === "yes_no") {
     const choices: [string, string | boolean][] = question.type === "yes_no"
-      ? [["Yes", true], ["No", false]]
+      ? [[t`Yes`, true], [t`No`, false]]
       : question.options.map((option) => [option, option]);
     return (
       <fieldset className="grid gap-2" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}>

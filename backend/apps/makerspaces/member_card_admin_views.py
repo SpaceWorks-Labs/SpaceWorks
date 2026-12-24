@@ -32,7 +32,9 @@ from apps.makerspaces.member_card_serializers import (
     MemberCardSerializer,
     MemberCardTemplateSerializer,
 )
-from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup, require_member_in_scope
+from apps.makerspaces.member_unit_scope import (
+    narrow_by_unit_lookup, require_member_in_scope, require_space_wide,
+)
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
 
 ERRORS = {
@@ -246,10 +248,13 @@ class MemberCardTemplateView(APIView):
         makerspace = _makerspace_for(request.user, rbac.Action.SCAN_MEMBER_CARDS, makerspace_id)
         return Response(member_card_templates.template_for(makerspace))
 
-    @extend_schema(tags=[TAG], summary="Replace the card layout template", request=MemberCardTemplateSerializer,
+    @extend_schema(tags=[TAG], summary="Replace the card layout template",
+                   description="Staff limited to one unit get 403 `unit_scope_forbids`.",
+                   request=MemberCardTemplateSerializer,
                    responses={200: MemberCardTemplateSerializer, **ERRORS})
     def put(self, request, makerspace_id):
         makerspace = _makerspace_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MEMBER_CARDS)  # decision 2304
         serializer = MemberCardTemplateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         template = member_card_templates.save_template(makerspace, serializer.validated_data)

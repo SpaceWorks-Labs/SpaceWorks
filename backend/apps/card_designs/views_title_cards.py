@@ -8,8 +8,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi_errors import errors
 
@@ -89,7 +91,8 @@ class CardNumberSchemeListView(APIView):
                          "titles": [_scheme_data(space, row) for row in rows.values()]})
 
     @extend_schema(tags=TAGS, summary="Set the space's draft card numbering",
-                   description="The draft goes live when the space's default design is published (approved).",
+                   description="The draft goes live when the space's default design is published (approved). "
+                               "Staff limited to one unit get 403 `unit_scope_forbids`.",
                    request=NumberSchemeWriteSerializer, responses={200: NumberSchemeSerializer, **errors(400, 401, 403, 404)})
     def put(self, request, makerspace_id):
         return Response(_write(request, _space(request, makerspace_id), None))
@@ -99,7 +102,8 @@ class CardNumberSchemeTitleView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Set one title's draft card numbering",
-                   description="The draft goes live when that title's card design is published (approved).",
+                   description="The draft goes live when that title's card design is published (approved). "
+                               "Staff limited to one unit get 403 `unit_scope_forbids`.",
                    request=NumberSchemeWriteSerializer, responses={200: NumberSchemeSerializer, **errors(400, 401, 403, 404)})
     def put(self, request, makerspace_id, title_id):
         from apps.makerspaces.models import MembershipTitle
@@ -110,6 +114,7 @@ class CardNumberSchemeTitleView(APIView):
 
 @transaction.atomic
 def _write(request, space, title_id):
+    require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MEMBER_CARDS)  # numbers of every unit (2304)
     data = NumberSchemeWriteSerializer(data=request.data)
     data.is_valid(raise_exception=True)
     prefix, pattern = numbering.validate(data.validated_data["prefix"], data.validated_data["pattern"])

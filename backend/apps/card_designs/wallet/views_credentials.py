@@ -17,6 +17,7 @@ from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.makerspaces.guards import SurfaceOff
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.openapi_errors import errors
 
@@ -53,7 +54,8 @@ def _space_status(space):
     patch=extend_schema(tags=[TAG], summary="Save, rotate or remove this space's wallet-pass credentials",
                         description="Write-only secrets. Send `apple_*` and/or `google_*` fields to save or rotate; "
                                     "`clear_apple` / `clear_google` removes a group (the space then falls back to the "
-                                    "platform's). The certificate, key and Team/Pass Type ID must agree. Audited.",
+                                    "platform's). The certificate, key and Team/Pass Type ID must agree. Audited. "
+                                    "Staff limited to one unit get 403 `unit_scope_forbids`.",
                         request=WalletCredentialsInputSerializer, responses={200: SpaceWalletCredentialsSerializer,
                                                                              **SPACE_ERRORS}),
 )
@@ -68,6 +70,7 @@ class SpaceWalletCredentialsView(APIView):
     def patch(self, request, makerspace_id):
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         space = _wallet_space(request.user, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # every pass uses it (2304)
         assert_write_allowed(space.pk)
         data = WalletCredentialsInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)

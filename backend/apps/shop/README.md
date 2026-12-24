@@ -19,7 +19,7 @@ Entry points for other apps: the order and till services.
 | `/api/v1/admin/makerspaces/{makerspace_id}/shop` | 11 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
 | `/api/v1/public/m/{makerspace_slug}/shop` | 9 | public |
 | `/api/v1/admin/shop/orders` | 8 | staff action, per route: see the view |
-| `/api/v1/admin/shop/cash-sessions` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/shop/cash-sessions` | 2 | staff with `MANAGE_SHOP`, `RECORD_PAYMENT`; some routes check deeper, see the view |
 | `/api/v1/admin/shop/products` | 2 | staff action, per route: see the view |
 | `/api/v1/admin/shop/variants` | 2 | staff action, per route: see the view |
 | `/api/v1/member/shop/orders` | 2 | signed-in person |

@@ -16,7 +16,7 @@ Entry points for other apps: `availability.require_applications_open`.
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/public/hosting` | 6 | public |
-| `/api/v1/admin/makerspaces/{makerspace_id}/hosting-invitations` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/hosting-invitations` | 2 | staff with `MANAGE_MAKERSPACE`; some routes check deeper, see the view |
 | `/api/v1/admin/organizations/{pk}/hosting-invitations` | 2 | staff action, per route: see the view |
 | `/api/v1/admin/platform/hosting-requests` | 1 | superadmin |
 | `/control/hosting_requests/hostingrequest/{pk}/create-makerspace` | 1 | superadmin, in the Django admin |

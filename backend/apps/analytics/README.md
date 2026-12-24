@@ -16,10 +16,10 @@ Entry points for other apps: `telemetry_service`.
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/admin/platform` | 10 | superadmin |
-| `/api/v1/admin/makerspaces/{makerspace_id}/grafana` | 7 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/metabase` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/grafana` | 7 | superadmin |
+| `/api/v1/admin/makerspaces/{makerspace_id}/metabase` | 5 | superadmin |
 | `/api/v1/admin/platform/grafana/dashboards` | 2 | superadmin |
-| `/api/v1/admin/makerspaces/{makerspace_id}/telemetry` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/telemetry` | 1 | superadmin |
 | `/api/v1/admin/platform/metabase/dashboards` | 1 | superadmin |
 
 The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the

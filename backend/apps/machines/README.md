@@ -17,7 +17,7 @@ Entry points for other apps: `service_workflow`, `status_tracking.change_status`
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-types` | 9 | staff with `VIEW_INVENTORY`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-types` | 9 | staff with `MANAGE_MAKERSPACE`, `VIEW_INVENTORY`; some routes check deeper, see the view |
 | `/api/v1/public/{makerspace_slug}/machine-service` | 4 | public; signed-in person |
 | `/api/v1/admin/makerspaces/{makerspace_id}/machine-type-templates` | 3 | staff with `MANAGE_MACHINES` |
 | `/api/v1/member/machines` | 3 | signed-in person |

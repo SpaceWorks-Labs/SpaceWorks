@@ -17,7 +17,7 @@ Entry points for other apps: the claim and award services.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/events/{pk}/reimbursements` | 14 | staff action, per route: see the view |
+| `/api/v1/admin/events/{pk}/reimbursements` | 14 | staff with `VIEW_FINANCE` |
 | `/api/v1/member/makerspaces/{makerspace_id}/events` | 11 | signed-in person |
 
 The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the

@@ -22,7 +22,7 @@ Entry points for other apps: `availability.require_plans_enabled`.
 | `/api/v1/managed-hosting/webhooks` | 2 | public |
 | `/api/v1/admin/makerspace/{makerspace_id}/allowances` | 1 | staff action, per route: see the view |
 | `/api/v1/admin/makerspace/{makerspace_id}/hosting-plan` | 1 | staff with `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/limits` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/limits` | 1 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/platform/hosting-plans` | 1 | superadmin |
 | `/api/v1/admin/platform/request-limits` | 1 | superadmin |
 | `/api/v1/admin/platform/spaces/{makerspace_id}/hosting-type` | 1 | superadmin |

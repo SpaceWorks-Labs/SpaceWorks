@@ -53,21 +53,24 @@ def section(text, heading):
     return found[1] if found else ""
 
 
-def route_problems(text):
-    """Rows of the route table that name no mounted route, too many routes, or an action no such view asks for."""
+def route_problems(app, text):
+    """Rows of the route table that name no mounted route, too many routes, an action no such view asks for, or
+    an audience that differs either way from what the views check."""
     wrong = []
+    own = {p: v for p, v in all_routes().items() if v.__module__.startswith(f"apps.{app}.")}
+    rows = route_facts.group(own)
     for prefix, count, who in re.findall(r"^\| `(/[^`]+)` \| (\d+) \| (.*) \|$", text, re.M):
-        group = {p: v for p, v in all_routes().items() if p.rstrip("/") == prefix or p.startswith(prefix + "/")}
-        asked = set().union(*(route_facts.actions(p, v) for p, v in group.items()))
-        audiences = {route_facts.audience(p, v) for p, v in group.items()}
-        claimed = {part.split(" ")[0] if part.startswith("staff") else part for part in who.split("; ")}
+        paths = rows.get(prefix) or [p for p in all_routes() if p.rstrip("/") == prefix]
+        asked = set().union(*(route_facts.actions(p, all_routes()[p]) for p in paths))
+        audiences = set().union(*(route_facts.audience(p, all_routes()[p]) for p in paths))
+        claimed = {"staff" if part.startswith("staff") else part for part in who.split("; ")}
         claimed.discard("some routes check deeper, see the view")
-        if not group or len(group) < int(count):
-            wrong.append(f"{prefix}: {len(group)} routes, not {count}")
+        if not paths or len(paths) < int(count):
+            wrong.append(f"{prefix}: {len(paths)} routes, not {count}")
         if extra := set(re.findall(r"`([A-Z_]+)`", who)) - asked:
             wrong.append(f"{prefix}: no view asks for {sorted(extra)}")
-        if not claimed <= audiences:
-            wrong.append(f"{prefix}: open to {sorted(audiences)}, not {sorted(claimed - audiences)}")
+        if claimed != audiences:
+            wrong.append(f"{prefix}: open to {sorted(audiences)}, not {sorted(claimed)}")
     return wrong
 
 
@@ -130,7 +133,7 @@ def test_app_readme(app):
     unknown = [name for name in re.findall(r"`([^`\n]+)`", prose)
                if any(part not in backend_words() for part in re.findall(r"[A-Za-z_][\w-]*", name))]
     assert unknown == [], f"{app}/README.md names things the code does not have"
-    assert route_problems(text) == []
+    assert route_problems(app, text) == []
     assert " ".join(text.split()).count('"Public" means no sign-in') <= 1
     assert task_problems(app, text) == []
     assert entry_point_problems(app, text) == []
@@ -152,6 +155,11 @@ def test_feature_readme(feature):
     assert screen_route_problems(text) == []
 
 
+def test_the_public_tool_routes_say_when_an_account_is_needed():
+    text = (APPS / "hardware_requests/README.md").read_text(encoding="utf-8")
+    assert "signed-in person; account-less only where the space has no member accounts" in text
+
+
 def test_every_provider_callback_is_in_a_readme():
     pages = "\n".join((APPS / app / "README.md").read_text(encoding="utf-8") for app in app_folders())
     missing = [path for path in all_routes() if path.startswith("/api/v1/webhooks/")
@@ -161,10 +169,17 @@ def test_every_provider_callback_is_in_a_readme():
 
 def test_made_up_names_are_refused():
     row = "| `{}` | {} | {} |".format
-    assert route_problems(row("/api/v1/auth/social", 1, "staff with `MANAGE_MACHINES`"))
-    assert route_problems(row("/api/v1/public/{makerspace_slug}/tools", 1, "signed-in person"))
-    assert route_problems(row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
-    assert route_problems(row("/api/v1/auth/social", 999, "public"))
+    assert route_problems("accounts", row("/api/v1/auth/social", 1, "staff with `MANAGE_MACHINES`"))
+    assert route_problems("hardware_requests", row("/api/v1/public/{makerspace_slug}/tools", 1, "public"))
+    assert route_problems("hardware_requests", row("/api/v1/admin/makerspaces/{makerspace_id}/requests/issue", 1, "staff"))
+    assert route_problems("accounts", row("/api/v1/auth/social", 999, "public; signed-in person"))
+    # r3 F1: the role the view asks for, not only sign-in; and nobody it serves may be left out.
+    slack = "/api/v1/integrations/makerspace/{makerspace_id}/slack/install/start"
+    assert route_problems("integrations", row(slack, 1, "signed-in person"))
+    assert not route_problems("integrations", row(slack, 1, "Space Manager"))
+    reviews = "/api/v1/admin/organizations/{pk}/review"
+    assert route_problems("organizations", row(reviews, 1, "staff action, per route: see the view"))
+    assert not route_problems("organizations", row(reviews, 1, "superadmin; staff action, per route: see the view"))
     assert "delete" in task_problems("payments", "## Background tasks and schedules\n\n| `delete` | daily |\n")
     assert entry_point_problems("payments", "Entry points for other apps: `services.refunds`.\n\n") == ["services.refunds"]
     assert screen_problems(FEATURES / "finance", "## Screens\n\n`MadeUpPage`.\n") == ["MadeUpPage"]

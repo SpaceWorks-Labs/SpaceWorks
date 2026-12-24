@@ -18,8 +18,8 @@ refer to most.
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/analytics` | 18 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/reports` | 7 | staff with `VIEW_AUDIT`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/analytics` | 18 | staff with `VIEW_INVENTORY` |
+| `/api/v1/admin/makerspace/{makerspace_id}/reports` | 7 | staff with `VIEW_AUDIT`, `VIEW_INVENTORY`; some routes check deeper, see the view |
 | `/api/v1/admin/platform/analytics/makerspaces/{makerspace_id}/reports` | 7 | superadmin |
 | `/api/v1/admin/reports` | 7 | superadmin |
 | `/api/v1/admin/platform` | 4 | superadmin |
@@ -29,7 +29,7 @@ refer to most.
 | `/api/v1/admin/makerspace/{makerspace_id}/ledger` | 2 | staff with `VIEW_INVENTORY` |
 | `/api/v1/admin/makerspace/{makerspace_id}/related-facts` | 2 | staff action, per route: see the view |
 | `/api/v1/admin/makerspace/{makerspace_id}/stocktake-schedules` | 2 | staff with `EDIT_INVENTORY`, `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/saved-report-views` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/saved-report-views` | 2 | staff with `MANAGE_MAKERSPACE` |
 
 49 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
 `/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such

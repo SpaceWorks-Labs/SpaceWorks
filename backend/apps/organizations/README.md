@@ -21,13 +21,13 @@ Entry points for other apps: the governance and membership services.
 | `/api/v1/admin/organizations/{pk}/makerspaces` | 2 | superadmin |
 | `/api/v1/admin/organizations/{pk}/memberships` | 2 | staff action, per route: see the view |
 | `/api/v1/admin/organization-invitations/{pk}` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organization-reviews` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organization-reviews` | 1 | superadmin |
+| `/api/v1/admin/organizations` | 1 | staff action, per route: see the view; superadmin |
 | `/api/v1/admin/organizations/{pk}` | 1 | staff action, per route: see the view |
 | `/api/v1/admin/organizations/{pk}/invitations` | 1 | staff action, per route: see the view |
 | `/api/v1/admin/organizations/{pk}/member-rollup` | 1 | staff action, per route: see the view |
 | `/api/v1/admin/organizations/{pk}/resubmit` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/organizations/{pk}/review` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/review` | 1 | staff action, per route: see the view; superadmin |
 | `/api/v1/auth/organization-invitations` | 1 | signed-in person |
 | `/api/v1/auth/organizations` | 1 | staff action, per route: see the view |
 

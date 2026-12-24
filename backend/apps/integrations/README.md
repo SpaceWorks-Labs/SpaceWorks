@@ -21,14 +21,14 @@ Entry points for other apps: `notification_outbox.emit`, `notification_sources.r
 | --- | --- | --- |
 | `/api/v1/admin/platform` | 9 | superadmin |
 | `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | signed-in person |
-| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | public; signed-in person |
-| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | staff action, per route: see the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | public; signed-in person |
-| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | public; signed-in person |
-| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | public; signed-in person |
+| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | public; Space Manager |
+| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | staff with `MANAGE_MAKERSPACE`; some routes check deeper, see the view |
+| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | public; Space Manager |
+| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | public; Space Manager |
+| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | public; Space Manager |
 | `/api/v1/integrations/messaging` | 3 | public |
 | `/api/v1/admin/makerspace/{makerspace_id}/chat-templates` | 2 | staff with `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | staff with `MANAGE_MAKERSPACE`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspace/{makerspace_id}/reminder-messaging` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/platform/spaces/{makerspace_id}/chat-templates` | 2 | superadmin |
 

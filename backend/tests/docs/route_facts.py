@@ -14,11 +14,11 @@ from pathlib import Path
 from celery import current_app
 from django.urls import get_resolver
 
-from apps.accounts.rbac import Action
+from .view_guards import ACTIONS, guards
 
-ACTIONS = {name for name in dir(Action) if name.isupper()}
 OWN_PAGES = ("/api/v1/auth/", "/api/v1/member/", "/api/v1/public/", "/api/public/", "/api/v1/webhooks/",
              "/api/v1/device/")
+ACCOUNT_LESS = "account-less only where the space has no member accounts"
 AUDIENCES = {"IsAuthenticated": "signed-in person", "IsActiveStaff": "staff",
              "HasMakerspaceAction": "staff", "IsActiveSuperAdmin": "superadmin", "IsActiveRequester": "signed-in person",
              "DeviceRoutePermission": "a device's key", "SignedServerReadPermission": "a signed API client",
@@ -70,14 +70,16 @@ def actions(path, view):
     if path.startswith(OWN_PAGES) or "AllowAny" in _permissions(view):
         return set()
     seen = set()
-    return set().union(*(_source_actions(base, seen) for base in (view.__mro__ if inspect.isclass(view) else [view])))
+    named = (_source_actions(base, seen) for base in (view.__mro__ if inspect.isclass(view) else [view]))
+    return set().union(*named, *(found & ACTIONS for found in guards(view).values()))
 
 
 def _permissions(view):
     return [getattr(p, "__name__", "") for p in getattr(view, "permission_classes", [])]
 
 
-def audience(path, view):
+def _by_permission(path, view):
+    """The audience the permission classes alone give."""
     names = _permissions(view)
     if path.startswith("/api/v1/webhooks/"):
         return "the provider"
@@ -87,10 +89,41 @@ def audience(path, view):
         return "public"
     if "IsActiveSuperAdmin" in names:
         return "superadmin"
-    if path.startswith("/api/v1/admin/") or actions(path, view):
+    if path.startswith("/api/v1/admin/"):
         return "staff"
     known = [AUDIENCES[name] for name in names if name in AUDIENCES]
     return known[-1] if known else "its own check, see the view"
+
+
+def audience(path, view):
+    """Everyone this route serves, by the check each of its methods really makes, not only by sign-in."""
+    base, found = _by_permission(path, view), set()
+    for checks in guards(view).values() or [set()]:
+        if base in ("the provider", "superadmin", "superadmin, in the Django admin"):
+            found.add(base)
+        elif base == "public":
+            found |= {"signed-in person", ACCOUNT_LESS} if "account-less" in checks else {base}
+        elif checks & {"superadmin", "Space Manager"}:
+            found |= {"superadmin"} if "superadmin" in checks else {"Space Manager"}
+        elif base == "signed-in person" and actions(path, view):
+            found.add("staff")
+        else:
+            found.add(base)
+    return found
+
+
+def group(paths):
+    """{prefix: routes}: the README rows. The prefix ends at the first segment after the space, or at four."""
+    rows = {}
+    for path in paths:
+        parts = path.strip("/").split("/")
+        first = next((i for i, part in enumerate(parts) if part.startswith("{")), None)
+        cut = 4
+        if first is not None:
+            named = "makerspace" in parts[first] or "slug" in parts[first] or parts[first] == "{pk}" and first < 5
+            cut = max(first + 2, 4) if named else first
+        rows.setdefault("/" + "/".join(parts[:cut]), []).append(path)
+    return rows
 
 
 @lru_cache

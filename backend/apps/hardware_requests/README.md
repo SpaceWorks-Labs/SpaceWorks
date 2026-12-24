@@ -19,8 +19,8 @@ Entry points for other apps: `workflow.submit_request`, `workflow.accept_request
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/kiosk-stations` | 5 | signed-in person; public |
-| `/api/v1/public/{makerspace_slug}/tools` | 4 | public |
-| `/api/v1/public/{makerspace_slug}/requests` | 3 | public; signed-in person |
+| `/api/v1/public/{makerspace_slug}/tools` | 4 | signed-in person; account-less only where the space has no member accounts |
+| `/api/v1/public/{makerspace_slug}/requests` | 3 | public; signed-in person; account-less only where the space has no member accounts |
 | `/api/v1/admin/makerspace/{makerspace_id}/requests` | 2 | staff with `ACCEPT_REQUEST`, `RETURN_REQUEST` |
 | `/api/v1/member/makerspaces/{makerspace_id}/waitlist` | 2 | signed-in person |
 | `/api/v1/admin/direct-loans/{pk}/return` | 1 | staff with `RETURN_REQUEST` |

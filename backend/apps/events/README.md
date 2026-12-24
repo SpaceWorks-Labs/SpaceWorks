@@ -20,7 +20,7 @@ has 220 models in all; these are the ones other tables refer to most.
 | `/api/v1/member/makerspaces/{makerspace_id}/events` | 90 | signed-in person |
 | `/api/v1/admin/events/{pk}/certificates` | 15 | staff action, per route: see the view |
 | `/api/v1/admin/events/{pk}/judging-rounds` | 14 | staff action, per route: see the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/events` | 14 | staff with `VIEW_INVENTORY`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/events` | 14 | staff with `ISSUE_REQUEST`, `VIEW_INVENTORY`; some routes check deeper, see the view |
 | `/api/v1/public/{makerspace_slug}/events` | 14 | public; signed-in person |
 | `/api/v1/admin/events/{pk}/roles` | 11 | staff action, per route: see the view |
 | `/api/v1/admin/events/{pk}/mentor-rounds` | 10 | staff action, per route: see the view |

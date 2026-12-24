@@ -17,8 +17,8 @@ Entry points for other apps: `scope_registry.lookup`, `scope_registry.resolve_ta
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/auth/connected-apps` | 2 | signed-in person |
-| `/api/v1/admin/makerspace/{makerspace_id}/oauth-apps` | 1 | staff action, per route: see the view |
-| `/api/v1/admin/oauth-apps/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/oauth-apps` | 1 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/oauth-apps/{pk}` | 1 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/auth/access-token-scopes` | 1 | signed-in person |
 | `/api/v1/auth/access-tokens` | 1 | signed-in person |
 | `/api/v1/auth/access-tokens/{pk}` | 1 | signed-in person |

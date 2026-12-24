@@ -18,7 +18,7 @@ Entry points for other apps: `emit.emit_notification`.
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/notifications/inbox/{makerspace_id}/{pk}` | 4 | signed-in person |
-| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | staff with `MANAGE_MEMBERS` |
 | `/api/v1/member/makerspaces/{makerspace_id}/space-notices` | 3 | signed-in person |
 | `/api/v1/public/{makerspace_slug}/notices` | 2 | public |
 | `/api/v1/notifications/announcements/{makerspace_id}` | 1 | signed-in person |

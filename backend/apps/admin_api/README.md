@@ -16,14 +16,14 @@ Entry points for other apps: none; other apps reuse its permission classes `IsAc
 
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/machine-service/requests` | 19 | staff action, per route: see the view |
+| `/api/v1/admin/machine-service/requests` | 19 | staff with `COLLECT_SERVICE_REQUEST`; some routes check deeper, see the view |
 | `/api/v1/admin/platform` | 13 | superadmin |
-| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY` |
 | `/api/v1/admin/makerspace/{makerspace_id}/email-templates` | 6 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | staff with `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES`, `MANAGE_PRINTING`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | staff with `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES`, `MANAGE_PRINTING` |
 | `/api/v1/admin/users` | 6 | staff with `MANAGE_MAKERSPACE`, `MANAGE_STAFF` |
 | `/api/v1/admin/makerspaces/{makerspace_id}/member-units` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | staff action, per route: see the view |
 | `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
 | `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |

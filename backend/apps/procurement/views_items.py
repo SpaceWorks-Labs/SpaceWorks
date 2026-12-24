@@ -238,6 +238,8 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
             _refuse_if_settled(item, "purchase_recorded", "ledger_entry", force=True)
         if "status" in changes and changes["status"] != item.status:
             _refuse_if_settled(serializer.instance, "purchase_moved_to_inventory", "status")
+            if changes["status"] == ToBuyItem.Status.RECEIVED:
+                access.require_own_unit(self.request.user, item)  # the same step as "bought"
             if ever_received(item) and changes["status"] in OPEN:
                 # Going back would reopen the delete that receiving closed (decision 2209).
                 _refuse_if_settled(item, "purchase_received_status_locked", "received", force=True)

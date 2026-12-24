@@ -7,7 +7,7 @@ from apps.accounts import rbac
 from apps.makerspaces import staff_limits
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models_ledger_entries import LedgerEntry
-from apps.procurement import access
+from apps.procurement import access, views_items
 from apps.procurement.models import ToBuyItem
 from apps.procurement.serializers import ToBuyItemSerializer
 from tests.admin_api.unit_scope_3_support import ACTOR, refused
@@ -68,3 +68,48 @@ def test_a_limited_manager_marks_only_the_units_item_bought():
     assert api.post(url(own), body, format="json").status_code == 200
     for item in (theirs, raised):
         assert authenticated_client(boss).post(url(item), body, format="json").status_code == 200
+
+
+def test_setting_the_status_to_received_asks_the_same_question(monkeypatch):
+    """L3: PATCH reaches "received" too, so it must not be a way around "Mark bought"."""
+    item = _item(created_by_id=9)
+    item.status = "ordered"
+    for name in ("lock_makerspaces", "require_item_switch"):
+        monkeypatch.setattr(views_items, name, lambda *_a, **_k: None)
+    monkeypatch.setattr(views_items, "_scoped_items", lambda _user: NS(select_for_update=lambda: None))
+    monkeypatch.setattr(views_items, "get_object_or_404", lambda *_a, **_k: item)
+    monkeypatch.setattr(views_items, "purchase_recorded", lambda *_a, **_k: False)
+    monkeypatch.setattr(access, "scope_items", lambda *_a: None)
+    monkeypatch.setattr(access, "people_of_own_unit", lambda *_a: {4})
+
+    class Passed(Exception):
+        pass
+
+    def passed(*_a):
+        raise Passed
+
+    monkeypatch.setattr(access, "validate_machine_type", passed)
+    view = NS(request=NS(user=ACTOR), _assert_can_manage=lambda _item: None)
+    save = lambda status: views_items.ToBuyDetailView.perform_update.__wrapped__(
+        view, NS(instance=item, validated_data={"status": status}))
+    assert refused(save, "received")
+    with pytest.raises(Passed):
+        save("approved")
+    item.created_by_id = 4
+    with pytest.raises(Passed):
+        save("received")
+
+
+@pytest.mark.django_db
+def test_a_limited_manager_receives_only_the_units_item():
+    space = space_with("wider3-received")
+    lead = staff_account(space, "received-lead")
+    confine(space, lead, units(space)[0])
+    own, raised = (ToBuyItem.objects.create(makerspace=space, kind="hardware", name=name, created_by=who, status="ordered")
+                   for name, who in (("Own", lead), ("Raised", None)))
+    patch = lambda item: authenticated_client(lead).patch(
+        f"/api/v1/procurement/to-buy/{item.pk}", {"status": "received"}, format="json")
+    assert refused_response(patch(raised))
+    raised.refresh_from_db()
+    assert raised.status == "ordered"
+    assert patch(own).status_code == 200

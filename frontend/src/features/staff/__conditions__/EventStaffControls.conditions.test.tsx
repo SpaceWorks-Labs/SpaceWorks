@@ -32,18 +32,20 @@ describe("certificate verification policy", () => {
     await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(apply);
+    fireEvent.click(screen.getByRole("button", { name: "Allow checking" }));
     expect(await screen.findByText("Verification policy saved.")).toBeVisible();
     const post = api.staffRequest.mock.calls.find(call => call[1]?.method === "POST")!;
     expect(JSON.parse(post[1].body)).toMatchObject({ expected_version: 5, enabled: true, certificate_ids: [] });
   });
-  it("certificate IDs must be unique positive numbers: otherwise it says so and cannot send", async () => {
-    api.staffRequest.mockResolvedValue({ enabled: false, event_version: 5 });
+  it("offers issued certificates by the recipient's name, never a box for numbers", async () => {
+    api.staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/issued/")
+      ? { count: 1, next: null, previous: null, results: [{ id: 3, recipient_name: "Asha Rao", kind_title: "Certificate of attendance", award: "" }] } : { enabled: false, event_version: 5 }));
     show();
-    const apply = await screen.findByRole("button", { name: "Apply verification policy" });
-    await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
-    fireEvent.change(screen.getByLabelText(/Optional existing certificate IDs/), { target: { value: "3, 3" } });
-    expect(screen.getByText("Enter up to 200 unique numeric certificate IDs.")).toBeVisible();
-    expect(apply).toBeDisabled();
+    const box = screen.getByLabelText(/Certificates already issued/);
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.focus(box);
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Asha Rao/ }));
+    expect(screen.getByRole("button", { name: /Remove Asha Rao/ })).toBeVisible();
   });
   it("a stale event version shows the version-conflict sentence and keeps the choice", async () => {
     api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST"
@@ -53,6 +55,7 @@ describe("certificate verification policy", () => {
     await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(apply);
+    fireEvent.click(screen.getByRole("button", { name: "Allow checking" }));
     expect(await screen.findByText(/Someone changed this while you were editing, so it was not saved/)).toBeVisible();
     expect(screen.getByRole("checkbox")).toBeChecked();
   });
@@ -63,6 +66,8 @@ describe("certificate verification policy", () => {
     const apply = await screen.findByRole("button", { name: "Apply verification policy" });
     await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(apply);
+    const stop = screen.getByRole("button", { name: "Stop checking" });
+    fireEvent.click(stop); fireEvent.click(stop);
     await waitFor(() => expect(apply).toBeDisabled());
     expect(api.staffRequest.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
     wait.finish({ enabled: false, event_version: 6 });

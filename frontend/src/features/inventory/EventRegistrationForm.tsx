@@ -25,6 +25,7 @@ import {
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useMemberSession } from "../shop/useShopSpace";
+import { AccountNotice, AccountPanelSection } from "../members/AccountNotice";
 
 /** DEFECTS-UXA B5: `registration_id` names the new place, so success can open its ticket (absent on a decoy or older server). */
 type RegistrationResult = { status: "pending_approval" | "registered" | "waitlisted"; registration_id?: number };
@@ -45,7 +46,8 @@ function failureMessage(error: StructuredApiError | null) {
   if (error.status === 429) return t`Too many registration attempts. Please wait and try again.`;
   if (error.status === 409 && error.code === "registration_closed") return t`Registration for this event is closed.`;
   if (error.status === 409 && error.code === "registration_rejected") return t`Your application was not approved and cannot be resubmitted.`;
-  return error.detail ?? error.message;
+  // persona-fx-public r2 F8: an unknown refusal gets the generic sentence, never the server's own text.
+  return t`The registration could not be submitted.`;
 }
 
 export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, approvalRequired, customForm, audience = "members", tickets = [], promoEnabled = false, ticketRequired = false, currency = "", hostWaiver = null, organisation = "", paymentsHref = "" }: {
@@ -142,15 +144,10 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
   const serverErrors = customAnswerErrors(apiError?.body.custom_answers);
   // UIUX-AUDIT-1.0.0 (UX-A): a signed-out visitor gets the sign-in panel right here, outside the form so the
   // answers stay put; after signing in they press Register again. It used to be a dead-end sentence.
-  const signIn = apiError?.status === 401 || authMode ? <MemberAuthPanel embedded makerspaceSlug={makerspaceSlug} key={authMode ?? "login"} initialMode={authMode ?? "login"}
+  const signIn = apiError?.status === 401 || authMode ? <AccountPanelSection focus={Boolean(authMode)}><MemberAuthPanel embedded makerspaceSlug={makerspaceSlug} key={authMode ?? "login"} initialMode={authMode ?? "login"}
     context={<p className="text-sm text-muted">{t`Sign in to register for this event. Your answers stay on this page.`}</p>}
-    onAuthenticated={() => { registration.reset(); setAuthMode(null); setSession("authenticated"); setSignedInHere(true); }} /> : null;
-  const accountNotice = session === "anonymous" && !signIn ? <div className="grid gap-2 rounded-lg border border-line bg-panel p-3 text-sm">
-    <p>{t`You'll need a free account to register (about 2 minutes).`}</p>
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button min-h-11" onClick={() => setAuthMode("login")}>{t`Sign in`}</button>
-      <button type="button" className="desk-button min-h-11" onClick={() => setAuthMode("signup")}>{t`Create account`}</button>
-    </div></div> : null;
+    onAuthenticated={() => { registration.reset(); setAuthMode(null); setSession("authenticated"); setSignedInHere(true); }} /></AccountPanelSection> : null;
+  const accountNotice = session === "anonymous" && !signIn ? <AccountNotice action="register" onOpen={setAuthMode} /> : null;
 
   return <><form className="grid gap-3 rounded-lg border border-line bg-bg p-4" onSubmit={submit} noValidate>
     <h3 className="title-section">{approvalRequired ? t`Apply` : waitlist ? t`Join the waitlist` : t`Register`}</h3>

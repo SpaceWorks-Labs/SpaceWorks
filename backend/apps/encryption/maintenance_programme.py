@@ -45,6 +45,7 @@ def assert_immutable_maintenance(row, changed, operation_kind):
 
 def encrypt_immutable(row):
     from .crypto import encrypt, is_envelope
+    from .look_alikes import key_history
     from .maintenance import write_legacy_values
     from .preparation import prepared_keys
 
@@ -54,10 +55,10 @@ def encrypt_immutable(row):
     assert_immutable_maintenance(row, [field.field_name for field in fields], "enable_transition")
     tenant_id = makerspace_id_for(row, fields[0])
     active, keys = prepared_keys(tenant_id)
-    values = {}
+    history, values = key_history(tenant_id), {}
     for item in fields:
         raw = row.__dict__.get(item.field_name)
-        if raw not in (None, "") and not is_envelope(raw):
+        if raw not in (None, "") and (not is_envelope(raw) or history.never_sealed(item, raw)):
             values[item.field_name] = encrypt(raw.encode("utf-8"), keys[active.version],
                 key_version=active.version, makerspace_id=tenant_id, table=row._meta.db_table,
                 pk=row.pk, field=item.field_name)

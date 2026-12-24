@@ -7,7 +7,7 @@ from apps.encryption.blind_index import (
     exact_hash,
     event_email_hash,
 )
-from apps.encryption.crypto import decrypt_with_key_loader
+from apps.encryption.look_alikes import open_value
 from apps.encryption.models import PiiBlindIndex
 from apps.encryption.registry import all_fields
 from apps.encryption.search_keys import write_key
@@ -122,12 +122,4 @@ def verify_event_hashes(target, *, batch_size=500):
 
 
 def _normal_plaintext(instance, mapped, envelope, makerspace_id):
-    plaintext = decrypt_with_key_loader(
-        envelope,
-        makerspace_id=makerspace_id,
-        table=instance._meta.db_table,
-        pk=instance.pk,
-        field=mapped.field_name,
-        load_dek=lambda version: services.get_dek(makerspace_id, version),
-    )
-    return plaintext.decode("utf-8") if isinstance(plaintext, bytes) else plaintext
+    return open_value(instance, mapped, envelope, lambda version: services.get_dek(makerspace_id, version))[0]

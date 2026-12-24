@@ -18,14 +18,29 @@ def _values(archive):
     """Every sealed value in the rows the restore inserts; rows it leaves alone do not matter."""
     from apps.encryption.key_references import backup_labels, envelopes_in
 
+    history = _history(archive)
     restored = {*archive.replaced_labels(), *KEPT_LIVE}
     for label in backup_labels():
         if label not in restored:
             continue
         model = apps.get_model(label)
         to_python = model._meta.pk.to_python
-        for version, pk, field, envelope in envelopes_in(label, returning_rows(model, archive)):
+        for version, pk, field, envelope in envelopes_in(label, returning_rows(model, archive), history):
             yield version, model._meta.db_table, to_python(pk), field, envelope
+
+
+def _history(archive):
+    """The space's keys as the backup recorded them: what typed text is told apart with.
+
+    Read from the backup, not from this server: a key this server lost must still refuse the restore.
+    A backup without that record is held to the strict rule.
+    """
+    from apps.encryption.look_alikes import KeyHistory
+
+    recorded = archive.manifest.get("encryption_keys")
+    if not isinstance(recorded, dict) or not isinstance(recorded.get("versions"), list):
+        return KeyHistory()
+    return KeyHistory(recorded.get("encrypted") is not False, frozenset(recorded["versions"]))
 
 
 def required_versions(makerspace, archive):

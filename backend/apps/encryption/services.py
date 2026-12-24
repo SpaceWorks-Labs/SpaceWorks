@@ -14,6 +14,7 @@ from apps.encryption.brokers.aws_kms import AwsKmsBroker
 from apps.encryption.brokers.local import LocalMasterKeyBroker
 from apps.encryption.cache import dek_cache, key_for
 from apps.encryption.crypto import PiiKeyUnavailable, PiiUnavailable
+from apps.encryption.key_references import next_version
 from apps.encryption.models import MakerspaceEncryptionKey
 
 from .preparation import (
@@ -147,7 +148,7 @@ def get_or_create_active_dek(makerspace_id):
             .order_by("-version")
             .first()
         )
-        version = 1 if latest is None else latest.version + 1
+        version = next_version(makerspace.id, 0 if latest is None else latest.version)
         broker = configured_broker()
         wrapped = broker.create_dek(makerspace.id, version)
         key_row = MakerspaceEncryptionKey.objects.create(
@@ -171,15 +172,15 @@ def rotate_dek(makerspace_id):
         current = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace=makerspace, status=MakerspaceEncryptionKey.Status.ACTIVE
         )
-        next_version = current.version + 1
+        new_version = next_version(makerspace.id, current.version)
         broker = configured_broker()
-        wrapped = broker.create_dek(makerspace.id, next_version)
+        wrapped = broker.create_dek(makerspace.id, new_version)
         current.status = MakerspaceEncryptionKey.Status.ROTATED
         current.rotated_at = timezone.now()
         current.save(update_fields=["status", "rotated_at"])
         key_row = MakerspaceEncryptionKey.objects.create(
             makerspace=makerspace,
-            version=next_version,
+            version=new_version,
             wrapped_dek=wrapped.wrapped_dek,
             broker_backend=broker.backend,
             broker_key_id=wrapped.broker_key_id,

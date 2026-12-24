@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.audit.services import record
 from apps.encryption.blind_index import search_key_fingerprint
+from apps.encryption.look_alike_rows import settle_before_encryption
 from apps.encryption.models import PiiBlindIndex, SearchKeyGeneration
 
 
@@ -37,6 +38,9 @@ class Command(BaseCommand):
             from apps.events.models import EventRegistration
             if EventRegistration.objects.filter(email_exact_hash__isnull=False).exists():
                 raise CommandError("Cannot bind a populated event hash installation.")
+            changed, left = settle_before_encryption()
             SearchKeyGeneration.objects.create(generation=1, key_fingerprint=fingerprint, status=SearchKeyGeneration.Status.ACTIVE, activated_at=timezone.now())
-            record(actor, "encryption.search_key_bound", meta={"generation": 1})
+            record(actor, "encryption.search_key_bound", meta={"generation": 1, "changed": changed})
         self.stdout.write("generation=1 bound")
+        for place in left:
+            self.stdout.write(f"typed text that looks encrypted could not be changed: {place}")

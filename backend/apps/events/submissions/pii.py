@@ -11,10 +11,11 @@ from django.conf import settings
 from django.db import connection, transaction
 
 from apps.encryption.mappers import ScopedPiiModelMixin
-from apps.encryption.crypto import decrypt_with_key_loader, encrypt, is_envelope, PiiUnavailable
+from apps.encryption.crypto import encrypt, is_envelope, PiiUnavailable
+from apps.encryption.look_alikes import keys_loader, open_value, settle_typed
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.registry import makerspace_id_for, field_for
-from apps.encryption.events_admission import instance_event_id, require_grant, require_instance, strict_active
+from apps.encryption.events_admission import require_grant, require_instance
 from .errors import SubmissionError
 
 _prepared = ContextVar("event_project_document_keys", default=None)
@@ -103,10 +104,9 @@ class PrivateDocumentMixin(ScopedPiiModelMixin):
             if is_envelope(raw) and connection.in_atomic_block:
                 tenant_id = makerspace_id_for(self, field_for(self, name))
                 _, keys = _keys(tenant_id, on_demand=type(self).pii_on_demand_keys, write=False)
-                plain = decrypt_with_key_loader(raw, makerspace_id=tenant_id, table=self._meta.db_table,
-                    **({"event_id": instance_event_id(self, field_for(self, name)), "_instance": self} if strict_active() else {}),
-                    pk=self.pk, field=name, load_dek=lambda v: keys[v]).decode("utf-8")
-                self.__dict__.setdefault("_pii_plain_values", {})[name] = plain
+                plain, sealed = open_value(self, field_for(self, name), raw, keys_loader(keys))
+                if sealed:  # typed text that only looks encrypted is left to the shared mapper
+                    self.__dict__.setdefault("_pii_plain_values", {})[name] = plain
         value = super().__getattribute__(name)
         if (name in type(self).pii_document_fields and isinstance(value, str)
                 and not self.__dict__.get("_document_saving")):
@@ -133,6 +133,7 @@ class PrivateDocumentMixin(ScopedPiiModelMixin):
         selected = kwargs.get("update_fields")
         names = self._private_names(selected)
         names = {name for name in names if self.__dict__.get(name) not in (None, "")}
+        settle_typed(self, names)
         if settings.PII_ENCRYPTION_ENABLED and names:
             tenant_id = makerspace_id_for(self, field_for(self, next(iter(names))))
             version, keys = _keys(tenant_id, on_demand=type(self).pii_on_demand_keys)
@@ -142,10 +143,11 @@ class PrivateDocumentMixin(ScopedPiiModelMixin):
                 raw = self.__dict__[name]
                 if raw in (None, ""):
                     continue
-                if is_envelope(raw):
-                    plain = decrypt_with_key_loader(raw, makerspace_id=tenant_id, table=self._meta.db_table,
-                        **({"event_id": instance_event_id(self, field_for(self, name)), "_instance": self} if strict_active() else {}),
-                        pk=self.pk, field=name, load_dek=lambda v: keys[v]).decode("utf-8")
+                cached = self.__dict__.get("_pii_plain_values", {})
+                if is_envelope(raw) and name in cached:
+                    plain = cached[name]
+                elif is_envelope(raw):
+                    plain, _sealed = open_value(self, field_for(self, name), raw, keys_loader(keys))
                 else:
                     plain = raw
                 envelope = encrypt(plain.encode(), keys[version], key_version=version,

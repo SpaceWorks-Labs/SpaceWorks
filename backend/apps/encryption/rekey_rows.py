@@ -9,6 +9,7 @@ from django.apps import apps
 from django.db import DatabaseError, connection, transaction
 
 from .crypto import PiiUnavailable, decrypt, encrypt, is_envelope, parse_envelope
+from .look_alikes import key_history
 from .maintenance_programme import IMMUTABLE_LABELS, MANDATORY_SOURCE_LABEL
 from .models import MakerspaceEncryptionKey
 from .models_rotation import KeyRotationJob
@@ -44,11 +45,11 @@ def space_keys(makerspace_id):
     return {row.version: unwrap_dek(row) for row in rows}
 
 
-def _rewrapped(row, label, makerspace_id, to_version, keys):
+def _rewrapped(row, label, makerspace_id, to_version, keys, history):
     updates = {}
     for field in fields_for_label(label):
         raw = row.__dict__.get(field.field_name)
-        if not is_envelope(raw):
+        if not is_envelope(raw) or history.never_sealed(field, raw):
             continue
         version = parse_envelope(raw)[0]
         if version == to_version:
@@ -66,12 +67,13 @@ def reencrypt_rows(job, model, ids):
     keys = space_keys(job.makerspace_id)
     if job.to_version not in keys:
         raise PiiUnavailable()
+    history = key_history(job.makerspace_id)
     label, done, skipped = model._meta.label, 0, 0
     with transaction.atomic():
         assert_mapped_write_allowed(job.makerspace_id)
         for row in model._base_manager.select_for_update().filter(pk__in=ids).order_by("pk"):
             try:
-                updates = _rewrapped(row, label, job.makerspace_id, job.to_version, keys)
+                updates = _rewrapped(row, label, job.makerspace_id, job.to_version, keys, history)
             except (KeyError, PiiUnavailable):
                 skipped += 1  # a version this space can no longer unwrap: left as it is
                 continue

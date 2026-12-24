@@ -80,7 +80,7 @@ ENTRIES = (
     P("encryption.platform_logs_redacted", gettext_noop("Encryption platform logs redacted"),
       ("checkpoint", "count")),
     P("encryption.scoped_pii_decrypted", gettext_noop("Encryption scoped pii decrypted")),
-    P("encryption.search_key_bound", gettext_noop("Encryption search key bound"), ("generation",)),
+    P("encryption.search_key_bound", gettext_noop("Encryption search key bound"), ("changed", "generation")),
     P("encryption.search_key_verified", gettext_noop("Encryption search key verified"), ("generation",)),
     P("encryption.write_fence_closed", gettext_noop("Encryption write fence closed"),
       ("actor_id", "operation_id", "operation_kind")),

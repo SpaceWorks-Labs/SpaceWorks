@@ -8,6 +8,7 @@ from contextlib import ExitStack
 from uuid import UUID
 
 from apps.encryption.crypto import PiiUnavailable, is_envelope
+from apps.encryption.look_alikes import key_history
 from apps.encryption.registry import fields_for_label, registered_labels
 from apps.encryption.maintenance_programme import IMMUTABLE_LABELS, MANDATORY_SOURCE_LABEL, encrypt_immutable
 from apps.encryption.write_fence import fence_operation
@@ -47,6 +48,7 @@ class Command(BaseCommand):
             filters[key] = makerspace_id
         counts = {key: 0 for key in ("plaintext", "encrypted", "empty", "corrupt", "missing_key")}
         checkpoint = options["resume_after_pk"]
+        history = key_history(makerspace_id)
         while True:
             ids = list(model.objects.filter(**filters, pk__gt=checkpoint).order_by("pk").values_list("pk", flat=True)[:options["batch_size"]])
             if not ids:
@@ -64,7 +66,7 @@ class Command(BaseCommand):
                         if raw in ("", None):
                             counts["empty"] += 1
                             continue
-                        if is_envelope(raw):
+                        if is_envelope(raw) and not history.never_sealed(field, raw):
                             try:
                                 # Attribute access authenticates and never falls back to plaintext.
                                 if label == MANDATORY_SOURCE_LABEL:

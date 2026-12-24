@@ -97,5 +97,5 @@ def test_a_space_still_needs_exactly_one_active_key(ready):
 
 def test_the_version_is_read_from_the_envelope_by_the_database():
     sql = str(HardwareRequest.objects.order_by()
-              .values_list("makerspace_id", readiness._named_version("requester_name")).distinct().query)
+              .values_list("makerspace_id", readiness.named_in("requester_name")).distinct().query)
     assert 'SPLIT_PART("hardware_requests_hardwarerequest"."requester_name", :, 4)' in sql

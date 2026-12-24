@@ -9,6 +9,7 @@ from django.db import connection, transaction
 from django.db.models import Max
 
 from .crypto import PiiKeyUnavailable
+from .key_references import next_version
 from .models import MakerspaceEncryptionKey
 from .events_admission import require_grant, strict_active
 
@@ -84,7 +85,8 @@ def prepare_tenant_key(makerspace_id, *, create=True):
             raise PiiKeyUnavailable()
         latest = keys.aggregate(version=Max("version"))["version"] or 0
         broker = configured_broker()
-        wrapped = broker.create_dek(makerspace_id, latest + 1)
+        version = next_version(makerspace_id, latest)
+        wrapped = broker.create_dek(makerspace_id, version)
         with transaction.atomic():
             assert_mapped_write_allowed(makerspace_id)
             space = lock_makerspace(makerspace_id, role="write")
@@ -93,7 +95,7 @@ def prepare_tenant_key(makerspace_id, *, create=True):
             if (keys.aggregate(version=Max("version"))["version"] or 0) != latest:
                 continue
             key = keys.create(
-                makerspace=space, version=latest + 1, wrapped_dek=wrapped.wrapped_dek,
+                makerspace=space, version=version, wrapped_dek=wrapped.wrapped_dek,
                 broker_backend=broker.backend, broker_key_id=wrapped.broker_key_id,
             )
             _audit("encryption.dek_created", space, [key.version])
@@ -121,7 +123,7 @@ def deferred_tenant_key(makerspace_id):
     if active:
         key = active[0]
     else:
-        version = max((row.version for row in rows), default=0) + 1
+        version = next_version(makerspace_id, max((row.version for row in rows), default=0))
         broker = configured_broker()
         wrapped = broker.create_dek(makerspace_id, version)
         key = candidate = MakerspaceEncryptionKey(makerspace_id=makerspace_id, version=version,

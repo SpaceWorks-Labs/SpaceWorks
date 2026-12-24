@@ -106,9 +106,13 @@ def _space_restore_facts(archive, selected_recipients):
     if archive.scope != BackupArchive.Scope.MAKERSPACE:
         return {}
     from apps.tenant_migration.deployment_keys import public_deployment_identity
+    from apps.encryption.look_alikes import key_history
     from .space_restore_plan import FORMAT
+    keys = key_history(archive.makerspace_id)
     return {
         "payload_format": FORMAT,
+        # Which key versions the space ever had: tells typed text from a value whose key is missing.
+        "encryption_keys": {"encrypted": keys.encrypted, "versions": sorted(keys.versions)},
         "trigger": archive.trigger,
         "deployment_id": public_deployment_identity()["deployment_id"],
         "server_restorable": any(

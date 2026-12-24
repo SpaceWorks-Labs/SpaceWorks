@@ -3,11 +3,12 @@
 from django.conf import settings
 from django.db import connection, models, transaction
 
-from apps.encryption.crypto import decrypt_with_key_loader, encrypt, is_envelope
+from apps.encryption.crypto import encrypt, is_envelope
+from apps.encryption.look_alikes import open_value, settle_typed, settle_update
 from apps.encryption.registry import field_for, fields_for, makerspace_id_for
 from apps.encryption.services import get_dek, get_or_create_active_dek
 from apps.encryption.tenant_preparation import mandatory_write_context, prepared_tenant_key
-from .events_admission import instance_event_id, require_instance, strict_active
+from .events_admission import require_instance
 
 
 def _encrypts(item):
@@ -21,15 +22,21 @@ class ScopedPiiQuerySet(models.QuerySet):
 
     def update(self, **kwargs):
         self._guard(kwargs)
-        return super().update(**kwargs)
+        return super().update(**settle_update(self.model, kwargs))
 
     def bulk_update(self, objs, fields, **kwargs):
         self._guard(fields)
+        objs = tuple(objs)
+        for obj in objs:
+            settle_typed(obj, fields)
         return super().bulk_update(objs, fields, **kwargs)
 
     def bulk_create(self, objs, **kwargs):
         if any(_encrypts(item) for item in fields_for(self.model)):
             raise RuntimeError("Mapped PII models require model.save().")
+        objs = list(objs)
+        for obj in objs:
+            settle_typed(obj)
         return super().bulk_create(objs, **kwargs)
 
 
@@ -58,6 +65,13 @@ class ScopedPiiModelMixin(models.Model):
             except (AttributeError, TypeError):
                 mapped = None
             if mapped is not None:
+                if is_envelope(value) and not self._state.adding:
+                    current = self.__dict__.get("_pii_plain_values", {}).get(name)
+                    if value in (current, self.__dict__.get(name)):
+                        return  # the value the row already has
+                    self.__dict__.setdefault("_pii_typed", set()).add(name)
+                elif "_pii_typed" in self.__dict__:
+                    self.__dict__["_pii_typed"].discard(name)
                 for cache_name in (
                     "_pii_plain_values", "_pii_raw_values", "_pii_original_plain_values",
                 ):
@@ -100,11 +114,14 @@ class ScopedPiiModelMixin(models.Model):
             from apps.encryption.crypto import LegacyPlaintextRejected
             raise LegacyPlaintextRejected()
         makerspace_id = makerspace_id_for(self, field)
-        decrypted = decrypt_with_key_loader(
-            value, makerspace_id=makerspace_id, table=self._meta.db_table,
-            **({"event_id": instance_event_id(self, field), "_instance": self} if strict_active() else {}),
-            pk=self.pk, field=name, load_dek=lambda version: get_dek(makerspace_id, version, mandatory=field.encryption_required),
-        ).decode("utf-8")
+        decrypted, sealed = open_value(
+            self, field, value, lambda version: get_dek(makerspace_id, version, mandatory=field.encryption_required))
+        if not sealed:
+            # Typed text that only looks encrypted: plain text, under the rules for plain text.
+            if _encrypts(field) and not self._state.adding and not settings.PII_ENCRYPTION_DUAL_READ:
+                from apps.encryption.crypto import LegacyPlaintextRejected
+                raise LegacyPlaintextRejected()
+            return decrypted
         plain[name] = decrypted
         self.__dict__.setdefault("_pii_raw_values", {})[name] = value
         self.__dict__.setdefault("_pii_original_plain_values", {})[name] = decrypted
@@ -124,6 +141,8 @@ class ScopedPiiModelMixin(models.Model):
                 for name in fields:
                     cache.pop(name, None)
         result = super().refresh_from_db(using=using, fields=fields, **kwargs)
+        self.__dict__.get("_pii_typed", set()).difference_update(
+            [item.field_name for item in fields_for(self)] if fields is None else fields)
         # The copy goes through getattr, which decrypts mapped values. Put the stored
         # envelopes back for the refreshed mapped fields (and drop their now-stale
         # plaintext cache), or a later read would see persisted plaintext and, for
@@ -171,6 +190,10 @@ class ScopedPiiModelMixin(models.Model):
     def _mapped_write_fence_makerspace_id(self):
         return makerspace_id_for(self, fields_for(self)[0])
 
+    def full_clean(self, exclude=None, **kwargs):
+        settle_typed(self, {field.field_name for field in fields_for(self)} - set(exclude or ()))
+        return super().full_clean(exclude=exclude, **kwargs)
+
     def save(self, *args, **kwargs):
         if settings.PII_ENCRYPTION_ENABLED and not fields_for(self):
             # Backstop for the fail-OPEN gap; see UnmappedPiiModel. Every mixin
@@ -183,6 +206,7 @@ class ScopedPiiModelMixin(models.Model):
         update_fields = kwargs.get("update_fields")
         update_fields = None if update_fields is None else set(update_fields)
         is_new = self._state.adding
+        settle_typed(self, update_fields)
         if (settings.PII_ENCRYPTION_ENABLED and self._requires_mapped_write_fence(update_fields, is_new=is_new)
                 and not self._is_platform_plain_row()):
             # Only a write of mapped columns needs key custody; a status-only
@@ -222,22 +246,24 @@ class ScopedPiiModelMixin(models.Model):
                 if not _encrypts(item):
                     continue
                 raw = self.__dict__.get(item.field_name, "")
+                makerspace_id = makerspace_id_for(self, item)
                 if is_envelope(raw):
-                    # Loaded ciphertext not reassigned in memory: prefer the cached decrypt.
-                    plaintext = self.__dict__.get("_pii_plain_values", {}).get(item.field_name, raw)
+                    # Loaded ciphertext not reassigned in memory: prefer the cached decrypt. Text that
+                    # only looks encrypted comes back as itself and is encrypted below like other text.
+                    cached = self.__dict__.get("_pii_plain_values", {})
+                    plaintext = cached[item.field_name] if item.field_name in cached else open_value(
+                        self, item, raw,
+                        lambda version: get_dek(makerspace_id, version, mandatory=item.encryption_required))[0]
                 else:
                     # A direct `obj.field = value` (or restored plaintext) is the source of
                     # truth; the decrypt cache may be stale after reassignment, so never
                     # prefer it over the current in-memory plaintext.
                     plaintext = raw
-                makerspace_id = makerspace_id_for(self, item)
                 original = self.__dict__.get("_pii_original_plain_values", {}).get(item.field_name)
                 raw_saved = self.__dict__.get("_pii_raw_values", {}).get(item.field_name)
                 if raw_saved and plaintext == original:
                     encrypted[item.field_name] = raw_saved
                 else:
-                    if is_envelope(plaintext):
-                        plaintext = decrypt_with_key_loader(plaintext, makerspace_id=makerspace_id, table=self._meta.db_table, pk=self.pk, field=item.field_name, **({"event_id": instance_event_id(self, item), "_instance": self} if strict_active() else {}), load_dek=lambda version: get_dek(makerspace_id, version, mandatory=item.encryption_required)).decode("utf-8")
                     if plaintext not in ("", None):
                         if item.encryption_required:
                             active = prepared_tenant_key(makerspace_id)

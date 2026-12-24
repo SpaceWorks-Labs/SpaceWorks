@@ -46,6 +46,7 @@ from apps.maintenance.exceptions import (
 )
 from apps.machines.member_scope_errors import MemberMachineScopeConflict
 from apps.encryption.crypto import PiiUnavailable
+from apps.encryption.look_alikes import ReservedText
 from apps.encryption.write_fence import PiiWriteFenced
 from apps.presence.guard import (
     MemberPresenceRequired,
@@ -89,6 +90,10 @@ _EXCEPTION_MAP = {
         status.HTTP_403_FORBIDDEN,
         "presence_required",
         "An active presence session is required.",
+    ),
+    ReservedText: (
+        status.HTTP_400_BAD_REQUEST, "reserved_text",
+        "Text cannot start with an encrypted value's prefix. Change the beginning and try again.",
     ),
     PiiWriteFenced: (
         status.HTTP_503_SERVICE_UNAVAILABLE,

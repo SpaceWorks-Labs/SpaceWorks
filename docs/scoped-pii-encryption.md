@@ -87,6 +87,11 @@ bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role man
 bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py check
 ```
 
+The command also looks for typed text that starts like an encrypted value and names
+a key the space already has. It puts one space in front, because after this point
+such text could not be told from a damaged value. It prints every place it could not
+change (an append-only record). A value that opens with its key is never touched.
+
 The command is idempotent only for the same fingerprint and sole active
 generation. Treat any mismatch as an incident: keep the fence closed, restore
 the intended secret, and rerun readiness. Exercise an all-DEK preflight on a

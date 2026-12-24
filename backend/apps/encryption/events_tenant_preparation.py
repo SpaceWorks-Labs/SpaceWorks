@@ -10,6 +10,7 @@ from django.db import connection
 
 from .crypto import PiiKeyUnavailable, PiiUnavailable
 from .events_admission import require_admitted
+from .key_references import next_version
 from .models import MakerspaceEncryptionKey
 
 
@@ -33,7 +34,7 @@ def deferred_tenants(tenants, *, provision_tenants=None):
             if active or (provision_tenants is not None and tenant_id not in provision_tenants):
                 prepared[tenant_id] = (next(iter(active), None), keys, tuple(_identity(row) for row in retained))
             else:
-                version = max((row.version for row in rows), default=0) + 1
+                version = next_version(tenant_id, max((row.version for row in rows), default=0))
                 broker = configured_broker()
                 wrapped = broker.create_dek(tenant_id, version)
                 candidate = MakerspaceEncryptionKey(makerspace_id=tenant_id, version=version,

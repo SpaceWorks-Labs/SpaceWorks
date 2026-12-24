@@ -68,7 +68,7 @@ export const unitsApi = {
   reviews: (id: number, page = 1) => staffRequest<{ count: number; results: ImportReviewRow[] }>(
     `${space(id)}/member-import-reviews${page > 1 ? `?page=${page}` : ""}`),
   decideReview: (id: number, importedId: number, decision: "approve" | "reject") =>
-    staffRequest<{ id: number; review_status: string }>(`${space(id)}/member-import-reviews/${importedId}/${decision}`, { method: "POST" }),
+    staffRequest<{ id: number; review_status: string; invited?: boolean }>(`${space(id)}/member-import-reviews/${importedId}/${decision}`, { method: "POST" }),
 };
 
 /** The unit tree of a space. `enabled` false (switch off, no access) never asks. */

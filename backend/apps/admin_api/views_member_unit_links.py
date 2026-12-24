@@ -166,7 +166,8 @@ class _ReviewDecision(APIView):
         space = staff_space(request.user, makerspace_id, "units", MEMBERS)
         get_object_or_404(_reviews_qs(request, space), imported_id=imported_id)
         row = type(self).decide(request.user, space, imported_id)
-        return Response({"id": row.imported_id, "review_status": row.review_status})
+        return Response({"id": row.imported_id, "review_status": row.review_status,
+                         "invited": getattr(row, "invited", False)})
 
 
 class MemberImportReviewApproveView(_ReviewDecision):

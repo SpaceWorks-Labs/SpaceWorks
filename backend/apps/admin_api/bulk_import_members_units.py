@@ -87,6 +87,7 @@ def approve_review(actor, space, imported_id):
                 "makerspace": space, "unit": row.unit})
         row.review_status, row.reviewed_at = REVIEW.APPROVED, timezone.now()
         row.save(update_fields=["review_status", "reviewed_at"])
+        row.invited = invited  # no invitation when the person already has an open request
         audit.record(actor, "member_unit.import_reviewed", makerspace=space, target=imported,
                      meta={"imported_member_id": imported.pk, "unit_id": row.unit_id, "decision": "approved",
                            "invited": invited})

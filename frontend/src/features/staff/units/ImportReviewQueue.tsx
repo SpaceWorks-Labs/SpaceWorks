@@ -10,6 +10,7 @@ import { unitErrorText, unitKeys, unitsApi, useMemberUnits, type ImportReviewRow
 import { LogoLoader } from "../../../components/LogoLoader";
 import { StructuredApiError, isRetryable } from "../../../lib/api/errors";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * The unit lead's queue for imports run in verify mode: approve sends the normal invitation, reject
@@ -55,6 +56,8 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
         </div>} />;
     })}</div>
     <Pagination page={page} pageSize={24} count={count} totalPages={Math.ceil(count / 24)} onChange={setPage} />
+    {decide.data && decide.variables?.decision === "approve" ? <LiveStatus className="mt-2 text-sm text-ink">
+      {decide.data.invited === false ? t`Approved. No invitation was sent: this person already has an open request.` : t`Approved and invited.`}</LiveStatus> : null}
     {decide.error && !rejecting ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)}
       onRetry={isRetryable(decide.error) ? () => { if (decide.variables) decide.mutate(decide.variables); } : undefined} /></div> : null}
     {/* UX-B P2: a reject cancels the row for good, so it is confirmed; a refusal shows inside the dialog. */}

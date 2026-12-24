@@ -90,3 +90,4 @@ class MemberImportReviewSerializer(serializers.Serializer):
 class ReviewDecisionSerializer(serializers.Serializer):
     id = serializers.IntegerField(help_text="The ImportedMember id.", min_value=1, max_value=9223372036854775807)
     review_status = serializers.CharField(max_length=32)
+    invited = serializers.BooleanField(help_text="Whether an invitation went out.")

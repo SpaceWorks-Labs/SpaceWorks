@@ -69,7 +69,6 @@ SUBJECT_PATHS = {
     "machines.MachineAccessGrant": ("member",),  # decision 319: the member's own machine access
     "machines.SupervisedParticipant": ("user",),
     "machines.SupervisedUse": ("user",),
-    "maintenance.Incident": ("involved_user", "sponsor_user"),  # not the reporter: authorship is not ownership
     "machines.ServiceRequestFile": ("owner_user",),
     "machines.ServiceRequestConsumption": ("service_request__member",),
     "makerspaces.MakerspaceMembership": ("user",),
@@ -88,7 +87,7 @@ SUBJECT_PATHS = {
     "payments.ManualSettlement": ("payment__member",),
     "payments.Refund": ("payment__member",),
     "payments.RefundCase": ("payment__member",),
-    "presence.PresenceSession": ("member",),
+    "presence.PresenceSession": ("member", "account"),
 }
 from apps.tenant_migration.catalog_p2_bookings import SUBJECT_PATHS as _P2_BOOKING_SUBJECTS
 SUBJECT_PATHS.update(_P2_BOOKING_SUBJECTS)
@@ -102,6 +101,10 @@ from .classification_member_answers import SUBJECT_PATHS as _MEMBER_ANSWERS_SUBJ
 SUBJECT_PATHS.update(_MEMBER_ANSWERS_SUBJECTS)
 from .subject_person_paths import PATHS as _PERSON_PATHS, REACHED_THROUGH, reached_through_ids  # noqa: E402
 SUBJECT_PATHS.update(_PERSON_PATHS)
+from .subject_people_roles import PARTS  # noqa: E402
+# A second person on a row: the path selects it, ``PARTS`` says which columns they get.
+for _label, _parts in PARTS.items():
+    SUBJECT_PATHS[_label] = (*SUBJECT_PATHS.get(_label, ()), *_parts)
 
 
 def subject_query(model, user, makerspace_id):

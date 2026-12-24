@@ -22,7 +22,8 @@ from .datasets import DATASETS
 from .fields import EXTERNAL_REFERENCES
 from .runner import ExportDeadlineExceeded
 from .subject_left_out import left_out_report
-from .subject_person_paths import own_rows
+from .subject_people_roles import allowed_columns, person_or_role
+from .subject_person_paths import own_rows, own_value
 from .subject_private_columns import hidden_columns
 from .subject_selectors import subject_query
 from .types import Fidelity, Redacted
@@ -40,9 +41,10 @@ def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
         subject_ids = {subject_id}
     result = {}
     hidden = hidden_columns(dataset.model, row, subject_ids)
+    allowed = allowed_columns(dataset.model, row, subject_ids)
     for column in dataset.columns:
         source = column.sources[0]
-        if source in hidden:
+        if source in hidden or (allowed is not None and source not in allowed):
             continue
         if dataset.model == "makerspaces.GuestPass" and source == "issuing_intent":
             continue
@@ -57,9 +59,7 @@ def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
             continue
         value = source_value(row, source)
         model_field = row._meta.get_field(source)
-        related = getattr(model_field, "related_model", None)
-        if related is not None and related._meta.label == "accounts.User":
-            value = value if value in subject_ids else None
+        value = person_or_role(dataset.model, row, model_field, value, subject_ids)
         if source.endswith("_actor_snapshot"):
             value = None
         if (dataset.model, source) in EXTERNAL_REFERENCES:
@@ -80,6 +80,8 @@ def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
         result[column.name] = transform_value(
             dataset.model, source, disposition, value, row=row,
         )
+    if dataset.model == "makerspaces.MinorProfile" and row.user_id in subject_ids:
+        result["guardian_recorded"] = bool(row.guardian_user_id or row.guardian_name)
     return result
 
 
@@ -130,7 +132,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                             raise ExportDeadlineExceeded(label, sum(counts.values()) + count)
                         if count:
                             output.write(b",")
-                        value = runtime_record(label, row)
+                        value = runtime_record(label, row, subject_ids)
                         output.write(json.dumps(value, cls=DjangoJSONEncoder).encode())
                         count += 1
                     output.write(b"]")
@@ -144,7 +146,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                             raise ExportDeadlineExceeded(label, sum(counts.values()) + count)
                         if count:
                             output.write(b",")
-                        value = {name: getattr(row, name) for name in fields}
+                        value = {name: own_value(label, row, name) for name in fields}
                         output.write(json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False).encode())
                         count += 1
                     output.write(b"]")

@@ -7,7 +7,7 @@ from apps.encryption.registry import SOURCE_FIELDS
 
 def test_l3a_models_have_subject_selectors_that_resolve():
     expected = {
-        "maintenance.Incident": ("involved_user", "sponsor_user"),
+        "maintenance.Incident": ("reporter", "involved_user", "sponsor_user"),
         "machines.SupervisedParticipant": ("user",),
         "machines.SupervisedUse": ("user",),
         "machines.GuestCertificationGrant": ("user",),

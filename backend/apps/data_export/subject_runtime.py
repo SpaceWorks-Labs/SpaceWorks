@@ -12,7 +12,7 @@ RUNTIME_FIELDS = {
     "integrations.NotificationEnvelope": ("id", "makerspace_id", "feature", "stream", "event", "audience", "scope", "message_body", "source_kind", "source_id", "revision", "timing_policy", "available_at", "processed_at", "created_at"),
     "integrations.NotificationDelivery": ("id", "makerspace_id", "envelope_id", "channel", "provider", "state", "attempt_count", "ambiguous_count", "next_attempt_at", "last_error", "created_at", "updated_at"),
     "integrations.NotificationEndpoint": ("id", "makerspace_id", "channel", "provider", "destination", "provider_subject", "verification_state", "verified_at", "consented_at", "consent_version", "revoked_at", "last_inbound_at", "created_at"),
-    "integrations.MessagingDelivery": ("id", "makerspace_id", "channel", "audience", "feature", "event", "context", "status", "progress_rank", "skip_reason", "error_code", "attempts", "estimated_segments", "billed_segments", "created_at", "accepted_at", "sent_at", "delivered_at", "read_at", "failed_at"),
+    "integrations.MessagingDelivery": ("id", "makerspace_id", "channel", "audience", "feature", "event", "status", "progress_rank", "skip_reason", "error_code", "attempts", "estimated_segments", "billed_segments", "created_at", "accepted_at", "sent_at", "delivered_at", "read_at", "failed_at"),
     "accounts.DeviceActivityDay": ("id", "makerspace_id", "platform", "app_version", "local_day", "created_at"),
     "accounts.WebSessionActivityDay": ("id", "makerspace_id", "local_day", "created_at"),
     "notifications.MemberPushDelivery": ("id", "platform", "provider_source", "status", "attempts", "sent_at", "created_at"),
@@ -63,7 +63,9 @@ def runtime_projections(user, makerspace_id):
             yield label, runtime_subject_query(model, user, makerspace_id).order_by("pk").only(*fields)
 
 
-def runtime_record(label, row):
+def runtime_record(label, row, subject_ids=()):
     # Model getters apply scoped PII decryption for the proven subject. values()
     # would put ciphertext into their export instead of the readable personal data.
-    return {name: getattr(row, name) for name in RUNTIME_FIELDS[label]}
+    from .subject_private_columns import hidden_columns
+    hidden = hidden_columns(label, row, subject_ids)
+    return {name: getattr(row, name) for name in RUNTIME_FIELDS[label] if name not in hidden}

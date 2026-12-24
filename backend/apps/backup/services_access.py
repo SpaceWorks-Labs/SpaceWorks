@@ -1,7 +1,7 @@
 """Download-token and retained-byte lifecycle for completed archives."""
 from django.utils.translation import gettext
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 
 import hashlib
@@ -113,7 +113,8 @@ def purge_expired_archives(limit=100):
     re-selecting them every run let 100 of them starve every newer expired archive of
     pruning forever. Non-terminal rows are never pruned underneath a running build.
     """
-    archives = _prunable_archives().order_by("expires_at", "pk")[:limit]
+    # In turn: one whose bytes cannot be deleted, or whose newer backup cannot be read, stays expired.
+    archives = rotation.turn(_prunable_archives(), "expired-archives", limit)
     checked = {}
     return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives")
                if _may_go(archive, checked))

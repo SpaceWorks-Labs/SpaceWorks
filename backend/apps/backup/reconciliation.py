@@ -1,5 +1,5 @@
 """Idempotent recovery for every remote promotion crash boundary."""
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 
 import logging
@@ -36,16 +36,15 @@ def reconcile_artifact_uploads(limit=50):
 
 def _reconcile_artifact_uploads(limit):
     limit = bounded.limit(limit)
-    ids = list(
+    # Both passes take turns: an artifact whose storage keeps failing must not hold back the others.
+    ids = rotation.take(
         BackupArtifactLedger.objects.filter(
             state__in=(
                 BackupArtifactLedger.State.PENDING,
                 BackupArtifactLedger.State.STAGING_VERIFIED,
                 BackupArtifactLedger.State.FINAL_VERIFIED,
             )
-        )
-        .order_by("created_at")
-        .values_list("artifact_id", flat=True)[:limit]
+        ), "backup-artifact-upload", limit, field="artifact_id",
     )
     reconciled = 0
     for artifact_id in bounded.items(ids):
@@ -64,14 +63,14 @@ def _reconcile_artifact_uploads(limit):
                 extra={"artifact_id": str(artifact_id)},
             )
         reconciled += 1
-    for row in bounded.page(BackupArtifactLedger.objects.filter(
+    for row in bounded.page(rotation.turn(BackupArtifactLedger.objects.filter(
         state__in=(
             BackupArtifactLedger.State.AVAILABLE,
             BackupArtifactLedger.State.SUPERSEDED,
             BackupArtifactLedger.State.FAILED,
         ),
         cleanup_pending=True,
-    ).order_by("created_at")[:limit], "artifact-cleanup"):
+    ), "backup-artifact-cleanup", limit), "artifact-cleanup"):
         staging_deleted = storage.delete_archive(row.staging_locator)
         final_deleted = (
             True

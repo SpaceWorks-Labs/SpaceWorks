@@ -1,7 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
 import { Link, useLocation } from "react-router-dom";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
+import { useContext } from "react";
 import { formatDate } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { staffPathState, staffTabPath } from "../staffTabs";
 import type { ActiveLoan } from "./ScannerPanelTypes";
 
@@ -10,7 +12,9 @@ export function ScannerActiveLoan({ loan }: { loan: ActiveLoan }) {
   const { pathname } = useLocation();
   const guest = pathname.startsWith("/guest-admin");
   const slug = staffPathState(pathname, guest).makerspaceSlug || null;
-  const due = loan.due_at ? formatDate(loan.due_at) : "";
+  // The due day is the space's (decision 2306): near midnight the reader's calendar can show another day.
+  const zone = useContext(StaffListContext).makerspace?.timezone;
+  const due = loan.due_at ? formatDate(loan.due_at, { dateStyle: "medium", timeZone: zone }) : "";
   // persona-fx-lending-r2 F5: each loan goes back through its own return surface. A direct handout and a self-checkout
   // loan are both returned by staff from the Direct handouts row (decision 2177, persona-fx-lending-r3 F3).
   const href = (loan.source === "direct" || loan.source === "self_checkout") && loan.loan_id

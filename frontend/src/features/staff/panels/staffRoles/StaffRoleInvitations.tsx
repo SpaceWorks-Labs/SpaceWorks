@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill, PagePager } from "../../../../components/ui";
@@ -22,7 +23,7 @@ export function StaffRoleInvitations({ space, data, page, onPage, onChanged, onN
     {data.results.map(row => {
       const open = !row.accepted_at && !row.revoked_at;
       return <ListRow key={row.id} title={row.email} identity={{ kind: "avatar", name: row.email, seed: `invite-${row.id}` }}
-        meta={<>{row.role_name}{open ? <> {t` · Expires `}<RelativeTime date={row.expires_at} /></> : null}</>}
+        meta={<>{row.role_name}{open ? <>{" · "}<Trans>Expires <RelativeTime date={row.expires_at} inline /></Trans></> : null}</>}
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={invitationState(row)} tone={row.accepted_at ? "success" : open && !isExpired(row) ? "accent" : "neutral"} />
           {open ? <>
@@ -34,7 +35,7 @@ export function StaffRoleInvitations({ space, data, page, onPage, onChanged, onN
           </> : null}
         </div>} />;
     })}
-    <PagePager page={page} setPage={onPage} next={data.next} />
+    <PagePager page={page} setPage={onPage} count={data.count} next={data.next} />
   </div>;
 }
 

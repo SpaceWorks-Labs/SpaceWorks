@@ -86,7 +86,7 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
           </div>
         </li>)}
       </ul>
-      <MembershipPagination label={t`volunteer hours`} page={page} next={hours.data?.next} previous={hours.data?.previous} fetching={hours.isFetching} onPage={setPage} />
+      <MembershipPagination label={t`volunteer hours`} page={page} count={hours.data?.count} next={hours.data?.next} previous={hours.data?.previous} fetching={hours.isFetching} onPage={setPage} />
     </section>
     {hours.isSuccess ? <form aria-label={t`Log hours for a member`} className="grid gap-3 rounded-2xl border border-line p-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <h3 className="title-section">{t`Log hours for a member`}</h3>

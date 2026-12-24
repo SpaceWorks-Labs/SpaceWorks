@@ -68,7 +68,7 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
     changing.current = true;
     change.mutate(input);
   };
-  const paging = <PagePager page={page} setPage={setPage} next={views.data?.next} />;
+  const paging = <PagePager page={page} setPage={setPage} count={views.data?.count} next={views.data?.next} />;
   const mine = (views.data?.results ?? []).filter(view => view.owner_username === ownerName);
   const deleteName = deleteTarget?.name ?? "";
   const canSave = !save.isPending && Boolean(name.trim());

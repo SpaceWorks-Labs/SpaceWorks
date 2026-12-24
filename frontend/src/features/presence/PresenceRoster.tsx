@@ -59,7 +59,7 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
       error={checkOut.error ? new Error(presenceErrorText(checkOut.error).text) : undefined}
       onCancel={() => { setLeaving(null); checkOut.reset(); }}
       onConfirm={() => { if (leaving) checkOut.mutate(leaving.account_id); }} />
-    <MembershipPagination label={t`present people`} page={page} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
+    <MembershipPagination label={t`present people`} page={page} count={roster.data?.count} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
     {related ? <PresenceRelatedDialog makerspaceId={makerspaceId} accountId={related.account_id} name={related.display_name} onClose={() => setRelated(null)} /> : null}
     {checkInOpen ? <StaffCheckInDialog makerspaceId={makerspaceId} presets={presets} onClose={() => setCheckInOpen(false)} onDone={() => { setCheckInOpen(false); void refresh(); }} /> : null}
   </section>;

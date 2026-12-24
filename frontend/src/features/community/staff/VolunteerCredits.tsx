@@ -39,6 +39,6 @@ export function VolunteerCredits({ makerspaceId }: { makerspaceId: number }) {
     {confirming !== null && credits.isSuccess ? <ConfirmDialog open tone="danger" title={t`Void`} confirmLabel={voidCredit.error && isRetryable(voidCredit.error) ? t`Retry` : t`Void`}
       message={t`The credit will stay in history and can no longer be applied to a charge.`} pending={voidCredit.isPending} error={voidCredit.error}
       onCancel={() => setConfirming(null)} onConfirm={() => voidCredit.mutate(confirming)} /> : null}
-    <MembershipPagination label="credits" page={page} next={credits.data?.next} previous={credits.data?.previous} fetching={credits.isFetching} onPage={setPage} />
+    <MembershipPagination label="credits" page={page} count={credits.data?.count} next={credits.data?.next} previous={credits.data?.previous} fetching={credits.isFetching} onPage={setPage} />
   </section>;
 }

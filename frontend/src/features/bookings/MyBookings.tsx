@@ -130,7 +130,7 @@ function OwnBookings({ slug, recipient, canReport, canReportMachines, initialPer
       {hostWarning ? <p className="mt-2 text-sm font-medium text-warn-ink" role="alert">{hostedEventText(hostWarning)}{" "}{t`Cancelling removes the event's room; the organizers are told.`}</p> : null}
       {cancelError ? <ErrorBlock className="mt-3" error={cancelError} /> : null}
     </Modal> : null}
-    {bookings.data ? <PagePager page={page} setPage={setPage} next={bookings.data.next} disabled={bookings.isFetching} /> : null}
+    {bookings.data ? <PagePager page={page} setPage={setPage} count={bookings.data.count} next={bookings.data.next} disabled={bookings.isFetching} /> : null}
     </Tabs>
   </section>;
 }

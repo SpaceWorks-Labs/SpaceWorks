@@ -198,7 +198,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
         onTerms={() => setTermsMember(row)}
       />)}
       {roster.isSuccess && !rosterRows.length ? <EmptyState message={t`No members on this page. Invite someone or try another filter.`} /> : null}
-      <MembershipPagination label="members" page={rosterPage} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setRosterPage} />
+      <MembershipPagination label="members" page={rosterPage} count={roster.data?.count} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setRosterPage} />
     </section> : null}
     {tab === "requests" ? <Panel title={membershipEnabled ? t`Membership requests` : t`Invitations`}>
       {memberRole ? <p className="text-sm text-muted">{t`Approve as ${ph({ memberRoleName: memberRole.name })}`}</p> : null}
@@ -215,7 +215,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
       {requests.isLoading ? <LogoLoader label={t`Loading requests…`} size={48} className="min-h-16 py-3" /> : null}
       {requests.isError ? <p role="alert" className="text-sm text-danger">{membershipErrorText(requests.error)}</p> : null}
       {requests.isSuccess && !requestRows.length ? <p className="text-sm text-muted">{requestSearch || list.values.requestState ? t`No applications match. Try another stage or search.` : t`No membership requests yet. New applications and invitations appear here.`}</p> : null}
-      <MembershipPagination label="requests" page={requestPage} next={requests.data?.next} previous={requests.data?.previous} fetching={requests.isFetching} onPage={setRequestPage} /></Panel> : null}
+      <MembershipPagination label="requests" page={requestPage} count={requests.data?.count} next={requests.data?.next} previous={requests.data?.previous} fetching={requests.isFetching} onPage={setRequestPage} /></Panel> : null}
     {membershipEnabled && tab === "requests" ? <InvitationRequestsSection makerspaceId={makerspaceId} roles={grantableRoles} /> : null}
     {membershipEnabled && canManageMakerspace && tab === "plans" ? <><FinancialYearSetting makerspaceId={makerspaceId} canEdit={canManageMakerspace} /><MembershipPlansSection makerspaceId={makerspaceId} features={enabledFeatures} /></> : null}
     {presenceEnabled && tab === "presence" ? presencePolicy.isSuccess

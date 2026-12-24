@@ -50,7 +50,7 @@ export function BookingDiscoverPage() {
           meta={<><span>{[row.makerspace_name, row.location].filter(Boolean).join(" · ")}</span>
             {row.description ? <span className="mt-1 block line-clamp-2">{row.description}</span> : null}</>} />)}
         {!query.data.count ? <EmptyState message={t`No bookable rooms or machines match. Try another search, place or kind.`} /> : null}
-        <PagePager page={page} setPage={setPage} next={query.data.next} />
+        <PagePager page={page} setPage={setPage} count={query.data.count} next={query.data.next} />
       </section> : null}
     </div>
   </PublicLayout>;

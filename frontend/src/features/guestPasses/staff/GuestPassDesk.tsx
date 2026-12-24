@@ -86,7 +86,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
     </ul>
     {stamp.error ? <ErrorText message={guestErrorText(stamp.error)}
       onRetry={isRetryable(stamp.error) && stamp.variables !== undefined ? () => stamp.mutate(stamp.variables!) : undefined} /> : null}
-    <MembershipPagination label={t`guest passes`} page={page} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
+    <MembershipPagination label={t`guest passes`} page={page} count={roster.data?.count} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
     {dialog && roster.isSuccess ? <GuestPassIssueDialog makerspaceId={makerspaceId} mode={dialog} onClose={() => setDialog(null)} /> : null}
     {revoking && roster.isSuccess ? <Modal open title={t`Withdraw ${ph({ holderName: revoking.pass.holder_name || revoking.pass.holder_email })}'s pass`}
       busy={revoke.isPending} onClose={() => setRevoking(null)}>

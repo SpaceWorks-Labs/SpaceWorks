@@ -106,7 +106,7 @@ export function EventDiscoverPage() {
             {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{plural(ph({ registrationCount: row.registration_count }), { one: "# registered", other: "# registered" })}</span> : null}
           </div>} />)}
         {!query.data.results.length ? <EmptyState message={t`No events match. Try another search or date, or check back soon.`} /> : null}
-        <PagePager page={page} setPage={next => commit(filters, next)} next={query.data.next} />
+        <PagePager page={page} setPage={next => commit(filters, next)} count={query.data.count} next={query.data.next} />
       </section> : null}
     </div>
   </PublicLayout>;

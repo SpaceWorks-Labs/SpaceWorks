@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { expectNoA11yViolations } from "../../test/axe";
+import { StructuredApiError } from "../../lib/api/errors";
 import { InvitationRequestsSection, sortInvitationRequests } from "./InvitationRequestsSection";
 import type { InvitationRequest } from "./membershipPlansApi";
 
@@ -59,6 +60,22 @@ describe("InvitationRequestsSection", () => {
     expect(screen.getAllByRole("button", { name: /^Decline / })).toHaveLength(2);
 
     await expectNoA11yViolations(container);
+  });
+
+  it("goes back to page 1 when the last request on page 2 is declined (screens-06-r2 F4)", async () => {
+    let declined = false;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (options?.method === "POST") { declined = true; return { ...rows[1], status: "declined" }; }
+      if (!/[?&]page=2/.test(path)) return { count: declined ? 24 : 25, pending_count: 1, results: [rows[2]] };
+      if (declined) throw new StructuredApiError(404, { detail: "Invalid page.", code: "not_found" });
+      return { count: 25, pending_count: 1, results: [rows[1]] };
+    });
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Decline Ada Lovelace" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Decline request" }));
+    expect((await screen.findAllByText("linus@example.com"))[0]).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("translates status pills with the active catalogue and shows a separate count", async () => {

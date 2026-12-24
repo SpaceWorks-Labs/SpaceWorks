@@ -18,9 +18,11 @@ from apps.makerspaces.models import MakerspaceMembership
 
 
 def _membership(actor, makerspace, membership_id):
+    from apps.makerspaces.staff_limits import narrow_staff_rows
     # Machine scopes hang off staff-track rows (one account per person).
     rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE,
-                               MakerspaceMembership.staff_tracks.all())
+                               MakerspaceMembership.staff_tracks.filter(makerspace=makerspace))
+    rows = narrow_staff_rows(rows, actor, makerspace.pk)  # 2240: another unit's staff look missing
     return get_object_or_404(rows.select_related("assigned_role").prefetch_related(
         additional_roles_prefetch(),
     ), pk=membership_id, makerspace=makerspace)

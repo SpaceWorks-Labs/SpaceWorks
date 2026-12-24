@@ -36,8 +36,6 @@ NON_LINKING = {  # lookups that read an account but never create, link or merge 
     "account_purge_scrub.py": "Purge scrub of an address being erased.",
     "auth_backends.py": "Password login identifier.",
     "login_context.py": "Login identifier resolution.",
-    "login_risk_signals.py": "Risk signal attribution for a login attempt.",
-    "oidc_browser_attempts.py": "Attempt throttling bucket by address.",
     "password_reset_context.py": "Password reset target (mail goes to the stored address).",
     "recovery_locks.py": "Recovery attempt lock by address.",
     "services_device_login.py": "Device login identifier.",
@@ -45,13 +43,19 @@ NON_LINKING = {  # lookups that read an account but never create, link or merge 
 CONTACT_SEAMS = {  # caller of contact OTP consume/check -> what it hands over
     "hardware_requests.contact_identity::confirm_contact": "Every account-less checkout/return/request (one fresh code).",
     "hardware_requests.kit_contact_preview::contact_kit_rows": "Kit preview checks the code without spending it.",
+    "hardware_requests.self_checkout_views::PublicToolEvidenceUploadUrlView.post":
+        "Photo upload before a checkout or return: checked, not spent; the handover itself spends it (PM-F1, 2220).",
+    "maintenance.repairs.views_public::PublicIssuePhotoUploadView.post":
+        "Photo upload before a problem report: checked, not spent; the report spends it (not a handover).",
     "maintenance.repairs.views_public::PublicIssueReportView.post": "Account-less problem report (not a handover).",
     "payments.donations.identity::donor_for": "Account-less donor identity (not a handover).",
-    "shop.checkout::buyer_for": "Account-less shop buyer identity (not a handover).",
+    "shop.checkout::buyer_for": "Account-less shop buyer identity: checked, not spent (not a handover).",
+    "shop.checkout::_place_online_order": "Spends the buyer's checked code in the order's own transaction (not a handover).",
 }
 CITED = (
     ("tests/hardware_requests/test_cross_audit_contact_kiosk_cx9_wp1.py::test_contact_proof_expiry_is_exclusive_and_preview_does_not_spend", ()),
     ("tests/test_r1_contact_self_checkout.py::test_a_signed_in_caller_also_needs_the_contact_details", ()),
+    ("tests/test_r1_contact_self_checkout.py::test_a_photo_upload_needs_the_email_code_and_does_not_spend_it", ()),
     ("tests/test_r1_contact_self_checkout.py::test_account_less_kit_preview_refuses_a_wrong_code_and_needs_the_switch_to_take", ()),
     ("tests/test_r1_contact_self_checkout.py::test_another_borrower_cannot_return_the_tool", ()),
     ("tests/hardware_requests/test_member_borrowing_history.py::test_a_different_account_gets_no_owner_history_even_with_matching_contact", ()),

@@ -25,7 +25,7 @@ flowchart TD
 
 ## The screens you see
 
-**Requests**, **Direct handout**, **Ledger**, **Accountability**, **Inventory** (shown as **Items**), **Categories**, **Repair shelf** (To-be-fixed), **Stocktake**, **Transfers**, **Containers**, **Bulk import**, **QR Tools**, **Scanner**, **Consumables**, **To buy**, **Warranties**. Which appear depends on the features your space switched on.
+**Requests**, **Direct handout**, **Ledger**, **Accountability**, **Inventory** (shown as **Items**), **Categories**, **Repair shelf** (To-be-fixed), **Stocktake**, **Transfers**, **Containers**, **Bulk import**, **QR tools**, **Scanner**, **Consumables**, **To buy**, **Warranties**. Which appear depends on the features your space switched on.
 
 ## How do I review borrow requests?
 
@@ -69,7 +69,7 @@ Damaged items go to the repair shelf; missing items stay on the borrower's recor
 
 ## How do I manage QR labels and boxes?
 
-- **QR Tools** (the page is **QR labels**): **New batch**, **Add labels** for an item and a number of units, **Download all (ZIP)** and print. **Reprint a unit** replaces a label.
+- **QR tools** (the page is **QR labels**): **New batch**, **Add labels** for an item and a number of units, **Download all (ZIP)** and print. **Reprint a unit** replaces a label.
 - **Scanner:** scan any label to see what it belongs to; **View contents** lists a box. **Revoke QR** stops a lost or copied label everywhere at once. Scanning an unlinked label offers **Create new item** or **Link to existing item**.
 - **Containers:** **New container** (box, bin or shelf), print its label, see its **Scan history**. Kit checklists make staff count each part at handover and return.
 

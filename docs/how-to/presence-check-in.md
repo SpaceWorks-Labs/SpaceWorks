@@ -19,7 +19,7 @@ Presence records who is on site for a limited time and can show a public "who's 
 
 1. Open **Settings > People > Membership** (the section shows while Membership or Presence is on) and find **Presence geofence**.
 2. Tick **Enable geofence**, enter the **Latitude**, **Longitude** and **Radius (metres)**, and save. Coordinates are not stored against people.
-3. Open **Settings > People > Presence** (Space Manager) to set **Presence display**:
+3. Open **Settings > People > Presence privacy** (Space Manager) to set **Presence display**:
    - **Show names**: off means everyone appears as "A member" or "A guest" with no project or event titles.
    - **Let people hide their name**: when on, anyone can appear anonymously.
 4. Check the screen at `/m/<slug>/now`. It shows current rows only and never shows contact details, coordinates or history.

@@ -49,7 +49,7 @@ stateDiagram-v2
 
    > **Note** If you do not see **Containers**, the feature is switched off under **Settings**, **Areas & add-ons**.
 
-6. Open **QR Tools** (the page title is **QR labels**) and press **New batch**. Enter a title, a label type and a prefix, then **Create batch**.
+6. Open **QR tools** (the page title is **QR labels**) and press **New batch**. Enter a title, a label type and a prefix, then **Create batch**.
 
 7. Press **Add labels**, choose your drill and the number of units, then **Download all (ZIP)**. Print the labels and stick one on the drill and one on the box.
 

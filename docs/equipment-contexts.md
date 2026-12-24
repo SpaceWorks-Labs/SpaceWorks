@@ -4,19 +4,19 @@ An equipment loan can be ordinary, linked to an event, linked to one specific bo
 
 ## Add or change context
 
-Open the existing request detail in the staff console. For a direct handout, select **Context** on its loan row. Enabled contextual modules expose separate **Event context** and **Booking context** panels.
+Open the existing request detail in the staff console. For a direct handout, select **Context** on its loan row. Enabled contextual modules expose separate **Linked event** and **Linked booking** panels.
 
 1. For an existing link, choose **Edit or remove** before changing it.
-2. Choose **Choose a different resource**. For bookings, choose a space and then its exact booking; selecting a room alone is insufficient.
-3. For a new link, use **Prepare link** after the server checks the chosen target.
+2. Press **Choose an event** or **Choose a booking** (**Choose another event** or **Choose another booking** when a link exists). For bookings, choose a space and then its exact booking; selecting a room alone is insufficient.
+3. For a new link, press **Link this event** or **Link this booking** after the server checks the chosen target.
 4. For an event, explicitly choose a participant or **No participant**. A selected registration must belong to the accountable borrower or their verified merged-account identity. Contact-text matches do not establish identity.
-5. Use **Save context**. To remove an existing link, choose **Edit or remove**, then **Remove context**.
+5. Press **Save link**. To remove an existing link, choose **Edit or remove**, then **Remove link**.
 
 The available choices follow your delegated access. Seeing a resource in a picker does not guarantee that the loan is editable or that you may link that particular combination. The server rechecks both records at the time of the change.
 
 Changing event context requires the loan's existing source action and registration-management authority for both the old and new event. Booking changes require the loan's source action and reservation-management authority for the relevant resource. A link grants no new access. Read access to an event does not itself disclose its participant; the participant field is omitted without registration-management permission.
 
-If another operator changes the link, a request is interrupted, or the outcome is uncertain, the panel asks you to **Review latest state**. Review the current values before making another change. It does not automatically replay the mutation. Switching account, makerspace or access scope clears the private editor state.
+If another operator changes the link, a request is interrupted, or the outcome is uncertain, the panel asks you to **Check the latest state**. Review the current values before making another change. It does not automatically replay the mutation. Switching account, makerspace or access scope clears the private editor state.
 
 ## Equipment accountability stays in the loan workflow
 

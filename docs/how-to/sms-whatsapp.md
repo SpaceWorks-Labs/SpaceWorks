@@ -20,7 +20,7 @@ SMS (Twilio) and WhatsApp (Twilio or Meta Cloud API) deliver **personal** messag
 ## SMS with Twilio
 
 1. Buy an SMS-capable **notification** number in Twilio. Keep it separate from any number used for sign-in codes: provider STOP replies must never disable login or recovery.
-2. Open **Settings > Communication > Communication channels > SMS**. Enter the **Account SID**, **Auth token** and **Sender phone number** (E.164, such as `+14155550100`).
+2. Open **Settings > Communication > Chat alerts > SMS**. Enter the **Account SID**, **Auth token** and **Sender phone number** (E.164, such as `+14155550100`).
 3. In Twilio, point the number's inbound and status callbacks at the URLs the settings page displays, and enable Advanced Opt-Out so STOP requests reach SpaceWorks.
 4. Save, then press **Send a test**.
 
@@ -41,7 +41,7 @@ SMS (Twilio) and WhatsApp (Twilio or Meta Cloud API) deliver **personal** messag
 ## Limits and diagnostics
 
 - On a managed platform the defaults are 100 SMS and 100 WhatsApp messages per space per day; self-hosted servers bypass those quotas. You can also set your own **Messages per day** and **Messages per person per day** on each channel.
-- **Settings > Communication > Communication channels** shows a delivery log. "Accepted" is not proof of delivery; delivered and read evidence is recorded separately.
+- **Settings > Communication > Chat alerts** shows a delivery log. "Accepted" is not proof of delivery; delivered and read evidence is recorded separately.
 
 ## Platform accounts
 

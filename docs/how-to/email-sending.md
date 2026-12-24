@@ -34,7 +34,7 @@ A space can send its notification email from its own address through SMTP or one
 5. Save. Secrets are stored encrypted and never shown again: leave a field blank later to keep what is saved, or fill every required field to replace it.
 6. On the same page choose which managers receive hardware and print lifecycle emails under **Notification recipients**.
 
-> **Tip** To check that mail leaves the building, use **Settings > Communication > Email logs** after triggering a notification.
+> **Tip** To check that mail leaves the building, use **Settings > Communication > Delivery log** after triggering a notification.
 
 ## Platform sender (superadmin)
 
@@ -54,12 +54,12 @@ Alternatively set `EMAIL_PROVIDER` and `EMAIL_PROVIDER_CONFIG_FILE` to use an AP
 ## Sender name, reply-to and the SMTP test
 
 - A space can set a **sender name** and a **reply-to address** (Settings > Email). Mail from the space then shows that name and replies go to that address; the From address itself does not change. Turn this off with the `email.sender_identity` switch.
-- A space's **own SMTP account is used only after it passes a test**. Choose **Send test message** (`POST /api/v1/admin/makerspace/{id}/email/test`); it sends one message to your own account address. Until it is accepted the space sends through the platform account (if the Space Manager allows it). Editing any SMTP setting (host, port, login, password, TLS, From) means the account must pass the test again. Spaces that already used their own SMTP before this release were marked as passed for their current settings.
+- A space's **own SMTP account is used only after it passes a test**. Choose **Send a test email** (`POST /api/v1/admin/makerspace/{id}/email/test`); it sends one message to your own account address. Until it is accepted the space sends through the platform account (if the Space Manager allows it). Editing any SMTP setting (host, port, login, password, TLS, From) means the account must pass the test again. Spaces that already used their own SMTP before this release were marked as passed for their current settings.
 
 ## Verify
 
-- Save the settings, then trigger any email notification (for example a test booking confirmation) and watch **Email logs**.
-- If delivery fails, the log row shows the error. Failed rows can be re-queued with `python manage.py flush_email_outbox` on deployments with no background worker.
+- Save the settings, then trigger any email notification (for example a test booking confirmation) and watch the **Delivery log**.
+- If delivery fails, the log row shows the error. Failed rows can be re-queued with `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py flush_email_outbox` on deployments with no background worker.
 
 ## See also
 

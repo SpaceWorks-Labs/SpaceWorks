@@ -11,7 +11,7 @@ SpaceWorks can call **your** HTTPS endpoint when something happens (a request ac
 
 ## Create an endpoint
 
-1. In **Settings > Communication > Notifications**, press **Add a room** and pick the **Signed webhook** channel.
+1. In **Settings > Communication > Notification settings**, press **Add a room** and pick the **Signed webhook** channel.
 2. Enter the room name, the HTTPS URL and a **Signing secret** (at least 16 characters).
 3. Choose the **Payload format**: v1 legacy envelope or v2 structured domain IDs.
 4. Choose events in the notification matrix. Test from the delivery screen.

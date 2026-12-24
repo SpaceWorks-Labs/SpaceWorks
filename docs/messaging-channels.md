@@ -36,7 +36,7 @@ subscribe the person; current explicit in-app proof/consent is required.
 
 ## Canonical sender and template setup
 
-Space Managers use Settings -> Communication channels, backed by
+Space Managers use **Settings > Communication > Chat alerts**, backed by
 `GET/PATCH /api/v1/integrations/makerspace/{id}/channels/{sms|whatsapp}`. Credentials are
 write-only/encrypted. Save only changed fields: provider/identity/credential changes advance
 installation generation and invalidate queued authority. Channel responses expose effective

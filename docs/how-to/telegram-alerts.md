@@ -17,16 +17,16 @@ Telegram is an **outbound** channel: SpaceWorks posts staff alerts into a group,
 
 ## Steps
 
-1. Open **Settings > Communication > Communication channels** and find **Telegram**.
+1. Open **Settings > Communication > Chat alerts** and find **Telegram**.
 2. Enter the **Bot username** (without the `@`) and the **Bot token**, then save. The token is stored encrypted and never shown again.
 3. Add the bot to each Telegram group that should receive alerts.
-4. Open **Settings > Communication > Notifications**, find **Rooms** and press **Add a room**:
+4. Open **Settings > Communication > Notification settings**, find **Rooms** and press **Add a room**:
    - **Channel**: Telegram.
    - **Room name**: for example "Laser team".
    - **Telegram chat ID**: the group's chat ID.
 5. Optionally narrow the room to certain machines, machine types or inventory categories. A room with nothing selected receives everything; selections add up ("all the 3D printers, plus the laser").
 6. Choose which events are sent in the notification matrix on the same page. Turning the channel on never starts sending by itself.
-7. Back in **Communication channels**, use **Send a test** and pick the room.
+7. Back in **Chat alerts**, use **Send a test** and pick the room.
 
 > **Tip** All Telegram rooms in a space share that space's one bot. Add the same bot to every group and paste each group's own chat ID.
 

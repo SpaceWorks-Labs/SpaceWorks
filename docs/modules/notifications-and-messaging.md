@@ -15,7 +15,7 @@ Every module emits notices through one notification system. The space decides, p
 | --- | --- |
 | Member | Reads their inbox, connects personal channels, mutes optional families, picks quiet hours and a daily digest. |
 | Staff | Receive alerts for their area, manage their own channels under My channels. |
-| Space Manager | Configures channel credentials under Communication channels and the matrix of which event goes where. |
+| Space Manager | Configures channel credentials under **Chat alerts** and the matrix of which event goes where. |
 | Platform superadmin | Sets platform-level senders and provider settings. |
 
 ## Channels and their switches

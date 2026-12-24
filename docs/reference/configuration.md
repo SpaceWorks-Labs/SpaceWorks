@@ -59,10 +59,10 @@ Settings are grouped the same way in both consoles: Space, People, Areas, Money,
 
 | Page | What you set |
 | --- | --- |
-| Notifications | Staff email on or off, timing, the mute matrix, who is notified, rooms and chat templates |
-| Communication channels | Credentials and senders for Email, Telegram, Slack, Mattermost, Discord, SMS, WhatsApp and app push, plus the delivery log |
+| Notification settings | Staff email on or off, timing, the mute matrix, who is notified, rooms and chat templates |
+| Chat alerts | Credentials and senders for Email, Telegram, Slack, Mattermost, Discord, SMS, WhatsApp and app push, plus the delivery log |
 | Email sending | The space's email provider and sender |
-| Email templates, Email logs (open pages) | Wording of emails, and a log of what was sent |
+| Email templates, Delivery log (open pages) | Wording of emails, and a log of what was sent |
 
 ### Integrations
 

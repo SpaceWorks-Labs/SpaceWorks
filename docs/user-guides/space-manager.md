@@ -31,7 +31,7 @@ Open **Settings**. Use **Search settings** at the top ("loan days", "logo", "Wha
 | **People** | **Staff & roles**, **Membership**, **Guest passes**, **Community**, **Presence privacy** |
 | **Areas** | **Areas & add-ons**, **Features**, **Inventory**, **Machines & materials**, **Events**, **Bookings**, **Shop** |
 | **Money** | **Payments & billing**, **Pricing**, **Non-profit and receipts** |
-| **Communication** | **Notifications**, **Communication channels**, **Email sending**, **Email templates**, **Delivery log** |
+| **Communication** | **Notification settings**, **Chat alerts**, **Email sending**, **Email templates**, **Delivery log** |
 | **Integrations** | **Webhooks**, **Integration health**, **API access** |
 | **Administration** | **Privacy & evidence**, **Invite a makerspace**, **Security**, **Audit log**, **Data export**, **Backup & restore**, **Usage & limits**, **Move to another server** |
 
@@ -104,7 +104,7 @@ Walkthrough: [Take payments](../tutorials/take-payments.md).
 ## How do people get notified?
 
 - **Notifications:** **Send staff emails**, **Notification recipients** per area manager, and **Rooms** (Slack, Mattermost, Discord, Telegram or a signed webhook). A room with nothing selected gets every alert.
-- **Communication channels:** **Turn on** a channel for members, enter details, **Send test**.
+- **Chat alerts:** **Turn on** a channel for members, enter details, **Send test**.
 - **Email sending**, **Email templates**, **Delivery log:** sender address or your own mail server, wording, and every message sent, failed or skipped.
 - Your own **Inbox** and **My channels** hold staff notices and where you personally are notified.
 
@@ -119,7 +119,7 @@ Walkthrough: [Take payments](../tutorials/take-payments.md).
 - **Security:** unusual sign-in checks, remembered-device days, staff session length and idle timeout, CAPTCHA, passkeys, a staff IP allow-list (add your own network first). The platform administrator may lock a setting; you can only tighten it.
 - **Backup & restore:** **Back up now**; a nightly backup also runs. **Restore...** previews what changes, and a safety backup is taken first.
 - **Data export:** **Request export** gives a readable copy that includes members' names and contact details; it is not a backup.
-- **API access:** **New API client** with scopes; the secret is shown once. Signed webhooks are a room type under **Notifications**.
+- **API access:** **New API client** with scopes; the secret is shown once. Signed webhooks are a room type under **Notification settings**.
 
 > **Warning** Staff IP allow-list: an empty list means any network. Once you add entries, anyone outside them is locked out of the console. Add your own network first.
 

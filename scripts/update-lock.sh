@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Portable updater lock. Uses host flock when available and a crash-recoverable
 # PID/timestamp directory lock for Git Bash hosts where flock is unavailable.
+source "$(dirname "${BASH_SOURCE[0]}")/installer/setup-lock.sh"
 
 acquire_update_lock() {
   local now owner_pid="" owner_started="" age="unknown"
@@ -17,7 +18,7 @@ acquire_update_lock() {
     if [[ "$owner_started" =~ ^[0-9]+$ && "$now" -ge "$owner_started" ]]; then
       age="$((now - owner_started))s"
     fi
-    if [[ "$owner_pid" =~ ^[0-9]+$ ]] && kill -0 "$owner_pid" 2>/dev/null; then
+    if [[ "$owner_pid" =~ ^[0-9]+$ ]] && lock_owner_alive "$owner_pid"; then
       if [[ "${UPDATE_LOCK_OVERRIDE:-0}" != 1 ]]; then
         die "Another update owns $LOCK_DIR (PID $owner_pid, age $age). If that PID is unrelated or wedged, verify it first, then rerun with --override-lock."
       fi

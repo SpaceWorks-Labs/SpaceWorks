@@ -29,8 +29,9 @@ def private_file(path):
 
 
 def atomic_write(path, value):
-    temporary = path.with_suffix(".new")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    # A name of its own per write: one left by a killed run can never block the next one.
+    descriptor, name = tempfile.mkstemp(prefix=path.stem + ".", suffix=".new", dir=path.parent)
+    temporary = Path(name)
     try:
         from private_files import make_private
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
@@ -40,6 +41,10 @@ def atomic_write(path, value):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+        # The setup lock admits one writer, so any other temporary file is a leftover.
+        for stale in (path.with_suffix(".new"), *path.parent.glob(path.stem + ".*.new")):
+            if stale.is_file() or stale.is_symlink():
+                stale.unlink()
         if os.name != "nt":
             descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
             try:

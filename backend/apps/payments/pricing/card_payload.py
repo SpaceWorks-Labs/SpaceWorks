@@ -1,8 +1,13 @@
 """The rate-card payload the pricing screen reads (lane L15)."""
 
+import json
+from decimal import Decimal
+from hashlib import sha256
+
 from apps.payments.models_pricing import PricingDomain
 from apps.payments.pricing.adapters import LOAN_LEGACY_COMPONENTS, loan_legacy_values
 from apps.payments.pricing.components import SETTINGS_MODULES, components
+from apps.payments.pricing.errors import PriceListStale
 
 
 def _decision(actor, makerspace, module, key):
@@ -11,6 +16,27 @@ def _decision(actor, makerspace, module, key):
     if module is None:
         return None
     return decide(actor, makerspace, module, key)
+
+
+VERSIONED_LINE = ("component", "amount", "cap", "grace_units", "billing_increment", "minimum")
+
+
+def _plain(value):
+    """One spelling per amount, so 2, 2.00 and 2.000 are the same price."""
+    return format(value.normalize(), "f") if isinstance(value, Decimal) else str(value)
+
+
+def card_version(payload):
+    """A fingerprint of every value the card form can change: its parts live in three tables with no common version."""
+    parts = [payload["currency"], payload["mode"], payload["failed_job_charge"],
+             [[line[key] for key in VERSIONED_LINE] for line in payload["lines"]],
+             sorted((payload["lending"] or {}).items())]
+    return sha256(json.dumps(parts, default=_plain).encode()).hexdigest()[:16]
+
+
+def require_card_version(card, actor, expected):
+    if expected is not None and card_payload(card, actor)["version"] != expected:
+        raise PriceListStale()
 
 
 def card_payload(card, actor):
@@ -36,7 +62,7 @@ def card_payload(card, actor):
             "minimum": stored.minimum if stored else rate.minimum,
             "source": "default" if stored else ("legacy" if rate.amount > 0 else "none"),
         })
-    return {
+    payload = {
         "domain": domain, "label": PricingDomain(domain).label,
         "enabled": card.enabled,
         "currency": card.currency, "mode": card.mode, "stored": card.row is not None,
@@ -48,3 +74,4 @@ def card_payload(card, actor):
         "lines": lines,
         "lending": loan_legacy_values(card.payment_settings) if domain == "loans" else None,
     }
+    return {**payload, "version": card_version(payload)}

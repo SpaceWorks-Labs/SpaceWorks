@@ -1,9 +1,10 @@
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -31,6 +32,14 @@ def _types(makerspace_id):
     return MachineType.objects.filter(Q(makerspace__isnull=True) | Q(makerspace_id=makerspace_id))
 
 
+class PriceStale(APIException):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self):
+        super().__init__({"code": "stale_version", "detail": gettext(
+            "Someone changed this price while you were editing. Check the latest price, then save again.")}, "stale_version")
+
+
 class MachineTypePricingListView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -47,7 +56,7 @@ class MachineTypePricingListView(APIView):
 class MachineTypePricingDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin machines"], summary="Set makerspace machine-type pricing", request=MachineTypePricingSetSerializer, parameters=[PREVIEW_PARAMETER], responses={200: MachineTypePricingSerializer, 400: OpenApiResponse(description="Invalid price."), 403: OpenApiResponse(description="Space-manager identity required."), 404: OpenApiResponse(description="Machine type not found.")})
+    @extend_schema(tags=["Admin machines"], summary="Set makerspace machine-type pricing", request=MachineTypePricingSetSerializer, parameters=[PREVIEW_PARAMETER], responses={200: MachineTypePricingSerializer, 400: OpenApiResponse(description="Invalid price."), 403: OpenApiResponse(description="Space-manager identity required."), 404: OpenApiResponse(description="Machine type not found."), 409: OpenApiResponse(description="`stale_version`: `expected_updated_at` is no longer the stored one; nothing is saved.")})
     @previewable
     def put(self, request, makerspace_id, machine_type_id):
         _authorize(request.user, makerspace_id)
@@ -55,16 +64,20 @@ class MachineTypePricingDetailView(APIView):
         machine_type = get_object_or_404(_types(makerspace_id), pk=machine_type_id)
         serializer = MachineTypePricingSetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        values = dict(serializer.validated_data)
+        checked, expected = "expected_updated_at" in values, values.pop("expected_updated_at", None)
         with transaction.atomic():
-            row, created = MakerspaceMachineTypePricing.objects.get_or_create(
+            row, created = MakerspaceMachineTypePricing.objects.select_for_update().get_or_create(
                 makerspace_id=makerspace_id, machine_type=machine_type,
-                defaults={**serializer.validated_data, "created_by": request.user, "updated_by": request.user},
+                defaults={**values, "created_by": request.user, "updated_by": request.user},
             )
+            if checked and expected != (None if created else row.updated_at):
+                raise PriceStale()
             if not created:
-                for field, value in serializer.validated_data.items():
+                for field, value in values.items():
                     setattr(row, field, value)
                 row.updated_by = request.user
-                row.save(update_fields=[*serializer.validated_data.keys(), "updated_by", "updated_at"])
+                row.save(update_fields=[*values, "updated_by", "updated_at"])
             audit.record(request.user, "machine_type_pricing.set" if created else "machine_type_pricing.updated", makerspace=row.makerspace, target=row, target_type="machine_type_pricing", meta={"machine_type_id": machine_type.pk, "payment_enabled": row.payment_enabled, "rate_per_unit": str(row.rate_per_unit), "flat_fee": str(row.flat_fee)})
             # Lane L24: a lowered type price opens refund cases for prepaid jobs not yet started.
             from apps.payments.price_drop.triggers import after_machine_price

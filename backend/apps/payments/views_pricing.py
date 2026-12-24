@@ -18,7 +18,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.openapi_errors import errors
 from apps.payments.pricing import admin_services
-from apps.payments.pricing.card_payload import card_payload
+from apps.payments.pricing.card_payload import card_payload, require_card_version
 from apps.payments.pricing.components import SETTINGS_MODULES
 from apps.payments.pricing.errors import ComponentNotAllowed
 from apps.payments.pricing.http import domain_read_actions, require_domain, require_pricing, space_for
@@ -34,6 +34,9 @@ TAGS = ["Pricing"]
 WRITE_ERRORS = errors(400, 401, 403, 404, 423, e403="`setting_not_delegated` or `setting_locked`.",
                       e404="Space not visible, the area's module is off (`pricing_domain_unknown`) or "
                            "`charges.pricing` is off (`pricing_disabled`).")
+
+
+STALE = errors(409, e409="`stale_version`: the rate card changed after `expected_version` was read; nothing is saved.")
 
 
 def _space(request, makerspace_id, domain, *, lock=False):
@@ -62,16 +65,17 @@ class PricingDefaultView(APIView):
                                "inherit the default change price; custom and Free items never do (A13). "
                                "Membership is read-only here (plans own their prices).",
                    request=PricingDefaultWriteSerializer, parameters=[PREVIEW_PARAMETER],
-                   responses={200: PricingDefaultSerializer, **WRITE_ERRORS})
+                   responses={200: PricingDefaultSerializer, **WRITE_ERRORS, **STALE})
     @previewable
     @transaction.atomic
     def put(self, request, makerspace_id, domain):
-        space = _space(request, makerspace_id, domain)
+        space = _space(request, makerspace_id, domain, lock=True)
         if domain not in SETTINGS_MODULES:
             raise ComponentNotAllowed(gettext("Membership prices are set on each plan."))
         body = PricingDefaultWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
+        require_card_version(RateCard(space, domain), request.user, data.get("expected_version"))
         admin_services.set_default(request.user, space, domain, mode=data.get("mode"), lines=data.get("lines", ()),
                                    loan_block=data.get("lending"), failed_job_charge=data.get("failed_job_charge"))
         return Response(PricingDefaultSerializer(card_payload(RateCard(space, domain), request.user)).data)
@@ -83,12 +87,13 @@ class PricingImpactView(APIView):
     @extend_schema(tags=TAGS, summary="Preview which items a rate-card change would reprice",
                    description="Nothing is saved. Lists up to 200 item/component pairs whose effective price "
                                "moves, with the total count.",
-                   request=PricingDefaultWriteSerializer, responses={200: PricingImpactSerializer, **errors(400, 401, 403, 404)})
+                   request=PricingDefaultWriteSerializer, responses={200: PricingImpactSerializer, **errors(400, 401, 403, 404), **STALE})
     def post(self, request, makerspace_id, domain):
         space = _space(request, makerspace_id, domain)
         body = PricingDefaultWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
+        require_card_version(RateCard(space, domain), request.user, data.get("expected_version"))
         result = impact(space, domain, mode=data.get("mode"), lines=data.get("lines", ()),
                         loan_block=data.get("lending"))
         return Response(PricingImpactSerializer(result).data)

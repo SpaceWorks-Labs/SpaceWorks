@@ -96,6 +96,7 @@ class PricingDefaultSerializer(serializers.Serializer):
     failed_job_charge = serializers.ChoiceField(choices=PricingDefault.FailedJobCharge.choices, allow_null=True)
     lines = PricingRateLineSerializer(many=True)
     lending = PricingLendingSerializer(allow_null=True)
+    version = serializers.CharField(help_text="Changes with every stored value; send it back as `expected_version`.")
 
 
 class PricingDefaultWriteSerializer(serializers.Serializer):
@@ -103,6 +104,9 @@ class PricingDefaultWriteSerializer(serializers.Serializer):
     lines = PricingRateLineSerializer(many=True, required=False, max_length=200)
     lending = PricingLendingSerializer(required=False)
     failed_job_charge = serializers.ChoiceField(choices=PricingDefault.FailedJobCharge.choices, required=False)
+    expected_version = serializers.CharField(
+        max_length=64, required=False,
+        help_text="The `version` you read. 409 `stale_version` when the card changed since.")
 
 
 class RentalTimingSerializer(serializers.Serializer):

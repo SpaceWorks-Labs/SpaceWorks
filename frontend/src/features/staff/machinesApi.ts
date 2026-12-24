@@ -20,6 +20,8 @@ export type {
   MeteringUnit,
 } from "./machinesApi/types";
 
+export type { MachineTypePricing, MachineTypePricingSet } from "./machinesApi/machineTypes";
+
 export {
   collectionResults,
   machineKeys,

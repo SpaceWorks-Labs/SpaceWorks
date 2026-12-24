@@ -8,6 +8,17 @@ export type LendingDraft = { deposit_mode: "none" | "fixed" | "per_product"; dep
   deposit_blocks_issue: boolean; late_per_day: string; late_cap: string; grace_days: string };
 export type PricingDraft = { mode: "free" | "paid"; lines: LineDraft[]; lending: LendingDraft | null };
 export type DraftProblems = Record<string, string>;
+/** The same draft with one key per input (`line.<component>.<field>`), so a refetch replaces only what was not typed. */
+export type FlatDraft = Record<string, string | boolean>;
+
+const withPrefix = (prefix: string, row: object) => Object.entries(row).map(([field, value]) => [`${prefix}.${field}`, value]);
+export const flattenDraft = (draft: PricingDraft): FlatDraft => Object.fromEntries([["mode", draft.mode],
+  ...draft.lines.flatMap(({ component, ...line }) => withPrefix(`line.${component}`, line)), ...withPrefix("lending", draft.lending ?? {})]);
+/** Back to the nested draft, with the lines the card has now. */
+export function unflattenDraft(card: PricingDraft, flat: FlatDraft): PricingDraft {
+  const read = <T extends object>(prefix: string, row: T) => Object.fromEntries(Object.entries(row).map(([field, value]) => [field, flat[`${prefix}.${field}`] ?? value])) as T;
+  return { mode: flat.mode as PricingDraft["mode"], lines: card.lines.map(line => read(`line.${line.component}`, line)), lending: card.lending && read("lending", card.lending) };
+}
 
 const MONEY = /^\d{1,10}(\.\d{1,3})?$/;
 const WHOLE = /^\d+$/;

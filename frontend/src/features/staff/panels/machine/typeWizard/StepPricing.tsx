@@ -9,6 +9,7 @@ import { getMachineTypePricing, machineKeys, setMachineTypePricing } from "../..
 import { usePriceDropCheck } from "../../../priceDrop/usePriceDropCheck";
 import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { useStaffChargesOn } from "../../../useStaffChargesOn";
+import { storeTypePricing } from "../storeTypePricing";
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
@@ -23,13 +24,9 @@ function PricingForm({ ctx, pricing }: StepProps & { pricing: Pricing }) {
   const client = useQueryClient();
   const row = pricing.results.find(item => item.machine_type_id === type.id);
   const [draft, setDraft] = useState<Draft>({});
-  const body = () => ({ rate_per_unit: draft.rate ?? row?.rate_per_unit ?? "0.00", flat_fee: draft.flat ?? row?.flat_fee ?? "0.00", payment_enabled: draft.enabled ?? row?.payment_enabled ?? false });
+  const body = () => ({ rate_per_unit: draft.rate ?? row?.rate_per_unit ?? "0.00", flat_fee: draft.flat ?? row?.flat_fee ?? "0.00", payment_enabled: draft.enabled ?? row?.payment_enabled ?? false, expected_updated_at: row?.updated_at });
   const save = useMutation({ mutationFn: (_sent: Draft) => setMachineTypePricing(ctx.makerspaceId, type.id, body()), onSuccess: async (result, sent) => {
-    // The answer goes into the cache: a slow or failed reload must not bring the old price back (screens-02b-r2 F2).
-    const key = machineKeys.pricing(ctx.makerspaceId);
-    await client.cancelQueries({ queryKey: key });
-    client.setQueryData<Pricing>(key, now => now && { ...now, results: [...now.results.filter(item => item.machine_type_id !== type.id), result] });
-    void client.invalidateQueries({ queryKey: key });
+    await storeTypePricing(client, ctx.makerspaceId, result);
     setDraft(current => current === sent ? {} : current);
   } });
   const drop = usePriceDropCheck(ctx.makerspaceId);

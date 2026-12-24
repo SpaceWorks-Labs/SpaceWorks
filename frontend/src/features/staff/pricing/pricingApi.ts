@@ -1,10 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import type {
-  PriceDiscount, PricingCurrency, PricingDefault, PricingDefaultWrite, PricingDomainEnum, PricingImpact, RentalTiming,
+  PriceDiscount, PricingCurrency, PricingDefault as RateCard, PricingDefaultWrite as RateCardWrite, PricingDomainEnum, PricingImpact, RentalTiming,
 } from "../../../generated/api";
 
-export type { PriceDiscount, PricingDefault, PricingDefaultWrite, PricingImpact, RentalTiming };
+export type { PriceDiscount, PricingImpact, RentalTiming };
+/** `version` goes back as `expected_version`: the server answers 409 `stale_version` when a colleague saved in between (screens-02b-r3 F1). */
+export type PricingDefault = RateCard & { version?: string };
+export type PricingDefaultWrite = RateCardWrite & { expected_version?: string };
 export type PricingDomain = PricingDomainEnum;
 
 /** One tab per area; `module` is what must be installed (lending is core, so always shown). */

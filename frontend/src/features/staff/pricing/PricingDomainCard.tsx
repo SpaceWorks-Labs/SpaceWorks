@@ -13,28 +13,32 @@ import { PricingLendingFields } from "./PricingLendingFields";
 import { PricingRateRows } from "./PricingRateRows";
 import { RentalTimingControl } from "./RentalTimingControl";
 import { REFUSALS, pricingApi, pricingError, pricingKeys, type PricingDefault, type PricingImpact } from "./pricingApi";
-import { toDraft, toWrite, validateDraft, type DraftProblems, type PricingDraft } from "./pricingDraft";
+import { flattenDraft, toDraft, toWrite, unflattenDraft, validateDraft, type DraftProblems, type FlatDraft, type PricingDraft } from "./pricingDraft";
 import { workedExample } from "./pricingMath";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { SpokenAfterPause } from "../../../components/ui/SpokenAfterPause";
 
 /** One area's rate card: free or paid, its rates, a live example, and save through the impact preview. */
 export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: number; domain: string }) {
   const client = useQueryClient();
   const key = pricingKeys.card(makerspaceId, domain);
   const card = useQuery({ queryKey: key, queryFn: () => pricingApi.card(makerspaceId, domain) });
-  // Changing the currency or the rental timing refetches this card: typed prices survive that.
+  // Changing the currency or the rental timing refetches this card: typed prices survive that, one input at a time.
   const stored = useMemo<PricingDraft | null>(() => card.data ? toDraft(card.data) : null, [card.data]);
-  const { value: draft, set: setDraft, reset: resetDraft } = useServerDraft(stored);
+  const { value: flat, set: setFlat, reset: resetDraft } = useServerDraft<FlatDraft | null>(stored && flattenDraft(stored));
+  const draft = stored && flat && unflattenDraft(stored, flat);
+  // Refused with 409 when a colleague saved after this card was read (screens-02b-r3 F1).
+  const body = (data: PricingDefault) => ({ ...toWrite(data, draft!), expected_version: data.version });
   const [problems, setProblems] = useState<DraftProblems>({});
   const [impact, setImpact] = useState<PricingImpact | null>(null);
 
   const preview = useMutation({
-    mutationFn: (data: PricingDefault) => pricingApi.impact(makerspaceId, domain, toWrite(data, draft!)),
+    mutationFn: (data: PricingDefault) => pricingApi.impact(makerspaceId, domain, body(data)),
     onSuccess: setImpact,
   });
   const save = useMutation({
-    mutationFn: (data: PricingDefault) => pricingApi.save(makerspaceId, domain, toWrite(data, draft!)),
+    mutationFn: (data: PricingDefault) => pricingApi.save(makerspaceId, domain, body(data)),
     onSuccess: data => { client.setQueryData(key, data); resetDraft(); setImpact(null); invalidateRefundViews(client, makerspaceId); },
   });
   const drop = usePriceDropCheck(makerspaceId);
@@ -47,7 +51,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   const disabled = !data.editable || readOnlyArea || preview.isPending || save.isPending;
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(data));
   const example = workedExample(domain, draft, data.currency);
-  const update = (patch: Partial<PricingDraft>) => { setDraft({ ...draft, ...patch }); save.reset(); };
+  const update = (patch: Partial<PricingDraft>) => { setFlat(flattenDraft({ ...draft, ...patch })); save.reset(); };
   const submit = () => {
     const next = validateDraft(data, draft);
     setProblems(next);
@@ -58,7 +62,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
     if (domain === "bookings" || domain === "machines") {
       setImpact(null);
       const path = `/admin/makerspace/${makerspaceId}/pricing/${domain}`;
-      if (!(await drop.check(path, "PUT", toWrite(data, draft)))) return;
+      if (!(await drop.check(path, "PUT", body(data)))) return;
     }
     save.mutate(data);
   };
@@ -80,7 +84,10 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
     {draft.lending ? <PricingLendingFields lending={draft.lending} currency={data.currency} problems={problems} disabled={disabled}
       onChange={patch => update({ lending: { ...draft.lending!, ...patch } })} /> : null}
     {domain === "machines" ? <p className="text-sm text-muted">{t`Failed jobs: free by default.`}</p> : null}
-    {example ? <aside aria-live="polite" aria-label={t`Worked example`} className="grid gap-1 rounded-xl border border-line bg-panel p-4 text-sm">
+    {/* Recalculated on every key; spoken once the typing pauses (aud-a11y-r3 F3), and only after a change (r4 F2):
+        the example shown on load is read with the page. */}
+    {example && dirty ? <SpokenAfterPause text={[example.lead, ...example.notes].join(" ")} /> : null}
+    {example ? <aside aria-label={t`Worked example`} className="grid gap-1 rounded-xl border border-line bg-panel p-4 text-sm">
       <p className="flex items-center gap-2 font-semibold text-ink"><Receipt aria-hidden="true" size={16} />{example.lead}</p>
       {example.notes.map(note => <p key={note} className="text-muted">{note}</p>)}
       <p className="text-xs text-muted">{t`Before tax and member discounts.`}</p>

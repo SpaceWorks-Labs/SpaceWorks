@@ -56,6 +56,14 @@ class PriceChanged(PricingError):
     message = "The price changed since you saw it. Check the new price and try again."
 
 
+class PriceListStale(PricingError):
+    """The rate card changed after the page read it; saving would put the old prices back."""
+
+    status_code = status.HTTP_409_CONFLICT
+    code = "stale_version"
+    message = "Someone changed these prices while you were editing. Check the latest prices, then save again."
+
+
 class ChargeExists(PricingError):
     status_code = status.HTTP_409_CONFLICT
     code = "charge_exists"

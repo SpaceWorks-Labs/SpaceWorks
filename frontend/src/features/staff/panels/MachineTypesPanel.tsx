@@ -18,6 +18,7 @@ import {
   type MeteringUnit,
 } from "../machinesApi";
 import { CapabilityPresetListEditor } from "./machine/CapabilityPresetListEditor";
+import { storeTypePricing } from "./machine/storeTypePricing";
 import { usePriceDropCheck } from "../priceDrop/usePriceDropCheck";
 import { WholeSpaceFieldset } from "../units/unitLimit";
 import { useStaffChargesOn } from "../useStaffChargesOn";
@@ -94,16 +95,18 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
     rate_per_unit: shownRate,
     flat_fee: shownFlatFee,
     payment_enabled: paymentEnabled ?? row?.payment_enabled ?? false,
+    expected_updated_at: row?.updated_at,
   });
   const mutation = useMutation({
-    mutationFn: () => setMachineTypePricing(makerspaceId, machineType.id, payload()),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: machineKeys.pricing(makerspaceId) }),
+    mutationFn: (_sent: PricingDraft) => setMachineTypePricing(makerspaceId, machineType.id, payload()),
+    // Saved text is no longer typed text: from here on the row follows the server again (screens-02b-r3 F1).
+    onSuccess: async (result, sent) => { await storeTypePricing(queryClient, makerspaceId, result); if (draft === sent) onDraftChange(blankPricing()); },
   });
   // Lane L24: a cheaper type price may owe prepaid jobs not started yet a refund.
   const drop = usePriceDropCheck(makerspaceId);
   const save = async () => {
     const path = `/admin/makerspace/${makerspaceId}/machine-type-pricing/${machineType.id}`;
-    if (await drop.check(path, "PUT", payload())) mutation.mutate();
+    if (await drop.check(path, "PUT", payload())) mutation.mutate(draft);
   };
   const shownEnabled = paymentEnabled ?? row?.payment_enabled ?? false;
   // #184: with machine charges off the rate card is not edited here (stored rates stay).

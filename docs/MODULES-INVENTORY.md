@@ -167,7 +167,7 @@ for inventory items, `machines.tobuy` for machine consumables. See
   move a purchased item into stock.
 - **Without it** — restocking is tracked outside the system. Low-stock signals still show in inventory;
   there is just nowhere in-app to record what was ordered.
-- **Data** — purged per parent from `/control/` (Purge capability data): one parent's rows and receipts only.
+- **Data** — purged per parent in the web console (Platform → Spaces → Manage → Feature data): one parent's rows and receipts only.
 
 ---
 

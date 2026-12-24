@@ -83,7 +83,7 @@ See [the per-parent switches](MODULES.md#maintenance-to-buy-warranty-and-repairs
   interval; a late completion starts a fresh interval. Backdated logs use their recorded date.
 - **Without it** — machines have no maintenance history and nothing schedules preventive work; a broken
   machine is handled as a service request or out of band.
-- **Data** — purged from `/control/` (Purge capability data → `machines.maintenance`): schedules, logs and log documents (including uploaded files).
+- **Data** — purged in the web console (Platform → Spaces → Manage → Feature data → `machines.maintenance`): schedules, logs and log documents (including uploaded files).
 
 ---
 

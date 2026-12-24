@@ -66,7 +66,7 @@ cannot do it from the staff console. Lost or damaged hardware still feeds the re
 
 ## Choosing which ways in you offer
 
-**`/control/` → Platform login methods** switches the four member credential kinds independently:
+**Platform settings → Sign-in providers → Sign-in methods** in the staff console switches the four member credential kinds independently:
 password, identity provider, phone code, and self sign-up. All four are on by default and switching one
 off never deletes anything, so turning it back on needs no re-entry.
 

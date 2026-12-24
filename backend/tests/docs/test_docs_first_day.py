@@ -35,3 +35,9 @@ def test_a_downloaded_backup_is_renamed_and_the_exact_release_comes_first():
     page = section("docs/how-to/offsite-backups.md", "Bring a copy back to a new server")
     assert page.index("exact release that made the backup") < page.index("fetch_offsite_archive")
     assert "sh -s -- --resume" in read("docs/my-site-is-broken.md")
+
+
+def test_a_space_key_is_rotated_in_the_staff_console():
+    page = section("docs/how-to/rotate-keys.md", "A space's data key (superadmin)")
+    assert "**Rotate the data key**" in page and "**Emergency re-key**" in page
+    assert "/control/" not in page and "**Platform > Spaces**" in page.split("\n2. ")[0]

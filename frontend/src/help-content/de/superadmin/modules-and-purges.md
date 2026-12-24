@@ -13,11 +13,11 @@ Space-Leitungen schalten Module selbst ein und aus, und das Ausschalten behält 
 ## Daten zu Wartung, To-Buy oder Garantie endgültig löschen
 
 1. Stelle sicher, dass die Funktion im Space ausgeschaltet ist.
-2. Öffne in `/control/` den Space und wähle **Preview and purge switched-off maintenance, To-Buy or warranty data**.
-3. Bestätige erneut deine Identität und lies die Vorschau dessen, was gelöscht wird.
-4. Gib zur Bestätigung den Schlüssel der Funktion ein und lösche endgültig.
+2. Öffne **Spaces**. Öffne auf der Karte des Space **Verwalten** und wähle **Funktionsdaten**.
+3. Lies, was jede Funktion enthält, und wähle **Endgültig löschen…** neben der Funktion, die du löschen willst.
+4. Gib den Schlüssel der Funktion ein, wähle **Endgültig löschen** und bestätige deine Identität, wenn du danach gefragt wirst.
 
-![Screenshot: die Löschvorschau in /control/](screenshot:sa-purge)
+![Screenshot: die Funktionsdaten eines Space](screenshot:sa-purge)
 
 ## Die Daten eines ganzen Moduls endgültig löschen
 

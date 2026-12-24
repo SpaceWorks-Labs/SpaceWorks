@@ -56,7 +56,7 @@ An email invitation records the address, the roles and the machine scope you cho
 - If they held a **staff ID card**, it ends with the role (see below). Changing roles reissues it with the same number and a new QR.
 - The grant, change, revoke and restore are all audited, and the person gets a private notice when a role is granted or restored.
 
-To turn off a whole account everywhere, the platform administrator uses "Disable account" in the control plane; that revokes every session and every staff role at once.
+To turn off a whole account everywhere, the platform administrator opens **People & access > Accounts** in the platform console, finds the account and presses **Disable…**; that revokes every session and every staff role at once.
 
 ### Staff ID cards
 

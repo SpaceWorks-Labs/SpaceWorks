@@ -13,7 +13,7 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 
 | Key | Rotate? | How |
 | --- | --- | --- |
-| A space's data key (per-space DEK) | Yes, routine or after an incident | Platform console, background re-encrypt |
+| A space's data key (per-space DEK) | Yes, routine or after an incident | Staff console, **Keys** of the space; re-encrypts in the background |
 | A space's public site key (`public_api_key`) | Yes | Old key keeps working for a grace window (72 hours by default) |
 | API client secret | Yes | New secret now, old secret works for 24 hours |
 | Platform or server backup key | Yes | `backup_keys` |
@@ -27,11 +27,12 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 
 ## A space's data key (superadmin)
 
-1. Sign in to the platform admin at `/control/`, open **Makerspaces**, pick the space and open its **Keys** page.
-2. Choose **Rotate the key** (a new key version becomes the write key at once and a background job re-encrypts the space's data to it) or **Emergency re-key** (the same, plus a notice to the space's managers).
-3. You may be asked to confirm your identity again (a recent sign-in is required).
+1. In the staff console, open **Platform > Spaces**. On the space's card, open **Manage** and choose **Keys**.
+2. Under **Rotate**, choose **Rotate the data key** (a new key version becomes the write key at once and a background job re-encrypts the space's data to it) or **Emergency re-key** (the same, plus a notice to the space's managers).
+3. Type the space's web address name, as the window shows it, and confirm your sign-in if it asks for it.
+4. **You should see** the new job under **Key jobs**. Wait until it is finished.
 
-Old versions are disabled one by one once no stored value or history needs them. Immutable history is never rewritten; the version that wrote it stays usable and is listed on the job. Archives stay readable. Progress and failures show on the job, and a space's managers can see the history under **Security > Encryption key history**. The control plane at `/control/` offers the same action as a fallback.
+Old versions are disabled one by one once no stored value or history needs them. Immutable history is never rewritten; the version that wrote it stays usable and is listed on the job. Archives stay readable. Progress and failures show on the job, and a space's managers can see the history under **Security > Encryption key history**. If the console does not open, the control panel has the same actions; it is off until you [open it](../self-hosting.md#reaching-the-control-plane).
 
 ## API client and public site keys
 

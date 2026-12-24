@@ -17,7 +17,7 @@ service is tested before setup starts anything.
 | Database | Bundled PostgreSQL 16 | Any PostgreSQL 16 or 17: Supabase, Neon, Amazon RDS, your own |
 | Redis | Bundled Redis | Any `rediss://` Redis: Upstash, Redis Cloud, ElastiCache |
 | File storage | Bundled Silo | Any S3-compatible service: Cloudflare R2, Backblaze B2, Amazon S3, Supabase Storage |
-| Email | Set up later in the control panel | An SMTP server now; API providers (Resend, Postmark, Brevo, SES, Mailgun, SendGrid) are chosen in the control panel |
+| Email | Set up later in the staff console, **Platform settings > Email** | An SMTP server now; API providers (Resend, Postmark, Brevo, SES, Mailgun, SendGrid) are chosen in the staff console |
 
 ```mermaid
 flowchart TD

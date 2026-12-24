@@ -120,8 +120,8 @@ own scoping, but only when the app connects as a narrow role: one that owns no t
 is not a superuser. The bundled compose and installer already run the app as `spaceworks_app` and migrations
 as the owner. On an external database where the app uses the owner role (common on free tiers that cannot
 create roles) RLS runs report-only and `/control/` > Row-level security says so; nothing stops working.
-`TENANT_RLS_MODE=off` turns it off entirely. Per-space key rotation and emergency re-key are on each
-makerspace's `/control/` Keys page.
+`TENANT_RLS_MODE=off` turns it off entirely. Per-space key rotation and emergency re-key are in the
+web console: **Platform → Spaces → Manage → Keys** on the space's card.
 
 ### Split deployment: backend on your server, frontend on Netlify
 

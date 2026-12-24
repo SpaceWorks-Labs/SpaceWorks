@@ -74,7 +74,7 @@ A module absent from `--list` either owns no data of its own or cannot be purged
 command tells you which. [`machines`](MODULES.md#machines) is the notable second case.
 
 Maintenance, To-Buy and warranty data are purged per **capability**, not per module:
-in `/control/`, a makerspace's **Purge capability data** page previews the rows each switched-off
+in the web console, **Platform → Spaces → Manage → Feature data** on the space's card previews the rows each switched-off
 capability holds and deletes one parent's data at a time after a recent re-authentication and the key
 typed back. The switch must already be off. Each purge is audited in the space's own log.
 

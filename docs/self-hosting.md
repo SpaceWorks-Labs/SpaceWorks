@@ -874,7 +874,7 @@ If an instance flips from managed → self-host after deploy, run
 `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reconcile_selfhost_domains` once to promote any existing custom domains to trusted
 (the migration does this automatically on a fresh self-host deploy). Running it is the operator
 vouching for every domain it promotes, including any a Space Manager has set but not yet proven, so
-check the list in `/control/` first. Saving a makerspace no longer trusts its domain on its own.
+check the list first: it is in the [control panel](#reaching-the-control-plane) under Makerspaces. Saving a makerspace no longer trusts its domain on its own.
 
 ## Environment reference
 
@@ -1030,8 +1030,7 @@ To replace the platform key (for example after a suspected compromise), generate
 trusted machine, put its public key in `BACKUP_AGE_RECIPIENT` and run `bash scripts/apply-settings.sh`. To replace this server's
 restore key, put the new private file beside the old one in `/var/lib/spaceworks/ops/restore-key/` (owner root,
 group 10001, mode 0440), set the new `TENANT_MIGRATION_AGE_RECIPIENT`, and set `TENANT_MIGRATION_AGE_IDENTITY_FILE`
-to `/run/spaceworks-restore-key/<new file name>`. Run `bash scripts/apply-settings.sh`. Keep the old file until re-encryption is done. Then record the rotation, in `/control/` (Backup keys, drills and
-notices) or on the host:
+to `/run/spaceworks-restore-key/<new file name>`. Run `bash scripts/apply-settings.sh`. Keep the old file until re-encryption is done. Then record the rotation on the host:
 
 ```bash
 scripts/spaceworks-compose.sh bundled run --rm backend --role management   python manage.py backup_keys rotate --kind platform --actor-id <superadmin id>   # or --kind server
@@ -1048,7 +1047,7 @@ them (`backup_keys purge --archive <id>` or the Purge button). Every step is aud
 ### Restore drills
 
 Every hour the server drills one space whose last drill is older than the configured interval (default 7 days;
-0 turns drills off, in `/control/` under Backup keys, drills and notices). A drill restores the space's latest
+0 turns drills off, in the web console under **Data & recovery > Restore drills**). A drill restores the space's latest
 backup into a throwaway database with a throwaway key, checks every row and object, then destroys both; the
 live database, bucket and keys are never written. A failed drill emails the superadmins. The same page turns
 on the optional "archive ready" email: a link to the archive's control-plane page, never the file.

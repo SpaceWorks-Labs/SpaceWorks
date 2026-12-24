@@ -13,11 +13,11 @@ Open the space's **Modules** and switch it on. A module with a usage limit says 
 ## Purge maintenance, To-Buy or warranty data
 
 1. Make sure the feature is switched off in the space.
-2. In `/control/`, open the space and choose **Preview and purge switched-off maintenance, To-Buy or warranty data**.
-3. Confirm your identity again, and read the preview of what will be deleted.
-4. Type the feature's key to confirm, and purge.
+2. Open **Spaces**. On the space's card, open **Manage** and choose **Feature data**.
+3. Read what each feature holds, and choose **Purge…** beside the one to delete.
+4. Type the feature's key, choose **Purge for good**, and confirm your identity if you are asked.
 
-![Screenshot: the purge preview in /control/](screenshot:sa-purge)
+![Screenshot: the feature data of a space](screenshot:sa-purge)
 
 ## Purge a whole module's data
 

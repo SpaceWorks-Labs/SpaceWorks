@@ -11,7 +11,7 @@ The built-in fair-use numbers are suggestions in the console, not automatic rest
 file-format and security bounds still apply on both kinds of installation.
 
 Only the platform superadmin changes resource quotas: use the platform limits/defaults screens or the
-space's limits controls in `/control/`. Space Managers and area managers can read their scoped usage.
+space's own limits under **Limits & hosting** in the platform console. Space Managers and area managers can read their scoped usage.
 A Space Manager can configure an area's ordinary rules, such as a booking's longest duration or a shop
 product's per-order maximum, within its fixed validation bounds.
 

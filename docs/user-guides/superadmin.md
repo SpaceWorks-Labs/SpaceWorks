@@ -36,7 +36,7 @@ Forgot the password? **Forgot password?** works if the platform's email is confi
 
 1. Use **Find a makerspace** and pick one under **Your makerspaces**.
 2. A banner says you are acting as the platform superadmin and that every change is audited in that space.
-3. Use any screen as the Space Manager would. **Switch makerspace** moves you on.
+3. Use any screen as the Space Manager would. **Switch space** moves you on.
 
 **Personal data is masked** (names, emails, phone numbers) until you open a window: press **Open personal data access** on the banner, type a reason of 10 to 300 characters, and press **Open for 30 minutes**. **Close now** ends it early. The space's managers can read every window and its reason under **Recent platform access**. Personal-data exports are refused without an open window.
 
@@ -114,6 +114,7 @@ Keep the platform archive identity off the server. Details: [Backup and restore]
 ## How do I keep the platform secure?
 
 - **Security locks.** Choose a space, open **Security**, change a setting (you confirm your identity each time), add an optional note and press **Lock at current value** or **Lock on**. A locked setting can only be made stricter by the Space Manager. **Remove platform lock** undoes it. Two-step sign-in for staff is a platform rule nobody can switch off.
+- **Encryption keys.** Under **Spaces**, open **Manage** on a space's card and choose **Keys** to rotate them. See [Rotate encryption and secret keys](../how-to/rotate-keys.md).
 - **IP access.** Under **Platform security**, add allow and deny rules and review automatic blocks.
 - **Accounts.** Under **People & access**, **Account**, disable or re-enable an account and reset two-step sign-in.
 - **Audit log.** Under **Platform security**, read every recorded action across spaces.
@@ -121,11 +122,11 @@ Keep the platform archive identity off the server. Details: [Backup and restore]
 
 ## What is `/control/`?
 
-`/control/` is the back office for rarer, heavier tools: archive and purge, purging a feature's data with a preview, backup keys, self-host move and hosting requests, login methods, platform email/SMS/push, scheduled task runs, IP rules, and per-space encryption keys. It is off the public address by default. Ask the host operator to open it through the proxy or an SSH tunnel, sign in with your account, and complete two-step sign-in. See [Self-hosting](../self-hosting.md#reaching-the-control-plane).
+`/control/` is the back office of the server. You rarely need it: everything in this guide is in the console. It also has raw records, such as single e-mail logs and scheduled task runs, and the record of backup key rotations. It is off the public address by default. Ask the host operator to open it through the proxy or an SSH tunnel, sign in with your account, and complete two-step sign-in. See [Self-hosting](../self-hosting.md#reaching-the-control-plane).
 
 ## What stays with you and not the Space Manager?
 
-Space Managers switch areas on and off, and switching off always keeps data. You alone: install a module that carries a usage limit on a hosted plan, give or remove Space Manager, restrict or restore a borrower, and delete data. Purging a feature's switched-off maintenance, To-Buy or warranty data is done from `/control/` with a preview and a typed confirmation; a whole module's data is purged by the host operator on the server.
+Space Managers switch areas on and off, and switching off always keeps data. You alone: install a module that carries a usage limit on a hosted plan, give or remove Space Manager, restrict or restore a borrower, and delete data. Purging a feature's switched-off maintenance, To-Buy or warranty data is done under **Spaces**, **Manage**, **Feature data** on the space's card, with a preview and a typed confirmation; a whole module's data is purged by the host operator on the server.
 
 ## Related
 

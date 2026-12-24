@@ -73,7 +73,7 @@ scheduler check warns if it stops. See [Backups and restore](backups.md#verify-a
 Email, SMS, push, chat and webhook notifications are sent by the Celery worker. If the worker stops, requests keep working but nothing is delivered and the backlog grows (it is kept, and sends when the worker returns; sealed one-time codes expire after 15 minutes).
 
 - **Worker health.** The Platform dashboard shows the last worker heartbeat (each mail task records one). A stale heartbeat with a growing backlog means the worker is down: `bash scripts/spaceworks-compose.sh bundled ps worker` and `bash scripts/spaceworks-compose.sh bundled logs worker`.
-- **Backlog.** In `/control/`, open Email logs (status `pending`/`failed`) and Notification envelopes (`processed at` empty). Redis queue depth: `bash scripts/spaceworks-compose.sh bundled exec redis redis-cli llen celery`.
+- **Backlog.** The **Platform dashboard** shows the delivery totals. For single messages, [open the control panel](../self-hosting.md#reaching-the-control-plane) (it is off by default) and look at Email logs (status `pending`/`failed`) and Notification envelopes (`processed at` empty). Redis queue depth: `bash scripts/spaceworks-compose.sh bundled exec redis redis-cli llen celery`.
 - **Stuck jobs.** Fan-out jobs that failed six times are marked dead and log `fanout_job_dead`; one-time-code mail logs `transient_email_failed` for each failed attempt, `transient_email_gave_up` when no attempt is left and `transient_email_payload_expired` when the code expired first. See [Alerts and what to do](#alerts-and-what-to-do).
 - **Brokerless and free installs** have no separate worker; messages are sent inline by the web container and the scheduler tick drains retries.
 

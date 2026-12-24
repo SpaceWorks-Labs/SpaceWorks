@@ -136,10 +136,10 @@ off, and is idempotent on every later release):
 | --- | --- | --- |
 | Supabase Auth | `IDENTITY_PROVIDER=supabase`, `SUPABASE_URL=https://<ref>.supabase.co` | Add `https://<site>/auth/supabase/callback` to the project's Redirect URLs. The project must use asymmetric JWT signing keys (RS256/ES256). |
 | Firebase Auth | `IDENTITY_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN` | Add the site's domain to Authorized domains; pass `IDENTITY_PROVIDER=firebase` to the frontend container too (CSP). |
-| Auth0, Clerk, Cognito, Keycloak, Authentik, Azure AD, Okta | nothing here | Add a generic OpenID Connect provider in `/control/` (issuer, JWKS URL, client ID). |
+| Auth0, Clerk, Cognito, Keycloak, Authentik, Azure AD, Okta | nothing here | In the staff console, open **Platform settings > Single sign-on** and press **Add provider** (issuer, key set address, client ID). |
 
 `IDENTITY_PROVIDER_UPSTREAMS` (default `google`) lists the upstream choices to offer, e.g. `google,github`. Turn the
-provider on in `/control/` after a test sign-in. Nothing secret is configured: verification uses the public keys.
+provider on in the staff console under **Platform settings > Single sign-on**. Nothing secret is configured: verification uses the public keys.
 
 ## Origins and cookies
 

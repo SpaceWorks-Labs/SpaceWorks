@@ -375,7 +375,7 @@ other components changes, and each outside service is tested before setup starts
 | Database | Bundled PostgreSQL 16 | Any PostgreSQL 16 or 17: Supabase, Neon, Amazon RDS, your own | `DATABASE_CHOICE` (`1`/`2`), `EXTERNAL_DB_URL`, `EXTERNAL_DB_DIRECT_URL` |
 | Redis | Bundled Redis | Any `rediss://` Redis (Upstash, Redis Cloud, ElastiCache), or **none** (cron mode) | `REDIS_CHOICE` (`1` bundled, `2` outside, `3` none), `EXTERNAL_REDIS_URL` |
 | File storage | Bundled Silo | Any S3-compatible service: Cloudflare R2, Backblaze B2, Amazon S3, Supabase Storage | `STORAGE` (`1`/`2`), `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_REGION`, `PRIVATE_BUCKET`, `IMAGE_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `IMAGE_BASE_URL`, `STORAGE_PROFILE` (`limited`/`full`), `PRESIGN_METHOD` |
-| Email | Set up later in the control panel | An SMTP server now (API providers such as Resend, Postmark, Brevo, SES, Mailgun and SendGrid are chosen in the control panel) | `EMAIL_CHOICE` (`1`/`2`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_FROM`, `SMTP_TEST` |
+| Email | Set up later in the staff console, **Platform settings > Email** | An SMTP server now (API providers such as Resend, Postmark, Brevo, SES, Mailgun and SendGrid are chosen in the staff console) | `EMAIL_CHOICE` (`1`/`2`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_FROM`, `SMTP_TEST` |
 | Sign-in | SpaceWorks accounts only (password, phone, passkeys, the providers picked in the console) | Also **Supabase Auth** (project URL) or **Firebase Auth** (project ID, web API key, auth domain), so members sign in with the accounts they already have there | `SIGNIN_CHOICE` (`1` accounts only, `2` Supabase, `3` Firebase), `SUPABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN` |
 
 File storage is asked first. A single follow-up question then covers the database, Redis, email and sign-in ("Use an
@@ -386,7 +386,7 @@ on this server. A noninteractive answers file opens that question simply by nami
 **Sign-in: Supabase Auth or Firebase Auth.** These are extra member sign-in providers, like Google: SpaceWorks keeps
 its own accounts, roles, two-step sign-in and audit, and the outside service only proves who the person is. Staff and
 the platform keep their password and two-step sign-in. Every value asked is a public identifier (never a secret).
-Setup adds the provider **switched off**; turn it on in `/control/` (Accounts > OIDC providers) after a test sign-in.
+Setup adds the provider **switched off**; turn it on in the staff console under **Platform settings > Single sign-on**.
 For Supabase, add `https://<your site>/auth/supabase/callback` to *Auth > URL Configuration > Redirect URLs*, and the
 project must sign tokens with asymmetric keys (RS256/ES256; a legacy HS256 project is refused until it rotates). For
 Firebase, add your site's domain to *Authentication > Settings > Authorized domains*; the website loads the Firebase SDK
@@ -503,8 +503,7 @@ through Resend. Prepare these first (provider prices and screens change; check t
    both; the public bucket on a custom domain such as `img.example.org`; a CORS rule on `sw-private` allowing your site
    origin with `PUT`, `GET`, `HEAD` and `ExposeHeaders: ETag`.
 3. **Upstash:** a Redis database; copy the `rediss://default:<password>@<host>:6379` address.
-4. **Resend:** verify your sending domain. Resend is chosen in the control panel after install (Platform email, a real
-   test message). To configure it during setup instead, answer SMTP with host `smtp.resend.com`, port `587`, user
+4. **Resend:** verify your sending domain. Resend is chosen in the staff console after install (**Platform settings > Email**). To configure it during setup instead, answer SMTP with host `smtp.resend.com`, port `587`, user
    `resend`, the API key as password, STARTTLS yes.
 
 Then run the installer (`curl ... | sh`, or `bash setup.sh`), answer **n** to quick setup, and give:
@@ -524,7 +523,7 @@ Then run the installer (`curl ... | sh`, or `bash setup.sh`), answer **n** to qu
 | Use an outside database, Redis or email? | `y` |
 | Database | `2`; the Supabase URL (session pooler if IPv4-only); if it is a pooler, the direct URL too |
 | Redis | `2`; the Upstash `rediss://` address |
-| Email | `1` (set up in the control panel) or `2` with the SMTP values above |
+| Email | `1` (set up later in the staff console) or `2` with the SMTP values above |
 
 The equivalent noninteractive answers (`--non-interactive --answers-file private.json`, `schema_version` 1, `confirmed`
 true) use these keys under `answers`: `DATABASE_CHOICE` `"2"`, `EXTERNAL_DB_URL`, `EXTERNAL_DB_DIRECT_URL`,

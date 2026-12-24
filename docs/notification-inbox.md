@@ -78,8 +78,8 @@ normalized address, a reason (`bounce` or `complaint`) and the staff User who re
 It is checked for every tenant email, independently of the inbox feature switch.
 
 SMTP is the only current mail transport, so suppression is manual in Delivery logs.
-Superadmins can suppress platform mail separately in `/control/` under Email
-suppressions. Tenant hashes affect that tenant's mail; platform hashes affect
+Superadmins can suppress platform mail separately in the control panel
+([how to open it](self-hosting.md#reaching-the-control-plane)) under Email suppressions. Tenant hashes affect that tenant's mail; platform hashes affect
 platform mail only. Both controls audit changes and retain no plaintext address.
 There is no provider webhook to authenticate. API email providers and automatic bounce
 callbacks are deferred. Suppression is intrinsic delivery hygiene rather than an opt-in

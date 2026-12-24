@@ -111,8 +111,8 @@ the browser-facing address must be a public HTTPS address (see
 3. Either:
    - answer **Email: 2) Use an SMTP server now** in the installer with host `smtp.resend.com`, port `587`,
      STARTTLS on, user `resend`, the API key as the password and a sender on your verified domain; or
-   - choose **Email: 1) later** and, after install, pick **Resend** in the control panel's email settings and paste
-     the API key.
+   - choose **Email: 1) later** and, after install, open **Platform settings > Email** in the staff console, pick **Resend** and
+     paste the API key.
 4. Send a test message before inviting people. Check Resend's current free sending limits.
 
 ## 6. Install

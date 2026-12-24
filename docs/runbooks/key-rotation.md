@@ -11,7 +11,8 @@ protect becomes unreadable. Copy `.env` to a safe place off the server before yo
 ## What to do
 
 1. If an API client or an integration secret leaked, revoke it in the console now.
-2. If a space's data key may be exposed, use **Emergency re-key** on the space's Keys page.
+2. If a space's data key may be exposed, open **Platform > Spaces** in the staff console, then **Manage** >
+   **Keys** on the space's card, and choose **Emergency re-key**.
 3. If the server's `.env` leaked, treat every key in it as exposed. Close access to the server first, then rotate one
    key at a time.
 4. Follow the section for that key in [Rotate encryption and secret keys](../how-to/rotate-keys.md). For the backup

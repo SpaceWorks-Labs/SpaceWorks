@@ -71,7 +71,8 @@ Preserve `API_CLIENT_ENC_KEY` for encrypted sender credentials and retired verif
 For Twilio SMS:
 
 1. Provision an SMS-capable notification number and enter canonical `account_sid`, `auth_token`
-   and E.164 `from_number`, or configure the platform notification sender in `/control/`.
+   and E.164 `from_number`, or configure the platform notification sender in the
+   staff console under **Platform settings > Messaging providers**.
 2. Keep OTP on its separate platform number. Tenants may use neither the OTP Account SID nor
    its number. Never put notification and OTP numbers in the same Messaging Service: provider
    STOP must not disable login/recovery. Notification SMS submits an explicit From number.

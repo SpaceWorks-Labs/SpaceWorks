@@ -5,6 +5,7 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 ENTRIES = (
+    P("membership.guest_invited", gettext_noop("Guest invited by a member")),
     P("membership.guest_pass_issued", gettext_noop("Guest pass issued"), ("kind", "holder_id", "sponsor_id")),
     P("membership.guest_pass_revoked", gettext_noop("Guest pass revoked"), ("kind", "refund_opened")),
     P("membership.guest_pass_kept_on_cancel", gettext_noop("Event pass kept after the registration was cancelled"),

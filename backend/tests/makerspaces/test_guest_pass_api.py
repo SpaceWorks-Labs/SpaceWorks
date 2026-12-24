@@ -79,6 +79,8 @@ def test_sponsor_answers_202_whether_or_not_the_email_has_an_account():
     known = client.post(url, {"email": guest.email}, format="json")
     unknown = client.post(url, {"email": "nobody-here@example.test"}, format="json")
     assert known.status_code == unknown.status_code == 202 and known.json() == unknown.json()
+    assert client.get(url).json() == []  # decision 2278: nobody is listed before they take part
+    GuestPass.objects.filter(makerspace=makerspace, holder=guest).update(status="active")
     rows = client.get(url).json()
     assert len(rows) == 1 and set(rows[0]) == {"id", "guest_name", "pass_date", "status", "items_outstanding"}
 

@@ -17,10 +17,10 @@ def test_an_address_is_masked_after_its_first_letter(address, shown):
     assert guests.masked_email(address) == shown
 
 
-@pytest.mark.parametrize(("took_part", "shown"), [(False, "a***@example.test"), (True, "Ada")])
-def test_the_sponsor_sees_the_masked_address_first_and_the_chosen_name_later(monkeypatch, took_part, shown):
-    monkeypatch.setattr(guests, "_guest_took_part", lambda row: took_part)
-    name = guests.SponsorGuestSerializer().get_guest_name(SimpleNamespace(holder=HOLDER))
+@pytest.mark.parametrize(("chosen", "shown"), [("", "a***@example.test"), ("  ", "a***@example.test"), ("Ada", "Ada")])
+def test_the_sponsor_sees_the_chosen_name_or_the_masked_address(chosen, shown):
+    holder = SimpleNamespace(**{**vars(HOLDER), "display_name": chosen})
+    name = guests.SponsorGuestSerializer().get_guest_name(SimpleNamespace(holder=holder))
     assert name == shown and "Augusta" not in name
 
 

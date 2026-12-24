@@ -37,14 +37,13 @@ describe("bring a guest", () => {
     expect(guidance.textContent).not.toMatch(/no account|doesn't have|minor|under 1|limit|not found/i);
   });
 
-  it("stays quiet when the new pass is listed", async () => {
-    let count = 0;
-    api.sponsored.mockImplementation(async () => count ? { count, next: null, previous: null,
-      results: [{ id: 1, status: "issued", guest_name: "Friend", pass_date: "2026-12-23", items_outstanding: false }] } : empty);
-    api.sponsor.mockImplementation(async () => { count = 1; return { detail: "If this person can be your guest, their pass appears below." }; });
+  it("says the same after every invitation, so it never tells whether the address has an account (2278)", async () => {
+    api.sponsored.mockResolvedValue({ count: 1, next: null, previous: null,
+      results: [{ id: 1, status: "active", guest_name: "Friend", pass_date: "2026-12-23", items_outstanding: false }] });
+    api.sponsor.mockResolvedValue({ detail: "If this person can be your guest, their pass appears below." });
     await invite();
     await screen.findByText("Friend");
-    expect(screen.queryByText(/Not listed below\?/)).toBeNull();
+    expect(await screen.findByText(/Your guest appears here once they accept or check in\. Not listed below\?/)).toBeInTheDocument();
   });
 });
 

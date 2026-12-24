@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.makerspaces import membership_services
+from apps.presence.models import PresenceSession
 from apps.makerspaces.models import GuestPass, Makerspace, MembershipRequest
 from tests.makerspaces.test_guest_pass_api import _member, _on
 from tests.makerspaces.test_membership_j2 import client_for, manager, role, space, user
@@ -93,6 +94,11 @@ def test_a_sponsor_withdraws_a_guest_pass_once_and_someone_elses_pass_is_the_mis
     assert (stolen.status_code, stolen.data) == (missing.status_code, missing.data) and stolen.status_code == 404
     row.refresh_from_db()
     assert row.status == GuestPass.Status.ISSUED
+    # Decision 2278: before the guest takes part, the sponsor's own pass answers like a missing one too.
+    unseen = client.post(url, {"reason": "x"}, format="json")
+    assert (unseen.status_code, unseen.data) == (missing.status_code, missing.data)
+    PresenceSession.objects.create(makerspace=makerspace, member=guest, started_at=timezone.now(),
+                                   expires_at=timezone.now() + timedelta(hours=1))
     done = client.post(url, {"reason": "Changed plans"}, format="json")
     assert done.status_code == 200 and done.data["status"] == "revoked"
     row.refresh_from_db()

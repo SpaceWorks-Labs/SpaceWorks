@@ -94,6 +94,7 @@ def test_sponsored_guests_page_with_page_and_stay_a_list_without_it():
     sponsor = _member(space, "lw02r3-sponsor")
     for index in range(30):
         _pass(space, user(f"lw02r3-guest-{index}"), days_ago=index, sponsor=sponsor)
+    GuestPass.objects.filter(makerspace=space).update(status="active")  # decision 2278: only guests who took part
     client = authenticated_client(sponsor)
     url = reverse("member-sponsored-guests", args=[space.pk])
     paged = client.get(url + "?page=1").json()

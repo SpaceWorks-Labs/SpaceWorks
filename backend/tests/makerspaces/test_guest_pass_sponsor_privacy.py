@@ -39,7 +39,7 @@ def test_the_legal_name_is_never_shown_to_the_sponsor(hosting):
     client = authenticated_client(sponsor.user)
 
     before = client.get(url)
-    assert before.json()[0]["guest_name"] == "a***@example.test"
+    assert before.json() == []  # decision 2278: a row here would say that the address has an account
 
     GuestPass.objects.filter(pk=guest_pass.pk).update(status="active")
     after = client.get(url)

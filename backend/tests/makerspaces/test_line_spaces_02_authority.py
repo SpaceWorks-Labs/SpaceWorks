@@ -65,7 +65,7 @@ def test_guest_and_sponsor_see_names_without_exposing_logins(has_name):
 
     hosted = authenticated_client(sponsor.user).get(reverse("member-sponsored-guests", args=[space.pk]))
     assert hosted.status_code == 200, hosted.data
-    assert hosted.json()[0]["guest_name"] == guest_name
+    assert hosted.json()[0]["guest_name"] == (guest_name or "p***@e.com")  # decision 2278: never a blank row
     assert guest.username not in hosted.content.decode()
 
     held = authenticated_client(guest).get(reverse("member-guest-passes", args=[space.pk]))

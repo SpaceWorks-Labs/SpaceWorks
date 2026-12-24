@@ -6,7 +6,7 @@
 
 Every route answers 404 when `membership` or the relevant `membership.*` switch is off
 (#95). The sponsor route deliberately answers the SAME 202 whether or not the e-mail has an
-account, so it cannot be used to discover who has one; the outcome shows in "my guests".
+account, so it cannot be used to discover who has one; a guest shows in "my guests" only once they take part.
 """
 from django.utils.translation import gettext_lazy
 from django.shortcuts import get_object_or_404
@@ -25,6 +25,7 @@ from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS, Account
 from apps.constants import PRIVATE_NO_STORE
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
 from apps.makerspaces.community_policy import CommunityError
+from apps.makerspaces.guest_pass_invites import GUEST_SIDE
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.guest_pass_queries import visit_summary
 from apps.makerspaces.membership_features import require_membership_feature
@@ -117,8 +118,8 @@ class SponsoredGuestsView(APIView):
 
     @extend_schema(tags=[MEMBER_TAG], summary="Guests you brought",
                    description="Name, date, status and whether items are outstanding. Nothing else about "
-                               "the guest. Until the guest accepts or uses the pass, `guest_name` is the masked "
-                               "e-mail address; afterwards it is the display name they chose. With `?page` the standard `{count, next, previous, results}` page "
+                               "the guest. A guest is listed once they accept or check in, never before. `guest_name` is the "
+                               "display name they chose, or their masked e-mail address when they chose none. With `?page` the standard `{count, next, previous, results}` page "
                                "(24 a page, the `SponsorGuestPage` member of the `oneOf`); without it the newest "
                                "100 as a bare list (the array member), as before. "
                                "Needs membership.guest_passes.",
@@ -137,7 +138,7 @@ class SponsoredGuestsView(APIView):
                    description="You must be an active member of the required tenure, checked in on site when "
                                "the space asks for it, eligible to sponsor, and within the guest limits. "
                                "Once sponsor admission passes, guest-side refusals and unknown e-mails "
-                               "receive the same 202 response as a successful issue. "
+                               "receive the same 202 response as a successful issue, and every address invited today counts towards the limit. "
                                "At most 10 invitations an hour (429).",
                    request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS,
                        409: OpenApiResponse(response=AccountFailureSerializer,
@@ -150,17 +151,14 @@ class SponsoredGuestsView(APIView):
                                     is_active=True, retired_at__isnull=True, merged_into__isnull=True).first()
         try:
             guest_pass_issue.issue_sponsored_pass(
-                request.user, space, guest, operation_id=data.validated_data.get("operation_id"))
+                request.user, space, guest, address=data.validated_data["email"], operation_id=data.validated_data.get("operation_id"))
         except CommunityError:
             # Minor clearance concerns the guest. Keep it as private as a missing account.
             pass
         except GuestPassError as error:
-            if error.error_code not in _GUEST_SIDE:
+            if error.error_code not in GUEST_SIDE:
                 raise
         return Response({"detail": _GENERIC}, status=status.HTTP_202_ACCEPTED)
-
-
-_GUEST_SIDE = {"guest_not_eligible", "already_member", "pass_exists_today", "visit_cap_reached"}
 
 
 class SponsoredGuestRevokeView(APIView):
@@ -171,8 +169,7 @@ class SponsoredGuestRevokeView(APIView):
                    request=RevokeInputSerializer, responses={200: SponsorGuestSerializer, **ERRORS})
     def post(self, request, makerspace_id, pass_id):
         space = _space(request.user, makerspace_id)
-        row = get_object_or_404(GuestPass.objects.select_related("holder"), pk=pass_id, makerspace=space,
-                                sponsor=request.user)
+        row = get_object_or_404(guest_pass_issue.sponsor_guests(request.user, space), pk=pass_id)
         data = RevokeInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(SponsorGuestSerializer(

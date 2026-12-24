@@ -16,6 +16,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.makerspaces import guest_pass_invites
+from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.limits import check_quota
 from apps.makerspaces.guest_pass_policy import GuestPassError, frozen_entitlements, policy_for
 from apps.makerspaces.guest_pass_queries import visit_summary
@@ -147,30 +149,47 @@ def _sponsor_present(sponsor, makerspace):
 
 
 def _concurrent_guests(sponsor, makerspace, now):
-    return GuestPass.objects.filter(
-        makerspace=makerspace, sponsor=sponsor, status__in=GuestPass.LIVE_STATUSES, valid_until__gt=now,
-    ).count()
+    return guest_pass_invites.places_used(sponsor, makerspace, now)
 
 
-def issue_sponsored_pass(sponsor, makerspace, guest, *, operation_id=None, now=None):
-    """Issue for today, or check sponsor admission alone when no guest account resolved."""
+def issue_sponsored_pass(sponsor, makerspace, guest, *, address=None, operation_id=None, now=None):
+    """Issue for today, or check sponsor admission alone when no guest account resolved.
+
+    The invitation of `address` is remembered either way, also when the guest is refused, so the sponsor's
+    limit and a reused operation id answer the same for every address (`guest_pass_invites`).
+    """
     now = now or timezone.now()
+    key = guest_pass_invites.invite_key(makerspace, address or getattr(guest, "email", ""))
+    refused = None
     with transaction.atomic():
         makerspace = require_membership_feature_locked(makerspace, "guest_passes")
         policy = policy_for(makerspace)
         intent = issuing_intent(sponsor, guest, "sponsored", sponsor=sponsor)
+        replayed = guest_pass_invites.is_replay(sponsor, makerspace, key, operation_id)
         replay = replay_pass(makerspace, guest, operation_id, intent=intent)
         if replay is not None:
             return replay, False
+        if replayed:
+            return None, False
         membership = _sponsor_membership(sponsor, makerspace, policy, now)
         if policy.sponsor_must_be_present and not _sponsor_present(sponsor, makerspace):
             raise GuestPassError("sponsor_presence_required", gettext("Check in at the space before bringing a guest."))
         if _concurrent_guests(sponsor, makerspace, now) >= policy.max_concurrent_guests_per_sponsor:
             raise GuestPassError("sponsor_limit", gettext("You already have the maximum number of guests."))
         start, end, day = day_window(makerspace, now=now)
-        return create_pass(makerspace, guest, GuestPass.Kind.SPONSORED, start, end, day, issuer=sponsor,
-                           sponsor=sponsor, sponsor_membership=membership, operation_id=operation_id,
-                           policy=policy, intent=intent)
+        guest_pass_invites.remember(sponsor, makerspace, key, operation_id)
+        try:
+            with transaction.atomic():
+                result = create_pass(makerspace, guest, GuestPass.Kind.SPONSORED, start, end, day, issuer=sponsor,
+                                     sponsor=sponsor, sponsor_membership=membership, operation_id=operation_id,
+                                     policy=policy, intent=intent)
+        except (CommunityError, GuestPassError) as error:
+            if isinstance(error, GuestPassError) and error.error_code not in guest_pass_invites.GUEST_SIDE:
+                raise
+            refused = error  # raised after the commit, so the invitation still counts
+    if refused is not None:
+        raise refused
+    return result
 
 
 def issue_staff_pass(actor, makerspace, holder, *, day=None, sponsor=None, operation_id=None, now=None):
@@ -219,5 +238,5 @@ def issue_event_pass(makerspace, holder, valid_from, valid_until, *, issuer=None
 
 
 def sponsor_guests(sponsor, makerspace):
-    """The sponsor's own guests: name, date, status only (decision 223 privacy; the view trims the rest)."""
-    return GuestPass.objects.filter(makerspace=makerspace, sponsor=sponsor).select_related("holder").order_by("-pk")
+    """The sponsor's guests who took part: name, date, status only (decision 223 privacy; the view trims the rest)."""
+    return guest_pass_invites.visible_to_sponsor(sponsor, makerspace).select_related("holder").order_by("-pk")

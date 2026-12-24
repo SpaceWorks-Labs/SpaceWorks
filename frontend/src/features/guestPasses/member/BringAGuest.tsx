@@ -6,12 +6,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { ConfirmDialog, ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
-import { guestErrorText, guestKeys, guestMemberApi, operationId, type Paged, type SponsoredGuest } from "../api";
+import { guestErrorText, guestKeys, guestMemberApi, operationId } from "../api";
 import { passStatusLabel, passStatusTone } from "../labels";
 import { memberAllowancesKey, useMemberAllowances } from "../../members/MemberAllowances";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /**
  * "Bring a guest" for an active member (decision 223 b). The answer is always the same sentence
@@ -20,11 +21,9 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
  */
 export function BringAGuest({ makerspaceId, signUpHref = "" }: { makerspaceId: number; signUpHref?: string }) {
   const client = useQueryClient();
-  // Decision 2152 (persona-fx-public F6): the answer stays the same 202 for every address, so when no new pass
-  // shows up the sponsor gets neutral next steps that never name a reason.
-  const [unlisted, setUnlisted] = useState(false);
   const [withdrawing, setWithdrawing] = useState<number | null>(null);
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "");
   const keys = useRef(new Map<string, string>());
   const [page, setPage] = useState(1);
   const guests = useQuery({ queryKey: [...guestKeys.sponsored(makerspaceId), page], queryFn: () => guestMemberApi.sponsored(makerspaceId, page),
@@ -44,12 +43,9 @@ export function BringAGuest({ makerspaceId, signUpHref = "" }: { makerspaceId: n
       keys.current.set(scopedAddress, key);
       return guestMemberApi.sponsor(makerspaceId, address, key);
     },
-    onMutate: () => { setUnlisted(false); return { before: guests.data?.count ?? 0 }; },
-    onSuccess: async (_result, address, context) => {
+    onSuccess: async (_result, address) => {
       keys.current.delete(`${makerspaceId}:${address.toLowerCase()}`); setEmail("");
       await refresh();
-      const after = client.getQueryData<Paged<SponsoredGuest>>([...guestKeys.sponsored(makerspaceId), page])?.count ?? 0;
-      setUnlisted(after <= (context?.before ?? 0));
     },
   });
   const withdraw = useMutation({ mutationFn: (passId: number) => guestMemberApi.revokeSponsored(makerspaceId, passId, ""),
@@ -72,7 +68,8 @@ export function BringAGuest({ makerspaceId, signUpHref = "" }: { makerspaceId: n
     </form>
     {noneLeft ? <LiveStatus className="text-sm text-muted">{t`You already have the most guests allowed at once. Withdraw a pass or wait until one ends.`}</LiveStatus> : null}
     {invite.data ? <LiveStatus className="text-sm text-success-ink">{invite.data.detail}</LiveStatus> : null}
-    {invite.data && unlisted ? <LiveStatus className="text-sm text-muted">{t`Not listed below? They may need to create an account first, or they can come to the desk.`}
+    {/* Decisions 2152, 2278: the same next steps after every invitation, so they never say whether the address has an account. */}
+    {invite.data ? <LiveStatus className="text-sm text-muted">{t`Your guest appears here once they accept or check in.`}{" "}{t`Not listed below? They may need to create an account first, or they can come to the desk.`}
       {signUpHref ? <>{" "}{t`Share the sign-up page:`}{" "}<a className="break-all font-semibold text-brand-ink underline" href={signUpHref}>{new URL(signUpHref, window.location.origin).href}</a></> : null}</LiveStatus> : null}
     {errors.general ? <ErrorText message={errors.general}
       onRetry={invite.error && isRetryable(invite.error) && mayInvite ? () => invite.mutate(email.trim()) : undefined} /> : null}

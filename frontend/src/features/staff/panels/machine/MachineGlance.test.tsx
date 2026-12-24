@@ -47,3 +47,17 @@ it("reads sessions from the same machine-filtered page the Sessions tab uses", a
   await screen.findByRole("button", { name: /^Sessions: 1\./ });
   expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/5/machine-sessions?status=live&page=1&machine=3");
 });
+
+// screens-02b L2: the first page holds 100 schedules; an overdue one after it was not counted.
+it("counts an overdue schedule that is not among the first 100", async () => {
+  staffRequest.mockImplementation(async (path: string) => {
+    if (path.includes("maintenance/schedules")) return path.includes("page=2")
+      ? { count: 101, next: null, previous: "x", results: [{ id: 101, machine_id: 3, is_active: true, overdue: true, next_due: "2026-11-01" }] }
+      : { count: 101, next: "x", previous: null, results: [{ id: 1, machine_id: 3, is_active: true, overdue: false, next_due: "2027-01-01" }] };
+    if (path.endsWith("/consumables")) return [];
+    return { count: 0, next: null, previous: null, results: [] };
+  });
+  show();
+  expect(await screen.findByRole("button", { name: /^Maintenance: 1\. 1 task overdue/ })).toBeInTheDocument();
+  expect(screen.queryByText("Nothing needs attention on this machine.")).not.toBeInTheDocument();
+});

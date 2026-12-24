@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
 import { imageUploadMime } from "../../../../components/ui/galleryUpload";
@@ -98,17 +98,32 @@ const logPath = (makerspaceId: number, machineId: number) =>
 export const MAINTENANCE_PAGE_SIZE = 100;
 const onPage = (path: string, page: number) => page > 1 ? `${path}?page=${page}` : path;
 
+const schedulesPage = (makerspaceId: number, machineId: number, page: number) => ({
+  queryKey: [...maintenanceKeys.schedules(machineId), page],
+  queryFn: () => staffRequest<MaintenancePage<MaintenanceSchedule>>(
+    onPage(schedulePath(makerspaceId, machineId), page),
+  ),
+});
+
 export function useMaintenanceSchedules(
   makerspaceId: number, machineId: number, enabled: boolean, page = 1,
 ) {
-  return useQuery({
-    queryKey: [...maintenanceKeys.schedules(machineId), page],
-    queryFn: () => staffRequest<MaintenancePage<MaintenanceSchedule>>(
-      onPage(schedulePath(makerspaceId, machineId), page),
-    ),
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  return useQuery({ ...schedulesPage(makerspaceId, machineId, page), placeholderData: keepPreviousData, enabled });
+}
+
+/** Every schedule of a machine, for a count that must be right. `data` is there only once all pages are (screens-02b L2). */
+export function useAllMaintenanceSchedules(makerspaceId: number, machineId: number, enabled: boolean) {
+  const first = useQuery({ ...schedulesPage(makerspaceId, machineId, 1), enabled });
+  const more = Math.max(0, Math.ceil((first.data?.count ?? 0) / MAINTENANCE_PAGE_SIZE) - 1);
+  const rest = useQueries({ queries: Array.from({ length: more }, (_, index) => ({ ...schedulesPage(makerspaceId, machineId, index + 2), enabled })) });
+  const pages = [first, ...rest];
+  const isSuccess = pages.every(page => page.isSuccess);
+  return {
+    data: isSuccess ? pages.flatMap(page => page.data?.results ?? []) : undefined,
+    isSuccess,
+    isError: pages.some(page => page.isError),
+    refetch: () => Promise.all(pages.filter(page => page.isError).map(page => page.refetch())),
+  };
 }
 
 export function useMaintenanceLogs(

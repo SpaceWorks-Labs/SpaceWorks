@@ -5,7 +5,7 @@ import { formatDate } from "../../../../lib/format";
 import { fetchStaffSessions, sessionKeys } from "../../../machine-sessions/api";
 import { getMachineConsumables, machineKeys, type Machine } from "../../machinesApi";
 import type { MachineTab } from "./MachineDrawer";
-import { useMaintenanceSchedules } from "./maintenanceApi";
+import { useAllMaintenanceSchedules } from "./maintenanceApi";
 
 type Card = { key: string; label: string; value: string; detail: string; tab: MachineTab; tone: "neutral" | "danger" | "attention" };
 
@@ -21,14 +21,14 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
   machine: Machine; makerspaceId: number; tabs: readonly MachineTab[]; onJump: (tab: MachineTab) => void;
   maintenanceAllowed: boolean; sessionsShown: boolean;
 }) {
-  const schedules = useMaintenanceSchedules(makerspaceId, machine.id, maintenanceAllowed);
+  const schedules = useAllMaintenanceSchedules(makerspaceId, machine.id, maintenanceAllowed);
   const consumables = useQuery({ queryKey: machineKeys.consumables(machine.id), queryFn: () => getMachineConsumables(machine.id) });
   const live = useQuery({ queryKey: sessionKeys.staff(makerspaceId, sessionFilter("live", machine.id)), enabled: sessionsShown,
     queryFn: () => fetchStaffSessions(makerspaceId, sessionFilter("live", machine.id)), refetchInterval: 60_000 });
   const review = useQuery({ queryKey: sessionKeys.staff(makerspaceId, sessionFilter("review", machine.id)), enabled: sessionsShown,
     queryFn: () => fetchStaffSessions(makerspaceId, sessionFilter("review", machine.id)) });
 
-  const active = (schedules.data?.results ?? []).filter(row => row.is_active);
+  const active = (schedules.data ?? []).filter(row => row.is_active);
   const overdue = active.filter(row => row.overdue).length;
   const nextDue = [...active].sort((a, b) => a.next_due.localeCompare(b.next_due))[0]?.next_due;
   const items = Array.isArray(consumables.data) ? consumables.data : [];

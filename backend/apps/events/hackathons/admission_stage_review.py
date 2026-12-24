@@ -14,12 +14,14 @@ from rest_framework.exceptions import APIException
 
 from apps.accounts.staff_identity import is_person
 from apps.audit import services as audit
+from apps.events import unit_scope
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import is_servable
 
 from .admission_errors import fail
 from .admission_models import HackathonConfig
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReview, AdmissionStageReviewer
+from .application_scope import require_applications
 from .admission_stages import STAGES, has_reviewer_standing, require_feature
 from .review_projection import alias, reviewer_answers
 
@@ -61,6 +63,12 @@ def require_panel(actor, stage, *, open_only=True):
     return stage
 
 
+def _mine(actor, stage):
+    """The reviewer's assignments; an assignment never widens a unit limit (decisions 2219, 2303)."""
+    return unit_scope.narrow(AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor), actor,
+                             stage.event.makerspace_id, "application__member_id")
+
+
 def my_stages(actor):
     if not _active(actor):
         return []
@@ -75,7 +83,7 @@ def my_stages(actor):
             if exc.status_code not in (404, 409):
                 raise
             continue
-        mine = AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor)
+        mine = _mine(actor, stage)
         result.append({**project_stage(stage), "event_title": stage.event.title,
                        "assigned": mine.filter(state="assigned").count(),
                        "submitted": mine.filter(state="submitted").count()})
@@ -139,7 +147,7 @@ def project_for(actor, assignment):
 
 def assignments_for(actor, stage):
     require_panel(actor, stage)
-    rows = AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor).select_related(
+    rows = _mine(actor, stage).select_related(
         "stage", "application").order_by("assigned_at", "pk")
     with panel_read(actor, stage):
         return [project_assignment(row) for row in rows]
@@ -158,6 +166,7 @@ def submit(*, actor, stage_id, assignment_id, data):
         require_panel(actor, stage)
         row = get_object_or_404(AdmissionStageAssignment.objects.select_for_update(), pk=assignment_id,
                                 stage=stage, reviewer=actor)
+        require_applications(actor, stage.event, application_ids=[row.application_id])
         if row.state != AdmissionStageAssignment.State.ASSIGNED:
             fail("invalid_transition", gettext("This review is already finished."))
         from .review_workflow import conflicted

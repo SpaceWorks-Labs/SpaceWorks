@@ -18,6 +18,8 @@ from apps.audit import services as audit
 
 from apps.events.judging.assignment_planner import plan_assignments
 
+from apps.events.unit_scope import allowed_ids
+
 from .admission_errors import fail
 from .application_scope import narrow_applications
 from .admission_models import HackathonApplication
@@ -69,17 +71,32 @@ def random_plan(application_ids, reviewer_ids, *, target, blocked, existing, see
     return tuple(sorted(pairs)), deficits, loads
 
 
+def outside_pairs(stage, applications, reviewers):
+    """(application, reviewer) pairs a reviewer's own unit limit rules out (decisions 2219, 2303)."""
+    pairs = set()
+    for reviewer in reviewers:
+        allowed = allowed_ids(reviewer, stage.event.makerspace_id)
+        if allowed is not None:
+            pairs.update((app.pk, reviewer.pk) for app in applications if app.member_id not in allowed)
+    return frozenset(pairs)
+
+
 def plan(stage, *, seed, strategy, actor=None):
     from .review_workflow import conflicted
     applications = candidates(stage, actor)
     panel = AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True).select_related("reviewer")
-    reviewer_ids = sorted(link.reviewer_id for link in panel if has_reviewer_standing(link.reviewer, stage.event))
+    reviewers = [link.reviewer for link in panel if has_reviewer_standing(link.reviewer, stage.event)]
+    reviewer_ids = sorted(reviewer.pk for reviewer in reviewers)
     rows = AdmissionStageAssignment.objects.filter(stage=stage)
     recused = frozenset(rows.filter(state=AdmissionStageAssignment.State.RECUSED)
                         .values_list("application_id", "reviewer_id"))
+    outside = outside_pairs(stage, applications, reviewers)
+    waiting = frozenset(rows.filter(state=AdmissionStageAssignment.State.ASSIGNED)
+                        .values_list("application_id", "reviewer_id"))
+    # An open assignment its reviewer can no longer read will never be scored, so it does not count.
     existing = frozenset(rows.exclude(state=AdmissionStageAssignment.State.RECUSED)
-                         .values_list("application_id", "reviewer_id"))
-    blocked = recused | frozenset((app.pk, reviewer) for app in applications for reviewer in reviewer_ids
+                         .values_list("application_id", "reviewer_id")) - (outside & waiting)
+    blocked = recused | outside | frozenset((app.pk, reviewer) for app in applications for reviewer in reviewer_ids
                         if conflicted(stage.event_id, reviewer, app))
     ids = [app.pk for app in applications]
     existing = frozenset(pair for pair in existing if pair[0] in ids and pair[1] in reviewer_ids)

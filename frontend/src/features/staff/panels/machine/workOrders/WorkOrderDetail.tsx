@@ -30,7 +30,7 @@ export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | u
   return <DetailLayout title={order?.title ?? t`Work order`} back={{ label: t`All work orders`, onClick: onBack }}
     identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} state={order || state.status !== "ready" ? state : { status: "error", error: t`This work order is not in your scope any more.` }}
     status={order ? <><StatusPill tone={statusTone(order.status)} label={STATUS_LABELS[order.status]} />
-      <StatusPill tone={priorityTone(order.priority)} label={`${PRIORITY_LABELS[order.priority]} priority`} /></> : undefined}
+      <StatusPill tone={priorityTone(order.priority)} label={t`Priority: ${ph({ priority: PRIORITY_LABELS[order.priority] })}`} /></> : undefined}
     meta={order ? [order.subject_label, order.due_on ? t`Due ${ph({ dueOn: formatDate(new Date(`${order.due_on}T00:00:00`)) })}` : t`No due date`] : undefined}
     actions={{ primary, overflow }}
     main={order ? <div className="grid gap-6">
@@ -42,7 +42,7 @@ export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | u
         { label: t`Opened`, value: date(order.created_at) }, { label: t`Started`, value: date(order.started_at) },
         { label: t`Closed`, value: date(order.closed_at) },
         ...(order.resolution ? [{ label: t`Resolution`, value: order.resolution }] : []),
-        ...(order.log_id ? [{ label: t`Maintenance log`, value: `Logged as entry #${order.log_id}` }] : []),
+        ...(order.log_id ? [{ label: t`Maintenance log`, value: t`Logged as entry #${ph({ entry: order.log_id })}` }] : []),
       ]} />
       {closing ? <CloseDialog order={order} onClose={() => setClosing(false)} /> : null}
     </div> : null} />;
@@ -59,7 +59,7 @@ function CloseDialog({ order, onClose }: { order: WorkOrder; onClose: () => void
       <label className="eyebrow grid gap-1">{t`What was done`}<textarea className="desk-input min-h-24" value={resolution} onChange={event => setResolution(event.target.value)} autoFocus /></label>
       <MaintenanceCostInput value={cost} onChange={setCost} />
       <label className="eyebrow grid gap-1">{t`Parts and notes (optional)`}<textarea className="desk-input min-h-20" value={parts} onChange={event => setParts(event.target.value)} /></label>
-      <p className="text-sm text-muted">{t`Closing logs this as maintenance on the machine`}{order.takes_machine_down ? t` and returns it to idle` : ""}.</p>
+      <p className="text-sm text-muted">{order.takes_machine_down ? t`Closing logs this as maintenance on the machine and returns it to idle.` : t`Closing logs this as maintenance on the machine.`}</p>
       {move.error ? <p role="alert" className="text-sm text-danger">{move.error.message}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>

@@ -9,6 +9,16 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { addMachineUsage, collectionResults, getMachineUsage, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
+/** Where a usage row came from (`MachineUsageEntry.Source`). */
+function sourceLabel(source: string) {
+  switch (source) {
+    case "manual": return t`Logged by hand`;
+    case "typed_manual": return t`Logged from the service queue`;
+    case "session": return t`Machine session`;
+    default: return source.replace(/_/g, " ");
+  }
+}
+
 export function UsageTab({ machineId, makerspaceId, canOperate }: {
   machineId: number;
   makerspaceId: number;
@@ -50,7 +60,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
       <MachineTabContent query={usage} resource={t`usage`} empty={!items.length} message={t`No usage logged yet. Add the first entry.`}>
       <div className="grid gap-2">
         {items.map((entry) => (
-          <ListRow key={entry.id} title={`${entry.hours} h`} meta={<>{entry.note ? <span className="block break-words">{entry.note}</span> : null}{entry.source}{entry.logged_by_username ? ` · ${entry.logged_by_username}` : ""}</>}
+          <ListRow key={entry.id} title={`${entry.hours} h`} meta={<>{entry.note ? <span className="block break-words">{entry.note}</span> : null}{sourceLabel(entry.source)}{entry.logged_by_username ? ` · ${entry.logged_by_username}` : ""}</>}
             right={<RelativeTime date={entry.created_at} exact />} />
         ))}
       </div>

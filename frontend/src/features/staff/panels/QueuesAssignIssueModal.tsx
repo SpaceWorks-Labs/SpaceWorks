@@ -67,7 +67,8 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
 
   const handleScan = async (payload: string) => {
     const clean = payload.trim();
-    if (!clean || scanned.some((item) => item.payload === clean)) return;
+    if (!clean) return;
+    if (scanned.some((item) => item.payload === clean)) { setValidationError(t`This unit is already scanned.`); return; }
     try {
       const { target } = await staffRequest<{ target: { type: string; product_id?: number; asset_tag?: string } }>("/admin/qr/resolve", {
         method: "POST",
@@ -115,7 +116,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
         </label>
         {items.some((item) => item.requires_asset_qr && item.accepted_quantity > 0) ? (
           <AssetScanList scanned={scanned} issuedScans={issueScans.length} requiredScans={requiredScans} pending={pending}
-            onScan={() => setShowScanner(true)} onDisposition={setUnitDisposition}
+            onScan={() => { setValidationError(""); setShowScanner(true); }} onDisposition={setUnitDisposition}
             onRemove={(payload) => setScanned((assets) => assets.filter((asset) => asset.payload !== payload))} />
         ) : null}
         <IssueItems makerspaceId={makerspaceId} lines={issueLines} pending={pending} rejects={rejects}
@@ -125,7 +126,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
           <textarea className="desk-input min-h-20 w-full resize-y" value={shortReason} maxLength={500}
             disabled={pending} onChange={(event) => setShortReason(event.target.value)} />
         </Field> : null}
-        {showScanner ? <QrScanner onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
+        {showScanner ? <QrScanner feedback={validationError ? <p role="alert" className="text-sm text-danger">{validationError}</p> : null} onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
         <ErrorText message={validationError || error} />
         <KitChecklistCapture checklist={kits} />
       </form>

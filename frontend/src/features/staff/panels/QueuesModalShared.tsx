@@ -61,7 +61,7 @@ export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value
       </button>
       {manualOpen ? <Field label={t`Container code`}><input className="desk-input min-w-0" value={value} disabled={pending} onChange={(event) => onChange(event.target.value, "manual")} /></Field> : null}
       {scanError ? <p className="text-xs text-danger">{scanError}</p> : null}
-      {scanOpen ? <QrScanner onScan={handleScan} onClose={() => setScanOpen(false)} /> : null}
+      {scanOpen ? <QrScanner feedback={null} onScan={handleScan} onClose={() => setScanOpen(false)} /> : null}
     </div>
   );
 }

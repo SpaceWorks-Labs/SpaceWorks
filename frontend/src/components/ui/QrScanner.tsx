@@ -21,7 +21,8 @@ import { CameraTorch } from "./CameraTorch";
 type QrScannerProps = {
   onScan: (payload: string) => void;
   onClose: () => void;
-  feedback?: ReactNode;
+  /** The scanner covers the whole screen, so what the last scan did must be shown inside it. Pass null only when a scan closes the scanner. */
+  feedback: ReactNode;
 };
 
 // The native BarcodeDetector is not in TypeScript's DOM library yet; this is the slice we use.
@@ -36,6 +37,9 @@ const loadZxingReader = () => {
   });
   return zxingReaderPromise;
 };
+
+/** A code must be out of the picture this long before it counts as a new scan. */
+const RESCAN_AFTER_MS = 1500;
 
 export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps) {
   const titleId = useId();
@@ -52,7 +56,8 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
   const detectorRef = useRef<BarcodeDetectorLike | null>(null);
   const nativeFailedRef = useRef(false);
   const onScanRef = useRef(onScan);
-  const lastScanRef = useRef({ value: "", at: 0 });
+  // When each code was last in the picture: a code held in view is sent once, not on every frame.
+  const seenRef = useRef(new Map<string, number>());
   const isDetectingRef = useRef(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -71,8 +76,9 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
     const payload = value.trim();
     const now = Date.now();
     if (!payload) return;
-    if (lastScanRef.current.value === payload && now - lastScanRef.current.at < 1500) return;
-    lastScanRef.current = { value: payload, at: now };
+    const seen = seenRef.current.get(payload);
+    seenRef.current.set(payload, now);
+    if (seen !== undefined && now - seen < RESCAN_AFTER_MS) return;
     try { navigator.vibrate?.(35); } catch { /* Haptics are optional. */ }
     onScanRef.current(payload);
   };

@@ -33,7 +33,7 @@ function DialogHarness({
         <button type="button">Modal fallback</button>
         {!openerOutside && showOpener ? opener : null}
       </Modal>
-      {scannerOpen ? <QrScanner onScan={() => undefined} onClose={() => setScannerOpen(false)} /> : null}
+      {scannerOpen ? <QrScanner feedback={null} onScan={() => undefined} onClose={() => setScannerOpen(false)} /> : null}
     </>
   );
 }

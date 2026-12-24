@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AssignIssueModal } from "./QueuesAssignIssueModal";
 import type { HardwareRequest } from "./Queues";
@@ -13,7 +14,8 @@ vi.mock("./EvidenceUpload", () => ({
 vi.mock("../shelf/ShowOnShelf", () => ({ ShowOnShelf: () => null }));
 vi.mock("./SearchPickers", () => ({ ContainerSearchPicker: () => null }));
 vi.mock("../../../components/ui/QrScanner", () => ({
-  default: ({ onScan }: { onScan: (value: string) => void }) => <>
+  default: ({ onScan, feedback }: { onScan: (value: string) => void; feedback: ReactNode }) => <>
+    <div data-testid="scanner-feedback">{feedback}</div>
     <button type="button" onClick={() => onScan("working-qr")}>Scan working unit</button>
     <button type="button" onClick={() => onScan("broken-qr")}>Scan broken unit</button>
   </>,
@@ -85,4 +87,19 @@ it("keeps the evidence requirement when an intentional short issue is entered", 
   confirmIssue();
   expect(screen.getByText("Upload an issue photo before issuing.")).toBeVisible();
   expect(submit).not.toHaveBeenCalled();
+});
+
+it("shows a refused or repeated scan inside the scanner (screens-06 F3)", async () => {
+  request.mockResolvedValue({ target: { type: "asset", product_id: 99 } });
+  openModal(true);
+  fireEvent.click(screen.getByRole("button", { name: "Scan asset QR" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scan working unit" }));
+  await waitFor(() => expect(screen.getByTestId("scanner-feedback")).toHaveTextContent("Scan a unit QR for an accepted item on this request."));
+  request.mockResolvedValue({ target: { type: "asset", product_id: 3, asset_tag: "D-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Scan working unit" }));
+  await screen.findByRole("combobox", { name: "Outcome for D-1" });
+  fireEvent.click(screen.getByRole("button", { name: "Scan asset QR" }));
+  expect(screen.getByTestId("scanner-feedback")).toBeEmptyDOMElement();
+  fireEvent.click(screen.getByRole("button", { name: "Scan working unit" }));
+  expect(screen.getByTestId("scanner-feedback")).toHaveTextContent("This unit is already scanned.");
 });

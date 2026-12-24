@@ -73,6 +73,6 @@ export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = t`Find a 
         {item.undo ? <ActionControl action={item.undo} /> : null}
       </li>)}</ul> : <p className="text-sm text-muted">{t`No scans yet.`}</p>}
     </Card>
-    {cameraOpen ? <QrScanner onScan={payload => { setCameraOpen(false); onScan(payload); }} onClose={() => setCameraOpen(false)} /> : null}
+    {cameraOpen ? <QrScanner feedback={null} onScan={payload => { setCameraOpen(false); onScan(payload); }} onClose={() => setCameraOpen(false)} /> : null}
   </section>;
 }

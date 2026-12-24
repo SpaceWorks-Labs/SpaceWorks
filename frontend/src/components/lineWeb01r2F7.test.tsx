@@ -74,7 +74,7 @@ it("P6-F11 shows the translated camera refusal, never the browser's error.messag
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {
-    render(<QrScanner onScan={vi.fn()} onClose={vi.fn()} />);
+    render(<QrScanner feedback={null} onScan={vi.fn()} onClose={vi.fn()} />);
     expect(await screen.findByText("Camera permission was denied. Allow camera access in your browser and try again.")).toBeInTheDocument();
     expect(screen.queryByText(/Permission denied by system/)).toBeNull();
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));

@@ -29,6 +29,7 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_additional_roles import MembershipAdditionalRole
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG
+from apps.makerspaces.staff_limits import limit_names, narrow_staff_rows
 from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
@@ -66,7 +67,7 @@ class StaffRoleBase(RecentReauthenticationMixin, GenericAPIView):
                                   status=status))
 
 
-def policy(space, superadmin):
+def policy(space, superadmin, actor):
     from apps.machines.member_scope_services import SCOPED_ROLE_SLUGS, assignable_machine_types, assignable_machines
 
     names = dict(space.roles.values_list("slug", "name"))
@@ -74,7 +75,8 @@ def policy(space, superadmin):
                  for slug, entry in ROLE_BY_SLUG.items()
                  if slug != "member" and slug in names and (slug != "space_manager" or superadmin)
                  and (slug not in ROLE_MODULES or module_enabled(space, ROLE_MODULES[slug]))]
-    return {"grantable_roles": grantable, "can_manage_space_managers": superadmin,
+    return {"limited_to": limit_names(actor, space.pk),
+            "grantable_roles": grantable, "can_manage_space_managers": superadmin,
             "email_invites_available": onboarding_available(space),
             "machine_types": list(assignable_machine_types(space).values("id", "name")),
             "machines": list(assignable_machines(space).values("id", "name", "machine_type_id")),
@@ -84,7 +86,9 @@ def policy(space, superadmin):
 class StaffRoleListCreateView(StaffRoleBase):
     @extend_schema(tags=TAGS, summary="List a makerspace's staff roles",
                    description="One row per person holding staff roles here, with the viewer's policy "
-                               "(grantable roles, machine types, whether email invitations are on).",
+                               "(grantable roles, machine types, whether email invitations are on). A Space Manager "
+                               "limited to a unit sees only staff limited inside that unit; `policy.limited_to` "
+                               "names the limit, which everyone they grant or invite also gets.",
                    parameters=[OpenApiParameter("include_revoked", str, enum=["0", "1"]),
                                OpenApiParameter("role", str, description="Only people holding this role slug, across every page.")],
                    responses={200: StaffRoleListSerializer, **ERRORS})
@@ -95,7 +99,8 @@ class StaffRoleListCreateView(StaffRoleBase):
         include = request.query_params.get("include_revoked", "0")
         if include not in {"0", "1"}:
             raise ValidationError({"include_revoked": gettext("Use 0 or 1.")})
-        rows = MakerspaceMembership.staff_tracks.filter(makerspace=context["space"]).select_related("user")
+        rows = narrow_staff_rows(MakerspaceMembership.staff_tracks.filter(makerspace=context["space"]),
+                                 context["actor"], context["space"].pk).select_related("user", "unit_scope__unit")
         if include != "1":
             rows = rows.filter(status="active")
         role = request.query_params.get("role", "").strip()
@@ -105,7 +110,7 @@ class StaffRoleListCreateView(StaffRoleBase):
             rows = rows.filter(Q(assigned_role__slug=role) | Q(pk__in=extra.values("membership_id")))
         page = self.paginate_queryset(rows.order_by("user__username", "pk"))
         response = self.get_paginated_response(StaffRoleSerializer(page, many=True, context=context).data)
-        response.data["policy"] = policy(context["space"], is_platform_superadmin(context["actor"]))
+        response.data["policy"] = policy(context["space"], is_platform_superadmin(context["actor"]), context["actor"])
         return _no_store(response)
 
     @extend_schema(tags=TAGS, summary="Grant a staff role, or invite by email",

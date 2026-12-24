@@ -6,6 +6,8 @@ person, never a separate account. Who may change one:
 - the platform superadmin, in every space (Lane D's surface reaches the same routes);
 - a Space Manager of the space, for every staff row except a Space Manager's: only the
   superadmin grants, changes or revokes the Space Manager role (#110, #111 Q14);
+- a Space Manager limited to a unit manages only staff rows limited inside that unit, and every row
+  they create carries the same limit (decision 2240, ``makerspaces/staff_limits.py``);
 - nobody changes their own staff row (``self_change``).
 
 Refusals carry a stable ``code`` beside ``detail`` (``StaffRoleRefused``) so the console
@@ -19,7 +21,7 @@ from contextlib import contextmanager
 
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
@@ -86,6 +88,10 @@ def require_authority(actor, space, *, target=None, roles=None):
         if target.pk == actor.pk:
             raise StaffRoleRefused(SELF_CHANGE, gettext("You cannot change your own staff roles."))
         row = MakerspaceMembership.staff_tracks.filter(user=target, makerspace=space).first()
+        if row is not None and not superadmin:
+            from apps.makerspaces.staff_limits import staff_row_in_scope
+            if not staff_row_in_scope(actor, row):
+                raise NotFound()  # 2240: staff outside the actor's unit look like a missing row
         if row is not None and SPACE_MANAGER_ROLE in role_keys(row) and not superadmin:
             raise StaffRoleRefused(SM_SUPERADMIN_ONLY, gettext("Only the platform administrator manages Space Managers."))
     if roles is not None and any(role.slug == SPACE_MANAGER_ROLE for role in roles) and not superadmin:
@@ -107,12 +113,19 @@ def scoped_space(actor, space_id, *, lock=False):
     return space, actor
 
 
-def target_row(space, membership_id, *, lock=False):
-    """One staff-track row of this space (active or revoked); never a community row."""
+def target_row(space, membership_id, *, lock=False, actor=None):
+    """One staff-track row of this space (active or revoked); never a community row.
+
+    With ``actor``, a row outside the unit they are limited to is missing (decision 2240).
+    """
+    rows = MakerspaceMembership.staff_tracks.all()
+    if actor is not None:
+        from apps.makerspaces.staff_limits import narrow_staff_rows
+        rows = narrow_staff_rows(rows, actor, space.pk)
     if lock:
-        get_object_or_404(MakerspaceMembership.staff_tracks.select_for_update(of=("self",)),
+        get_object_or_404(rows.select_for_update(of=("self",)),
                           pk=membership_id, makerspace=space)
-    return get_object_or_404(MakerspaceMembership.staff_tracks.select_related("user"),
+    return get_object_or_404(rows.select_related("user"),
                              pk=membership_id, makerspace=space)
 
 

@@ -3,7 +3,8 @@
 The service the seeds use today and U-B's staff-roles API wraps: it never creates an
 account. The person gets ONE staff-track row in the space holding the roles; machine
 scopes follow the Machine Manager role. Authority is the role-assignment ceiling, so only
-the superadmin grants the Space Manager role (#110, #111 Q14).
+the superadmin grants the Space Manager role (#110, #111 Q14). The row carries the granter's own unit and
+grouping limits (decision 2240), so nobody hands out wider access than they hold.
 """
 
 from django.utils.translation import gettext
@@ -21,8 +22,13 @@ from apps.makerspaces.role_membership_writes import replace_membership_roles, va
 
 
 @transaction.atomic
-def grant_staff_role(*, makerspace, user, roles, actor, machine_type_ids=(), machine_ids=()):
-    """Create ``user``'s staff-track row in ``makerspace``; return it. Audited."""
+def grant_staff_role(*, makerspace, user, roles, actor, machine_type_ids=(), machine_ids=(), unit_limits=None):
+    """Create ``user``'s staff-track row in ``makerspace``; return it. Audited.
+
+    ``unit_limits`` is an accepted invitation's snapshot; left out, the row gets ``actor``'s own limits.
+    """
+    from apps.makerspaces import staff_limits
+
     enter_pii_fence((makerspace.pk,))
     makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     actor = User.objects.filter(pk=getattr(actor, "pk", None)).first()
@@ -41,12 +47,14 @@ def grant_staff_role(*, makerspace, user, roles, actor, machine_type_ids=(), mac
     if any(role.slug == "member" for role in roles):
         raise ValidationError({"roles": gettext("Choose built-in staff roles.")})
     can_assign_roles(actor, makerspace, roles)
+    unit_limits = staff_limits.limits_for_new_staff(actor, makerspace.pk, unit_limits)
     if MakerspaceMembership.staff_tracks.filter(makerspace=makerspace, user=user).exists():
         raise ValidationError({"user": gettext("This person already holds staff roles here.")})
     limits.check_quota(makerspace, "staff", adding=1)
     membership.assigned_role = roles[0]
     membership.role = roles[0].legacy_role or MakerspaceMembership.Role.CUSTOM
     membership.save()
+    staff_limits.apply_limits(actor, membership, unit_limits)
     replace_membership_roles(membership=membership, roles=roles, actor=actor,
                              reason="staff_role.granted", fresh_lifecycle=True)
     if {"machine_manager", "technician"} & {role.slug for role in roles}:

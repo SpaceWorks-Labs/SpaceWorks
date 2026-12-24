@@ -36,12 +36,16 @@ class StaffInvitationListView(RecentReauthenticationMixin, GenericAPIView):
     serializer_class = StaffInvitationSerializer
 
     def get_queryset(self):
-        return service.scoped(self.request.user).filter(
-            makerspace_id=self.kwargs["makerspace_id"]).select_related("role").order_by("-created_at", "-id")
+        from apps.makerspaces.staff_limits import narrow_invitations
+        space_id = self.kwargs["makerspace_id"]
+        rows = service.scoped(self.request.user).filter(makerspace_id=space_id)
+        return narrow_invitations(rows, self.request.user, space_id).select_related("role").order_by(
+            "-created_at", "-id")
 
     @extend_schema(tags=["Staff invitations"], summary="List a makerspace's staff-role invitations",
                    description="Newest first. The invitee address is masked for a superadmin without a PII "
-                               "window. Never includes the accept link.",
+                               "window. Staff limited to a unit see the invitations limited to that unit. Never "
+                               "includes the accept link.",
                    responses={200: StaffInvitationSerializer(many=True), **errors(400, 401, 403, 404, 429)})
     def get(self, request, makerspace_id):
         from apps.makerspaces.models import Makerspace

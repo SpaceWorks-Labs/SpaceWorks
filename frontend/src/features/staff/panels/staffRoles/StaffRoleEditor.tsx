@@ -48,6 +48,8 @@ export function StaffRoleEditor({ space, policy, row, onClose, onSaved }: {
     onSuccess: onSaved,
   });
   const valid = validRoleSet(policy, draft.roles);
+  // Decision 2240: only whole-space staff set someone's limits, so a limited manager is not offered them.
+  const limited = Boolean(policy.limited_to?.length);
   const name = row.display_name || row.username;
   const placed = staffRoleFormErrors(save.error);
   // Scope and consequence before commit: a removed role ends that access as soon as this saves.
@@ -67,8 +69,8 @@ export function StaffRoleEditor({ space, policy, row, onClose, onSaved }: {
       </div>
     </form>
     {/* Parity O-F1: a unit limit is saved on its own and shows only while `membership.unit_scoped_staff` is on. */}
-    <StaffUnitScopeField makerspaceId={space} membershipId={row.id} name={name} />
+    {limited ? null : <StaffUnitScopeField makerspaceId={space} membershipId={row.id} name={name} />}
     {/* Decision 960: a grouping limit, ANDed with the unit limit; shows only while `membership.grouping_scoped_staff` is on. */}
-    <StaffGroupingScopeField makerspaceId={space} membershipId={row.id} name={name} />
+    {limited ? null : <StaffGroupingScopeField makerspaceId={space} membershipId={row.id} name={name} />}
   </Modal>;
 }

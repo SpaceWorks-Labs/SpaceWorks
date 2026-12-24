@@ -147,6 +147,10 @@ class StaffMachineChoiceSerializer(serializers.Serializer):
 
 
 class StaffRolePolicySerializer(serializers.Serializer):
+    limited_to = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="Units and grouping values the viewer is limited to; staff they add get the same limit. "
+                  "Empty = the whole space.")
     grantable_roles = StaffRoleChoiceSerializer(many=True)
     can_manage_space_managers = serializers.BooleanField()
     email_invites_available = serializers.BooleanField()

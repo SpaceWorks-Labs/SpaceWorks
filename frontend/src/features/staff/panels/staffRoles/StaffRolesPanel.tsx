@@ -78,6 +78,8 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
   const isEmpty = activeTab === "staff" ? list.data?.count === 0 && !filter.role
     : activeTab === "invitations" ? invitesOff || invites.data?.count === 0 : roles.data?.length === 0;
   const actionError = activeTab === "staff" ? restore.error : null;
+  const limits = policy?.limited_to ?? [];
+  const area = limits.join(", ");
   const shownStaff = filterStaffRows(list.data?.results ?? [], filter.role);
   return <ListLayout tabs={tabs} activeTab={activeTab} onTabChange={key => { setTab(key); setNotice(""); }}
     header={{ title: t`Staff & roles`, secondary,
@@ -86,6 +88,8 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
       // Decision 248: up to 50 email invitations in one all-or-nothing batch.
       overflow: policy?.email_invites_available && policy.grantable_roles.length ? [{ label: t`Invite several by email`, onClick: () => setBulkInviting(true) }] : undefined }}
     state={state} isEmpty={isEmpty} empty={empty}
+    callout={limits.length ? { size: "banner", tone: "warn", lead: t`Your access is limited to ${area}.`,
+      body: t`You see staff with the same limit, and everyone you add gets it too.` } : undefined}
     filters={{ toolbar: <div className="grid gap-3">{toolbar}
       {activeTab === "staff" ? <label className="flex min-h-11 items-center gap-3 text-sm">
         <input type="checkbox" className="h-5 w-5 accent-accent" checked={includeRevoked} onChange={e => { setIncludeRevoked(e.target.checked); setPage(1); }} />{t`Show revoked`}</label> : null}

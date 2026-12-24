@@ -197,3 +197,21 @@ it("filters by role on the server, across every page (screens-02b F18)", async (
   expect(screen.getByRole("option", { name: "Inventory Manager" })).toBeInTheDocument();
   expect(screen.queryByText(/Applies to the people on this page/)).toBeNull();
 });
+
+it("tells a manager limited to a unit what they reach, and offers no limits to set (decision 2240)", async () => {
+  currentPolicy = { ...policy, limited_to: ["North district"] };
+  mount();
+  expect(await screen.findByText("Your access is limited to North district.")).toBeVisible();
+  expect(screen.getByText("You see staff with the same limit, and everyone you add gets it too.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Change roles" }));
+  await screen.findByRole("dialog");
+  expect(calls.some(call => /unit-scope|grouping-scope|member-units|groupings/.test(call.path))).toBe(false);
+});
+
+it("shows no limit to whole-space staff, who still set one for others", async () => {
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Change roles" }));
+  await screen.findByRole("dialog");
+  expect(screen.queryByText(/Your access is limited to/)).not.toBeInTheDocument();
+  await waitFor(() => expect(calls.some(call => /unit/.test(call.path))).toBe(true));
+});

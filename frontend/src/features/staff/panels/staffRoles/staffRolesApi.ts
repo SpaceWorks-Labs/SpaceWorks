@@ -20,6 +20,8 @@ export type StaffRolesPolicy = {
   email_invites_available: boolean; machine_types: { id: number; name: string }[];
   /** Every machine of this space, and the roles a machine scope applies to (machine_manager, technician). */
   machines?: ScopeMachine[]; scoped_role_slugs?: string[];
+  /** The units and groupings this viewer is limited to; everyone they add gets the same limit. Empty = the whole space. */
+  limited_to?: string[];
 };
 export type StaffRolesPage = { count: number; next: string | null; previous: string | null; results: StaffRoleRow[]; policy: StaffRolesPolicy };
 export type GrantBody = { roles: string[]; machine_type_ids: number[]; machine_ids: number[] } & ({ user_id: number } | { email: string; expires_in_days?: number });
@@ -65,6 +67,7 @@ const errorCopy = (): Record<string, string> => ({
   space_manager_superadmin_only: t`Only the platform administrator manages Space Managers.`,
   mfa_reset_not_allowed: t`You can't reset this person's authenticator. Ask the platform administrator.`,
   invite_email_mismatch: t`This invitation was sent to a different email address. Sign in with that address, or ask for a new invitation.`,
+  unit_scope_forbids: t`Your access is limited to part of this space. Ask a Space Manager of the whole space.`,
   recent_reauth_required: t`Confirm it's you, then try again. Changing staff access needs a recent sign-in.`,
 });
 

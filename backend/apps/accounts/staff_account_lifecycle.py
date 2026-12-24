@@ -50,7 +50,7 @@ def revoke(actor, space_id, membership_id, *, reason=""):
     reason = _reason(reason, "Staff role revoked")
     with staff_write(space_id):
         space, actor = scoped_space(actor, space_id, lock=True)
-        row = target_row(space, membership_id, lock=True)
+        row = target_row(space, membership_id, lock=True, actor=actor)
         require_authority(actor, space, target=row.user)
         if row.status != "active":
             raise ValidationError({"detail": gettext("This staff row is already revoked.")})
@@ -62,7 +62,7 @@ def revoke(actor, space_id, membership_id, *, reason=""):
 def restore(actor, space_id, membership_id):
     with staff_write(space_id):
         space, actor = scoped_space(actor, space_id, lock=True)
-        row = target_row(space, membership_id, lock=True)
+        row = target_row(space, membership_id, lock=True, actor=actor)
         require_authority(actor, space, target=row.user)
         if row.status == "active":
             raise ValidationError({"detail": gettext("This staff row is already active.")})

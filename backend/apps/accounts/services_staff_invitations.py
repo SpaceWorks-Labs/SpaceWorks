@@ -22,6 +22,7 @@ from apps.accounts.staff_account_policy import require_authority, scoped_space, 
 from apps.audit.services import record
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.secrets import encrypt_value
+from apps.makerspaces.staff_limits import limits_of, narrow_invitations
 
 
 def scoped(actor):
@@ -40,8 +41,9 @@ def authority(actor, space, roles=None):
     require_feature(space, "staff.invitations")
 
 
-def snapshot(roles, machine_type_ids, machine_ids=()):
-    return {"role_snapshot": sorted(role.slug for role in roles),
+def snapshot(roles, machine_type_ids, machine_ids=(), limits=None):
+    return {"limits_snapshot": dict(limits or {}),
+            "role_snapshot": sorted(role.slug for role in roles),
             "machine_scope_snapshot": sorted(machine_type_ids),
             "machine_ids_snapshot": sorted(machine_ids),
             "granted_actions": sorted(set().union(*(set(role.granted_actions) for role in roles)))}
@@ -74,6 +76,7 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
         authority(actor, space, roles)
         scopes = resolve_machine_types(space, roles, machine_type_ids)
         machines = resolve_machines(space, roles, machine_ids)
+        limits = limits_of(actor, space.pk)  # 2240: the new staff row never reaches further than the inviter
         now = timezone.now()
         fingerprint = _email_hmac(space, email)
         unclosed = StaffInvitation.objects.filter(
@@ -89,12 +92,12 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
             prior = next((row for row in open_rows.filter(email_hmac="").iterator()
                           if row.email.strip().lower() == email), None)
         if prior is not None:
-            proposed = snapshot(roles, scopes, machines)
+            proposed = snapshot(roles, scopes, machines, limits)
             if any(getattr(prior, key) != value for key, value in proposed.items()):
                 raise ValidationError({"code": "staff_invitation_already_open",
                                        "detail": gettext("Revoke the existing invitation before changing its roles.")})
             return prior, ""
-        row, raw = _create(actor, space, email, roles, scopes, expires_in_days, machines)
+        row, raw = _create(actor, space, email, roles, scopes, expires_in_days, machines, limits)
     return row, raw
 
 
@@ -103,7 +106,7 @@ def _email_hmac(space, email):
     return salted_hmac("staff_invitation.email", f"{space.pk}:{email.strip().lower()}", algorithm="sha256").hexdigest()
 
 
-def _create(actor, space, email, roles, scopes, expires_in_days, machines=()):
+def _create(actor, space, email, roles, scopes, expires_in_days, machines=(), limits=None):
     raw = secrets.token_urlsafe(32)
     from django.db import IntegrityError, transaction
     try:
@@ -112,7 +115,7 @@ def _create(actor, space, email, roles, scopes, expires_in_days, machines=()):
                 account=None, makerspace=space, role=roles[0], email_ciphertext=encrypt_value(email),
                 email_hmac=_email_hmac(space, email),
                 token_digest=digest(raw), expires_at=timezone.now() + timedelta(days=expires_in_days),
-                created_by=actor, credential_generation=0, **snapshot(roles, scopes, machines),
+                created_by=actor, credential_generation=0, **snapshot(roles, scopes, machines, limits),
             )
     except IntegrityError as exc:
         if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_open_staff_invite_email":
@@ -126,7 +129,8 @@ def _create(actor, space, email, roles, scopes, expires_in_days, machines=()):
 
 
 def _open_row(actor, space, invitation_id):
-    row = get_object_or_404(scoped(actor).select_for_update(), pk=invitation_id, makerspace=space)
+    rows = narrow_invitations(scoped(actor).filter(makerspace=space), actor, space.pk)
+    row = get_object_or_404(rows.select_for_update(), pk=invitation_id)
     if row.accepted_at or row.revoked_at:
         raise ValidationError({"detail": gettext("This invitation is no longer open.")})
     return row
@@ -142,7 +146,8 @@ def resend(actor, space_id, invitation_id):
         row.revoked_at = timezone.now()
         row.save(update_fields=["revoked_at"])
         record(actor, "staff_invitation.revoked", makerspace=space, target=row, meta={"reason": "resent"})
-        new, raw = _create(actor, space, row.email, roles, row.machine_scope_snapshot, 7, row.machine_ids_snapshot)
+        new, raw = _create(actor, space, row.email, roles, row.machine_scope_snapshot, 7, row.machine_ids_snapshot,
+                           row.limits_snapshot)
     return new, raw
 
 

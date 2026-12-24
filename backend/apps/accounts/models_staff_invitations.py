@@ -16,6 +16,8 @@ class StaffInvitation(models.Model):
     role_snapshot = models.JSONField(default=list)
     machine_scope_snapshot = models.JSONField(default=list)
     machine_ids_snapshot = models.JSONField(default=list)
+    #: The inviter's own unit and grouping limits (`makerspaces/staff_limits.py`, 2240); {} = the whole space.
+    limits_snapshot = models.JSONField(default=dict, db_default={})
     credential_generation = models.PositiveIntegerField(default=0)
     token_digest = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()

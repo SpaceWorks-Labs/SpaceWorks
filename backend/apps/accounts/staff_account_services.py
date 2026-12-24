@@ -56,8 +56,13 @@ def resolve_machines(space, roles, machine_ids):
     return validated_machine_ids(space, ids)
 
 
-def is_community_member(space, user):
-    return MakerspaceMembership.objects.filter(makerspace=space, user=user, status="active").exists()
+def is_community_member(space, user, actor):
+    """Whether ``user`` is an active member here that ``actor`` may see (their unit only when limited, 2240)."""
+    from apps.accounts.rbac import Action
+    from apps.makerspaces.member_unit_scope import narrow_memberships
+
+    rows = MakerspaceMembership.objects.filter(makerspace=space, user=user, status="active")
+    return narrow_memberships(rows, actor, space.pk, Action.MANAGE_MAKERSPACE).exists()
 
 
 def grant(actor, space_id, *, user_id, roles, machine_type_ids=(), machine_ids=()):
@@ -68,7 +73,7 @@ def grant(actor, space_id, *, user_id, roles, machine_type_ids=(), machine_ids=(
         space, actor = scoped_space(actor, space_id, lock=True)
         roles = resolve_roles(space, roles)
         target = User.objects.filter(pk=user_id).first()
-        if target is None or not is_community_member(space, target):
+        if target is None or not is_community_member(space, target, actor):
             raise StaffRoleRefused(NOT_COMMUNITY_MEMBER,
                                    gettext("Staff roles are granted to community members of this makerspace. Invite by email instead."))
         require_authority(actor, space, target=target, roles=roles)
@@ -101,7 +106,7 @@ def change(actor, space_id, membership_id, *, roles=None, machine_type_ids=None,
 
     with staff_write(space_id):
         space, actor = scoped_space(actor, space_id, lock=True)
-        row = target_row(space, membership_id, lock=True)
+        row = target_row(space, membership_id, lock=True, actor=actor)
         new_roles = resolve_roles(space, roles) if roles is not None else None
         require_authority(actor, space, target=row.user, roles=new_roles)
         if row.status != "active":

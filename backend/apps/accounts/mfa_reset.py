@@ -8,7 +8,8 @@ grant. It is allowed for:
   host command ``manage.py reset_mfa`` and Lane D's console surface for a space;
 - a Space Manager of ``makerspace`` ONLY when the person actively staffs that space, every
   elevated authority they hold is inside it (staff roles there and nowhere else, no organization authority,
-  no resource grant elsewhere) and the person is not a Space Manager themselves.
+  no resource grant elsewhere) and the person is not a Space Manager themselves. A manager limited to
+  a unit resets nobody (``unit_scope_forbids``, decision 2240): the second factor opens the whole account.
 
 Everyone else is refused with ``mfa_reset_not_allowed``. The person's staff grace is
 closed: they enrol again before using staff screens (member features keep working).
@@ -73,12 +74,24 @@ def rule_for(actor, person, makerspace=None):
     from apps.makerspaces.security_settings import SPACE, editor_via
     if editor_via(actor, makerspace) != SPACE:
         return None
+    from apps.makerspaces.staff_limits import is_limited
+    if is_limited(actor, makerspace.pk):
+        return None
     # "All authority is in this space" is also true of someone with none: they must staff it now.
     if not MakerspaceMembership.staff_tracks.filter(user=person, makerspace=makerspace, status="active").exists():
         return None
     if rbac.is_space_manager_identity(person, makerspace.pk) or not _authority_only_in(person, makerspace.pk):
         return None
     return RULE_SPACE_MANAGER
+
+
+def refuse(actor, makerspace=None):
+    """Raise the refusal that names the reason: the actor's own unit limit, else ``mfa_reset_not_allowed``."""
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import require_space_wide
+    if makerspace is not None:
+        require_space_wide(actor, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
+    raise MfaResetNotAllowed()
 
 
 def can_reset(actor, person, makerspace=None):
@@ -119,7 +132,7 @@ def reset(actor, person, reason, makerspace=None, *, rule=None):
         raise MfaResetNotAllowed()
     rule = rule or rule_for(actor, person, makerspace)
     if rule is None:
-        raise MfaResetNotAllowed()
+        refuse(actor, makerspace)
     if makerspace is not None:
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)

@@ -12,6 +12,7 @@ A unit-scoped actor may only place people in their own subtree, and may not chan
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces import member_unit_scope as scope
 from apps.makerspaces.member_units import UnitError, _locked
@@ -59,7 +60,8 @@ def set_staff_unit_scope(actor, staff_membership, unit_id):
     with transaction.atomic():
         space = _locked(staff_membership.makerspace)
         require_membership_feature_locked(space.pk, "unit_scoped_staff")
-        scope.require_space_wide(actor, space.pk)
+        # The action is named so an unrelated organization grant never lets a limited manager lift limits (2240).
+        scope.require_space_wide(actor, space.pk, rbac.Action.MANAGE_MEMBER_UNITS)
         membership = MakerspaceMembership.staff_tracks.select_for_update().filter(
             pk=staff_membership.pk, makerspace=space).first()
         if membership is None:

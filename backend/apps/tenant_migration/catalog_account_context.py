@@ -14,7 +14,7 @@ AUTHORITY_ENTRIES = (
     )) for field in ('staff_makerspace_id', 'credential_generation', 'login_method')),
     *((('accounts.StaffInvitation', field), authority(
         D.DROP, 'Initial-password role/scope/generation proofs are deployment-local and never travel.',
-    )) for field in ('role_snapshot', 'machine_scope_snapshot', 'machine_ids_snapshot', 'credential_generation')),
+    )) for field in ('role_snapshot', 'machine_scope_snapshot', 'machine_ids_snapshot', 'limits_snapshot', 'credential_generation')),
     *((('notifications.NotificationPreference', field), authority(
         D.PRESERVE, "Staff-track holders' category/channel choices travel without provider endpoints or proof.",
     )) for field in ('makerspace', 'user', 'category', 'channels', 'email_fallback', 'event_overrides', 'quiet_hours')),

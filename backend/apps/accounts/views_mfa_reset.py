@@ -35,7 +35,8 @@ class StaffMfaResetView(APIView):
             "Clears the person's authenticator, every passkey and their recovery codes, and ends every "
             "session. Allowed for a platform superadmin, or for this space's Space Manager only when all "
             "of the person's elevated authority is in this space and they are not a Space Manager "
-            "(mfa_reset_not_allowed otherwise). Needs recent re-authentication."),
+            "(mfa_reset_not_allowed otherwise). A Space Manager limited to a unit is refused "
+            "(unit_scope_forbids). Needs recent re-authentication."),
         request=StaffMfaResetRequestSerializer,
         responses={200: inline_serializer("StaffMfaResetResult", {
             "reset": serializers.BooleanField(), "rule": serializers.ChoiceField(choices=("superadmin", "space_manager")),
@@ -48,12 +49,13 @@ class StaffMfaResetView(APIView):
         if not has_staff_standing(request.user, space.pk):
             # 733: only staff of this space see an object-level 403; a foreign id is the same 404 as a missing one.
             raise Http404
-        row = get_object_or_404(MakerspaceMembership.staff_tracks.select_related("user"),
-                                pk=membership_id, makerspace=space)
+        from apps.makerspaces.staff_limits import narrow_staff_rows
+        rows = narrow_staff_rows(MakerspaceMembership.staff_tracks.filter(makerspace=space), request.user, space.pk)
+        row = get_object_or_404(rows.select_related("user"), pk=membership_id)
         serializer = StaffMfaResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if mfa_reset.rule_for(request.user, row.user, space) is None:
-            raise mfa_reset.MfaResetNotAllowed()
+            mfa_reset.refuse(request.user, space)
         require_recent_reauth(request)
         rule = mfa_reset.reset(request.user, row.user, serializer.validated_data["reason"], space)
         response = Response({"reset": True, "rule": rule})

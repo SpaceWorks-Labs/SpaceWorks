@@ -1,7 +1,7 @@
 """Literal first-party baseline; extensions live in the public snapshot barrel."""
 
 FORK_EXTRA_FIELD_NAMES = {
-    "accounts.StaffInvitation": "email_hmac",
+    "accounts.StaffInvitation": "email_hmac limits_snapshot",
     "bookings.BookableSpace": "clone_key_fingerprint clone_payload_fingerprint",
     "card_designs.CardDesign": "event_reconcile_due_at",
     "card_designs.CardPhotoBatch": "cleanup_retry_at",

@@ -37,17 +37,30 @@ def test_unavailable_precedes_real_upload_or_submit(disabled):
     assert not ServiceRequestFile.objects.filter(makerspace=w.space).exists()
 
 
-def test_active_local_member_asks_for_a_job_without_checking_in_2132():
+def test_active_local_member_asks_for_a_job_without_checking_in_2132(monkeypatch):
     """Decision 2132 (persona-fx-machines F5): a member plans a job from home; no check-in refusal."""
     w = world("intake-visit", printing=True, membership=True)
     enable(w.space, "membership", "presence", "printing")
     membership = community_member(w.space, "intake-member")
     client = authenticated_client(membership.user)
-    for path, payload in post_paths(w):
-        result = client.post(path, payload, format="json")
-        assert (result.json() or {}).get("code") != "presence_required", (path, result.content)
-    response = client.get(f"/api/v1/public/{w.space.slug}/machine-jobs/types")
-    assert response.status_code == 200
+    monkeypatch.setattr("apps.machines.service_storage.presigned_upload", lambda *args: {"url": "https://upload.test"})
+    upload, job, machine_request, printer_upload, printer_request = post_paths(w)
+    staged = [client.post(path, payload, format="json") for path, payload in (upload, printer_upload)]
+    assert [result.status_code for result in staged] == [201, 201], [result.content for result in staged]
+    # An upload that does not exist is refused for that reason, and nothing is kept.
+    for (path, payload), field in ((job, "file_id"), (printer_request, "file_ids")):
+        refused = client.post(path, {**payload, "file_ids": [999_999]}, format="json")
+        assert refused.status_code == 400 and field in refused.json(), (path, refused.content)
+    assert not MachineServiceRequest.objects.filter(makerspace=w.space).exists()
+    material = {"requested_material": "PLA", "requested_color": "Black", "quantity": 1}
+    no_file = {key: value for key, value in printer_request[1].items() if key != "file_ids"}
+    for path, payload in ((machine_request[0], {**machine_request[1], "capability_payload": material}),
+                          (printer_request[0], no_file)):
+        created = client.post(path, payload, format="json")
+        assert created.status_code == 201, (path, created.content)
+        row = MachineServiceRequest.objects.get(public_token=created.json()["public_token"])
+        assert (row.makerspace_id, row.member_id, row.status) == (w.space.pk, membership.user.pk, "pending")
+    assert client.get(f"/api/v1/public/{w.space.slug}/machine-jobs/types").status_code == 200
 
 
 def test_foreign_membership_does_not_authorize_local_intake():

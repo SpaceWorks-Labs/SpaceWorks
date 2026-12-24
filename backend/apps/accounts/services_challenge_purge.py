@@ -131,5 +131,8 @@ def purge_spent_challenges(*, retention=RETENTION):
     # S-B: remembered devices, familiar networks, alert links and passkey ceremonies.
     from apps.accounts.login_risk_retention import purge_login_risk_state
     deleted.update(purge_login_risk_state(now))
+    # Profile photo uploads that were never finalised have no row; they are found in the bucket.
+    from apps.accounts.profile_photo_sweep import sweep_staged_profile_uploads
+    sweep_staged_profile_uploads(now)
     logger.info("auth_challenge_purge_complete", extra={"deleted": deleted})
     return deleted

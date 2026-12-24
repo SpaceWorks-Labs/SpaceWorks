@@ -87,7 +87,9 @@ def close_for_outage(machine, *, actor, cause):
 def open_rows(limit):
     from apps.accounts import rbac
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.cloud_jobs import rotation
 
     rows = SupervisedSession.objects.filter(
         closed_at__isnull=True, makerspace_id__in=live_space_ids(supervised.FEATURE)).select_related("makerspace")
-    return rbac.scope_for_scheduled_work(rows).order_by("pk")[:limit]
+    # Open sessions that are not due yet stay in this list, so each run takes the next ones in turn.
+    return rotation.turn(rbac.scope_for_scheduled_work(rows), "machine-supervised-sessions", limit)

@@ -64,9 +64,11 @@ def due_stop(session, now=None):
 def _rows():
     from apps.machines.models import MachineSession
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.cloud_jobs import rotation
     rows = MachineSession.objects.filter(ended_at__isnull=True, makerspace_id__in=live_space_ids(MACHINE_SESSIONS_FEATURE)) \
         .exclude(source=MachineSession.Source.DEVICE).select_related("makerspace", "machine", "machine_type")
-    return rbac.scope_for_scheduled_work(rows).order_by("pk")[:LIMIT]
+    # Most open sessions are not due yet: without turns the oldest LIMIT would hide every later one.
+    return rotation.turn(rbac.scope_for_scheduled_work(rows), LABEL, LIMIT)
 
 
 def _failed_charges(now):

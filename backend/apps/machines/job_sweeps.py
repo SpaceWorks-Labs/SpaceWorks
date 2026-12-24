@@ -23,12 +23,14 @@ logger = logging.getLogger(__name__)
 LIMIT = 200
 
 
-def _rows(queryset, *ordering):
+def _rows(queryset, turn, *ordering):
     # Only spaces with job requests switched on (#183B), read through the registry helpers
     # so a tombstoned app or an off parent module counts as off too.
     from apps.makerspaces.scheduled_scope import live_space_ids
-    return rbac.scope_for_scheduled_work(queryset.filter(
-        makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS))).order_by(*ordering, "pk")[:LIMIT]
+    from apps.operations.cloud_jobs import rotation
+    rows = rbac.scope_for_scheduled_work(queryset.filter(makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS)))
+    # Without an order of its own, a pass takes the next rows in turn: jobs that keep failing hold nobody back.
+    return rows.order_by(*ordering, "pk")[:LIMIT] if ordering else rotation.turn(rows, f"machine-job:{turn}", LIMIT)
 
 
 def _each(rows, operation, counts, work):
@@ -76,18 +78,18 @@ def run_job_flow_sweep(*, now=None):
     now = now or timezone.now()
     counts = {"skipped": 0}
     quoted = Job.objects.filter(status=Job.Status.QUOTED, quote_approved_at__isnull=True)
-    _each(_rows(quoted.filter(quote_expires_at__lte=now)), "quote_expired", counts,
+    _each(_rows(quoted.filter(quote_expires_at__lte=now), "quote_expired"), "quote_expired", counts,
           lambda row: decline_quote(row, None, expired=True, now=now))
     due = now - timedelta(days=job_policy.QUOTE_REMINDER_DAY)
-    _each(_rows(quoted.filter(quote_reminded_at__isnull=True, quoted_at__lte=due, quote_expires_at__gt=now)),
-          "quote_reminder", counts, _remind_quote)
+    _each(_rows(quoted.filter(quote_reminded_at__isnull=True, quoted_at__lte=due, quote_expires_at__gt=now),
+                "quote_reminder"), "quote_reminder", counts, _remind_quote)
     awaiting = Job.objects.filter(status=Job.Status.QUOTED, prepay=True, quote_approved_at__isnull=False)
     payments = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"), subject_type=SUBJECT,
                                       subject_id=OuterRef("pk"))
     settled = payments.filter(status__in=PAID_OR_WAIVED_PAYMENT_STATUSES)
     charges_off = ~Q(makerspace_id__in=live_space_ids(("charges.enabled", "charges.machines")))
     ready = awaiting.filter(Exists(settled) | (~Exists(payments) & charges_off))
-    _each(_rows(ready), "prepaid_queued", counts, promote_prepaid)
+    _each(_rows(ready, "prepaid_queued"), "prepaid_queued", counts, promote_prepaid)
     expired = awaiting.filter(quote_expires_at__lte=now).filter(Exists(payments.filter(status=Payment.Status.PENDING)))
     failures = AuditLog.objects.filter(
         makerspace_id=OuterRef("makerspace_id"), target_type=Job._meta.label_lower,
@@ -96,10 +98,11 @@ def run_job_flow_sweep(*, now=None):
     expired = expired.alias(last_close_failure=Subquery(failures))
     # Full-profile ticks try untouched quotes first and rotate persistent failures.
     # Free-profile chunks already page past failures with their durable PK cursor.
-    _each(_rows(expired, F("last_close_failure").asc(nulls_first=True)), "prepaid_expired", counts,
+    _each(_rows(expired, "prepaid_expired", F("last_close_failure").asc(nulls_first=True)), "prepaid_expired", counts,
           lambda row: decline_quote(row, None, expired=True, now=now))
     for stage, days in enumerate(job_policy.PICKUP_REMINDER_DAYS, start=1):
         ready = Job.objects.filter(status=Job.Status.COMPLETED, pickup_reminders_sent=stage - 1,
                                    completed_at__lte=now - timedelta(days=days))
-        _each(_rows(ready), f"pickup_reminder_{stage}", counts, lambda row, s=stage: _remind_pickup(row, s))
+        _each(_rows(ready, f"pickup_reminder_{stage}"), f"pickup_reminder_{stage}", counts,
+              lambda row, s=stage: _remind_pickup(row, s))
     return counts

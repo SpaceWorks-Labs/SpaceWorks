@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useFittedRows } from "../spaceDisplay/useFittedRows";
 import { KioskLayout } from "../../components/layouts";
@@ -27,6 +27,8 @@ function useOnline() {
   return online;
 }
 
+const onResize = (changed: () => void) => { window.addEventListener("resize", changed); return () => window.removeEventListener("resize", changed); };
+
 export type PresenceNowBoardProps = { slug: string; spaceName: string;
   /** false (module off or bootstrap says so) renders the unavailable state and sends no request. */
   enabled: boolean };
@@ -41,8 +43,9 @@ export function PresenceNowBoard({ slug, spaceName, enabled }: PresenceNowBoardP
     retry: (count, error) => count < 1 && !(error instanceof StructuredApiError && error.status === 404) });
   const missing = !enabled || (tv.error instanceof StructuredApiError && tv.error.status === 404);
   const rows = tv.data ?? [];
-  // A phone scrolls; anything wider may be on a wall.
-  const shown = useFittedRows(Math.min(rows.length, MAX_ON_SCREEN) || 1, String(tv.dataUpdatedAt), window.innerWidth >= 768);
+  // A phone held upright scrolls; anything wider, such as a small screen mounted upright (720 px), may be on a wall.
+  const onWall = useSyncExternalStore(onResize, () => window.innerWidth >= 600);
+  const shown = useFittedRows(Math.min(rows.length, MAX_ON_SCREEN) || 1, String(tv.dataUpdatedAt), onWall);
   const hidden = rows.length - shown;
   const canFullscreen = typeof document !== "undefined" && typeof document.documentElement.requestFullscreen === "function";
   const state = missing ? { status: "ready" as const } : tv.isLoading ? { status: "loading" as const }

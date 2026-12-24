@@ -7,7 +7,7 @@ import { blockThirdParty } from "./r2";
 const since = "2026-12-01T09:00:00Z";
 const people = Array.from({ length: 12 }, (_, index) => ({ display_name: `Person ${index + 1}`, status: "visiting", since }));
 
-for (const viewport of [{ width: 1280, height: 720 }, { width: 1080, height: 1920 }]) {
+for (const viewport of [{ width: 1280, height: 720 }, { width: 1080, height: 1920 }, { width: 720, height: 1280 }]) {
   test.describe(`who's in on ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 

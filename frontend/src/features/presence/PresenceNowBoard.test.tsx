@@ -46,6 +46,23 @@ describe("PresenceNowBoard", () => {
     expect(screen.getAllByText("15").length).toBeGreaterThan(0);
   });
 
+  it("treats a small screen mounted upright as a wall screen, also when it is turned later (screens-09-r3 F6)", async () => {
+    api.tenantPublicRequest.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ display_name: `Person ${i}`, status: "visiting", since })));
+    const height = vi.spyOn(document.documentElement, "scrollHeight", "get")
+      .mockImplementation(() => 200 + 120 * document.querySelectorAll("ul[aria-label='People here now'] > li").length);
+    const width = window.innerWidth;
+    const turn = (value: number) => act(() => { window.innerWidth = value; window.dispatchEvent(new Event("resize")); });
+    try {
+      turn(430); // a phone scrolls, so it keeps every row
+      renderBoard();
+      const list = await screen.findByRole("list", { name: "People here now" });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+      turn(720);
+      expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+      expect(screen.getByText("and 8 more here now")).toBeInTheDocument();
+    } finally { height.mockRestore(); turn(width); }
+  });
+
   it("gives up rows on a small screen until the page fits, and counts the rest (screens-09-r2 F9)", async () => {
     api.tenantPublicRequest.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ display_name: `Person ${i}`, status: "visiting", since })));
     // jsdom has no layout: each row is 120px high under a 200px header, on 768px of glass.

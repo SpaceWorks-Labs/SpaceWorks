@@ -23,9 +23,10 @@ from .boundary import command, mutation
 from .errors import ProgrammeError
 from .models_prize_money import HackathonPrizeClaim, HackathonPrizeShare
 from .ports import runtime
+from .prize_claim_projection import claim_projection
 from .prize_lineage import standing_payouts
 from .prize_shares import award_total, has_standing_payout, leader_of, require_claims
-from .prize_tax import clean_pan, mask_pan
+from .prize_tax import clean_pan
 from .serializers import CommandInput, validated
 from .serializers_prize import PrizeClaimInput
 
@@ -279,23 +280,3 @@ def runtime_event(event_id):
     if event is None:
         raise Http404
     return event
-
-
-def claim_projection(claim):
-    """Masked only. Call with the tenant key prepared; without it the details show as 'on file'."""
-    from apps.payments.event_payouts.templates import masked_details
-    from apps.encryption.events_admission import EventsAdmissionRequired
-    on_file = bool(claim and claim.submitted_at and not claim.cleared_at)
-    masked, pan = "", ""
-    if on_file:
-        try:
-            masked = masked_details(json.loads(claim.details), country=claim.country, method=claim.method)
-            pan = mask_pan(claim.pan)
-        except EventsAdmissionRequired:
-            raise
-        except Exception:  # no key in this request: never fall back to plaintext
-            masked, pan = "On file", ("On file" if claim.pan else "")
-    return {"share_id": claim.share_id if claim else None, "version": claim.version if claim else 0,
-            "state": ("verified" if claim.verified_at else "submitted") if on_file else "not_given",
-            "country": claim.country if on_file else "", "method": claim.method if on_file else "",
-            "masked_details": masked, "pan_masked": pan, "verified": bool(on_file and claim.verified_at)}

@@ -22,6 +22,8 @@ def test_every_money_model_is_classified_exactly_once():
     assert (kept | parents | back) <= archived  # no stale names
     assert not (kept & parents or kept & back or parents & back)
     assert all((*money.ROLLED_BACK_MONEY.values(), *money.ROLLED_BACK_MONEY_APPS.values()))
+    assert set(plan.KEPT_LIVE) - kept - parents - set(money.SUBJECT_RECORDS) == {
+        "evidence.EvidencePhoto", "evidence.EvidenceObjectRetentionState"}
     assert (kept | parents) <= set(plan.KEPT_LIVE) and not (kept | parents) & set(plan.restorable_labels())
     assert (back | by_app) <= set(plan.restorable_labels())
 
@@ -40,16 +42,17 @@ def test_a_kept_record_needs_no_row_that_rolls_back():
     needs = {f"{label}.{field.name}" for label in plan.KEPT_LIVE for field in apps.get_model(label)._meta.concrete_fields
              if field.is_relation and field.related_model._meta.label in restorable
              and field.remote_field.on_delete is not models.SET_NULL}
-    # A variant sold from the space's own stock blocks only when that stock item is newer
-    # than the backup; a waiver leaves together with its loan.
-    assert needs == {"shop.ShopVariant.linked_product", "payments.LoanFeeWaiver.request"}
+    # A variant sold from the space's own stock loses the link when that stock item is newer
+    # than the backup; a waiver or a ticket order leaves together with its loan or event.
+    needs = {name for name in needs if name.rsplit(".", 1)[0] not in money.LEAVES_WITH_PARENT}
+    assert needs == {".".join(link) for link in money.CLEARED_LINKS} == {"shop.ShopVariant.linked_product"}
 
 
 @pytest.mark.parametrize("label, field, deleted, nulled, blocked", [
     ("payments.LedgerEntry", "event", 0, 1, 0),
     ("shop.ShopOrder", "pickup_event", 0, 1, 0),
     ("payments.LoanFeeWaiver", "request", 1, 0, 0),
-    ("shop.ShopVariant", "linked_product", 0, 0, 1),
+    ("shop.ShopVariant", "linked_product", 0, 1, 0),
 ])
 def test_what_happens_to_a_kept_record_whose_reference_goes(monkeypatch, label, field, deleted, nulled, blocked):
     monkeypatch.setattr(graph, "foreign_pks", lambda *_args: set())
@@ -57,7 +60,7 @@ def test_what_happens_to_a_kept_record_whose_reference_goes(monkeypatch, label, 
     model = apps.get_model(label)
     cascaded = graph._resolve_rows(1, model, model._meta.get_field(field), [5], outcome,
                                    frozenset(plan.restorable_labels()), apply=False)
-    assert (len(cascaded), sum(outcome.nulled.values()), len(outcome.blocked)) == (deleted, nulled, blocked)
+    assert (len(cascaded), sum(outcome.summary()["references_cleared"].values()), len(outcome.blocked)) == (deleted, nulled, blocked)
 
 
 def test_rows_of_a_type_the_backup_lacks_follow_the_ordinary_delete_rules(monkeypatch):

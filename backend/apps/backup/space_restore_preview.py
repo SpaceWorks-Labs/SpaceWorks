@@ -19,6 +19,8 @@ from .space_restore_merges import MergeFollow
 from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
 from .space_restore_skips import planned_skips
+from .space_restore_stock import shop_sales_reapplied, variants_unlinked
+from .space_restore_subjects import payments_without_subject
 from .space_restore_users import user_fk_names
 
 MONEY_LISTED = 200
@@ -77,6 +79,10 @@ def compute_preview(makerspace, archive):
         "accounts": _accounts(archive),
         "money_after_restore_point": rows_after_restore_point(makerspace, MONEY_LABELS, snapshot_at),
         "money_kept": money_kept(makerspace, archive),
+        "payments_without_subject": payments_without_subject(makerspace, archive, outcome.deleted),
+        "seats_reopened": len(outcome.nulled.get("events.EventOrderSeat.registration", ())),
+        "variants_unlinked": variants_unlinked(outcome),
+        "shop_sales_reapplied": shop_sales_reapplied(makerspace, archive),
         "not_in_backup": rows_not_in_backup(makerspace, archive),
         "evidence_after_restore_point": len(rows_after_restore_point(makerspace, {"evidence.EvidencePhoto"}, snapshot_at)),
         "archive_references_cleared": dict(planned.cleared),

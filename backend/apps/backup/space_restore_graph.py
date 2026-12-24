@@ -25,7 +25,7 @@ from django.db import connection, models
 
 from . import space_restore_exact_rows as exact_rows
 from .slice_rows import SLICE_ROW_SPECS
-from .space_restore_money import LEAVES_WITH_PARENT
+from .space_restore_money import CLEARED_LINKS, LEAVES_WITH_PARENT, PART_OF
 from .space_restore_plan import KEPT_LIVE, live_queryset
 
 CHUNK = 1000
@@ -34,14 +34,14 @@ _APPEND_ONLY_APPS = frozenset({"audit"})
 
 @dataclass
 class GraphOutcome:
-    deleted: dict = field(default_factory=lambda: defaultdict(int))
-    nulled: dict = field(default_factory=lambda: defaultdict(int))
+    deleted: dict = field(default_factory=lambda: defaultdict(set))  # label -> pks
+    nulled: dict = field(default_factory=lambda: defaultdict(set))  # label.field -> pks
     blocked: list = field(default_factory=list)
 
     def summary(self):
         return {
-            "cascade_deleted": dict(self.deleted),
-            "references_cleared": dict(self.nulled),
+            "cascade_deleted": {label: len(pks) for label, pks in self.deleted.items()},
+            "references_cleared": {name: len(pks) for name, pks in self.nulled.items()},
             "blocking": self.blocked[:200],
             "blocking_count": len(self.blocked),
         }
@@ -79,10 +79,30 @@ def resolve(makerspace_id, gone, *, apply):
                 rows = list(model._base_manager.filter(**{f"{fk.attname}__in": chunk}).values_list("pk", flat=True))
                 if not rows:
                     continue
+                wholes = _wholes(model, fk, rows)
                 cascaded = _resolve_rows(makerspace_id, model, fk, rows, outcome, replaced, apply=apply)
                 if cascaded:
                     queue.append((model._meta.label, set(cascaded)))
+                if cascaded and wholes:
+                    _delete(apps.get_model(wholes[0]), wholes[1], outcome, apply=apply)
+                    queue.append(wholes)
     return outcome
+
+
+def _wholes(model, fk, pks):
+    """(label, pks) of the records these rows are a part of, when the rows leave for another reason."""
+    name = PART_OF.get(model._meta.label)
+    if name is None or fk.name == name:
+        return None
+    owner = model._meta.get_field(name)
+    return owner.related_model._meta.label, set(
+        model._base_manager.filter(pk__in=pks).values_list(owner.attname, flat=True))
+
+
+def _delete(model, pks, outcome, *, apply):
+    outcome.deleted[model._meta.label] |= set(pks)
+    if apply:
+        raw_delete(model, pks)
 
 
 def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
@@ -92,7 +112,8 @@ def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
         # This space's own dataset rows are replaced wholesale by the archive's.
         pks = [pk for pk in pks if pk in foreign]
     on_delete = fk.remote_field.on_delete
-    cleared, leaves = on_delete is models.SET_NULL and fk.null, label in LEAVES_WITH_PARENT
+    cleared = (on_delete is models.SET_NULL and fk.null) or (label, fk.name) in CLEARED_LINKS
+    leaves = label in LEAVES_WITH_PARENT
     cascaded = []
     for pk in pks:
         reason = None
@@ -100,11 +121,11 @@ def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
             reason = "other_space"
         elif model._meta.app_label in _APPEND_ONLY_APPS or (label in KEPT_LIVE and not leaves and not cleared):
             reason = "append_only"
-        elif on_delete is models.CASCADE or leaves:
+        elif on_delete is models.CASCADE or (leaves and not cleared):
             cascaded.append(pk)
             continue
         elif cleared:
-            outcome.nulled[f"{label}.{fk.name}"] += 1
+            outcome.nulled[f"{label}.{fk.name}"].add(pk)
             if apply:
                 _raw_update_null(model, fk, pk)
             continue
@@ -113,9 +134,7 @@ def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
         outcome.blocked.append({"model": label, "pk": str(pk), "field": fk.name,
                                 "references": fk.related_model._meta.label, "reason": reason})
     if cascaded:
-        outcome.deleted[label] += len(cascaded)
-        if apply:
-            raw_delete(model, cascaded)
+        _delete(model, cascaded, outcome, apply=apply)
     return cascaded
 
 

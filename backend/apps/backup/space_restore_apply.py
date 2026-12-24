@@ -26,6 +26,8 @@ from .space_restore_plan import (
     prepared_record,
 )
 from .space_restore_skips import ArchiveSkips, planned_skips, returning_rows
+from .space_restore_stock import reapply, shop_sales_reapplied, variants_unlinked
+from .space_restore_subjects import payments_without_subject, reopen_cleared_seats
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
 
 
@@ -58,6 +60,14 @@ def apply_space_restore(makerspace, archive):
     if planned.refused:
         raise SpaceRestoreError("dangling_references", "Rows in the backup need something that was deleted since.")
     gone = {label: live[label] - (archive.pks(label) - planned.skipped.get(label, set())) for label in labels}
+    # Named before the rows go, so that the report still knows whose they were.
+    before = resolve(makerspace.pk, gone, apply=False)
+    subjects = payments_without_subject(makerspace, archive, before.deleted)
+    unlinked = variants_unlinked(before)
+    if unlinked:
+        from apps.inventory.availability_shop_restore import unlink_variants
+        unlink_variants([row["pk"] for row in unlinked])
+    sales = shop_sales_reapplied(makerspace, archive)
     outcome = resolve(makerspace.pk, gone, apply=True)
     if outcome.blocked:
         raise SpaceRestoreError("dangling_references", "Rows outside this space still point at rows the restore removes.")
@@ -74,6 +84,10 @@ def apply_space_restore(makerspace, archive):
     _restore_makerspace_row(makerspace, archive, users)
     _relink_external(archive)
     report.update(outcome.summary())
+    report["payments_without_subject"] = subjects
+    report["variants_unlinked"] = unlinked
+    report["shop_sales_reapplied"] = reapply(sales)
+    report["seats_reopened"] = reopen_cleared_seats(outcome.nulled.get("events.EventOrderSeat.registration", ()))
     report["removed"] = {label: len(pks) for label, pks in gone.items() if pks}
     report["accounts_rescrubbed"] = rescrub_deleted_accounts(makerspace, users.referenced)
     report["users_reattributed"] = users.reattributed

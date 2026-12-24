@@ -55,8 +55,20 @@ MONEY_PARENTS = (
     "payments.FinanceRetentionPolicy", "payments.FinanceRetentionPolicyRevision",
     "shop.ShopProduct", "shop.ShopVariant", "shop.ShopKitComponent",
 )
+# What a kept payment bought or paid out (decision 2239): kept with it, never split from it.
+SUBJECT_RECORDS = (
+    "events.EventOrder", "events.EventOrderLine", "events.EventOrderSeat", "events.EventOrderDue",
+    "events.EventCheckoutHold",
+    "events.HackathonPrizePayout", "events.HackathonPrizeOutcome",
+    "makerspaces.MembershipTerm", "makerspaces.MembershipTermStatusEvent",
+    "makerspaces.VolunteerCredit",  # a credit that paid part of a kept charge must not be spendable again
+)
 # A kept record that means nothing without its parent, and leaves with it.
-LEAVES_WITH_PARENT = frozenset({"payments.LoanFeeWaiver"})
+LEAVES_WITH_PARENT = frozenset({"payments.LoanFeeWaiver", *SUBJECT_RECORDS})
+# A part that cannot stay takes the whole record along: an order never loses one of its lines.
+PART_OF = {"events.EventOrderLine": "order"}
+# Links a kept record can lose although deleting the target is refused while the space is in use.
+CLEARED_LINKS = frozenset({("shop.ShopVariant", "linked_product")})
 
 _SETUP = "how the space is set up to charge, not money that moved"
 _EVENT = "belongs to an event, which rolls back; money that moved for it is kept in payments"

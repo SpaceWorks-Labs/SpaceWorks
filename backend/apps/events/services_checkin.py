@@ -216,7 +216,8 @@ def desk_charge(registration, *, actor):
     seat = getattr(registration, "order_seat", None)
     seats = 1
     if seat is not None:
-        seats = sum(line.quantity for line in seat.order.lines.all() if line.kind in ("ticket", "pass")) or 1
+        seats = sum(line.quantity * max(line.seats_per_unit, 1)  # a "Team of 5" line is five people
+                    for line in seat.order.lines.all() if line.kind in ("ticket", "pass")) or 1
     return {"payment_id": payment.pk, "amount": payment.amount, "currency": payment.currency, "seats": seats}
 
 

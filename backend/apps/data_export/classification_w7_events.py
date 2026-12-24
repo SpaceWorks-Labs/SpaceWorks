@@ -8,7 +8,7 @@ EVENT_EXPORTED_FIELDS = {
 EVENT_ADDED_FIELDS = {
     "events.EventSeries": "registration_audience",
     "events.Event": "registration_audience category tags",
-    "events.EventRegistration": "registration_audience ticket_type invite promo_code quoted_amount discount_amount",
+    "events.EventRegistration": "registration_audience ticket_type invite promo_code quoted_amount quoted_currency discount_amount",
 }
 EVENT_OMITTED_FIELDS = {
     ("events.EventInvite", "code_digest"): "Source invitation credential; reissue on target.",

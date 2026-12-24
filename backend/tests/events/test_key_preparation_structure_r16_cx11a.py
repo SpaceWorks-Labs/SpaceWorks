@@ -59,6 +59,17 @@ EXPECTED.update({
 })
 
 
+# A requote is an event write: `_manageable_registration` checks the caller's authority in the view and
+# `event_write` admits it before preparing (decision 2268). The certificate notification sources read
+# through `subjects.require_read`, which checks standing first.
+EXPECTED.update({
+    'certificates.notifications.eligible': ('certificates.subjects.require_read',),
+    'notification_sources.certificate_eligible': ('certificates.notifications.eligible',),
+    'services_requote.requote_registration': ('services_write_boundary.event_write',),
+    'views_registration_requote.EventRegistrationRequoteView.post': ('services_requote.requote_registration',),
+})
+
+
 def test_no_unreviewed_key_preparation_entrypoints_or_wrappers():
     assert inventory() == EXPECTED
 

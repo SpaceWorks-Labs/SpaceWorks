@@ -23,6 +23,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
     no_longer_eligible = serializers.BooleanField(read_only=True, default=False)
     payment = serializers.SerializerMethodField()
     restore_until = serializers.SerializerMethodField()
+    quote_outdated = serializers.SerializerMethodField(help_text="Quoted before the space changed currency: quote it again.")
     # Lane L21a: the crew flag and the "still coming?" reply (X43), in the guest list and at the desk.
     is_crew = serializers.BooleanField(read_only=True)
     attendance_reply = serializers.SerializerMethodField()
@@ -33,11 +34,26 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
         fields = (
             'no_longer_eligible', 'id', 'event_id', 'member_id', 'name', 'email', 'phone', 'custom_answers',
             'status', 'created_at', 'payment', 'ticket_type_id', 'ticket_type_name', 'quoted_amount', 'discount_amount',
+            'quoted_currency', 'quote_outdated',
             'cancelled_at', 'status_before_cancel', 'restore_until', 'is_crew', 'attendance_reply',
             'came_via',
             'pay_by',  # Parity E-B5/E-F3: the end of an open pay window, shown beside the guest.
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_quote_outdated(self, obj):
+        from apps.events.quote_currency import quote_outdated, space_currency
+
+        if not obj.quoted_currency or obj.status in ("cancelled", "rejected"):
+            return False
+        # One settings read per space for a whole list.
+        seen = self.context.setdefault("space_currencies", {}) if self.context is not None else {}
+        space = obj.event.makerspace
+        current = seen.get(space.pk) or seen.setdefault(space.pk, space_currency(space))
+        if not quote_outdated(obj, current):
+            return False
+        return self.get_payment(obj) is None
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_came_via(self, obj):

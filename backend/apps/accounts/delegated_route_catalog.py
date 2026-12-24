@@ -110,7 +110,8 @@ admin-event-organizers admin-event-partner-makerspaces admin-event-promo-revoke 
 admin-event-publish admin-event-registration-answers admin-event-registration-approve
 admin-event-registration-cancel admin-event-registration-correct-attendance
 admin-event-registration-list admin-event-registration-mark-attended
-admin-event-registration-promote admin-event-registration-reject admin-event-registration-restore
+admin-event-registration-promote admin-event-registration-reject admin-event-registration-requote
+admin-event-registration-restore
 admin-event-series-cancel admin-event-series-collaboration-inbox
 admin-event-series-collaboration-remove admin-event-series-collaboration-respond
 admin-event-series-collaborators admin-event-series-complete admin-event-series-detail

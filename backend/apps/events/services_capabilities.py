@@ -1,12 +1,11 @@
 """Closed command capability declarations, admitted on live rows before preparation.
 
-@ entries delegate conditional dependencies to the command's complete read-only
-predicate (programme alternatives, ownership, field switches and integration gates).
-Such commands MUST supply that predicate; none may silently fall back to events.
-Every @authority entry declares the complete originating source predicate, including
-fresh account, object standing, operation/field permissions and delegation limits.
-System entries are caller-less workers; direct is only the low-level scope fence.
-Paid settlement is the reviewed internal ledger exception, never an interactive gate.
+@ entries delegate conditional dependencies to the command's complete read-only predicate
+(programme alternatives, ownership, field switches and integration gates). Such commands MUST
+supply that predicate; none may silently fall back to events. Every @authority entry declares the
+complete originating source predicate: fresh account, object standing, operation/field permissions
+and delegation limits. System entries are caller-less workers; direct is only the low-level scope
+fence. Paid settlement is the reviewed internal ledger exception, never an interactive gate.
 """
 from .services_capability_rules import admit_declared
 
@@ -230,6 +229,7 @@ COMMAND_CAPABILITIES = {
     'services_registration_state.promote_registration': ('@authority:complete_source', 'events',),
     'services_registration_state.reaccept_registration': ('@authority:complete_source', 'events',),
     'services_registration_state.reject_registration': ('@authority:complete_source', 'events',),
+    'services_requote.requote_registration': ('@authority:complete_source', 'events',),
     'services_registration_tools.edit_registration_answers': ('@authority:complete_source', 'events',),
     'services_registration_tools.restore_registration': ('@authority:complete_source', 'events',),
     'services_series_lifecycle.cancel_series': ('@authority:complete_source', 'events',),
@@ -291,12 +291,8 @@ def admit_capabilities(target, command, *, revalidate=None, paid_order_id=None, 
 
 
 def authority_read(actor, event, permission, **scope):
-    """R26-3: a passing staff authority check also admits that event's private READS.
-
-    Runs the same complete live admission (fresh actor, the authority itself, the
-    events module) and publishes a read grant for the request (see
-    runtime_admission.publish_authority_read). Never inside another admission or
-    a boundary that already holds its own grant.
-    """
+    """R26-3: a passing staff authority check also admits that event's private READS. The same live
+    admission (fresh actor, authority, events module) publishes a read grant for the request (see
+    runtime_admission.publish_authority_read). Never inside an admission or a boundary with its own grant."""
     from .runtime_admission import publish_authority_read
     publish_authority_read(actor, event, permission, scope)

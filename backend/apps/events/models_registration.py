@@ -44,6 +44,8 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
     promo_code = models.ForeignKey("events.EventPromoCode", on_delete=models.SET_NULL, null=True, blank=True)
     # Null preserves legacy flat-price behavior; new registrations freeze their quote.
     quoted_amount = MoneyDecimalField(max_digits=13, decimal_places=3, null=True, blank=True)
+    #: The currency `quoted_amount` was quoted in (decision 2268); blank when nothing was quoted.
+    quoted_currency = models.CharField(max_length=3, blank=True, default="")
     discount_amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0)
     # editable=False keeps this out of ModelForms and admin. Do not re-read it in
     # save(): register() uses save(update_fields=...) on a hot path, and no application

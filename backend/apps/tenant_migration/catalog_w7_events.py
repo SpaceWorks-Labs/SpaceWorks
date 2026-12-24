@@ -9,7 +9,7 @@ EVENT_FIELD_NAMES = {
 EVENT_ADDED_FIELDS = {
     "events.EventSeries": frozenset("registration_audience organization_admission_blocked".split()),
     "events.Event": frozenset("registration_audience category tags organization_admission_blocked".split()),
-    "events.EventRegistration": frozenset("registration_audience ticket_type invite promo_code quoted_amount discount_amount".split()),
+    "events.EventRegistration": frozenset("registration_audience ticket_type invite promo_code quoted_amount quoted_currency discount_amount".split()),
 }
 
 

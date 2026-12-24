@@ -36,6 +36,11 @@ def owner_organization_id(makerspace_id):
 
 def can_manage(actor, organization_id):
     """MANAGE_MEMBER_CARDS in every owned space (and at least one is owned)."""
+    return holds_everywhere(actor, organization_id, rbac.Action.MANAGE_MEMBER_CARDS)
+
+
+def holds_everywhere(actor, organization_id, action):
+    """``action`` in every space the organisation owns now (and at least one is owned)."""
     from apps.makerspaces.models import Makerspace
     from apps.tenant_rls.context import reach_context
     ids = owned_space_ids(organization_id)
@@ -43,8 +48,7 @@ def can_manage(actor, organization_id):
         return False
     # The actor's roles in the other owned spaces are invisible from a request bound to one of them.
     with reach_context(ids, label="card_designs.org_default"):
-        reachable = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBER_CARDS,
-                                         Makerspace.objects.filter(pk__in=ids), field="id").count()
+        reachable = rbac.scope_by_action(actor, action, Makerspace.objects.filter(pk__in=ids), field="id").count()
     return reachable == len(ids)
 
 

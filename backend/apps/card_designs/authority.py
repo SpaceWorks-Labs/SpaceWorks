@@ -72,9 +72,23 @@ def design_for(actor, pk):
         # 593(1): standing in the design's space without either action is 403 (after the domain switch, 673);
         # a design in a space the actor has no standing in does not exist for them (404).
         from apps.admin_api.permissions import deny_local
-        deny_local(actor, design.makerspace_id, before=lambda _space_id: _require_domain_on(design))
+        deny_local(actor, _standing_space(actor, design), before=lambda _space_id: _require_domain_on(design))
     _require_domain_on(design)
     return design
+
+
+def _standing_space(actor, design):
+    """The space a refusal is judged in. An organisation default is judged in the spaces owned now, not in the
+    one its row was made in, which may have left."""
+    if design.domain != CardDesign.Domain.MEMBER_CARDS or not design.organization_id:
+        return design.makerspace_id
+    from apps.accounts.tenant_refusal import has_staff_standing
+
+    from .org_default import owned_space_ids
+    for space_id in owned_space_ids(design.organization_id):
+        if has_staff_standing(actor, space_id):
+            return space_id
+    raise Http404
 
 
 def _require_domain_on(design):

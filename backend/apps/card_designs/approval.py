@@ -29,8 +29,22 @@ def _event_organization_id(design):
     return event_organization_id(design.event_id)
 
 
+def _organization_default_spaces(design):
+    """For an organisation's member-card default: the spaces it owns NOW. The row's own space may have left, and
+    then neither its approvers nor its setting count. None for every other design."""
+    if design.domain != CardDesign.Domain.MEMBER_CARDS or not design.organization_id:
+        return None
+    from .org_default import owned_space_ids
+    return owned_space_ids(design.organization_id)
+
+
 def required_for(design):
     group = group_for(design.domain)
+    owned = _organization_default_spaces(design)
+    if owned:  # any owned space that asks for approval is enough
+        from apps.tenant_rls.context import reach_context
+        with reach_context(owned, label="card_designs.approval"):
+            return any(inherited(space_id, group, design.organization_id) for space_id in owned)
     rows = CardApprovalSetting.objects.filter(makerspace_id=design.makerspace_id, group=group)
     candidates = []
     if design.event_id:
@@ -69,6 +83,9 @@ def event_organization_id(event_id):
 
 
 def can_approve(actor, design):
+    if _organization_default_spaces(design) is not None:
+        from .org_default import holds_everywhere
+        return holds_everywhere(actor, design.organization_id, rbac.Action.APPROVE_CARD_DESIGNS)
     return rbac.can(actor, rbac.Action.APPROVE_CARD_DESIGNS, design.makerspace_id)
 
 

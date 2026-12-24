@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "../../../components/ui";
 import { chargeErrorMessage, invalidateLoanCharges, revokeLoanWaiver, type LoanFeeWaiver } from "./loanChargesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Revoking is a new append-only row: it changes only charges raised from now on. */
 export function RevokeWaiverDialog({ makerspaceId, requestId, waiver, onClose }: {
@@ -13,6 +14,7 @@ export function RevokeWaiverDialog({ makerspaceId, requestId, waiver, onClose }:
   const queryClient = useQueryClient();
   const errorId = useId();
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const [problem, setProblem] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: () => revokeLoanWaiver(makerspaceId, requestId, waiver.id, reason.trim()),

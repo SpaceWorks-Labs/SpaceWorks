@@ -8,6 +8,7 @@ import { currencyExponent, decimalToMinor, formatMoney } from "../../lib/money";
 import { collectionApi, type CashHandoverResult } from "./collectionApi";
 import { localToday } from "./collectionSheetRows";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** `cash_in_hand` is "" when the caller cannot read the totals (a cash desk recording its own hand-over, decision 1115). */
 export type Holder = { collector_id: number; collector: string; currency: string; cash_in_hand: string };
@@ -36,6 +37,7 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, time
   const [amount, setAmount] = useState(held > 0 ? held.toFixed(currencyExponent(holder.currency)) : "");
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const minor = decimalToMinor(amount, holder.currency);
   const amountError = amount.trim() && (minor === null || minor <= 0)
     ? t`Enter an amount above zero with at most ${ph({ currencyExponent: currencyExponent(holder.currency) })} decimals.` : undefined;

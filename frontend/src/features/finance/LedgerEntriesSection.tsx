@@ -11,6 +11,7 @@ import {
   DOMAIN_LABELS, financeApi, financeError, financeKeys, invalidateFinance, words, type FinanceAccess, type LedgerEntry,
 } from "./financeApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Expenses and other receipts in the caller's areas: record, open a receipt, void with a reason. */
 export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { makerspaceId: number; access: FinanceAccess; timeZone?: string }) {
@@ -20,6 +21,7 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
   const [adding, setAdding] = useState(false);
   const [voiding, setVoiding] = useState<LedgerEntry | null>(null);
   const [reason, setReason] = useState("");
+  useUnsavedWork(Boolean(voiding) && reason !== "");
   const params = new URLSearchParams({ page: String(page), ...(domain ? { domain } : {}) }).toString();
   const entries = useQuery({ queryKey: financeKeys.entries(makerspaceId, params), queryFn: () => financeApi.entries(makerspaceId, params) });
   const voidEntry = useMutation({

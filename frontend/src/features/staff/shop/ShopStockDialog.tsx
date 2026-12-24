@@ -6,6 +6,7 @@ import { staffShopError, type StockMove } from "./staffShopApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useOperationId } from "../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export type StockTarget = { variantId: number; label: string; onHand: number };
 type Mode = "restock" | "adjust";
@@ -21,6 +22,7 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
   const [kind, setKind] = useState<StockMove["kind"]>(mode === "restock" ? "restock" : "count");
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
+  useUnsavedWork([value, reason].some(Boolean));
   const operationId = useOperationId();
   const number = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);

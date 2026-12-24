@@ -9,6 +9,7 @@ import {
 } from "./loanChargesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export const WAIVE_SUMMARY = t`Pending charges become waived. Paid charges are not reversed: each opens a refund case for staff approval. The refundable deposit is never waived.`;
 
@@ -32,6 +33,7 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<LoanFeeWaiverResult | null>(null);
+  useUnsavedWork(!result && reason !== "");
   // Decision 2178: the form and the result share one Modal, so its always-mounted region is in place before the
   // result text arrives (a keyed swap remounted the dialog with the message). Focus moves to Done as a fresh dialog did.
   const done = useRef<HTMLButtonElement>(null);

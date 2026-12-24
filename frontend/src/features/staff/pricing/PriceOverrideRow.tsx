@@ -6,6 +6,7 @@ import type { PriceOverrideComponent, PriceOverrideWrite } from "./priceOverride
 import { sourceWords, UNIT_WORDS } from "./priceOverrideApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { formatMoney } from "../../../lib/money";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Mode = PriceOverrideComponent["mode"];
 
@@ -31,6 +32,7 @@ export function PriceOverrideRow({ row, currency, editable, pending, onSave }: {
   const code = currency.toUpperCase();
   const unit = UNIT_WORDS[row.unit];
   const dirty = mode !== row.mode || (mode === "custom" && (amount !== (row.amount ?? "") || cap !== (row.cap ?? "")));
+  useUnsavedWork(dirty);
   const amountOk = mode !== "custom" || validAmount(amount);
   const capOk = mode !== "custom" || !row.has_cap || cap.trim() === "" || validAmount(cap);
   const save = () => onSave(mode === "custom"

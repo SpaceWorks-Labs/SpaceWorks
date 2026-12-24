@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Field, Modal } from "../../components/ui";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Ask for a short note before a decision (reject a claim, record what happened). */
 export function NoteDialog({ title, label, required = false, confirmLabel, onConfirm, onClose, pending = false, error }: {
@@ -12,6 +13,7 @@ export function NoteDialog({ title, label, required = false, confirmLabel, onCon
   pending?: boolean; error?: string;
 }) {
   const [note, setNote] = useState("");
+  useUnsavedWork(note !== "");
   const canConfirm = !pending && (!required || Boolean(note.trim()));
   return <Modal open busy={pending} onClose={onClose} title={title}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canConfirm) onConfirm(note.trim()); }}>

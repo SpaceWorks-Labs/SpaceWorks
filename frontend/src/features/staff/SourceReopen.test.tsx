@@ -90,7 +90,7 @@ it("a failed import gives the receipt that lets the old server reopen", async ()
   imports = [failed];
   mount(<TenantMigrationImports pairings={[pairing]} />);
   await confirmTyped("Stop the import of Forge for good", "Forge");
-  expect(await screen.findByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+  expect(await screen.findByLabelText(/^Abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
   expect(posts.map(([path]) => path)).toEqual(["/admin/platform/tenant-migrations/imports/job-1/pairings/p7/abort"]);
 });
 

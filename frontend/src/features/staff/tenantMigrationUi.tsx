@@ -81,6 +81,17 @@ export function ReceiptOutput({ label, receipt, fileName = "switch-over-receipt.
   );
 }
 
+export function AbortReceiptOutput({ receipt, jobId }: { receipt?: ReceiptEnvelope; jobId: string }) {
+  return <ReceiptOutput label={t`Abort receipt: take it to the old server`} receipt={receipt} fileName={`target-abort-receipt-${jobId}.json`} />;
+}
+
+/** The old server asks for the receipt in the words the new server's screen uses (backend-B07-r3 F3). */
+export const abortReceiptWords = () => ({
+  label: t`Paste the abort receipt from the new server. You get it there with Stop the import for good.`,
+  consequence: t`Only after the import was stopped for good on the new server. The space opens here again as it was when it moved.`,
+  missing: t`Paste the abort receipt from the new server first.`,
+});
+
 function downloadText(text: string, fileName: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
   const link = document.createElement("a");

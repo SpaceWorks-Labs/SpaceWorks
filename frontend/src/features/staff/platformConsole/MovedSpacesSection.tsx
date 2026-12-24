@@ -13,7 +13,7 @@ import { healthKey } from "../platformSpaces/spacesApi";
 import {
   getMoveReceipt, recoverSource, spaceMovesPath, tenantMigrationKeys, type ReceiptEnvelope, type SpaceMove,
 } from "../tenantMigrationApi";
-import { ErrorText, parseReceipt, ReceiptOutput } from "../tenantMigrationUi";
+import { abortReceiptWords, ErrorText, parseReceipt, ReceiptOutput } from "../tenantMigrationUi";
 
 /**
  * Data & recovery › Moved spaces: the way back to a move once its space has left the console (screens-01b F1).
@@ -38,6 +38,7 @@ function MovedSpaceCard({ move }: { move: SpaceMove }) {
   const [abortText, setAbortText] = useState("");
   const [confirm, confirmation] = useMigrationConfirmation();
   const abortReceipt = parseReceipt(abortText);
+  const words = abortReceiptWords();
   const reopened = () => {
     void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
     void client.invalidateQueries({ queryKey: healthKey });
@@ -59,12 +60,12 @@ function MovedSpaceCard({ move }: { move: SpaceMove }) {
       <ErrorText error={receipt.error} />
       <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={receipt.data?.receipt} fileName={`switch-over-receipt-${id}.json`} /></>}
       {move.reopened_without_receipt ? <div className="mt-3"><Callout size="inline" tone="warn" lead={t`Opened again without a receipt.`} body={ifServerComesBack()} /></div> : null}
-      {move.can_recover ? <><label className="mt-3 block text-sm text-ink">{t`Target ABORTED receipt (only for recovery after target abort)`}
+      {move.can_recover ? <><label className="mt-3 block text-sm text-ink">{words.label}
         <textarea className="desk-input mt-1 min-h-24 w-full code-text text-base md:text-xs" value={abortText} onChange={event => setAbortText(event.target.value)} /></label>
-      <DangerZone title={t`Recover source ${name}`} consequence={t`Recover only after the target is ABORTED and its signed receipt is available.`}
-        action={{ label: t`Recover source ${name}`, disabled: !abortReceipt, disabledReason: t`Paste a valid signed target ABORTED receipt first.`,
+      <DangerZone title={t`Recover source ${name}`} consequence={words.consequence}
+        action={{ label: t`Recover source ${name}`, disabled: !abortReceipt, disabledReason: words.missing,
           pending: recover.isPending, pendingLabel: t`Recovering source…`,
-          onClick: () => { if (abortReceipt) confirm({ title: t`Recover source ${name}`, name, consequence: t`Recover only after the target is ABORTED.`, onConfirm: () => recover.mutate(abortReceipt) }); } }} />
+          onClick: () => { if (abortReceipt) confirm({ title: t`Recover source ${name}`, name, consequence: words.consequence, onConfirm: () => recover.mutate(abortReceipt) }); } }} />
       <ErrorText error={recover.error} field="receipt" />
       <ForceReopenSource makerspaceId={id} pairingId={move.pairing_id} spaceName={name} onReopened={reopened} /></> : null}
     </>}

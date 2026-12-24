@@ -45,7 +45,7 @@ it("keeps a reopened move as history, without a way to recover it", async () => 
   mount();
   const old = within((await screen.findByRole("heading", { name: "Old move" })).closest("article")!);
   expect(old.getByText(/Opened again here/)).toBeVisible();
-  expect(old.queryByLabelText(/Target ABORTED receipt/)).toBeNull();
+  expect(old.queryByLabelText(/You get it there with Stop the import for good/)).toBeNull();
   expect(old.queryByRole("button", { name: /Recover source/ })).toBeNull();
   expect(old.queryByRole("button", { name: "Get the switch-over receipt" })).toBeNull();
   expect(old.getByText(/If the lost server comes back, keep it offline/)).toBeVisible();
@@ -60,7 +60,7 @@ it("reaches a move that is older than the first page", async () => {
 
 it("recovers an archived source with the target's abort receipt", async () => {
   mount(true);
-  fireEvent.change(await screen.findByLabelText(/Target ABORTED receipt/), { target: { value: JSON.stringify(receipt) } });
+  fireEvent.change(await screen.findByLabelText(/You get it there with Stop the import for good/), { target: { value: JSON.stringify(receipt) } });
   fireEvent.click(screen.getByRole("button", { name: "Recover source Forge…" }));
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Type Forge to confirm"), { target: { value: "Forge" } });

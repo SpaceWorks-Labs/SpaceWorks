@@ -18,9 +18,10 @@ import {
   type ReceiptEnvelope,
   type VerificationReport,
 } from "./tenantMigrationApi";
+import { PairingAbortReceipt } from "./PairingAbortReceipt";
 import { TenantMigrationIdentityDecisions } from "./TenantMigrationIdentityDecisions";
 import { ImportUploadResume, useImportArchiveUpload } from "./TenantMigrationUpload";
-import { ErrorText, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
+import { AbortReceiptOutput, ErrorText, parseReceipt, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -56,6 +57,8 @@ export function TenantMigrationImports({ pairings, active = true, phase = "impor
         {(imports.data ?? []).map((job) => (
           <ImportJobCard job={job} key={job.id} drivingUpload={activeJobId === job.id} pairing={pairings.find((item) => item.migration_id === job.id)} active={active} phase={phase} />
         ))}
+        {active && phase === "cutover" && imports.data ? pairings.filter((pairing) => pairing.target_here && !imports.data.some((job) => job.id === pairing.migration_id))
+          .map((pairing) => <PairingAbortReceipt key={pairing.id} pairing={pairing} />) : null}
       </div>
     </>
   );
@@ -111,12 +114,14 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
     mutationFn: () => abortTarget(job.id, pairing!.id),
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: tenantMigrationKeys.pairings }),
         client.invalidateQueries({ queryKey: tenantMigrationKeys.imports }),
         client.invalidateQueries({ queryKey: tenantMigrationKeys.import(job.id) }),
         client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }),
       ]);
     },
   });
+  const abortSigned = Boolean(pairing?.abort_signed) || (phase === "cutover" && Boolean(pairing) && job.target_lifecycle_state === "aborted");
   const storedReceipt = useMutation({ mutationFn: () => getTargetReceipt(job.id, pairing!.id) });
   const cutoverPending = activate.isPending || abort.isPending;
   const importFinalizing = job.status === "materializing" || job.status === "finalizing";
@@ -158,21 +163,17 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
           <DangerZone title={t`Activate target ${tenantName}`} consequence={t`Activation consumes the source switch-over receipt and cannot be undone from this screen.`}
             action={{ label: t`Activate target ${tenantName}`, disabled: !sourceReceipt || !verification.data || cutoverPending, disabledReason: t`Add a valid source receipt and wait for verification before activating.`, pending: activate.isPending, pendingLabel: t`Activating target…`,
               onClick: () => { if (sourceReceipt) confirmCutover({ title: t`Activate target ${tenantName}`, name: tenantName, consequence: t`This target switch-over cannot be undone from this screen.`, onConfirm: () => activate.mutate(sourceReceipt) }); } }} />
-          <DangerZone title={t`Abort target ${tenantName}`} consequence={t`Imported target objects will be rolled back. Transfer the signed abort receipt to recover the source.`}
-            action={{ label: t`Abort target ${tenantName}`, disabled: cutoverPending, disabledReason: t`Wait for the current switch-over action.`, pending: abort.isPending, pendingLabel: t`Aborting target…`,
-              onClick: () => confirmCutover({ title: t`Abort target ${tenantName}`, name: tenantName, consequence: t`Imported target objects will be rolled back.`, onConfirm: () => abort.mutate() }) }} />
+          <StopForGood tenantName={tenantName} disabled={cutoverPending && !abort.isPending} pending={abort.isPending} confirm={confirmCutover} onStop={() => abort.mutate()} />
         </div>
       ) : null}
-      {pairing && canStopForGood(job, phase) ? <DangerZone title={t`Stop the import of ${tenantName} for good`}
-        consequence={t`It can then never be finished here, and this server signs the abort receipt that lets the old server open the space again.`}
-        action={{ label: t`Stop the import of ${tenantName} for good`, pending: abort.isPending, pendingLabel: t`Stopping the import…`,
-          onClick: () => confirmCutover({ title: t`Stop the import of ${tenantName} for good`, name: tenantName, consequence: t`Anything already copied here is deleted. Take the receipt to the old server.`, onConfirm: () => abort.mutate() }) }} /> : null}
+      {pairing && !abortSigned && canStopForGood(job, phase)
+        ? <StopForGood tenantName={tenantName} pending={abort.isPending} confirm={confirmCutover} onStop={() => abort.mutate()} /> : null}
       {job.status === "completed" && !pairing ? <p className="mt-3 text-sm text-warn-ink">{t`Link the matching server pairing before switch-over actions become available.`}</p> : null}
       <ErrorText error={activate.error ?? abort.error ?? storedReceipt.error} field="receipt" />
       {confirmation}
-      <ReceiptOutput label={t`Target abort receipt — transfer to source`} receipt={abort.data?.receipt ?? storedReceipt.data?.receipt} fileName={`target-abort-receipt-${job.id}.json`} />
+      <AbortReceiptOutput receipt={abort.data?.receipt ?? storedReceipt.data?.receipt} jobId={job.id} />
       {/* The stored receipt, so a reload never loses it. Reading it aborts nothing (screens-01b-r2 F3). */}
-      {phase === "cutover" && lifecycle === "ABORTED" && pairing && !abort.data && !storedReceipt.data ? <button className="desk-button mt-3" type="button"
+      {abortSigned && !abort.data && !storedReceipt.data ? <button className="desk-button mt-3" type="button"
         disabled={storedReceipt.isPending} onClick={() => storedReceipt.mutate()}>{storedReceipt.isPending ? t`Getting the receipt…` : t`Show the abort receipt again`}</button> : null}
     </article> : null}
     {/* Materialising attests to these decisions, so the verify step shows them right above it. */}
@@ -193,6 +194,14 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
     ) : null}
     </>
   );
+}
+
+/** One action and one name for it, whether or not the import created a space: the old server's screen names it too. */
+function StopForGood({ tenantName, pending, disabled = false, confirm, onStop }: { tenantName: string; pending: boolean; disabled?: boolean; confirm: ReturnType<typeof useMigrationConfirmation>[0]; onStop: () => void }) {
+  const title = t`Stop the import of ${tenantName} for good`;
+  return <DangerZone title={title} consequence={t`It can then never be finished here, and this server signs the abort receipt that lets the old server open the space again.`}
+    action={{ label: title, disabled, disabledReason: t`Wait for the current switch-over action.`, pending, pendingLabel: t`Stopping the import…`,
+      onClick: () => confirm({ title, name: tenantName, consequence: t`Anything already copied here is deleted. Take the receipt to the old server.`, onConfirm: onStop }) }} />;
 }
 
 function VerificationReportView({ report, loading, error }: { report?: VerificationReport; loading: boolean; error: unknown }) {

@@ -24,7 +24,7 @@ import { UploadPauseNotice } from "./UploadPauseNotice";
 import { useMoveWindowClosed } from "./useMoveWindowClosed";
 import { ReopenPausedSpace } from "./ReopenPausedSpace";
 import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./TenantMigrationFreeze";
-import { ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
+import { abortReceiptWords, ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -170,11 +170,11 @@ export function TenantMigrationExports({
                 <div className="mt-3 rounded-md border border-line p-3">
                   <p className="text-xs text-muted">{t`Linked pairing `}<span className="tabular-nums">{pairing.id}</span></p>
                   <label className="mt-2 block text-sm text-ink">
-                    {t`Target ABORTED receipt (only for recovery after target abort)`}<textarea className="desk-input mt-1 min-h-24 w-full code-text text-base md:text-xs" value={abortReceiptText} onChange={(event) => setAbortReceipts((current) => ({ ...current, [pairing.id]: event.target.value }))} />
+                    {abortReceiptWords().label}<textarea className="desk-input mt-1 min-h-24 w-full code-text text-base md:text-xs" value={abortReceiptText} onChange={(event) => setAbortReceipts((current) => ({ ...current, [pairing.id]: event.target.value }))} />
                   </label>
-                  <DangerZone title={t`Recover source ${tenantName}`} consequence={t`Recover only after the target is ABORTED and its signed receipt is available.`}
-                    action={{ label: t`Recover source ${tenantName}`, disabled: !abortReceipt, disabledReason: t`Paste a valid signed target ABORTED receipt first.`, pending: recover.isPending, pendingLabel: t`Recovering source…`,
-                      onClick: () => { if (abortReceipt) confirmCutover({ title: t`Recover source ${tenantName}`, name: tenantName, consequence: t`Recover only after the target is ABORTED.`, onConfirm: () => recover.mutate({ pairingId: pairing.id, receipt: abortReceipt }) }); } }} />
+                  <DangerZone title={t`Recover source ${tenantName}`} consequence={abortReceiptWords().consequence}
+                    action={{ label: t`Recover source ${tenantName}`, disabled: !abortReceipt, disabledReason: abortReceiptWords().missing, pending: recover.isPending, pendingLabel: t`Recovering source…`,
+                      onClick: () => { if (abortReceipt) confirmCutover({ title: t`Recover source ${tenantName}`, name: tenantName, consequence: abortReceiptWords().consequence, onConfirm: () => recover.mutate({ pairingId: pairing.id, receipt: abortReceipt }) }); } }} />
                 </div>
               ) : null}
             </article>

@@ -263,7 +263,7 @@ describe("TenantMigrationPanel cutover", () => {
     await goToStep(5);
     fireEvent.change(await screen.findByLabelText("Source switch-over receipt"), { target: { value: JSON.stringify(receipt) } });
     await screen.findByText(/Target makerspace 99/);
-    for (const title of ["Pause writes to Forge", "Archive source Forge", "Activate target Forge", "Abort target Forge"]) {
+    for (const title of ["Pause writes to Forge", "Archive source Forge", "Activate target Forge", "Stop the import of Forge for good"]) {
       fireEvent.click(await screen.findByRole("button", { name: title + "…" }));
       const dialog = screen.getByRole("dialog");
       const action = within(dialog).getByRole("button", { name: title });
@@ -307,9 +307,9 @@ describe("TenantMigrationPanel cutover", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPanel();
     await goToStep(5);
-    await confirmAction("Abort target Forge");
+    await confirmAction("Stop the import of Forge for good");
     expect(await screen.findByText("Aborted")).toBeVisible();
-    expect(screen.getByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+    expect(screen.getByLabelText(/^Abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
   });
 
   it("keeps the source receipt on screen until the operator has saved it (screens-01b F1)", async () => {
@@ -333,7 +333,7 @@ describe("TenantMigrationPanel cutover", () => {
     renderPanel();
     await goToStep(5);
     fireEvent.click(await screen.findByRole("button", { name: "Show the abort receipt again" }));
-    expect(await screen.findByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+    expect(await screen.findByLabelText(/^Abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
     expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
   });
 
@@ -347,7 +347,7 @@ describe("TenantMigrationPanel cutover", () => {
 
     expect(await screen.findByText("Active")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Activate target/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Abort target/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /for good/ })).not.toBeInTheDocument();
   });
 });
 

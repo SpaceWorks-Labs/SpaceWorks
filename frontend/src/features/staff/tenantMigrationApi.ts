@@ -13,7 +13,7 @@ import type {
   ImportRun,
   MigrationExportCreate,
   MigrationExportJob as GeneratedMigrationExportJob,
-  Pairing,
+  Pairing as GeneratedPairing,
   PairingCreate,
   PendingClosure,
   ReceiptEnvelope,
@@ -26,7 +26,6 @@ export type {
   CutoverOutcome,
   DeploymentIdentity,
   ImportIdentityDecision,
-  Pairing,
   PendingClosure,
   ReceiptEnvelope,
   VerificationReport,
@@ -37,6 +36,12 @@ export type ImportJob = Omit<GeneratedImportJob, "status" | "upload_total_bytes"
   status?: GeneratedImportJob["status"] | "uploading";
   upload_total_bytes: number | null;
   upload_received_bytes: number;
+};
+
+export type Pairing = GeneratedPairing & {
+  /** This server is the new one, so it can sign the abort receipt. */
+  target_here?: boolean;
+  abort_signed?: boolean;
 };
 
 // Compatible both before and after the write-freeze fields are regenerated.

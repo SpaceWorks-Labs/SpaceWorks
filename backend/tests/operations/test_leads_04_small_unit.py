@@ -31,7 +31,8 @@ def test_clearing_analytics_secret_persists_and_audits_only_a_change(monkeypatch
 def test_invalid_email_status_is_translated_without_changing_response_shape(monkeypatch):
     monkeypatch.setattr(views_email_logs, "has_staff_standing", lambda *args: True)
     monkeypatch.setattr(views_email_logs, "require_action", lambda *args: None)
-    monkeypatch.setattr(views_email_logs, "get_object_or_404", lambda *args, **kwargs: object())
+    monkeypatch.setattr(views_email_logs, "get_object_or_404", lambda *args, **kwargs: SimpleNamespace(pk=1))
+    monkeypatch.setattr(views_email_logs, "require_space_wide", lambda *args: None)
     monkeypatch.setattr(views_email_logs.rbac, "scope_by_action", lambda *args: Mock())
     translated = Mock(return_value="Translated refusal")
     monkeypatch.setattr(views_email_logs, "gettext", translated)

@@ -134,14 +134,17 @@ def _live_grants(space):
 def _grants_payload(request, space):
     from .models import MakerspaceMembership
     from .settings_authority_writes import eligible_grantee
+    from .staff_limits import visible_user_ids
 
+    allowed = visible_user_ids(request.user, space.pk)  # None = everyone (decisions 2240, 2304)
+    seen = lambda user_id: allowed is None or user_id in allowed  # noqa: E731
     # Candidates come from both tracks: staff rows hold the module roles.
     people = sorted({row.user for manager in (MakerspaceMembership.objects, MakerspaceMembership.staff_tracks)
                      for row in manager.filter(makerspace=space, status="active", user__is_active=True)
-                     .select_related("user")}, key=lambda user: user.username)
+                     .select_related("user") if seen(row.user_id)}, key=lambda user: user.username)
     context = {"request": request, "makerspace_id": space.pk}
     return {
-        "grants": GrantSerializer(_live_grants(space), many=True, context=context).data,
+        "grants": GrantSerializer([row for row in _live_grants(space) if seen(row.grantee_id)], many=True, context=context).data,
         "candidates": {module: CandidateSerializer(
             [user for user in people if eligible_grantee(space, module, user)], many=True, context=context).data
             for module in MODULE_MANAGER_ACTIONS},
@@ -152,6 +155,7 @@ class SettingsGrantsView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="List live per-person module settings grants",
+                   description="Staff limited to one unit see only people of that unit.",
                    responses={200: GrantsResponseSerializer, 403: _SM_ONLY, 404: _NOT_FOUND, **errors(401)})
     def get(self, request, makerspace_id):
         space = _manager_space(request.user, makerspace_id)

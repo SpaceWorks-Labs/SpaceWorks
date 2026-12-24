@@ -19,7 +19,7 @@ def job_transaction(function):
 def attempt(envelope_id, job):
     destinations = dict(job.get("destinations", {}))
     recipients = {key: dict(value) for key, value in job.get("recipients", {}).items()}
-    current = {"id": envelope_id, "destinations": destinations, "recipients": recipients}
+    current = {"id": envelope_id, "attempts": job["attempts"], "destinations": destinations, "recipients": recipients}
     if job["attempts"] <= 1:
         current["legacy_rooms"] = {}
     token = _current.set(current)
@@ -32,6 +32,12 @@ def attempt(envelope_id, job):
 def current_envelope_id():
     current = _current.get()
     return current["id"] if current is not None else None
+
+
+def attempts_so_far():
+    """This attempt included; 1 outside a job."""
+    current = _current.get()
+    return current["attempts"] if current is not None else 1
 
 
 def destination_outcomes():

@@ -143,7 +143,7 @@ IssuePayoutView = step_view("IssuePayoutView", RepairPayoutSerializer,
 IssueDispatchView = step_view(
     "IssueDispatchView", IssueDispatchRequestSerializer, "Send the issue to technicians (email and chat)",
     lambda r, i, d: dispatching.dispatch(r.user, i, contact_ids=d["contact_ids"], channel_names=d["channels"],
-                                         note=d["note"]))
+                                         note=d["note"], send_again=d["send_again"]))
 
 
 def _assign(request, issue, data):

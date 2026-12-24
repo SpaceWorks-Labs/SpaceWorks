@@ -105,6 +105,10 @@ class IssueDispatchRequestSerializer(serializers.Serializer):
     channels = serializers.ListField(child=serializers.ChoiceField(choices=["email", "telegram", "whatsapp", "sms"]),
                                      required=False, allow_null=True, default=None, max_length=4)
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, default="")
+    send_again = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Send even though an earlier message to the same technician is waiting or not confirmed. "
+                  "Without it that send is refused with 409 `send_may_repeat`.")
 
 
 class RepairWorkLogSerializer(serializers.Serializer):

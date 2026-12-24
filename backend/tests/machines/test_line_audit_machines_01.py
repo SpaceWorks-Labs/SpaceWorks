@@ -1175,7 +1175,6 @@ def test_maintenance_currency_and_due_time_keep_typed_errors():
 def test_repair_dispatch_rejects_non_string_channels_and_sends_each_channel_once(monkeypatch):
     from apps.maintenance.repairs import dispatch
 
-    monkeypatch.setattr(dispatch, "defer_enabled", lambda: True)
     with pytest.raises(ApiValidationError) as error:
         dispatch.dispatch(None, None, contact_ids=[1], channel_names=[{"sms": True}])
     assert (error.value.status_code, error.value.detail["channels"].code) == (400, "invalid")

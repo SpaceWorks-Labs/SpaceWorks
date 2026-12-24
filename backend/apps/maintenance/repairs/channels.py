@@ -16,6 +16,9 @@ from apps.makerspaces.platform import module_enabled
 
 logger = logging.getLogger(__name__)
 MAIL_SOURCE = "maintenance.repair_dispatch"
+# Mail errors after which the server may still have taken the message (`sanitize_email_error` keeps the class name).
+_MAIL_TIMEOUTS = tuple(f"email_delivery_failed:{name}" for name in (
+    "TimeoutError", "timeout", "ReadTimeout", "ReadTimeoutError", "SMTPServerDisconnected"))
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,13 @@ class Outcome:
     failure_code: str = ""
     message_id: str = ""
     queued: bool = False  # accepted by the mail outbox, which reports the final answer later
+    unconfirmed: bool = False  # it left, but no answer came back: it may have arrived
+
+
+def status_of(outcome):
+    """The dispatch row's status; "sending" is shown to staff as "Not confirmed"."""
+    return ("delivered" if outcome.delivered else "queued" if outcome.queued
+            else "sending" if outcome.unconfirmed else "failed")
 
 
 def consented(contact, channel):
@@ -40,6 +50,8 @@ def _mail_outcome(log):
         return Outcome(True, "", f"email:{log.pk}")
     if accepted(log):  # the mail leaves after commit: waiting is not a failure
         return Outcome(False, "", f"email:{log.pk}", queued=True)
+    if log.error in _MAIL_TIMEOUTS:
+        return Outcome(False, "email_timeout", f"email:{log.pk}", unconfirmed=True)
     return Outcome(False, "email_not_sent", f"email:{log.pk}")
 
 
@@ -60,8 +72,7 @@ def _mail_finished(log):
     outcome = _mail_outcome(log)
     TechnicianDispatch.objects.filter(
         pk=log.source_id, channel="email", issue__makerspace_id=log.makerspace_id,
-    ).update(status="delivered" if outcome.delivered else "failed", failure_code=outcome.failure_code,
-             provider_message_id=outcome.message_id)
+    ).update(status=status_of(outcome), failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
 
 
 def register_mail():
@@ -80,8 +91,8 @@ def _telegram(space, contact, text):
         return Outcome(False, "telegram_off")
     try:
         sent = send_message(space, text, SimpleNamespace(telegram_chat_id=contact.telegram_chat_id, pk=None))
-    except TelegramDeliveryError:
-        return Outcome(False, "telegram_failed")
+    except TelegramDeliveryError as error:
+        return Outcome(False, "telegram_timeout" if error.ambiguous else "telegram_failed", unconfirmed=error.ambiguous)
     return Outcome(True) if sent else Outcome(False, "telegram_unconfigured")
 
 
@@ -107,7 +118,9 @@ def _messaging(space, contact, channel, text, reference):
                               parameters=[str(values.get(key, "")) for key in binding.parameters])
     if result.message_id:
         return Outcome(True, "", result.message_id[:255])
-    return Outcome(False, (result.error_code or "send_failed")[:64])
+    # A server error without a reason of its own can follow a message the provider did take.
+    unsure = result.ambiguous or result.error_code.startswith("http_5")
+    return Outcome(False, (result.error_code or "send_failed")[:64], unconfirmed=unsure)
 
 
 def send(space, contact, channel, subject, text, reference, *, dispatch_id=None):

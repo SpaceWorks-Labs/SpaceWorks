@@ -27,6 +27,10 @@ def no_consent(detail="This technician has not opted in to that channel yet."):
     return RepairsError(detail, "technician_no_consent")
 
 
+def may_repeat(detail):
+    return RepairsError(detail, "send_may_repeat")
+
+
 def quote_not_approved(detail="Record a payout only after the quote is approved."):
     return RepairsError(detail, "quote_not_approved")
 

@@ -37,6 +37,13 @@ def _json(response):
         return {}
 
 
+def never_connected(exc):
+    """True only when no byte can have reached the provider: the host was not found or refused the connection."""
+    reason = getattr(exc, "reason", exc)
+    return isinstance(reason, (socket.gaierror, ConnectionRefusedError)) or (
+        isinstance(reason, OSError) and reason.errno in {errno.ECONNREFUSED, errno.ENETUNREACH, errno.EHOSTUNREACH})
+
+
 def _code(value):
     value = str(value or "")
     return value if value.isdigit() and len(value) <= 16 else ""
@@ -75,10 +82,7 @@ def send_request(req, *, provider):
         return _failure(provider, error_code=code or f"http_{exc.code}", retryable=retryable,
                           permanent=not retryable, ambiguous=ambiguous)
     except (error.URLError, OSError) as exc:
-        reason = getattr(exc, "reason", exc)
-        before_write = isinstance(reason, (socket.gaierror, ConnectionRefusedError)) or (
-            isinstance(reason, OSError) and reason.errno in {errno.ECONNREFUSED, errno.ENETUNREACH, errno.EHOSTUNREACH}
-        )
+        before_write = never_connected(exc)
         return _failure(provider, error_code="connection_failed" if before_write else "ambiguous_timeout",
                           retryable=True, ambiguous=not before_write)
 

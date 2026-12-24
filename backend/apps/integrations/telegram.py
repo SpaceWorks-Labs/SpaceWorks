@@ -1,6 +1,7 @@
 import logging
 import json
 from urllib import request as urllib_request
+from urllib.error import HTTPError
 
 from django.conf import settings
 
@@ -10,7 +11,9 @@ logger = logging.getLogger(__name__)
 
 
 class TelegramDeliveryError(Exception):
-    pass
+    """``ambiguous``: Telegram may have accepted the message, so sending again could repeat it."""
+
+    ambiguous = False
 
 
 def resolve_bot_token(makerspace):
@@ -72,6 +75,7 @@ def send_message(makerspace, text, destination=None):
     # is by definition an action surface. The accept/reject buttons were removed with the
     # callback route that served them.
     payload = {"chat_id": chat_id, "text": trim_for_channel("telegram", text)}
+    refused = False
     try:
         body = json.dumps(payload).encode()
         req = urllib_request.Request(
@@ -85,11 +89,16 @@ def send_message(makerspace, text, destination=None):
             if not 200 <= response.status < 300 or len(raw) > 65536:
                 raise TelegramDeliveryError("Telegram delivery failed.")
             data = json.loads(raw)
+            refused = isinstance(data, dict) and data.get("ok") is False
             result = data.get("result") if isinstance(data, dict) else None
             message_id = result.get("message_id") if isinstance(result, dict) else None
             if not isinstance(data, dict) or data.get("ok") is not True or type(message_id) is not int or message_id <= 0:
                 raise TelegramDeliveryError("Telegram delivery failed.")
     except Exception as exc:
+        from .messaging.transport import never_connected
+        failure = TelegramDeliveryError("Telegram delivery failed.")
+        rejected = isinstance(exc, HTTPError) and exc.code < 500
+        failure.ambiguous = not (refused or rejected or never_connected(exc))
         logger.warning(
             "Telegram delivery failed.",
             extra={
@@ -98,5 +107,5 @@ def send_message(makerspace, text, destination=None):
                 "error_class": type(exc).__name__,
             },
         )
-        raise TelegramDeliveryError("Telegram delivery failed.") from exc
+        raise failure from exc
     return True

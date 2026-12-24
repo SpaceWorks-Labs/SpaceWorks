@@ -10,6 +10,7 @@ from apps.makerspaces.guest_pass_invites import invite_key
 from apps.makerspaces.guest_pass_issue import _concurrent_guests
 from apps.makerspaces.models import GuestPass, GuestPassPolicy
 from django.utils import timezone
+from tests.makerspaces.guest_invite_help import settle_invites
 from tests.makerspaces.test_guest_pass_api import _member, _on
 from tests.makerspaces.test_membership_j1 import user
 from tests.return_helpers import authenticated_client, make_space
@@ -33,6 +34,7 @@ def world():
 def _invite(space, sponsor, email, **extra):
     answer = authenticated_client(sponsor).post(
         reverse("member-sponsored-guests", args=[space.pk]), {"email": email, **extra}, format="json")
+    settle_invites()
     return answer.status_code, answer.json()
 
 

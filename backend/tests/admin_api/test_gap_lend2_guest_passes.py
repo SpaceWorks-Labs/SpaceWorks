@@ -13,6 +13,7 @@ from apps.makerspaces.models import DayPassProduct, GuestPass, MakerspaceWaiver
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG, ROLE_CATALOG
 from tests.fixed_roles.helpers import staff_account
 from tests.hardware_requests.test_cross_audit_roles_cx9_wp1 import role_client
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.test_guest_pass_api import _on
 from tests.makerspaces.test_membership_j1 import user
 from tests.return_helpers import authenticated_client, make_space
@@ -33,7 +34,7 @@ def space_for(slug):
 
 def issued_pass(space, tag):
     manager = authenticated_client(staff_account(space, f"gl2-gp-mgr-{tag}"[:40], "space_manager"))
-    guest = user(f"gl2-gp-guest-{tag}"[:40])
+    guest = known_here(space, user(f"gl2-gp-guest-{tag}"[:40]))
     created = manager.post(reverse("admin-guest-passes", args=[space.pk]), {"holder_email": guest.email}, format="json")
     assert created.status_code == 201
     return manager, created.json()["id"], guest
@@ -44,7 +45,7 @@ def issued_pass(space, tag):
 def test_every_catalogue_role_gets_exactly_its_authority_on_the_desk_sale(role, native):
     space = space_for(f"gl2-sale-{role.slug}")
     product = DayPassProduct.objects.create(makerspace=space, name="Free day", amount=0)
-    guest = user(f"gl2-sale-guest-{role.slug}"[:40])
+    guest = known_here(space, user(f"gl2-sale-guest-{role.slug}"[:40]))
     actor = staff_account(space, f"gl2-sale-act-{role.slug}"[:40], role.slug)
     client = role_client(actor, space, native, role.slug == "member")
     url = reverse("admin-guest-pass-sale", args=[space.pk])
@@ -112,7 +113,7 @@ def test_a_revoked_pass_takes_no_waiver_and_a_live_one_takes_it_once_per_version
 def test_an_archived_or_inactive_product_cannot_be_sold_and_nothing_is_written():
     space = space_for("gl2-sale-states")
     manager = authenticated_client(staff_account(space, "gl2-sale-states-mgr", "space_manager"))
-    guest = user("gl2-sale-states-guest")
+    guest = known_here(space, user("gl2-sale-states-guest"))
     live = DayPassProduct.objects.create(makerspace=space, name="Live", amount=0)
     from django.utils import timezone
     archived = DayPassProduct.objects.create(makerspace=space, name="Gone", amount=0, archived_at=timezone.now())

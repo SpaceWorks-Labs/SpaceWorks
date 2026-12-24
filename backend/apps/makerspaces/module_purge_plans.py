@@ -159,7 +159,8 @@ PLANS = (
         "profiles with their projects and imagery. Memberships, waivers and acceptance "
         "evidence stay as core RBAC/liability state."),
         membership_delete,
-        pii_labels=("makerspaces.MemberCard", "makerspaces.InvitationRequest", "makerspaces.MembershipRequest"),
+        pii_labels=("makerspaces.MemberCard", "makerspaces.InvitationRequest", "makerspaces.MembershipRequest",
+                    "makerspaces.GuestPassInvite"),
         private_keys=membership_private_keys,
         private_key_sizes=membership_private_key_sizes,
         public_image_keys=membership_public_image_keys,

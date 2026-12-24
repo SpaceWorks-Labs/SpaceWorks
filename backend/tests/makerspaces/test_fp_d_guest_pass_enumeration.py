@@ -6,6 +6,7 @@ from django.urls import reverse
 from apps.audit.models import AuditLog
 from apps.groupings.models_eligibility import EligibilityPolicy
 from apps.makerspaces.models import CommunityPolicy, GuardianConsentTerms, GuestPass, GuestPassPolicy, MinorProfile
+from tests.makerspaces.guest_invite_help import settle_invites
 from tests.makerspaces.l4_helpers import features_on
 from tests.makerspaces.test_guest_pass_api import _member, _on
 from tests.makerspaces.test_membership_j1 import user
@@ -24,9 +25,11 @@ def world():
 
 
 def invite(space, sponsor, email, **extra):
-    return authenticated_client(sponsor).post(
+    answer = authenticated_client(sponsor).post(
         reverse("member-sponsored-guests", args=[space.pk]), {"email": email, **extra}, format="json",
     )
+    settle_invites()
+    return answer
 
 
 def assert_same_response(known, unknown, status, code):

@@ -6,8 +6,12 @@ from apps.accounts.claim_route_types import AnonymousRead, Refused
 _MEMBER = (
     ("member-guest-passes", ("GET", "HEAD")),
     ("member-guest-pass-waiver", ("POST",)),
+    ("member-guest-invitations", ("GET", "HEAD")),
+    ("member-guest-invitation-accept", ("POST",)),
     ("member-sponsored-guests", ("GET", "HEAD", "POST")),
     ("member-sponsored-guest-revoke", ("POST",)),
+    ("member-sponsored-invites", ("GET", "HEAD")),
+    ("member-sponsored-invite-withdraw", ("POST",)),
     ("member-day-passes", ("GET", "HEAD")),
     ("member-day-pass-purchase", ("POST",)),
 )

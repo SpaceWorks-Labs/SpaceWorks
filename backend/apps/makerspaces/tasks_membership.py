@@ -16,6 +16,34 @@ def run_membership_renewals_task():
     return counts
 
 
+@shared_task(name="apps.makerspaces.tasks_membership.settle_guest_invite_task", soft_time_limit=30, time_limit=45)
+def settle_guest_invite_task(invite_id):
+    """Look one invited address up and create or end its pass, outside the member's request (decision 2290)."""
+    from apps.makerspaces.guest_pass_sponsoring import settle_invite
+    from apps.makerspaces.guards import SurfaceOff
+    from apps.makerspaces.models import GuestPassInvite
+    from apps.space_controls.write_policy import fanout_context
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from apps.tenant_rls.context import tenant_context
+
+    counts = {"settled": 0, "skipped": 0}
+    space_id = GuestPassInvite.objects.filter(pk=invite_id).values_list("makerspace_id", flat=True).first()
+    if space_id is None:
+        return counts
+    try:
+        # One space, so its own boundary; it refuses a frozen, paused or read-only space as the hourly sweep does.
+        with (fanout_context("guest_invite_settle"), boundary_tenant_write(space_id),
+              tenant_context(space_id, label="guest_invite_settle")):
+            settle_invite(invite_id)
+            counts["settled"] = 1
+    except SourceMigrationGateClosed:
+        counts["skipped"] = 1  # the hourly sweep settles it once the space takes writes again
+    except SurfaceOff:
+        pass  # guest passes went off meanwhile
+    return counts
+
+
 def _run_related_sweeps():
     from apps.makerspaces.guest_pass_sweeps import run_guest_pass_sweeps
     # Decision 223: guest-pass expiry and notices ride this hourly sweep (no extra beat entry), after the

@@ -62,7 +62,7 @@ The purge also blanks what you wrote or what identifies you on these records; th
 
 - `ApiKeyRequest`, `CertificationGrant`, `Donation`, `DonationPledge`, `EventAttendanceReply`, `EventCrewMember`,
   `EventHelpRequest`, `EventOrderSeat`, `EventRoleAssignment`, `EventSpeaker`, `EventTicketTransfer`,
-  `GuestCertificationGrant`, `GuestPass`, `HackathonApplication`, `HackathonFinderProfile`, `HardwareRequest`, `Incident`,
+  `GuestCertificationGrant`, `GuestPass`, `GuestPassInvite`, `HackathonApplication`, `HackathonFinderProfile`, `HardwareRequest`, `Incident`,
   `IssueReport`, `LostFoundItem`, `MachineAccessGrant`, `MachineServiceRequest`, `MembershipErasureRequest`,
   `MembershipFreeze`, `MentorProfile`, `PendingImportedMembership`, `QuizAttempt`, `ShopOrder`,
   `ShowcaseHide`, `StageFormResponse`, `SupervisedUse`, `TechnicianContact`, `VolunteerHourEntry`.

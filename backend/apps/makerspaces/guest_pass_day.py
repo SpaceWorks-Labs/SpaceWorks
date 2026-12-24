@@ -77,6 +77,14 @@ def _check_caps(makerspace, product, day, policy):
         raise GuestPassError("day_pass_sold_out", gettext("This day pass is sold out for that day."))
 
 
+def require_on_sale(makerspace, product):
+    from apps.payments.availability import charge_tracking_enabled
+    if product is None or not product.is_active or product.archived_at is not None:
+        raise GuestPassError("product_unavailable", gettext("That day pass is not on sale."), status_code=404)
+    if product.amount > Decimal("0") and not charge_tracking_enabled(makerspace, "membership"):
+        raise GuestPassError("charges_off", gettext("This space is not charging for passes; ask staff for a free pass."))
+
+
 def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=None, now=None):
     """Buy (actor == holder) or desk-sell (staff) a day pass. Returns `(pass, payment_or_None)`.
 
@@ -84,7 +92,7 @@ def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=
     charge in the same transaction; a failure to RECORD it rolls the pass back (a debt is never
     silently dropped), while a failure to start the online checkout only logs.
     """
-    from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
+    from apps.payments.availability import online_payments_enabled
     from apps.payments.models import MakerspacePaymentSettings, Payment
     from apps.payments.services import create_payment
 
@@ -97,11 +105,8 @@ def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=
             return replay, Payment.objects.filter(
                 makerspace=makerspace, subject_id=replay.pk, subject_type=Payment.SubjectType.GUEST_PASS).first()
         product = DayPassProduct.objects.select_for_update().filter(pk=product.pk, makerspace=makerspace).first()
-        if product is None or not product.is_active or product.archived_at is not None:
-            raise GuestPassError("product_unavailable", gettext("That day pass is not on sale."), status_code=404)
+        require_on_sale(makerspace, product)
         priced = product.amount > Decimal("0")
-        if priced and not charge_tracking_enabled(makerspace, "membership"):
-            raise GuestPassError("charges_off", gettext("This space is not charging for passes; ask staff for a free pass."))
         start, end, pass_day = day_window(makerspace, day, now)
         policy = policy_for(makerspace)
         check_holder(holder, makerspace)

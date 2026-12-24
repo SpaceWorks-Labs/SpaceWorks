@@ -61,6 +61,7 @@ EXTRA_OWNERS = (
     # The child's record is not the guardian's to export, but their own contact details in it are theirs to erase.
     ("makerspaces.MinorProfile", "guardian_user", "makerspace"),
     ("operations.ReportSchedule", "created_by", "makerspace"),
+    ("makerspaces.GuestPassInvite", "invited_by", "makerspace"),
 )
 
 

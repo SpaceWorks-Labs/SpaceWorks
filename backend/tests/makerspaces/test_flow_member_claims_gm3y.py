@@ -15,6 +15,7 @@ from apps.audit.models import AuditLog
 from apps.makerspaces import membership_services
 from apps.presence.models import PresenceSession
 from apps.makerspaces.models import GuestPass, Makerspace, MembershipRequest
+from tests.makerspaces.guest_invite_help import settle_invites
 from tests.makerspaces.test_guest_pass_api import _member, _on
 from tests.makerspaces.test_membership_j2 import client_for, manager, role, space, user
 from tests.makerspaces.test_flow_member_account_gmem3 import _self_service
@@ -86,6 +87,7 @@ def test_a_sponsor_withdraws_a_guest_pass_once_and_someone_elses_pass_is_the_mis
     sponsor, other, guest = _member(makerspace, "gm3y-sponsor-a"), _member(makerspace, "gm3y-sponsor-b"), user("gm3y-visitor")
     client = authenticated_client(sponsor)
     assert client.post(reverse("member-sponsored-guests", args=[makerspace.pk]), {"email": guest.email}, format="json").status_code == 202
+    settle_invites()
     row = GuestPass.objects.get(makerspace=makerspace, holder=guest)
     url = reverse("member-sponsored-guest-revoke", args=[makerspace.pk, row.pk])
     ghost = reverse("member-sponsored-guest-revoke", args=[makerspace.pk, 10**9])

@@ -139,6 +139,13 @@ EDIT_FLOW_MATRIX = {
         "generic",
         na={"live": "certifications are retired: every certification route answers 410 certifications_retired to everyone", "closed_or_archived": "certifications are retired: every certification route answers 410 certifications_retired to everyone", "tenancy": "certifications are retired: every certification route answers 410 certifications_retired to everyone", "roles": "certifications are retired: every certification route answers 410 certifications_retired to everyone"},
     ),
+    ("admin-guest-invitation-withdraw", "POST"): E(
+        "generic",
+        states={"live": ["tests/makerspaces/test_guest_staff_invites_2292.py::test_a_withdrawn_offer_and_one_whose_sender_lost_the_role_cannot_be_accepted"],
+                "closed_or_archived": ["tests/makerspaces/test_guest_staff_invites_2292.py::test_a_withdrawn_offer_and_one_whose_sender_lost_the_role_cannot_be_accepted"]},
+        roles=["tests/makerspaces/test_guest_staff_invites_2292.py::test_anonymous_callers_are_refused_on_every_invitation_route", "tests/makerspaces/test_guest_staff_invites_2292.py::test_another_spaces_manager_and_a_plain_member_reach_no_invitation"],
+        tenancy=["tests/makerspaces/test_guest_staff_invites_2292.py::test_another_spaces_manager_and_a_plain_member_reach_no_invitation"],
+    ),
     ("admin-guest-pass-policy", "PATCH"): E(
         "generic",
         states={"live": ["tests/makerspaces/test_guest_pass_api.py::test_every_staff_route_is_404_while_the_capability_is_off", "tests/makerspaces/test_guest_pass_api.py::test_staff_issue_list_policy_and_revoke_round_trip", "tests/parity_0120/fixes/test_waiver_gate_policy.py::test_other_fields_are_400_while_passes_are_off"]},

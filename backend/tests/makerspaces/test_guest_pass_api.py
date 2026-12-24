@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.makerspaces.models import DayPassProduct, GuestPass, GuestPassPolicy, MakerspaceMembership
+from tests.makerspaces.guest_invite_help import known_here, settle_invites
 from tests.makerspaces.l4_helpers import features_off, features_on, space_with_manager
 from tests.makerspaces.test_membership_j1 import member_role, user
 from tests.return_helpers import authenticated_client, make_space
@@ -43,7 +44,7 @@ def test_every_staff_route_is_404_while_the_capability_is_off():
 def test_staff_issue_list_policy_and_revoke_round_trip():
     makerspace, manager = space_with_manager("gp-api-staff")
     _on(makerspace)
-    guest = user("visitor")
+    guest = known_here(makerspace, user("visitor"))
     client = authenticated_client(manager)
     created = client.post(reverse("admin-guest-passes", args=[makerspace.pk]), {"holder_email": guest.email},
                           format="json")
@@ -79,6 +80,7 @@ def test_sponsor_answers_202_whether_or_not_the_email_has_an_account():
     known = client.post(url, {"email": guest.email}, format="json")
     unknown = client.post(url, {"email": "nobody-here@example.test"}, format="json")
     assert known.status_code == unknown.status_code == 202 and known.json() == unknown.json()
+    settle_invites()
     assert client.get(url).json() == []  # decision 2278: nobody is listed before they take part
     GuestPass.objects.filter(makerspace=makerspace, holder=guest).update(status="active")
     rows = client.get(url).json()
@@ -88,7 +90,7 @@ def test_sponsor_answers_202_whether_or_not_the_email_has_an_account():
 def test_holder_sees_only_their_own_passes_and_must_accept_the_waiver_explicitly():
     makerspace, manager = space_with_manager("gp-api-holder")
     _on(makerspace)
-    guest, other = user("visitor"), user("other-visitor")
+    guest, other = (known_here(makerspace, user(name)) for name in ("visitor", "other-visitor"))
     staff = authenticated_client(manager)
     for person in (guest, other):
         staff.post(reverse("admin-guest-passes", args=[makerspace.pk]), {"holder_email": person.email}, format="json")
@@ -135,7 +137,8 @@ def test_staff_cannot_name_another_tenants_account_by_id():
     assert refused.status_code == 404
     assert stranger.email not in refused.content.decode()
     assert not GuestPass.objects.filter(holder=stranger).exists()
-    # Once tied to the space (here by an emailed pass) the id resolves.
+    # Once tied to the space the id resolves.
+    known_here(makerspace, stranger)
     assert staff.post(url, {"holder_email": stranger.email}, format="json").status_code in {200, 201}
     tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
     assert staff.post(url, {"holder_id": stranger.pk, "day": tomorrow}, format="json").status_code in {200, 201}

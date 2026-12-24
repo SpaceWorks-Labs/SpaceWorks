@@ -256,6 +256,20 @@ EDIT_FLOW_MATRIX = {
         roles=["tests/makerspaces/test_membership_j5.py::test_member_referral_route_enforces_enabled_capability_and_makerspace_scope"],
         tenancy=["tests/makerspaces/test_membership_j5.py::test_invitation_portal_contract_hides_unverified_or_other_space_invitations_and_claims"],
     ),
+    ("member-guest-invitation-accept", "POST"): E(
+        "generic",
+        states={"live": ["tests/makerspaces/test_guest_staff_invites_2292.py::test_a_priced_offer_shows_its_price_and_is_owed_only_after_accepting"],
+                "closed_or_archived": ["tests/makerspaces/test_guest_staff_invites_2292.py::test_an_address_nobody_confirmed_and_another_person_see_and_accept_nothing"]},
+        roles=["tests/makerspaces/test_guest_staff_invites_2292.py::test_anonymous_callers_are_refused_on_every_invitation_route"],
+        tenancy=["tests/makerspaces/test_guest_staff_invites_2292.py::test_an_address_nobody_confirmed_and_another_person_see_and_accept_nothing"],
+    ),
+    ("member-sponsored-invite-withdraw", "POST"): E(
+        "generic",
+        states={"live": ["tests/makerspaces/test_guest_invites_2290.py::test_taking_back_answers_the_same_and_frees_the_place"],
+                "closed_or_archived": ["tests/makerspaces/test_guest_invites_2290.py::test_a_guest_who_took_part_keeps_the_pass"]},
+        roles=["tests/makerspaces/test_guest_staff_invites_2292.py::test_anonymous_callers_are_refused_on_every_invitation_route"],
+        tenancy=["tests/makerspaces/test_guest_invites_2290.py::test_one_member_cannot_take_back_what_another_invited"],
+    ),
     ("member-sponsored-guest-revoke", "POST"): E(
         "generic",
     ),

@@ -117,13 +117,14 @@ def test_shop_order_search_matches_email_only_for_manage_members_holders():
 
 def test_guest_pass_sponsor_must_belong_to_this_space():
     from tests.makerspaces.l4_helpers import space_with_manager
+    from tests.makerspaces.guest_invite_help import known_here
     from tests.makerspaces.test_guest_pass_api import _member, _on
     from tests.makerspaces.test_membership_j1 import user
     space, manager = space_with_manager("f955-gp-sponsor")
     _on(space)
     client = authenticated_client(manager)
     url = reverse("admin-guest-passes", args=[space.pk])
-    guest = user("f955-guest")
+    guest = known_here(space, user("f955-guest"))
     stranger = user("f955-stranger")  # exists on the platform, holds nothing here
     refused = client.post(url, {"holder_email": guest.email, "sponsor_id": stranger.pk}, format="json")
     missing = client.post(url, {"holder_email": guest.email, "sponsor_id": 10**9}, format="json")

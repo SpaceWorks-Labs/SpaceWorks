@@ -1,6 +1,6 @@
 """Decision 223(b): the three ways a guest pass is issued, through one locked creator.
 
-* `issue_sponsored_pass` -- a member brings a guest (present, tenured, within the limits).
+* `issue_sponsored_pass` -- a member brings a guest (present, tenured, within the limits; `guest_pass_sponsoring`).
 * `issue_staff_pass` -- staff (manage_members) issue one directly, optionally naming a sponsor.
 * `issue_event_pass` -- the events adapter (lane L1b) calls this for a non-member registrant.
   It is idempotent: a holder who already has a live pass that day gets that pass back.
@@ -17,7 +17,6 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.makerspaces import guest_pass_invites
-from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.limits import check_quota
 from apps.makerspaces.guest_pass_policy import GuestPassError, frozen_entitlements, policy_for
 from apps.makerspaces.guest_pass_queries import visit_summary
@@ -90,6 +89,10 @@ def replay_pass(makerspace, holder, operation_id, *, intent):
     return existing
 
 
+def require_quota(makerspace):
+    check_quota(makerspace, "guest_passes", adding=1)  # managed fair-use; a no-op on self-host
+
+
 def create_pass(makerspace, holder, kind, valid_from, valid_until, pass_date, *, issuer, sponsor=None,
                 sponsor_membership=None, product=None, operation_id=None, policy=None, template=None, intent=None):
     """The single creator. Call inside the locked transaction; returns `(pass, created)`."""
@@ -101,17 +104,10 @@ def create_pass(makerspace, holder, kind, valid_from, valid_until, pass_date, *,
     existing = replay_pass(makerspace, holder, operation_id, intent=intent)
     if existing is not None:
         return existing, False
-    sponsored = intent["operation"] == "sponsored"
-    if not sponsored:
-        _check_guest(holder, makerspace, policy)
-    # Member sponsors must see the space's quota refusal regardless of who is invited.
-    check_quota(makerspace, "guest_passes", adding=1)  # managed fair-use; a no-op on self-host
-    if sponsored:
-        if holder is None:
-            return None, False
-        if sponsor.pk == holder.pk:
-            raise GuestPassError("guest_not_eligible", gettext("You cannot sponsor yourself."))
-        _check_guest(holder, makerspace, policy)
+    if intent["operation"] == "sponsored" and sponsor.pk == holder.pk:
+        raise GuestPassError("guest_not_eligible", gettext("You cannot sponsor yourself."))
+    _check_guest(holder, makerspace, policy)
+    require_quota(makerspace)
     try:
         with transaction.atomic():
             row = GuestPass.objects.create(
@@ -152,44 +148,30 @@ def _concurrent_guests(sponsor, makerspace, now):
     return guest_pass_invites.places_used(sponsor, makerspace, now)
 
 
-def issue_sponsored_pass(sponsor, makerspace, guest, *, address=None, operation_id=None, now=None):
-    """Issue for today, or check sponsor admission alone when no guest account resolved.
+def require_sponsor(sponsor, makerspace, policy, now):
+    """The sponsor's own rules, which never depend on who is invited. Returns the sponsor's membership."""
+    from apps.groupings.eligibility import require as require_eligible
+    membership = _sponsor_membership(sponsor, makerspace, policy, now)
+    if policy.sponsor_must_be_present and not _sponsor_present(sponsor, makerspace):
+        raise GuestPassError("sponsor_presence_required", gettext("Check in at the space before bringing a guest."))
+    require_eligible(sponsor, makerspace, "guest_pass", "", {"purpose": "guest_pass"})
+    return membership
 
-    The invitation of `address` is remembered either way, also when the guest is refused, so the sponsor's
-    limit and a reused operation id answer the same for every address (`guest_pass_invites`).
-    """
-    now = now or timezone.now()
-    key = guest_pass_invites.invite_key(makerspace, address or getattr(guest, "email", ""))
-    refused = None
-    with transaction.atomic():
-        makerspace = require_membership_feature_locked(makerspace, "guest_passes")
-        policy = policy_for(makerspace)
-        intent = issuing_intent(sponsor, guest, "sponsored", sponsor=sponsor)
-        replayed = guest_pass_invites.is_replay(sponsor, makerspace, key, operation_id)
-        replay = replay_pass(makerspace, guest, operation_id, intent=intent)
-        if replay is not None:
-            return replay, False
-        if replayed:
-            return None, False
-        membership = _sponsor_membership(sponsor, makerspace, policy, now)
-        if policy.sponsor_must_be_present and not _sponsor_present(sponsor, makerspace):
-            raise GuestPassError("sponsor_presence_required", gettext("Check in at the space before bringing a guest."))
-        if _concurrent_guests(sponsor, makerspace, now) >= policy.max_concurrent_guests_per_sponsor:
-            raise GuestPassError("sponsor_limit", gettext("You already have the maximum number of guests."))
-        start, end, day = day_window(makerspace, now=now)
-        guest_pass_invites.remember(sponsor, makerspace, key, operation_id)
-        try:
-            with transaction.atomic():
-                result = create_pass(makerspace, guest, GuestPass.Kind.SPONSORED, start, end, day, issuer=sponsor,
-                                     sponsor=sponsor, sponsor_membership=membership, operation_id=operation_id,
-                                     policy=policy, intent=intent)
-        except (CommunityError, GuestPassError) as error:
-            if isinstance(error, GuestPassError) and error.error_code not in guest_pass_invites.GUEST_SIDE:
-                raise
-            refused = error  # raised after the commit, so the invitation still counts
-    if refused is not None:
-        raise refused
-    return result
+
+def issue_sponsored_pass(sponsor, makerspace, guest, *, address=None, operation_id=None, now=None):
+    """Invite and settle in one step (`guest_pass_sponsoring`). The member's route leaves settling to the worker."""
+    from apps.makerspaces.guest_pass_sponsoring import invite_and_issue
+    return invite_and_issue(sponsor, makerspace, guest, address=address, operation_id=operation_id, now=now)
+
+
+def sponsor_membership(makerspace, sponsor):
+    """The active membership of the sponsor staff named, or None when they named nobody."""
+    if sponsor is None:
+        return None
+    membership = MakerspaceMembership.objects.filter(makerspace=makerspace, user=sponsor, status="active").first()
+    if membership is None:
+        raise GuestPassError("sponsor_not_member", gettext("The sponsor must be an active member."))
+    return membership
 
 
 def issue_staff_pass(actor, makerspace, holder, *, day=None, sponsor=None, operation_id=None, now=None):
@@ -206,12 +188,7 @@ def issue_staff_pass(actor, makerspace, holder, *, day=None, sponsor=None, opera
         replay = replay_pass(makerspace, holder, operation_id, intent=intent)
         if replay is not None:
             return replay, False
-        membership = None
-        if sponsor is not None:
-            membership = MakerspaceMembership.objects.filter(
-                makerspace=makerspace, user=sponsor, status="active").first()
-            if membership is None:
-                raise GuestPassError("sponsor_not_member", gettext("The sponsor must be an active member."))
+        membership = sponsor_membership(makerspace, sponsor)
         start, end, pass_day = day_window(makerspace, day, now)
         kind = GuestPass.Kind.SPONSORED if sponsor is not None else GuestPass.Kind.DAY
         return create_pass(makerspace, holder, kind, start, end, pass_day, issuer=actor, sponsor=sponsor,

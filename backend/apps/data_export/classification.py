@@ -90,6 +90,7 @@ OMITTED_MODELS = {
     **NOTIFICATION_OMITTED,
     "bookings.BookingSpaceStaffGrant": "Resource authority is reissued on the target; never portable.",
     "bookings.BookingSpaceStaffGrantInvite": "Deployment-local single-use credential; never portable.",
+    "makerspaces.GuestPassInvite": "An address typed for one day, deleted when the day ends; the passes travel.",
     "events.EventStaffGrant": "Event-scoped authority is reissued on the target; never portable.",
     "events.EventStaffGrantInvite": "Deployment-local single-use credential; never portable.",
     **_PLATFORM_OMITTED_MODELS, **DEVICE_OMITTED_MODELS,

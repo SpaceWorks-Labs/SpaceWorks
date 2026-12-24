@@ -1,15 +1,16 @@
 """Decision 223: the guest's, the sponsoring member's and the public's guest-pass routes.
 
 * Holder: `my passes`, accept the waiver, buy a day pass.
-* Sponsor member: bring a guest, see my guests, revoke one.
+* Sponsor member: bring a guest, take an invitation back by address, see my guests, revoke one.
 * Public: the day-pass products on sale (anonymous read).
 
 Every route answers 404 when `membership` or the relevant `membership.*` switch is off
 (#95). The sponsor route deliberately answers the SAME 202 whether or not the e-mail has an
-account, so it cannot be used to discover who has one; a guest shows in "my guests" only once they take part.
+account, so it cannot be used to discover who has one: the account is looked up later, by the worker. A guest shows in "my guests" only once they take part.
 """
 from django.utils.translation import gettext_lazy
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
@@ -20,20 +21,17 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
-from apps.accounts.models import User
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS, AccountFailureSerializer
 from apps.constants import PRIVATE_NO_STORE
-from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
-from apps.makerspaces.community_policy import CommunityError
-from apps.makerspaces.guest_pass_invites import GUEST_SIDE
-from apps.makerspaces.guest_pass_policy import GuestPassError
+from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle, guest_pass_sponsoring
+from apps.makerspaces.guest_pass_invites import open_invites
 from apps.makerspaces.guest_pass_queries import visit_summary
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.serializers_guest_passes import (
     HolderPassListSerializer, HolderPassSerializer, MemberDayPassSerializer, PublicDayPassSerializer, PurchaseResultSerializer,
     PurchaseSerializer, RevokeInputSerializer, SponsorGuestPageSerializer, SponsorGuestSerializer,
-    SponsorInputSerializer, SponsorResultSerializer, WaiverAcceptSerializer, WaiverChangedSerializer,
+    SponsorInputSerializer, SponsorInviteSerializer, SponsorResultSerializer, SponsorWithdrawSerializer, WaiverAcceptSerializer, WaiverChangedSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.throttles import SponsorGuestInviteThrottle
@@ -41,6 +39,7 @@ from apps.payments.money import minor_unit_exponent
 
 MEMBER_TAG, PUBLIC_TAG = "Member guest passes", "Public guest passes"
 _GENERIC = gettext_lazy("If that e-mail belongs to an account, the guest has been given a pass for today.")
+_TAKEN_BACK = gettext_lazy("The invitation is taken back. A guest who has already checked in keeps their pass.")
 _PAGE = OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows a page).")
 
 
@@ -138,8 +137,8 @@ class SponsoredGuestsView(APIView):
                    description="You must be an active member of the required tenure, checked in on site when "
                                "the space asks for it, eligible to sponsor, and within the guest limits. "
                                "Once sponsor admission passes, guest-side refusals and unknown e-mails "
-                               "receive the same 202 response as a successful issue, and every address invited today counts towards the limit. "
-                               "At most 10 invitations an hour (429).",
+                               "receive the same 202 response as a successful issue, and every address invited today counts towards the limit until it is taken back. "
+                               "At most 10 invitations an hour (429) and 20 a day (400 sponsor_daily_invites).",
                    request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS,
                        409: OpenApiResponse(response=AccountFailureSerializer,
                            description="operation_id_reused: the operation ID names different issuing details.")})
@@ -147,18 +146,41 @@ class SponsoredGuestsView(APIView):
         space = _space(request.user, makerspace_id)
         data = SponsorInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        guest = User.objects.filter(email__iexact=data.validated_data["email"], account_kind="member",
-                                    is_active=True, retired_at__isnull=True, merged_into__isnull=True).first()
-        try:
-            guest_pass_issue.issue_sponsored_pass(
-                request.user, space, guest, address=data.validated_data["email"], operation_id=data.validated_data.get("operation_id"))
-        except CommunityError:
-            # Minor clearance concerns the guest. Keep it as private as a missing account.
-            pass
-        except GuestPassError as error:
-            if error.error_code not in GUEST_SIDE:
-                raise
+        guest_pass_sponsoring.invite_guest(request.user, space, data.validated_data["email"],
+                                           operation_id=data.validated_data.get("operation_id"))
         return Response({"detail": _GENERIC}, status=status.HTTP_202_ACCEPTED)
+
+
+class SponsoredInvitesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=[MEMBER_TAG], summary="Addresses you invited today",
+                   description="Your own typed addresses that still use one of your places today, newest first (at most 20 a "
+                               "day). It says nothing about whether an address has an account. A guest who takes part "
+                               "moves to the list of guests you brought. Needs membership.guest_passes.",
+                   responses={200: SponsorInviteSerializer(many=True), **ERRORS})
+    def get(self, request, makerspace_id):
+        space = _space(request.user, makerspace_id)
+        rows = open_invites(request.user, space, timezone.now()).order_by("-pk")
+        return Response(SponsorInviteSerializer(rows, many=True).data, headers={"Cache-Control": PRIVATE_NO_STORE})
+
+
+class SponsoredInviteWithdrawView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle, SponsorGuestInviteThrottle]
+    throttle_scope = "member_card_resolve"
+
+    @extend_schema(tags=[MEMBER_TAG], summary="Take a guest invitation back",
+                   description="By the address you typed today. The answer is the same for every address. The place is free "
+                               "at once, and a pass the guest has not used yet ends. A guest who has taken part is in "
+                               "the list and is withdrawn there. Shares the 10 an hour with inviting (429). Audited.",
+                   request=SponsorWithdrawSerializer, responses={202: SponsorResultSerializer, **ERRORS})
+    def post(self, request, makerspace_id):
+        space = _space(request.user, makerspace_id)
+        data = SponsorWithdrawSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        guest_pass_sponsoring.withdraw_invite(request.user, space, data.validated_data["email"])
+        return Response({"detail": _TAKEN_BACK}, status=status.HTTP_202_ACCEPTED)
 
 
 class SponsoredGuestRevokeView(APIView):

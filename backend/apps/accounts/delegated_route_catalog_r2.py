@@ -243,6 +243,7 @@ MEMBERSHIP_ROUTES |= frozenset({"admin-event-money-settings"})
 # each view re-checks its own action and the `membership.guest_passes` / `membership.day_passes` switch.
 MEMBERSHIP_ROUTES |= frozenset({
     "admin-guest-passes", "admin-guest-pass-sale", "admin-guest-pass-revoke", "admin-guest-pass-waiver",
+    "admin-guest-invitations", "admin-guest-invitation-withdraw",
     "admin-guest-pass-policy", "admin-day-pass-products", "admin-day-pass-product",
     "admin-day-pass-product-archive",
 })

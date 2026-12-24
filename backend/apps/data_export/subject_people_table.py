@@ -60,7 +60,7 @@ _NOT_FOLLOWED = {
         makerspaces.InvitationRequest:email,handled_by,phone""",
     OTHER_PEOPLE: """
         card_designs.CardHolderExtras:emergency_contact_name,emergency_contact_phone
-        makerspaces.TeammateBlock:owner,person""",
+        makerspaces.GuestPassInvite:email,guest_pass,invited_by,sponsor makerspaces.TeammateBlock:owner,person""",
     PAGES: """
         events.EventPageRevisionMember:profile makerspaces.MakerspacePublicPageRevisionMember:profile
         organizations.OrganizationPublicPageRevisionMember:profile""",

@@ -134,6 +134,16 @@ class SponsorInputSerializer(serializers.Serializer):
     operation_id = serializers.CharField(max_length=64, required=False, allow_blank=False)
 
 
+class SponsorWithdrawSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class SponsorInviteSerializer(serializers.Serializer):
+    email = serializers.CharField(help_text="As you typed it.")
+    invited_at = serializers.DateTimeField(source="created_at")
+    ends_at = serializers.DateTimeField(source="valid_until", help_text="When the place is free again by itself.")
+
+
 class SponsorResultSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
@@ -163,6 +173,8 @@ class StaffPassSerializer(_PassBase):
     holder_id = serializers.IntegerField()
     holder_name = serializers.SerializerMethodField()
     holder_email = serializers.SerializerMethodField()
+    holder_is_walk_in = serializers.BooleanField(
+        source="holder.is_walk_in", help_text="True: staff typed the e-mail address at the desk and nobody confirmed it.")
     sponsor_id = serializers.IntegerField(allow_null=True)
     sponsor_name = serializers.SerializerMethodField()
     product_id = serializers.IntegerField(allow_null=True)

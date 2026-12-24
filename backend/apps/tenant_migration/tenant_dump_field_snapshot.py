@@ -290,6 +290,8 @@ from .catalog_booking_decision import FIELD_NAMES as BOOKING_DECISION_FIELDS
 FIRST_PARTY_FIELD_NAMES.update(BOOKING_DECISION_FIELDS)
 FIRST_PARTY_FIELD_NAMES["makerspaces.StorageQuotaReservation"] = frozenset(
     "id makerspace object_key final_key staging_key bucket final_bucket storage_endpoint kind size_bytes converted cleaning released expires_at next_attempt_at created_at proven_address".split())
+FIRST_PARTY_FIELD_NAMES["makerspaces.GuestPassInvite"] = frozenset(
+    "id makerspace invited_by origin email invite_key day valid_until sponsor product guest_pass settled_at withdrawn_at created_at".split())
 from .catalog_account_profile import FIELD_NAMES as ACCOUNT_PROFILE_FIELDS, EXTRA_FIELDS as ACCOUNT_PROFILE_EXTRA  # noqa: E402
 FIRST_PARTY_FIELD_NAMES.update(ACCOUNT_PROFILE_FIELDS)
 for _label, _names in ACCOUNT_PROFILE_EXTRA.items():

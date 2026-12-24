@@ -70,6 +70,8 @@ SCRUBBED = {
         Blank(("adopted_membership__user",), {"email": "deleted+{pk}@invalid.invalid"}),),
     "makerspaces.ShowcaseHide": (Blank(("membership__user",), {"reason": ""}),),
     "makerspaces.VolunteerHourEntry": (Blank(("member",), {"description": "", "review_note": ""}),),
+    # An address they typed for a guest; an address typed for them goes when its day ends (guest_pass_sweeps).
+    "makerspaces.GuestPassInvite": (Blank(("invited_by",), {"email": ""}),),
     "makerspaces.GuestPass": (Blank(("holder",), {"revoked_reason": ""}),),
     "apiclients.ApiKeyRequest": (Blank(("requester",), {"reason": ""}),),
     # Money: the amount and the row stay; a name is kept only where a tax receipt needs it.

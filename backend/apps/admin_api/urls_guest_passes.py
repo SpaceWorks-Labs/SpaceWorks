@@ -1,6 +1,7 @@
 """Decision 223: the staff guest-pass desk and the Space Manager's policy and products."""
 from django.urls import path
 
+from apps.admin_api.views_guest_invitations import GuestInvitationListView, GuestInvitationWithdrawView
 from apps.admin_api.views_guest_pass_settings import (
     DayPassProductArchiveView, DayPassProductDetailView, DayPassProductListView, GuestPassPolicyView,
 )
@@ -12,6 +13,9 @@ _SPACE = "makerspaces/<int:makerspace_id>"
 
 urlpatterns = [
     path(f"{_SPACE}/guest-passes", GuestPassListView.as_view(), name="admin-guest-passes"),
+    path(f"{_SPACE}/guest-passes/invitations", GuestInvitationListView.as_view(), name="admin-guest-invitations"),
+    path(f"{_SPACE}/guest-passes/invitations/<int:invitation_id>/withdraw", GuestInvitationWithdrawView.as_view(),
+         name="admin-guest-invitation-withdraw"),
     path(f"{_SPACE}/guest-passes/sell", GuestPassDeskSaleView.as_view(), name="admin-guest-pass-sale"),
     path(f"{_SPACE}/guest-passes/<int:pass_id>/revoke", GuestPassRevokeView.as_view(), name="admin-guest-pass-revoke"),
     path(f"{_SPACE}/guest-passes/<int:pass_id>/waiver", GuestPassDeskWaiverView.as_view(),

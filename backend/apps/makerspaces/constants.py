@@ -19,3 +19,6 @@ ACCOUNT_CODE_MAIL_SHARE_PERCENT = 50
 # How many e-mail addresses one member may try as a guest per hour, so the list of guests they brought is no way
 # to test who has an account (aud-privacy F5).
 SPONSOR_GUEST_INVITES_PER_HOUR = 10
+# How many invitations one member may send per day in a space, counting those taken back: inviting and taking back
+# must not become a way to try or to bother many addresses (decision 2290).
+SPONSOR_GUEST_INVITES_PER_DAY = 20

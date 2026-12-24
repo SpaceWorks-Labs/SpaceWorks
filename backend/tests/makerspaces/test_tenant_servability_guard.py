@@ -120,6 +120,7 @@ EXEMPTIONS = {
     ("id_programmes/views.py", "OrganizationProgrammeListView.get"),
     ("makerspaces/guest_pass_day.py", "archive_product"),
     ("makerspaces/guest_pass_day.py", "public_products"),
+    ("makerspaces/guest_pass_day.py", "require_on_sale"),  # the product's own archived_at; both callers lock the space first
     ("makerspaces/guest_pass_day.py", "save_product"),
     ("makerspaces/guest_pass_day.py", "sell_day_pass"),
     ("operations/reports_shop_products.py", "build_shop_stock_value"),

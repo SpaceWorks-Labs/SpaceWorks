@@ -125,6 +125,7 @@ def test_ledger_and_area_queue_rows_name_their_payer():
 
 
 def test_guest_pass_desk_selects_one_pass_by_id_within_the_space():
+    from tests.makerspaces.guest_invite_help import known_here
     from tests.makerspaces.l4_helpers import space_with_manager
     from tests.makerspaces.test_guest_pass_api import _on
     from tests.makerspaces.test_membership_j1 import user
@@ -133,6 +134,6 @@ def test_guest_pass_desk_selects_one_pass_by_id_within_the_space():
     _on(space)
     client = authenticated_client(manager)
     url = reverse("admin-guest-passes", args=[space.pk])
-    first = client.post(url, {"holder_email": user("dux3-g1").email}, format="json").json()
-    client.post(url, {"holder_email": user("dux3-g2").email}, format="json")
+    first = client.post(url, {"holder_email": known_here(space, user("dux3-g1")).email}, format="json").json()
+    client.post(url, {"holder_email": known_here(space, user("dux3-g2")).email}, format="json")
     assert [row["id"] for row in client.get(url, {"id": first["id"]}).json()["results"]] == [first["id"]]

@@ -33,6 +33,8 @@ RELATIONAL_USER_FIELDS = frozenset({
     ("makerspaces.GuestPass", "issued_by"),
     ("makerspaces.GuestPass", "revoked_by"),
     ("makerspaces.GuestPassPolicy", "updated_by"),
+    ("makerspaces.GuestPassInvite", "invited_by"),
+    ("makerspaces.GuestPassInvite", "sponsor"),
 })
 # Fixed enum strings (`presence`, `borrow`, `machines`), never ids.
 NON_REFERENCE_JSON_FIELDS = frozenset({

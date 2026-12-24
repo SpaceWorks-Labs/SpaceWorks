@@ -18,13 +18,16 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.accounts.staff_identity import person_q
 from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.views_guest_invitations import invited
 from apps.core.ascii_int import ascii_int
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
-from apps.makerspaces.member_unit_scope import narrow_user_queryset
+from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset
 from apps.makerspaces.models import DayPassProduct, GuestPass
+from apps.makerspaces.serializers_guest_invites import StaffInvitedSerializer
 from apps.makerspaces.serializers_guest_passes import (
     DeskSaleSerializer, PurchaseResultSerializer, RevokeInputSerializer, StaffIssueSerializer, StaffPassSerializer,
 )
@@ -39,19 +42,21 @@ class _Pager(PageNumberPagination):
     page_size = 24
 
 
-def _resolve_user(actor, data, space, key_prefix="holder"):
-    users = User.objects.filter(account_kind="member", is_active=True, retired_at__isnull=True,
-                                merged_into__isnull=True)
+def _resolve_user(actor, data, space):
+    """The person staff named, or None for an e-mail address to invite (decision 2292b).
+
+    Only someone already tied to THIS space (a pass or a membership row here) is found, by id or by e-mail. The
+    lookup never reaches further: a name, an id or a different answer would tell staff who has an account elsewhere.
+    """
+    users = User.objects.filter(person_q(), is_active=True, retired_at__isnull=True, merged_into__isnull=True)
     users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)  # 963: out of scope = no such account
-    if data.get(f"{key_prefix}_id"):
-        # Final audit 0.12.0: an id names only someone already tied to THIS space (a pass or a
-        # membership row here). A bare platform id would let staff step through other tenants'
-        # accounts and read each name and email back from the 201. Anyone else is named by email.
-        tied = users.filter(Q(guest_passes__makerspace=space) | Q(makerspace_memberships__makerspace=space))
-        user = tied.filter(pk=data[f"{key_prefix}_id"]).distinct().first()
-    else:
-        user = users.filter(email__iexact=data[f"{key_prefix}_email"]).first()
-    if user is None:
+    tied = users.filter(Q(guest_passes__makerspace=space) | Q(makerspace_memberships__makerspace=space)).distinct()
+    if data.get("holder_id"):
+        user = tied.filter(pk=data["holder_id"]).first()
+    else:  # a walk-in's address is only what staff typed, so an account that has it comes first
+        user = tied.filter(email__iexact=data["holder_email"]).order_by("is_walk_in", "pk").first()
+    # A guest is in no unit: staff limited to one may neither find nor invite them.
+    if user is None and (data.get("holder_id") or is_narrowed(actor, space.pk, MEMBERS)):
         raise NotFound(gettext("No account matches that person."))
     return user
 
@@ -99,18 +104,19 @@ class GuestPassListView(APIView):
         if (number := ascii_int(params.get("event"))) is not None:
             rows = rows.filter(operation_id__startswith=f"event-{number}-reg-")
         if term := (params.get("q") or "").strip():
-            from django.db.models import Q
             rows = rows.filter(Q(holder__username__icontains=term) | Q(sponsor__username__icontains=term))
         pager = self.pagination_class()
         return pager.get_paginated_response(
             StaffPassSerializer(pager.paginate_queryset(rows, request), many=True).data)
 
     @extend_schema(tags=[TAG], summary="Issue a guest pass",
-                   description="Free pass for an existing account, for today or a later local day. Naming a "
+                   description="Free pass for someone already tied to this space, for today or a later local day. An "
+                               "e-mail address nobody here uses is invited instead: 202, the same with and "
+                               "without an account. Naming a "
                                "`sponsor_id` makes it a sponsored pass (the sponsor must be an active member). "
                                "Staff are not held to the sponsor tenure, presence or guest limit. Audited. "
                                "409 operation_id_reused if the same ID names different issuing details.",
-                   request=StaffIssueSerializer, responses={201: StaffPassSerializer, **ERRORS})
+                   request=StaffIssueSerializer, responses={201: StaffPassSerializer, 202: StaffInvitedSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
         data = StaffIssueSerializer(data=request.data)
@@ -122,9 +128,11 @@ class GuestPassListView(APIView):
                                         request.user, space.pk, "pk", MEMBERS)
         sponsor = (get_object_or_404(sponsors.distinct(), pk=values["sponsor_id"])
                    if "sponsor_id" in values else None)
+        holder = _resolve_user(request.user, values, space)
+        if holder is None:
+            return invited(request.user, space, values["holder_email"], day=values.get("day"), sponsor=sponsor)
         row, created = guest_pass_issue.issue_staff_pass(
-            request.user, space, _resolve_user(request.user, values, space), day=values.get("day"), sponsor=sponsor,
-            operation_id=values.get("operation_id"))
+            request.user, space, holder, day=values.get("day"), sponsor=sponsor, operation_id=values.get("operation_id"))
         return Response(StaffPassSerializer(_row(request.user, space, row.pk)).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -165,18 +173,21 @@ class GuestPassDeskSaleView(APIView):
     @extend_schema(tags=[TAG], summary="Sell a day pass at the desk",
                    description="Requires manage_members and membership.day_passes. A priced pass records the "
                                "amount owed; settle it through the normal payment reconciliation (cash receipt). "
-                               "The pass unlocks once the charge is paid or waived. "
+                               "The pass unlocks once the charge is paid or waived. An e-mail address "
+                               "nobody here uses is offered the pass instead (202): they accept the price themselves. "
                                "409 operation_id_reused if the day, holder, product or actor changed.",
-                   request=DeskSaleSerializer, responses={201: PurchaseResultSerializer, **ERRORS})
+                   request=DeskSaleSerializer, responses={201: PurchaseResultSerializer, 202: StaffInvitedSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "day_passes")
         data = DeskSaleSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
         product = get_object_or_404(DayPassProduct, pk=values["product_id"], makerspace=space)
+        holder = _resolve_user(request.user, values, space)
+        if holder is None:
+            return invited(request.user, space, values["holder_email"], day=values.get("day"), product=product)
         row, payment = guest_pass_day.sell_day_pass(
-            request.user, space, _resolve_user(request.user, values, space), product, day=values.get("day"),
-            operation_id=values.get("operation_id"))
+            request.user, space, holder, product, day=values.get("day"), operation_id=values.get("operation_id"))
         return Response(PurchaseResultSerializer({
             "pass_id": row.pk, "status": row.status, "payment_id": payment.pk if payment else None,
             "payment_status": payment.status if payment else None,

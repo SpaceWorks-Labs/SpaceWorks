@@ -5,6 +5,7 @@ from django.urls import reverse
 from apps.makerspaces.models import GuestPass
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG, ROLE_CATALOG
 from tests.fixed_roles.helpers import staff_account
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.l4_helpers import features_off, features_on
 from tests.makerspaces.test_guest_pass_api import _on
 from tests.makerspaces.test_membership_j1 import user
@@ -25,7 +26,7 @@ def test_desk_list_and_issue_follow_manage_members_for_every_built_in_role(slug)
     makerspace = make_space(f"gpc-role-{slug}".replace("_", "-"))
     _on(makerspace)
     actor = staff_account(makerspace, f"gpc-{slug}", slug)
-    guest = user(f"gpc-guest-{slug}")
+    guest = known_here(makerspace, user(f"gpc-guest-{slug}"))
     client = authenticated_client(actor)
     list_url = reverse("admin-guest-passes", args=[makerspace.pk])
     listed = client.get(list_url)
@@ -45,7 +46,7 @@ def test_roles_without_manage_members_cannot_revoke_or_stamp_a_waiver(slug):
     makerspace = make_space(f"gpc-rev-{slug}".replace("_", "-"))
     _on(makerspace)
     manager = staff_account(makerspace, f"gpc-rev-mgr-{slug}", "space_manager")
-    guest = user(f"gpc-rev-guest-{slug}")
+    guest = known_here(makerspace, user(f"gpc-rev-guest-{slug}"))
     created = authenticated_client(manager).post(
         reverse("admin-guest-passes", args=[makerspace.pk]), {"holder_email": guest.email}, format="json")
     pass_id = created.json()["id"]
@@ -60,7 +61,7 @@ def test_desk_sale_is_404_while_only_day_passes_is_off_but_issue_still_works():
     _on(makerspace)
     features_off(makerspace, "day_passes")
     manager = authenticated_client(staff_account(makerspace, "gpc-sale-mgr", "space_manager"))
-    guest = user("gpc-sale-guest")
+    guest = known_here(makerspace, user("gpc-sale-guest"))
     assert manager.post(reverse("admin-guest-pass-sale", args=[makerspace.pk]),
                         {"holder_email": guest.email, "product_id": 1}, format="json").status_code == 404
     assert manager.post(reverse("admin-guest-passes", args=[makerspace.pk]),
@@ -80,21 +81,23 @@ def test_every_staff_route_is_404_when_guest_passes_alone_is_off():
 def test_issue_validation_requires_exactly_one_holder_and_a_real_day_and_account():
     makerspace = make_space("gpc-valid")
     _on(makerspace)
-    guest = user("gpc-valid-guest")
+    guest = known_here(makerspace, user("gpc-valid-guest"))
     manager = authenticated_client(staff_account(makerspace, "gpc-valid-mgr", "space_manager"))
     url = reverse("admin-guest-passes", args=[makerspace.pk])
     assert manager.post(url, {}, format="json").status_code == 400
     assert manager.post(url, {"holder_email": guest.email, "holder_id": guest.pk}, format="json").status_code == 400
     assert manager.post(url, {"holder_email": "not-an-email"}, format="json").status_code == 400
     assert manager.post(url, {"holder_email": guest.email, "day": "yesterday"}, format="json").status_code == 400
-    assert manager.post(url, {"holder_email": "nobody-at-all@example.test"}, format="json").status_code == 404
+    assert manager.post(url, {"holder_id": 10**9}, format="json").status_code == 404
+    # Decision 2292b: an address nobody here uses is invited, and no pass exists before the person accepts.
+    assert manager.post(url, {"holder_email": "nobody-at-all@example.test"}, format="json").status_code == 202
     assert not GuestPass.objects.filter(makerspace=makerspace).exists()
 
 
 def test_issue_with_the_same_operation_id_replays_one_pass():
     makerspace = make_space("gpc-replay")
     _on(makerspace)
-    guest = user("gpc-replay-guest")
+    guest = known_here(makerspace, user("gpc-replay-guest"))
     manager = authenticated_client(staff_account(makerspace, "gpc-replay-mgr", "space_manager"))
     url = reverse("admin-guest-passes", args=[makerspace.pk])
     body = {"holder_email": guest.email, "operation_id": "gpc-op-1"}
@@ -110,7 +113,7 @@ def test_a_pass_of_another_space_cannot_be_revoked_through_this_spaces_url():
         _on(space)
     features_on(theirs, "guest_passes")
     other_manager = authenticated_client(staff_account(theirs, "gpc-iso-b-mgr", "space_manager"))
-    guest = user("gpc-iso-guest")
+    guest = known_here(theirs, user("gpc-iso-guest"))
     foreign = other_manager.post(reverse("admin-guest-passes", args=[theirs.pk]),
                                  {"holder_email": guest.email}, format="json").json()["id"]
     my_manager = authenticated_client(staff_account(mine, "gpc-iso-a-mgr", "space_manager"))

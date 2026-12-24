@@ -125,6 +125,7 @@ from apps.makerspaces.models_guest_passes import (  # noqa: E402,F401
     GuestPass,
     GuestPassPolicy,
 )
+from apps.makerspaces.models_guest_invites import GuestPassInvite  # noqa: E402,F401
 from apps.makerspaces.models_community_policy import CommunityPolicy  # noqa: E402,F401
 from apps.makerspaces.models_member_units import (  # noqa: E402,F401
     ImportedMemberUnit, MemberUnit, MemberUnitSettings, MembershipRequestUnit, MembershipUnit, PlanUnit,

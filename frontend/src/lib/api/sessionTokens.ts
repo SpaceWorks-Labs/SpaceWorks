@@ -5,14 +5,16 @@ import { configuredApiUrl } from "../runtimeConfig";
 import { clearOfflineCards, rememberOfflineCardOwner } from "../../features/members/memberCard/offlineCard";
 import { clearToasts } from "../../components/ui/toastStore";
 import { clearJobs } from "../../components/ui/jobStore";
-import { wipeOfflineScopes } from "../../features/staff/eventCheckInOfflineStore";
+import { clearOfflineAttendees } from "../../features/staff/offlineAttendeeCleanup";
 import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type SessionContext } from "./sessionContext";
 import { browserSessionIdentity } from "./reauthentication";
 import { deskToSignOut, holdDeskSignOut, pendingDeskSignOut, releaseDeskSignOut } from "./deskSignOut";
 import { apiError } from "./errors";
 import { releaseUnsavedWork } from "../unsavedWork";
 
-type Session = { token: string; owner?: string; generation: number; refresh: Promise<boolean> | null };
+type Session = { token: string; owner?: string; generation: number; refresh: Promise<boolean> | null;
+  /** The last refresh got no answer about the cookie (no response, 429, 5xx), so nobody was refused. */
+  unreachable?: boolean };
 const sessions = new Map<SessionContext, Session>();
 const expiredListeners = new Map<SessionContext, Set<() => void>>();
 const session = (context: SessionContext) => {
@@ -23,6 +25,8 @@ export const getSessionGeneration = (context: SessionContext) => session(context
 /** In-memory cache privacy identity only; never an authorization decision. */
 export const getSessionOwner = (context: SessionContext) => session(context).owner ?? "";
 export const getAccessToken = (context = currentSessionContext()) => session(context).token;
+/** After a refresh that answered false: true means the server could not say, so the person may still be signed in. */
+export const refreshUnreachable = (context = currentSessionContext()) => Boolean(session(context).unreachable);
 /** Cache ownership, not authorization: cookie refresh may establish the identity later. */
 export const hasSessionIdentity = (context = currentSessionContext()) => Boolean(session(context).token || session(context).owner);
 export function offlineAccountScope(resource: string, context = currentSessionContext()) {
@@ -52,7 +56,7 @@ export function setAccessToken(token: string, context = currentSessionContext())
   if (!owner || owner !== state.owner) { clearJobs(context); clearToasts(context); }
   state.owner = owner;
   notifySessionCleared(context);
-  void wipeOfflineScopes(offlineSessionPrefix(context)).catch(() => undefined);
+  void clearOfflineAttendees(context);
   if (context === "person") rememberOfflineCardOwner(token);
   state.token = token;
   cleanupLegacyAccessToken();
@@ -69,7 +73,7 @@ export function clearAccessToken(context = currentSessionContext()) {
   state.refresh = null;
   clearJobs(context); clearToasts(context);
   if (context === "person") clearOfflineCards();
-  const cleanup = wipeOfflineScopes(offlineSessionPrefix(context)).catch(() => undefined);
+  const cleanup = clearOfflineAttendees(context);
   notifySessionCleared(context);
   cleanupLegacyAccessToken();
   return cleanup;
@@ -105,15 +109,18 @@ const refreshOptions = (context: SessionContext): RequestInit => ({
 export function refreshAccessToken(context = currentSessionContext()): Promise<boolean> {
   // The last person's sign-out at a shared desk is not confirmed yet: their cookie must not be used (decision 2243).
   const signingOut = () => context === "person" && pendingDeskSignOut() !== null;
-  if (signingOut()) return Promise.resolve(false);
   const state = session(context);
+  if (signingOut()) { state.unreachable = false; return Promise.resolve(false); }
   if (state.refresh) return state.refresh;
   const generation = state.generation;
   const pending = (async () => {
     const suspended = await suspendPushForRefresh();
     const response = await fetch(authUrl("refresh"), refreshOptions(context)).catch(() => null);
+    state.unreachable = !response || !(response.ok || response.status === 401 || response.status === 403);
     if (!response?.ok) return false;
     const body = await response.json().catch(() => ({})) as { access?: string };
+    // A sign-in page of the network, for example, answers 200 without a session.
+    if (!body.access) state.unreachable = true;
     if (typeof body.access !== "string" || !body.access || state.generation !== generation || signingOut()) return false;
     const owner = tokenOwner(body.access);
     if (state.owner && owner !== state.owner) {

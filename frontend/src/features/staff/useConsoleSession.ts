@@ -6,13 +6,13 @@ import {
   addAuthExpiredListener, clearAccessToken, fetchMe, logout, refreshAccessToken, setAccessToken, staffRequest,
   type PasswordLoginResponse, type StaffAuthUser,
 } from "../../lib/api";
-import { contextForRoute, consoleSessionHref, offlineSessionPrefix } from "../../lib/api/sessionContext";
+import { contextForRoute, consoleSessionHref } from "../../lib/api/sessionContext";
 import { useTenant } from "../../lib/tenant";
 import { accountStatusRefusal } from "../../lib/api/errors";
 import { useLiveUpdates } from "../../lib/useLiveUpdates";
 import { isMfaChallenge, type MfaChallenge, type MfaCompleted } from "../auth/mfaApi";
 import { consoleSpaceIds, isSuperadminUser } from "./consoleAccess";
-import { wipeOfflineScopes } from "./eventCheckInOfflineStore";
+import { clearOfflineAttendees } from "./offlineAttendeeCleanup";
 import { type Makerspace, useStaffGet } from "./panels/shared";
 import { type RecoveryState } from "./RecoveryQuarantinePanel";
 import {
@@ -83,7 +83,7 @@ export function useConsoleSession(guestOnly: boolean) {
   // A role grant or change refreshes /auth/me so tabs and capabilities recompute at once.
   const refreshAuthUser = useCallback(() => { void queryClient.invalidateQueries({ queryKey: ["staff", "me"] }); }, [queryClient]);
   const expireSession = useCallback(() => {
-    void wipeOfflineScopes(offlineSessionPrefix(context)).catch(() => undefined);
+    void clearOfflineAttendees(context);
     setUser(null); setSelected(null); setTab(""); queryClient.clear();
   }, [context, queryClient, setSelected, setTab, setUser]);
   useEffect(() => addAuthExpiredListener(expireSession, context), [expireSession, context]);
@@ -164,7 +164,7 @@ export function useConsoleSession(guestOnly: boolean) {
   const signOut = async () => {
     try { await logout(context); }
     finally {
-      await wipeOfflineScopes(offlineSessionPrefix(context)).catch(() => undefined);
+      await clearOfflineAttendees(context);
       setUser(null); setSelected(null); setAccountLimited(null); queryClient.clear();
     }
   };

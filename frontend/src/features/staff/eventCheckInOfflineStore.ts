@@ -1,43 +1,13 @@
 import { i18n } from "../../lib/i18n";
 import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
 import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
-import { openEncryptedDatabase, requestValue, transactionDone, keyFor, encryptBytes, decryptBytes, expired as isExpired, deleteScopes } from "../../lib/encryptedIndexedDb";
+import { expired as isExpired } from "../../lib/encryptedIndexedDb";
+import {
+  allRecords, assemble, commit, hasLeftovers, onlyNames, openDatabase, readRecords, unsentCount, withoutNames,
+  type OfflineCheckInState, type Records,
+} from "./eventCheckInOfflineRecords";
 
-const DB_NAME = "spaceworks-event-checkin-v1";
-const DB_VERSION = 1;
-const KEY_STORE = "keys";
-const BLOB_STORE = "blobs";
-
-type StoredBlob = {
-  scope: string;
-  expiresAt: string;
-  iv: ArrayBuffer;
-  ciphertext: ArrayBuffer;
-};
-
-export type OfflineCheckInState = {
-  roster: OfflineRoster;
-  operations: QueuedCheckIn[];
-  conflicts: SyncOutcome[];
-  lastSyncedAt: string | null;
-  /** Badge prints made offline, sent with the next sync (idempotent by operation_id). */
-  badgeReceipts?: BadgeReceipt[];
-  /** The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271). */
-  namesRemoved?: true;
-  /** The server's last refusal of this unsent work, kept so a reload still says why. */
-  refusal?: string;
-};
-
-function openDatabase() {
-  return openEncryptedDatabase(DB_NAME, DB_VERSION, [
-    { name: KEY_STORE }, { name: BLOB_STORE, keyPath: "scope" },
-  ]);
-}
-
-/** Check-ins or badge prints that only exist on this device until they are synchronized. */
-export function unsentCount(state: OfflineCheckInState | null) {
-  return (state?.operations.length ?? 0) + (state?.badgeReceipts?.length ?? 0);
-}
+export { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineRecords";
 
 /** No attendee list to scan against: the unsent work can only be sent or removed. */
 export function isSendOnly(state: OfflineCheckInState) {
@@ -48,10 +18,6 @@ export function isPastSyncDeadline(state: OfflineCheckInState) {
   return isExpired(state.roster.sync_deadline);
 }
 
-const withoutNames = (state: OfflineCheckInState): OfflineCheckInState => ({
-  ...state, namesRemoved: true, roster: { ...state.roster, registrations: [], badges: undefined },
-});
-
 /** A new roster was refused because this device still holds work recorded under the old one. */
 export class UnsentCheckInsError extends Error {
   constructor(readonly state: OfflineCheckInState) {
@@ -59,109 +25,79 @@ export class UnsentCheckInsError extends Error {
   }
 }
 
-function blobIn(db: IDBDatabase, scope: string) {
-  return requestValue(db.transaction(BLOB_STORE).objectStore(BLOB_STORE).get(scope)) as Promise<StoredBlob | undefined>;
+async function withDatabase<T>(work: (db: IDBDatabase) => Promise<T>) {
+  const db = await openDatabase();
+  try { return await work(db); } finally { db.close(); }
 }
 
-/** Undefined when the key is gone or the encrypted expiry disagrees with the pruning metadata. */
-async function decode(db: IDBDatabase, scope: string, blob: StoredBlob): Promise<OfflineCheckInState | undefined> {
-  const key = await requestValue(db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope)) as CryptoKey | undefined;
-  if (!key) return undefined;
-  const state = JSON.parse(new TextDecoder().decode(await decryptBytes(key, blob))) as OfflineCheckInState;
-  return state.roster.expires_at === blob.expiresAt ? state : undefined;
-}
+/** The records of a state whose list and queue are still in one record, as two. */
+const split = (state: OfflineCheckInState | null) => ({
+  names: state && !isSendOnly(state) ? onlyNames(state.roster) : null,
+  work: hasLeftovers(state) ? withoutNames(state!) : null,
+});
 
-const sameBlob = (left?: StoredBlob, right?: StoredBlob) =>
-  !left || !right ? left === right : String(new Uint8Array(left.iv)) === String(new Uint8Array(right.iv));
-
-/**
- * Store `state` only if nobody replaced the blob it was made from. Encryption cannot run inside an IndexedDB
- * transaction, so a second tab may write between our read and our write; every write has a fresh IV, which
- * makes the IV a version number.
- */
-async function replace(db: IDBDatabase, scope: string, state: OfflineCheckInState, previous?: StoredBlob) {
-  const key = await keyFor(db, scope);
-  const encrypted = await encryptBytes(key, new TextEncoder().encode(JSON.stringify(state)).buffer);
-  const transaction = db.transaction(BLOB_STORE, "readwrite");
-  const done = transactionDone(transaction);
-  const store = transaction.objectStore(BLOB_STORE);
-  const request = store.get(scope) as IDBRequest<StoredBlob | undefined>;
-  let written = false;
-  request.onsuccess = () => {
-    if (!sameBlob(request.result, previous)) return;
-    store.put({ scope, expiresAt: state.roster.expires_at, ...encrypted } satisfies StoredBlob);
-    written = true;
-  };
-  await done;
-  return written;
-}
-
-/**
- * Take the attendee list off this device but keep what was never sent: the server takes a check-in until
- * `sync_deadline`, and after that only the person at the door may remove it (decision 2271). Without unsent
- * work the whole record goes. Null when nothing is left.
- */
-async function removeNames(db: IDBDatabase, scope: string, refusal?: string): Promise<OfflineCheckInState | null> {
+/** Take the attendee list off this device. Only a record from before the split needs a write for that. */
+async function dropNames(db: IDBDatabase, scope: string) {
   for (;;) {
-    const blob = await blobIn(db, scope);
-    // A record that cannot be read back (key gone, altered) holds nothing that could still be sent.
-    const state = blob ? await decode(db, scope, blob).catch(() => undefined) : undefined;
-    if (!state || !unsentCount(state)) {
-      await deleteScopes(db, [BLOB_STORE], [scope]);
-      return null;
-    }
-    if (state.namesRemoved && refusal === undefined) return state;
-    const next = { ...withoutNames(state), ...(refusal === undefined ? {} : { refusal }) };
-    if (await replace(db, scope, next, blob)) return next;
+    const records = await readRecords(db, scope);
+    if (!records.names) return;
+    const next = records.names.split ? { names: null } : { ...split(await assemble(db, records)), names: null };
+    if (await commit(db, scope, records, next)) return;
+  }
+}
+
+/** What is left without the names. A record that holds nothing to send or note goes too. */
+async function leftovers(db: IDBDatabase, scope: string): Promise<OfflineCheckInState | null> {
+  for (;;) {
+    const records = await readRecords(db, scope);
+    const state = await assemble(db, records);
+    if (state || !records.work) return state;
+    if (await commit(db, scope, records, { work: null })) return null;
   }
 }
 
 /** Read, change and write back as one step, repeated when another tab wrote in between. Null when nothing is stored. */
 async function update(scope: string, change: (state: OfflineCheckInState) => void, sendOnlyToo = false): Promise<OfflineCheckInState | null> {
-  const db = await openDatabase();
-  try {
+  return withDatabase(async db => {
     for (;;) {
-      const blob = await blobIn(db, scope);
-      const state = blob ? await decode(db, scope, blob) : undefined;
+      const records = await readRecords(db, scope);
+      const state = await assemble(db, records);
       if (!state || (!sendOnlyToo && isSendOnly(state))) return null;
       change(state);
-      if (await replace(db, scope, state, blob)) return state;
+      const work = hasLeftovers(state) || !isSendOnly(state) ? withoutNames(state) : null;
+      const next = records.names && !records.names.split ? { ...split(state), work } : { work };
+      if (await commit(db, scope, records, next)) return state;
     }
-  } finally { db.close(); }
+  });
 }
 
 /**
  * Store a downloaded roster. Queued check-ins are only valid with the lease they were recorded under (the
  * server refuses a time before the lease was issued), so while any are unsent the old roster and its queue
- * stay and `UnsentCheckInsError` is thrown (screens-01b F2).
+ * stay and `UnsentCheckInsError` is thrown (screens-01b F2). Null when `isCurrent` says that the session that asked
+ * for the roster is over (screens-01b-r3 F8): it is asked inside the write, so a sign-out cannot slip in between.
  */
-export async function saveOfflineRoster(scope: string, roster: OfflineRoster) {
-  const next: OfflineCheckInState = { roster, operations: [], conflicts: [], lastSyncedAt: null };
-  const db = await openDatabase();
-  try {
-    for (;;) {
-      const blob = await blobIn(db, scope);
-      const stored = blob ? await decode(db, scope, blob) : undefined;
-      if (stored && unsentCount(stored)) throw new UnsentCheckInsError(isSendOnly(stored) ? withoutNames(stored) : stored);
-      if (await replace(db, scope, next, blob)) return next;
+export async function saveOfflineRoster(scope: string, roster: OfflineRoster, isCurrent: () => boolean = () => true) {
+  return withDatabase(async db => {
+    while (isCurrent()) {
+      const records = await readRecords(db, scope);
+      const stored = await assemble(db, records);
+      if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
+      // Refusals nobody has noted yet stay beside the new list.
+      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [] };
+      if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null }, isCurrent)) return next;
     }
-  } finally { db.close(); }
+    return null;
+  });
 }
 
 export async function loadOfflineState(scope: string): Promise<OfflineCheckInState | null> {
-  const db = await openDatabase();
-  try {
-    const blob = await blobIn(db, scope);
-    if (blob) {
-      const key = await requestValue(db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope));
-      if (!key && !isExpired(blob.expiresAt)) return null;
-      const state = await decode(db, scope, blob);
-      if (state && !isSendOnly(state)) return state;
-      const left = await removeNames(db, scope);
-      if (left) return left;
-    }
-    return await adoptUnsent(db, scope);
-  } finally { db.close(); }
+  return withDatabase(async db => {
+    const state = await assemble(db, await readRecords(db, scope));
+    if (state && !isSendOnly(state)) return state;
+    await dropNames(db, scope);
+    return await leftovers(db, scope) ?? await adoptUnsent(db, scope);
+  });
 }
 
 /** A console scope is `session:<context>:<user>%3A<session>%3A<surface>:<resource>`; a station has no account. */
@@ -170,47 +106,64 @@ function accountParts(scope: string) {
   return match ? { context: match[1], account: match[1] + match[2], resource: match[3] } : null;
 }
 
-async function unsentInOtherSessions(db: IDBDatabase, scope: string, sameAccount: boolean) {
+async function leftInOtherSessions(db: IDBDatabase, scope: string, sameAccount: boolean) {
   const own = accountParts(scope);
   if (!own) return [];
-  const blobs = await requestValue(db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll()) as StoredBlob[];
-  const found: Array<{ scope: string; state: OfflineCheckInState }> = [];
-  for (const blob of blobs) {
-    if (blob.scope === scope || !blob.scope.startsWith(own.context) || !blob.scope.endsWith(own.resource)) continue;
-    if (blob.scope.startsWith(own.account) !== sameAccount) continue;
-    const state = await decode(db, blob.scope, blob).catch(() => undefined);
-    if (state && unsentCount(state)) found.push({ scope: blob.scope, state });
+  const found: Array<{ scope: string; records: Records; state: OfflineCheckInState }> = [];
+  for (const [other, records] of await allRecords(db)) {
+    if (other === scope || !other.startsWith(own.context) || !other.endsWith(own.resource)) continue;
+    if (other.startsWith(own.account) !== sameAccount) continue;
+    const state = await assemble(db, records);
+    if (hasLeftovers(state)) found.push({ scope: other, records, state: state! });
   }
   return found;
 }
 
+const union = <T extends { operation_id: string }>(left: T[] = [], right: T[] = []) =>
+  [...left, ...right.filter(item => !left.some(known => known.operation_id === item.operation_id))];
+
 /**
  * Each sign-in has its own scope, but the server ties a lease to the person, so work left behind by an ended
- * session of the same account is taken over. A crash between the two writes only repeats operation ids, which
- * the server ignores.
+ * session of the same account is taken over. A tab of the old session may still add to it, so the old record goes
+ * only if it is the one that was copied. A crash between the two writes only repeats operation ids, which the server
+ * ignores.
  */
 async function adoptUnsent(db: IDBDatabase, scope: string): Promise<OfflineCheckInState | null> {
-  const [left] = await unsentInOtherSessions(db, scope, true);
-  if (!left) return null;
-  const state = withoutNames(left.state);
-  if (!await replace(db, scope, state)) return null;
-  await deleteScopes(db, [BLOB_STORE], [left.scope]);
-  return state;
+  let from: string | undefined;
+  let taken: OfflineCheckInState | null = null;
+  for (;;) {
+    const left = (await leftInOtherSessions(db, scope, true)).find(item => !from || item.scope === from);
+    if (!left) return taken;
+    from = left.scope;
+    const own = await readRecords(db, scope);
+    const mine = await assemble(db, own);
+    if (mine && !taken) return mine;
+    const state = withoutNames({ ...left.state, operations: union(mine?.operations, left.state.operations),
+      badgeReceipts: union(mine?.badgeReceipts, left.state.badgeReceipts), conflicts: union(mine?.conflicts, left.state.conflicts) });
+    if (!await commit(db, scope, own, { work: state })) continue;
+    taken = state;
+    if (await commit(db, left.scope, left.records, { names: null, work: null })) return state;
+  }
 }
 
 /** Unsent work of this event that only another account on this device can send. */
 export async function countUnsentOfOtherAccounts(scope: string) {
-  const db = await openDatabase();
-  try {
-    return (await unsentInOtherSessions(db, scope, false)).reduce((sum, item) => sum + unsentCount(item.state), 0);
-  } finally { db.close(); }
+  return withDatabase(async db =>
+    (await leftInOtherSessions(db, scope, false)).reduce((sum, item) => sum + unsentCount(item.state), 0));
+}
+
+/** Offline check-in was switched off for the event: the attendee list goes, unsent work stays. */
+export async function removeOfflineNames(scope: string) {
+  await withDatabase(db => dropNames(db, scope));
 }
 
 /** The server refused this device: remove the attendee list, keep unsent work with the reason. */
-export async function refuseOfflineState(scope: string, reason: string) {
-  const db = await openDatabase();
-  try { return await removeNames(db, scope, reason); }
-  finally { db.close(); }
+export async function refuseOfflineState(scope: string, reason: string): Promise<OfflineCheckInState | null> {
+  await removeOfflineNames(scope);
+  const state = await withDatabase(db => leftovers(db, scope));
+  if (!state) return null;
+  // The reason needs a write; with full storage it is at least shown now.
+  return await update(scope, current => { current.refusal = reason; }, true).catch(() => null) ?? { ...state, refusal: reason };
 }
 
 const rosterExpired = () => new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));
@@ -233,36 +186,52 @@ export async function applySyncResults(scope: string, outcomes: SyncOutcome[], r
   return update(scope, state => {
     state.operations = state.operations.filter((item) => !completed.has(item.operation_id));
     state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
-    state.conflicts = outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome));
+    state.conflicts = union(state.conflicts.filter((item) => !completed.has(item.operation_id)),
+      outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome)));
     state.lastSyncedAt = recordedAt;
     delete state.refusal;
   }, true);
 }
 
+/** The person has noted these refused check-ins; one that another tab added since stays. */
+export async function noteConflicts(scope: string, noted: SyncOutcome[]) {
+  const ids = new Set(noted.map(item => item.operation_id));
+  await update(scope, state => { state.conflicts = state.conflicts.filter(item => !ids.has(item.operation_id)); }, true);
+}
+
+/** Everything of this event goes, unsent work included: only on the person's word. */
 export async function wipeOfflineState(scope: string) {
-  const db = await openDatabase();
-  try {
-    await deleteScopes(db, [BLOB_STORE], [scope]);
-  } finally { db.close(); }
+  await withDatabase(async db => {
+    while (!await commit(db, scope, await readRecords(db, scope), { names: null, work: null })) { /* another tab wrote: again */ }
+  });
+}
+
+/** Names first and each event by itself, so one that fails keeps no other event's names here. */
+async function sweep(chosen: (scope: string, records: Records) => boolean) {
+  await withDatabase(async db => {
+    const failures: unknown[] = [];
+    for (const [scope, records] of await allRecords(db)) {
+      if (!chosen(scope, records)) continue;
+      await dropNames(db, scope).catch((cause: unknown) => { failures.push(cause); });
+      await leftovers(db, scope).catch(() => null);
+    }
+    if (failures.length) throw failures[0];
+  });
 }
 
 /** Sign-out and session expiry: attendee names go, unsent work waits for the same account (decision 2271). */
 export async function wipeOfflineScopes(prefix: string) {
-  const db = await openDatabase();
-  try {
-    const blobs = await requestValue(
-      db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll(),
-    ) as StoredBlob[];
-    for (const blob of blobs) if (blob.scope.startsWith(prefix)) await removeNames(db, blob.scope);
-  } finally { db.close(); }
+  await sweep(scope => scope.startsWith(prefix));
 }
 
+/** Runs when the app starts and in the service worker. A record from before the split is split here, while there is room. */
 export async function pruneExpiredOfflineStates() {
-  const db = await openDatabase();
-  try {
-    const blobs = await requestValue(
-      db.transaction(BLOB_STORE).objectStore(BLOB_STORE).getAll(),
-    ) as StoredBlob[];
-    for (const blob of blobs) if (isExpired(blob.expiresAt)) await removeNames(db, blob.scope);
-  } finally { db.close(); }
+  await withDatabase(async db => {
+    for (const [scope, records] of await allRecords(db)) {
+      if (!records.names || records.names.split || isExpired(records.names.expiresAt)) continue;
+      const state = await assemble(db, records);
+      if (state) await commit(db, scope, records, split(state)).catch(() => false);
+    }
+  });
+  await sweep((_scope, records) => Boolean(records.names && isExpired(records.names.expiresAt)));
 }

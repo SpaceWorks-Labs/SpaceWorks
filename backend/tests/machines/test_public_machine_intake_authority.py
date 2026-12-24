@@ -100,7 +100,8 @@ def test_revocation_expiry_and_current_waiver_are_checked_before_staging(monkeyp
     # Decision 2132: an ended visit no longer refuses a member's job intake.
     monkeypatch.setattr("apps.machines.service_storage.presigned_upload", lambda *args: {"url": "https://upload.test"})
     admitted = client.post(path, payload, format="json")
-    assert admitted.status_code != 403 and (admitted.json() or {}).get("code") != "presence_required", admitted.content
+    assert admitted.status_code == 201, admitted.content
+    assert ServiceRequestFile.objects.filter(pk=admitted.json()["file_id"], owner_user_id=membership.user.pk).exists()
 
 
 def test_printer_upload_uses_job_capability_before_storage(monkeypatch):

@@ -31,7 +31,7 @@ export function DetailDrawer({ open, title, onClose, children, edge = "right" }:
   const panelRef = useRef<HTMLElement>(null);
   const tokenRef = useRef<symbol | null>(null);
   const top = useSyncExternalStore(subscribe, getSnapshot);
-  const amTop = top === tokenRef.current;
+  const amTop = top !== null && top === tokenRef.current;
   const amTopRef = useRef(amTop);
   amTopRef.current = amTop;
   // See Modal.tsx: onClose lives in a ref so this focus effect depends only on `open`.

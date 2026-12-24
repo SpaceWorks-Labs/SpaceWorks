@@ -53,7 +53,8 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement>(null);
   const tokenRef = useRef<symbol | null>(null);
   const top = useSyncExternalStore(subscribe, getSnapshot);
-  const amTop = top === tokenRef.current;
+  // Nothing open is not "on top": a dialog that mounts closed takes focus when it opens.
+  const amTop = top !== null && top === tokenRef.current;
   const amTopRef = useRef(amTop);
   amTopRef.current = amTop;
   const maxWidthClass = size === "xl" ? "max-w-4xl" : "max-w-lg";

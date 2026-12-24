@@ -24,7 +24,9 @@ function BillingForm({ data }: { data: BillingSettings }) {
   const { value: keyId, set: setKeyId, saved: savedKeyId } = useServerDraft(data.razorpay_key_id);
   // Write-only: a secret is sent only when typed here ("" would clear it, so blank fields are left out).
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const valid = Number.isInteger(Number(grace)) && Number(grace) >= 0;
+  // Decision 2273: an emptied box is refused; 0 grace days must be typed (line-web-04b r3 F1).
+  const blankGrace = grace.trim() === "";
+  const valid = !blankGrace && Number.isInteger(Number(grace)) && Number(grace) >= 0;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || save.isPending) return;
@@ -37,7 +39,7 @@ function BillingForm({ data }: { data: BillingSettings }) {
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={auto} onChange={event => setAuto(event.target.checked)} />{t`Make a space read-only when an invoice is overdue past its grace period (trials always end read-only)`}
     </label>
-    <Field label={t`Grace days after the due date`} className="max-w-xs">
+    <Field label={t`Grace days after the due date`} className="max-w-xs" error={blankGrace ? t`Enter the grace days. Use 0 for none.` : undefined}>
       <input className="desk-input" type="number" min={0} value={grace} onChange={event => setGrace(event.target.value)} />
     </Field>
     <Field label={t`Payment provider`} className="max-w-xs">

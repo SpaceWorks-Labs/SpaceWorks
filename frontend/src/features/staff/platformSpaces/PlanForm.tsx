@@ -43,7 +43,10 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
   const [over, setOver] = useState<{ spaces: OverLimitSpace[]; total?: number } | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const badLimit = LIMIT_KEYS.some(key => draft.limits[key].trim() !== "" && !(Number(draft.limits[key]) >= 0));
-  const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.key) && draft.name.trim() && Number(draft.trial_days) >= 0
+  // Decision 2273: an emptied price or trial is refused, never saved as a free plan or no trial (line-web-04b r3 F1).
+  const blankPrice = draft.price.trim() === "";
+  const blankTrial = draft.trial_days.trim() === "";
+  const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.key) && draft.name.trim() && !blankPrice && !blankTrial && Number(draft.trial_days) >= 0
     && Number(draft.price) >= 0 && /^[A-Za-z]{3}$/.test(draft.currency) && !badLimit;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -78,14 +81,14 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Name`} error={errors.on("name")}><input ref={first} className="desk-input" value={draft.name} onChange={event => set("name", event.target.value)} /></Field>
       <Field label={t`Short name`} error={errors.on("key")} hint={t`Used in links and exports: lowercase letters, numbers and hyphens, for example community-basic.`}><input className="desk-input" value={draft.key} autoCapitalize="none" onChange={event => set("key", event.target.value)} /></Field>
-      <Field label={t`Price`} error={errors.on("price_minor")} hint={t`What a space on this plan pays per billing period. 0 for free.`}><input className="desk-input" type="number" min={0} step="any" value={draft.price} onChange={event => set("price", event.target.value)} /></Field>
+      <Field label={t`Price`} error={blankPrice ? t`Enter a price. Use 0 for a free plan.` : errors.on("price_minor")} hint={t`What a space on this plan pays per billing period. 0 for free.`}><input className="desk-input" type="number" min={0} step="any" value={draft.price} onChange={event => set("price", event.target.value)} /></Field>
       <Field label={t`Currency`} error={errors.on("currency")} hint={t`Three letters, for example USD or EUR.`}><input className="desk-input" maxLength={3} value={draft.currency} onChange={event => set("currency", event.target.value)} /></Field>
       <Field label={t`Billing period`} error={errors.on("billing_period")} hint={t`How often an invoice is raised.`}>
         <select className="desk-input" value={draft.billing_period} onChange={event => set("billing_period", event.target.value as Draft["billing_period"])}>
           <option value="monthly">{t`Monthly`}</option><option value="yearly">{t`Yearly`}</option><option value="none">{t`No recurring bill`}</option>
         </select>
       </Field>
-      <Field label={t`Trial days`} error={errors.on("trial_days")} hint={t`Free days before the first invoice. 0 means no trial.`}><input className="desk-input" type="number" min={0} value={draft.trial_days} onChange={event => set("trial_days", event.target.value)} /></Field>
+      <Field label={t`Trial days`} error={blankTrial ? t`Enter the trial days. Use 0 for no trial.` : errors.on("trial_days")} hint={t`Free days before the first invoice. 0 means no trial.`}><input className="desk-input" type="number" min={0} value={draft.trial_days} onChange={event => set("trial_days", event.target.value)} /></Field>
     </div>
     <Field label={t`Description`} error={errors.on("description")} hint={t`Shown to people choosing a plan.`}><textarea className="desk-input min-h-20" value={draft.description} onChange={event => set("description", event.target.value)} /></Field>
     <fieldset className="grid gap-3 sm:grid-cols-3">

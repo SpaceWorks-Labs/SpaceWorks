@@ -70,7 +70,7 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
           options={[{ value: "block", label: t`Block new bookings` }, { value: "warn", label: t`Only warn` }]} /> : null}
         {room ? <OutageImpact makerspaceId={makerspaceId} roomId={issue.subject_id} back={back} /> : null}
       </> : null}
-      {counted ? <label className="eyebrow grid gap-1">{t`How many units`}<input className="desk-input" type="number" min="1" step="1"
+      {counted ? <label className="eyebrow grid gap-1">{t`How many units`}<input className="desk-input" type="number" min="1" step="1" required
         value={quantity} onChange={event => setQuantity(event.target.value)} /></label> : null}
       {change.error ? <p role="alert" className="text-sm text-danger">{change.error.message}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">

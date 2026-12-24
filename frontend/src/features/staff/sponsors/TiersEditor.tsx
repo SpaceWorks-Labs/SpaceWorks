@@ -62,7 +62,7 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
       onSubmit={event => { event.preventDefault(); create.mutate(); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{editing ? t`Tier name` : t`New tier`}<input ref={nameBox} className="desk-input" required maxLength={80}
         value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Order`}<input className="desk-input" type="number" min="0"
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Order`}<input className="desk-input" type="number" min="0" required
         value={form.rank} onChange={event => setForm({ ...form, rank: event.target.value })} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Suggested amount`}<input className="desk-input" inputMode="decimal"
         value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>

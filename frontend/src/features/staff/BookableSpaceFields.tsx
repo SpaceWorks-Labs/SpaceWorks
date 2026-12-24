@@ -15,8 +15,10 @@ type Props = {
   machineTime?: { available: boolean; picker: (id: string) => ReactNode };
   /** #184: false while booking charges are off -- no price input, one muted line instead. */
   chargesOn?: boolean;
+  /** Every unit's members pay the price, so a role limited to one unit does not set it (decision 2301). */
+  priceLocked?: boolean;
 };
-export function BookableSpaceFields({ values, set, machineTypes, typesError, pagination, changeAvailability, machineTime, chargesOn = true }: Props) {
+export function BookableSpaceFields({ values, set, machineTypes, typesError, pagination, changeAvailability, machineTime, chargesOn = true, priceLocked = false }: Props) {
   const id = useId();
   const machineKind = values.kind === "machine";
   const notificationsValue = values.requester_notifications_enabled === null ? "inherit" : values.requester_notifications_enabled ? "on" : "off";
@@ -48,7 +50,7 @@ export function BookableSpaceFields({ values, set, machineTypes, typesError, pag
         value={values.description} onChange={event => set("description", event.target.value)} /></SettingsRow>
     </SettingsSection>
     <SettingsSection title={t`Booking and visibility`} description={t`Space Managers set approval mode, duration limits, buffers and cancellation policy in makerspace booking rules.`}>
-      {chargesOn ? <SettingsRow label={t`Booking price`} htmlFor={id + "-price"} helper={t`Use 0 for no charge.`}><input id={id + "-price"} className="desk-input w-full" type="number" min="0" step="any"
+      {chargesOn ? <SettingsRow label={t`Booking price`} htmlFor={id + "-price"} helper={priceLocked ? t({ id: "bookings.price.unitLimited", message: "Only staff of the whole space set the price." }) : t`Use 0 for no charge.`}><input disabled={priceLocked} id={id + "-price"} className="desk-input w-full" type="number" min="0" step="any"
         value={values.payment_amount} onChange={event => set("payment_amount", event.target.value)} /></SettingsRow>
         : <p className="text-sm text-muted">{t`Booking charges are off in this space, so bookings are free.`}</p>}
       <SettingsRow label={t`Requester email`} htmlFor={id + "-email"}><select id={id + "-email"} className="desk-input w-full" value={notificationsValue}

@@ -205,6 +205,7 @@ def test_a_checkout_opens_only_for_an_open_invoice(settings, monkeypatch, status
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider = "stripe"
     cfg.set_secret("stripe_secret_key", "sk_flow_platform")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     create = Mock(return_value={"id": "cs_flow", "url": "https://pay.invalid/flow"})
     monkeypatch.setattr(stripe.checkout.Session, "create", create)

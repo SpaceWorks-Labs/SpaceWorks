@@ -1,0 +1,120 @@
+"""Ask the provider what became of a hosting payment page, so money is found without its webhook
+(decision 2274)."""
+import logging
+from contextlib import nullcontext
+from dataclasses import dataclass
+
+import requests
+from django.utils.translation import gettext
+
+from apps.payments.provider_values import provider_dict
+from apps.space_controls.errors import SpaceControlConflict
+from apps.space_controls.write_policy import BOTH, permitted
+
+from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
+from .online_verify import _PaidEvent
+
+logger = logging.getLogger(__name__)
+TIMEOUT = 15
+PAID, PENDING, OPEN_PAGE, DEAD = "paid", "pending", "open", "dead"
+
+
+class InvoicePaid(SpaceControlConflict):
+    def __init__(self):
+        super().__init__("invoice_paid", gettext("This invoice has been paid."))
+
+
+@dataclass(frozen=True)
+class Page:
+    state: str
+    url: str = ""
+    amount: int | None = None
+    currency: str = ""
+    event: dict | None = None
+
+
+def _paid(invoice, amount, currency, reference, method, session_id=None):
+    """The same event the webhook builds, so a later webhook is a quiet repeat."""
+    event = _PaidEvent({"invoice_id": str(invoice.pk), "amount_minor": amount,
+                        "currency": str(currency or "").upper(), "reference": reference, "method": method})
+    event.session_id = session_id
+    return Page(PAID, event=event)
+
+
+def _stripe_page(settings_row, handle, invoice):
+    import stripe
+
+    session = provider_dict(stripe.checkout.Session.retrieve(handle, api_key=settings_row.secret("stripe_secret_key")))
+    state, url = session["status"], session.get("url")
+    amount, currency = session.get("amount_total"), session.get("currency")
+    if state == "complete":
+        if session.get("payment_status") != "paid":
+            return Page(PENDING)  # a delayed debit is still on its way
+        return _paid(invoice, amount, currency, session.get("payment_intent") or handle,
+                     HostingInvoiceReceipt.Method.ONLINE_STRIPE, handle)
+    return Page(OPEN_PAGE if state == "open" else DEAD, url if isinstance(url, str) else "",
+                amount, currency or "")
+
+
+def _razorpay_page(settings_row, handle, invoice):
+    response = requests.get(f"https://api.razorpay.com/v1/payment_links/{handle}", timeout=TIMEOUT,
+                            auth=(settings_row.razorpay_key_id, settings_row.secret("razorpay_key_secret")))
+    response.raise_for_status()
+    body = response.json()
+    state, url = body["status"], body.get("short_url")
+    if state == "paid":
+        for row in body.get("payments") or []:
+            if row.get("status") == "captured" and row.get("payment_id"):
+                return _paid(invoice, row.get("amount"), row.get("currency") or body.get("currency"),
+                             row["payment_id"], HostingInvoiceReceipt.Method.ONLINE_RAZORPAY)
+    if state not in ("created", "expired", "cancelled"):
+        return Page(PENDING)  # part paid, paid without a readable capture, or a state we do not know
+    return Page(OPEN_PAGE if state == "created" else DEAD, url if isinstance(url, str) else "",
+                body.get("amount"), body.get("currency") or "")
+
+
+def read_page(settings_row, provider, handle, invoice):
+    """What the provider says about one stored page. Raises when it cannot say."""
+    reader = {"stripe": _stripe_page, "razorpay": _razorpay_page}[provider]
+    return reader(settings_row, handle, invoice)
+
+
+def settle_found(invoice, page):
+    """A paid page met during checkout: record it now and say what happened."""
+    from .online import settle
+
+    if settle(page.event) or not HostingInvoice.objects.filter(
+            pk=invoice.pk, status=HostingInvoice.Status.OPEN).exists():
+        raise InvoicePaid()
+    raise SpaceControlConflict("checkout_completing", gettext(
+        "A payment for this invoice was received and is waiting for the platform to check it."))
+
+
+def unpaid_pages():
+    """Look up every open invoice's page, settle the paid ones, and return the stored handles that are
+    proven unpaid. Any other stored page has an unknown result."""
+    from apps.tenant_migration.gate_runtime import tenant_write
+
+    from .online import PENDING as MARKER, _marker_live, settle
+
+    settings_row = PlatformHostingBillingSettings.load()
+    unpaid = set()
+    rows = HostingInvoice.objects.filter(status=HostingInvoice.Status.OPEN).exclude(provider_session_id="")
+    for invoice in list(rows.order_by("pk")):
+        handle = invoice.provider_session_id
+        if handle.startswith(MARKER):
+            if not _marker_live(handle):
+                unpaid.add(handle)  # a crashed starter: nobody was ever given this page
+            continue
+        try:
+            gate = tenant_write(invoice.makerspace_id) if invoice.makerspace_id else nullcontext()
+            with permitted(BOTH), gate:
+                page = read_page(settings_row, invoice.provider, handle, invoice)
+                if page.state == PAID:
+                    settle(page.event)
+                elif page.state in (OPEN_PAGE, DEAD):
+                    unpaid.add(handle)
+        except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others
+            logger.warning("hosting_payment_lookup_failed", extra={
+                "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
+    return unpaid

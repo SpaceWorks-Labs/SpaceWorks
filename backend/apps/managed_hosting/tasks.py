@@ -12,13 +12,16 @@ logger = logging.getLogger(__name__)
 
 
 def sweep():
+    from .online_lookup import unpaid_pages
+
+    unpaid = unpaid_pages()  # money already paid is found even with hosting switched off
     if not plans_enabled():
         return {"enabled": False}
     from .billing import enforce_overdue
     from .trials import sweep as sweep_trials
     from .billing_notices import sweep as sweep_billing
 
-    result = {"enabled": True, **sweep_trials(), "billing_reminders": sweep_billing(), "read_only_for_payment": enforce_overdue()}
+    result = {"enabled": True, **sweep_trials(), "billing_reminders": sweep_billing(), "read_only_for_payment": enforce_overdue(unpaid=unpaid)}
     logger.info("managed_hosting_swept", extra=result)
     return result
 

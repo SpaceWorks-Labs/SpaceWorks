@@ -26,6 +26,7 @@ def world(settings, monkeypatch):
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider = "stripe"
     cfg.set_secret("stripe_secret_key", "sk_849")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     space = make_space("checkout-849")
     invoice = HostingInvoice.objects.create(
@@ -66,6 +67,7 @@ def test_razorpay_replacement_cancels_the_old_link(world, monkeypatch):
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider, cfg.razorpay_key_id = "razorpay", "rzp_849"
     cfg.set_secret("razorpay_key_secret", "secret")
+    cfg.set_secret("razorpay_webhook_secret", "whsec_test")
     cfg.save()
     HostingInvoice.objects.filter(pk=invoice.pk).update(provider="razorpay", provider_session_id="plink_1")
     get = Mock(return_value=Mock(json=lambda: {"status": "created", "short_url": "https://r.invalid/1",

@@ -33,7 +33,9 @@ def test_switching_provider_closes_the_other_providers_live_session(settings, mo
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider, cfg.razorpay_key_id = "razorpay", "rzp_955"
     cfg.set_secret("razorpay_key_secret", "secret")
+    cfg.set_secret("razorpay_webhook_secret", "whsec_test")
     cfg.set_secret("stripe_secret_key", "sk_955")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     space, invoice = _invoice("switch-955", provider="stripe", provider_session_id="cs_old")
     expire = Mock(return_value={})

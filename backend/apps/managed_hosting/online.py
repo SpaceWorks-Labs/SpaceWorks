@@ -19,6 +19,8 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from .availability import public_base_url, require_online_billing
 from .billing import restore_checkout_marker
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
+from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, read_page, settle_found
+from .online_lookup import PENDING as PENDING_PAGE
 from .online_release import release_failed_checkout
 from .online_unapplied import flag_unapplied
 from .online_verify import verify_razorpay, verify_stripe  # noqa: F401  (re-exported)
@@ -65,9 +67,11 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
     must not be able to pay twice). The provider is only called with the invoice unlocked."""
     require_online_billing()
     settings_row = PlatformHostingBillingSettings.load()
-    if settings_row.provider == "stripe" and settings_row.stripe_secret_key:
+    # No page without a webhook secret (decision 2274): the provider could never report the payment.
+    if settings_row.provider == "stripe" and settings_row.stripe_secret_key and settings_row.stripe_webhook_secret:
         provider, live, create = "stripe", _stripe_live, _stripe_session
-    elif settings_row.provider == "razorpay" and settings_row.razorpay_key_id and settings_row.razorpay_key_secret:
+    elif (settings_row.provider == "razorpay" and settings_row.razorpay_key_id and settings_row.razorpay_key_secret
+          and settings_row.razorpay_webhook_secret):
         provider, live, create = "razorpay", _razorpay_live, _razorpay_link
     else:
         raise ProviderUnavailable()
@@ -75,6 +79,8 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
     if stale:
         try:
             (_stripe_live if stale[0] == "stripe" else _razorpay_live)(settings_row, stale[1], invoice)
+        except InvoicePaid:
+            raise
         except SpaceControlConflict as exc:
             # Keep the old handle when its payment is unsettled or its state is unknown.
             restored = restore_checkout_marker(invoice, marker, stale[1])
@@ -127,39 +133,27 @@ def _differs(amount, currency, invoice):
 
 
 def _stripe_live(settings_row, handle, invoice):
-    """The still-open session's URL; None when it expired; a paid-but-unsettled one blocks a second."""
-    import stripe
-
-    try:
-        session = provider_dict(stripe.checkout.Session.retrieve(handle, api_key=settings_row.secret("stripe_secret_key")))
-        state, url = session["status"], session.get("url")
-        amount, currency = session.get("amount_total"), session.get("currency")
-    except Exception as exc:
-        logger.warning("hosting_checkout_failed", extra={"provider": "stripe", "error_class": type(exc).__name__})
-        raise ProviderUnavailable(gettext("The payment provider refused the checkout. Try again later.")) from exc
-    if state == "complete":
-        raise SpaceControlConflict("checkout_completing", gettext("A payment for this invoice just went through; it will show as paid shortly."))
-    if _differs(amount, currency, invoice):
-        return None  # priced for an older amount/currency: never reuse it
-    return url if state == "open" and isinstance(url, str) and url else None
+    return _live(settings_row, "stripe", handle, invoice)
 
 
 def _razorpay_live(settings_row, handle, invoice):
+    return _live(settings_row, "razorpay", handle, invoice)
+
+
+def _live(settings_row, provider, handle, invoice):
+    """The still-open page's URL; None when it expired; a paid one is settled; a paying one blocks a second."""
     try:
-        response = requests.get(f"https://api.razorpay.com/v1/payment_links/{handle}", timeout=TIMEOUT,
-                                auth=(settings_row.razorpay_key_id, settings_row.secret("razorpay_key_secret")))
-        response.raise_for_status()
-        body = response.json()
-        state, url = body["status"], body.get("short_url")
-        amount, currency = body.get("amount"), body.get("currency")
+        page = read_page(settings_row, provider, handle, invoice)
     except Exception as exc:
-        logger.warning("hosting_checkout_failed", extra={"provider": "razorpay", "error_class": type(exc).__name__})
+        logger.warning("hosting_checkout_failed", extra={"provider": provider, "error_class": type(exc).__name__})
         raise ProviderUnavailable(gettext("The payment provider refused the checkout. Try again later.")) from exc
-    if state in ("paid", "partially_paid"):
+    if page.state == PAID:
+        settle_found(invoice, page)
+    if page.state == PENDING_PAGE:
         raise SpaceControlConflict("checkout_completing", gettext("A payment for this invoice just went through; it will show as paid shortly."))
-    if _differs(amount, currency, invoice):
-        return None
-    return url if state == "created" and isinstance(url, str) and url else None
+    if _differs(page.amount, page.currency, invoice):
+        return None  # priced for an older amount/currency: never reuse it
+    return page.url if page.state == OPEN_PAGE and page.url else None
 
 
 def _stripe_close(settings_row, handle):

@@ -123,7 +123,9 @@ def test_provider_switch_refuses_a_second_checkout_while_the_old_one_is_paid_uns
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider, cfg.razorpay_key_id = "razorpay", "rzp_960"
     cfg.set_secret("razorpay_key_secret", "secret")
+    cfg.set_secret("razorpay_webhook_secret", "whsec_test")
     cfg.set_secret("stripe_secret_key", "sk_960")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     space, invoice = _invoice("switch-960", provider="stripe", provider_session_id="cs_paid")
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=sdk_session({"status": "complete"})))
@@ -156,7 +158,9 @@ def test_provider_switch_refuses_when_the_old_session_cannot_be_verified(setting
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider, cfg.razorpay_key_id = "razorpay", "rzp_966"
     cfg.set_secret("razorpay_key_secret", "secret")
+    cfg.set_secret("razorpay_webhook_secret", "whsec_test")
     cfg.set_secret("stripe_secret_key", "sk_966")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     space, invoice = _invoice("switch-966", provider="stripe", provider_session_id="cs_unknown")
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(side_effect=RuntimeError("provider down")))

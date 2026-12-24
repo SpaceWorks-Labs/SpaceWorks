@@ -107,6 +107,7 @@ def invoice_world(plans_on, settings, monkeypatch):
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider = "stripe"
     cfg.set_secret("stripe_secret_key", "sk_meb")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     lab, other = space("meb-invoice"), space("meb-invoice-other")
     invoice = HostingInvoice.objects.create(

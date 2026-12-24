@@ -25,6 +25,7 @@ def world(settings, monkeypatch):
     cfg = PlatformHostingBillingSettings.load()
     cfg.provider = "stripe"
     cfg.set_secret("stripe_secret_key", "sk_845")
+    cfg.set_secret("stripe_webhook_secret", "whsec_test")
     cfg.save()
     space = make_space("checkout-845")
     invoice = HostingInvoice.objects.create(

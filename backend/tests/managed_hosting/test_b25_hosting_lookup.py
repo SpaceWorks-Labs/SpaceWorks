@@ -1,0 +1,83 @@
+"""backend-B25-r2 F1 (decision 2274): a hosting payment is found without its webhook."""
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+import requests
+import stripe
+from django.utils import timezone
+
+from apps.managed_hosting import billing, online, online_lookup
+from apps.managed_hosting.models import HostingInvoice, PlatformHostingBillingSettings
+from apps.managed_hosting.tasks import sweep
+
+from tests.managed_hosting.test_checkout_idempotent_845 import sdk_session, world  # noqa: F401
+
+INVOICE = SimpleNamespace(pk=5, amount_minor=100, currency="INR")
+PAID = {"status": "complete", "payment_status": "paid", "amount_total": 100, "currency": "inr",
+        "payment_intent": "pi_1", "url": None}
+
+
+def _settings(**values):
+    return SimpleNamespace(secret=lambda _name: "k", razorpay_key_id="rzp", **values)
+
+
+def test_a_paid_session_gives_the_event_the_webhook_would(monkeypatch):
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=sdk_session(PAID)))
+    page = online_lookup.read_page(_settings(), "stripe", "cs_1", INVOICE)
+    assert page.state == "paid" and page.event.session_id == "cs_1"
+    assert page.event == {"invoice_id": "5", "amount_minor": 100, "currency": "INR", "reference": "pi_1",
+                          "method": "online_stripe"}
+
+
+def test_a_paid_link_gives_the_payment_id(monkeypatch):
+    body = {"status": "paid", "currency": "INR",
+            "payments": [{"payment_id": "pay_1", "amount": 100, "status": "captured"}]}
+    monkeypatch.setattr(requests, "get", Mock(return_value=Mock(json=lambda: body)))
+    page = online_lookup.read_page(_settings(), "razorpay", "plink_1", INVOICE)
+    assert (page.state, page.event["reference"], page.event["amount_minor"]) == ("paid", "pay_1", 100)
+
+
+@pytest.mark.parametrize("provider", ["stripe", "razorpay"])
+def test_no_page_opens_without_a_webhook_secret(monkeypatch, provider):
+    row = SimpleNamespace(provider=provider, stripe_secret_key="sk", stripe_webhook_secret="",
+                          razorpay_key_id="id", razorpay_key_secret="s", razorpay_webhook_secret="")
+    monkeypatch.setattr(online, "require_online_billing", lambda: None)
+    monkeypatch.setattr(PlatformHostingBillingSettings, "load", lambda: row)
+    claim = Mock()
+    monkeypatch.setattr(online, "_claim", claim)
+    with pytest.raises(online.ProviderUnavailable):
+        online.start_checkout(1, 1)
+    assert claim.call_count == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_sweep_settles_once_and_the_webhook_after_it_is_quiet(world, monkeypatch):
+    space, invoice, _, retrieve = world
+    online.start_checkout(space.pk, invoice.pk)
+    retrieve.return_value = sdk_session(PAID)
+    sweep()
+    sweep()
+    row = HostingInvoice.objects.get(pk=invoice.pk)
+    assert row.status == HostingInvoice.Status.PAID and row.receipts.count() == 1
+    online.settle(online_lookup.read_page(PlatformHostingBillingSettings.load(), "stripe", "cs_1", row).event)
+    assert row.receipts.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("answer", "enforced"), [
+    (sdk_session(PAID), 0), (RuntimeError("down"), 0),
+    (sdk_session({**PAID, "payment_status": "unpaid"}), 0),
+    (sdk_session({"status": "expired", "url": None}), 1),
+])
+def test_a_space_is_not_made_read_only_while_the_result_is_unknown(world, answer, enforced):
+    space, invoice, _, retrieve = world
+    cfg = PlatformHostingBillingSettings.load()
+    cfg.auto_enforce_enabled = True
+    cfg.save()
+    online.start_checkout(space.pk, invoice.pk)
+    retrieve.side_effect = [answer]
+    later = invoice.due_on + timedelta(days=cfg.grace_days + 1)
+    assert later > timezone.localdate()
+    assert billing.enforce_overdue(later) == enforced

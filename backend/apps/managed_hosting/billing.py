@@ -196,7 +196,7 @@ def lift_if_settled(makerspace_id):
     return _reconcile_overdue(makerspace_id, timezone.localdate(), allow_enforce=False)
 
 
-def _reconcile_overdue(makerspace_id, today, *, allow_enforce):
+def _reconcile_overdue(makerspace_id, today, *, allow_enforce, unpaid=()):
     from apps.space_controls.models import SpaceControlState
     from apps.space_controls.services_access import lift_read_only, set_read_only
     from .hosting_type import is_hosted
@@ -207,10 +207,10 @@ def _reconcile_overdue(makerspace_id, today, *, allow_enforce):
         if space is None:
             return None
         settings_row = PlatformHostingBillingSettings.load()
-        if settings_row.auto_enforce_enabled and is_hosted(space) and HostingInvoice.objects.filter(
-            makerspace=space, **overdue_q(today, settings_row.grace_days),
-        ).exists():
-            if allow_enforce:
+        overdue = HostingInvoice.objects.filter(makerspace=space, **overdue_q(today, settings_row.grace_days))
+        if settings_row.auto_enforce_enabled and is_hosted(space) and overdue.exists():
+            # Decision 2274: never while a payment page's result is unknown.
+            if allow_enforce and not overdue.exclude(provider_session_id="").exclude(provider_session_id__in=unpaid).exists():
                 return set_read_only(None, space.pk, OVERDUE_REASON, source=source)
         elif SpaceControlState.objects.filter(makerspace=space, read_only_at__isnull=False,
                                               read_only_source=source).exists():
@@ -218,7 +218,7 @@ def _reconcile_overdue(makerspace_id, today, *, allow_enforce):
     return None
 
 
-def enforce_overdue(today=None):
+def enforce_overdue(today=None, unpaid=None):
     """Read-only after the grace period, ONLY when the superadmin enabled auto-enforcement."""
     from apps.space_controls.models import SpaceControlState
     from .availability import plans_enabled
@@ -230,13 +230,16 @@ def enforce_overdue(today=None):
         read_only_at__isnull=False, read_only_source=SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE,
     ).values_list("makerspace_id", flat=True))
     if settings_row.auto_enforce_enabled:
+        if unpaid is None:
+            from .online_lookup import unpaid_pages
+            unpaid = unpaid_pages()
         space_ids.update(HostingInvoice.objects.filter(
             makerspace__isnull=False, **overdue_q(today, settings_row.grace_days),
         ).values_list("makerspace_id", flat=True))
     changed = 0
     for space_id in sorted(space_ids):
         try:
-            if _reconcile_overdue(space_id, today, allow_enforce=True):
+            if _reconcile_overdue(space_id, today, allow_enforce=True, unpaid=unpaid or ()):
                 changed += 1
         except SpaceControlConflict:
             continue  # archived or importing: nothing to restrict

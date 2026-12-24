@@ -36,7 +36,7 @@ export function StaffInvitationAcceptPage() {
     method: "POST", body: JSON.stringify(body) }) });
   const confirm = useMutation({ mutationFn: () => memberRequest<AcceptResult>("/auth/staff-invitations/accept", {
     method: "POST", body: JSON.stringify({ ...body, code }) }),
-    onSuccess: () => { setCode(""); window.history.replaceState(null, "", window.location.pathname);
+    onSuccess: () => { setCode(""); window.history.replaceState(window.history.state, "", window.location.pathname);
       void client.invalidateQueries({ queryKey: ["staff", "me"] }); } });
   const space = confirm.data?.makerspace?.slug ?? link.get("space");
   const consoleHref = tenant?.mode !== "single" && space ? `/m/${encodeURIComponent(space)}/admin` : "/admin";

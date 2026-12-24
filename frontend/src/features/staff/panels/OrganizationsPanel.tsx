@@ -37,7 +37,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
     setSelectedId(id);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("org", String(id)); else url.searchParams.delete("org");
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
   };
 
   useEffect(() => {

@@ -20,7 +20,7 @@ function readLink(): string {
 export function GithubAppCallbackPage({ open = href => window.location.assign(href) }: { open?: (href: string) => void } = {}) {
   const [link] = useState(readLink);
   useEffect(() => {
-    if (window.location.search || window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+    if (window.location.search || window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname);
     const meta = document.createElement("meta");
     meta.name = "referrer";
     meta.content = "no-referrer";

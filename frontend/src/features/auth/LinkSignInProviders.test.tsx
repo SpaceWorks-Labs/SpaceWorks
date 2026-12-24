@@ -118,7 +118,7 @@ describe("redirect providers (GitHub, OIDC)", () => {
     expect(calls).toHaveLength(1);
     expect(JSON.parse(calls[0][1].body)).toEqual({ code: "c-3", state: "s-3", nonce: "n-3" });
     expect(sessionStorage.getItem("spaceworks.social-link.nonce.s-3")).toBeNull();
-    expect(replace).toHaveBeenCalledWith({}, "", "/member/account");
+    expect(replace).toHaveBeenCalledWith(window.history.state, "", "/member/account");
     replace.mockRestore();
   });
 

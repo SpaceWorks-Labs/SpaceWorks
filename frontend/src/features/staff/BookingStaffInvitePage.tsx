@@ -39,7 +39,7 @@ export function BookingStaffInvitePage() {
     method: "POST", body: JSON.stringify({ token }),
   }), onSuccess: async () => {
     try { window.sessionStorage.removeItem(INVITE_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
     await client.invalidateQueries({ queryKey: bookingStaffGrantKeys.accessible });
   } });
   const accept = () => { if (user && token && !redeem.isPending) redeem.mutate(); };
@@ -48,7 +48,7 @@ export function BookingStaffInvitePage() {
     // Keep the invitation in this tab across OIDC's full-page redirect. Only the
     // sign-in callback consumes its query parameters; strip the bearer fragment now.
     try { if (token) window.sessionStorage.setItem(INVITE_STORAGE_KEY, token); } catch { /* OIDC also requires storage. */ }
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     // Mount MemberAuthPanel even if a prior cookie could restore a session: the
     // returned OIDC code must finish before showing invitation acceptance.
     if (oidcCallback) { setRestoring(false); return; }

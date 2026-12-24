@@ -11,7 +11,7 @@ export function ReauthenticationReturn({ confirmation }: { confirmation: boolean
   const [token] = useState(() => {
     if (!confirmation) return "";
     const raw = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token") || "";
-    window.history.replaceState({}, "", window.location.pathname);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
     return raw;
   });
   const confirm = useMutation({ mutationFn: async () => {

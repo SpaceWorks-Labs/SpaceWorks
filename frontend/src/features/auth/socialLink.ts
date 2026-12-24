@@ -69,7 +69,7 @@ export async function completeRedirectLink(): Promise<SocialIdentity | null> {
   const code = query.get("code")?.trim() ?? "";
   const url = new URL(window.location.href);
   for (const key of ["code", "state", "session_state", "iss", "error", "error_description"]) url.searchParams.delete(key);
-  window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   if (!code || !nonce || query.get("error")) throw new Error(t`Linking was cancelled or refused by the provider.`);
   return staffRequest<SocialIdentity>("/auth/social/link/callback", { method: "POST", body: JSON.stringify({ code, state, nonce }) });
 }

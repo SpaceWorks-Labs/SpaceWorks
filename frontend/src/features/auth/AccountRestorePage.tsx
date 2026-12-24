@@ -23,7 +23,7 @@ export function AccountRestorePage() {
     };
   });
   const { proof, returned } = initial;
-  useEffect(() => { window.history.replaceState(null, "", window.location.pathname); }, []);
+  useEffect(() => { window.history.replaceState(window.history.state, "", window.location.pathname); }, []);
   const [method, setMethod] = useState<Method>(returned.state ? "social" : "email");
   const switcher = <SegmentedControl label={t`Restore with`} value={method} onChange={next => setMethod(next as Method)} fullWidth
     options={[{ value: "email", label: t`Email link` }, { value: "phone", label: t`Phone` }, { value: "social", label: t`Provider` }]} />;

@@ -48,7 +48,7 @@ export function SpeakerClaimPage() {
   useEffect(() => {
     let active = true;
     try { if (token) window.sessionStorage.setItem(CLAIM_STORAGE_KEY, token); } catch { /* OIDC sign-in also needs storage. */ }
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     // Let a returning OIDC sign-in finish inside the auth panel before claiming anything.
     if (oidcCallback) { setRestoring(false); return; }
     refreshAccessToken().then((refreshed) => refreshed ? memberRequest<{ username?: string }>("/auth/me") : null)

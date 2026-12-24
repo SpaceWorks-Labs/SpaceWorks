@@ -8211,8 +8211,19 @@ PORTABLE/Lane D path.
   `app.space_restore_makerspace_id`; a guard skips its state check only for a row of exactly that space and
   keeps every scope and tenancy check. Nothing else may set it. Pointers a guard requires to be NULL at insert
   (`DEFERRED_POINTERS`) are inserted empty and set afterwards; a table whose guard reads another table that no
-  foreign key links to it goes in after that table (`INSERT_AFTER`). A new `BEFORE INSERT` guard on a restorable table
+  foreign key links to it goes in after that table (`SEMANTIC_DEPENDENCIES` in `tenant_migration/dependency_order.py`,
+  shared with the import). A new `BEFORE INSERT` guard on a restorable table
   must be decided in `tests/backup/restore_insert_guards.py`, or the walk test fails.
+- **A kept payment and what it was for stay together (decision 2239).** `SUBJECT_RECORDS` (ticket orders, prize
+  payouts, membership terms, volunteer credits) stay live with the money. Every other payment that loses its subject
+  is named in the preview (`space_restore_subjects`). A new link from a restorable table to a money table must be decided in
+  `tests/backup/test_space_restore_subjects.py`. A shop variant whose stock is newer than the backup is unlinked, and
+  shop sales since the backup come off the restored count again (`space_restore_stock`); neither refuses the restore.
+- **People merged since the backup are followed as a group.** Rows a guard compares with each other
+  (`space_restore_ties.TIES`) go to the survivor together or stay on the merged account together.
+- **An older backup goes only after the newer one was read back** (`archive_integrity.replacement_is_intact`).
+- **The platform backup and the one-space backups never share a start minute** (`config/settings_beat.py`), and a
+  platform run refused by the backup lock is tried again the same night.
 - **A record type missing from an archive is not an empty one.** `SpaceArchive.replaced_labels()` leaves out every
   dataset whose file the archive does not carry: its live rows stay (references into removed rows still follow
   `on_delete`) and the preview lists it under `not_in_backup`.

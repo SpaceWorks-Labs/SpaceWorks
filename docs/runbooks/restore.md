@@ -49,7 +49,8 @@ then start at step 4.
 
    **You should see** `SpaceWorks <release> is installed and running.` Write down the admin username it shows.
 
-2. **Copy your four files to the new server.** Run this on your own computer:
+2. **Copy your four files to the new server.** A backup you downloaded has a long name, such as
+   `spaceworks-deployment-(long code).tar.age`. Rename it to `archive.tar.age` first. Then run this on your own computer:
 
    ```bash
    scp spaceworks-age-identity.txt spaceworks-restore-key.txt spaceworks-env.txt archive.tar.age you@your-server:
@@ -92,7 +93,7 @@ then start at step 4.
 
    | If it stops with | Do this |
    | --- | --- |
-   | `archive and target source builds differ` | This server has another release than the backup. Install the exact release from step 1. |
+   | `archive and target source builds differ` | This server has another release than the backup. The message names the release the backup needs and the command that installs it. An older release needs a new, empty server. |
    | `Restore-blocking setting preflight failed:` and some names | Copy the lines with those names from `spaceworks-env.txt` into `.env`, run `bash scripts/apply-settings.sh`, and start step 4 again. |
    | `The age identity is missing or not canonical.` | The path to `spaceworks-age-identity.txt` is wrong. |
    | `Another backup, restore, verification, or update is running.` | Wait for it to end, then start step 4 again. |
@@ -107,12 +108,12 @@ can sign in until you do this:
 
    ```bash
    cd /opt/spaceworks
-   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_superadmin <username> --reset-mfa
+   bash scripts/recover-superadmin.sh <username>
    ```
 
    **You should see** `Recovered superadmin: <username>` and `One-time displayed password:` with a password. Copy it
-   now; it is not shown again. `--reset-mfa` clears the old authenticator, because a second step cannot be checked until
-   the quarantine is lifted.
+   now; it is not shown again. The command also removes the old authenticator, because a second step cannot be checked
+   until the quarantine is lifted.
 
    Forgot the username? This lists the superadmins:
 
@@ -143,7 +144,16 @@ can sign in until you do this:
 ### Finish
 
 9. Set up two-step sign-in again for this account, and choose a password of your own.
-10. Tell everyone to press **Forgot password?** once. Their old passwords do not work.
+10. Tell everyone to press **Forgot password?** once. Their old passwords do not work. Their second step after that:
+
+    | They use | It works again when |
+    | --- | --- |
+    | An authenticator app | The old encryption keys are back. The restore puts them back, also under a new web address. |
+    | A passkey | The web address is the same as before. Under a new address they use the authenticator or a recovery code. |
+
+    Is another superadmin shut out? Run `bash scripts/recover-superadmin.sh <username>` again for that account. It
+    now prints a one-time sign-in link. For staff and members, see
+    [Reset someone's second factor](../how-to/staff-and-superadmin-mfa.md#reset-someones-second-factor).
 11. Connect again what holds its own key: API clients, displays, devices and kiosk stations.
 12. **Only on a new server,** let it make backups again, then copy its keys off the server, because it has a new platform
     key:

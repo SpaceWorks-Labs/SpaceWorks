@@ -1,6 +1,6 @@
 import pytest
 from tests.p3_fixbe_helpers import staff_presence
-from django.db import connection
+from django.db import transaction
 from django.http import Http404
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -14,7 +14,7 @@ from apps.boxes.models import QrCode, QrScanEvent
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.inventory.models import InventoryProduct
-from apps.makerspaces import import_lifecycle, lifecycle
+from apps.makerspaces import lifecycle
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.models import (
     Makerspace,
@@ -23,6 +23,7 @@ from apps.makerspaces.models import (
     Station,
     StationCredential,
 )
+from apps.tenant_migration.target_state import ACTIVE, IMPORTING, transition_target
 from apps.makerspaces.servability import is_servable, servable_queryset
 from apps.presence.guard import MemberPresenceRequired, require_active_member
 
@@ -238,26 +239,16 @@ def test_whole_tenant_purge_removes_protected_replay_chain_before_domain_and_evi
 
 
 @pytest.mark.django_db(transaction=True)
-def test_importing_to_active_transition_is_atomic(monkeypatch):
+def test_importing_to_active_transition_is_atomic():
+    """The one state change every way to go live uses (tenant_migration.target_state)."""
     space = _space("activate-import", Makerspace.LifecycleState.IMPORTING)
-    original_save = Makerspace.save
-    observed_atomic_state = []
-
-    def fail_after_save(instance, *args, **kwargs):
-        observed_atomic_state.append(connection.in_atomic_block)
-        original_save(instance, *args, **kwargs)
+    with pytest.raises(RuntimeError, match="fail after lifecycle update"), transaction.atomic():
+        assert transition_target(space.pk, IMPORTING, ACTIVE) == 1
         raise RuntimeError("fail after lifecycle update")
-
-    monkeypatch.setattr(Makerspace, "save", fail_after_save)
-    with pytest.raises(RuntimeError, match="fail after lifecycle update"):
-        import_lifecycle.activate_imported_makerspace(space.pk)
-
-    assert observed_atomic_state == [True]
     space.refresh_from_db()
     assert space.lifecycle_state == Makerspace.LifecycleState.IMPORTING
 
-    monkeypatch.setattr(Makerspace, "save", original_save)
-    activated = import_lifecycle.activate_imported_makerspace(space.pk)
-    assert activated.lifecycle_state == Makerspace.LifecycleState.ACTIVE
+    assert transition_target(space.pk, IMPORTING, ACTIVE) == 1
     space.refresh_from_db()
     assert space.lifecycle_state == Makerspace.LifecycleState.ACTIVE
+    assert transition_target(space.pk, IMPORTING, ACTIVE) == 0

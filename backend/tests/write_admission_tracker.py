@@ -183,8 +183,6 @@ PRODUCTION_ALLOWLIST = {
         )
         for function in functions
     },
-    ("makerspaces/import_lifecycle.py", "activate_imported_makerspace", "UPDATE", ROOT_TABLE):
-        "Publishes a fully materialized importing target under its lifecycle lock; ordinary writes cannot admit it yet.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "UPDATE", ROOT_TABLE):
         "The superadmin's lifecycle operation brings an archived space back into servability under its row lock.",
     ("makerspaces/lifecycle_archive.py", "unarchive", "INSERT", AUDIT_TABLE):

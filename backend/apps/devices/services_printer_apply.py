@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit.services import record as record_audit
+from apps.machines.consumable_usage import awaits_staff_price
 from apps.devices.errors_printers import PrinterConflict
 from apps.devices.models import Device, DeviceCommand, PrinterJob
 from apps.devices.principal import DevicePrincipal
@@ -42,7 +43,7 @@ def _application_device(principal, actor):
     return makerspace, device
 
 
-def _apply(principal, job_id, *, actor=None):
+def _apply(principal, job_id, *, actor=None, waive_material=False):
     with transaction.atomic():
         makerspace, device = _application_device(principal, actor)
         job, command = owned_job(device, job_id, staff_review=actor is not None, conceal_previous_key=actor is None)
@@ -58,6 +59,7 @@ def _apply(principal, job_id, *, actor=None):
             raise PrinterConflict(gettext("No terminal claim is available for application."))
         if actor is not None:
             request, machine, binding = live_target(job, device)
+            _require_material_settled(actor, job, request, waive_material)
         else:
             require_running_request(request)
         if actor is None and (job.state != "reported" or not auto_applies(binding)):
@@ -97,9 +99,20 @@ def _apply(principal, job_id, *, actor=None):
             raise WorkflowApplicationFailed() from exc
 
 
-def apply_report(principal, job_id, *, actor=None):
+def _require_material_settled(actor, job, request, waive):
+    """A member's priced material report is billed (record it first) or consciously not charged."""
+    if job.outcome != "completed" or not awaits_staff_price(request):
+        return
+    if not waive:
+        raise PrinterConflict(gettext(
+            "Record the member's reported material on the job first, or apply without charging for it."))
+    record_audit(actor, "machine_service.reported_material_waived", makerspace=request.makerspace, target=request,
+                 meta={"job_id": str(job.pk)})
+
+
+def apply_report(principal, job_id, *, actor=None, waive_material=False):
     try:
-        return _apply(principal, job_id, actor=actor)
+        return _apply(principal, job_id, actor=actor, waive_material=waive_material)
     except WorkflowApplicationFailed as failure:
         logger.warning("Printer workflow application failed", extra={
             "exception_class": type(failure.__cause__).__name__,
@@ -190,7 +203,7 @@ def _direct_acknowledgement(job, **fields):
     return acknowledgement
 
 
-def approve_report(actor, job_id):
+def approve_report(actor, job_id, *, waive_material=False):
     job = scope_printers(actor, PrinterJob.objects.all()).filter(pk=job_id).first()
     if job is None:
         raise NotFound()
@@ -198,4 +211,4 @@ def approve_report(actor, job_id):
     device = Device.objects.filter(pk=job.device_id, makerspace_id=job.makerspace_id).first()
     if device is None:
         raise NotFound()
-    return apply_report(DevicePrincipal.from_device(device), job_id, actor=actor)
+    return apply_report(DevicePrincipal.from_device(device), job_id, actor=actor, waive_material=waive_material)

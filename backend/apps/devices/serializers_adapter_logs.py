@@ -4,6 +4,7 @@ No credential digest, PIN, token or member contact detail is ever included: a me
 """
 from rest_framework import serializers
 
+from apps.devices.serializers_printers import review_reason
 from apps.devices.models import AdapterAccessLog, AdapterUsageLog
 from apps.devices.models_printers import PrinterJob
 
@@ -32,10 +33,15 @@ class BindingJobSerializer(serializers.ModelSerializer):
     command_status = serializers.CharField(source="command.status", read_only=True)
     command_attempts = serializers.IntegerField(source="command.attempts", read_only=True)
     command_error = serializers.CharField(source="command.last_error_code", read_only=True)
+    review_reason = serializers.SerializerMethodField()
+
+    def get_review_reason(self, obj) -> str:
+        return review_reason(obj)
 
     class Meta:
         model = PrinterJob
         fields = ("id", "service_request_id", "service_request_name", "machine_name", "state", "telemetry_state",
                   "progress_percent", "telemetry_at", "outcome", "actual_minutes", "percent_complete", "failure_reason",
-                  "reported_at", "applied_at", "created_at", "command_status", "command_attempts", "command_error")
+                  "reported_at", "applied_at", "created_at", "command_status", "command_attempts", "command_error",
+                  "review_reason")
         read_only_fields = fields

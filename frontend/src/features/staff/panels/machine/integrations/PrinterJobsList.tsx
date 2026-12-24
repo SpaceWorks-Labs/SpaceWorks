@@ -8,9 +8,11 @@ import { useState } from "react";
 import { ErrorBlock, StatusPill } from "../../../../../components/ui";
 import type { Machine } from "../../../machinesApi";
 import { useJobBoard } from "../machineJobsApi";
+import { HeldMaterialNote } from "./HeldMaterialNote";
 import { useJobMutation, usePrinterJob, usePrinterJobs, type PrinterBinding, type PrinterJob, type PrinterJobState } from "./printerApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const states = (): Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> => ({
   awaiting: { label: t`Sent, waiting for the printer`, tone: "accent" }, reported: { label: t`Result reported`, tone: "warn" },
@@ -45,6 +47,8 @@ export function PrinterJobsList({ makerspaceId, machineTypeId, machines, binding
           {APPLIABLE.has(job.state) ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
             onClick={() => apply.mutate({ apply: job.id })}>{t`Apply result`}</button> : null}
         </div>
+        {job.review_reason === "material_unconfirmed" ? <HeldMaterialNote disabled={apply.isPending}
+          onWaive={() => apply.mutate({ apply: job.id, waive_material: true })} /> : null}
         {open === job.id ? <JobDetail id={job.id} /> : null}
       </li>)}
     </ul>
@@ -76,6 +80,7 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   const [bindingId, setBindingId] = useState("");
   const [requestId, setRequestId] = useState("");
   const [externalId, setExternalId] = useState("");
+  useUnsavedWork(externalId !== "");
   const binding = bindings.find(row => row.id === bindingId);
   const running = board.data?.lanes.find(lane => lane.machine_id === binding?.machine)?.running ?? [];
   if (!bindings.length) return null;

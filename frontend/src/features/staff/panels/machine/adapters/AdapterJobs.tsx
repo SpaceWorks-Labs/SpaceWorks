@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorBlock, StatusPill } from "../../../../../components/ui";
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { useJobBoard } from "../machineJobsApi";
+import { HeldMaterialNote } from "../integrations/HeldMaterialNote";
 import { useJobMutation } from "../integrations/printerApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
@@ -57,6 +58,8 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
         {job.state === "reported" || job.state === "needs_review" ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
           onClick={() => apply.mutate({ apply: job.id }, { onSuccess: refresh })}>{job.state === "needs_review" ? t`Review and apply` : t`Approve result`}</button> : null}
+        {job.review_reason === "material_unconfirmed" ? <HeldMaterialNote disabled={apply.isPending}
+          onWaive={() => apply.mutate({ apply: job.id, waive_material: true }, { onSuccess: refresh })} /> : null}
       </li>)}</ul>
       {jobs.data && (jobs.data.previous || jobs.data.next) ? <div className="flex gap-2">
         <button type="button" className="desk-button" disabled={!jobs.data.previous} onClick={() => setPage(page - 1)}>{t`Previous`}</button>

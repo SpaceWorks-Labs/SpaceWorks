@@ -11,7 +11,7 @@ from apps.devices.models import PrinterDeviceBinding, PrinterJob
 from apps.devices.printer_access import authorize_staff, require_adapter, scope_printers
 from apps.devices.serializers_printers import (
     BindingCreateSerializer, BindingSerializer, BindingUpdateSerializer,
-    JobCreateSerializer, JobSerializer, StrictSerializer,
+    ApplySerializer, JobCreateSerializer, JobSerializer,
 )
 from apps.devices.services_printer_apply import approve_report
 from apps.devices.services_printer_bindings import create_binding, delete_binding, update_binding
@@ -98,9 +98,10 @@ class PrinterJobDetailView(APIView):
 class PrinterJobApplyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Devices"], summary="Approve a printer job result", request=StrictSerializer, responses={200: JobSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Approve a printer job result", request=ApplySerializer, responses={200: JobSerializer, **PRINTER_ERRORS})
     def post(self, request, pk):
         scoped_object(request.user, PrinterJob, pk)
-        serializer = StrictSerializer(data=request.data)
+        serializer = ApplySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(JobSerializer(approve_report(request.user, pk)).data)
+        waive = serializer.validated_data["waive_material"]
+        return Response(JobSerializer(approve_report(request.user, pk, waive_material=waive)).data)

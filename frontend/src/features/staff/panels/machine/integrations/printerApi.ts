@@ -10,7 +10,7 @@ import { invalidateJobViews } from "../machineJobsApi";
 export type PrinterBinding = { id: string; makerspace: number; device: string; machine: number | null; enabled: boolean;
   auto_apply_terminal: boolean; created_at: string; updated_at: string };
 export type PrinterJobState = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
-export type PrinterJob = { id: string; device: string; machine: number | null; service_request: number | null;
+export type PrinterJob = { review_reason?: string; id: string; device: string; machine: number | null; service_request: number | null;
   machine_name: string; service_request_name: string; external_job_id: string; state: PrinterJobState;
   telemetry_state: string; progress_percent: number | null; outcome: "completed" | "failed" | "" | null;
   actual_minutes: number | null; failure_reason: string; percent_complete: number | null; actual_grams: string | null;
@@ -66,9 +66,9 @@ export function usePrinterJob(id: string | null) {
 export function useJobMutation(space: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string } } | { apply: string }) =>
+    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string } } | { apply: string; waive_material?: boolean }) =>
       "create" in change ? staffRequest<PrinterJob>(`/admin/makerspace/${space}/printer-jobs`, json("POST", change.create))
-        : staffRequest<PrinterJob>(`/admin/printer-jobs/${change.apply}/apply`, json("POST", {})),
+        : staffRequest<PrinterJob>(`/admin/printer-jobs/${change.apply}/apply`, json("POST", change.waive_material ? { waive_material: true } : {})),
     onSuccess: (job, change) => {
       client.setQueryData(printerKeys.job(job.id), job);
       void client.invalidateQueries({ queryKey: printerKeys.jobs(space) });

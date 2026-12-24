@@ -5,6 +5,7 @@ from decimal import Decimal
 from rest_framework import serializers
 from rest_framework.settings import api_settings
 
+from apps.machines.consumable_usage import awaits_staff_price
 from apps.devices.models import PrinterDeviceBinding, PrinterJob, PrinterJobConsumption
 from apps.devices.serializers_input import StorableSerializer
 
@@ -87,8 +88,24 @@ class JobConsumptionSerializer(serializers.ModelSerializer):
         fields = ["machine_consumable", "machine_consumable_id_snapshot", "quantity"]
 
 
+class ApplySerializer(StrictSerializer):
+    waive_material = serializers.BooleanField(required=False, default=False,
+                                              help_text="Apply without charging the member's reported material.")
+
+
+def review_reason(job) -> str:
+    """Why a held report waits for staff; empty when nothing more than a look is asked."""
+    if job.state != "needs_review" or job.outcome != "completed" or job.service_request_id is None:
+        return ""
+    return "material_unconfirmed" if awaits_staff_price(job.service_request) else ""
+
+
 class JobSerializer(serializers.ModelSerializer):
     consumptions = JobConsumptionSerializer(many=True, read_only=True)
+    review_reason = serializers.SerializerMethodField()
+
+    def get_review_reason(self, obj) -> str:
+        return review_reason(obj)
 
     class Meta:
         model = PrinterJob
@@ -96,5 +113,5 @@ class JobSerializer(serializers.ModelSerializer):
                   "machine_name", "service_request_name", "external_job_id", "state",
                   "telemetry_state", "progress_percent", "telemetry_at", "terminal_operation_id",
                   "outcome", "actual_minutes", "failure_reason", "percent_complete", "actual_grams",
-                  "actual_quantity", "reported_at", "applied_at", "processed_by", "created_at", "consumptions"]
+                  "actual_quantity", "reported_at", "applied_at", "processed_by", "created_at", "consumptions", "review_reason"]
         read_only_fields = fields

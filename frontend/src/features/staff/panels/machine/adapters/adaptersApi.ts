@@ -32,7 +32,7 @@ export type AdapterEvent = { id: string; binding: string | null; operation_id: s
 export type AccessDecision = { id: string; binding: string | null; member: number | null; credential_type: string; allowed: boolean; reason: string; session_id: number | null; created_at: string };
 export type UsageRecord = { id: string; binding: string | null; operation_id: string; session_id: number | null; started_at: string; ended_at: string | null;
   active_minutes: number | null; idle_minutes: number | null; outcome: string; error_code: string; consumptions: unknown; created_at: string };
-export type BindingJob = { id: string; service_request_id: number | null; service_request_name: string; machine_name: string; state: "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
+export type BindingJob = { review_reason?: string; id: string; service_request_id: number | null; service_request_name: string; machine_name: string; state: "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
   telemetry_state: string; progress_percent: number | null; outcome: string | null; actual_minutes: number | null; percent_complete: number | null; failure_reason: string;
   reported_at: string | null; applied_at: string | null; created_at: string; command_status: string; command_attempts: number; command_error: string };
 export type Pose = { id: string; binding: string; target_type: string; target_id: string; pose: Record<string, number | string | boolean>; note: string;

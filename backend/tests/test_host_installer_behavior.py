@@ -144,7 +144,7 @@ exec "$TEST_PYTHON" "$@"
 ''')
     write_script(bins / "uname", '[[ "$1" == -m ]] && echo x86_64 || echo Linux\n')
     write_script(bins / "id", 'case "$1" in -u|-g) echo "${TEST_UID:-1000}" ;; -un) echo operator ;; esac\n')
-    write_script(bins / "sudo", 'printf "sudo %s\\n" "$*" >> "$TEST_HOST_LOG"\nexport TEST_UID=0\nexec "$@"\n')
+    write_script(bins / "sudo", 'printf "sudo %s\\n" "$*" >> "$TEST_HOST_LOG"\nexport TEST_UID=0 SUDO_USER=operator\nexec "$@"\n')
     write_script(bins / "sg", 'printf "sg %s\\n" "$*" >> "$TEST_HOST_LOG"\nexport TEST_GROUP=docker\nexec sh -c "$3"\n')
     for name in ("chown", "usermod", "systemctl"):
         write_script(bins / name, f'printf "{name} %s\\n" "$*" >> "$TEST_HOST_LOG"\n')
@@ -237,7 +237,7 @@ def test_directory_escalation_returns_fresh_install_to_the_operator(installer):
 
 @pytest.mark.parametrize("args", [("--repo", "Example-Owner/MyFork"), ("--repo=Example-Owner/MyFork",)])
 def test_repo_flag_selects_the_fork_without_the_environment_variable(installer, args):
-    result, log = run(installer, *args, "--non-interactive", "--answers-file", str(installer[0] / "answers.json"))
+    result, log = run(installer, *args, "--non-interactive")
     assert result.returncode == 0, result.stderr
     assert "repository=Example-Owner/MyFork" in log
 
@@ -283,6 +283,42 @@ def test_failed_setup_resumes_same_release_without_rotating_environment(installe
     assert result.returncode == 0, result.stderr
     assert (root / ".env").read_bytes() == original
     assert (root / ".spaceworks-version").read_text().strip() == VERSION
+
+
+def install_begun_with_sudo(installer):
+    """Stop an install, then let its folder be root's, as after `curl ... | sudo bash`."""
+    root = installer[0]
+    assert fresh(installer, TEST_SETUP_FAIL="1")[0].returncode == 23
+    journal = root / "installed/.spaceworks-install.json"
+    journal.write_text(json.dumps({**json.loads(journal.read_text()), "owner": 0}))
+    write_script(root / "bin/stat", f'''[[ "$*" != "-c %u "*/installed ]] || {{ echo 0; exit; }}
+exec "{shutil.which("stat")}" "$@"
+''')
+
+
+@pytest.mark.parametrize("start", ["resume", "again"])
+def test_an_install_begun_with_sudo_names_the_command_with_sudo(installer, start):
+    install_begun_with_sudo(installer)
+    (installer[0] / "answers.json").write_text('{"schema_version":1,"confirmed":true,"answers":{}}')
+    before = {path: path.read_bytes() for path in (installer[0] / "installed").rglob("*") if path.is_file()}
+    result, log = run(installer, "--resume", "--non-interactive") if start == "resume" else fresh(installer)
+    assert result.returncode != 0 and "aside" not in result.stderr
+    assert f"| sudo env SPACEWORKS_VERSION={VERSION} SPACEWORKS_DIR=" in result.stderr
+    assert "sh -s -- --resume" in result.stderr and "sudo test -f" in log
+    assert before == {path: path.read_bytes() for path in (installer[0] / "installed").rglob("*") if path.is_file()}
+
+
+@pytest.mark.skipif(OPERATOR_UID != getattr(os, "getuid", int)(), reason="root can read every folder")
+def test_a_folder_that_cannot_be_read_is_kept_and_read_with_sudo(installer):
+    assert fresh(installer, TEST_SETUP_FAIL="1")[0].returncode == 23
+    folder = installer[0] / "installed"
+    folder.chmod(0)  # The fixture's sudo gives no real rights, as when sudo is refused.
+    try:
+        result, _ = run(installer, "--resume", "--non-interactive")
+    finally:
+        folder.chmod(0o700)
+    assert result.returncode != 0 and "Run this with sudo: curl" in result.stderr and "Keep that folder" in result.stderr
+    assert "aside" not in result.stderr
 
 
 def test_compose_feature_failure_refuses_before_target_writes(installer):

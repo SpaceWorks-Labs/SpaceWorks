@@ -191,8 +191,9 @@ flowchart TD
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |
 | `Warning: ... MiB RAM detected` | Add RAM or swap; the stack can be slow or restart under memory pressure. To change what each container may use, see [memory limits](environment-operations.md#memory-limits-for-containers). |
 | `Docker is inaccessible` / `Docker Desktop is installed but not running` | Start Docker (`sudo systemctl start docker`, or Docker Desktop), then rerun. If you were just added to the `docker` group, sign out and back in. |
-| `... holds an unfinished install. Continue it with:` | A previous install stopped part-way. Run the command it prints; it ends in `sh -s -- --resume` and names the release that was being installed. |
-| `... contains state without a completed version marker, and no install journal` | The folder holds files that no install can continue. Move it aside, then run the installer again. |
+| `... holds an unfinished install. Continue it with:` | A previous install stopped part-way. Run the command it prints; it ends in `sh -s -- --resume` and names the release that was being installed. If you installed with `sudo`, it says `sudo env` before the settings; keep that. |
+| `... belongs to another user, so it could not be read` | The install was started with `sudo`. Run the command it prints. Keep the folder: it may hold the keys of the install. |
+| `... contains state without a completed version marker, and no install journal` | The folder holds files that no install can continue. If it has a settings file (`.env`), keep the folder: that file holds the keys of its data. Set `SPACEWORKS_DIR` to another folder for a new install. Otherwise rename the folder and run the installer again. |
 | `This install already has a frontend mode` | Full/API-only is chosen at first install; see [API-only and external storage](self-hosting.md). |
 | `The app did not become ready in time` | `cd /opt/spaceworks && bash scripts/spaceworks-compose.sh bundled logs backend`, fix the cause, then rerun with `--resume`. |
 

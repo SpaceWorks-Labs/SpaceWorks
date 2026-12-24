@@ -113,6 +113,31 @@ def test_a_newer_release_names_the_command_that_continues_the_unfinished_one(fol
     assert state(target, "resume-command").returncode == 1 and "$(" not in state(target, "resume-command").stdout
 
 
+@pytest.mark.parametrize(("owner", "sudo_user", "said"), [(0, "operator", True), (0, "", False), (1000, "operator", False)])
+def test_an_install_that_sudo_began_is_continued_with_sudo(folders, owner, sudo_user, said):
+    _, target = folders
+    marker = target / ".spaceworks-install.json"
+    marker.write_text(json.dumps({**json.loads(marker.read_text()), "owner": owner}))
+    program = "import os, runpy, sys; os.getuid = lambda: 0; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    if os.name != "nt":  # Only the ownership rule for root is stood in for; the file is the runner's.
+        program = program.replace("os.getuid = lambda: 0", "os.getuid = lambda real=os.getuid: 0 if sys._getframe(1).f_code.co_name == 'resume_command' else real()")
+    result = subprocess.run([sys.executable, "-c", program, str(ROOT / "scripts/installer/state.py"), "resume-command",
+                             "--root", str(target), "--repository", REPOSITORY, "--release", RELEASE],
+                            env={**os.environ, "SUDO_USER": sudo_user, "PYTHONPATH": str(ROOT / "scripts/installer")},
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert (f"| sudo env SPACEWORKS_VERSION={RELEASE} " in result.stdout) is said
+    assert f"SPACEWORKS_VERSION={RELEASE} SPACEWORKS_DIR=" in result.stdout
+
+
+def test_a_damaged_journal_never_says_to_move_the_folder(folders):
+    _, target = folders
+    marker = target / ".spaceworks-install.json"
+    marker.write_text(json.dumps({**json.loads(marker.read_text()), "schema_version": 9}))
+    result = state(target, "resume-command")
+    assert result.returncode == 1 and "Keep this folder" in result.stderr and "aside" not in result.stderr
+
+
 # Every place a first run of setup can stop, in order; "done" is after the effect was saved.
 STEPS = ["settings half-written", "settings", "checkpoint environment", "checkpoint environment done", "outside checks",
          "restore key", "restore key done", "checkpoint environment", "checkpoint environment done", "pull", "up",

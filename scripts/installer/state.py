@@ -101,19 +101,24 @@ def read_journal(root):
     if (value.get("schema_version") != 1 or value.get("phase") not in PHASES
             or not re.fullmatch(RELEASE, value.get("release", ""))
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", value.get("repository", ""))):
-        raise Refused(f"{MARKER} is not an install journal of this product. Move the install folder aside and install again.")
+        raise Refused(f"{MARKER} is not an install journal of this product. Keep this folder: its settings file (.env) holds "
+                      "the keys of the data already made. Put the journal back from a copy, or ask for help, before you install again.")
     if value.get("root") != str(root):
         raise Refused("This unfinished install was moved here from another folder. Move it back, then run the installer again.")
     return value
 
 
 def resume_command(value):
-    """The one command that continues the unfinished install in this folder, whichever release is newest."""
+    """The one command that continues the unfinished install in this folder, whichever release is newest.
+
+    A folder of root is continued as root. sudo drops settings given before it, so env sets them after it.
+    """
     repository = value["repository"]
     folder = "" if value["root"] == "/opt/spaceworks" else f" SPACEWORKS_DIR={shlex.quote(value['root'])}"
     fork = "" if repository == "SpaceWorks-Labs/SpaceWorks" else f" --repo {repository}"
-    return (f"curl -fsSL https://github.com/{repository}/releases/latest/download/install.sh"
-            f" | SPACEWORKS_VERSION={value['release']}{folder} sh -s -- --resume{fork}")
+    by_sudo = value.get("owner") == 0 and (os.environ.get("SUDO_USER") or (hasattr(os, "getuid") and os.getuid() != 0))
+    return (f"curl -fsSL https://github.com/{repository}/releases/latest/download/install.sh | {'sudo env ' if by_sudo else ''}"
+            f"SPACEWORKS_VERSION={value['release']}{folder} sh -s -- --resume{fork}")
 
 
 def identify(root, repository, release):

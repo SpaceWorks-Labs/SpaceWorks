@@ -46,6 +46,9 @@ validate_host_path "$INSTALL_DIR" || die 'The install directory is not canonical
 say "Preflight only—nothing will be installed until all checks pass."
 say "Checking architecture, operating system, dependencies, Docker, release availability, ports, disk space, and existing state."
 source "$STAGE_DIR/scripts/installer/host-preflight.sh"
+if [[ -d "$INSTALL_DIR" ]] && ! ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR/."; then
+  die "$INSTALL_DIR belongs to another user, so it could not be read. Keep that folder: it may hold the keys of an install. Run this with sudo: curl -fsSL https://github.com/$REPOSITORY/releases/latest/download/install.sh | sudo env SPACEWORKS_DIR='$INSTALL_DIR' SPACEWORKS_REPOSITORY='$REPOSITORY' sh"
+fi
 if ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -f "$INSTALL_DIR/.spaceworks-version"; then
   if [[ -n "${INSTALL_MENU_CHOICE:-}" ]]; then ACTION="$INSTALL_MENU_CHOICE"
   elif [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then ACTION=1; else
@@ -89,16 +92,21 @@ elif ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR"; then
     # A run stopped while it wrote its very first file leaves only that part file here.
     [[ "${SPACEWORKS_INSTALL_DRY_RUN:-0}" == 1 ]] || ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -type f -name '.spaceworks-install.*.new' -delete
   else
-    if [[ -f "$INSTALL_DIR/.spaceworks-install.json" ]]; then
-      if [[ "${INSTALL_RESUME:-0}" != 1 ]]; then
-        resume_command="$(python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
+    root_owned=0; reader=(${RUN_ROOT[@]+"${RUN_ROOT[@]}"})
+    if [[ "$HOST_KIND" == linux && "$(id -u)" != 0 && "$(stat -c %u "$INSTALL_DIR")" == 0 ]]; then root_owned=1; reader=(${SUDO[@]+"${SUDO[@]}"}); fi
+    if ${reader[@]+"${reader[@]}"} test -f "$INSTALL_DIR/.spaceworks-install.json"; then
+      # An install that sudo began is continued with sudo: the command the journal names says so.
+      if [[ "${INSTALL_RESUME:-0}" != 1 || "$root_owned" == 1 ]]; then
+        resume_command="$(${reader[@]+"${reader[@]}"} python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
         die "$INSTALL_DIR holds an unfinished install. Continue it with: $resume_command"
       fi
       python3 "$STAGE_DIR/scripts/installer/state.py" recover-copy --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION" --source "$STAGE_DIR" \
         || die 'The unfinished install was kept as it is; follow the message above.'
       ACTION=resume
+    elif ${reader[@]+"${reader[@]}"} test -e "$INSTALL_DIR/.env"; then
+      die "$INSTALL_DIR contains state without a completed version marker, and no install journal. Keep that folder: its settings file (.env) holds the keys of its data. Set SPACEWORKS_DIR to another folder for a new install."
     else
-      die "$INSTALL_DIR contains state without a completed version marker, and no install journal. Move that folder aside, then run the installer again."
+      die "$INSTALL_DIR contains state without a completed version marker, and no install journal. It has no settings file. Rename that folder, then run the installer again."
     fi
   fi
 else

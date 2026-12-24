@@ -1,5 +1,7 @@
 ﻿import os
 
+from types import SimpleNamespace
+
 import pytest
 from cryptography.fernet import Fernet
 from apps.ed25519 import encode_key, generate_keypair
@@ -19,6 +21,16 @@ _TEST_AUDIT_MAC_MASTER_KEY = (
 _TEST_BACKUP_PRIVATE_RAW, _TEST_BACKUP_PUBLIC_RAW = generate_keypair()
 _TEST_BACKUP_PRIVATE_KEY = encode_key(_TEST_BACKUP_PRIVATE_RAW)
 _TEST_BACKUP_PUBLIC_KEY = encode_key(_TEST_BACKUP_PUBLIC_RAW)
+
+
+@pytest.fixture(autouse=True)
+def hosting_stripe_double(monkeypatch):
+    """Hosting invoices build their Stripe client with `new_client`; suites double the provider by
+    patching `stripe.checkout.Session.*`, so the client they get here forwards to those."""
+    from tests.hosting_stripe_double import forwarding_client
+    from apps.managed_hosting import online_lookup
+
+    monkeypatch.setattr(online_lookup, "stripe_client", SimpleNamespace(new_client=forwarding_client))
 
 
 @pytest.fixture(autouse=True)

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import requests
 from django.utils.translation import gettext
 
+from apps.payments import stripe_client
 from apps.payments.provider_values import provider_dict
 from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.write_policy import BOTH, permitted
@@ -42,10 +43,13 @@ def _paid(invoice, amount, currency, reference, method, session_id=None):
     return Page(PAID, event=event)
 
 
-def _stripe_page(settings_row, handle, invoice):
-    import stripe
+def stripe_api(settings_row):
+    """The platform's client: built in one place so every hosting call has a timeout."""
+    return stripe_client.new_client(settings_row.secret("stripe_secret_key")).v1
 
-    session = provider_dict(stripe.checkout.Session.retrieve(handle, api_key=settings_row.secret("stripe_secret_key")))
+
+def _stripe_page(settings_row, handle, invoice):
+    session = provider_dict(stripe_api(settings_row).checkout.sessions.retrieve(handle))
     state, url = session["status"], session.get("url")
     amount, currency = session.get("amount_total"), session.get("currency")
     if state == "complete":
@@ -59,11 +63,9 @@ def _stripe_page(settings_row, handle, invoice):
 
 def _delayed(settings_row, handle, invoice, intent_id, amount, currency):
     """A completed, unpaid page: its PaymentIntent says whether the delayed debit is still coming."""
-    import stripe
-
     if not intent_id:
         return Page(PENDING)
-    intent = provider_dict(stripe.PaymentIntent.retrieve(intent_id, api_key=settings_row.secret("stripe_secret_key")))
+    intent = provider_dict(stripe_api(settings_row).payment_intents.retrieve(intent_id))
     status = intent.get("status")
     if status in ("requires_payment_method", "canceled"):
         return Page(FAILED)  # this page can never be paid

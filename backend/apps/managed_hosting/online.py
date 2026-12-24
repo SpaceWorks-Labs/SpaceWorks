@@ -19,7 +19,7 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from .availability import public_base_url, require_online_billing
 from .billing import restore_checkout_marker
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
-from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, read_page, settle_found
+from .online_lookup import OPEN_PAGE, PAID, InvoicePaid, read_page, settle_found, stripe_api
 from .online_lookup import PENDING as PENDING_PAGE
 from .online_release import release_failed_checkout
 from .online_unapplied import flag_unapplied
@@ -97,6 +97,7 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
             return url
         invoice, _, marker, _stale = _claim(makerspace_id, invoice_id, provider, replacing=handle)
         (_stripe_close if provider == "stripe" else _razorpay_close)(settings_row, handle)
+    invoice.checkout_marker = marker  # names this one attempt to the provider
     try:
         back = f"{public_base_url()}/m/{invoice.makerspace.slug}/admin/usage?invoice={invoice.pk}"
         session_id, url = create(settings_row, invoice, back)
@@ -159,8 +160,7 @@ def _live(settings_row, provider, handle, invoice):
 def _stripe_close(settings_row, handle):
     """Best-effort: expire a superseded Checkout Session. A failure is logged and never blocks the new one."""
     try:
-        import stripe
-        stripe.checkout.Session.expire(handle, api_key=settings_row.secret("stripe_secret_key"))
+        stripe_api(settings_row).checkout.sessions.expire(handle)
     except Exception as exc:
         logger.warning("hosting_checkout_close_failed", extra={"provider": "stripe", "error_class": type(exc).__name__})
         return False
@@ -179,16 +179,15 @@ def _razorpay_close(settings_row, handle):
 
 
 def _stripe_session(settings_row, invoice, back):
-    import stripe
-
     try:
-        session = stripe.checkout.Session.create(
-            api_key=settings_row.secret("stripe_secret_key"), mode="payment",
-            line_items=[{"quantity": 1, "price_data": {
+        session = stripe_api(settings_row).checkout.sessions.create(
+            params={"mode": "payment", "line_items": [{"quantity": 1, "price_data": {
                 "currency": invoice.currency.lower(), "unit_amount": invoice.amount_minor,
                 "product_data": {"name": f"Space Works hosting {invoice.number}"}}}],
-            success_url=back + "&paid=1", cancel_url=back,
-            client_reference_id=str(invoice.pk), metadata={"hosting_invoice_id": str(invoice.pk)},
+                "success_url": back + "&paid=1", "cancel_url": back,
+                "client_reference_id": str(invoice.pk), "metadata": {"hosting_invoice_id": str(invoice.pk)}},
+            # The SDK's own retry of a timed-out create must not open a second page.
+            options={"idempotency_key": f"hosting-invoice-{invoice.pk}-{invoice.checkout_marker}"},
         )
         session_id, url = session["id"], session["url"]
         if not isinstance(session_id, str) or not session_id or not isinstance(url, str) or not url:

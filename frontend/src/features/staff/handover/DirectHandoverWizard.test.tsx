@@ -167,3 +167,17 @@ it("names each scanned tool in the list and on the receipt, and warns before los
   expect(screen.getByText("Drill · DR-05")).toBeInTheDocument();
   expect(screen.queryByText(/QR:9f3c/)).toBeNull();
 });
+
+it("asks before closing while the counter form holds an entry (screens-01a-r2 F4)", async () => {
+  const onClose = vi.fn();
+  const show = (guard?: string) => <QueryClientProvider client={new QueryClient()}><DirectHandoverWizard makerspace={{ id: 1, name: "Lab", slug: "lab" } as never} onClose={onClose}
+    compactWork={<p>Counter form</p>} compactGuard={guard} /></QueryClientProvider>;
+  const view = render(show("Leave this handout? It is cleared."));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(await screen.findByText("Leave this handout? It is cleared.")).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  view.unmount();
+  render(show());
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+});

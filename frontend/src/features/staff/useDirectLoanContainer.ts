@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { staffRequest } from "../../lib/api";
 import type { ContainerPick } from "./panels/SearchPickers";
 import type { QrResolveResponse } from "./DirectLoansTypes";
@@ -15,13 +15,18 @@ export function useDirectLoanContainer(makerspaceId: number) {
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState("");
   const choose = useCallback((id: string, container: ContainerPick | null) => { setContainerId(id); setLabel(container?.label); }, []);
+  // A scan that answers after `reset` belongs to the handout that was closed.
+  const attempt = useRef(0);
   const scan = async (payload: string) => {
+    const mine = attempt.current;
     try {
       const result = await staffRequest<QrResolveResponse & { qr?: { makerspace?: number } }>("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload }) });
+      if (mine !== attempt.current) return;
       const target = result.target;
       if (target.type !== "box") { setScanError(t`Scanned QR is not a container.`); return; }
       const container = result.qr?.makerspace === undefined || result.qr.makerspace === makerspaceId
         ? await staffRequest<ContainerPick>(`/admin/containers/${target.id}`).catch(() => null) : null;
+      if (mine !== attempt.current) return;
       if (!container || container.is_active === false) {
         setScanError(t`That container isn't available for handout (inactive or not found).`);
         return;
@@ -29,12 +34,12 @@ export function useDirectLoanContainer(makerspaceId: number) {
       choose(String(container.id), container);
       setScanError("");
     } catch {
-      setScanError(t`Could not resolve the scanned QR.`);
+      if (mine === attempt.current) setScanError(t`Could not resolve the scanned QR.`);
     } finally {
-      setScanning(false);
+      if (mine === attempt.current) setScanning(false);
     }
   };
-  const reset = useCallback(() => { setContainerId(""); setLabel(undefined); setScanning(false); setScanError(""); }, []);
+  const reset = useCallback(() => { attempt.current += 1; setContainerId(""); setLabel(undefined); setScanning(false); setScanError(""); }, []);
   return {
     containerId, scanning, label: containerId ? label : undefined,
     scan, reset, closeScanner: () => setScanning(false),

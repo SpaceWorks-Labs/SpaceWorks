@@ -18,6 +18,7 @@ import {
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export function PersonalApiAccessPage() {
   const queryClient = useQueryClient();
@@ -25,6 +26,7 @@ export function PersonalApiAccessPage() {
   const apps = useQuery({ queryKey: connectedAppsKey, queryFn: listConnectedApps, retry: false });
   const catalog = useQuery({ queryKey: personScopesKey, queryFn: getPersonScopes, retry: false });
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [scopes, setScopes] = useState<string[]>([]);
   const [space, setSpace] = useState<string>("");
   const [days, setDays] = useState("90");
@@ -122,7 +124,7 @@ export function PersonalApiAccessPage() {
           {tokens.error ? <ErrorBlock error={tokens.error} onRetry={isRetryable(tokens.error) ? () => { void tokens.refetch(); } : undefined} /> : null}
           {liveTokens.map((token) => <ListRow key={token.id} title={token.name}
             meta={<><Trans>{ph({ describeScopes: describeScopes(token.scopes) })} · expires <RelativeTime inline date={token.expires_at} /></Trans> · {token.last_used_at
-              ? <>{t`last used `}<RelativeTime date={token.last_used_at} /></> : t`never used`}</>}
+              ? <><Trans>last used <RelativeTime date={token.last_used_at} inline /></Trans></> : t`never used`}</>}
             right={<button type="button" className="desk-button" aria-label={t`Revoke ${ph({ tokenName: token.name })}`} disabled={revoke.isPending} onClick={() => setConfirm({ kind: "token", id: token.id, name: token.name })}>{t`Revoke`}</button>} />)}
           {tokens.isSuccess && !liveTokens.length ? <EmptyState message={t`No tokens. A token is shown once, right after you create it.`} /> : null}
         </div> },
@@ -130,7 +132,7 @@ export function PersonalApiAccessPage() {
           {apps.isLoading ? <LogoLoader label={t`Loading connected apps…`} size={48} className="min-h-16 py-3" /> : null}
           {apps.error ? <ErrorBlock error={apps.error} onRetry={isRetryable(apps.error) ? () => { void apps.refetch(); } : undefined} /> : null}
           {(apps.data ?? []).map((app) => <ListRow key={app.application_id} title={app.app_name}
-            meta={<>{t`${ph({ spaceName: app.space_name })} · ${ph({ describeScopes: describeScopes(app.scopes) })} · connected `}<RelativeTime date={app.granted_at} /></>}
+            meta={<Trans>{ph({ spaceName: app.space_name })} · {ph({ describeScopes: describeScopes(app.scopes) })} · connected <RelativeTime date={app.granted_at} inline /></Trans>}
             right={<><StatusPill label={t`Connected`} tone="success" />
               <button type="button" className="desk-button" aria-label={t`Disconnect ${ph({ appName: app.app_name })}`} disabled={revoke.isPending} onClick={() => setConfirm({ kind: "app", id: app.application_id, name: app.app_name })}>{t`Disconnect`}</button></>} />)}
           {apps.isSuccess && !apps.data.length ? <EmptyState message={t`No apps are connected to your account.`} /> : null}

@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { mediaApi, mediaKeys, type ConfigVersion } from "./adaptersMediaApi";
 import { useTargetLabel } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const healthTone = (health: string | undefined) => health === "ok" ? "success" as const : health === "degraded" ? "warn" as const : health === "failing" ? "danger" as const : "neutral" as const;
 export const healthLabel = (health: string | undefined) => health === "ok" ? t`Healthy` : health === "degraded" ? t`Degraded` : health === "failing" ? t`Failing` : t`Not reported`;
@@ -64,6 +66,7 @@ function PushConfig({ adapterId, versions }: { adapterId: string; versions: Conf
   const text = draft ?? start;
   const config = parseConfig(text);
   const changed = config !== null && JSON.stringify(config) !== JSON.stringify(latest?.config ?? {});
+  useUnsavedWork(changed);
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed) { push.reset(); setAsking(true); } }}>
     <Field label={t`New config (JSON object)`} hint={config ? undefined : t`That is not a JSON object.`}><textarea className="desk-input font-mono" rows={5} value={text} onChange={event => setDraft(event.target.value)} aria-invalid={!config} /></Field>
     <button type="submit" className="desk-button-primary justify-self-start" disabled={!changed || push.isPending}>{push.isPending ? <><BoxArt size={16} mono />{t`Pushing…`}</> : t`Push new version`}</button>
@@ -83,8 +86,8 @@ export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: 
       <p className="text-sm text-muted">{t`A short-lived signed list of card digests lets a door or machine decide while offline. It holds no PINs and no personal data, and a revoked card disappears at the next sync.`}</p>
       {caches.length ? <ul className="grid gap-2">{caches.map(row => <li key={row.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
         <p className="font-medium">{label(row.target_type, row.machine_id, row.target_id, row.external_ref)}</p>
-        {row.offline_cache ? <p className="text-muted">{t`${ph({ entryCount: row.offline_cache.entry_count })} cards · last synced`} <RelativeTime date={row.offline_cache.issued_at} />
-          {" · "}{new Date(row.offline_cache.expires_at).getTime() < Date.now() ? t`expired` : t`expires`} <span className="lowercase"><RelativeTime date={row.offline_cache.expires_at} /></span></p> : <p className="text-muted">{t`Never synced.`}</p>}
+        {row.offline_cache ? <p className="text-muted"><Trans>{ph({ entryCount: row.offline_cache.entry_count })} cards · last synced <RelativeTime date={row.offline_cache.issued_at} inline /></Trans>
+          {" · "}{new Date(row.offline_cache.expires_at).getTime() < Date.now() ? <Trans>expired <RelativeTime date={row.offline_cache.expires_at} inline /></Trans> : <Trans>expires <RelativeTime date={row.offline_cache.expires_at} inline /></Trans>}</p> : <p className="text-muted">{t`Never synced.`}</p>}
       </li>)}</ul> : <p className="text-sm text-muted">{t`No target on this adapter uses an offline cache.`}</p>}
     </section>
     <section className="grid gap-3" aria-label={t`Config versions`}>

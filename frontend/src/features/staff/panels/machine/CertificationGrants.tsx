@@ -10,6 +10,8 @@ import {
 } from "../../certificationsApi";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 export function CertificationGrants({ typeId, active }: { typeId: number; active: boolean }) {
   const client = useQueryClient();
@@ -18,8 +20,11 @@ export function CertificationGrants({ typeId, active }: { typeId: number; active
   const [member, setMember] = useState("");
   const [notes, setNotes] = useState("");
   const [action, setAction] = useState<{ id: number; kind: "renew" | "revoke" } | null>(null);
+  useUnsavedWork(Boolean(action) && notes !== "");
   const grants = useQuery({ queryKey: certificationKeys.grants(typeId, grantPage), queryFn: () => getCertificationGrants(typeId, grantPage) });
+  useStepBackPage(grants, grantPage, setGrantPage);
   const members = useQuery({ queryKey: certificationKeys.members(typeId, page), queryFn: () => getCertificationMembers(typeId, page), enabled: active });
+  useStepBackPage(members, page, setPage);
   const mutate = useMutation({
     mutationFn: (input: { id: number; kind: "renew" | "revoke" } | null) => input
       ? (input.kind === "renew" ? renewCertification(input.id, notes) : revokeCertification(input.id, notes))
@@ -44,7 +49,7 @@ export function CertificationGrants({ typeId, active }: { typeId: number; active
     <label className="grid gap-1 text-sm">{t`Training notes / revocation reason`}<textarea className="desk-input" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
     {active ? <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); mutate.mutate(null); }}>
       <label className="grid gap-1 text-sm">{t`Member`}<select className="desk-input" required value={member} onChange={(e) => setMember(e.target.value)}><option value="">{t`Select a member`}</option>{members.data?.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-      <PagePager page={page} setPage={next => { setPage(next); setMember(""); }} next={members.data?.next} disabled={members.isFetching} />
+      <PagePager page={page} setPage={next => { setPage(next); setMember(""); }} count={members.data?.count} next={members.data?.next} disabled={members.isFetching} />
       <button className="desk-button-primary w-fit" disabled={!member || mutate.isPending}>{mutate.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Grant certification`}</button>
     </form> : null}
     {[grants.error, members.error, mutate.error].map((error, index) => error instanceof Error ? <p role="alert" className="text-sm text-danger" key={index}>{error.message}</p> : null)}

@@ -16,8 +16,10 @@ You need Docker and Bash. On Windows, use WSL2 or run the script from Git Bash w
 
 The backend will not start without its encryption keys. On a new checkout, create the root `.env` once.
 The script prints throwaway keys and needs Python 3 with the `cryptography` package. On Ubuntu and WSL2, install it
-with `sudo apt install python3-cryptography`; elsewhere, use `python3 -m pip install cryptography`. Do not run this
-over an `.env` you already have.
+with `sudo apt install python3-cryptography`; on macOS, make a virtual environment first, because
+Homebrew's Python refuses a plain `pip install`: `python3 -m venv ~/.spaceworks-keys`, then
+`source ~/.spaceworks-keys/bin/activate` and `pip install cryptography`. Do not run this over an `.env` you already
+have.
 
 ```bash
 python3 scripts/ci/throwaway_keys.py > .env
@@ -45,6 +47,7 @@ More about this stack, worktrees and known traps: [docs/DEV-WORKFLOW.md](../docs
 
 Use this only when you cannot run the whole stack in Docker. The backend does not start on Windows this way,
 because `apps/backup` needs `fcntl`. You need Python 3.12 or newer, and Node 20.19+ or 22.12+.
+On Ubuntu and Debian, also run `sudo apt install python3-venv`: without it `python3 -m venv` stops.
 
 ```bash
 docker compose up -d db minio createbuckets

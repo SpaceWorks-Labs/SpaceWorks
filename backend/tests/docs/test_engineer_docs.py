@@ -54,6 +54,10 @@ def test_setup_guide_lists_every_required_key():
     before_venv = guide[:guide.index("source .venv/bin/activate")]
     assert re.findall(r"^python .*", before_venv, re.M) == []
     assert "python3-cryptography" in before_venv
+    # A stock Ubuntu has no venv module, and Homebrew's Python refuses pip outside one (PEP 668).
+    direct_run = guide[guide.index("## Run the parts directly"):]
+    assert "python3-venv" in direct_run[:direct_run.index("-m venv .venv")]
+    assert "python3 -m pip install" not in guide
     for name in ("ARCHITECTURE.md", "docs/project/contributing.md"):
         assert "./scripts/dev.sh up --build" in read(name) and ".github/DEVELOPMENT.md" in read(name)
 

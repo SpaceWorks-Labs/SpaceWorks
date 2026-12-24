@@ -3,6 +3,8 @@ from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, 
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
 from . import event_authority
 from .broadcasts import authorize
@@ -94,6 +96,9 @@ class EventBroadcastActionView(APIView):
             payload.is_valid(raise_exception=True)
             changed = cancel_composer(campaign, request.user, payload.validated_data)
             return Response(EventBroadcastSerializer(changed).data)
+        if self.action == "queue" and campaign.created_by_id != request.user.pk:
+            # The audience follows the author, so a unit-limited organiser queues only their own campaign.
+            require_space_wide(request.user, event.makerspace_id, unit_scope.ACTION)
         payload = EmptyActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         return Response(EventBroadcastSerializer(change(campaign, request.user, self.action)).data)

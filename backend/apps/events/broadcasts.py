@@ -7,6 +7,7 @@ from django.db.models import Subquery
 from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
 
+from apps.events import unit_scope
 from apps.accounts.models import User
 from apps.integrations.broadcasts_registry import BroadcastAdapter, register
 from apps.integrations.email_preferences import blocked_reason
@@ -43,6 +44,8 @@ def authorize(campaign, actor):
 
 def registrations(campaign):
     rows = EventRegistration.objects.filter(event_id=campaign.event_id, status__in=campaign.statuses)
+    if campaign.created_by_id:  # decision 2237: a unit-limited sender reaches their own unit only
+        rows = unit_scope.narrow(rows, campaign.created_by, campaign.makerspace_id, "member_id")
     if campaign.attendance == "attended":
         rows = rows.filter(status="attended")
     elif campaign.attendance == "not_attended":

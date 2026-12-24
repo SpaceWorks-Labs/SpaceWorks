@@ -7,6 +7,7 @@ import { Section, SwitchLine } from "./badgeControls";
 import type { BadgeElement, Flags } from "./badgeGeometry";
 import type { BadgeSettings } from "./badgeNormalize";
 import type { Update } from "./BadgeSections";
+import { rove } from "../../../components/ui/useRovingFocus";
 
 export type ToggleItem = (flag: keyof Flags, on: boolean, element: BadgeElement) => void;
 
@@ -43,9 +44,9 @@ export function ShowSection({ settings, update, toggleItem }: { settings: BadgeS
       checked={settings.nameAutoFit} disabled={!settings.showName} onChange={(nameAutoFit) => update({ nameAutoFit })} />
     <SwitchLine label={t`Attendee photo`} hint={t`Their card photo (with consent), or their initials.`} checked={settings.showPhoto}
       onChange={(on) => toggleItem("showPhoto", on, "photo")} />
-    {settings.showPhoto ? <div role="radiogroup" aria-label={t`Photo shape`} className="inline-flex w-fit gap-1 rounded-control border border-line bg-surface p-1">
+    {settings.showPhoto ? <div role="radiogroup" aria-label={t`Photo shape`} className="inline-flex w-fit gap-1 rounded-control border border-line bg-surface p-1" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
       {([["circle", t`Circle`], ["rounded", t`Rounded square`]] as const).map(([value, label]) =>
-        <button key={value} type="button" role="radio" aria-checked={settings.photoShape === value} onClick={() => update({ photoShape: value })}
+        <button key={value} type="button" role="radio" aria-checked={settings.photoShape === value} tabIndex={settings.photoShape === value ? 0 : -1} onClick={() => update({ photoShape: value })}
           className={`min-h-11 rounded-control border px-3 text-sm font-semibold ${settings.photoShape === value ? "border-outline bg-panel text-ink" : "border-transparent text-muted hover:text-ink"}`}>
           {label}</button>)}
     </div> : null}

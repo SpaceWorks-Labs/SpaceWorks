@@ -59,9 +59,9 @@ export function ColourSection({ settings, update }: { settings: BadgeSettings; u
   const names = colourLabels();
   const autoName = palette.text === BRAND.ink ? names.ink : palette.text === BRAND.cream ? names.cream : names.white;
   return <Section title={t`Colour`}>
-    <div role="radiogroup" aria-label={t`Colour mode`} className="inline-flex w-fit gap-1 rounded-control border border-line bg-surface p-1">
+    <div role="radiogroup" aria-label={t`Colour mode`} className="inline-flex w-fit gap-1 rounded-control border border-line bg-surface p-1" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
       {([["colour", t`Colour`], ["mono", t`Black and white`]] as const).map(([value, label]) =>
-        <button key={value} type="button" role="radio" aria-checked={settings.colorMode === value} onClick={() => update({ colorMode: value })}
+        <button key={value} type="button" role="radio" aria-checked={settings.colorMode === value} tabIndex={settings.colorMode === value ? 0 : -1} onClick={() => update({ colorMode: value })}
           className={`min-h-11 rounded-control border px-3 text-sm font-semibold ${settings.colorMode === value ? "border-outline bg-panel text-ink" : "border-transparent text-muted hover:text-ink"}`}>
           {label}</button>)}
     </div>

@@ -16,7 +16,7 @@ def code(text):
 
 @pytest.mark.parametrize("page", [*RUNBOOKS, GUIDE], ids=lambda p: p.stem)
 def test_commands_exist(page):
-    commands = {p.stem for p in (ROOT / "backend/apps").glob("*/management/commands/*.py")} | {"makemigrations", "migrate", "seed_demo", "runserver"}
+    commands = {p.stem for p in (ROOT / "backend/apps").glob("*/management/commands/*.py")} | {"makemigrations", "migrate", "seed_demo", "runserver", "spectacular"}
     text = code(page.read_text(encoding="utf-8"))
     assert [c for c in re.findall(r"manage\.py ([a-z_]+)", text) if c not in commands] == []
     assert [s for s in re.findall(r"scripts/[\w./-]+\.(?:sh|py)", text) if not (ROOT / s).is_file()] == []

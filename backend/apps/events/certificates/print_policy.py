@@ -5,6 +5,7 @@ import json
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.events import unit_scope
 from apps.events import event_authority
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.events.credentials.workflow import current, require_eligible
@@ -31,6 +32,7 @@ def require_job(job, actor, *, prepared_scope=None):
     from apps.events.models_event import Event
     job.event = Event.objects.select_related("makerspace").get(pk=job.event_id)
     event_authority.require(actor, job.event, CHECK_IN)
+    unit_scope.require_registrations(actor, job.event, job.registration_ids)  # another creator's job (2237)
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(job.event.makerspace_id)
     from .print_models import BadgePrintJob

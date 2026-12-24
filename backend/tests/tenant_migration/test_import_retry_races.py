@@ -70,6 +70,50 @@ def test_a_cleanup_that_came_first_makes_the_retry_wait_and_then_work(memory_obj
         assert import_retry.retry_import(actor, case.job.pk, archive, digest).status == Status.COMPLETED
 
 
+def test_the_cleanup_cannot_delete_between_the_check_and_the_switch(memory_objects, monkeypatch):
+    from apps.tenant_migration import object_verification, selfhost_move_import
+    from apps.tenant_migration.materialization import materialize_tenant
+
+    with _case("race-activate", memory_objects) as case:
+        materialize_tenant(case.root, case.job, case.carried)
+        TenantImportJob.objects.filter(pk=case.job.pk).update(expires_at=timezone.now() - timedelta(hours=1))
+        real, cleaned = object_verification.verify_import_objects, []
+
+        def then_the_cleanup(job):
+            real(job)
+            cleaned.append(import_rollback.rollback_dead_import(job.pk))
+
+        monkeypatch.setattr(object_verification, "verify_import_objects", then_the_cleanup)
+        selfhost_move_import._activate(case.job)
+        assert cleaned == [False]
+        assert set(case.job.import_objects.values_list("state", flat=True)) == {State.VERIFIED}
+        case.job.refresh_from_db()
+        assert case.job.target_makerspace.lifecycle_state == "active"
+        with import_run_lock(case.job.pk) as other, pytest.raises(SelfHostImportError) as busy:
+            assert other.acquired
+            selfhost_move_import._activate(case.job)
+        assert busy.value.code == "import_running"
+
+
+def test_a_completed_import_whose_files_were_cleaned_up_is_finished_by_a_retry(memory_objects, monkeypatch, tmp_path):
+    from apps.tenant_migration.materialization import materialize_tenant
+
+    with _case("race-completed", memory_objects) as case:
+        materialize_tenant(case.root, case.job, case.carried)
+        archive, digest = _archive(case, monkeypatch, tmp_path)
+        TenantImportJob.objects.filter(pk=case.job.pk).update(
+            run_request={"offline": True}, expires_at=timezone.now() - timedelta(hours=1))
+        assert import_rollback.rollback_dead_import(case.job.pk)
+        assert set(case.job.import_objects.values_list("state", flat=True)) == {State.ROLLED_BACK}
+
+        job = import_retry.retry_import(superadmin("race-completed"), case.job.pk, archive, digest)
+
+        assert (job.status, job.target_makerspace.lifecycle_state) == (Status.COMPLETED, "active")
+        rows = list(job.import_objects.all())
+        assert rows and {row.state for row in rows} == {State.VERIFIED}
+        assert all(object_storage.object_exists(row.bucket_kind, row.target_key) for row in rows)
+
+
 def test_an_expired_import_that_went_live_meanwhile_is_left_alone(memory_objects):
     with _case("race-active", memory_objects) as case:
         from apps.tenant_migration.materialization import materialize_tenant

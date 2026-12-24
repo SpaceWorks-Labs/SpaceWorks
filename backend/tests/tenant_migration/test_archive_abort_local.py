@@ -22,7 +22,7 @@ def _calls(module, function):
     ("target_abort", "abort_unfinished_import", None, "select_for_update"),
     ("target_cutover", "_abort_target_transaction", SIGN, "transition_target"),
     ("target_cutover", "_activate_target_transaction", LIVE, "transition_target"),
-    ("selfhost_move_import", "_activate", LIVE, "transition_target"),
+    ("selfhost_move_import", "_activate_locked", LIVE, "transition_target"),
     ("services_import_job", "claim_import_job", LIVE, "select_for_update"),
 ])
 def test_the_archive_is_locked_and_checked_before_the_state_changes(module, function, check, before):

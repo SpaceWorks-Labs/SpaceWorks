@@ -2,8 +2,9 @@
 
 The space already exists on this server in the importing state, with its people and rows, so a
 second import of the same archive would collide with the first. This puts the archive's files
-back in staging from the same archive and runs the ordinary finalization again. It never
-contacts or changes the source.
+back in staging from the same archive and runs the ordinary finalization again. The same goes for
+an import that completed but was never switched on, and whose files were cleaned up at expiry. It
+never contacts or changes the source.
 """
 
 import hmac
@@ -20,7 +21,7 @@ from .import_run_lock import import_run_lock
 from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
 from .models_protocol import MigrationPairing
-from .selfhost_move_import import SelfHostImportError, _activate, unfinished
+from .selfhost_move_import import SelfHostImportError, _activate, import_running, unfinished
 
 Status = TenantImportJob.Status
 
@@ -40,7 +41,7 @@ def retry_import(actor, job_id, archive, sha256, *, activate=True):
     refuse_aborted_archive(sha256)
     if job.status not in (Status.FAILED, Status.MATERIALIZING, Status.FINALIZING, Status.COMPLETED):
         raise nothing_to_retry()
-    if job.status == Status.FAILED:
+    if job.status == Status.FAILED or _files_cleaned_up(job):
         _restage(actor, job, archive)
     if job.status != Status.COMPLETED:
         try:
@@ -66,10 +67,19 @@ def nothing_to_retry():
         "Run the import again without --retry."))
 
 
+def _files_cleaned_up(job):
+    """An import that finished but was never switched on loses its files at expiry (import_rollback)."""
+    return (
+        job.status == Status.COMPLETED and job.target_makerspace is not None
+        and job.target_makerspace.lifecycle_state == "importing"
+        and job.import_objects.filter(state=TenantImportObject.State.ROLLED_BACK).exists()
+    )
+
+
 def _restage(actor, job, archive):
     with import_run_lock(job.pk) as lock:
         if not lock.acquired:
-            raise SelfHostImportError("import_running", gettext("This import is running now. Try again in a few minutes."))
+            raise import_running()
         target = job.target_makerspace
         if target is None or not job.materialization_report:
             raise nothing_to_retry()
@@ -114,8 +124,8 @@ def _requeue(actor, job):
     from .services_import_run import extend_import_retention
 
     locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
-    if locked.status != Status.FAILED:
-        raise SelfHostImportError("import_running", gettext("This import is running now. Try again in a few minutes."))
+    if locked.status not in (Status.FAILED, Status.COMPLETED):
+        raise import_running()
     locked.import_objects.update(
         state=TenantImportObject.State.STAGED, claimed_at=None, quota_charged_at=None,
     )

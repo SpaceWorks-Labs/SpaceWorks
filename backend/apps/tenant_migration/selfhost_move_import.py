@@ -27,6 +27,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from .archive_abort import lock_archive, refuse_aborted_archive
+from .import_run_lock import import_run_lock
 from .models_import_job import ImportIdentityDecision, TenantImportJob
 
 Resolution = ImportIdentityDecision.IdentityResolution
@@ -109,7 +110,19 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
     return job
 
 
+def import_running():
+    return SelfHostImportError("import_running", gettext("This import is running now. Try again in a few minutes."))
+
+
 def _activate(job):
+    """Switch the space on. The cleanup deletes files under the same lock, so never between check and switch."""
+    with import_run_lock(job.pk) as lock:
+        if not lock.acquired:
+            raise import_running()
+        _activate_locked(job)
+
+
+def _activate_locked(job):
     from . import target_state
     from .object_import import delete_staging_objects
     from .object_verification import verify_import_objects

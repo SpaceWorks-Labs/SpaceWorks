@@ -10,8 +10,10 @@ vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof impor
 
 const digest = "a".repeat(64);
 const receipt = { payload: { operation: "source_cutover" }, signer_fingerprint: "s", signature: "sig" };
-const pairing = (over: object) => ({ id: "p7", migration_id: "m7", source_tenant_id: "7", archive_digest: digest, ...over });
-const health: Record<string, object> = { "7": { id: 7, name: "Forge", archived_at: "2026-12-01T00:00:00Z" }, "8": { id: 8, name: "Live space", archived_at: null } };
+const move = (id: number, name: string, over: object = {}) => ({ id, makerspace: { id: id + 100, name, slug: name.toLowerCase(), archived_at: "2026-12-01T00:00:00Z" },
+  pairing_id: `p${id}`, migration_id: `m${id}`, archive_digest: digest, target_deployment_id: "t", target_fingerprint: "f", state: "migrated_out",
+  migrated_out_at: "2026-12-01T00:00:00Z", reopened_at: null, receipt_id: `r${id}`, can_recover: true, ...over });
+const reopened = move(8, "Old move", { state: "reopened", reopened_at: "2026-12-05T00:00:00Z", can_recover: false });
 const posts: Array<[string, unknown]> = [];
 
 beforeEach(() => {
@@ -19,11 +21,9 @@ beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
     if (options?.method === "POST") { posts.push([path, options.body && JSON.parse(String(options.body))]); return { message: "ok", receipt }; }
-    // 8 is still open here, 9 is an id of the other server.
-    if (path.endsWith("/pairings")) return [pairing({}), pairing({ id: "p8", source_tenant_id: "8" }), pairing({ id: "p9", source_tenant_id: "9" })];
-    if (path.endsWith("/exports")) return [{ id: "e", archive_digest: digest, status: "available" }];
-    const id = path.split("/").pop()!;
-    if (health[id]) return health[id];
+    if (path.endsWith("/moves/7/receipt")) return { receipt };
+    if (path.includes("/tenant-migrations/moves?")) return path.includes("page=2&")
+      ? { count: 26, next: null, previous: "x", results: [move(3, "Oldest")] } : { count: 26, next: "x", previous: null, results: [move(7, "Forge"), reopened] };
     throw new StructuredApiError(404, { detail: "Not found." });
   });
 });
@@ -32,15 +32,28 @@ function mount(hideEmpty = false) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MovedSpacesSection hideEmpty={hideEmpty} /></QueryClientProvider>);
 }
 
-it("lists only archived spaces moved from this server and fetches the receipt again after a reload", async () => {
+it("reads the stored receipt again after a reload and writes nothing (screens-01b-r2 F3)", async () => {
   mount();
-  expect(await screen.findByRole("heading", { name: "Forge" })).toBeVisible();
-  expect(screen.queryByText("Live space")).toBeNull();
-  expect(posts).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "Get the switch-over receipt" }));
+  const forge = within((await screen.findByRole("heading", { name: "Forge" })).closest("article")!);
+  fireEvent.click(forge.getByRole("button", { name: "Get the switch-over receipt" }));
   expect(await screen.findByLabelText(/Source switch-over receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
-  expect(posts[0][0]).toBe("/admin/makerspace/7/tenant-migration/pairings/p7/archive-source");
   expect(screen.getByRole("button", { name: "Download receipt" })).toBeVisible();
+  expect(posts).toEqual([]);
+});
+
+it("keeps a reopened move as history, without a way to recover it", async () => {
+  mount();
+  const old = within((await screen.findByRole("heading", { name: "Old move" })).closest("article")!);
+  expect(old.getByText(/Opened again here/)).toBeVisible();
+  expect(old.queryByLabelText(/Target ABORTED receipt/)).toBeNull();
+  expect(old.queryByRole("button", { name: /Recover source/ })).toBeNull();
+});
+
+it("reaches a move that is older than the first page", async () => {
+  mount();
+  await screen.findByRole("heading", { name: "Forge" });
+  fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+  expect(await screen.findByRole("heading", { name: "Oldest" })).toBeVisible();
 });
 
 it("recovers an archived source with the target's abort receipt", async () => {
@@ -50,7 +63,7 @@ it("recovers an archived source with the target's abort receipt", async () => {
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Type Forge to confirm"), { target: { value: "Forge" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Recover source Forge" }));
-  await waitFor(() => expect(posts).toEqual([["/admin/makerspace/7/tenant-migration/pairings/p7/recover", { receipt }]]));
+  await waitFor(() => expect(posts).toEqual([["/admin/makerspace/107/tenant-migration/pairings/p7/recover", { receipt }]]));
   expect(await screen.findByText("Forge is open again on this server.")).toBeVisible();
 });
 
@@ -58,5 +71,5 @@ it("a failed load offers Retry instead of claiming nothing moved", async () => {
   staffRequest.mockRejectedValue(new StructuredApiError(503, { detail: "Down" }));
   mount(true);
   expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
-  expect(screen.queryByText("No archived space has moved to another server.")).toBeNull();
+  expect(screen.queryByText("No space has moved to another server.")).toBeNull();
 });

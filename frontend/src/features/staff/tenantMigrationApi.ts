@@ -16,6 +16,7 @@ import type {
   Pairing,
   PairingCreate,
   PendingClosure,
+  ReceiptEnvelope,
   VerificationReport,
 } from "../../generated/api";
 
@@ -58,6 +59,16 @@ export const tenantMigrationKeys = {
   approvals: (makerspaceId: number) => ["tenant-migration", makerspaceId, "approvals"] as const,
   exports: (makerspaceId: number) => ["tenant-migration", makerspaceId, "exports"] as const,
   export: (makerspaceId: number, jobId: string) => ["tenant-migration", makerspaceId, "exports", jobId] as const,
+};
+
+/** One move that left this server; `can_recover` ends when the space was reopened here. */
+export type SpaceMove = {
+  id: number | string;
+  makerspace: { id: number; name: string; slug: string; archived_at: string | null };
+  pairing_id: string; migration_id: string; archive_digest: string;
+  target_deployment_id: string; target_fingerprint: string;
+  state: "migrated_out" | "reopened"; migrated_out_at: string; reopened_at: string | null;
+  receipt_id: string; can_recover: boolean;
 };
 
 const sourceBase = (makerspaceId: number) =>
@@ -112,6 +123,13 @@ export const abortTarget = (jobId: string, pairingId: string) =>
   staffRequest<CutoverOutcome>(`${platformBase}/imports/${jobId}/pairings/${pairingId}/abort`, {
     method: "POST",
   });
+
+export const spaceMovesPath = `${platformBase}/moves`;
+/** The receipts this server already stored. Reading one never signs or changes anything. */
+export const getMoveReceipt = (moveId: number | string) =>
+  staffRequest<{ receipt: ReceiptEnvelope }>(`${spaceMovesPath}/${moveId}/receipt`);
+export const getTargetReceipt = (jobId: string, pairingId: string) =>
+  staffRequest<{ receipt: ReceiptEnvelope }>(`${platformBase}/imports/${jobId}/pairings/${pairingId}/receipt`);
 
 export const getDisclosureClosure = (makerspaceId: number) =>
   staffRequest<PendingClosure>(`${sourceBase(makerspaceId)}/disclosure-closure`);

@@ -58,6 +58,7 @@ type ApiState = {
   exports?: unknown[];
   imports?: unknown[];
   pairings?: unknown[];
+  targetReceipt?: unknown;
   post?: (path: string, options?: RequestInit) => Promise<unknown> | undefined;
 };
 
@@ -71,6 +72,7 @@ function installApi(state: ApiState = {}) {
     if (path.endsWith("/disclosure-approvals")) return Promise.resolve(state.approvals ?? []);
     if (path.endsWith("/exports")) return Promise.resolve(state.exports ?? []);
     if (path.endsWith("/deployment-identity")) return Promise.resolve(deploymentIdentity);
+    if (/\/imports\/[^/]+\/pairings\/[^/]+\/receipt$/.test(path)) return Promise.resolve({ receipt: state.targetReceipt });
     if (path.endsWith("/pairings")) return Promise.resolve(state.pairings ?? []);
     if (path.endsWith("/imports")) return Promise.resolve(state.imports ?? []);
     if (path.endsWith("/identity-decisions")) return Promise.resolve([identity]);
@@ -326,12 +328,13 @@ describe("TenantMigrationPanel cutover", () => {
   });
 
   it("fetches the abort receipt of an aborted target again after a reload", async () => {
-    installApi({ imports: [{ ...completed, target_lifecycle_state: "aborted" }], pairings: [pairing],
-      post: path => path.endsWith("/abort") ? Promise.resolve({ message: "aborted", receipt }) : undefined });
+    // Read, not aborted a second time (screens-01b-r2 F3).
+    installApi({ imports: [{ ...completed, target_lifecycle_state: "aborted" }], pairings: [pairing], targetReceipt: receipt });
     renderPanel();
     await goToStep(5);
     fireEvent.click(await screen.findByRole("button", { name: "Show the abort receipt again" }));
     expect(await screen.findByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+    expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
   });
 
   it("uses persisted ACTIVE state after reload and hides one-way cutover actions", async () => {

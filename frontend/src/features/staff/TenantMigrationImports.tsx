@@ -8,6 +8,7 @@ import {
   abortTarget,
   activateTarget,
   getImport,
+  getTargetReceipt,
   getVerification,
   listImports,
   runImport,
@@ -116,6 +117,7 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
       ]);
     },
   });
+  const storedReceipt = useMutation({ mutationFn: () => getTargetReceipt(job.id, pairing!.id) });
   const cutoverPending = activate.isPending || abort.isPending;
   const importFinalizing = job.status === "materializing" || job.status === "finalizing";
   const lifecycle = job.target_lifecycle_state?.toUpperCase()
@@ -161,13 +163,17 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
               onClick: () => confirmCutover({ title: t`Abort target ${tenantName}`, name: tenantName, consequence: t`Imported target objects will be rolled back.`, onConfirm: () => abort.mutate() }) }} />
         </div>
       ) : null}
+      {pairing && canStopForGood(job, phase) ? <DangerZone title={t`Stop the import of ${tenantName} for good`}
+        consequence={t`It can then never be finished here, and this server signs the abort receipt that lets the old server open the space again.`}
+        action={{ label: t`Stop the import of ${tenantName} for good`, pending: abort.isPending, pendingLabel: t`Stopping the import…`,
+          onClick: () => confirmCutover({ title: t`Stop the import of ${tenantName} for good`, name: tenantName, consequence: t`Anything already copied here is deleted. Take the receipt to the old server.`, onConfirm: () => abort.mutate() }) }} /> : null}
       {job.status === "completed" && !pairing ? <p className="mt-3 text-sm text-warn-ink">{t`Link the matching server pairing before switch-over actions become available.`}</p> : null}
-      <ErrorText error={activate.error ?? abort.error} field="receipt" />
+      <ErrorText error={activate.error ?? abort.error ?? storedReceipt.error} field="receipt" />
       {confirmation}
-      <ReceiptOutput label={t`Target abort receipt — transfer to source`} receipt={abort.data?.receipt} fileName={`target-abort-receipt-${job.id}.json`} />
-      {/* The server answers a repeated abort with the receipt it already issued, so a reload never loses it. */}
-      {phase === "cutover" && lifecycle === "ABORTED" && pairing && !abort.data ? <button className="desk-button mt-3" type="button"
-        disabled={abort.isPending} onClick={() => abort.mutate()}>{abort.isPending ? t`Getting the receipt…` : t`Show the abort receipt again`}</button> : null}
+      <ReceiptOutput label={t`Target abort receipt — transfer to source`} receipt={abort.data?.receipt ?? storedReceipt.data?.receipt} fileName={`target-abort-receipt-${job.id}.json`} />
+      {/* The stored receipt, so a reload never loses it. Reading it aborts nothing (screens-01b-r2 F3). */}
+      {phase === "cutover" && lifecycle === "ABORTED" && pairing && !abort.data && !storedReceipt.data ? <button className="desk-button mt-3" type="button"
+        disabled={storedReceipt.isPending} onClick={() => storedReceipt.mutate()}>{storedReceipt.isPending ? t`Getting the receipt…` : t`Show the abort receipt again`}</button> : null}
     </article> : null}
     {/* Materialising attests to these decisions, so the verify step shows them right above it. */}
     <TenantMigrationIdentityDecisions job={job} active={active && phase !== "cutover" && (job.status === "awaiting_identity" || job.status === "ready")} />
@@ -207,6 +213,13 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
 
 function importRunning(job: ImportJob) {
   return job.status === "pending" || job.status === "materializing" || job.status === "finalizing";
+}
+
+/** A failed or given-up import offers it on every step; one that still waits only at the switch-over. */
+function canStopForGood(job: ImportJob, phase: "import" | "verify" | "cutover") {
+  if (job.target_lifecycle_state === "active" || job.target_lifecycle_state === "aborted") return false;
+  if (job.status === "failed" || job.status === "abandoned") return true;
+  return phase === "cutover" && ["uploading", "pending", "awaiting_identity", "ready"].includes(job.status ?? "pending");
 }
 
 /** Import states in words; one this screen does not know stays readable. */

@@ -10,6 +10,17 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
 
 
+def require_switch_authority(actor, space_id):
+    """Decision 2252: staff limited to one unit switch no module or feature of the space on or off.
+
+    Call it BEFORE the write: `membership.units` and `membership.unit_scoped_staff` are switches too, and once
+    one of them is off nobody counts as limited any more.
+    """
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import require_space_wide
+    require_space_wide(actor, space_id, rbac.Action.MANAGE_MAKERSPACE)
+
+
 def require_switch_off_allowed(space_id, new_features):
     """Refuse a capability change that would strand a live operation."""
     from apps.machines.sessions_state import require_sessions_switch_off_allowed

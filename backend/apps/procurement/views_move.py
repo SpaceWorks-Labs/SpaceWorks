@@ -50,7 +50,7 @@ class ToBuyMoveBaseView(APIView):
 
     def serialize_item(self, pk):
         item = get_object_or_404(receipt_queryset_related(ToBuyItem.objects.all()), pk=pk)
-        return Response(ToBuyItemSerializer(item).data)
+        return Response(ToBuyItemSerializer(item, context={"request": self.request}).data)
 
 
 @extend_schema(tags=["Procurement"])

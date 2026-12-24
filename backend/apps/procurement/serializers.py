@@ -76,6 +76,9 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
     # minimum: 1 - matching the server rule that quantity must be >= 1.
     quantity = serializers.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY, default=1)
     purchase_recorded = serializers.SerializerMethodField()
+    outside_own_unit = serializers.SerializerMethodField(help_text=(
+        "True when your role is limited to one unit and this item was not added by it: "
+        "you cannot mark it bought."))
 
     class Meta:
         model = ToBuyItem
@@ -95,6 +98,7 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "actual_unit_cost",
             "actual_currency",
             "purchase_recorded",
+            "outside_own_unit",
             "purchaser",
             "purchaser_username",
             "ordered_at",
@@ -146,6 +150,17 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
 
         cached = getattr(item, "_purchase_recorded", None)
         return purchase_recorded(item) if cached is None else cached
+
+    def get_outside_own_unit(self, item) -> bool:
+        from apps.procurement import access
+
+        request = self.context.get("request")
+        if request is None:
+            return False
+        known, key = self.context.setdefault("_own_unit_people", {}), (item.makerspace_id, item.kind)
+        if key not in known:
+            known[key] = access.people_of_own_unit(request.user, *key)
+        return known[key] is not None and item.created_by_id not in known[key]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

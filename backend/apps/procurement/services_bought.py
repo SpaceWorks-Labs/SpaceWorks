@@ -9,7 +9,8 @@ Money never moves here: it records that staff already paid.
 Who may record it (#94): inventory rows the Space Manager or the Inventory Manager;
 machine rows the Machine Manager for that machine type or the Space Manager. That is the
 shared finance answer `finance_view(...).may_record(domain, machine_type_id)` plus the
-procurement stream authority. No approval threshold.
+procurement stream authority. No approval threshold. Staff limited to one unit: only items
+their unit added (`access.require_own_unit`).
 """
 
 from django.utils.translation import gettext
@@ -145,6 +146,7 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
         raise ValidationError({"status": gettext("Only an open To-Buy item can be marked bought.")})
     if not access.can_manage_kind(actor, locked.makerspace_id, locked.kind):
         raise PermissionDenied()
+    access.require_own_unit(actor, locked)
     domain, machine_type_id = ledger_scope(locked)
     if not finance_view(actor, locked.makerspace_id).may_record(domain, machine_type_id):
         raise PermissionDenied(gettext("You cannot record spending in this area."))

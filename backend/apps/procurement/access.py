@@ -6,7 +6,7 @@ held by Space Manager + Superadmin) owns both streams; hardware staff
 the printing stream. Visibility and write authority are both keyed off these."""
 from django.utils.translation import gettext
 from django.db.models import Q
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.machines import role_scope
@@ -59,6 +59,28 @@ def can_manage_kind(actor, makerspace_id, kind):
     if kind == PRINTING:
         return rbac.can(actor, rbac.Action.MANAGE_PRINTING, makerspace_id)
     return rbac.can(actor, rbac.Action.EDIT_INVENTORY, makerspace_id)
+
+
+def people_of_own_unit(actor, makerspace_id, kind):
+    """``None`` = the whole space; otherwise the people of the unit this actor's role is limited to."""
+    from apps.makerspaces.staff_limits import visible_user_ids
+
+    action = rbac.Action.MANAGE_PRINTING if kind == PRINTING else rbac.Action.EDIT_INVENTORY
+    return visible_user_ids(actor, makerspace_id, action)
+
+
+def require_own_unit(actor, item):
+    """Decision 2296: spending on an item is recorded by the unit that asked for it, or by whole-space staff.
+
+    An item belongs to the unit of the person who added it. One the system raised has no unit, so it is
+    whole-space only.
+    """
+    people = people_of_own_unit(actor, item.makerspace_id, item.kind)
+    if people is not None and item.created_by_id not in people:
+        error = PermissionDenied()
+        error.detail = {"code": "unit_scope_forbids", "detail": gettext(
+            "This item was not added by your unit, so you cannot mark it bought.")}
+        raise error
 
 
 def machine_type_scope(actor, makerspace_id):

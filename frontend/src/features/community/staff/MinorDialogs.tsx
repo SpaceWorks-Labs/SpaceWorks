@@ -7,10 +7,14 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText, operationId } from "../../guestPasses/api";
 import { communityStaffApi, type Consent, type MinorInput, type MinorProfile } from "../api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { ChangedMinorNotice, changedMinor } from "./ChangedMinorNotice";
 
 const GUARDIAN_FIELDS = ["guardian_name", "guardian_email", "guardian_phone"] as const;
 type GuardianChange = NonNullable<MinorInput["guardian_change"]>;
 type GuardianDraft = Record<(typeof GUARDIAN_FIELDS)[number], string>;
+
+const guardianOf = (minor?: MinorProfile): GuardianDraft => ({ guardian_name: minor?.guardian_name || minor?.guardian_account_name || "",
+  guardian_email: minor?.guardian_email ?? "", guardian_phone: minor?.guardian_phone ?? "" });
 
 /** Only what staff changed (screens-07 F1). A cleared contact is sent with who the guardian is, so nobody is dropped by a blank. */
 function guardianChanges(draft: GuardianDraft, saved: GuardianDraft, linkedAccount: number | null): Partial<MinorInput> {
@@ -44,11 +48,12 @@ function GuardianChangeQuestion({ minor, value, onChange }: {
 }
 
 /** Record a person as a minor, with a birth date or an "under age" declaration, or correct the record of `minor`. */
-export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
+export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSaved }: {
   makerspaceId: number; minor?: MinorProfile; onClose: () => void; onSaved: (profile: MinorProfile) => void;
 }) {
-  const saved: GuardianDraft = { guardian_name: minor?.guardian_name || minor?.guardian_account_name || "",
-    guardian_email: minor?.guardian_email ?? "", guardian_phone: minor?.guardian_phone ?? "" };
+  const [minor, setMinor] = useState(opened);
+  const [changed, setChanged] = useState(false);
+  const saved = guardianOf(minor);
   const [person, setPerson] = useState("");
   const [birth, setBirth] = useState("");
   const [declared, setDeclared] = useState(minor?.declared_under_age ?? false);
@@ -73,16 +78,30 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
     setGuardian({ guardian_name: swap("guardian_name"), guardian_email: email, guardian_phone: swap("guardian_phone") });
     setChange(next);
   };
+  // Someone else saved first: go on from the current record and keep every field staff changed (screens-07 r4 F1).
+  const adopt = (error: unknown) => {
+    const current = changedMinor(error);
+    if (!minor || !current) return;
+    const shown = change === "another_person" ? { ...saved, guardian_name: "", guardian_phone: "" } : saved;
+    const next = guardianOf(current);
+    setGuardian(Object.fromEntries(GUARDIAN_FIELDS.map((name) => [name, guardian[name] === shown[name] ? next[name] : guardian[name]])) as GuardianDraft);
+    if (declared === minor.declared_under_age) setDeclared(current.declared_under_age);
+    setChange(null);
+    setRemoving(false);
+    setMinor(current);
+    setChanged(true);
+  };
   const save = useMutation({
     mutationFn: () => {
       const who = person.trim();
-      const ref: MinorInput = minor ? { user_id: minor.user_id } : /^\d+$/.test(who) ? { user_id: Number(who) } : { user_email: who };
+      const ref: MinorInput = minor ? { user_id: minor.user_id, record_version: minor.record_version } : /^\d+$/.test(who) ? { user_id: Number(who) } : { user_email: who };
       const age: MinorInput = declared ? (minor?.declared_under_age ? {} : { declared_under_age: true }) : birth ? { date_of_birth: birth } : {};
       return communityStaffApi.recordMinor(makerspaceId, { ...ref, ...guardianInput, ...age });
     },
-    onSuccess: onSaved,
+    onMutate: () => setChanged(false), onSuccess: onSaved, onError: adopt,
   });
-  const remove = useMutation({ mutationFn: (userId: number) => communityStaffApi.recordMinor(makerspaceId, { user_id: userId, remove_guardian: true }), onSuccess: onSaved });
+  const remove = useMutation({ mutationFn: (of: MinorProfile) => communityStaffApi.recordMinor(makerspaceId, { user_id: of.user_id, record_version: of.record_version, remove_guardian: true }),
+    onMutate: () => setChanged(false), onSuccess: onSaved, onError: adopt });
   // Without a recorded name the e-mail, else the phone, says who the guardian is (screens-07 r3 F2). A new e-mail asks above.
   const contactGone = saved.guardian_email ? !guardian.guardian_email.trim()
     : saved.guardian_phone ? guardian.guardian_phone.trim() !== saved.guardian_phone.trim() : Boolean(guardian.guardian_name.trim());
@@ -99,6 +118,7 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
     <button type="button" className="desk-button-primary" disabled={!ready || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
   </div>}>
     <div className="grid gap-4">
+      {changed && minor ? <ChangedMinorNotice minor={minor} /> : null}
       {minor ? null : <Field label={t`Their e-mail or account number`} error={errors.on("user_email") ?? errors.on("user_id")}><input className="desk-input" autoComplete="off" value={person} onChange={(event) => setPerson(event.target.value)} /></Field>}
       <Field label={t`Date of birth`} error={errors.on("date_of_birth")}
         hint={minor && !minor.declared_under_age ? t`Leave this blank to keep the recorded date. Only the age is shown afterwards.` : t`Only the age is shown afterwards.`}>
@@ -116,34 +136,45 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
         {minor && (minor.guardian_user_id !== null || GUARDIAN_FIELDS.some((name) => saved[name])) ? <button type="button" className="desk-button-danger-outline min-h-11 justify-self-start" disabled={save.isPending}
           onClick={() => { remove.reset(); setRemoving(true); }}>{t`Remove guardian`}</button> : null}
       </fieldset>
-      {errors.general ? <ErrorText message={errors.general}
+      {errors.general && !changedMinor(save.error) ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? () => save.mutate() : undefined} /> : null}
     </div>
   </Modal>
   {minor ? <ConfirmDialog open={removing} tone="danger" title={t`Remove the guardian of ${ph({ userName: minor.user_name })}?`} confirmLabel={t`Remove guardian`}
     message={t`The guardian's name and contact details are erased and any consent on file ends. The minor is refused until a new guardian signs.`}
-    pending={remove.isPending} error={remove.error} onCancel={() => setRemoving(false)} onConfirm={() => remove.mutate(minor.user_id)} /> : null}</>;
+    pending={remove.isPending} error={remove.error} onCancel={() => setRemoving(false)} onConfirm={() => remove.mutate(minor)} /> : null}</>;
 }
 
 /** A guardian signed on paper or in person: record it against the CURRENT consent text. */
-export function DeskConsentDialog({ makerspaceId, minor, onClose, onSaved }: {
+export function DeskConsentDialog({ makerspaceId, minor: opened, onClose, onSaved }: {
   makerspaceId: number; minor: MinorProfile; onClose: () => void; onSaved: (consent: Consent) => void;
 }) {
+  const [minor, setMinor] = useState(opened);
   const [name, setName] = useState(minor.guardian_name);
   const [accepted, setAccepted] = useState(false);
   const [key] = useState(operationId);
-  const save = useMutation({ mutationFn: () => communityStaffApi.recordConsent(makerspaceId, minor.id, { signed_name: name.trim(), accepted, operation_id: key }), onSuccess: onSaved });
+  const save = useMutation({ mutationFn: () => communityStaffApi.recordConsent(makerspaceId, minor.id, { signed_name: name.trim(), accepted, operation_id: key, record_version: minor.record_version }), onSuccess: onSaved,
+    // Another guardian may be on record now, so whose signature it is has to be confirmed again (screens-07 r4 F1).
+    onError: (error) => {
+      const current = changedMinor(error);
+      if (!current) return;
+      if (name === minor.guardian_name) setName(current.guardian_name);
+      setAccepted(false);
+      setMinor(current);
+    } });
+  const changed = Boolean(changedMinor(save.error));
   const errors = placeFieldErrors(save.error, ["signed_name"], save.error ? guestErrorText(save.error) : "");
   return <Modal open title={t`Desk signature for ${ph({ userName: minor.user_name })}`} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
     <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
     <button type="button" className="desk-button-primary" disabled={!name.trim() || !accepted || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record signature`}</button>
   </div>}>
     <div className="grid gap-4">
+      {changed ? <ChangedMinorNotice minor={minor} /> : null}
       <p className="text-sm text-muted">{t`Use this when the guardian signed the current consent text on paper or in front of you.`}</p>
       <Field label={t`Guardian's full name as signed`} error={errors.on("signed_name")}><input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} /></Field>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
         {t`The guardian read and accepted the current consent text`}</label>
-      {errors.general ? <ErrorText message={errors.general}
+      {errors.general && !changed ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) ? () => save.mutate() : undefined} /> : null}
     </div>
   </Modal>;

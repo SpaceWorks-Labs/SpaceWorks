@@ -1,5 +1,6 @@
 """screens-07 F1 (decision 2206), database-free: correcting a minor's record never drops the guardian or the consent."""
 from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,9 @@ from rest_framework.exceptions import ValidationError
 
 from apps.makerspaces import guardian_change, minors, notifications_guardian
 from apps.makerspaces.serializers_community import MinorRecordInputSerializer
+
+
+SAVED = datetime(2026, 12, 24, 9, 30, 0, 123456, tzinfo=UTC)
 
 
 def _account(pk, name, email="ada@example.org"):
@@ -25,7 +29,7 @@ class _Profile(SimpleNamespace):
 def _profile(**changes):
     return _Profile(**{"guardian_user": None, "guardian_name": "Pat Young", "guardian_email": "pat@example.org",
                        "guardian_phone": "+1 555 0100", "date_of_birth": "2015-03-01", "declared_under_age": False,
-                       "cleared_at": None, "recorded_by": None, "makerspace": SimpleNamespace(pk=1), **changes})
+                       "cleared_at": None, "recorded_by": None, "updated_at": SAVED, "makerspace": SimpleNamespace(pk=1), **changes})
 
 
 @pytest.fixture
@@ -182,3 +186,40 @@ def test_changing_the_only_contact_of_an_unnamed_guardian_ends_the_consent(world
     world.profile = _profile(guardian_name="", **contact)
     world.save(**sent)
     assert world.revoked == [1]
+
+
+# screens-07 r4 F1: a change decided on an older record reconnected a removed guardian or replaced the right one.
+STAFF, CHILD = SimpleNamespace(pk=9), SimpleNamespace(pk=40)
+
+
+def _changes(world, version):
+    space = world.profile.makerspace
+    return {
+        "save": lambda: world.save(guardian_name="Pat Young", guardian_phone="+1 555 0199", record_version=version),
+        "remove": lambda: minors.remove_guardian(STAFF, space, CHILD, version),
+    }
+
+
+@pytest.mark.parametrize("change", ["save", "remove"])
+def test_a_change_on_an_older_record_is_refused_with_the_current_one(world, change):
+    version = guardian_change.record_version(world.profile)
+    world.profile = _profile(guardian_name="Lee Other", updated_at=SAVED + timedelta(seconds=1))
+    with pytest.raises(guardian_change.RecordChanged) as refused:
+        _changes(world, version)[change]()
+    assert (refused.value.status_code, refused.value.error_code) == (409, "stale_minor_version")
+    assert refused.value.profile is world.profile and world.profile.guardian_name == "Lee Other"
+    assert world.revoked == [] and world.audited == []
+    _changes(world, guardian_change.record_version(world.profile))[change]()
+
+
+def test_an_account_read_before_the_lock_is_not_connected_again(world):
+    stranger = _account(5, "Ada Account")  # an API caller without a version; the account left in between
+    with pytest.raises(guardian_change.RecordChanged):
+        world.save(guardian_user=stranger, kept_account_id=5, guardian_phone="+1 555 0199")
+    assert world.guardian() == KEPT and world.revoked == []
+
+
+def test_an_account_merge_is_a_new_version():
+    before = _profile(guardian_user=_account(5, "Ada Account"))
+    after = _profile(guardian_user=_account(6, "Ada Account"))
+    assert guardian_change.record_version(before) != guardian_change.record_version(after)

@@ -12,6 +12,8 @@ export type CommunityPolicy = {
   currency?: string;
 };
 export type MinorProfile = {
+  /** Names this state of the record; a change sent with an older one is refused with a 409 that carries the current record. */
+  record_version?: string;
   id: number; user_id: number; user_name: string; age: number | null; declared_under_age: boolean;
   guardian_user_id: number | null; guardian_account_name?: string; guardian_account_email?: string; guardian_name: string; guardian_email: string; guardian_phone: string;
   consent_state: "valid" | "none"; consent_valid_until: string | null; consent_terms_version: string | null;
@@ -28,6 +30,7 @@ export type MinorInput = {
   guardian_change?: "correction" | "another_person";
   /** Takes the guardian off and ends the consent; sent on its own. */
   remove_guardian?: boolean;
+  record_version?: string;
 };
 export type GuardianTerms = { id: number; version: string; body: string; is_active: boolean; created_at: string; superseded_at: string | null };
 /** The dry run of a publish (decision 2093): live consents that lapse, guardian accounts e-mailed. */
@@ -72,9 +75,9 @@ export const communityStaffApi = {
   minors: (id: number, page: number, only?: number | null) => staffRequest<Paged<MinorProfile>>(`${admin(id)}/minors?page=${page}${only ? `&id=${only}` : ""}`),
   recordMinor: (id: number, input: MinorInput) => staffRequest<MinorProfile>(`${admin(id)}/minors`, json("POST", input)),
   clearMinor: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/clear`, json("POST")),
-  sendGuardianLink: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/guardian-link`, json("POST")),
+  sendGuardianLink: (id: number, minor: MinorProfile) => staffRequest<MinorProfile>(`${admin(id)}/minors/${minor.id}/guardian-link`, json("POST", { record_version: minor.record_version })),
   consents: (id: number, profileId: number) => staffRequest<ConsentHistoryRow[]>(`${admin(id)}/minors/${profileId}/consents`),
-  recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string }) =>
+  recordConsent: (id: number, profileId: number, input: { signed_name: string; accepted: boolean; operation_id?: string; record_version?: string }) =>
     staffRequest<Consent>(`${admin(id)}/minors/${profileId}/consents`, json("POST", input)),
   revokeConsent: (id: number, consentId: number) => staffRequest<Consent>(`${admin(id)}/guardian-consents/${consentId}/revoke`, json("POST")),
   terms: (id: number) => staffRequest<GuardianTerms[]>(`${admin(id)}/guardian-terms`),

@@ -23,19 +23,19 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.guardian_terms_preview import (
     GuardianTermsPublishInputSerializer, GuardianTermsPublishPreviewSerializer, publish_preview,
 )
-from apps.admin_api.minor_guardian_accounts import with_guardian_accounts
+from apps.admin_api.minor_guardian_accounts import MinorChangeView, with_guardian_accounts
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.core.ascii_int import ascii_int
-from apps.makerspaces import community_policy, guardian_link, minors
+from apps.makerspaces import community_policy, guardian_change, guardian_link, minors
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms
 from apps.makerspaces.serializers_community import (
-    CommunityPolicySerializer, ConsentInputSerializer, ConsentSerializer, GuardianTermsSerializer, MinorProfileSerializer, MinorRecordInputSerializer, minors_queryset,
-    user_name,
+    CommunityPolicySerializer, ConsentSerializer, DeskConsentInputSerializer, GuardianTermsSerializer, MinorProfileSerializer,
+    MinorRecordInputSerializer, MinorVersionInputSerializer, minors_queryset, user_name,
 )
 from django.utils.translation import gettext
 
@@ -110,7 +110,7 @@ class CommunityPolicyView(APIView):
             community_policy.update_policy(request.user, space, dict(data.validated_data))).data)
 
 
-class MinorProfileListView(APIView):
+class MinorProfileListView(MinorChangeView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "minor_person_lookup"
@@ -137,7 +137,9 @@ class MinorProfileListView(APIView):
                                "the guardian or ends a consent. Naming a different guardian ends the live consents. "
                                "A new e-mail over a connected account needs `guardian_change` (400 otherwise). "
                                "`remove_guardian` alone takes the guardian off and ends the consents. A guardian known "
-                               "only by e-mail is sent a single-use link to sign online. Audited as "
+                               "only by e-mail is sent a single-use link to sign online. "
+                               "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. "
+                               "Audited as "
                                "membership.minor_recorded or membership.minor_guardian_removed.",
                    request=MinorRecordInputSerializer, responses={201: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id):
@@ -146,15 +148,19 @@ class MinorProfileListView(APIView):
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
         user = _person(request.user, space, values.pop("user_id", None), values.pop("user_email", None))
+        version = values.pop("record_version", None)
+        current = minors.profile_for(space, user)
+        if current is not None:  # before the lookups below, which would hide it behind a 404; again under the lock
+            guardian_change.require_current(current, version)
         if values.pop("remove_guardian", False):
-            removed = minors.remove_guardian(request.user, space, user)
+            removed = minors.remove_guardian(request.user, space, user, version)
             return Response(*with_guardian_accounts(request.user, space, [removed]), status=status.HTTP_201_CREATED)
         guardian_id = values.pop("guardian_user_id", None)
-        current = minors.profile_for(space, user)
         # Keeping the guardian on record is not a lookup: they may have left the space since (screens-07 r2 F2).
         kept = bool(guardian_id and current and current.guardian_user_id == guardian_id)
         guardian = current.guardian_user if kept else _person(request.user, space, guardian_id) if guardian_id else None
-        profile = minors.record_minor(request.user, space, user, guardian_user=guardian, **values)
+        profile = minors.record_minor(request.user, space, user, guardian_user=guardian, record_version=version,
+                                      kept_account_id=guardian_id if kept else None, **values)
         payload, = with_guardian_accounts(request.user, space, [profile])
         return Response({**payload, "guardian_link_sent": guardian_link.send_link(profile)},
                         status=status.HTTP_201_CREATED)
@@ -172,7 +178,7 @@ class MinorClearView(APIView):
         return Response(*with_guardian_accounts(request.user, space, [row]))
 
 
-class MinorGuardianLinkView(APIView):
+class MinorGuardianLinkView(MinorChangeView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "minor_person_lookup"
@@ -181,11 +187,15 @@ class MinorGuardianLinkView(APIView):
                    description="For a guardian recorded by e-mail with no connected account and no current consent (409 "
                                "`guardian_link_not_needed` otherwise). Every earlier link ends. At most five a day per "
                                "record (429 `guardian_link_limit`). `guardian_link_sent` says whether the mail went out. "
+                               "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. "
                                "Audited as membership.minor_guardian_link_resent.",
-                   request=None, responses={200: MinorProfileSerializer, **ERRORS})
+                   request=MinorVersionInputSerializer, responses={200: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        profile, sent = guardian_link.resend(request.user, space, _profile(request.user, space, profile_id).pk)
+        data = MinorVersionInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        profile, sent = guardian_link.resend(request.user, space, _profile(request.user, space, profile_id).pk,
+                                             data.validated_data.get("record_version"))
         payload, = with_guardian_accounts(request.user, space, [profile])
         return Response({**payload, "guardian_link_sent": sent})
 
@@ -208,7 +218,7 @@ def _consent_row(consent, now):
             "is_live": consent.revoked_at is None and consent.valid_until > now}
 
 
-class MinorConsentRecordView(APIView):
+class MinorConsentRecordView(MinorChangeView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="List every guardian consent of a minor",
@@ -226,16 +236,18 @@ class MinorConsentRecordView(APIView):
     @extend_schema(tags=[TAG], summary="Record a guardian's signature taken at the desk",
                    description="Paper or in person, on the CURRENT consent text. 409 `guardian_terms_missing` "
                                "when no text is published; operation_id_reused when an operation ID is replayed with "
-                               "different consent details, actor or terms. Valid for consent_valid_days. Audited.",
-                   request=ConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS})
+                               "different consent details, actor or terms. "
+                               "An older `record_version` is refused with 409 `stale_minor_version` and the `current` record. Valid for consent_valid_days. Audited.",
+                   request=DeskConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        data = ConsentInputSerializer(data=request.data)
+        data = DeskConsentInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
         consent = minors.sign_consent(
             request.user, _profile(request.user, space, profile_id), values["signed_name"], accepted=values["accepted"],
-            method=GuardianConsent.Method.STAFF_RECORDED, operation_id=values.get("operation_id") or None)
+            method=GuardianConsent.Method.STAFF_RECORDED, operation_id=values.get("operation_id") or None,
+            record_version=values.get("record_version"))
         return Response(ConsentSerializer(consent).data, status=status.HTTP_201_CREATED)
 
 

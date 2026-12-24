@@ -10247,6 +10247,10 @@ articles. A text with no German translation shows in English. The contributor ho
   consents IT signed (a desk signature stays), `another_person` replaces the guardian and ends every consent. The connected person can press
   "I'm not the guardian": disconnected at once, audited as `membership.minor_guardian_disconnected`, and the staff who may manage that minor
   get `guardian_declined`, which names no one.
+- **A change to a minor's record names the state it was decided on.** Staff rows carry `record_version` (`guardian_change.record_version`);
+  a save, a guardian removal, a desk signature and a resend send it back, `require_current` compares it under the row lock, and an older one is
+  refused with 409 `stale_minor_version` plus the `current` record, changing nothing. Without it, an account number that was on record before the
+  lock must still be the one on record. The guardian's own "I'm not the guardian" needs no version: it counts only while that account is connected.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is

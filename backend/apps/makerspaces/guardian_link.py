@@ -73,15 +73,17 @@ def send_link(profile):
         return False
 
 
-def resend(actor, makerspace, profile_id):
+def resend(actor, makerspace, profile_id, record_version=None):
     """Send a fresh link for the same guardian; every earlier link ends. Returns (profile, was it sent)."""
     from apps.audit.models import AuditLog
+    from apps.makerspaces.guardian_change import require_current
     from apps.makerspaces.minors import _write_gate, current_consent
 
     _write_gate(makerspace)
     with transaction.atomic():
         lock_makerspace(makerspace.pk, role="write", no_key=True)
         profile = MinorProfile.objects.select_for_update().get(pk=profile_id, makerspace=makerspace)
+        require_current(profile, record_version)
         if (profile.cleared_at is not None or profile.guardian_user_id is not None or not profile.guardian_email
                 or current_consent(profile) is not None):
             raise CommunityError("guardian_link_not_needed", gettext(

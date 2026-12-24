@@ -7,7 +7,7 @@ no model attribute is exposed by accident. The date of birth is NEVER serialized
 from rest_framework import serializers
 
 from apps.makerspaces.community_policy import POLICY_FIELDS
-from apps.makerspaces.guardian_change import ANOTHER_PERSON, GUARDIAN_CHANGES
+from apps.makerspaces.guardian_change import ANOTHER_PERSON, GUARDIAN_CHANGES, record_version
 from apps.makerspaces.minors import age_of, current_consent
 from apps.makerspaces.models import (
     CommunityPolicy, GuardianConsentTerms, MinorProfile, VolunteerCredit, VolunteerHourEntry,
@@ -67,6 +67,9 @@ class MinorRecordInputSerializer(serializers.Serializer):
     remove_guardian = serializers.BooleanField(
         required=False, default=False,
         help_text="Take the guardian off an existing record. Ends every live consent. Send no other change with it.")
+    record_version = serializers.CharField(
+        required=False, max_length=80, help_text="`record_version` of the record this was decided on. An older one is "
+                                                 "refused with 409 `stale_minor_version` and the `current` record.")
 
     def validate(self, attrs):
         if not (attrs.get("user_id") or attrs.get("user_email")):
@@ -86,6 +89,16 @@ class ConsentInputSerializer(serializers.Serializer):
     operation_id = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
 
+class MinorVersionInputSerializer(serializers.Serializer):
+    record_version = serializers.CharField(
+        required=False, max_length=80, help_text="`record_version` of the record this was decided on. An older one is "
+                                                 "refused with 409 `stale_minor_version` and the `current` record.")
+
+
+class DeskConsentInputSerializer(MinorVersionInputSerializer, ConsentInputSerializer):
+    pass
+
+
 class GuardianLinkInputSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=512, help_text="The `#guardian=` part of the e-mailed link.")
 
@@ -101,6 +114,7 @@ class ConsentSerializer(serializers.Serializer):
 
 class MinorProfileSerializer(serializers.Serializer):
     id = serializers.IntegerField()
+    record_version = serializers.CharField(help_text="Send it back with a change; it names this state of the record.")
     user_id = serializers.IntegerField()
     user_name = serializers.CharField()
     age = serializers.IntegerField(allow_null=True, help_text="Whole years; null when only 'under age' was declared.")
@@ -146,7 +160,7 @@ def user_name(user, *, include_username=True):
 
 def staff_minor_payload(profile):
     consent = current_consent(profile)
-    return {"id": profile.pk, "user_id": profile.user_id, "user_name": user_name(profile.user),
+    return {"id": profile.pk, "record_version": record_version(profile), "user_id": profile.user_id, "user_name": user_name(profile.user),
             "age": age_of(profile), "declared_under_age": profile.declared_under_age,
             "guardian_user_id": profile.guardian_user_id, "guardian_account_name": user_name(profile.guardian_user),
             "guardian_account_email": "",  # filled by `with_guardian_accounts` for a viewer who may read it

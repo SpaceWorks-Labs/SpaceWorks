@@ -150,3 +150,23 @@ def test_staff_of_another_unit_or_space_cannot_send_the_link(mails):
     space, staff, _profile = _by_mail("guardian-elsewhere")
     assert _staff(staff).post(_url("admin-minor-guardian-link", space, theirs.pk)).status_code == 404
     assert _staff(world.far.user).post(url).status_code in (403, 404) and mails == []
+
+
+# screens-07 r4 F1
+def test_an_old_dialog_neither_reconnects_nor_signs_nor_sends(mails):
+    space, staff, child, profile, stranger = _connected("guardian-stale")
+    url, client = _url("admin-minors", space), _staff(staff)
+    old = client.get(url).data["results"][0]["record_version"]
+    assert _staff(stranger).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
+    phone = {"user_id": child.pk, "guardian_user_id": stranger.pk, "guardian_phone": "+14155550123", "record_version": old}
+    late = client.post(url, phone, format="json")
+    assert (late.status_code, str(late.data["code"])) == (409, "stale_minor_version")
+    assert late.data["current"]["guardian_user_id"] is None and late.data["current"]["record_version"] != old
+    signed = client.post(_url("admin-minor-consents", space, profile.pk),
+                         {"signed_name": "Pat", "accepted": True, "record_version": old}, format="json")
+    sent = client.post(_url("admin-minor-guardian-link", space, profile.pk), {"record_version": old}, format="json")
+    removed = client.post(url, {"user_id": child.pk, "remove_guardian": True, "record_version": old}, format="json")
+    assert [row.status_code for row in (signed, sent, removed)] == [409] * 3 and mails == []
+    profile.refresh_from_db()
+    assert (profile.guardian_user_id, profile.guardian_email, profile.guardian_phone) == (None, "pat@example.org", "")
+    assert minors.current_consent(profile) is None

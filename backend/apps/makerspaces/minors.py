@@ -18,7 +18,9 @@ from rest_framework.exceptions import APIException, ValidationError
 from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
-from apps.makerspaces.guardian_change import ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction, same_guardian
+from apps.makerspaces.guardian_change import (
+    ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction, require_current, same_guardian,
+)
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
 from django.utils.translation import gettext
 
@@ -115,11 +117,13 @@ def _revoke_live(actor, profile, reason, **signed):
 
 
 def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_age=False, guardian_user=None,
-                 guardian_name=None, guardian_email=None, guardian_phone=None, guardian_change=None):
+                 guardian_name=None, guardian_email=None, guardian_phone=None, guardian_change=None,
+                 record_version=None, kept_account_id=None):
     """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record.
 
     On an update everything not sent stays as it is, the birth date or declaration included; see `guardian_after_edit`.
     `guardian_change` answers whether a new address is a "correction" or "another_person" (decision 2291).
+    `record_version` and `kept_account_id` are what the caller read: an older record is refused with a 409.
     """
     policy = policy_for(makerspace)
     if date_of_birth:
@@ -133,6 +137,8 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         lock_makerspace(makerspace.pk, role="write", no_key=True)
         profile = MinorProfile.objects.select_for_update().filter(makerspace=makerspace, user=user).first()
         created = profile is None
+        if not created:
+            require_current(profile, record_version, kept_account_id)
         profile = profile or MinorProfile(makerspace=makerspace, user=user)
         if date_of_birth or declared_under_age:
             profile.date_of_birth = date_of_birth or ""
@@ -157,7 +163,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
     return profile
 
 
-def remove_guardian(actor, makerspace, user):
+def remove_guardian(actor, makerspace, user, record_version=None):
     """The only way a guardian leaves a record with nobody in their place. Ends every live consent; audited."""
     _write_gate(makerspace)
     with transaction.atomic():
@@ -166,6 +172,7 @@ def remove_guardian(actor, makerspace, user):
             makerspace=makerspace, user=user, cleared_at__isnull=True).first()
         if profile is None:
             raise ValidationError({"remove_guardian": gettext("This person is not recorded as a minor here.")})
+        require_current(profile, record_version)
         if profile.guardian_user_id or profile.guardian_name or profile.guardian_email or profile.guardian_phone:
             revoked = _revoke_live(actor, profile, "guardian_removed")
             profile.guardian_user = None
@@ -217,7 +224,7 @@ def publish_terms(actor, makerspace, body, version):
     return terms
 
 
-def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=None, now=None):
+def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=None, now=None, record_version=None):
     """Record a guardian's e-signature on the current terms.
 
     `method="guardian_account"`: the actor IS the profile's guardian account. `method="staff_recorded"`: staff
@@ -245,6 +252,7 @@ def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=
                         or replay.method != method or replay.terms_id != terms.pk):
                     raise CommunityError("operation_id_reused", gettext("That operation id belongs to a different record."), 409)
                 return replay
+        require_current(row, record_version)
         valid_days = policy_for(makerspace).consent_valid_days
         consent = GuardianConsent.objects.create(
             profile=row, makerspace=makerspace, terms=terms, terms_version=terms.version, method=method,

@@ -11,10 +11,35 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace
+from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.models import GuardianConsent, MinorProfile
 
 CORRECTION, ANOTHER_PERSON = "correction", "another_person"
 GUARDIAN_CHANGES = (CORRECTION, ANOTHER_PERSON)
+
+
+class RecordChanged(CommunityError):
+    """The record was saved after the caller read it. `profile` is the current one, for the 409 answer."""
+
+    def __init__(self, profile):
+        super().__init__("stale_minor_version", gettext(
+            "Someone else changed this record, so nothing was saved. Check the current record and try again."), 409)
+        self.profile = profile
+
+
+def record_version(profile):
+    """Names one saved state. The account is in it too, because an account merge moves it without a save."""
+    return f"{profile.guardian_user_id or 0}.{profile.updated_at.isoformat()}"
+
+
+def require_current(profile, version, kept_account_id=None):
+    """Refuse a change made on an older record (screens-07 r4 F1). The caller holds the row lock.
+
+    Without a version (an API caller) the guardian account it kept must at least still be the one on record.
+    """
+    if (version and version != record_version(profile)) or (
+            kept_account_id is not None and profile.guardian_user_id != kept_account_id):
+        raise RecordChanged(profile)
 
 
 def _folded(value):

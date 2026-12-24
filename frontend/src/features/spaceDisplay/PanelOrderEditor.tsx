@@ -35,12 +35,13 @@ export function PanelOrderEditor<K extends string>({ all, value, label, onChange
   }, [moved, position]);
   const move = (key: K, index: number, up: boolean) => { setMoved({ key, up }); onChange(moveItem(value, index, up ? index - 1 : index + 1)); };
   const rest = all.filter((key) => !value.includes(key));
-  const toggle = (key: K, on: boolean) => onChange(on ? [...value, key] : value.filter((k) => k !== key));
+  // r2 F9: any other change ends the arrow move, so focus never jumps back to that arrow later.
+  const toggle = (key: K, on: boolean) => { setMoved(null); onChange(on ? [...value, key] : value.filter((k) => k !== key)); };
   return <fieldset className="grid gap-1"><legend className="text-sm font-semibold text-ink">{legend}</legend>
     <ol className="grid gap-1">
       {value.map((key, index) => <li key={key} draggable onDragStart={() => setDragging(index)} onDragEnd={() => setDragging(null)}
         onDragOver={(event) => event.preventDefault()}
-        onDrop={() => { if (dragging !== null) onChange(moveItem(value, dragging, index)); setDragging(null); }}
+        onDrop={() => { setMoved(null); if (dragging !== null) onChange(moveItem(value, dragging, index)); setDragging(null); }}
         className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-panel px-2">
         <GripVertical aria-hidden="true" size={18} className="shrink-0 cursor-grab text-muted" />
         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-sm">

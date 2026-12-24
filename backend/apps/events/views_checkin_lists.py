@@ -7,6 +7,7 @@ from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
 
 from . import checkin_lists, event_authority
+from .door_names import mask_person
 from .hackathons.api_base import ProgrammeCommandThrottle, ProgrammeView
 from .hackathons.api_schema import ERRORS
 from .models import EventRegistration
@@ -21,10 +22,7 @@ TAGS = ["Event check-in lists"]
 
 def masked(request, event, row):
     """A superadmin without an open PII window for this space sees the name masked (#114.1)."""
-    from apps.accounts.pii_presentation import mask_data, pii_visible
-    if not pii_visible(request.user, event.makerspace_id):
-        mask_data(row, ("name",))
-    return row
+    return mask_person(request.user, event.makerspace_id, row)
 
 
 class ListView(ProgrammeView):

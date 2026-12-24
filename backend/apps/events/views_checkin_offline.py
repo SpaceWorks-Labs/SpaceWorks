@@ -2,6 +2,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.models import EventCheckInEvent
 from apps.events.serializers_checkin_offline import (
@@ -41,8 +42,10 @@ class EventOfflineRosterView(APIView):
         responses={200: OfflineRosterResponseSerializer, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
+        event = _manageable_event(request.user, pk, CHECK_IN)
+        require_pii_access(request.user, event.makerspace_id)  # a masked roster is useless (decision 2312)
         payload = issue_roster(
-            _manageable_event(request.user, pk, CHECK_IN),
+            event,
             actor=request.user,
             kind="staff",
         )

@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.openapi_errors import errors
 
 from . import badge_desk, badge_prints, unit_scope
+from .door_names import mask_badges
 from .event_permissions import CHECK_IN
 from .id_cards_views import organiser_event
 from .models import EventRegistration
@@ -79,8 +80,8 @@ class EventBadgeDeskView(APIView):
                                              pk=registration_id, event=event)
             unit_scope.require(request.user, event.makerspace_id, registration.member_id)
             badge_prints.check_print_start(event)
-        response = Response(badge_desk.desk_payload(event, registration=registration, status_set=status_set,
-                                                    actor=request.user))
+        payload = badge_desk.desk_payload(event, registration=registration, status_set=status_set, actor=request.user)
+        response = Response(mask_badges(request.user, event.makerspace_id, payload))
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
@@ -98,7 +99,8 @@ class EventBadgeDeskView(APIView):
         require_live_output(event)
         registration = scanned_registration(event, request.data, request.user)
         badge_prints.check_print_start(event)
-        response = Response(badge_desk.desk_payload(event, registration=registration, scanned=True))
+        payload = badge_desk.desk_payload(event, registration=registration, scanned=True)
+        response = Response(mask_badges(request.user, event.makerspace_id, payload))
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 

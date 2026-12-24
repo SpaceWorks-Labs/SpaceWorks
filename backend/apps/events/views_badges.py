@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import EDIT_DETAILS, CHECK_IN
@@ -69,6 +70,7 @@ class EventBadgePdfView(APIView):
     )
     def post(self, request, pk):
         event = _manageable_event(request.user, pk, CHECK_IN)
+        require_pii_access(request.user, event.makerspace_id)  # a masked badge is useless (decision 2312)
         serializer = BadgePdfRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if not event_authority.can_manage_grants(request.user, event):

@@ -5,6 +5,7 @@ from rest_framework.exceptions import NotFound
 from apps.events import event_authority
 from apps.events.checkin_policy import download_is_open
 from apps.events.checkin_roster import host_waiver_state
+from apps.events.door_names import mask_person
 from apps.events.event_permissions import CHECK_IN
 from apps.events.models_attendance import EventCheckInEvent
 from apps.events.models_registration import EventRegistration
@@ -36,12 +37,12 @@ def resolve(event, payload, *, actor, prepared_scope=None):
     registration.event = event
     require_eligible(event, registration)
     attendance = EventCheckInEvent.objects.filter(registration=registration).order_by("-recorded_at", "-pk").first()
-    return {"registration_id": registration.pk, "member_id": registration.member_id,
+    return mask_person(actor, event.makerspace_id, {"registration_id": registration.pk, "member_id": registration.member_id,
             "name": registration.name, "status": registration.status,
             "attended_at": attendance.attended_at if attendance and registration.status == "attended" else None,
             "ticket_type_name": registration.ticket_type.name if registration.ticket_type_id else None,
             "host_waiver_state": host_waiver_state(registration),
-            "confirmable": registration.status == "registered", "credential_generation": credential.generation}
+            "confirmable": registration.status == "registered", "credential_generation": credential.generation})
 
 
 def confirm(event_id, payload, *, actor, operation_id, credential_generation):

@@ -1,4 +1,5 @@
 """Source-backed hardware lifecycle and financial notices."""
+from django.utils.html import escape
 from django.utils.translation import gettext, gettext_noop
 
 from apps.integrations.notification_links import local_link
@@ -19,6 +20,20 @@ KEYS = {"submitted": "request_received", "accepted": "request_accepted",
 
 def request_revision(row):
     return revision(row.status, row.updated_at, row.return_due_at)
+
+
+def requester_message(row, event):
+    """The person's own message. A space may reword it, but a refusal always carries its reason (decision 2266)."""
+    rendered = render(row.makerspace, "hardware", "requester", KEYS[event], hardware_context(row, staff=False))
+    reason = row.rejection_reason.strip() if event == "rejected" else ""
+    if not reason:
+        return rendered
+    line = gettext("Reason: %(reason)s") % {"reason": reason}
+    if reason not in rendered["text_body"]:
+        rendered = {**rendered, "text_body": f"{rendered['text_body'].rstrip()}\n\n{line}"}
+    if rendered["html_body"] and escape(reason) not in rendered["html_body"]:
+        rendered = {**rendered, "html_body": f"{rendered['html_body']}<p>{escape(line)}</p>"}
+    return rendered
 
 
 def eligible(envelope):
@@ -55,7 +70,7 @@ def eligible(envelope):
 @safe_adapter
 def notify_request(row, event, room_text=None, provenance=None, send_id=""):
     type(row).objects.select_for_update().get(pk=row.pk)
-    own = render(row.makerspace, "hardware", "requester", KEYS[event], hardware_context(row, staff=False))
+    own = requester_message(row, event)
     # Bearer URLs are never channel content. All account delivery navigates to the
     # authenticated member page; existing templates keep their editable wording.
     link = local_link(row.makerspace, "member")

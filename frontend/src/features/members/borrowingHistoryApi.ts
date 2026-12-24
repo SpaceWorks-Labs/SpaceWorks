@@ -17,6 +17,8 @@ export type OwnBorrowing = {
   can_renew?: boolean; renewal_refusal?: string | null;
   /** Renewals this loan may still take; null when renewals are off (#234). */
   renewals_left?: number | null;
+  /** Why staff refused it (decision 2266); blank for every other status. */
+  rejection_reason?: string;
 };
 export type OwnBorrowingPage = { count: number; next: string | null; previous: string | null; results: OwnBorrowing[] };
 

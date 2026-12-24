@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
-import { ErrorText } from "../../../components/ui";
+import { ErrorText, Field } from "../../../components/ui";
 import { formatLocale } from "../../../lib/format";
 import { submitForm } from "./QueuesModalShared";
 import type { FormModalProps, RejectRequestValues, ReturnDueValues } from "./QueuesModalTypes";
@@ -75,10 +75,9 @@ export function RejectRequestModal({ row, open, pending, error, onClose, onSubmi
   return (
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Reject request #${ph({ id: row.id })}` : t`Reject request`} formId="reject-request-form" pending={pending} submitLabel={t`Reject request`} danger>
       <form id="reject-request-form" className="grid gap-3" onSubmit={(event) => submitForm(event, submitReject)}>
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium text-ink">{t`Reason`}</span>
+        <Field label={t`Reason`} hint={t`The person who asked sees this.`}>
           <textarea className="desk-input min-h-24 w-full resize-y" value={reason} disabled={pending} onChange={(event) => setReason(event.target.value)} />
-        </label>
+        </Field>
         <ErrorText message={validationError || error} />
       </form>
     </RequestFlowDialog>

@@ -57,6 +57,12 @@ describe("account-only borrowing history", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("shows why staff said no (journeys-leads-2 F4)", async () => {
+    read = () => Promise.resolve({ count: 1, next: null, previous: null, results: [{ ...row(), status: "rejected", rejection_reason: "The drill is out for repair." }] });
+    show();
+    expect(await screen.findByText(/The drill is out for repair\./)).toBeVisible();
+  });
+
   it("paginates beyond a first page and resets pagination when the history view changes", async () => {
     read = path => Promise.resolve({ count: 25, next: null, previous: null, results: [row(path.includes("page=2") ? "Older drill" : "Recent drill")] });
     show();

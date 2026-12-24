@@ -278,3 +278,15 @@ def test_renewals_switch_off_refuses_every_active_row(own_history):
     row.save(update_fields=["return_due_at"])
     item = next(i for i in w.client.get(w.url).data["results"] if i["id"] == row.pk)
     assert item["can_renew"] is False and item["renewal_refusal"] == "renewals_off"
+
+
+def test_a_refused_request_carries_the_reason_staff_gave_to_its_owner_only(own_history):
+    # Decision 2266: it was stored and audited, and the person who asked never read it.
+    w = own_history
+    refused = request_row(w, status="rejected")
+    refused.rejection_reason = "Out for repair until March."
+    refused.save(update_fields=["rejection_reason"])
+    waiting = request_row(w, status="pending_approval")
+    rows = {row["id"]: row["rejection_reason"] for row in w.client.get(w.url).data["results"]}
+    assert rows == {refused.pk: "Out for repair until March.", waiting.pk: ""}
+    assert "Out for repair" not in json.dumps(authenticated_client(w.other).get(w.url).data)

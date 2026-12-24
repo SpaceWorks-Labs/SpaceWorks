@@ -30,6 +30,7 @@ export function BorrowingHistoryList({ rows, withdraw, space }: { rows: OwnBorro
             ? <span className="text-sm text-muted">{row.renewals_left === 1 ? t`1 renewal left` : t`${ph({ renewalsLeft: row.renewals_left })} renewals left`}</span> : null}
         </div>
       </header>
+      {row.rejection_reason ? <p className="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]"><strong>{t`Reason from staff:`}</strong> {row.rejection_reason}</p> : null}
       <dl className="grid gap-2 text-sm text-muted sm:grid-cols-2">
         <div><dt className="font-semibold text-ink">{t`Requested`}</dt><dd>{date(row.created_at)}</dd></div>
         {row.issued_at || row.checked_out_at ? <div><dt className="font-semibold text-ink">{t`Handed over`}</dt><dd>{date((row.issued_at || row.checked_out_at)!)}</dd></div> : null}

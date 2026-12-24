@@ -1,7 +1,6 @@
 """Verified account-less hardware email stays on the existing email-only path."""
 from apps.accounts import rbac
 from apps.integrations.delivery_sources import DeliverySource, register
-from apps.integrations.email_templates import hardware_context, render
 from apps.integrations.notification_catalog import is_notification_enabled
 from apps.integrations.notification_rules import is_requester_muted
 from apps.notifications.preferences import mandatory_email
@@ -12,7 +11,7 @@ KIND = "hardware.verified_contact"
 
 def prepare(log):
     from apps.makerspaces.servability import is_servable
-    from .notifications_p2_requests import KEYS, request_revision
+    from .notifications_p2_requests import KEYS, request_revision, requester_message
     row = rbac.scope_notification_policy(HardwareRequest.objects.all(), makerspace_id=log.makerspace_id).filter(
         pk=log.source_id, requester_contact_verified=True).first()
     if row is None or not row.anonymous_idempotency_key_fingerprint or not is_servable(log.makerspace):
@@ -26,7 +25,7 @@ def prepare(log):
     ):
         return False
     from apps.integrations.delivery_content import render as set_content
-    rendered = render(row.makerspace, "hardware", "requester", key, hardware_context(row, staff=False))
+    rendered = requester_message(row, log.event)
     set_content(log, to_email=row.requester_contact_email, subject=rendered["subject"],
                 text_body=rendered["text_body"], html_body=rendered["html_body"])
     return True

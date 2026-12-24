@@ -148,7 +148,7 @@ CALLERS = (
     ('apps/hardware_requests/notifications_p2_reminders.py::deliver', 'a4495b409a35a5720d7fc2650be3b575824c6b2b7e156e9992987031a85d36e7'),
     ('apps/hardware_requests/notifications_p2_reports.py::notify_report', '55a1a5f1396eaef8dd00bdadd34eb8c8d82377a16e40976bd393031023f09980'),
     ('apps/hardware_requests/notifications_p2_requests.py::notify_charge', 'd0fff7f9282354868ab3eb7f85f4f0c482292031cc30ca5c9be8672c40e943a6'),
-    ('apps/hardware_requests/notifications_p2_requests.py::notify_request', 'f4e557c9be03c39d0cb5775dc1311159cd21c98acfdc72cc447332a752af0ad2'),
+    ('apps/hardware_requests/notifications_p2_requests.py::notify_request', '9311609bcf58ab3f864fe08991fb1495ae2052b74cdd8efe160ebdb5223c687a'),
     ('apps/hardware_requests/notifications_p2_requests.py::notify_waiver', 'd6dd83d1d681d12f8ce0ded5882fb27e8f5a86e30bcb7e958cf3e396e75f4e90'),
     ('apps/hardware_requests/pickup_reminders.py::notify_pickup_expiring', '31f56a989c389c2f3353f0d563735f343247684ff2f547040e9895434fe6f952'),
     ('apps/hardware_requests/request_workflow.py::submit_request', '214f8dbffbd07c38e9ea1128a9811e983ab7458d51e0c109cf1062c2120f5532'),

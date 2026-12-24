@@ -23,6 +23,8 @@ class OwnBorrowingHistorySerializer(PublicRequestStatusSerializer):
     issued_at = serializers.DateTimeField(read_only=True, allow_null=True)
     return_due_at = serializers.DateTimeField(read_only=True, allow_null=True)
     closed_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    rejection_reason = serializers.SerializerMethodField(
+        help_text="Why staff refused the request, as the person was told; blank for every other status.")
     items = OwnBorrowingItemSerializer(many=True, read_only=True)
     returns = OwnReturnDateSerializer(source="returnevent_set", many=True, read_only=True)
     source = serializers.SerializerMethodField()
@@ -60,6 +62,9 @@ class OwnBorrowingHistorySerializer(PublicRequestStatusSerializer):
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_renewal_refusal(self, row) -> str | None:
         return self._renewal(row)[1]
+
+    def get_rejection_reason(self, row) -> str:
+        return row.rejection_reason if row.status == "rejected" else ""
 
     def get_source(self, row) -> str:
         loan = getattr(row, "public_tool_loan", None)

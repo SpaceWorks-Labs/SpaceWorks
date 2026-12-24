@@ -21,8 +21,8 @@ def context_locked(event, actor, locks):
 def promote_event_locked(*, event, actor, locks):
     ctx = context_locked(event, actor, locks)
     if ctx is not None:
-        from .admission_promotion import promote_locked
-        return promote_locked(ctx)
+        from .admission_promotion import promote_after_release
+        return promote_after_release(ctx)
 
 
 def cancel_registration_locked(*, event, registration, actor, member_cancel, locks):
@@ -51,8 +51,8 @@ def cancel_registration_locked(*, event, registration, actor, member_cancel, loc
         cohort.state, cohort.version = "withdrawn", cohort.version + 1
         cohort.save()
         record(ctx, "cohort_event_cancelled", cohort, version=cohort.version)
-    from .admission_promotion import promote_locked
-    promote_locked(ctx, exclude_application_ids=tuple(a.pk for a in applications))
+    from .admission_promotion import promote_after_release
+    promote_after_release(ctx, exclude_application_ids=tuple(a.pk for a in applications))
     registration.refresh_from_db()
     return True
 

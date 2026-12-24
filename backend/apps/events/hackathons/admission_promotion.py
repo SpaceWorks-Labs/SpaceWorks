@@ -1,7 +1,10 @@
 """Automatic FIFO offers share the exact reviewed decision release service."""
+import logging
+
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Coalesce
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
@@ -17,6 +20,18 @@ from .review_models import ApplicationDecision, ApplicationDecisionBatch
 
 SKIPPABLE = ("review_coverage_required", "roster_changed", "invalid_transition", "decision_already_staged",
              "event_date_changed", "capacity_full", "host_waiver_required", "admission_mapping_conflict")
+
+logger = logging.getLogger(__name__)
+
+
+def promote_after_release(ctx, **options):
+    """Promotion that follows a freed place. A refusal covering the whole event keeps that change."""
+    try:
+        with transaction.atomic():
+            return promote_locked(ctx, **options)
+    except (APIException, Http404):
+        logger.warning("Waitlist promotion refused for event %s", ctx.event.pk, exc_info=True)
+    return {"offered": 0, "skipped": []}
 
 
 def waitlist_in_order(event):

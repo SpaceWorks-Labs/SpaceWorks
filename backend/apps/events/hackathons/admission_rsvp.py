@@ -105,8 +105,8 @@ def rsvp(*, event_id, actor, data, application_id=None):
                     from .team_workflow import create_solo_locked
                     create_solo_locked(ctx, app)
         if decision != "accept":
-            from .admission_promotion import promote_locked
-            promote_locked(ctx, exclude_application_ids=tuple(a.pk for a in applications))
+            from .admission_promotion import promote_after_release
+            promote_after_release(ctx, exclude_application_ids=tuple(a.pk for a in applications))
         ctx.finish("application", app.pk)
         return app
 
@@ -130,8 +130,8 @@ def withdraw(*, event_id, actor, data):
         if cohort:
             cohort.state, cohort.version = "withdrawn", cohort.version + 1
             cohort.save()
-        from .admission_promotion import promote_locked
-        promote_locked(ctx, exclude_application_ids=tuple(a.pk for a in applications))
+        from .admission_promotion import promote_after_release
+        promote_after_release(ctx, exclude_application_ids=tuple(a.pk for a in applications))
         ctx.finish("application", app.pk)
         return app
 

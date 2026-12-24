@@ -1,12 +1,9 @@
 """Scheduled expiry and FIFO promotion; G registers source-gated task entry points."""
-import logging
 from contextlib import ExitStack, contextmanager
 from django.db import transaction
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
-from rest_framework.exceptions import APIException
 from apps.core.lock_order import lock_makerspace_rows
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
@@ -16,8 +13,6 @@ from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
 from .admission_transactions import CommandContext, admission_enabled, lock_accounts, lock_domain_parents, record
 from .capacity_admission import occupancy
-
-logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -75,13 +70,8 @@ def expire_due(*, event_id, limit=100):
             if cohort:
                 cohort.state, cohort.version = "expired", cohort.version + 1
                 cohort.save()
-        from .admission_promotion import promote_locked
-        try:
-            with transaction.atomic():
-                promote_locked(ctx)
-        except (APIException, Http404):
-            # A refusal that covers the whole event must not undo the expiry it follows.
-            logger.warning("Waitlist promotion refused after expiry for event %s", event_id, exc_info=True)
+        from .admission_promotion import promote_after_release
+        promote_after_release(ctx)
     return expired
 
 

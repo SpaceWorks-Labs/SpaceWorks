@@ -78,7 +78,7 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
       {current.programme.capabilities['events.volunteering'] ? <Route path="shifts" element={<ContributorShifts scope={scope} />} /> : null}
       <Route path="presentation" element={<PhotoChoice makerspaceId={scope.makerspaceId} eventId={scope.eventId} eventName={t`this event`} actorId={accountId} />} />
       <Route path="resume" element={<EventResumePanel scope={scope} />} />
-      <Route path="*" element={<p role="status">{t`This part of the programme is unavailable. Choose an available step above.`}</p>} />
+      <Route path="*" element={<p>{t`This part of the programme is unavailable. Choose an available step above.`}</p>} />
     </Routes>
   </div>
 }

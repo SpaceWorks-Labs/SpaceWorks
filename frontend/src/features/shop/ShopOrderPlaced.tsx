@@ -4,6 +4,7 @@ import { Receipt } from "lucide-react";
 
 import { RouteLink } from "../../components/ui/RouteLink";
 import { isUnpaid, shopMoney, type ShopBuyerOrder } from "./shopApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type Placed = { order: ShopBuyerOrder; status_token: string; signedIn: boolean; paymentNotOpened?: boolean };
 
@@ -43,7 +44,8 @@ export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?
       : t`We couldn't open the payment page. Pay at the desk when you collect.`)
       : guestOnline ? t`We couldn't open the payment page. Your order is held until ${ph({ held })}. Pay online from your order page or at the desk before then.`
         : t`We couldn't open the payment page. Your order is held until ${ph({ held })}. Pay at the desk before then.`;
-  return <div role="status" className="grid gap-3">
+  // The result, the payment line and the pickup code speak once through the page announcer (aud-a11y-r3 F1).
+  return <div className="grid gap-3"><LiveStatus as="div" className="grid gap-3">
     <p className="flex items-center gap-2 title-section"><Receipt aria-hidden="true" size={20} />{paid ? t`Your earlier order` : t`Order placed`}</p>
     <p>{paid ? (order.status === "collected" ? t`This order is already paid and collected.` : t`This order is already paid. Collect it at the desk with this code.`)
       : settled && order.status === "collected" ? t`Nothing to pay. This order has been collected.`
@@ -52,7 +54,7 @@ export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?
       <p className="text-sm text-muted">{t`Your pickup code`}</p>
       <p className="code-text text-3xl font-semibold tracking-widest text-ink">{order.pickup_code}</p>
       {held && !settled ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ expiresAt: held })}.`}</p> : null}
-    </div>
+    </div></LiveStatus>
     <p className="text-sm text-muted">{placed.signedIn ? t`Your orders are listed in your member area.` : t`We emailed you this code and a link to follow your order.`}</p>
     <div className="flex flex-wrap gap-2">
       {placed.signedIn && placed.paymentNotOpened && due ? <RouteLink href={path("member/payments")} className="desk-button-brand min-h-11">{t`Pay from your payments page`}</RouteLink> : null}

@@ -19,6 +19,10 @@ import ts from "typescript";
  * `status` (`role={error ? "alert" : "status"}`), and an `aria-live` that may be `polite` or `assertive`, count as one
  * site per element; (b) a site after an early `return null` (or a bare `return`) in its function counts, and so does a
  * site at a component's root when the same file renders that component conditionally.
+ *
+ * aud-a11y-r3 F1: (c) across files. A component whose root holds a status site is looked up in every other module;
+ * if one of them mounts `<Name>` conditionally, the site counts in the component's own file. Any earlier `return`
+ * (`undefined`, `<></>`, `<Other />`) counts as an early exit, not only `return null`.
  */
 /** Every string literal in an attribute value, so `role={error ? "alert" : "status"}` is seen (aud-a11y-r2 F4 a). */
 function literals(value: ts.Node): string[] {
@@ -42,6 +46,8 @@ function isLiveAttribute(node: ts.JsxAttributeLike): boolean {
 function isStatusElement(node: ts.Node): node is ts.JsxOpeningElement | ts.JsxSelfClosingElement {
   if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return false;
   if (node.tagName.getText() === "LiveStatus") return false;
+  // The announcer's own region (EmptyState's LiveAnnouncer) is the always-mounted node every message goes to.
+  if (node.attributes.properties.some(item => ts.isJsxAttribute(item) && item.name.getText() === "data-live-announcer")) return false;
   const role = node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText() === "role");
   const roleValue = role && ts.isJsxAttribute(role) && role.initializer
     ? ts.isJsxExpression(role.initializer) ? role.initializer.expression : role.initializer : undefined;
@@ -77,11 +83,11 @@ function walkUp(site: ts.Node): { conditional: boolean; boundary: ts.Node | null
 const isFunction = (node: ts.Node): node is ts.FunctionLikeDeclaration => ts.isArrowFunction(node)
   || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isMethodDeclaration(node);
 
-/** An empty `return` or `return null` somewhere in `node`, not inside a nested function. */
-function returnsNothing(node: ts.Node): boolean {
-  if (ts.isReturnStatement(node)) return !node.expression || node.expression.kind === ts.SyntaxKind.NullKeyword;
+/** Any `return` somewhere in `node`, not inside a nested function: `null`, `undefined`, `<></>` or `<Other />` alike. */
+function returnsEarly(node: ts.Node): boolean {
+  if (ts.isReturnStatement(node)) return true;
   if (isFunction(node)) return false;
-  return Boolean(node.forEachChild(child => returnsNothing(child) || undefined));
+  return Boolean(node.forEachChild(child => returnsEarly(child) || undefined));
 }
 
 /** r2 F4 b: `if (!preview) return null;` before the status means the status mounts with what made it render. */
@@ -89,7 +95,7 @@ function afterEarlyReturn(site: ts.Node, fn: ts.Node): boolean {
   if (!isFunction(fn) || !fn.body || !ts.isBlock(fn.body)) return false;
   const body = fn.body;
   const statement = body.statements.find(item => item.pos <= site.pos && site.end <= item.end);
-  return Boolean(statement) && body.statements.slice(0, body.statements.indexOf(statement!)).some(returnsNothing);
+  return Boolean(statement) && body.statements.slice(0, body.statements.indexOf(statement!)).some(returnsEarly);
 }
 
 /** The component name of a function boundary: `function Name` or `const Name = () =>`. */
@@ -101,14 +107,43 @@ function componentName(fn: ts.Node): string | null {
   return null;
 }
 
+/** The component whose root holds `site`, or null when the site is conditional or after an early exit there. */
+function rootComponent(site: ts.Node): string | null {
+  const { conditional, boundary } = walkUp(site);
+  if (conditional || !boundary || afterEarlyReturn(site, boundary)) return null;
+  const name = componentName(boundary);
+  return name !== null && /^[A-Z]/.test(name) ? name : null;
+}
+
 function isConditionalSite(site: ts.Node, mountedConditionally: (name: string) => boolean): boolean {
   const { conditional, boundary } = walkUp(site);
   if (conditional) return true;
   if (!boundary) return false;
   if (afterEarlyReturn(site, boundary)) return true;
   // r2 F4 b: a status at a component's root counts when this file renders that component conditionally.
-  const name = componentName(boundary);
-  return name !== null && /^[A-Z]/.test(name) && mountedConditionally(name);
+  const name = rootComponent(site);
+  return name !== null && mountedConditionally(name);
+}
+
+function parse(source: string, tsx: boolean) {
+  return ts.createSourceFile(tsx ? "sample.tsx" : "sample.ts", source, ts.ScriptTarget.Latest, true,
+    tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+}
+
+/** Whether `file` renders `<name>` behind a condition or after an early exit in its function. */
+function mountsConditionally(file: ts.SourceFile, name: string): boolean {
+  let found = false;
+  const look = (node: ts.Node): void => {
+    if (found) return;
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === name) {
+      const element = ts.isJsxOpeningElement(node) ? node.parent : node;
+      const { conditional, boundary } = walkUp(element);
+      found = conditional || (boundary !== null && afterEarlyReturn(element, boundary));
+    }
+    ts.forEachChild(node, look);
+  };
+  look(file);
+  return found;
 }
 
 /** Every spelling the rule accepts (`role="status"`, `role={'status'}`, spaces). Only a cheap pre-filter: parsing
@@ -123,23 +158,10 @@ export function countConditionalStatus(source: string, tsx = true): number {
 /** The 1-based line of each conditionally mounted status site, for messages and review. */
 export function conditionalStatusLines(source: string, tsx = true): number[] {
   if (!MAY_HAVE_STATUS_ROLE.test(source)) return [];
-  const file = ts.createSourceFile(tsx ? "sample.tsx" : "sample.ts", source, ts.ScriptTarget.Latest, true,
-    tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const file = parse(source, tsx);
   const tags = new Map<string, boolean>();
   const mountedConditionally = (name: string) => {
-    if (!tags.has(name)) {
-      let found = false;
-      const look = (node: ts.Node): void => {
-        if (found) return;
-        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === name) {
-          const element = ts.isJsxOpeningElement(node) ? node.parent : node;
-          found = walkUp(element).conditional;
-        }
-        ts.forEachChild(node, look);
-      };
-      look(file);
-      tags.set(name, found);
-    }
+    if (!tags.has(name)) tags.set(name, mountsConditionally(file, name));
     return tags.get(name)!;
   };
   const lines: number[] = [];
@@ -161,14 +183,58 @@ function walk(dir: string): string[] {
   });
 }
 
+/** Components whose root holds a status site that their own file does not already count, with the site's line. */
+export function rootStatusComponents(source: string, tsx = true): { name: string; line: number }[] {
+  if (!MAY_HAVE_STATUS_ROLE.test(source)) return [];
+  const file = parse(source, tsx);
+  const counted = new Set(conditionalStatusLines(source, tsx));
+  const found: { name: string; line: number }[] = [];
+  const visit = (node: ts.Node): void => {
+    const name = isStatusElement(node) ? rootComponent(node) : null;
+    const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    if (name && !counted.has(line)) found.push({ name, line });
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/**
+ * r3 F1 (c): status sites at a component's root that ANOTHER module mounts conditionally, keyed by the component's
+ * module. `modules` maps a path to its source; each site counts once, however many callers mount it.
+ */
+export function crossFileStatusSites(modules: Record<string, string>): Record<string, { name: string; line: number; by: string }[]> {
+  const roots = Object.entries(modules).flatMap(([path, source]) =>
+    rootStatusComponents(source, path.endsWith(".tsx")).map(site => ({ ...site, path })));
+  if (!roots.length) return {};
+  const names = [...new Set(roots.map(site => site.name))];
+  const mention = new RegExp(`<(${names.join("|")})\\b`);
+  const callers: Record<string, string[]> = {};
+  for (const [path, source] of Object.entries(modules)) {
+    if (!path.endsWith(".tsx") || !mention.test(source)) continue;
+    const file = parse(source, true);
+    for (const name of names) if (source.includes(`<${name}`) && mountsConditionally(file, name)) (callers[name] ??= []).push(path);
+  }
+  const found: Record<string, { name: string; line: number; by: string }[]> = {};
+  for (const site of roots) {
+    const by = (callers[site.name] ?? []).filter(path => path !== site.path);
+    if (by.length) (found[site.path] ??= []).push({ name: site.name, line: site.line, by: by[0] });
+  }
+  return found;
+}
+
 /** Conditionally mounted status sites per file under `root`, keyed by the `/`-separated path relative to it. */
 export function conditionalStatusSites(root: string, skip: (path: string) => boolean = () => false) {
+  const modules: Record<string, string> = {};
+  for (const path of walk(root)) modules[relative(root, path).split(sep).join("/")] = readFileSync(path, "utf8");
   const found: Record<string, number> = {};
-  for (const path of walk(root)) {
-    const file = relative(root, path).split(sep).join("/");
+  for (const [file, source] of Object.entries(modules)) {
     if (skip(file)) continue;
-    const sites = countConditionalStatus(readFileSync(path, "utf8"), path.endsWith(".tsx"));
+    const sites = countConditionalStatus(source, file.endsWith(".tsx"));
     if (sites) found[file] = sites;
+  }
+  for (const [file, sites] of Object.entries(crossFileStatusSites(modules))) {
+    if (!skip(file)) found[file] = (found[file] ?? 0) + sites.length;
   }
   return found;
 }

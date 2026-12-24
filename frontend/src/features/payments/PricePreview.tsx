@@ -48,10 +48,13 @@ export function PricePreview({ makerspaceSlug, request, onDigest, onOwes, classN
       <h3 id={id} className="title-section flex items-center gap-2"><Receipt aria-hidden="true" className="h-4 w-4 text-muted" />{t`Price`}</h3>
       {quote.isFetching ? <span className="text-xs text-muted">{t`Updating…`}</span> : null}
     </div>
-    <div aria-live="polite" aria-atomic="true" className="grid gap-3">
+    {/* The box mounts with its first price (after the times or a ticket are chosen), so the price speaks through the
+        page announcer; the quote is debounced and keeps the last one while it loads, so each settled price speaks once
+        (aud-a11y-r3 F2). */}
+    <LiveStatus as="div" className="grid gap-3">
       {free ? <p className="font-semibold text-ink">{t`Free`}</p> : <><QuoteLines data={data} /><QuoteTotals data={data} /></>}
       {free ? null : <QuoteExtras data={data} />}
-    </div>
+    </LiveStatus>
     {free && (data.policy || data.refund_summary) ? <QuoteExtras data={{ ...data, members_total: null }} /> : null}
   </section>;
 }

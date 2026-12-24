@@ -95,6 +95,7 @@ describe("PricePreview", () => {
     vi.mocked(tenantPublicRequest).mockResolvedValue(quote());
     show(<PricePreview makerspaceSlug="lab" request={loans} />);
     await screen.findByText("Rental per day");
-    expect(document.querySelector('[aria-live="polite"]')).not.toBeNull();
+    // aud-a11y-r3 F2: the box is a LiveStatus, so its first price is spoken through the page announcer too.
+    expect(screen.getByText("Rental per day").closest('[role="status"]')).not.toBeNull();
   });
 });

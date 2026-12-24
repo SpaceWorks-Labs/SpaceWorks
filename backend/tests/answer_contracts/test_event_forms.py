@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from rest_framework.exceptions import ValidationError
 
+from apps.events.badge_snapshot import answer_values
 from apps.events.badge_templates import normalize_badge_template, stored_badge_template
 from apps.events.serializers_collaborators import (
     CollaborativeEventRegistrationInputSerializer,
@@ -15,6 +16,7 @@ from apps.events.serializers_registration_admin import EventStaffRegistrationSer
 from apps.events.services_badges import _field_values
 from apps.forms_schema.questions import badge_questions, form_questions
 from apps.forms_schema.submission import validate_submission
+from apps.forms_schema.validation import validate_answers, validate_form_schema
 
 from . import event_forms
 from .schema import FIXTURES, answer_problems, as_json, fixture
@@ -89,6 +91,32 @@ def test_a_badge_prints_the_choice_label_not_its_option_id():
     row = SimpleNamespace(pk=1, name="Ada", email="", phone="", custom_answers=snapshot)
     printed = _field_values(event_forms.event(FORMS["form"]), row, ["custom:team", "custom:track"])
     assert printed == (("Team name", "Otters"), ("Track", "Hardware"))
+
+
+def _answers_of(form, answers):
+    return SimpleNamespace(custom_answers=validate_submission(schema=form, payload={"answers": answers}).snapshot)
+
+
+def test_a_desk_badge_or_card_prints_the_choice_label_and_only_marked_answers():
+    event = SimpleNamespace(pk=1, custom_form=FORMS["form"])
+    row = _answers_of(FORMS["form"], {"team": "Otters", "track": {"option_id": "hw"}, "board": "ESP32", "allergy": "Nuts"})
+    tags = {"field:team", "field:track", "field:board", "field:allergy"}
+    assert answer_values(event, row, tags) == {"field:team": "Otters", "field:track": "Hardware"}
+
+
+def test_a_version_two_form_with_no_marked_question_prints_no_answer():
+    questions = [{**question, "printable": False} for question in FORMS["form"]["questions"]]
+    event = SimpleNamespace(pk=1, custom_form={**FORMS["form"], "questions": questions})
+    row = _answers_of(FORMS["form"], {"team": "Otters", "track": {"option_id": "sw"}})
+    assert answer_values(event, row, {"field:team", "field:track"}) == {}
+    emptied = SimpleNamespace(pk=1, custom_form={**FORMS["form"], "questions": []})
+    assert answer_values(emptied, row, {"field:team"}) == {}
+
+
+def test_a_desk_badge_prints_the_answers_a_version_one_form_stored():
+    form = validate_form_schema([{"id": "shirt", "label": "Shirt", "type": "short_text", "options": [], "required": True}])
+    row = SimpleNamespace(custom_answers=validate_answers(form, {"shirt": "Small"}))
+    assert answer_values(SimpleNamespace(pk=1, custom_form=form), row, {"field:shirt"}) == {"field:shirt": "Small"}
 
 
 def test_no_fixture_is_left_unproved():

@@ -5,7 +5,7 @@ never disagree. Privacy rules (SPEC §4.4, decision 294):
 
 * the email is included only when the resolved design actually prints it;
 * a registration answer (`field:<key>`) is included only when the design prints that exact key AND the question
-  is not marked sensitive in the registration form;
+  is not marked sensitive in the registration form; a version 2 question must also be marked printable;
 * the roster carries the same, nothing more, plus a reference to a consented photo (never the bytes).
 """
 import json
@@ -13,7 +13,7 @@ import json
 from django.utils.translation import gettext
 from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX
 from apps.events.constants import BADGE_FIELD_VALUE_MAX_LENGTH
-from apps.forms_schema.questions import form_questions
+from apps.forms_schema.questions import badge_questions, form_questions, is_versioned
 
 
 def printed_tags(document):
@@ -41,16 +41,20 @@ def _load_allowed_keys(event):
     if schema is None:
         row = EventFormRevision.objects.filter(event=event, form_key="registration").order_by("-revision").first()
         schema = row.schema if row else None
-    questions = form_questions(schema)
-    if not questions:
+    if not form_questions(schema) and not is_versioned(schema):
         return set(), False
     keys = set()
-    for item in questions:
+    for item in badge_questions(schema):
         if not item.get("sensitive") and item.get("type") != "file":
             key = item.get("key") or item.get("id")
             if key:
                 keys.add(str(key))
     return keys, True
+
+
+def _is_snapshot(raw):
+    """What a validated form stores in either version: `{"version", "answers": [{"id", "value", ...}]}`."""
+    return isinstance(raw, dict) and raw.get("version") in (1, 2) and isinstance(raw.get("answers"), list)
 
 
 def _answers(registration):
@@ -62,9 +66,10 @@ def _answers(registration):
             return {}
     if not isinstance(raw, dict):
         return {}
-    if raw.get("version") == 2 and isinstance(raw.get("answers"), list):
+    if _is_snapshot(raw):
         return {
-            str(row.get("id")): row.get("value") for row in raw["answers"]
+            # A version 2 choice stores option ids; its readable labels were saved beside them.
+            str(row.get("id")): row.get("display_labels", row.get("value")) for row in raw["answers"]
             if isinstance(row, dict) and not row.get("sensitive") and "derivation_id" not in row
         }
     return {str(key): value for key, value in raw.items()}
@@ -88,6 +93,8 @@ def answer_values(event, registration, tags, form=None):
     if not wanted:
         return {}
     allowed, has_form = form if form is not None else allowed_keys(event)
+    if not has_form and _is_snapshot(registration.custom_answers or {}):
+        return {}  # the form is gone, so nothing shows which answers may be printed
     answers = _answers(registration)
     result = {}
     for key in wanted:

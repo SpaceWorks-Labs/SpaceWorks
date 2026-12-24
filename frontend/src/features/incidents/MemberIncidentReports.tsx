@@ -11,6 +11,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** The member's "Report a safety incident" form and their own reports (`safety.incidents`).
  *  The member reads only what they filed; staff triage notes stay on the staff side. */
@@ -19,6 +20,7 @@ export function MemberIncidentReports({ makerspaceId }: { makerspaceId: number }
   const [draft, setDraft] = useState(emptyDraft);
   const [open, setOpen] = useState(false);
   const mine = useMyIncidents(makerspaceId, page);
+  useStepBackPage(mine, page, setPage);
   const report = useReportIncident(makerspaceId);
   const rows = mine.data?.results ?? [];
   return <section aria-labelledby="member-incidents-title" className="desk-panel grid gap-4 p-4 sm:p-5">

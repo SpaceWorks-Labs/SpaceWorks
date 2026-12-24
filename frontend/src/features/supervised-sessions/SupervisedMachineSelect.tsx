@@ -4,6 +4,7 @@ import { useState } from "react";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { Field, PagePager } from "../../components/ui";
 import { useMemberMachines } from "./api";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 function statusNote(status: string, taggedOut?: boolean) {
   if (taggedOut) return ` · ${t`locked out`}`;
@@ -23,6 +24,7 @@ export function SupervisedMachineSelect({ makerspaceId, value, onChange }: {
 }) {
   const [page, setPage] = useState(1);
   const machines = useMemberMachines(makerspaceId, page);
+  useStepBackPage(machines, page, setPage);
   const digits = (text: string) => text.replace(/\D/g, "");
   if (machines.isError) return <><QueryErrors queries={[machines]} /><Field label={t`Machine number`} hint={t`The number in the machine's QR link.`}>
     <input className="desk-input" inputMode="numeric" pattern="[0-9]*" value={value} onChange={change => onChange(digits(change.target.value))} />
@@ -37,6 +39,6 @@ export function SupervisedMachineSelect({ makerspaceId, value, onChange }: {
       </select>
     </Field>
     {/* A machine picked on another page is not in this list, so it must not stay chosen unseen. */}
-    <PagePager page={page} setPage={next => { onChange(""); setPage(next); }} next={machines.data?.next} />
+    <PagePager page={page} setPage={next => { onChange(""); setPage(next); }} count={machines.data?.count} next={machines.data?.next} />
   </div>;
 }

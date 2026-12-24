@@ -8,6 +8,7 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useProjectGallery } from "./api";
 import { ProjectCard } from "./ProjectCard";
 import { PAGE_SIZE } from "./types";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** Published projects of this space's members. Drafts, hidden profiles and staff-hidden projects never appear. */
 export function ProjectsGallery({ makerspaceId }: { makerspaceId: number }) {
@@ -23,6 +24,7 @@ export function ProjectsGallery({ makerspaceId }: { makerspaceId: number }) {
     setPage(1);
   }
   const gallery = useProjectGallery(makerspaceId, { q, tag, status, page });
+  useStepBackPage(gallery, page, setPage);
   const filtered = Boolean(q || tag || status);
   return <section className="desk-panel grid gap-4 p-5" aria-label={t`Projects gallery`}>
     <div><h2 className="title-panel">{t`Projects gallery`}</h2>

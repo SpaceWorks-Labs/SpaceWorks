@@ -6,6 +6,7 @@ import { ErrorBlock, PagePager, SearchField } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import type { Page } from "./api";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Quiz = { id: number; title: string };
 type Setting = { required_quiz: Quiz | null; quizzes_enabled: boolean };
@@ -22,6 +23,7 @@ export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
     queryKey: [...key, search, page],
     queryFn: () => staffRequest<Page<Quiz> & Setting>(`${path}?${new URLSearchParams({ search, page: String(page) })}`),
   });
+  useStepBackPage(choices, page, setPage);
   const save = useMutation({
     mutationFn: (quizId: number | null) => staffRequest<Setting>(path, {
       method: "PATCH", body: JSON.stringify({ quiz_id: quizId }),

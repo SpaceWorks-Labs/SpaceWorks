@@ -7,11 +7,13 @@ import { Pagination } from "../../components/ui";
 import { sectionLabels } from "./documentDefaults";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export function PageRevisionHistory({ owner }: { owner: PageOwner }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const query = usePageRevisions(owner, open, page);
+  useStepBackPage(query, page, setPage);
   return <section className="grid gap-3" aria-label={t`Revision history`}>
     <button type="button" className="desk-button justify-self-start" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? t`Hide revision history` : t`Show revision history`}</button>
     {open ? <>

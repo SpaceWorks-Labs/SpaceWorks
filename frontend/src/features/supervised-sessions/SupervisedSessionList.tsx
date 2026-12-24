@@ -6,6 +6,7 @@ import { formatDateTime } from "../../lib/format";
 import { supervisedErrorMessage, useSupervisedSessions, type SessionFilter } from "./api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** The sessions this person leads (a machine manager sees every session on machines they manage).
  *  `machineId` narrows the list to one machine on the server (`?machine=`). */
@@ -15,6 +16,7 @@ export function SupervisedSessionList({ makerspaceId, machineId, selectedId, onO
   const [status, setStatus] = useState<SessionFilter>("open");
   const [page, setPage] = useState(1);
   const query = useSupervisedSessions(makerspaceId, status, page, machineId);
+  useStepBackPage(query, page, setPage);
   const rows = query.data?.results ?? [];
   return <section aria-labelledby="supervised-list-title" className="grid min-w-0 gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">

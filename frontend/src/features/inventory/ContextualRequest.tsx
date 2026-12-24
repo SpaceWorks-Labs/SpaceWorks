@@ -12,6 +12,7 @@ import type { SafeKit } from "./equipmentKitsApi";
 import { useContextualIntent } from "./useContextualIntent";
 import { PagePager } from "../../components/ui";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type BookingPage = { results: MemberBooking[]; count: number; next: string | null };
 /** What the panel's one submit button should do: `chosen` means an event, booking or kit was picked here. */
@@ -33,6 +34,7 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
     queryFn: () => memberRequest<EventHistory>(`/member/makerspaces/${makerspaceId}/event-history/`) });
   const bookings = useQuery({ queryKey: ["contextual-intake", scope, "bookings", bookingPage], enabled: bookingsEnabled && !denied, retry: false,
     queryFn: () => memberRequest<BookingPage>(`/public/${encodeURIComponent(slug)}/my-bookings/?period=upcoming&page=${bookingPage}`) });
+  useStepBackPage(bookings, bookingPage, setBookingPage);
   const conceal = () => { setDenied(true); setValue({ eventRegistrationId: null, bookingToken: null }); client.removeQueries({ queryKey: ["contextual-intake", scope] }); };
   const intent = useContextualIntent(scope, slug, pendingOwner, conceal, onDenied, admitted, onSuccess);
   const busy = intent.state === "sending" || intent.state === "uncertain";
@@ -69,7 +71,7 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
     <KitChoice scope={scope} slug={slug} value={kit} onChange={setKit} disabled={busy} />
     {kit && fields.items?.length ? <p className="text-sm text-ink">{t`Your request will be for this kit, not for the items you selected.`}</p> : null}
     {events.isError || bookings.isError ? <LiveStatus className="text-sm text-muted">{t`Some choices are unavailable. You can still make an ordinary request.`}</LiveStatus> : null}
-    {bookingsEnabled && bookings.data ? <PagePager page={bookingPage} setPage={next => { setValue(v => ({ ...v, bookingToken: null })); setBookingPage(next); }} next={bookings.data.next} disabled={busy} /> : null}
+    {bookingsEnabled && bookings.data ? <PagePager page={bookingPage} setPage={next => { setValue(v => ({ ...v, bookingToken: null })); setBookingPage(next); }} count={bookings.data.count} next={bookings.data.next} disabled={busy} /> : null}
     {intent.error ? <p className="text-sm text-danger" role="alert">{intent.state === "uncertain" ? t`The request outcome may be unknown. Review your request history or retry the same request.` : t`Check your request and try again.`}</p> : null}
     {intent.state === "uncertain" ? <button type="button" className="desk-button w-fit" disabled={!retryAllowed} onClick={() => void finish(intent.retry())}>{t`Retry the same request`}</button> : null}
   </section>;

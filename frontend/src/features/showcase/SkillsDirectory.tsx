@@ -8,6 +8,7 @@ import { RouteLink } from "../../components/ui/RouteLink";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useSkillDirectory, useSkillSuggestions } from "./api";
 import { PAGE_SIZE, type DirectoryMember, type SkillFacet } from "./types";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export const levelLabel = (level: number) => level >= 3 ? t`Can teach` : level === 2 ? t`Proficient` : t`Learning`;
 
@@ -33,6 +34,7 @@ export function SkillsDirectory({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const listId = useId();
   const directory = useSkillDirectory(makerspaceId, { q, skill, level, page });
+  useStepBackPage(directory, page, setPage);
   const suggestionQuery = useDebouncedValue(text.trim());
   const suggestions = useSkillSuggestions(makerspaceId, suggestionQuery);
   const refine = (apply: () => void) => { apply(); setPage(1); };

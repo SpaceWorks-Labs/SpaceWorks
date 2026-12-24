@@ -1,3 +1,4 @@
+import { useStepBackPage } from "../../lib/useStepBackPage";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +45,7 @@ function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTyp
   const [revoking, setRevoking] = useState<MachineAccessGrant | null>(null);
   const filters = { machineId, machineTypeId, memberId, status, page, ...(convertedOnly ? { source: "migration" as const } : {}) };
   const rows = useQuery({ queryKey: accessKeys.list(makerspaceId, filters), queryFn: () => listAccess(makerspaceId, filters) });
+  useStepBackPage(rows, page, setPage);
   const revoke = useMutation({ mutationFn: ({ row, reason }: { row: MachineAccessGrant; reason: string }) => revokeAccess(row.id, reason),
     onSuccess: async () => { setRevoking(null); await client.invalidateQueries({ queryKey: accessKeys.all(makerspaceId) }); } });
   const emptyMessage = convertedOnly ? t`No carried-over access matches these filters.`

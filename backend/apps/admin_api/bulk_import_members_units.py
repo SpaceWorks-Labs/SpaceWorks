@@ -17,6 +17,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces import member_unit_scope as scope
 from apps.makerspaces.member_units import UnitError
+from apps.groupings.scope import rules_for
 from apps.makerspaces.membership_features import membership_feature_on
 from apps.makerspaces.models import ImportedMember
 from apps.makerspaces.models_member_units import ImportedMemberUnit, MemberUnit, MembershipRequestUnit
@@ -30,6 +31,8 @@ def resolve_import_unit(actor, space, unit_id, verify):
         if verify:
             raise UnitError("import_verify_needs_unit", gettext("Verify mode needs the unit that will review the rows."))
         return None
+    if rules_for(actor, space.pk, "manage_members"):
+        scope.require_space_wide(actor, space.pk, "manage_members")  # 2251: the list cannot show what they add
     if not membership_feature_on(space, "units"):
         raise UnitError("member_units_off", gettext("Member units are not switched on for this space."))
     unit = MemberUnit.objects.filter(makerspace=space, pk=unit_id, archived_at__isnull=True).first()

@@ -144,6 +144,9 @@ function withReference(message: string, requestId: string): string {
   return i18n._({ id: "api.error.reference", message: "{message} (Reference: {requestId})", values: { message, requestId } });
 }
 
+/** The refusal of a whole-space page or action to staff limited to a unit (decision 2240). */
+export const isUnitLimited = (error: unknown) => error instanceof StructuredApiError && error.code === "unit_scope_forbids";
+
 export class StructuredApiError extends Error {
   readonly status: number;
   readonly detail?: string;

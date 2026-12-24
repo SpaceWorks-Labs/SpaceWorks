@@ -47,7 +47,6 @@ def test_an_issued_link_stops_when_its_holder_was_limited(limited, monkeypatch):
     refusals = []
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.http_boundary_tenant_write", lambda _id: nullcontext())
     monkeypatch.setattr("apps.operations.cloud_jobs.authority.allowed", lambda *_a: True)
-    monkeypatch.setattr("apps.operations.cloud_jobs.authority.allowed", lambda *_args: True)
     monkeypatch.setattr(pii_window, "record_refusal",
                         lambda actor, space, stage, target=None, code="": refusals.append((stage, code)))
     job = SimpleNamespace(download_issued_to=limited, makerspace_id=7, makerspace=object(), fidelity="REDACTED")

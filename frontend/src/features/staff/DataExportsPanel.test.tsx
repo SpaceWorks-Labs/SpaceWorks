@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { DataExportsPanel } from "./DataExportsPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -20,6 +21,13 @@ function renderPanel(rows: object[] = []) {
 }
 
 describe("DataExportsPanel", () => {
+  it("tells staff limited to a unit why there is no export for them, and offers none (decision 2240)", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(403, { code: "unit_scope_forbids", detail: "server" }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DataExportsPanel makerspaceId={7} /></QueryClientProvider>);
+    expect(await screen.findByText(/A data export holds the records of the whole space, and your access is limited/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Request export" })).not.toBeInTheDocument();
+  });
+
   it("shows the intentional username disclosure before the request action", async () => {
     renderPanel();
 

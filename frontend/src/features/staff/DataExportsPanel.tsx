@@ -12,6 +12,7 @@ import { ListLayout } from "../../components/layouts";
 import { ErrorText, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { adminQueryState } from "./adminPresentation";
 import { getJobSession, trackJob } from "../../components/ui/jobStore";
+import { isUnitLimited } from "../../lib/api/errors";
 
 export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
   const queryClient = useQueryClient();
@@ -41,8 +42,12 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
     },
   });
   const rows = jobs.data ?? [];
+  const header = { title: t`Data export`, subtitle: t`A readable copy of your space's records. Not a backup.` };
+  // Decision 2240: an export holds every unit's people, so staff limited to one are told why there is none to ask for.
+  if (isUnitLimited(jobs.error)) return <ListLayout header={header} body={{ kind: "rows", rows: null }} isEmpty={false} state={{ status: "error",
+    error: t`A data export holds the records of the whole space, and your access is limited to part of it. Ask a manager of the whole space.` }} empty={{ message: "" }} />;
 
-  return <ListLayout header={{ title: t`Data export`, subtitle: t`A readable copy of your space's records. Not a backup.`,
+  return <ListLayout header={{ ...header,
     primary: { label: t`Request export`, pending: requestExport.isPending, pendingLabel: t`Requesting…`, disabled: jobs.isLoading || jobs.isError || rows.some(isRunning),
       disabledReason: jobs.isLoading ? t`Loading the export history.` : jobs.isError ? t`Retry loading the export history first.` : rows.some(isRunning) ? t`An export is already being built.` : undefined,
       onClick: () => requestExport.mutate() } }}

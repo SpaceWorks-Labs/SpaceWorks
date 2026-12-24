@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DowntimePanel, LockoutBadge, LockoutNotice } from "./DowntimePanel";
 import { MaintenanceSchedules } from "./MaintenanceSchedules";
+// One real period of each kind; `backend/tests/answer_contracts/test_small_answers.py` proves it.
+import everyKind from "../../../../../../backend/tests/answer_contracts/fixtures/machine-downtime.json";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../../lib/api", () => ({ staffRequest }));
@@ -28,6 +30,15 @@ describe("machine downtime and lockout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save downtime" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machines/4/downtime",
       { method: "PATCH", body: JSON.stringify({ reason: "Waiting for a new tube", expected_back_at: null }) }));
+  });
+
+  it("names a safety tag-out, open or ended, instead of calling it maintenance (api-contract F9)", async () => {
+    staffRequest.mockResolvedValue(everyKind);
+    wrap(<DowntimePanel machineId={4} canEdit={false} />);
+    expect(await screen.findByText("Tagged out")).toBeVisible();
+    expect(screen.getByText("Offline")).toBeVisible();
+    expect(screen.getByText("Maintenance")).toBeVisible();
+    expect(screen.queryByText("Maintenance now")).toBeNull();
   });
 
   it("names the overdue schedules that lock a machine out", async () => {

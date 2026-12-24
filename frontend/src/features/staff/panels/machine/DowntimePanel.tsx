@@ -28,7 +28,14 @@ export function LockoutNotice({ machineId }: { machineId: number }) {
   </section>;
 }
 
-/** Uptime, mean time to repair and the downtime periods (maintenance and offline), with the open period editable. */
+/** What held the machine; an open period says so ("now"), except a safety tag-out, which reads the same either way. */
+function periodLabel({ kind, ended_at }: DowntimePeriod) {
+  if (kind === "tagout") return t`Tagged out`;
+  if (kind === "offline") return ended_at ? t`Offline` : t`Offline now`;
+  return ended_at ? t`Maintenance` : t`Maintenance now`;
+}
+
+/** Uptime, mean time to repair and the downtime periods (maintenance, offline and safety tag-outs), with the open period editable. */
 export function DowntimePanel({ machineId, canEdit }: { machineId: number; canEdit: boolean }) {
   const downtime = useMachineDowntime(machineId);
   if (downtime.error) return <ErrorBlock error={downtime.error} resource={t`downtime`} onRetry={isRetryable(downtime.error) ? () => { void downtime.refetch(); } : undefined} />;
@@ -43,7 +50,7 @@ export function DowntimePanel({ machineId, canEdit }: { machineId: number; canEd
     {!periods.length ? <p className="text-sm text-muted">{t`No downtime recorded.`}</p> : <ul className="grid gap-2">{periods.map(period =>
       <li key={period.id} className="grid gap-2 rounded-xl border border-line p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusPill tone={period.ended_at ? "neutral" : "warn"} label={period.kind === "offline" ? (period.ended_at ? t`Offline` : t`Offline now`) : (period.ended_at ? t`Maintenance` : t`Maintenance now`)} />
+          <StatusPill tone={period.ended_at ? "neutral" : "warn"} label={periodLabel(period)} />
           <span className="text-sm text-muted">{period.ended_at ? t`${ph({ start: when(period.started_at) })} to ${ph({ end: when(period.ended_at) })}` : when(period.started_at)}</span>
         </div>
         {!period.ended_at && canEdit ? <OpenPeriodForm key={period.id} machineId={machineId} period={period} /> : <>

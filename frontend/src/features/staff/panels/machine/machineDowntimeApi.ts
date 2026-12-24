@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
 
-export type DowntimePeriod = { id: number; kind: "maintenance" | "offline"; reason: string; expected_back_at: string | null; started_at: string; ended_at: string | null };
+export type DowntimePeriod = { id: number; kind: "maintenance" | "offline" | "tagout"; reason: string; expected_back_at: string | null; started_at: string; ended_at: string | null };
 export type Downtime = { summary: { days: number; uptime_percent: number; periods: number; mean_hours_to_repair: number | null }; periods: DowntimePeriod[] };
 export type Lockout = { locked: boolean; schedules: { id: number; description: string; next_due: string }[] };
 

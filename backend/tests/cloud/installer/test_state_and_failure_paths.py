@@ -240,6 +240,34 @@ lock_owner_alive 999999 && echo alive || echo gone
         assert "lock_owner_alive \"$" in (ROOT / "scripts" / name).read_text()
 
 
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+@pytest.mark.parametrize("take", ['source "$HELPERS/installer/setup-lock.sh"; acquire_setup_lock',
+                                  'source "$HELPERS/update-lock.sh"; acquire_update_lock'])
+def test_the_next_locked_run_removes_copies_of_the_settings_a_stopped_one_left(tmp_path, take):
+    (tmp_path / ".env").write_text("SECRET_KEY=keep\n")
+    for name in (".env.new.a1B2c3", ".env.building.Z9y8X7"):
+        (tmp_path / name).write_text("SECRET_KEY=copy\n")
+    (tmp_path / ".env.pre-restore-1").write_text("SECRET_KEY=other\n")
+    if os.name == "nt":  # Git Bash makes the folder but reports a failed mode.
+        take = 'mkdir() { command mkdir -- "${@: -1}"; }; ' + take
+    # The settings are locked by the folder in ROOT; the host-wide lock is not part of this.
+    result = subprocess.run([BASH, "-c", f'set -eu; die() {{ echo "$*" >&2; exit 1; }}; say() {{ :; }}; {take}'],
+                            capture_output=True, text=True, timeout=30, env={
+        **os.environ, "ROOT": tmp_path.as_posix(), "HELPERS": (ROOT / "scripts").as_posix(), "OPS_DIR": (tmp_path / "ops").as_posix(),
+        "LOCK_DIR": (tmp_path / ".spaceworks-update.lock").as_posix(), "SPACEWORKS_LEGACY_LOCK_ONLY": "1"})
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in tmp_path.glob(".env*")) == [".env", ".env.pre-restore-1"]
+    assert (tmp_path / ".env").read_text() == "SECRET_KEY=keep\n"
+
+
+def test_git_never_takes_a_copy_of_the_settings_along():
+    names = [".env", ".env.new.a1B2c3", ".env.building.Z9y8X7"]
+    if not (ROOT / ".git").exists():
+        pytest.skip("needs a git checkout")
+    ignored = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    assert ignored.stdout.split() == names
+
+
 def test_import_preflight_precedes_environment_and_has_management_role():
     source = (ROOT / "scripts/import-backup.sh").read_text()
     assert "--role management python manage.py preflight_backup_import" in source

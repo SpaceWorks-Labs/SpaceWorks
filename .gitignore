@@ -12,6 +12,8 @@ venv
 backend/.env
 # Root deployment env written by setup.sh / setup.ps1 (holds generated secrets).
 /.env
+/.env.new.*
+/.env.building.*
 /backups/
 /restore-key/
 /.spaceworks-version

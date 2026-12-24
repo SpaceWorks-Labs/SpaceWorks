@@ -6,6 +6,12 @@ lock_owner_alive() {
   [[ "$message" == *'not permitted'* || -d "/proc/$1" ]]
 }
 
+# A run that was killed while it saved the settings leaves its private copy of them. Only the holder of
+# the lock may write settings, so any such copy it finds is a leftover.
+clear_settings_leftovers() {
+  rm -f -- "$ROOT"/.env.new.?????? "$ROOT"/.env.building.?????? 2>/dev/null || true
+}
+
 # Use the updater's portable exclusion, then the shared host lock when it exists.
 acquire_setup_lock() {
   SETUP_LOCK_DIR="$ROOT/.spaceworks-update.lock"
@@ -20,7 +26,8 @@ acquire_setup_lock() {
     rmdir "$SETUP_LOCK_DIR" || return
     mkdir -m 700 "$SETUP_LOCK_DIR" || return
   fi
-  printf '%s %s\n' "$$" "$(date +%s)" > "$SETUP_LOCK_DIR/owner"
+  printf '%s %s\n' "$$" "$(date +%s)" > "$SETUP_LOCK_DIR/owner" || return
+  clear_settings_leftovers
 }
 
 lock_setup_operation() {

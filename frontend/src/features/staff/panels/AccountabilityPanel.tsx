@@ -13,6 +13,7 @@ import { opsQueryState, opsStatusLabel, useOpsTabs } from "../opsPresentation";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = false }: { makerspace: Makerspace; isSuperadmin: boolean;
   /** IN8 (decision 248): the Inventory Manager's read-only view: overdue and repeat damage, no restrictions or problem reports. */
@@ -28,6 +29,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
   const [restrictionTarget, setRestrictionTarget] = useState<Pick<Offender, "requester_id" | "username"> | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<Pick<Offender, "requester_id" | "username"> | null>(null);
   const [restrictionReason, setRestrictionReason] = useState("");
+  useUnsavedWork(Boolean(restrictionTarget) && restrictionReason !== "");
   const report = useStaffGet<AccountabilityResponse>(["accountability", makerspace.id], `/admin/makerspace/${makerspace.id}/accountability`);
   const data = report.data;
   const anonymous = data?.anonymous_accountability;

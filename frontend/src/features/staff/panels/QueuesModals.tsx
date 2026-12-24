@@ -15,6 +15,7 @@ export type {
   ReturnDueValues,
   ReturnRequestValues,
 } from "./QueuesModalTypes";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 export { AssignIssueModal } from "./QueuesAssignIssueModal";
 export { ReturnRequestModal } from "./QueuesReturnRequestModal";
 
@@ -63,6 +64,7 @@ export function ReturnDueModal({
 
 export function RejectRequestModal({ row, open, pending, error, onClose, onSubmit }: FormModalProps<RejectRequestValues>) {
   const [reason, setReason] = useState("");
+  useUnsavedWork(open && reason !== "");
   const [validationError, setValidationError] = useState("");
 
   useEffect(() => {

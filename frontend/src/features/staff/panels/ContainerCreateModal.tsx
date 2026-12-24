@@ -7,6 +7,7 @@ import { placeFieldErrors } from "../../../lib/api/errors";
 import { invalidateContainerViews, invalidateQrViews } from "../queryInvalidation";
 import type { Container } from "./ContainersPanel";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** POST /admin/qr/boxes creates the box and its QR label in one step (apps/boxes CreateBoxQrView). */
 export function ContainerCreateModal({ makerspaceId, open, onClose, onCreated }: { makerspaceId: number; open: boolean; onClose: () => void; onCreated: (container: Container) => void }) {
@@ -14,6 +15,7 @@ export function ContainerCreateModal({ makerspaceId, open, onClose, onCreated }:
   const [label, setLabel] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
+  useUnsavedWork(open && [label, location, description].some(Boolean));
   const reset = () => { setLabel(""); setLocation(""); setDescription(""); create.reset(); };
   const create = useMutation({
     mutationFn: () => staffRequest<Container>("/admin/qr/boxes", { method: "POST",

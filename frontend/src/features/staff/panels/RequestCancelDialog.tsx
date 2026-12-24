@@ -9,11 +9,13 @@ import type { HardwareRequest } from "./Queues";
 import { invalidateRequestQueues } from "./QueuesInvalidation";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isStaleLendingConflict, lendingRefusalText } from "../lendingRefusals";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Staff cancel a pending or accepted request; the workflow releases any reservation it held. */
 export function RequestCancelDialog({ row, makerspaceId, onClose }: { row: HardwareRequest; makerspaceId: number; onClose: () => void }) {
   const client = useQueryClient();
   const [reason, setReason] = useState("");
+  useUnsavedWork(reason !== "");
   const cancel = useMutation({
     mutationFn: () => staffRequest<{ id: number; status: string; closed_at: string | null }>(
       `/admin/makerspace/${makerspaceId}/requests/${row.id}/cancel`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }),

@@ -7,6 +7,7 @@ import { inventoryRefusalText } from "./inventoryRefusals";
 import { invalidateRequestQueues } from "./QueuesInvalidation";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import type { FormModalProps, ReturnRequestValues } from "./QueuesModalTypes";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Row = NonNullable<FormModalProps<ReturnRequestValues>["row"]>;
 const REASONS = ["not_returned", "reported_lost", "stolen", "other"] as const;
@@ -25,6 +26,7 @@ export function DeclareLostDialog({ row, open, makerspaceId, onClose, onDone }: 
   const lines = row.items.filter(item => outstanding(item) > 0);
   const [reason, setReason] = useState<typeof REASONS[number]>("not_returned");
   const [remark, setRemark] = useState("");
+  useUnsavedWork(open && remark !== "");
   const [chosen, setChosen] = useState<number[]>([]);
   const [problem, setProblem] = useState("");
   const declare = useMutation({

@@ -90,6 +90,7 @@ operations.views_report_export_jobs.ReportExportJobTicketView.post
 DECISIONS["money | permission"] = """
 admin_api.bulk_decisions.BookingBulkDecideView.post
 admin_api.views_assets.InventoryAssetRetireView.post
+admin_api.views_community_minors.CommunityPolicyView.get
 admin_api.views_guest_pass_settings.DayPassProductListView.get
 admin_api.views_inventory_conversion.InventoryConvertTrackingView.post
 admin_api.views_inventory_products.InventoryDetailView
@@ -206,9 +207,9 @@ shop.views_staff_pos.ShopReportView.get
 """.split()
 
 DECISIONS["money | unit"] = """
-events.views_ticketing_staff.EventRegistrationCollectPaymentView.get
 admin_api.bulk_decisions.RefundCaseBulkDecideView.post
 admin_api.bulk_decisions.RegistrationBulkDecideView.post
+admin_api.views_community_minors.CommunityPolicyView.patch
 admin_api.views_guest_pass_settings.DayPassProductArchiveView.post
 admin_api.views_guest_pass_settings.DayPassProductDetailView.patch
 admin_api.views_guest_pass_settings.DayPassProductListView.post
@@ -267,6 +268,7 @@ events.views_machine_booking_links.EventWorkshopMachineReplacementView.post
 events.views_series.EventSeriesDetailView.get
 events.views_series.EventSeriesListCreateView.post
 events.views_series_image.EventSeriesImageView.delete
+events.views_ticketing_staff.EventRegistrationCollectPaymentView.get
 machines.service_reports_views.MakerspaceMachineServiceReportView.get
 operations.views_area_overview.AreaOverviewView.get
 operations.views_reports.ReportCatalogView.get
@@ -368,7 +370,6 @@ events.views_admin_image.EventImageView.post
 events.views_admin_image.EventImageView.put
 events.views_series_image.EventSeriesImageView.post
 evidence.views.EvidenceDetailView
-evidence.views.EvidenceUploadUrlView.post
 machines.views_type_setup.TypeDocumentDetailView.delete
 machines.views_type_setup.TypeDocumentsView.post
 maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post
@@ -397,7 +398,6 @@ payments.event_payouts.views_finance.FinancePayoutDetailView.get
 payments.views_accounting_export.AccountingJournalExportView.get
 payments.views_documents.StaffDocumentGrantView.get
 payments.views_finance.EventFinanceView.get
-payments.views_ledger.ReceiptUploadView.post
 payments.views_ledger.ReceiptUrlView.get
 """.split()
 
@@ -646,6 +646,7 @@ admin_api.views_machine_documents.MachineDocumentPresignView.post
 admin_api.views_machine_documents.MachineDocumentsView.post
 admin_api.views_walk_in_files.WalkInFileCompleteView.post
 bookings.views_admin_space_detail.BookableSpaceImageFinalizeView.post
+evidence.views.EvidenceUploadUrlView.post
 procurement.views_receipts.ToBuyReceiptListCreateView.post
 procurement.views_vendors.ToBuyMarkBoughtView.post
 """.split()
@@ -658,6 +659,7 @@ admin_api.views_makerspace_images.MakerspaceLogoImageView.put
 card_designs.views_staff_photo.EventCardStaffPhotoView.put
 card_designs.views_staff_photo.MemberCardStaffPhotoView.put
 card_designs.views_staff_photo.ProgrammeCardStaffPhotoView.put
+payments.views_ledger.ReceiptUploadView.post
 """.split()
 
 DECISIONS["money,person,file | unit,window"] = """
@@ -795,16 +797,12 @@ hosting_requests.views_staff.MakerspaceHostingInvitationCancelView.post
 hosting_requests.views_staff.MakerspaceHostingInvitationsView.post
 hosting_requests.views_staff.OrganizationHostingInvitationCancelView.post
 hosting_requests.views_staff.OrganizationHostingInvitationsView.post
-integrations.delivery_views.DeliveryLogListView.get
-integrations.delivery_views.DeliveryLogRetryView.post
 integrations.delivery_views.DeliveryTestView.post
 integrations.messaging.views_settings.MessagingSettingsView.get
 integrations.messaging.views_test.MessagingTestView.post
 integrations.org_sender_views.OrganizationEmailSenderView.get
 integrations.org_sender_views.OrganizationEmailSenderView.put
 integrations.reminder_views.ReminderPreviewView.post
-integrations.suppression_views.SuppressionDeleteView.delete
-integrations.suppression_views.SuppressionListView.post
 maintenance.incidents.views_assignees.IncidentAssigneeListView.get
 maintenance.repairs.views_contacts.TechnicianOptInLinkView.post
 maintenance.repairs.views_staff.ServiceStateView.post
@@ -925,9 +923,13 @@ id_programmes.views_archive.ProgrammeArchiveView.post
 id_programmes.views_archive.ProgrammeUnarchiveView.post
 id_programmes.views_cards.ProgrammeCardEmailView.post
 id_programmes.views_cards.ProgrammeCardPhotoRequestView.post
+integrations.delivery_views.DeliveryLogListView.get
+integrations.delivery_views.DeliveryLogRetryView.post
 integrations.messaging.views_settings.MessagingSettingsView.patch
 integrations.reminder_views.ReminderMessagingView.get
 integrations.reminder_views.ReminderMessagingView.patch
+integrations.suppression_views.SuppressionDeleteView.delete
+integrations.suppression_views.SuppressionListView.post
 machines.views_job_consumables.StaffJobConsumablesView.post
 makerspaces.lost_found_views.StaffItemClaimView.post
 makerspaces.lost_found_views.StaffItemDeclineClaimView.post

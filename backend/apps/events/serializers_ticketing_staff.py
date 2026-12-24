@@ -146,6 +146,13 @@ class DeskCollectSerializer(serializers.Serializer):
         return attrs
 
 
+class DeskChargeSerializer(serializers.Serializer):
+    payment_id = serializers.IntegerField()
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    currency = serializers.CharField()
+    seats = serializers.IntegerField(help_text="Seats this one charge pays for.")
+
+
 class DeskCollectResultSerializer(serializers.Serializer):
     payment_id = serializers.IntegerField()
     payment_status = serializers.CharField()

@@ -197,6 +197,29 @@ def pending_ticket_charge(registration):
                                   subject_id=subject[1], status=Payment.Status.PENDING).first()
 
 
+def _desk_due(registration, actor):
+    """The authority, switch and pending charge that reading and collecting a desk payment share."""
+    from .event_authority import require
+    from .feature_gates import require_feature
+    from .orders_errors import OrderRefused
+    require(actor, registration.event, "check_in")
+    require_feature(registration.event, "events.desk_collect")
+    payment = pending_ticket_charge(registration)
+    if payment is None:
+        raise OrderRefused("nothing_to_collect", gettext("This ticket has nothing left to pay."))
+    return payment
+
+
+def desk_charge(registration, *, actor):
+    """What the desk confirms before taking money: a group order is one charge for all its seats."""
+    payment = _desk_due(registration, actor)
+    seat = getattr(registration, "order_seat", None)
+    seats = 1
+    if seat is not None:
+        seats = sum(line.quantity for line in seat.order.lines.all() if line.kind in ("ticket", "pass")) or 1
+    return {"payment_id": payment.pk, "amount": payment.amount, "currency": payment.currency, "seats": seats}
+
+
 def collect_at_desk(registration, *, actor, method="", reference="", received_at=None, terminal=False):
     """Take a pending ticket payment at the door: a receipt for cash/card, or a pay-now checkout.
 
@@ -207,15 +230,9 @@ def collect_at_desk(registration, *, actor, method="", reference="", received_at
     from apps.audit.services import record
     from apps.payments.models import Payment
     from apps.payments.reconciliation import reconcile_payments
-    from .event_authority import require
-    from .feature_gates import require_feature
     from .orders_errors import OrderRefused
     event = registration.event
-    require(actor, event, "check_in")
-    require_feature(event, "events.desk_collect")
-    payment = pending_ticket_charge(registration)
-    if payment is None:
-        raise OrderRefused("nothing_to_collect", gettext("This ticket has nothing left to pay."))
+    payment = _desk_due(registration, actor)
     if terminal:
         from apps.payments.availability import online_payments_enabled
         from apps.payments.services import PaymentRailConflict, PaymentSettlementPending, create_checkout_url

@@ -96,6 +96,9 @@ export function usePassTypes(seriesId: number) {
 }
 
 export type DeskCollectInput = { terminal: boolean; method?: string; reference?: string };
+export type DeskCharge = { payment_id: number; amount: string; currency: string; seats: number };
+export const deskCharge = (registrationId: number) =>
+  staffRequest<DeskCharge>(`/admin/event-registrations/${registrationId}/collect-payment/`);
 export const collectAtDesk = (registrationId: number, body: DeskCollectInput) =>
   staffRequest<{ payment_id: number; payment_status: string; checkout_url: string }>(
     `/admin/event-registrations/${registrationId}/collect-payment/`, send("POST", body));

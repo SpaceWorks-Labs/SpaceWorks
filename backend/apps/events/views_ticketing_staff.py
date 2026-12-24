@@ -20,7 +20,7 @@ from .event_permissions import MANAGE_REGISTRATIONS
 from .feature_gates import require_feature
 from .models import Event, EventAddon, EventAddonVariant, EventOrder, EventOrderSeat, EventSalesSettings
 from .serializers_ticketing_staff import (
-    AddonListSerializer, AddonSerializer, DeskCollectResultSerializer, DeskCollectSerializer,
+    AddonListSerializer, AddonSerializer, DeskChargeSerializer, DeskCollectResultSerializer, DeskCollectSerializer,
     SalesSettingsSerializer, StaffOrderListSerializer, StaffOrderSerializer,
 )
 from .views_admin_event_detail import _manageable_event, _manageable_registration
@@ -181,6 +181,13 @@ class EventOrderDetailView(APIView):
 
 class EventRegistrationCollectPaymentView(APIView):
     permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=["Admin events"], summary="What the desk is about to collect for this ticket",
+                   responses={200: DeskChargeSerializer, **ERRORS})
+    def get(self, request, pk):
+        from .services_checkin import desk_charge
+        registration = _manageable_registration(request.user, pk, "check_in")
+        return Response(DeskChargeSerializer(desk_charge(registration, actor=request.user)).data)
 
     @extend_schema(tags=["Admin events"], summary="Collect a pending ticket payment at the check-in desk",
                    request=DeskCollectSerializer, responses={200: DeskCollectResultSerializer, **ERRORS})

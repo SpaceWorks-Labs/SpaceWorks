@@ -6,7 +6,8 @@ import { StructuredApiError } from "../../../../lib/api/errors";
 import { DeskCollectPanel } from "../DeskCollectPanel";
 
 // UIEB-EP: desk collection of a pending ticket payment. Mocked at `staffRequest`.
-const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
+const api = vi.hoisted(() => ({ staffRequest: vi.fn(), post: vi.fn() }));
+const CHARGE = { payment_id: 3, amount: "300.00", currency: "INR", seats: 3 };
 vi.mock("../../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest }));
 vi.mock("zxing-wasm/writer", () => ({ setZXingModuleOverrides: vi.fn(), writeBarcode: vi.fn(async () => ({ image: new Blob(["qr"]) })) }));
 vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:qr", revokeObjectURL: () => undefined }));
@@ -18,25 +19,39 @@ function show(onCollected = vi.fn()) {
   return onCollected;
 }
 /** Money is confirmed first (F16): the dialog's own button sends the request. */
-function recordPayment() {
+async function recordPayment() {
+  await waitFor(() => expect(screen.getByRole("button", { name: "Record payment" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
-  expect(api.staffRequest).not.toHaveBeenCalled();
+  expect(api.post).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole("dialog", { name: "Record this payment?" })).getByRole("button", { name: "Record payment" }));
 }
-beforeEach(() => { api.staffRequest.mockReset(); });
+beforeEach(() => {
+  api.post.mockReset();
+  api.staffRequest.mockReset();
+  api.staffRequest.mockImplementation((path: string, init?: { method?: string }) =>
+    init?.method === "POST" ? api.post(path, init) : Promise.resolve(CHARGE));
+});
 
 describe("desk collection of an unpaid ticket", () => {
   it("records a receipt with the chosen method and reference, then tells the desk and reloads the caller", async () => {
-    api.staffRequest.mockResolvedValue({ payment_id: 3, payment_status: "paid", checkout_url: "" });
+    api.post.mockResolvedValue({ payment_id: 3, payment_status: "paid", checkout_url: "" });
     const onCollected = show();
     fireEvent.change(screen.getByLabelText("Received as"), { target: { value: "upi" } });
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "UTR-9" } });
-    recordPayment();
-    await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/event-registrations/12/collect-payment/",
+    await recordPayment();
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/admin/event-registrations/12/collect-payment/",
       expect.objectContaining({ body: JSON.stringify({ terminal: false, method: "upi", reference: "UTR-9" }) })));
     expect(await screen.findByText("Payment recorded.")).toBeVisible();
     expect(onCollected).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Record payment" })).toBeDisabled();
+  });
+
+  it("says how many seats and how much before recording money", async () => {
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Record payment" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    expect(within(screen.getByRole("dialog")).getByText(/3 seats, .*300.* in total/)).toBeVisible();
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it("offers every payment method in plain words", () => {
@@ -46,26 +61,31 @@ describe("desk collection of an unpaid ticket", () => {
   });
 
   it("pay on phone sends no method and shows the checkout link instead of a receipt", async () => {
-    api.staffRequest.mockResolvedValue({ payment_id: 3, payment_status: "pending", checkout_url: "https://pay.example.com/c/9" });
+    api.post.mockResolvedValue({ payment_id: 3, payment_status: "pending", checkout_url: "https://pay.example.com/c/9" });
     show();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pay on phone" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Pay on phone" }));
+    expect(api.post).not.toHaveBeenCalled();
+    const dialog = within(screen.getByRole("dialog", { name: "Open a payment page?" }));
+    expect(dialog.getByText(/3 seats, .*300.* in total/)).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Pay on phone" }));
     expect(await screen.findByRole("link", { name: "https://pay.example.com/c/9" })).toBeVisible();
     expect(await screen.findByRole("img", { name: "QR code of the payment page" })).toBeVisible();
     expect(screen.queryByText("Payment recorded.")).toBeNull();
-    expect(JSON.parse(api.staffRequest.mock.calls[0][1].body)).toEqual({ terminal: true, reference: "" });
+    expect(JSON.parse(api.post.mock.calls[0][1].body)).toEqual({ terminal: true, reference: "" });
   });
 
   it("emails the pay link and says so", async () => {
-    api.staffRequest.mockResolvedValue({ pay_link: "https://pay.example.com/p/1", sent: true });
+    api.post.mockResolvedValue({ pay_link: "https://pay.example.com/p/1", sent: true });
     show();
     fireEvent.click(screen.getByRole("button", { name: "Email pay link" }));
     expect(await screen.findByText("Pay link emailed.")).toBeVisible();
   });
 
   it("shows a refusal and does not claim the payment was recorded or call the caller back", async () => {
-    api.staffRequest.mockRejectedValue(new StructuredApiError(409, { detail: "This registration is already paid.", code: "already_paid" }));
+    api.post.mockRejectedValue(new StructuredApiError(409, { detail: "This registration is already paid.", code: "already_paid" }));
     const onCollected = show();
-    recordPayment();
+    await recordPayment();
     expect(await screen.findByRole("alert")).toHaveTextContent("This registration is already paid.");
     expect(screen.queryByText("Payment recorded.")).toBeNull();
     expect(onCollected).not.toHaveBeenCalled();
@@ -73,13 +93,13 @@ describe("desk collection of an unpaid ticket", () => {
 
   it("disables both collect buttons while the first request is in flight: one receipt per click", async () => {
     let finish: (value: unknown) => void = () => undefined;
-    api.staffRequest.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    api.post.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     show();
-    recordPayment();
+    await recordPayment();
     await waitFor(() => expect(screen.getByRole("button", { name: "Record payment" })).toBeDisabled());
     expect(screen.getByRole("button", { name: "Pay on phone" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
-    expect(api.staffRequest).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledTimes(1);
     finish({ payment_id: 1, payment_status: "paid", checkout_url: "" });
   });
 });

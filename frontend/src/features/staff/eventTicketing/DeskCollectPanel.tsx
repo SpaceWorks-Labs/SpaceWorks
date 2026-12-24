@@ -1,10 +1,11 @@
-import { ph, t } from "@lingui/core/macro";
+import { plural, ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ActionControl } from "../../../components/ui";
 import { useQrImage } from "../eventBadges/BadgeCanvas";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { formatMoney } from "../../../lib/money";
 import { ScreenHelp } from "../../help/HelpLink";
-import { collectAtDesk, guestPayLink } from "./staffTicketingApi";
+import { collectAtDesk, deskCharge, guestPayLink } from "./staffTicketingApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const methods = () => [["cash", t`Cash`], ["upi", t`UPI`], ["bank_transfer", t`Bank transfer`], ["card_machine", t`Card machine`], ["cheque", t`Cheque`], ["other", t`Other`]] as const;
@@ -17,7 +18,10 @@ export function DeskCollectPanel({ registrationId, onCollected }: { registration
   const collect = useMutation({ mutationFn: (terminal: boolean) => collectAtDesk(registrationId, { terminal, method: terminal ? undefined : method, reference }),
     onSuccess: () => onCollected?.() });
   const link = useMutation({ mutationFn: (send: boolean) => guestPayLink(registrationId, send) });
-  const error = collect.error ?? link.error;
+  // Decision 2254: a group order is one charge, so the desk sees seats and total before taking money.
+  const charge = useQuery({ queryKey: ["desk-charge", registrationId], queryFn: () => deskCharge(registrationId), retry: false, gcTime: 0, staleTime: 0 });
+  const due = charge.data && t({ id: "events.desk.due", message: `${plural(ph({ seatCount: charge.data.seats }), { one: "# seat", other: "# seats" })}, ${ph({ total: formatMoney(charge.data.amount, charge.data.currency) })} in total` });
+  const error = collect.error ?? link.error ?? charge.error;
   const url = collect.data?.checkout_url || link.data?.pay_link;
   const qr = useQrImage(url ?? null);
   const recorded = Boolean(collect.data && !collect.data.checkout_url);
@@ -25,13 +29,15 @@ export function DeskCollectPanel({ registrationId, onCollected }: { registration
   return <section className="grid gap-3 rounded-xl border border-line p-3" aria-label={t`Collect payment`}>
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-ink">{t`This ticket is not paid yet`}</p>
       <ScreenHelp screen="events.desk-collect" className="" /></div>
+    {due ? <p className="text-sm tabular-nums text-ink">{due}</p> : null}
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm">{t`Received as`}<select className="desk-input" value={method} onChange={event => setMethod(event.target.value)}>
         {methods().map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="grid gap-1 text-sm">{t`Reference`}<input className="desk-input" maxLength={64} value={reference} onChange={event => setReference(event.target.value)} /></label>
-      <ActionControl primary action={{ label: t`Record payment`, disabled: collect.isPending || recorded, onClick: () => collect.mutate(false),
-        confirm: { title: t`Record this payment?`, message: t`This ticket is marked paid (${ph({ method: methodName })}) and a receipt goes into the ledger. Take the money first.` } }} />
-      <button type="button" className="desk-button" disabled={collect.isPending || recorded} onClick={() => collect.mutate(true)}>{t`Pay on phone`}</button>
+      <ActionControl primary action={{ label: t`Record payment`, disabled: !due || collect.isPending || recorded, onClick: () => collect.mutate(false),
+        confirm: { title: t`Record this payment?`, message: t({ id: "events.desk.confirmRecord", message: `${ph({ due: due ?? "" })}. It is marked paid (${ph({ method: methodName })}) and a receipt goes into the ledger. Take the money first.` }) } }} />
+      <ActionControl action={{ label: t`Pay on phone`, disabled: !due || collect.isPending || recorded, onClick: () => collect.mutate(true),
+        confirm: { title: t({ id: "events.desk.phoneTitle", message: "Open a payment page?" }), message: t({ id: "events.desk.confirmPhone", message: `${ph({ due: due ?? "" })}. The attendee pays this on their phone.` }) } }} />
       <button type="button" className="desk-button" disabled={link.isPending || recorded} onClick={() => link.mutate(true)}>{t`Email pay link`}</button>
     </div>
     {recorded ? <LiveStatus className="text-sm text-success-ink">{t`Payment recorded.`}</LiveStatus> : null}

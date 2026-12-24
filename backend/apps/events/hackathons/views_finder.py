@@ -18,14 +18,14 @@ class CommentsView(MemberCommandView):
         self.team_target(request, makerspace_id, pk)
         team = require_own_team(event_id=pk, team_id=team_id, actor=request.user)
         return team_coordination.comments_read(event_id=pk, team_id=team_id, actor=request.user, project=lambda: paginated(
-            request, team.comments.select_related("team").order_by("created_at", "pk"), team_coordination.project_comment))
+            request, team.comments.select_related("team").order_by("created_at", "pk"), team_coordination.comment_projector(request.user)))
 
     @extend_schema(summary="Add a private team comment", tags=["Event teams"], request=CommentInput, responses={201: CommentSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
         self.team_target(request, makerspace_id, pk)
         row = team_coordination.comment(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, CommentInput))
         return Response(team_coordination.comments_read(event_id=pk, team_id=team_id, actor=request.user,
-                        project=lambda: team_coordination.project_comment(row)), status=201)
+                        project=lambda: team_coordination.comment_projector(request.user)(row)), status=201)
 
 
 class FinderView(MemberCommandView):

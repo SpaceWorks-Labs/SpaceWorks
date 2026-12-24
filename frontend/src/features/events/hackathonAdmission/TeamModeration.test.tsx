@@ -38,10 +38,12 @@ describe('member team moderation (C3/C4)', () => {
     expect(leave).toHaveBeenCalledWith(true);
   });
 
-  it('leaves straight away when cancelling the registration is not offered', () => {
+  it('asks before a plain leave too (screens-05 F12)', async () => {
     const leave = vi.fn();
     render(<LeaveTeamButton team={{ ...team, allowed_actions: ['leave'] }} pending={false} onLeave={leave} />);
     fireEvent.click(screen.getByRole('button', { name: 'Leave team' }));
+    expect(leave).not.toHaveBeenCalled();
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Leave Makers?' })).getByRole('button', { name: 'Leave team' }));
     expect(leave).toHaveBeenCalledWith(false);
   });
 });

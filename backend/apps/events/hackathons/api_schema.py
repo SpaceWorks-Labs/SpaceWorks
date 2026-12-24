@@ -2,7 +2,7 @@
 from rest_framework import serializers
 from drf_spectacular.utils import inline_serializer, extend_schema_serializer
 from .api_schema_staff import ReviewApplicationSerializer
-from .api_schema_teams import RosterMemberSerializer, JoinRequestSerializer
+from .api_schema_teams import RosterMemberSerializer, JoinRequestSerializer, PublicProfileSerializer
 from .api_schema_details import (
     AdmissionRequirementsSerializer, AnswerReviewSerializer, CocSerializer, ContactSerializer,
     ContextEligibilitySerializer, ContextEventSerializer, ContextMakerspaceSerializer,
@@ -89,6 +89,9 @@ class CommentSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=2000)
     created_at = serializers.DateTimeField()
     team_version = serializers.IntegerField()
+    member_id = serializers.IntegerField(help_text="Who wrote it, as in the team roster.")
+    is_mine = serializers.BooleanField()
+    profile = PublicProfileSerializer(allow_null=True)
 
 
 class InviteSerializer(serializers.Serializer):

@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from .admission_errors import check_version, fail
 from .admission_transactions import command, record
 from .team_models import HackathonFinderProfile, TeamComment
-from .team_projection import require_own_team
+from .team_projection import profile, require_own_team
 from .team_workflow import member_application
 
 
@@ -13,20 +13,27 @@ def comment(*, event_id, team_id, actor, data):
         team = require_own_team(event_id=event_id, team_id=team_id, actor=actor)
         if ctx.reference:
             return get_object_or_404(TeamComment, pk=ctx.reference["id"], team=team)
-        check_version(team, data["expected_version"])
+        # A message changes nothing on the team, so it neither checks nor raises the team version: two people may post at
+        # once, and a teammate editing the team keeps their draft. The operation id still stops a double post.
         if team.state == "disbanded":
             fail("team_closed", gettext("This team is closed."))
         row = TeamComment.objects.create(team=team, author=actor, encrypted_body=data["body"])
-        team.version += 1
-        team.save()
         record(ctx, "team_comment_added", row, team_id=team.pk, version=team.version)
         ctx.finish("team_comment", row.pk, status=201)
         return row
 
 
-def project_comment(row):
-    return {"id": row.pk, "team_id": row.team_id, "body": row.encrypted_body,
-            "created_at": row.created_at, "team_version": row.team.version}
+def comment_projector(actor):
+    """Each message with who wrote it: the same member id and team-scope profile that the roster shows teammates."""
+    profiles = {}
+
+    def project(row):
+        if row.author_id not in profiles:
+            profiles[row.author_id] = profile(row.team.event_id, row.author_id)
+        return {"id": row.pk, "team_id": row.team_id, "body": row.encrypted_body,
+                "created_at": row.created_at, "team_version": row.team.version,
+                "member_id": row.author_id, "is_mine": row.author_id == actor.pk, "profile": profiles[row.author_id]}
+    return project
 
 
 def comments_read(*, event_id, team_id, actor, project):

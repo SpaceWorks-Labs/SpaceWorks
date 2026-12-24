@@ -14,6 +14,7 @@ export function useTeams(context: ProgrammeContext, accountId: number) {
     suffix: string; body: Record<string, unknown>; method?: 'POST' | 'PATCH'
   }) => commands.current.send<Record<string, unknown>>(base + suffix, method, body),
     onSuccess: async () => { await Promise.all([client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({ queryKey: ["team-comments"] }),
       client.invalidateQueries({ queryKey: ["event-admission", accountId] }),
       client.invalidateQueries({ queryKey: ["team-finder", accountId] }),
       client.invalidateQueries({ queryKey: ["member", accountId, "event-submission"] }),

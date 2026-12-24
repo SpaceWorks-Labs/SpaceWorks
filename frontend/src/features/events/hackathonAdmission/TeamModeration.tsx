@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Crown, LogOut, UserMinus } from 'lucide-react';
-import { ConfirmDialog, Modal } from '../../../components/ui';
+import { ActionControl, ConfirmDialog, Modal } from '../../../components/ui';
 import type { Team } from './types';
 
 type Member = Team['members'][number];
@@ -47,7 +47,8 @@ export function TeamRoster({ team, pending, onHandover, onRemove }: { team: Team
 export function LeaveTeamButton({ team, pending, onLeave }: { team: Team; pending: boolean; onLeave: (cancelRegistration: boolean) => void }) {
   const [open, setOpen] = useState(false); const [cancel, setCancel] = useState(false);
   if (!team.allowed_actions.includes('cancel_registration')) {
-    return <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => onLeave(false)}>{t`Leave team`}</button>;
+    return <ActionControl action={{ label: t`Leave team`, tone: 'danger', disabled: pending, onClick: () => onLeave(false),
+      confirm: { title: t`Leave ${ph({ name: team.name })}?`, message: t`You leave straight away. To come back, someone on the team has to let you in again.`, confirmLabel: t`Leave team` } }} />;
   }
   const leader = team.allowed_actions.includes('handover');
   return <>

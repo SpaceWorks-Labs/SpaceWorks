@@ -1,3 +1,5 @@
+// The organiser's browser is in Berlin, whatever machine runs this.
+process.env.TZ = "Europe/Berlin";
 import { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -36,6 +38,14 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const pickZone = (zone: string) => fireEvent.change(screen.getByLabelText("Event time zone"), { target: { value: zone } });
 
 describe("the event's own times", () => {
+  it("an organiser in Berlin types and rereads an event in Kolkata on Kolkata's clock", () => {
+    expect(new Date(2027, 0, 15, 18).toISOString()).toBe("2027-01-15T17:00:00.000Z"); // the browser's clock is Berlin's
+    wrap(<Form zone="Asia/Kolkata" />);
+    type("Starts", "2027-01-15T18:00");
+    expect(payloadFor(latest).starts_at).toBe("2027-01-15T12:30:00.000Z"); // 13:30 in Berlin
+    expect(valuesFor({ timezone_name: "Asia/Kolkata", starts_at: "2027-01-15T12:30:00Z", ends_at: "2027-01-15T13:30:00Z" } as StaffEvent).starts_at).toBe("2027-01-15T18:00");
+  });
+
   it.each([["Asia/Kolkata", "2027-01-15T12:30:00.000Z"], ["America/New_York", "2027-01-15T23:00:00.000Z"], ["Europe/Berlin", "2027-01-15T17:00:00.000Z"]])(
     "18:00 typed for an event in %s is 18:00 there", (zone, instant) => {
       wrap(<Form zone={zone} />);

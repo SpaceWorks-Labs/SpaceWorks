@@ -60,6 +60,7 @@ it("lets the connected account say it is not the guardian", async () => {
   open("/m/lab/member");
   fireEvent.click(await screen.findByRole("button", { name: "I'm not the guardian" }));
   const dialog = await screen.findByRole("dialog", { name: "You are not Sam's guardian?" });
+  expect(within(dialog).getByText(/A signature given at the desk still counts/)).toBeVisible();  // screens-07 r4 F5
   fireEvent.click(within(dialog).getByRole("button", { name: "I'm not the guardian" }));
   await waitFor(() => expect(screen.queryByText("Guardian consent")).toBeNull());
   expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/guardian-consents/6/leave", expect.objectContaining({ method: "POST" }));

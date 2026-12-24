@@ -82,7 +82,10 @@ def notify_declined(profile):
 
     The notice names no one, because it also travels by e-mail; its link opens the record.
     """
+    from .minors import current_consent
     space = profile.makerspace
+    # The consents of the account have ended, so one still standing was signed at the desk (screens-07 r4 F5).
+    desk = current_consent(profile) is not None
     return staff_fanout(
         row=profile, space=space, feature="members", stream="membership", event=DECLINED, source_kind=KIND,
         revision=_declined_version(profile), rooms=False, exclude_staff_ids=_cannot_see(profile),
@@ -90,7 +93,8 @@ def notify_declined(profile):
             gettext("A person says they are not the guardian"),
             gettext("The account connected as a minor's guardian at %(space)s said it is not the guardian. It is "
                     "disconnected and the consents it signed have ended. Open the record and check the guardian's "
-                    "e-mail address.") % {"space": space.name},
+                    "e-mail address.") % {"space": space.name}
+            + (" " + gettext("A signature taken at the desk still counts. Check who gave it.") if desk else ""),
             staff_link(space, f"members?section=minors&minor={profile.pk}")))
 
 

@@ -243,3 +243,16 @@ def test_only_a_new_or_changed_address_is_mailed(world):
     world.profile.cleared_at = SAVED  # recorded again after it was closed: a new record
     world.save(date_of_birth="2014-03-01")
     assert world.mailed == ["pat.l@example.org"] * 2
+
+
+# screens-07 r4 F5: the notice said the consents had ended while a desk signature still admitted the child.
+@pytest.mark.parametrize("desk", [True, False])
+def test_the_notice_says_when_a_desk_signature_still_counts(monkeypatch, desk):
+    told = []
+    monkeypatch.setattr(minors, "current_consent", lambda profile: object() if desk else None)
+    monkeypatch.setattr(notifications_guardian, "_cannot_see", lambda profile: [])
+    monkeypatch.setattr(notifications_guardian, "staff_link", lambda space, path: path)
+    monkeypatch.setattr(notifications_guardian, "staff_fanout", lambda **values: told.append(str(values["staff_body"]())))
+    profile = _profile(pk=6, makerspace=SimpleNamespace(pk=1, name="Rivera Lab"))
+    getattr(notifications_guardian.notify_declined, "__wrapped__", notifications_guardian.notify_declined)(profile)
+    assert ("A signature taken at the desk still counts." in told[0]) is desk

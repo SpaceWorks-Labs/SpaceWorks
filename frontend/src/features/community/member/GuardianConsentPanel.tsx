@@ -97,7 +97,7 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
       confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Withdraw consent`} pending={revoke.isPending} error={revoke.error}
       onCancel={() => { revoke.reset(); setConfirmWithdrawal(false); }} onConfirm={() => revoke.mutate()} />
     <ConfirmDialog open={leaving} title={t`You are not ${ph({ dependentName: dependent.dependent_name })}'s guardian?`} tone="danger"
-      message={t`Your account is disconnected at once, any consent you signed for this person ends, and the space's staff are told.`}
+      message={t`Your account is disconnected at once, any consent you signed online for this person ends, and the space's staff are told. A signature given at the desk still counts until staff revoke it.`}
       confirmLabel={leave.error && isRetryable(leave.error) ? t`Retry` : t`I'm not the guardian`} pending={leave.isPending} error={leave.error}
       onCancel={() => setLeaving(false)} onConfirm={() => leave.mutate()} />
     {dependent.consents.length ? <details className="text-sm"><summary className="cursor-pointer text-muted">{t`Consent history`}</summary>

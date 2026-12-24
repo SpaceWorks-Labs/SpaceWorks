@@ -83,11 +83,16 @@ class SpaceArchive:
 
     def rows(self, label):
         if label not in self._rows:
-            path = self.root / "tenant" / file_name(label)
-            rows = self._load(path, list) if path.exists() else []
+            rows = self.file_rows(label)
             roles = self.rows("makerspaces.MakerspaceRole") if label == "makerspaces.MakerspaceMembership" else ()
-            self._rows[label] = convert_rows(self.payload_format, label, rows, roles)
+            from .space_restore_org_cards import own_archived_rows
+            self._rows[label] = own_archived_rows(self, label, convert_rows(self.payload_format, label, rows, roles))
         return self._rows[label]
+
+    def file_rows(self, label):
+        """The rows as the backup holds them, organisation-wide ones included."""
+        path = self.root / "tenant" / file_name(label)
+        return self._load(path, list) if path.exists() else []
 
     def carries(self, label):
         """False when the backup was written before this record type was backed up at all.
@@ -142,7 +147,8 @@ def restorable_labels():
 
 def live_queryset(label, makerspace_id):
     model = apps.get_model(label)
-    return model._base_manager.filter(canonical_owner_q(SLICE_ROW_SPECS[label][1], makerspace_id))
+    from .space_restore_org_cards import own_rows
+    return own_rows(model._base_manager.filter(canonical_owner_q(SLICE_ROW_SPECS[label][1], makerspace_id)), label)
 
 
 def prepared_record(model, record, connection):

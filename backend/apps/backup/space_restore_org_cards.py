@@ -1,0 +1,58 @@
+"""An organisation's card design is not one space's to roll back.
+
+The row lives in one of the organisation's spaces and moves between them, so a one-space
+restore neither removes it nor brings it back, with its saved versions, its approvals and the
+pictures they show. Both halves are read through ``space_restore_plan``, so the preview, the
+reference graph and the restore agree.
+"""
+
+from apps.card_designs.layout import asset_ids
+from apps.card_designs.models import CardDesign, CardDesignAsset, CardDesignRevision
+from apps.tenant_rls.context import bind
+
+DESIGN = "card_designs.CardDesign"
+# Everything with a foreign key to a design.
+PARTS = ("card_designs.CardDesignRevision", "card_designs.CardDesignApproval")
+ASSET = "card_designs.CardDesignAsset"
+
+
+def shared_asset_ids():
+    """Every picture an organisation's design or one of its saved versions shows, in any space."""
+    with bind(None):
+        documents = [document for pair in CardDesign._base_manager.filter(organization__isnull=False)
+                     .values_list("document", "published_document") for document in pair]
+        documents += CardDesignRevision._base_manager.filter(design__organization__isnull=False).values_list(
+            "document", flat=True)
+    return set().union(*(asset_ids(document) for document in documents if document))
+
+
+def own_rows(queryset, label):
+    """The live rows of this type that are the space's own."""
+    if label == DESIGN:
+        return queryset.filter(organization__isnull=True)
+    if label in PARTS:
+        return queryset.filter(design__organization__isnull=True)
+    if label == ASSET:
+        return queryset.exclude(asset_id__in=shared_asset_ids())
+    return queryset
+
+
+def own_archived_rows(archive, label, rows):
+    """The archived rows of this type a restore may bring back (older backups carry the rest too)."""
+    if label == DESIGN:
+        return [row for row in rows if not row["fields"].get("organization")]
+    if label in PARTS:
+        shared = {row["pk"] for row in archive.file_rows(DESIGN) if row["fields"].get("organization")}
+        return [row for row in rows if row["fields"].get("design") not in shared]
+    if label == ASSET and rows:
+        kept = _live_assets_that_stay(archive.makerspace_id, [row["pk"] for row in rows])
+        return [row for row in rows if int(row["pk"]) not in kept]
+    return rows
+
+
+def _live_assets_that_stay(makerspace_id, pks):
+    """Pictures that are live elsewhere (moved with a shared design) or that a shared design still shows."""
+    with bind(None):
+        live = list(CardDesignAsset._base_manager.filter(pk__in=pks).values_list("pk", "makerspace_id", "asset_id"))
+    shared = shared_asset_ids() if live else set()
+    return {pk for pk, space_id, asset_id in live if space_id != makerspace_id or str(asset_id) in shared}

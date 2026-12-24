@@ -83,7 +83,8 @@ const orderAction = (makerspaceId: number, orderId: number, action: string, body
   memberRequest<TicketOrder>(`/member/makerspaces/${makerspaceId}/orders/${orderId}/${action}/`, json(body));
 export const assignAttendees = (makerspaceId: number, orderId: number, assignments: Record<string, string>) =>
   orderAction(makerspaceId, orderId, "attendees", { assignments });
-export const chaseAttendees = (makerspaceId: number, orderId: number) => orderAction(makerspaceId, orderId, "chase");
+export const chaseAttendees = (makerspaceId: number, orderId: number) =>
+  orderAction(makerspaceId, orderId, "chase") as Promise<TicketOrder & { reminders_sent: number }>;
 export const cancelOrder = (makerspaceId: number, orderId: number) => orderAction(makerspaceId, orderId, "cancel");
 const seatClaimPath = (makerspaceId: number, orderId: number, seatId: number) =>
   `/member/makerspaces/${makerspaceId}/orders/${orderId}/seats/${seatId}/claim/`;

@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({ request: vi.fn(), assign: vi.fn() }));
 vi.mock("../../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../../lib/api")>("../../../../lib/api"),
   memberRequest: mocks.request, getAccessToken: () => "session" }));
 vi.mock("../../../inventory/usePublicInventory", () => ({ useTenantBootstrap: (slug: string) => ({ data: slug ? { makerspace: { id: 7 } } : undefined, isLoading: false }) }));
-vi.mock("../../../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Sign in</p> }));
+vi.mock("../../../members/MemberAuthPanel", () => ({ MemberAuthPanel: ({ onAuthenticated }: { onAuthenticated: () => void }) => <button type="button" onClick={onAuthenticated}>Sign in</button> }));
 vi.mock("../../../payments/PayNextStep", () => ({ PayNextStep: () => <p>How to pay</p> }));
 
 const order = (over: Partial<TicketOrder> = {}): TicketOrder => ({ id: 44, kind: "tickets", status: "paid", event: 5, series: null, event_title: "Robot night", currency: "inr",
@@ -36,7 +36,8 @@ beforeEach(() => { mocks.request.mockReset(); mocks.assign.mockReset(); });
 
 describe("a member's order by state", () => {
   it("paid: lists what was bought, who holds each place, and offers a reminder", async () => {
-    show(order());
+    const seats = order().seats;
+    show(order({ seats: [seats[0], { ...seats[1], attendee_email: "bo@example.com" }] }));
     expect(await screen.findByText("Early bird × 2")).toBeVisible();
     expect(screen.getByText("asha@example.com")).toBeVisible();
     expect(screen.getByText("Claimed")).toBeVisible();
@@ -50,7 +51,9 @@ describe("a member's order by state", () => {
   it("signs a signed-out buyer in on the same page, then opens the order (screens-05 F4)", async () => {
     mocks.request.mockRejectedValueOnce(new StructuredApiError(401, { detail: "Sign in." }));
     show(order());
-    expect(await screen.findByText("Sign in")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Early bird × 2")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
   it("naming a person for an open place sends that seat's email and reloads the order lists", async () => {
     const invalidate = show(order());

@@ -20,7 +20,7 @@ from apps.makerspaces.servability import servable_queryset
 from .models import Event, EventOrder
 from .serializers_admin import EmptyActionSerializer
 from .serializers_ticketing_orders import (
-    AttendeeAssignmentSerializer, ClaimResultSerializer, OrderListSerializer, OrderPlacedSerializer,
+    AttendeeAssignmentSerializer, ClaimResultSerializer, OrderChaseSerializer, OrderListSerializer, OrderPlacedSerializer,
     OrderQuoteResponseSerializer, OrderRequestSerializer, OrderSerializer, TicketClaimInputSerializer,
 )
 from .website_visibility import public_q
@@ -167,13 +167,13 @@ class MemberOrderAttendeesView(MemberOrderView):
 
 class MemberOrderChaseView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Re-send the claim link to attendees who have not claimed",
-                   request=EmptyActionSerializer, responses={200: OrderSerializer, **ERRORS})
+                   request=EmptyActionSerializer, responses={200: OrderChaseSerializer, **ERRORS})
     def post(self, request, makerspace_id, order_id):
         from .orders_attendees import chase
         order = self.order(request, makerspace_id, order_id)
-        chase(order, member=request.user)
+        sent = chase(order, member=request.user)
         order.refresh_from_db()
-        return Response(project_order(order, request=request))
+        return Response({**project_order(order, request=request), "reminders_sent": sent})
 
 
 class MemberOrderCancelView(MemberOrderView):

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,4 +55,23 @@ it("never asks for the money again while a paid order is being confirmed", async
   expect(screen.getByText("Paid, being confirmed")).toBeInTheDocument();
   expect(screen.queryByText("Awaiting payment")).toBeNull();
   expect(screen.queryByRole("link", { name: "See how to pay" })).toBeNull();
+});
+
+// screens-05-r2 F7: the page says how many reminders really went out.
+describe("reminding people", () => {
+  const waiting = { ...order, seats: [{ ...seat, seating_problem: "" }] };
+  const remind = async (sent: number) => {
+    show(mine, { ...waiting, reminders_sent: sent });
+    fireEvent.click(await screen.findByRole("button", { name: "Remind people to claim" }));
+  };
+  it("counts them", async () => { await remind(2); expect(await screen.findByText("2 reminders sent.")).toBeVisible(); });
+  it("does not claim one that was not sent", async () => {
+    await remind(0);
+    expect(await screen.findByText("No reminder sent: everyone was reminded in the last 24 hours.")).toBeVisible();
+  });
+  it("is not offered while no waiting place has an address", async () => {
+    show(mine, { ...order, seats: [{ ...seat, attendee_email: "", seating_problem: "" }] });
+    expect(await screen.findByText("No one named yet")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Remind people to claim" })).toBeNull();
+  });
 });

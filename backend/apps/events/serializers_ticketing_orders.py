@@ -118,6 +118,14 @@ class OrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
         return hold.expires_at if hold is not None else None
 
 
+class OrderChaseSerializer(OrderSerializer):
+    reminders_sent = serializers.IntegerField(read_only=True, help_text="How many people were reminded just now.")
+
+    class Meta(OrderSerializer.Meta):
+        fields = (*OrderSerializer.Meta.fields, "reminders_sent")
+        read_only_fields = fields
+
+
 class OrderPlacedSerializer(serializers.Serializer):
     order = OrderSerializer()
     checkout_url = serializers.CharField(allow_blank=True)

@@ -1,5 +1,5 @@
 import { safeExternalUrl } from "../../../lib/urlSafety";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,6 +43,12 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
   </li>;
 }
 
+/** Each person is reminded at most once a day, so a press may send nothing: say what really happened (screens-05-r2 F7). */
+function remindersText(sent: number) {
+  return sent > 0 ? plural(sent, { one: "# reminder sent.", other: "# reminders sent." })
+    : t`No reminder sent: everyone was reminded in the last 24 hours.`;
+}
+
 /** One order: lines, total, seats and who claimed them; name people, chase them or abandon an unpaid order. */
 export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { makerspaceId: number; orderId: number; makerspaceSlug: string }) {
   const queryClient = useQueryClient();
@@ -63,7 +69,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
   const checkoutUrl = safeExternalUrl(current?.checkout_url);
   const seating = Boolean(current && paidNotSeated(current));
   const error = action ? { assign, chase, cancel, claim }[action].error : null;
-  const done = action === "chase" && chase.isSuccess ? t`Reminders sent.` : action === "assign" && assign.isSuccess ? t`Attendee saved.`
+  const done = action === "chase" && chase.isSuccess ? remindersText(chase.data.reminders_sent) : action === "assign" && assign.isSuccess ? t`Attendee saved.`
     : action === "claim" && claim.isSuccess ? t`This place is now yours.` : "";
   const busy = assign.isPending || chase.isPending || cancel.isPending || claim.isPending;
   // The order email links here: sign in on this same page, then the order opens (screens-05 F4).
@@ -84,7 +90,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
       overflow: [{ label: t`Abandon this order`, tone: "danger", onClick: () => cancel.mutate(),
         confirm: { title: t`Abandon this order?`, message: t`Its places go back on sale.`, confirmLabel: t`Abandon` } }] }
-      : current?.status === "paid" && current.seats.some(seat => seat.status === "unclaimed") ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
+      : current?.status === "paid" && current.seats.some(seat => seat.status === "unclaimed" && seat.attendee_email) ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
     main={current ? <div className="grid gap-6">
       <p role="status" className={done ? "text-sm" : "sr-only"}>{done}</p>
       {error ? <ErrorText message={shopError(error)} /> : null}

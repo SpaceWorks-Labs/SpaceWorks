@@ -62,7 +62,8 @@ describe("my orders", () => {
   });
 
   it("names an attendee for an unclaimed place and chases the rest", async () => {
-    mocks.request.mockImplementation((path: string) => Promise.resolve(path.endsWith("/orders/") ? { results: [order] } : order));
+    const named = { ...order, seats: order.seats.map(row => row.id === 12 ? { ...row, attendee_email: "ravi@example.com" } : row) };
+    mocks.request.mockImplementation((path: string) => Promise.resolve(path.endsWith("/orders/") ? { results: [order] } : path.endsWith("/attendees/") ? named : order));
     show("/m/lab/member/orders/44");
     expect(await screen.findByText("What you bought")).toBeVisible();
     expect(screen.getByText("Booking fee")).toBeVisible();
@@ -71,7 +72,7 @@ describe("my orders", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/orders/44/attendees/",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ assignments: { "12": "ravi@example.com" } }) })));
-    fireEvent.click(screen.getByRole("button", { name: "Remind people to claim" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remind people to claim" }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/orders/44/chase/",
       expect.objectContaining({ method: "POST" })));
   });

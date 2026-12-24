@@ -35,6 +35,9 @@ NON_LINKING = {  # lookups that read an account but never create, link or merge 
     "account_merge_eligibility.py": "Explicit merge candidate lookup; merge itself needs recent proof (auth cell 142).",
     "account_purge_scrub.py": "Purge scrub of an address being erased.",
     "auth_backends.py": "Password login identifier.",
+    "email_change.py": "A person's own new address (2263d): is it held by another account. The caller gets one answer, one "
+                       "audit row and one mail with the same subject either way; only the address's own mailbox is told. "
+                       "Only the account that asked can confirm, and a holder who proved the address keeps it.",
     "login_context.py": "Login identifier resolution.",
     "password_reset_context.py": "Password reset target (mail goes to the stored address).",
     "recovery_locks.py": "Recovery attempt lock by address.",
@@ -63,6 +66,13 @@ CITED = (
     ("tests/accounts/test_pii_presentation.py::test_superadmin_without_a_window_sees_registry_pii_masked", ()),
     ("tests/accounts/test_platform_pii_access.py::test_opening_needs_recent_reauth_and_a_real_reason", ()),
     ("tests/encryption/test_binding_census_cx9_wp4r3a.py::test_every_registered_field_roundtrips_unicode_and_refuses_all_binding_substitutions", ()),
+    # email_change.py: the lookup tells the caller nothing, and never attaches or merges another account.
+    ("tests/accounts/test_email_change_units_2263.py::test_a_taken_address_gets_a_note_and_the_caller_cannot_tell",
+     ("free == taken", "asked.audits[0] == asked.audits[1]", '("to_email", "subject", "event")')),
+    ("tests/accounts/test_email_change_2263.py::test_a_taken_address_answers_the_same",
+     ("(free.status_code, free.data) == (taken.status_code, taken.data)",)),
+    ("tests/accounts/test_email_change_2263.py::test_the_link_works_once_and_only_for_who_asked", ("stranger.status_code == 400",)),
+    ("tests/accounts/test_email_change_2263.py::test_an_address_taken_meanwhile_changes_nothing", ("email_change_link_invalid",)),
     # Encryption is dormant unless enabled (INVARIANTS "Scoped PII encryption"); once enabled every
     # registered value is stored as an envelope, never plaintext:
     ("tests/encryption/test_leak_sweep.py::test_every_mapped_value_is_an_envelope_and_not_a_raw_database_leak", ()),

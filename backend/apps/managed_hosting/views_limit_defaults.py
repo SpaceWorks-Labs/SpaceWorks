@@ -12,6 +12,7 @@ from apps.openapi_errors import errors
 
 from .limit_catalogue import label_of, registry_keys, unit_of
 from .limit_defaults import all_defaults
+from .limit_catalogue import reader_rows, reads_money
 from .limit_overview import overview_rows
 from .limit_services import set_platform_defaults
 from .models import PlatformLimitDefault
@@ -123,4 +124,5 @@ class SpaceLimitsUsageView(APIView):
     def get(self, request, makerspace_id):
         space = _space(request, makerspace_id, plans_required=False)
         return Response({"makerspace_id": space.pk, "groups": groups_payload(),
-                         "rows": overview_rows(space, limited_only=True)})
+                         "rows": reader_rows(overview_rows(space, limited_only=True),
+                                             reads_money(request.user, space))})

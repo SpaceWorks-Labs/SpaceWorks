@@ -46,6 +46,22 @@ def amount_usage(makerspace, key, limit):
                            default=100.0 if limit == 0 else None)}
 
 
+def reads_money(actor, makerspace):
+    """Money totals cover the whole space, so staff limited to a unit do not see them (decision 2297)."""
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import is_narrowed
+    return not is_narrowed(actor, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
+
+
+def reader_rows(rows, money):
+    """`rows` for one reader: without `money`, an amount row keeps its limit and nothing that shows the total."""
+    if money:
+        return rows
+    hidden = {"used": None, "amounts": None, "percent": None, "remaining": None, "level": "ok"}
+    return [{**row, **{name: value for name, value in hidden.items() if name in row}}
+            if row["key"] in AMOUNT_KEYS else row for row in rows]
+
+
 def registry_keys():
     """Every countable limit key, grouped by console area (area order, then key)."""
     keys = KNOWN_LIMIT_KEYS - BOOLEAN_LIMIT_KEYS

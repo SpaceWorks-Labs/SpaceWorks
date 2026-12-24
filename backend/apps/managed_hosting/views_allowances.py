@@ -19,6 +19,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
+from .limit_catalogue import reader_rows, reads_money
 from .limits_role import AREA_NAMES, allowance_rows
 
 from .serializers import CurrencyLimitUsageSerializer
@@ -63,4 +64,6 @@ class StaffAllowancesView(APIView):
         area = request.query_params.get("area") or None
         if area is not None and area not in AREA_NAMES:
             raise serializers.ValidationError({"area": gettext("Use one of: {areas}.").format(areas=", ".join(AREA_NAMES))})
-        return Response(StaffAllowancesSerializer(allowance_rows(request.user, space, area)).data)
+        body = allowance_rows(request.user, space, area)
+        body["rows"] = reader_rows(body["rows"], reads_money(request.user, space))
+        return Response(StaffAllowancesSerializer(body).data)

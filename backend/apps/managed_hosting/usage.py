@@ -10,7 +10,7 @@ from apps.makerspaces import limits
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
 from .enforcement import MONTHLY_KEYS, NOT_SET, _assignment, monthly_label, monthly_used, plan_limit
-from .limit_catalogue import AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
+from .limit_catalogue import reader_rows, AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
 
 WARNING_AT = 80
 
@@ -40,13 +40,13 @@ def platform_resources(makerspace):
             for row in usage_rows(makerspace)]
 
 
-def _extras(makerspace):
+def _extras(makerspace, money):
     """Read-only for the Space Manager: the superadmin's monthly quotas and the five platform-fallback switches."""
     from .platform_switch import platform_switches
     from apps.makerspaces.limit_modules import group_of, groups_payload
 
     from .space_quotas import usage_rows
-    quotas = [{**row, "group": group_of(row["key"])} for row in usage_rows(makerspace)]
+    quotas = reader_rows([{**row, "group": group_of(row["key"])} for row in usage_rows(makerspace)], money)
     return {"space_quota_resources": quotas, "platform_switches": platform_switches(makerspace),
             "groups": groups_payload()}
 
@@ -78,7 +78,7 @@ def _amount_rows(makerspace, rows):
     return rows
 
 
-def plan_usage(makerspace):
+def plan_usage(makerspace, *, money=True):
     from apps.makerspaces.limits_usage import _COUNTERS
     from apps.space_controls.models import SpaceControlState
 
@@ -89,8 +89,9 @@ def plan_usage(makerspace):
     if not is_hosted(makerspace):
         # Decision 236: an own space has no plan and no limits; the page says "Unlimited (own space)".
         return {"plan": None, "trial_ends_at": None, "read_only_reason": read_only,
-                "resources": _override_resources(makerspace), "warnings": [], "hosted": False,
-                "platform_resources": platform_resources(makerspace), **_extras(makerspace)}
+                "resources": reader_rows(_override_resources(makerspace), money), "warnings": [], "hosted": False,
+                "platform_resources": reader_rows(platform_resources(makerspace), money),
+                **_extras(makerspace, money)}
     row = _assignment(makerspace)
     from .limit_defaults import all_defaults
     plan_keys = set((row.plan.limits or {}) if row else {}) | set(all_defaults())
@@ -110,7 +111,7 @@ def plan_usage(makerspace):
         used = counter(makerspace) if counter else None
         resources.append(_row(key, RESOURCE_LABELS.get(key, key), used, limits.resource_limit(makerspace, key),
                               unit_of(key)))
-    resources = _amount_rows(makerspace, resources)
+    resources = reader_rows(_amount_rows(makerspace, resources), money)
     warnings = [
         gettext("{label}: {percent} of the plan is used.").format(
             label=item["label"].capitalize(), percent=f"{item['percent']:.0f}%",
@@ -124,6 +125,6 @@ def plan_usage(makerspace):
         "resources": resources,
         "warnings": warnings,
         "hosted": True,
-        "platform_resources": platform_resources(makerspace),
-        **_extras(makerspace),
+        "platform_resources": reader_rows(platform_resources(makerspace), money),
+        **_extras(makerspace, money),
     }

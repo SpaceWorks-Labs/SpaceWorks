@@ -20,6 +20,7 @@ from apps.openapi_errors import errors
 
 from . import online, serializers as s
 from .availability import require_online_billing, require_plans_enabled
+from .limit_catalogue import reads_money
 from .models import HostingInvoice
 from .usage import plan_usage
 
@@ -42,7 +43,9 @@ class SpacePlanUsageView(APIView):
     @extend_schema(tags=TAGS, summary="Read this space's hosting plan and usage against it",
                    responses={200: s.HostingPlanUsageSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        return Response(s.HostingPlanUsageSerializer(plan_usage(_space(request, makerspace_id, plans_required=False))).data)
+        space = _space(request, makerspace_id, plans_required=False)
+        body = plan_usage(space, money=reads_money(request.user, space))
+        return Response(s.HostingPlanUsageSerializer(body).data)
 
 
 class SpaceInvoiceListView(GenericAPIView):

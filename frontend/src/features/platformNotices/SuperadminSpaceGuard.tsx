@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { useEffect } from "react";
 import { Icon } from "../../components/ui";
 import { toneSurfaceClasses } from "../../components/ui/tones";
@@ -15,15 +15,24 @@ export function superadminWarning(notice: NoticeSpace) {
     : t`You are acting as the platform superadmin in ${name}, which is paused. Your changes are allowed and recorded in the audit log.`;
 }
 
+/** The browser's own confirm takes one text, so each state is one whole message for translators. */
+function confirmText({ name, state }: NoticeSpace) {
+  return state === "read_only"
+    ? t`You are acting as the platform superadmin in ${name}, which is read-only. Your changes are allowed and recorded in the audit log.
+
+Continue with this change?`
+    : t`You are acting as the platform superadmin in ${name}, which is paused. Your changes are allowed and recorded in the audit log.
+
+Continue with this change?`;
+}
+
 /** Asks once per space every ten minutes; the platform controls themselves never ask. */
 export function superadminWriteGuard(notice: NoticeSpace, confirm: (message: string) => boolean = window.confirm.bind(window)) {
   return (path: string) => {
     if (path.startsWith("/admin/platform/")) return true;
     const at = acknowledged.get(notice.id);
     if (at !== undefined && Date.now() - at < ACKNOWLEDGED_FOR_MS) return true;
-    const ok = confirm(t`${ph({ superadminWarning: superadminWarning(notice) })}
-
-Continue with this change?`);
+    const ok = confirm(confirmText(notice));
     if (ok) acknowledged.set(notice.id, Date.now());
     return ok;
   };

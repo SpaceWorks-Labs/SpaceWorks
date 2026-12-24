@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useId, type ReactNode } from "react";
 import { Modal } from "./Modal";
+import { useStatusAnnouncement } from "./EmptyState";
 import { ErrorBlock } from "./ErrorBlock";
 
 export type ConfirmDialogProps = {
@@ -20,6 +21,12 @@ export type ConfirmDialogProps = {
   /** What exactly the confirm acts on (names, amounts), between the consequence and the buttons. */
   children?: ReactNode;
 };
+
+/** A slow confirm says it is running; the disabled buttons alone look stuck. */
+function PendingNote() {
+  const message = t`Working…`;
+  return <p role={useStatusAnnouncement(message)} className="mt-3 text-sm text-muted">{message}</p>;
+}
 
 export function ConfirmDialog({
   open,
@@ -55,6 +62,7 @@ export function ConfirmDialog({
             className={`${safePrimary ? "desk-button-danger-outline" : tone === "danger" ? "desk-button-danger" : "desk-button-primary"} w-full sm:w-auto`}
             type="button"
             disabled={pending || confirmDisabled}
+            aria-busy={pending || undefined}
             onClick={onConfirm}
           >
             {confirmLabel}
@@ -64,6 +72,7 @@ export function ConfirmDialog({
     >
       <p id={messageId} className={tone === "danger" ? "break-words rounded-control border border-danger-line bg-panel p-4 text-sm text-danger" : "break-words text-sm text-muted"}>{message}</p>
       {children}
+      {pending ? <PendingNote /> : null}
       {error ? <ErrorBlock className="mt-3" error={error} /> : null}
     </Modal>
   );

@@ -50,7 +50,7 @@ export function GalleryEditor({ photos, maxPhotos, canEdit, readOnlyMessage, onU
         </div>
         {canEdit ? (
           <>
-            <input ref={input} id={inputId} type="file" accept={GALLERY_ACCEPT} className="sr-only" disabled={busy || full}
+            <input ref={input} id={inputId} type="file" accept={GALLERY_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" disabled={busy || full}
               onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void run(() => onUpload(file)); }} />
             <button type="button" className="desk-button min-h-11" disabled={busy || full} onClick={() => input.current?.click()}>
               <ImagePlus aria-hidden="true" size={20} /> {busy ? <><BoxArt size={16} mono />{t`Saving…`}</> : full ? t`Gallery full` : t`Add photo`}

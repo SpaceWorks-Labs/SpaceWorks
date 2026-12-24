@@ -14,6 +14,7 @@ export function OverflowMenu({ actions, label = t`More actions`, className = "",
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const focusLast = useRef(false);
+  const raised = useRef<HTMLDivElement | null>(null);
   const id = useId();
   const presence = usePresence(open);
   const close = (restore = false) => { setOpen(false); if (restore) trigger.current?.focus(); };
@@ -22,13 +23,30 @@ export function OverflowMenu({ actions, label = t`More actions`, className = "",
     const container = root.current;
     const panel = menu.current;
     if (!open || !anchor || !container || !panel) return;
+    // The browser's top layer: a table or card that scrolls sideways would otherwise cut the menu off. The menu keeps
+    // its place in the page, so focus order and a dialog around it still work. Older browsers keep the plain menu.
+    const topLayer = typeof panel.showPopover === "function";
+    if (topLayer && raised.current !== panel) {
+      panel.setAttribute("popover", "manual");
+      Object.assign(panel.style, { position: "fixed", margin: "0", right: "auto", bottom: "auto" });
+      panel.showPopover();
+      raised.current = panel;
+    }
     const position = () => {
-      const { left, right } = anchor.getBoundingClientRect();
+      const { left, right, top, bottom } = anchor.getBoundingClientRect();
       const width = panel.offsetWidth;
       const maxLeft = Math.max(0, (document.documentElement.clientWidth || window.innerWidth) - width);
       const rightAligned = right - width;
       const preferred = rightAligned < 0 && left <= maxLeft ? left : rightAligned;
       const viewportLeft = Math.min(Math.max(preferred, 0), maxLeft);
+      if (topLayer) {
+        const height = panel.offsetHeight;
+        const viewport = document.documentElement.clientHeight || window.innerHeight;
+        const fitsBelow = bottom + 8 + height <= viewport - 8;
+        panel.style.left = `${viewportLeft}px`;
+        panel.style.top = `${fitsBelow ? bottom + 8 : Math.max(8, top - 8 - height)}px`;
+        return;
+      }
       panel.style.left = `${viewportLeft - container.getBoundingClientRect().left - container.clientLeft}px`;
     };
     position();

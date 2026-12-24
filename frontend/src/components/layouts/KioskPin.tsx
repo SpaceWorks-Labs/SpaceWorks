@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useStatusAnnouncement } from "../ui/EmptyState";
 import { ErrorBlock } from "../ui";
 
@@ -9,15 +9,24 @@ export function KioskPin({ title, helper, length, pinLength, onSubmit, pending, 
   submitLabel = t`Open station`, pendingLabel = t`Unlocking…` }: KioskPinProps) {
   const status = useStatusAnnouncement(disabledReason);
   const [pin, setPin] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const submitted = useRef(false);
   const hintId = useId();
   const digits = length ?? pinLength ?? 8;
   const blocked = pending || Boolean(disabledReason);
+  // A refused PIN is emptied: with all digits still filled in, retyping did nothing and sent the same PIN again.
+  useEffect(() => {
+    if (!submitted.current || pending || !error) return;
+    submitted.current = false;
+    setPin("");
+    input.current?.focus();
+  }, [pending, error]);
   const enter = (value: string) => setPin(value.replace(/\D/g, "").slice(0, digits));
-  return <form className="sw-kiosk-stage items-center" onSubmit={event => { event.preventDefault(); if (!blocked && pin.length === digits) onSubmit(pin); }}>
+  return <form className="sw-kiosk-stage items-center" onSubmit={event => { event.preventDefault(); if (!blocked && pin.length === digits) { submitted.current = true; onSubmit(pin); } }}>
     <div className="grid min-w-0 gap-6"><h2 className="font-display text-4xl text-ink md:text-[52px]">{title}</h2><p className="text-muted">{helper}</p>
       <label className="grid gap-2"><span className="text-sm font-semibold text-ink">{t`Station PIN`}</span>
         <span className="relative block rounded-control focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
-          <input aria-label={t`Station PIN`} aria-describedby={hintId} type="password" inputMode="numeric" autoComplete="off" className="sr-only" value={pin}
+          <input ref={input} aria-label={t`Station PIN`} aria-describedby={hintId} type="password" inputMode="numeric" autoComplete="off" className="sr-only" value={pin}
             maxLength={digits} required disabled={blocked} onChange={event => enter(event.target.value)} />
           <span aria-hidden="true" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${digits}, minmax(0, 1fr))` }}>
             {Array.from({ length: digits }, (_, index) => <span key={index} className="grid min-h-14 place-items-center rounded-control border border-outline bg-panel text-2xl tabular-nums">

@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionControl, ErrorText, RelativeTime } from "../../components/ui";
@@ -37,7 +38,7 @@ export function DisplayRow({ makerspaceId, spaceName, row, players, onChanged, i
     <p className="flex items-center justify-between gap-3"><span className="font-semibold">{row.name || t`Unnamed screen`}</span>
       {/* DEEP-UX-4: an offline screen says when it was last seen, so staff know whether to go and check it. */}
       <span className="text-sm text-muted">{row.online ? t`Online` : row.last_seen_at
-        ? <>{t`Offline, last seen`} <RelativeTime date={row.last_seen_at} inline /></> : t`Offline, never connected`}</span></p>
+        ? <Trans>Offline, last seen <RelativeTime date={row.last_seen_at} inline /></Trans> : t`Offline, never connected`}</span></p>
     <DisplayConfigFields draft={draft} setDraft={(next) => { if (!busy) { save.reset(); setDraft(next); } }} serverError={errors.on} />
     <DisplayPreview draft={draft} spaceName={spaceName} />
     {row.has_link ? <ScreenLinkBlock row={row} url={issuedUrl} busy={rotate.isPending} onRotate={() => rotate.mutate()} /> : null}

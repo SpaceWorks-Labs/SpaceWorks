@@ -23,7 +23,10 @@ export function FilterPopover({ children, count = 0, onClear }: { children: Reac
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, desktop]);
   const fields = <div data-filter-fields className="grid gap-4 [&_.desk-input]:h-11">{children}</div>;
-  return <div className="relative" ref={root} onKeyDown={event => {
+  return <div className="relative" ref={root} onBlur={event => {
+    // Tabbing out closes the panel, so it never covers the control that now has focus (WCAG 2.4.11).
+    if (desktop && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
+  }} onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close(); }
   }}>
     <button type="button" ref={trigger} className="desk-button h-11 gap-2" aria-haspopup="dialog"

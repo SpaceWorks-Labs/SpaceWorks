@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useContext, useState } from "react";
 
 import { staffRequest } from "../../lib/api";
@@ -98,7 +99,7 @@ export function DirectLoanList({
     meta={<span className="grid gap-2">
       <span className="flex flex-wrap items-center gap-2"><StatusPill label={loan.status === "checked_out" ? t`Lent` : loan.status === "returned" ? t`Returned` : requestStatusLabel(loan.status)} tone={loan.status === "returned" ? "success" : loan.status === "checked_out" ? "accent" : "neutral"} />
         {loan.source === "public_self_checkout" ? <StatusPill label={t({ id: "direct_loans.source_self_checkout", message: "Self-checkout" })} tone="neutral" /> : null}
-        {loan.due_at && loan.status === "checked_out" ? <span>{t`Due `}<RelativeTime inline date={loan.due_at} /></span> : null}
+        {loan.due_at && loan.status === "checked_out" ? <span><Trans>Due <RelativeTime inline date={loan.due_at} /></Trans></span> : null}
       </span>
       <span>{t`Handout #${ph({ loanId: loan.id })} · ${ph({ itemSummary: itemSummary(loan) })}`}{loan.container_label ? t` · In ${ph({ containerLabel: loan.container_label })}` : ""}{loan.issued_by ? t` · by ${ph({ issuedByUsername: loan.issued_by.username })}` : ""}</span>
       {loan.status !== "checked_out" && loan.return_notes ? <span className="break-words">{loan.return_notes}</span> : null}

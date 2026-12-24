@@ -94,7 +94,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         return super().get_search_results(request, queryset, search_term)
 
     def user_change_password(self, request, id, form_url=""):
-        """S-B: a password set here sends the person the ``password_changed`` alert."""
+        """A password set here ends the account's sessions, is audited and sends the ``password_changed`` alert."""
         if request.method != "POST":
             return self._user_change_password(request, id, form_url)
         try:
@@ -109,8 +109,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
             response = self._user_change_password(request, id, form_url)
             target = User.objects.filter(pk=pk).first()
             if target is not None and target.password != before:
-                from apps.accounts import security_alerts
-                security_alerts.password_changed(target)
+                control_password.password_was_set(request, target)
             return response
 
     def _user_change_password(self, request, id, form_url=""):

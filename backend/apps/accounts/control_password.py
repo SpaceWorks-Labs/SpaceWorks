@@ -43,6 +43,20 @@ class ControlPasswordChangeView(PasswordChangeView):
         return response
 
 
+def password_was_set(request, target):
+    """A superadmin set ``target``'s password on its user page (aud-security R7). Runs in the caller's transaction,
+    after the hash changed. An account whose password had to be replaced may be in someone else's hands, so every
+    session, token and device grant ends; only the superadmin's own browser stays signed in on their own account."""
+    own = target.pk == request.user.pk
+    device = device_memory.lookup(request, target) if own else None
+    revoke_sessions_only(target, reason="account.password_changed", actor=request.user)
+    audit.record(request.user, "user.password_changed", target=target, meta={"via": "control"})
+    device_memory.restore(device)
+    security_alerts.password_changed(target)
+    if own:
+        request.session["credential_generation"] = target.credential_generation
+
+
 def password_change(request, extra_context=None):
     site = admin.site
     request.current_app = site.name

@@ -204,3 +204,68 @@ def test_every_way_in_needs_recent_reauthentication(method, path, body):
     client = _browser(make_user("link-step-up", password="pw-strong-123"), proven=False)
     response = getattr(client, method)(path, body, format="json")
     assert (response.status_code, response.data["code"]) == (403, "recent_reauth_required")
+
+
+# --- R7: a password set on the user page ends the account's sessions ----------------
+
+
+@pytest.mark.django_db
+def test_a_password_set_on_the_control_user_page_ends_every_session(client):
+    from django.urls import reverse
+
+    from apps.accounts.models import User
+    from apps.audit.models import AuditLog
+    from tests.accounts.mfa_helpers import force_mfa_login
+    from tests.accounts.test_reauthentication_control_links import PASSWORD, verify_control
+
+    root = User.objects.create_superuser(username="r7-root", password=PASSWORD)
+    target = make_user("r7-target", password=PASSWORD)
+    generation = target.credential_generation
+    intruder = APIClient(HTTP_ORIGIN="http://localhost:5000")
+    signed_in = intruder.post(LOGIN, {"username": "r7-target", "password": PASSWORD}, format="json")
+    assert signed_in.status_code == 200, signed_in.data
+    intruder.credentials(HTTP_AUTHORIZATION=f"Bearer {signed_in.data['access']}")
+    assert intruder.get("/api/v1/auth/me").status_code == 200
+    force_mfa_login(client, root)
+    verify_control(client, root)
+    new = "Replacement account password 918!"
+    form = {"password1": new, "password2": new, "set_usable_password": "true"}
+    assert client.post(reverse("admin:auth_user_password_change", args=[target.pk]), form).status_code == 302
+    target.refresh_from_db()
+    assert target.check_password(new) and target.credential_generation == generation + 1
+    assert intruder.get("/api/v1/auth/me").status_code == 401
+    assert intruder.post("/api/v1/auth/refresh", {}, format="json", HTTP_X_REFRESH_CSRF="1").status_code == 401
+    row = AuditLog.objects.get(action="user.password_changed", target_id=str(target.pk))
+    assert (row.actor_id, row.meta) == (root.pk, {"via": "control"})
+    # The superadmin's own page: their other sessions end, this browser stays signed in.
+    assert client.post(reverse("admin:auth_user_password_change", args=[root.pk]), form).status_code == 302
+    root.refresh_from_db()
+    assert root.check_password(new)
+    assert client.get(reverse("admin:accounts_user_changelist")).status_code == 200
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_password_set_by_the_superadmin_revokes_audits_and_alerts(monkeypatch, own):
+    from apps.accounts import control_password
+
+    steps = []
+    root = SimpleNamespace(pk=1)
+    target = SimpleNamespace(pk=1 if own else 2, credential_generation=7)
+
+    def revoke(user, *, reason, actor):
+        steps.append(("revoked", user.pk, reason, actor.pk))
+        user.credential_generation += 1
+
+    monkeypatch.setattr(control_password, "revoke_sessions_only", revoke)
+    monkeypatch.setattr(control_password.audit, "record",
+                        lambda actor, action, **kw: steps.append(("audit", action, kw["target"].pk, kw["meta"])))
+    monkeypatch.setattr(control_password.security_alerts, "password_changed", lambda user: steps.append(("alert", user.pk)))
+    monkeypatch.setattr(control_password.device_memory, "lookup", lambda _request, user: f"device-{user.pk}")
+    monkeypatch.setattr(control_password.device_memory, "restore", lambda device: steps.append(("device", device)))
+    request = SimpleNamespace(user=root, session={"credential_generation": 7})
+    control_password.password_was_set(request, target)
+    assert steps == [("revoked", target.pk, "account.password_changed", 1),
+                     ("audit", "user.password_changed", target.pk, {"via": "control"}),
+                     ("device", "device-1" if own else None), ("alert", target.pk)]
+    # Only the superadmin's own browser moves along with their own new password.
+    assert request.session["credential_generation"] == (8 if own else 7)

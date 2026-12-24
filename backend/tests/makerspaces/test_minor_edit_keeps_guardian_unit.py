@@ -132,7 +132,8 @@ def test_a_correction_disconnects_the_wrong_account_and_ends_only_what_it_signed
     world.profile = _profile(**LINKED)
     world.save(guardian_user=world.profile.guardian_user, guardian_email="pat.l@example.org", guardian_change="correction")
     assert world.guardian() == (None, "Pat Young", "pat.l@example.org", "+1 555 0100")
-    assert world.signed[0]["guardian_user_id"] == 5 and world.signed[0]["method"] == "guardian_account"
+    assert world.signed[0]["method"] == "guardian_account"
+    assert not [key for key in world.signed[0] if key.startswith("guardian_user")]  # r4 F3: it may name an account merged since
     assert "membership.minor_guardian_disconnected" in world.audited
 
 
@@ -163,7 +164,7 @@ def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
     world.profile = _profile(**LINKED)
     guardian_change.leave(world.profile.guardian_user, world.profile.makerspace, 6)
     assert world.profile.guardian_user_id is None and told == [world.profile]
-    assert world.signed[0]["guardian_user_id"] == 5
+    assert world.signed[0]["method"] == "guardian_account" and "guardian_user_id" not in world.signed[0]
     assert world.audited == ["membership.guardian_consent_revoked", "membership.minor_guardian_disconnected"]
 
 

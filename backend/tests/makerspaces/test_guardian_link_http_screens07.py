@@ -187,3 +187,22 @@ def test_only_a_new_address_is_mailed_and_never_one_whose_owner_said_not_me(mail
     assert other.data["guardian_link_sent"] is True and other.data["guardian_refused"] is False
     back = client.post(url, {"user_id": child.pk, "guardian_email": "pat@example.org"}, format="json")
     assert back.data["guardian_link_sent"] is False and [mail["to_email"] for mail in mails] == ["pat.l@example.org"]
+
+
+# screens-07 r4 F3: the merge moves the record's guardian and leaves the signed consent on the old account.
+@pytest.mark.parametrize("how", ["leave", "correction"])
+def test_a_merged_accounts_consent_ends_with_the_disconnect(mails, how):
+    space, staff, child, profile, stranger = _connected(f"guardian-merged-{how}")
+    minors.sign_consent(staff, profile, "Pat at the desk", accepted=True, method="staff_recorded")
+    survivor = user(f"gl-survivor-{how}")
+    MinorProfile.objects.filter(pk=profile.pk).update(guardian_user=survivor)
+    type(stranger).objects.filter(pk=stranger.pk).update(
+        merged_into=survivor, merged_at=timezone.now(), is_active=False, retired_at=timezone.now(), email="")
+    if how == "leave":
+        assert _staff(survivor).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
+    else:
+        saved = _staff(staff).post(_url("admin-minors", space), {
+            "user_id": child.pk, "guardian_email": "pat.l@example.org", "guardian_change": "correction"}, format="json")
+        assert saved.status_code == 201
+    live = profile.consents.filter(revoked_at__isnull=True)
+    assert [row.method for row in live] == ["staff_recorded"]

@@ -102,12 +102,15 @@ def is_correction(profile, guardian, change):
             and _folded(name) == _folded(profile.guardian_name))
 
 
-def disconnect(actor, profile, account_id, reason):
-    """End the consents that account signed and audit it. The caller holds the lock and clears the link."""
+def disconnect(actor, profile, reason):
+    """End the consents signed in the connected account and audit it. The caller holds the lock and clears the link.
+
+    Only a connected guardian signs in an account, and another guardian ends every consent, so a live one is this
+    person's even when it names an account that was merged into theirs since (screens-07 r4 F3).
+    """
     from .minors import _revoke_live
     own = _folded(profile.guardian_email) == _folded(profile.guardian_user.email)  # the recorded address is this person's
-    revoked = _revoke_live(actor, profile, reason, guardian_user_id=account_id,
-                           method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
+    revoked = _revoke_live(actor, profile, reason, method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
     audit.record(actor, "membership.minor_guardian_disconnected", makerspace=profile.makerspace, target=profile,
                  meta={"reason_code": reason, "consents_revoked": revoked, "own_address": own})
     return revoked
@@ -124,7 +127,7 @@ def leave(user, makerspace, profile_id):
             pk=profile_id, makerspace=makerspace, guardian_user=user, cleared_at__isnull=True).first()
         if profile is None:
             raise NotFound()
-        disconnect(user, profile, user.pk, "not_the_guardian")
+        disconnect(user, profile, "not_the_guardian")
         profile.guardian_user = None
         profile.save(update_fields=["guardian_user", "updated_at"])
         notify_declined(profile)

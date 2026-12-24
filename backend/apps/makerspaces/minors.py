@@ -150,7 +150,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
         if is_correction(profile, guardian, guardian_change):
-            disconnect(actor, profile, profile.guardian_user_id, "address_corrected")
+            disconnect(actor, profile, "address_corrected")
             revoked = 0
         else:
             revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change)

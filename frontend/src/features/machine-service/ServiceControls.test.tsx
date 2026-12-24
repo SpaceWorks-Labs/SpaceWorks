@@ -43,10 +43,10 @@ describe("QueueSummary", () => {
 });
 
 describe("ServiceCancelButton", () => {
-  const setup = (onCancel: () => Promise<unknown>, staff = false) => {
+  const setup = (onCancel: () => Promise<unknown>) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const spy = vi.spyOn(client, "invalidateQueries");
-    render(<QueryClientProvider client={client}><ServiceCancelButton title="Bracket" staff={staff} onCancel={onCancel}
+    render(<QueryClientProvider client={client}><ServiceCancelButton title="Bracket" onCancel={onCancel}
       invalidate={[["service", "status"], ["service", "owner"]]} /></QueryClientProvider>);
     return spy;
   };
@@ -69,12 +69,6 @@ describe("ServiceCancelButton", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith({ queryKey: ["service", "status"] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["service", "owner"] });
-  });
-
-  it("tells staff the requester is notified, in the staff wording", () => {
-    setup(vi.fn().mockResolvedValue({}), true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel job" }));
-    expect(screen.getByText(/the requester is told/)).toBeVisible();
   });
 
   it("shows the refusal and leaves the job cancellable", async () => {

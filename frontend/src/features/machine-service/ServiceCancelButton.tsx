@@ -11,12 +11,11 @@ import { StructuredApiError } from "../../lib/api/errors";
  * lists, detail/activity and machine-summary keys to invalidate; other viewers pick the
  * shortened timeline up on their normal polling cadence.
  */
-export function ServiceCancelButton({ title, onCancel, invalidate, label = t`Cancel job`, staff = false }: {
+export function ServiceCancelButton({ title, onCancel, invalidate, label = t`Cancel job` }: {
   title: string;
   onCancel: () => Promise<unknown>;
   invalidate: QueryKey[];
   label?: string;
-  staff?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -32,9 +31,7 @@ export function ServiceCancelButton({ title, onCancel, invalidate, label = t`Can
   const refused = cancel.error instanceof StructuredApiError && cancel.error.status < 500;
   const confirmLabel = refused ? t`Close` : cancel.isPending ? t`Cancelling…` : cancel.error ? t`Retry` : t`Yes, cancel job`;
   // A prepaid job was charged, and its refund is a staff decision (job_refunds.py): never promise "nothing is charged".
-  const message = staff
-    ? t`Cancel "${title}"? Any reserved material goes back to its pool and the requester is told. If the job was already paid, the refund waits for a staff decision.`
-    : t`Cancel "${title}"? Any reserved material goes back to its pool. If you have already paid, the space will review your refund. This can't be undone.`;
+  const message = t`Cancel "${title}"? Any reserved material goes back to its pool. If you have already paid, the space will review your refund. This can't be undone.`;
   return <div className="grid gap-1">
     <button className="desk-button-danger-outline" type="button" disabled={cancel.isPending || cancel.isSuccess}
       onClick={() => { cancel.reset(); setOpen(true); }}>

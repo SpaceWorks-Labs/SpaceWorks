@@ -75,7 +75,7 @@ def preflight(function, values, target, permission=False):
         from .contributions.models_crew import EventCrewMember
         get_object_or_404(EventCrewMember, pk=values["crew_id"], event=target, member=actor)
     if module == "transfers":
-        if name == "offer_transfer_once" and (actor is None or registration.member_id != actor.pk):
+        if name in {"offer_transfer_once", "cancel_transfer"} and (actor is None or registration.member_id != actor.pk):
             raise NotFound()
         if name == "_accept":
             from .models import EventTicketTransfer
@@ -160,7 +160,7 @@ def preflight(function, values, target, permission=False):
     if module == "short_links":
         from .feature_gates import require_feature
         require_feature(target, "events.short_links")
-    if module in {"transfers", "orders_type_change"}:
+    if module in {"transfers", "orders_type_change"} and name != "cancel_transfer":  # taking an offer back is always open
         from .transfers import require_transfers
         require_transfers(registration, **({"flag": "type_changes_allowed"} if module == "orders_type_change" else {}))
         if module == "transfers" and name == "_accept":

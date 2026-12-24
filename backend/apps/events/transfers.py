@@ -111,6 +111,26 @@ def offer_transfer_once(registration, *, actor, to_email, key=None):
     return transfer, False
 
 
+@event_write
+def cancel_transfer(registration, *, actor):
+    """The holder takes a waiting offer back: the emailed link stops working and the ticket stays theirs.
+
+    Works after the cutoff and with `events.transfers` off, because it only removes a way to lose the
+    ticket. Repeating it is harmless (screens-05-r2 F3).
+    """
+    row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
+    if row.member_id != actor.pk:
+        raise OrderRefused("transfer_not_allowed", gettext("Only the ticket holder can transfer it."))
+    transfer = EventTicketTransfer.objects.select_for_update().filter(registration=row, status="pending").first()
+    if transfer is None:
+        return None
+    transfer.status, transfer.decided_at = EventTicketTransfer.Status.CANCELLED, timezone.now()
+    transfer.save(update_fields=["status", "decided_at"])
+    record(actor, "event.ticket_transfer_cancelled", makerspace=row.event.makerspace, target=row,
+           meta={"registration_id": row.pk, "transfer_id": transfer.pk})
+    return transfer
+
+
 def send_offer(transfer, token):
     from apps.operations.notifications_p2 import direct_mail_unless_routed
     from apps.makerspaces.local_time import to_local
@@ -133,6 +153,9 @@ def find_offer(token):
                 .filter(token_digest=token_digest(token), status="pending", expires_at__gt=timezone.now()).first()
                 if token and len(str(token)) <= 128 else None)
     if transfer is None:
+        if token and len(str(token)) <= 128 and EventTicketTransfer.objects.filter(
+                token_digest=token_digest(token), status="cancelled").exists():
+            raise OrderRefused("claim_invalid", gettext("The sender cancelled this ticket offer."), reason="cancelled")
         raise OrderRefused("claim_invalid", gettext("This transfer link is not valid any more."))
     return transfer
 
@@ -187,6 +210,8 @@ def _accept(registration, *, member, actor, transfer_id, transfer_token_digest, 
     transfer.save(update_fields=["status", "accepted_by", "decided_at"])
     record(actor, "event.ticket_transferred", makerspace=event.makerspace, target=row,
            meta={"registration_id": row.pk, "transfer_id": transfer.pk, "from_member_id": transfer.from_member_id})
+    from .notices_transfer import transfer_accepted_notice
+    transfer_accepted_notice(transfer)
     return row
 
 

@@ -284,6 +284,7 @@ under several families is a separate preference cell in each.
 | `pass_occurrence_cancelled` | `events.series_passes` |
 | `ticket_claim_invite` | - |
 | `ticket_transfer_received` | `events.transfers` |
+| `ticket_transfer_accepted` | `events.transfers` |
 | `registration_updated` | - |
 | `ticket_pay_link` | - |
 | `pay_window_opened` | `events.pay_window` |

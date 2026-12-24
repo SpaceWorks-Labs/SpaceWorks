@@ -15,6 +15,7 @@ from apps.payments.money_fields import MoneyField
 from .models import Event, EventPassType, EventRegistration, EventSeries
 from .serializers_ticketing_orders import (
     ClaimPreviewSerializer, ClaimResultSerializer, OrderPlacedSerializer, OrderSerializer, TicketClaimInputSerializer,
+    TransferInputSerializer, TransferResultSerializer,
 )
 from .transfer_recipient import claim_requirements, requirements
 from .views_ticketing_orders import ERRORS, MemberOrderView, project_order
@@ -73,17 +74,15 @@ class TicketClaimView(MemberOrderView):
                          "status": registration.status}, status=201)
 
 
-class TransferInputSerializer(serializers.Serializer):
-    email = serializers.EmailField(max_length=254)
-
-
-class TransferResultSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    status = serializers.CharField()
-    expires_at = serializers.DateTimeField()
-
-
 class TicketTransferOfferView(MemberOrderView):
+    def registration(self, request, makerspace_id, pk):
+        from apps.makerspaces.models import Makerspace
+        from apps.makerspaces.servability import servable_queryset
+        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user,
+            event__makerspace_id=makerspace_id, event__makerspace__in=servable_queryset(Makerspace.objects.all()))
+        self.space(makerspace_id)
+        return registration
+
     @extend_schema(tags=["Member events"], summary="Offer my ticket to someone else (they accept by email link)",
                    description="Send an `Idempotency-Key` to make retries safe: a replay answers 200 with the "
                                "first transfer and sends no second email; the same key for another address is 409.",
@@ -93,11 +92,7 @@ class TicketTransferOfferView(MemberOrderView):
     def post(self, request, makerspace_id, pk):
         from .transfers import offer_transfer_once
         from apps.hardware_requests.submission_idempotency import SubmissionKey
-        from apps.makerspaces.models import Makerspace
-        from apps.makerspaces.servability import servable_queryset
-        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user,
-            event__makerspace_id=makerspace_id, event__makerspace__in=servable_queryset(Makerspace.objects.all()))
-        self.space(makerspace_id)
+        registration = self.registration(request, makerspace_id, pk)
         body = TransferInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         key = SubmissionKey.parse(request.headers.get("Idempotency-Key", "").strip(), actor=request.user,
@@ -108,6 +103,14 @@ class TicketTransferOfferView(MemberOrderView):
                                                  to_email=body.validated_data["email"], key=key)
         return Response({"id": transfer.pk, "status": transfer.status, "expires_at": transfer.expires_at},
                         status=200 if replayed else 201)
+
+    @extend_schema(tags=["Member events"], summary="Take back my ticket offer (the emailed link stops working)",
+                   description="Safe to repeat: with no offer waiting it answers 204 too.",
+                   request=None, responses={204: None, **ERRORS})
+    def delete(self, request, makerspace_id, pk):
+        from .transfers import cancel_transfer
+        cancel_transfer(self.registration(request, makerspace_id, pk), actor=request.user)
+        return Response(status=204)
 
 
 class TicketTransferAcceptView(MemberOrderView):

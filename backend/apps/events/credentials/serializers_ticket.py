@@ -6,6 +6,11 @@ class TicketEventSerializer(TicketPublicFieldsSerializer):
     id = serializers.IntegerField(read_only=True)
 
 
+class TicketTransferOfferSerializer(serializers.Serializer):
+    to_email = serializers.EmailField(read_only=True)
+    expires_at = serializers.DateTimeField(read_only=True)
+
+
 class ProgrammeTicketSerializer(MemberEventTicketSerializer):
     event = TicketEventSerializer(read_only=True)
     ticket_type_id = serializers.IntegerField(allow_null=True, read_only=True,
@@ -25,3 +30,5 @@ class ProgrammeTicketSerializer(MemberEventTicketSerializer):
     cancellation_cutoff_at = serializers.DateTimeField(read_only=True)
     transfer = serializers.ChoiceField(choices=("allowed", "payment_due", "unavailable"), read_only=True,
                                        help_text="Whether the holder may pass this ticket on now (same checks as the offer).")
+    transfer_offer = TicketTransferOfferSerializer(allow_null=True, read_only=True,
+                                                   help_text="The holder's offer still waiting for an answer, or null.")

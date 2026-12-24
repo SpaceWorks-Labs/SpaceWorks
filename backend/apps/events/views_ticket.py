@@ -87,6 +87,8 @@ class MemberEventTicketView(APIView):
         data["cancellation_cutoff_at"] = cancellation_cutoff(registration.event).isoformat()
         from .transfers import transfer_state
         data["transfer"] = transfer_state(registration)
+        from .member_ticket_read import open_transfer_offer
+        data["transfer_offer"] = open_transfer_offer(registration, actor=request.user)
         response = Response(data)
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response

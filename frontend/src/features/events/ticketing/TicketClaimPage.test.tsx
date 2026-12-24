@@ -59,6 +59,13 @@ describe("ticket claim page", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it("says that the sender took the offer back (screens-05-r2 F3)", async () => {
+    mocks.request.mockRejectedValue(new StructuredApiError(404, { detail: "The sender cancelled this ticket offer.", code: "claim_invalid", reason: "cancelled" }));
+    show("transfer");
+    expect(await screen.findByText("The sender cancelled this offer. The ticket stays with them.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Accept the ticket" })).toBeDisabled();
+  });
+
   it("refuses an account whose email does not match", async () => {
     mocks.request.mockResolvedValue({ ...preview, email_matches: false });
     show("transfer");

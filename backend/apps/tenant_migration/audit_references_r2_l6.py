@@ -34,9 +34,9 @@ EDGES = {
              ("event.pay_link_issued", "payment_id")),
     **_remap("events.EventRegistration", *((f"event.{action}", "registration_id") for action in (
         "order_created", "order_seat_cancelled", "seat_claimed", "ticket_transfer_offered", "ticket_transferred",
-        "ticket_type_changed", "payment_collected_at_desk", "pay_link_issued"))),
+        "ticket_transfer_cancelled", "ticket_type_changed", "payment_collected_at_desk", "pay_link_issued"))),
     **_remap("events.EventTicketTransfer", ("event.ticket_transfer_offered", "transfer_id"),
-             ("event.ticket_transferred", "transfer_id")),
+             ("event.ticket_transferred", "transfer_id"), ("event.ticket_transfer_cancelled", "transfer_id")),
     **_remap("events.EventTicketType", ("event.ticket_type_changed", "from_ticket_type_id"),
              ("event.ticket_type_changed", "ticket_type_id"), ("event.ticket_type_changed", "before"),
              ("event.ticket_type_changed", "after"), ("event.order_created", "before"),

@@ -118,7 +118,7 @@ FEATURE_EVENTS[F.MEMBERS] += ("card_issued", "card_design_pending", "card_photo_
                               "programme_card_decided", "event_card_issued")
 # Release 2 L6: ticket orders, seat claims, transfers, type changes, pass occurrences, venue fees.
 FEATURE_EVENTS[F.EVENTS] += ("order_confirmed", "order_payment_reminder", "order_abandoned", "ticket_type_changed",
-                             "pass_occurrence_cancelled", "ticket_claim_invite", "ticket_transfer_received",
+                             "pass_occurrence_cancelled", "ticket_claim_invite", "ticket_transfer_received", "ticket_transfer_accepted",
                              "registration_updated", "ticket_pay_link")
 # Parity E-B5: the 24-hour pay window for approved, promoted and re-accepted paid places.
 FEATURE_EVENTS[F.EVENTS] += ("pay_window_opened", "pay_window_expired")

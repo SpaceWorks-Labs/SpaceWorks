@@ -130,6 +130,7 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
         *(("events", event) for event in (
             "order_confirmed", "order_payment_reminder", "order_abandoned", "ticket_type_changed",
             "pass_occurrence_cancelled", "ticket_claim_invite", "ticket_transfer_received", "ticket_pay_link",
+            "ticket_transfer_accepted",
             "registration_updated", "application_stage_advanced", "attendance_confirmation",
             "attendance_reminder", "crew_invited", "crew_decided", "finalists_announced",
             "prize_payout_recorded", "prize_split_proposed", "prize_claim_verified", "prize_forfeited",

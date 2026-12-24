@@ -84,6 +84,7 @@ ROWS = (
     *group("events", "events.team_invite", "team_invited", ("member",)),
     *group("events", "events.ticket_claim", "ticket_claim_invite", ("requester",), media=MAIL, transport="mail"),
     *group("events", "events.ticket_transfer", "ticket_transfer_received", ("requester",), media=MAIL, transport="direct"),
+    *group("events", "events.ticket_transfer_accepted", "ticket_transfer_accepted", ("requester",)),
     *group("events", "events.ticket_pay_link", "ticket_pay_link", ("requester",), media=MAIL, transport="direct"),
     *group("events", "events.invite_update", "registration_updated", ("requester",)),
     *group("events", "apps.events.mentoring.chat_alerts.post_help_alert", "mentor_help_alert", ("staff",),

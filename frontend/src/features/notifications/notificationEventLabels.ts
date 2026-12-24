@@ -95,6 +95,7 @@ export function notificationEventLabel(key: string): string {
     order_payment_reminder: t`Ticket order payment reminder`, pass_occurrence_cancelled: t`Pass occurrence cancelled`,
     ticket_claim_invite: t`Invitation to claim a ticket`, ticket_pay_link: t`Ticket payment link available`,
     ticket_resent: t`Ticket resent`, ticket_transfer_received: t`Ticket transfer received`,
+    ticket_transfer_accepted: t`Ticket transfer accepted`,
     ticket_type_changed: t`Ticket type changed`,
     pay_window_opened: t`Payment window opened`, pay_window_expired: t`Payment window expired`,
     // Payments and shop orders.

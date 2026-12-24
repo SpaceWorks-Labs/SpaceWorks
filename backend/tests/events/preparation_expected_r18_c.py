@@ -123,6 +123,11 @@ EXPECTED = {
     'transfers._accept': ('services_write_boundary.event_write',),
     'transfer_recipient.prepared_answers': ('programme.prepared_forms.prepare',),
     'transfers.accept': ('transfer_recipient.prepared_answers', 'transfers._accept'),
+    # The holder reads and takes back their own ticket offer: the view scopes the ticket to its member, `event_write` repeats it.
+    'member_ticket_read.open_transfer_offer': ('apps.encryption.mappers.ScopedPiiModelMixin.__getattribute__',),
+    'transfers.cancel_transfer': ('services_write_boundary.event_write',),
+    'views_ticket.MemberEventTicketView.get': ('member_ticket_read.open_transfer_offer',),
+    'views_ticketing_claims.TicketTransferOfferView.delete': ('transfers.cancel_transfer',),
     'transfers.offer_transfer': ('transfers.offer_transfer_once',),
     'transfers.offer_transfer_once': ('services_write_boundary.event_write',),
     'venue_step._link_existing': ('booking_decision_service.create_decision',),

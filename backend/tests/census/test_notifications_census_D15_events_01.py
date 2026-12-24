@@ -104,6 +104,7 @@ EVENTS = (
     ('events', 'pass_occurrence_cancelled'),
     ('events', 'ticket_claim_invite'),
     ('events', 'ticket_transfer_received'),
+    ('events', 'ticket_transfer_accepted'),
     ('events', 'registration_updated'),
     ('events', 'ticket_pay_link'),
     ('events', 'pay_window_opened'),

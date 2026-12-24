@@ -27,6 +27,7 @@ ENTRIES = (
     P("event.seat_not_filled", gettext_noop("Paid place could not be filled yet")),
     P("event.seat_claimed", gettext_noop("Seat claimed")),
     P("event.ticket_transfer_offered", gettext_noop("Ticket transfer offered")),
+    P("event.ticket_transfer_cancelled", gettext_noop("Ticket transfer offer cancelled")),
     P("event.ticket_transferred", gettext_noop("Ticket transferred")),
     P("event.ticket_personal_data_cleared", gettext_noop("Former ticket holder's answers and waiver removed")),
     P("event.ticket_type_changed", gettext_noop("Ticket type changed")),

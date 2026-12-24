@@ -118,6 +118,7 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     *(("events", event) for event in (
         "order_confirmed", "order_payment_reminder", "order_abandoned", "ticket_type_changed",
         "pass_occurrence_cancelled", "ticket_claim_invite", "ticket_transfer_received", "ticket_pay_link",
+        "ticket_transfer_accepted",
         "registration_updated", "pay_window_opened", "pay_window_expired")),
     # L21a: stage advanced, "are you still coming?" and crew notices (notices_r2_l21a).
     *(("events", event) for event in (

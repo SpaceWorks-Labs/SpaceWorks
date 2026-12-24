@@ -40,6 +40,7 @@ export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTick
   can_cancel?: boolean; cancellation_cutoff_at?: string;
   /** Whether the holder may pass the ticket on now, by the rule that decides the offer. */
   transfer?: "allowed" | "payment_due" | "unavailable";
+  transfer_offer?: { to_email: string; expires_at: string } | null;
 };
 
 const confirmed = (status: string) => ["registered", "attended"].includes(status);
@@ -160,7 +161,7 @@ export function MemberEventTicketPage() {
           <button className="desk-button flex-1" type="button" disabled={calendar.isPending} onClick={() => calendar.mutate()}>{t`Download registration calendar`}</button>
         </div>
         {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event}
-          currentTicketTypeId={current.ticket_type_id ?? null} transfer={current.transfer} /> : null}
+          currentTicketTypeId={current.ticket_type_id ?? null} transfer={current.transfer} transferOffer={current.transfer_offer} /> : null}
         {makerspaceId ? <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status}
           canCancel={current.can_cancel} cutoffAt={current.cancellation_cutoff_at} timeZone={current.event.timezone_name} onCancelled={() => setCancelledHere(true)} /> : null}
         {/* Decision 214: a confirmed registrant's own event equipment; hidden unless the space lends for events. */}

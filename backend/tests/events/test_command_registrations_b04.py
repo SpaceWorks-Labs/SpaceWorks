@@ -41,5 +41,6 @@ def test_only_the_holder_passes_the_offer_preflight(monkeypatch, actor):
     holder = SimpleNamespace(pk=9, member_id=1)
     monkeypatch.setattr(services_preflight, "get_object_or_404", lambda *args, **kwargs: holder)
     monkeypatch.setattr(services_preflight, "fresh_actor", lambda value: value)
-    with pytest.raises(NotFound):
-        services_preflight.preflight(transfers.offer_transfer_once, {"actor": actor, "registration": holder}, Target())
+    for command in (transfers.offer_transfer_once, transfers.cancel_transfer):
+        with pytest.raises(NotFound):
+            services_preflight.preflight(command, {"actor": actor, "registration": holder}, Target())

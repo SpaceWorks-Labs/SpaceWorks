@@ -47,6 +47,7 @@ SITES = (
     ('apps/events/linked_change_recipients.py::notify_guest', ('902a878cb8b51a1f319410d75ba0d6057d07c4059ebf8791551532a3448dd669', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
     ('apps/events/linked_outage_notices.py::notify_organizers', ('0b04624daf3a99e8c09dcfde9ed983cbe70e2b7f6ad5e537c25c301f6db59a13', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notices_pay_window.py::pay_window_notice', ('e2399a4202bac25fee079989ed37c6d2b55a76d4d5aed511aaa25b278521bc8a', ('apps.integrations.notification_outbox.emit',))),
+    ('apps/events/notices_transfer.py::transfer_accepted_notice', ('69e5019a269cb0f217ac433028e67f3e868e0974105667dab889ef0ba853b6dd', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notices_r2_l2.py::removal_envelope', ('ac8d457412f51e459f9bbd219038cc721466203e9b5326e1debd363634d745ab', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notices_r2_l2.py::resend_tickets', ('f92869c65a648d1dbd9e31d613e70d6bfb8d77ea42dfe9a8d80145c69ad248b8', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/notices_r2_l21a.py::_send', ('51c50ba110fc6170574a794faab3af8c36327b93a82ffed8f43e763b97dd208d', ('apps.integrations.notification_outbox.emit',))),

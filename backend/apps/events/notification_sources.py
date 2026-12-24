@@ -177,6 +177,9 @@ def register_event_sources():
     # Release 2 L6: ticket orders (confirmation, reminders, type changes, pass occurrences, venue fees).
     from .notices_r2_l6 import register as register_order_notices
     register_order_notices()
+    # screens-05-r2 F3: an accepted ticket offer tells the person who sent it.
+    from .notices_transfer import register as register_transfer_notices
+    register_transfer_notices()
     # Parity E-B5: the 24-hour pay window opening and running out.
     from .notices_pay_window import register as register_pay_window_notices
     register_pay_window_notices()

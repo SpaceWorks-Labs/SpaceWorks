@@ -237,7 +237,7 @@ def test_pass_purchase_gate_does_not_cover_paid_settlement():
 def test_transfer_recipient_prerequisites_follow_standing_and_owning_gates():
     node = source("services_preflight.py", "preflight")
     branch = next(child for child in ast.walk(node) if isinstance(child, ast.If)
-                  and ast.unparse(child.test) == "module in {'transfers', 'orders_type_change'}")
+                  and ast.unparse(child.test) == "module in {'transfers', 'orders_type_change'} and name != 'cancel_transfer'")
     assert call_line(branch, "require_transfers") < call_line(branch, "require_registration_access")
     recipient = next(child for child in ast.walk(branch) if isinstance(child, ast.If) and child is not branch)
     assert ast.unparse(recipient.test) == "module == 'transfers' and name == '_accept'"

@@ -22,6 +22,7 @@ const COPY = {
 
 function errorText(error: unknown) {
   if (!(error instanceof StructuredApiError)) return t`Something went wrong. Try again.`;
+  if (error.code === "claim_invalid" && error.body.reason === "cancelled") return t`The sender cancelled this offer. The ticket stays with them.`;
   if (error.code === "claim_invalid") return t`This link is not valid any more. Ask the sender for a new one.`;
   if (error.code === "claim_email_mismatch") return t`Sign in with the verified email address this ticket was sent to.`;
   if (error.code === "already_registered") return t`You already have a place at this event.`;

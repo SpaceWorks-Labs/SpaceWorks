@@ -1,5 +1,4 @@
-import { formatEventDateTime } from "../formatEventDateTime";
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -7,14 +6,16 @@ import { Card, ConfirmDialog, ErrorText, Field } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { useTenantPath } from "../../../lib/tenant";
 import { fetchShop, money, ticketingKeys } from "./ticketingApi";
-import { changeTicketType, previewTicketChange, safeCheckoutUrl, transferTicket } from "./ticketingMemberApi";
+import { changeTicketType, previewTicketChange, safeCheckoutUrl, type OpenTransferOffer } from "./ticketingMemberApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { TransferCard } from "./TransferCard";
 
 type Props = {
   makerspaceId: number; makerspaceSlug: string; registrationId: number; status: string;
   event: { public_token: string; starts_at: string; timezone_name?: string }; currentTicketTypeId?: number | null;
   /** From the ticket: the server decides, so nobody types an address only to be refused (journeys-leads-2 F5). */
   transfer?: "allowed" | "payment_due" | "unavailable";
+  transferOffer?: OpenTransferOffer | null;
 };
 
 function errorMessage(error: unknown) {
@@ -24,47 +25,20 @@ function errorMessage(error: unknown) {
 
 /** Release 2 L6 (G32, X39): pass my ticket to someone else, or switch to another ticket type.
  * Only for a confirmed place at an event that has not started; the server decides the money. */
-export function TicketManageActions({ makerspaceId, makerspaceSlug, registrationId, status, event, currentTicketTypeId, transfer }: Props) {
+export function TicketManageActions({ makerspaceId, makerspaceSlug, registrationId, status, event, currentTicketTypeId, transfer, transferOffer = null }: Props) {
   const tenantPath = useTenantPath(makerspaceSlug);
   const confirmed = status === "registered" || status === "attended";
   const upcoming = Date.parse(event.starts_at) > Date.now();
   if (!confirmed || !upcoming || !makerspaceId) return null;
   return <div className="grid gap-4">
-    {transfer === "allowed" ? <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} timeZone={event.timezone_name} /> : null}
+    {transfer === "allowed" || transferOffer ? <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} timeZone={event.timezone_name}
+      offer={transferOffer} canOffer={transfer === "allowed"} /> : null}
     {transfer === "payment_due" ? <Card><h2 className="title-section">{t`Transfer this ticket`}</h2>
       <p className="mt-2 text-sm text-muted">{t`Something is still owed on this ticket. Pay it first, then you can pass the ticket on.`}</p>
       <a className="desk-button mt-3 w-fit" href={tenantPath("member/payments")}>{t`See what you owe`}</a></Card> : null}
     <ChangeTypeCard makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={registrationId}
       publicToken={event.public_token} currentTicketTypeId={currentTicketTypeId ?? null} />
   </div>;
-}
-
-function TransferCard({ makerspaceId, registrationId, timeZone }: { makerspaceId: number; registrationId: number; timeZone?: string }) {
-  const [email, setEmail] = useState("");
-  const sending = useRef(false);
-  // line-web-02-r3 F1: one key per address, reused on retry, so a lost response never makes a second offer.
-  const attempt = useRef<{ email: string; key: string } | null>(null);
-  const transfer = useMutation({ mutationFn: () => {
-      const address = email.trim();
-      if (attempt.current?.email !== address) attempt.current = { email: address, key: crypto.randomUUID() };
-      return transferTicket(makerspaceId, registrationId, address, attempt.current.key);
-    },
-    onError: () => { sending.current = false; } });
-  return <Card><form className="grid gap-3" onSubmit={e => {
-    e.preventDefault();
-    if (sending.current || !email.trim()) return;
-    sending.current = true;
-    transfer.mutate();
-  }}>
-    <h2 className="title-section">{t`Transfer this ticket`}</h2>
-    <p className="text-sm text-muted">{t`We email the person a link. Your place becomes theirs only when they accept it while signed in with that address. The offer expires if they do not accept in time.`}</p>
-    <Field label={t`Their email address`}><input className="desk-input" type="email" required value={email} disabled={transfer.isPending || transfer.isSuccess}
-      onChange={e => setEmail(e.target.value)} autoComplete="email" /></Field>
-    {transfer.error ? <ErrorText message={errorMessage(transfer.error)} /> : null}
-    <p role="status" className={transfer.data ? "text-sm text-ink" : "sr-only"}>{transfer.data ? <time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${ph({ dateTime: formatEventDateTime(transfer.data.expires_at, timeZone) })}.`}</time> : null}</p>
-    <button type="submit" className="desk-button justify-self-start" disabled={transfer.isPending || transfer.isSuccess || !email.trim()}>
-      {transfer.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send the transfer offer`}</button>
-  </form></Card>;
 }
 
 function ChangeTypeCard({ makerspaceId, makerspaceSlug, registrationId, publicToken, currentTicketTypeId }: {

@@ -3,6 +3,8 @@ import type { TicketOrder } from "./ticketingApi";
 
 /** Release 2 L6 member screens: transfer a ticket, change its type, buy a series pass. */
 
+/** The offer still waiting for an answer, as the holder's ticket shows it. */
+export type OpenTransferOffer = { to_email: string; expires_at: string };
 export type TransferOffer = { id: number; status: string; expires_at: string };
 export type TypeChangeResult = {
   status: "changed" | "payment_required" | "available" | "quoted" | "payment_pending";
@@ -26,6 +28,8 @@ const passPath = (makerspaceId: number, seriesId: number) =>
 /** `key` is the Idempotency-Key: a retry with the same key returns the first offer and sends no second email (F1). */
 export const transferTicket = (makerspaceId: number, registrationId: number, email: string, key?: string) =>
   memberRequest<TransferOffer>(`${registrationPath(makerspaceId, registrationId)}/transfer/`, post({ email }, key));
+export const cancelTransfer = (makerspaceId: number, registrationId: number) =>
+  memberRequest<null>(`${registrationPath(makerspaceId, registrationId)}/transfer/`, { method: "DELETE" });
 export const previewTicketChange = (makerspaceId: number, registrationId: number, ticketTypeId?: number) =>
   memberRequest<TypeChangeResult>(`${registrationPath(makerspaceId, registrationId)}/change-type/`,
     post({ preview: true, ticket_type_id: ticketTypeId }));

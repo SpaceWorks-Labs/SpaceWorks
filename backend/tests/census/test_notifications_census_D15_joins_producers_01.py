@@ -104,6 +104,7 @@ PRODUCERS = (
     (('events', 'pass_occurrence_cancelled'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_refunds.py::pass_occurrence_cancelled')),
     (('events', 'ticket_claim_invite'), ('apps/events/notices_r2_l6.py::order_notice', 'apps/events/orders_attendees.py::send_invite')),
     (('events', 'ticket_transfer_received'), ('apps/events/notices_r2_l6.py::order_notice',)),
+    (('events', 'ticket_transfer_accepted'), ('apps/events/notices_transfer.py::transfer_accepted_notice',)),
     (('events', 'registration_updated'), ('apps/events/registration_invites.py::update_envelope',)),
     (('events', 'ticket_pay_link'), ('apps/events/orders_pay_link.py::pay_link',)),
     (('events', 'pay_window_opened'), ('apps/events/notices_pay_window.py::pay_window_notice', 'apps/events/pay_window.py::open_for')),

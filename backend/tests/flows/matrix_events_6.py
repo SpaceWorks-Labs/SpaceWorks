@@ -89,6 +89,13 @@ EDIT_FLOW_MATRIX = {
         states={"live": ["tests/events/test_ticketing_switch_policies_cx11a.py::test_ticket_transfer_switch_off_refuses_before_dml_and_restores_same_ticket", "tests/events/test_transfers.py::test_accepted_transfer_moves_registration_and_rotates_token", "tests/events/test_transfers.py::test_transfer_needs_the_organiser_switch"]},
         roles=["tests/shop/test_event_offers.py::test_offers_are_scoped_to_the_space_and_the_shop_roles"],
     ),
+    ("member-ticket-transfer", "DELETE"): E(
+        "generic",
+        states={"live": ["tests/events/test_transfer_cancel_screens05r2.py::test_a_cancelled_offer_cannot_be_accepted_and_says_so"],
+                "closed_or_archived": ["tests/events/test_transfer_cancel_screens05r2.py::test_cancelling_still_works_when_transfers_were_switched_off"]},
+        roles=["tests/events/test_transfer_cancel_screens05r2.py::test_only_the_holder_cancels"],
+        tenancy=["tests/events/test_transfer_cancel_screens05r2.py::test_only_the_holder_cancels"],
+    ),
     ("member-ticket-transfer-accept", "POST"): E(
         "generic", roles=[_SR % ("member_or_public_route", "member-ticket-transfer-accept-POST")],
         states={"live": ["tests/events/test_transfer_admission_r29_cx11a.py::test_recipient_prerequisite_changed_at_command_entry_precedes_transfer_gate_and_preparation", "tests/events/test_transfer_admission_r29_cx11a.py::test_unknown_transfer_bearer_keeps_its_exact_refusal_in_every_switch_state", "tests/events/test_transfer_preparation_r18_cx11a.py::test_transfer_acceptance_prerequisite_precedes_all_preparation"]},

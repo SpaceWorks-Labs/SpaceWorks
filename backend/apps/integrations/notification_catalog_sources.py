@@ -78,7 +78,7 @@ EVENT_SOURCES = {
     (_EV, "ticket_type_changed"): "events.ticket_types",
     **_many(_EV, ("pay_window_opened", "pay_window_expired"), "events.pay_window"),
     (_EV, "pass_occurrence_cancelled"): "events.series_passes",
-    (_EV, "ticket_transfer_received"): "events.transfers",
+    **_many(_EV, ("ticket_transfer_received", "ticket_transfer_accepted"), "events.transfers"),
     (_EV, "approval_digest"): "events.approval_digest",
     (_EV, "mentor_help_alert"): "events.mentor_chat_alerts",
     (_EV, MENTOR_HELP_PERSONAL_EVENT): "events.mentoring",

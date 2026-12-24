@@ -152,6 +152,16 @@ class ClaimPreviewSerializer(serializers.Serializer):
                                         help_text="Ticket transfers only: {id, version, body} still to accept.")
 
 
+class TransferInputSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class TransferResultSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.CharField()
+    expires_at = serializers.DateTimeField()
+
+
 class ClaimResultSerializer(serializers.Serializer):
     registration_id = serializers.IntegerField()
     event_id = serializers.IntegerField()

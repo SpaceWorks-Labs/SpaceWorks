@@ -31,7 +31,7 @@ export function PublicStatsPage() {
     formatSlug(makerspaceSlug) ||
     t`Makerspace`;
   const stats = statsQuery.data;
-  const stale = refreshFailedCallout(statsQuery);
+  const stale = refreshFailedCallout(statsQuery) ?? refreshFailedCallout(bootstrapQuery);
 
   return <div style={brandStyle}>
     <PageMetadata title={t`${displayName} in numbers`} description={t`Live public stats for ${displayName}.`} path={tenantPath("stats")}
@@ -41,7 +41,7 @@ export function PublicStatsPage() {
       subtitle: t`Event and community counts below 3 show as “fewer than 3”.`,
       primary: { label: t`Browse inventory`, href: tenantPath("inventory") },
       secondary: stats?.tv.enabled ? { label: t`Open TV mode`, href: tenantPath("stats/tv") } : undefined }}
-    state={bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : statsQuery.isLoading ? { status: "loading" } : blockingError(statsQuery) ? publicErrorState(statsQuery.error, { surface: "stats", missing: t`Stats not available. This makerspace has its public stats page turned off, or it may not exist.` }, () => { void statsQuery.refetch(); }) : { status: "ready" }}
+    state={blockingError(bootstrapQuery) ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : statsQuery.isLoading ? { status: "loading" } : blockingError(statsQuery) ? publicErrorState(statsQuery.error, { surface: "stats", missing: t`Stats not available. This makerspace has its public stats page turned off, or it may not exist.` }, () => { void statsQuery.refetch(); }) : { status: "ready" }}
     isEmpty={Boolean(stats && isEmptyStats(stats))} empty={{ message: t`Nothing to show yet. Stats fill in as people borrow, print and visit.` }}>
     {stale ? <Callout {...stale} /> : null}
     {stats ? <StatsBody stats={stats} eventHref={token => tenantPath(`events/${token}`)} /> : null}

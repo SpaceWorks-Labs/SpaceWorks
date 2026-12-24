@@ -15,16 +15,24 @@ const TONES: Record<MoveStatus, Tone> = {
   requested: "info", approved: "accent", exporting: "warn", exported: "success", rejected: "neutral", failed: "danger", cancelled: "neutral",
 };
 
-/** Export failure codes the server records; unknown codes show raw. */
+/** One sentence for each failure code the server records (`run_export`); any other code is shown for support. */
 function failureLabel(code: string): string {
   const labels: Record<string, string> = {
-    export_failed: t`export failed`, not_superadmin: t`superadmin only`,
-    export_interrupted: t`export interrupted; run it again`,
-    platform_key_retired: t`platform key rotated out; configure the new key`,
-    pii_access_required: t`personal data access closed before the export began; open it and export again`,
-    platform_key_missing: t`platform key not configured`,
+    actor_missing: t`The account that started the export no longer exists. Export again.`,
+    not_superadmin: t`The person who started the export is no longer a superadmin. Export again.`,
+    export_interrupted: t`The export was interrupted. Export again.`,
+    pii_access_required: t`Personal data access closed before the export began. Open it and export again.`,
+    platform_key_missing: t`This server has no platform key. Set BACKUP_AGE_RECIPIENT on the server, then export again.`,
+    platform_key_retired: t`This server still uses a platform key that was replaced. Set the new key on the server, then export again.`,
+    recipient_key_invalid: t`The new server's encryption key was not accepted. Copy it again and export again.`,
+    closure_admission_failed: t`The list of people who move could not be approved. Export again.`,
+    closure_changed: t`The people in the space changed while the export began. Export again.`,
+    tenant_migration_quiesced: t`Another move, export or restore was working on the space. Wait until it is done, then export again.`,
+    tenant_migration_stale_owner: t`Another move, export or restore took over the space. Wait until it is done, then export again.`,
+    tenant_migration_gate_unavailable: t`The server could not pause the space. Wait a few minutes, then export again.`,
   };
-  return labels[code] ?? code;
+  return labels[code]
+    ?? t`The export did not finish. The space is open again. Try once more; if it fails again, send this code to support: ${code}`;
 }
 
 function Meta({ move }: { move: SelfhostMove }) {
@@ -40,7 +48,7 @@ function Meta({ move }: { move: SelfhostMove }) {
     {exported ? <Trans> · exported {exported}</Trans> : null}
     {fingerprint ? t` · key ${fingerprint}` : ""}
     {digest ? t` · SHA-256 ${digest}…` : ""}
-    {move.failure_code ? t` · error ${failure}` : ""}</>;
+    {move.failure_code ? t` · ${failure}` : ""}</>;
 }
 
 function Buttons({ move, onAction }: { move: SelfhostMove; onAction: (action: MoveAction) => void }) {

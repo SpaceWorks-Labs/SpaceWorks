@@ -71,7 +71,7 @@ def refuse_masked_write(request):
     except RawPostDataException:  # already streamed by an earlier reader; nothing to inspect
         return
     if any(marker in body for marker in _MASK_BYTES):
-        raise ValidationError({"detail": gettext("Open a PII access window on this space before saving personal data."),
+        raise ValidationError({"detail": gettext("Open personal data access for this space before you save personal data."),
                                "code": "pii_access_required"})
 
 

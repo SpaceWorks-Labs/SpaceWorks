@@ -19,7 +19,7 @@ class MoveWindowClosed(RuntimeError):
     code = "pii_access_required"
 
     def __init__(self):
-        super().__init__(gettext("Open a PII access window on this space first."))
+        super().__init__(gettext("Open personal data access for this space first."))
 
 
 def require_move_window(actor, move):

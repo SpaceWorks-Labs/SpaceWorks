@@ -15,7 +15,7 @@ const getCopy = (): Record<MoveAction, Copy> => ({
   reject: { title: t`Decline this move`, confirm: t`Decline move`, done: t`Move declined.`, danger: true,
     message: space => t`The request from ${space} is closed and the space stays on this platform.` },
   export: { title: t`Export this space`, confirm: t`Start export`, done: t`Export started.`,
-    message: space => t`The data of ${space} is packed and encrypted to the key below. Only the server holding the matching private key can open it.` },
+    message: space => t`The data of ${space} is packed and encrypted to the key below. Only the server holding the matching private key can open it. Nobody can change ${space} while the export runs: about 15 minutes, plus the time to copy the data.` },
   discard: { title: t`Delete the export file`, confirm: t`Delete file`, done: t`Export file deleted.`, danger: true,
     message: space => t`The encrypted export of ${space} is deleted from storage and can no longer be downloaded.` },
 });

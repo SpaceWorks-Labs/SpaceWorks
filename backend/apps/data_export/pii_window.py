@@ -45,7 +45,7 @@ def _limited(user, makerspace_id):
 def require_requester_window(job):
     """Run before the worker reads a row, so a refused job stores no file."""
     if not pii_visible(job.requested_by, job.makerspace_id):
-        raise ExportWindowClosed(gettext("Open a PII access window on this space first."))
+        raise ExportWindowClosed(gettext("Open personal data access for this space first."))
     if _limited(job.requested_by, job.makerspace_id):
         raise ExportWindowClosed(gettext("The person who asked for this export is now limited to one part of the space."))
 

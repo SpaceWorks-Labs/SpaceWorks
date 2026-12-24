@@ -28,11 +28,11 @@ Es ist eine Einbahnstraße. Der Quell-Space wird archiviert, nicht gelöscht, un
 
 Eine Space-Leitung fragt es unter **Sicherung & Wiederherstellung**, **Auf deinen eigenen Server verschieben** an.
 
-1. Genehmige die Anfrage (oder lehne sie ab) in `/control/` unter **Anfragen zum Umzug auf Selbst-Hosting**.
-2. Öffne sie, füge den öffentlichen Schlüssel des neuen Servers ein und klicke auf **Export ausführen**.
+1. Wähle unter **Plattform > Daten & Wiederherstellung > Umzüge auf Selbst-Hosting** neben der Anfrage **Genehmigen…** (oder **Ablehnen …**).
+2. Wähle **Exportieren…**, öffne den Zugriff auf personenbezogene Daten, wenn du danach gefragt wirst, füge den Verschlüsselungsschlüssel des neuen Servers ein und wähle **Export starten**.
 3. Lade das verschlüsselte Archiv herunter und gib es mit seiner Prüfsumme an die Betreiberseite des neuen Servers weiter.
 4. Lösche die Datei von diesem Server und archiviere den Space, sobald der Umzug bestätigt ist.
 
-Bei jedem Schritt musst du deine Identität erneut bestätigen. Der Space ist schreibgeschützt, während der Export läuft.
+Bei jedem Schritt musst du deine Identität erneut bestätigen. Solange der Export läuft, kann niemand den Space ändern: etwa 15 Minuten, dazu die Zeit zum Kopieren der Daten.
 
 > **Wer das tun kann:** der Plattform-Superadmin auf jedem Server.

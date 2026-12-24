@@ -40,10 +40,12 @@ describe("SelfhostMovesSection", () => {
 
   it("explains the interrupted-export and platform-key failure codes instead of showing them raw", async () => {
     const labels = {
-      export_interrupted: "export interrupted; run it again",
-      platform_key_retired: "platform key rotated out; configure the new key",
-      platform_key_missing: "platform key not configured",
-      pii_access_required: "personal data access closed before the export began; open it and export again",
+      export_interrupted: "The export was interrupted. Export again.",
+      platform_key_retired: "This server still uses a platform key that was replaced.",
+      platform_key_missing: "This server has no platform key.",
+      pii_access_required: "Personal data access closed before the export began. Open it and export again.",
+      closure_changed: "The people in the space changed while the export began. Export again.",
+      actor_missing: "The account that started the export no longer exists. Export again.",
     };
     const failed = Object.keys(labels).map((code, index) => ({
       ...base, id: `f${index}`, makerspace_name: `Lab ${index}`, status: "failed", status_label: "Failed", failure_code: code }));
@@ -51,6 +53,19 @@ describe("SelfhostMovesSection", () => {
     const { container } = renderSection();
     for (const label of Object.values(labels)) expect(await screen.findByText(label, { exact: false })).toBeInTheDocument();
     for (const code of Object.keys(labels)) expect(container).not.toHaveTextContent(code);
+  });
+
+  it("says what to do after a failure it does not know, with the code for support", async () => {
+    const failed = { ...base, id: "d4", makerspace_name: "West Lab", status: "failed", status_label: "Failed", failure_code: "export_failed" };
+    request.mockResolvedValue({ count: 1, next: null, previous: null, results: [failed] } as never);
+    renderSection();
+    expect(await screen.findByText(/The export did not finish\. The space is open again\. .*send this code to support: export_failed/)).toBeInTheDocument();
+  });
+
+  it("says before an export that the space is paused, and for how long", async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Export… South Lab" }));
+    expect(await screen.findByText(/Nobody can change South Lab while the export runs: about 15 minutes, plus the time to copy the data\./)).toBeInTheDocument();
   });
 
   it("keeps the visible preparing action named while its one-use link loads", async () => {

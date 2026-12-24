@@ -31,15 +31,15 @@ It's one-way. The source space is archived, not deleted, and only one server is 
 
 A Space Manager asks from **Backup & restore**, **Move to your own server**.
 
-1. In `/control/`, **Self-host move requests**, approve the request (or reject it).
-2. Open **personal data access** for the space, then open the request, paste the new server's public key and press **Run export**.
-3. Download the encrypted archive and give it, with its checksum, to the new server's operator.
-4. Delete the file from this server, and archive the space once the move is confirmed. If the space stays here after all, press **Reopen this space** on the same page.
+1. In **Platform > Data & recovery > Self-host moves**, choose **Approve…** beside the request (or **Decline…**).
+2. Choose **Export…**, open **personal data access** if you are asked to, paste the new server's encryption key and choose **Start export**.
+3. Download the encrypted file and give it, with its checksum, to the new server's operator.
+4. Delete the file from this server, and archive the space once the move is confirmed. If the space stays here after all, open **Move a space**, last step, and choose **Reopen**.
 
 If the import stops on the new server, its operator runs the same command again with `--retry` and the import number. That never changes the old server. If the space was reopened after the export, make a new export first.
 
 Personal data access lasts 30 minutes. If it closes before the export begins, the move is marked failed, the space keeps working, and you can open it and export again.
 
-Every step needs you to confirm your identity again. The space is read-only while the export runs.
+Every step needs you to confirm your identity again. Nobody can change the space while the export runs: about 15 minutes, plus the time to copy the data.
 
 > **Who can do this:** the platform superadmin on each server.

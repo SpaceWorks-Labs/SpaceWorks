@@ -143,5 +143,5 @@ def require_pii_access(viewer, makerspace_id):
     """Refuse a PII export/report to a superadmin with no open window on this space."""
     if not pii_visible(viewer, makerspace_id):
         from rest_framework.exceptions import PermissionDenied
-        raise PermissionDenied({"detail": gettext("Open a PII access window on this space first."),
+        raise PermissionDenied({"detail": gettext("Open personal data access for this space first."),
                                 "code": "pii_access_required"})

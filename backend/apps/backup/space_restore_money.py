@@ -61,6 +61,7 @@ SUBJECT_RECORDS = (
     "events.EventCheckoutHold",
     "events.HackathonPrizePayout", "events.HackathonPrizeOutcome",
     "makerspaces.MembershipTerm", "makerspaces.MembershipTermStatusEvent",
+    "makerspaces.MembershipFreeze",  # ending a pause already moved the live term; it must not move twice
     "makerspaces.VolunteerCredit",  # a credit that paid part of a kept charge must not be spendable again
 )
 # A kept record that means nothing without its parent, and leaves with it.

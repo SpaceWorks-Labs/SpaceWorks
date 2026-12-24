@@ -48,6 +48,19 @@ def test_nothing_a_kept_subject_owns_is_left_behind():
         assert not owned, f"{label} is kept but these parts of it roll back: {sorted(owned)}"
 
 
+# Rolls back although it points at a kept subject, and why the two still agree.
+POINTS_AT_KEPT_SUBJECT = {
+    "bookings.IncludedHoursUsage.term": "hours used belong to the booking that used them, which rolls back too",
+}
+
+
+def test_every_record_that_points_at_a_kept_subject_is_decided():
+    """A SET_NULL link says as much as CASCADE: a pause of a term rolled back without it (backend-B16-r3 F2)."""
+    found = {f"{model._meta.label}.{fk.name}" for label in money.SUBJECT_RECORDS for model, fk in graph.inbound_edges(label)
+             if model._meta.label in plan.restorable_labels()}
+    assert found == set(POINTS_AT_KEPT_SUBJECT), sorted(found ^ set(POINTS_AT_KEPT_SUBJECT))
+
+
 @pytest.fixture
 def rows(monkeypatch):
     """One order with two lines, a seat and a hold, as the reference walk sees it."""

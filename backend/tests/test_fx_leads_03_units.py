@@ -98,9 +98,9 @@ def test_unlinked_organization_does_not_fall_back_to_the_space_owner(monkeypatch
 
     tenant_links = Mock()
     matching = tenant_links.filter.return_value
-    matching.values.return_value = []
+    matching.values_list.return_value = []
     account_matches = Mock()
-    account_matches.filter.return_value.exists.return_value = False
+    account_matches.exists.return_value = False
     eligible_accounts = Mock(return_value=account_matches)
     space = SimpleNamespace(pk=7)
     links = Mock(return_value=tenant_links)
@@ -109,7 +109,10 @@ def test_unlinked_organization_does_not_fall_back_to_the_space_owner(monkeypatch
     assert not eligibility._organisation_ok(SimpleNamespace(pk=5), space, {"organisation_ids": [3]})
     links.assert_called_once_with(makerspace=space)
     tenant_links.filter.assert_called_once_with(organization_id__in=(3,))
-    eligible_accounts.assert_called_once_with([])
+    matching.values_list.assert_called_once_with("organization_id", flat=True)
+    eligible_accounts.assert_called_once()
+    organizations, person = eligible_accounts.call_args.args
+    assert organizations == set() and '"id" = 5' in str(person.query)
 
 
 @pytest.fixture
@@ -622,6 +625,7 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     after = SimpleNamespace(pk=8, username="changed")
     source = SimpleNamespace(pk=9)
     intent = SimpleNamespace(state=account_merge.Intent.State.PROVED, source=source,
+                             method=account_merge.Intent.Method.CREDENTIALS,
                              expires_at=timezone.now() + timedelta(minutes=1))
     monkeypatch.setattr(User.objects, "get", Mock(side_effect=[before, after]))
     monkeypatch.setattr(account_merge_proofs, "locked_intent", lambda *args: intent)
@@ -634,9 +638,9 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     monkeypatch.setattr(credential_locks, "lock_credentials", lock)
     monkeypatch.setattr(credential_revocation, "revoke_all_credentials", revoke)
 
-    def build(survivor, current_source):
+    def build(survivor, current_source, *, withheld):
         lock.assert_called_once_with(source, extra_user_ids=(8,))
-        assert current_source is source
+        assert current_source is source and withheld is False
         return {"preview_sha256": survivor.username}
 
     monkeypatch.setattr(account_merge_preview, "build", build)

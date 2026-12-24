@@ -1,0 +1,94 @@
+"""Decision 2307 without a database: the plain notices, and what a change in ``/control/`` does."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from apps.accounts import email_change_mail, email_change_undo
+from apps.accounts.models import User
+
+
+@pytest.fixture
+def mails(monkeypatch):
+    sent = []
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", lambda **kw: sent.append(kw))
+    return sent
+
+
+@pytest.mark.parametrize("what", sorted(email_change_mail.NOTICES))
+def test_a_notice_carries_no_link_and_goes_to_the_address_given(mails, what):
+    email_change_mail.notice(User(pk=7, username="u", email="now@example.test"), "left@example.test", what)
+    (mail,) = mails
+    assert mail["to_email"] == "left@example.test" and mail["event"] == "security_email_notice"
+    assert mail["persist_body"] is False and mail["makerspace"] is None
+    assert "token=" not in mail["text_body"] + mail["html_body"] and "http" not in mail["text_body"]
+    assert "contact the platform administrator" in mail["text_body"]
+    assert "now@example.test" not in mail["text_body"] + mail["html_body"]
+
+
+def _control(monkeypatch, *, own=False, proven=True, walk_in=False):
+    from django.utils import timezone
+
+    steps = []
+
+    def revoke(user, *, reason, actor):
+        steps.append(("revoked", reason, actor.pk))
+        user.credential_generation += 1
+
+    monkeypatch.setattr("apps.accounts.credential_revocation.revoke_sessions_only", revoke)
+    monkeypatch.setattr("apps.accounts.device_memory.lookup", lambda request, user: "device")
+    monkeypatch.setattr("apps.accounts.device_memory.restore", lambda device: steps.append(("device", device)))
+    monkeypatch.setattr(email_change_undo, "_open",
+                        lambda user: SimpleNamespace(update=lambda **kw: steps.append(("ended", user.pk))))
+    monkeypatch.setattr(email_change_undo.audit_events, "record_auth_event",
+                        lambda actor, action, **kw: steps.append(("audit", action, kw["meta"]["via"])))
+    monkeypatch.setattr(email_change_undo, "tell",
+                        lambda user, address, what: address and steps.append(("mail", address, what)))
+    request = SimpleNamespace(user=SimpleNamespace(pk=7 if own else 1), session={"credential_generation": 3})
+    user = User(pk=7, username="u", email="new@example.test", credential_generation=3, is_walk_in=walk_in)
+    before = SimpleNamespace(email="old@example.test", email_verified_at=timezone.now() if proven else None)
+    email_change_undo.changed_in_control(request, user, before)
+    return steps, request.session["credential_generation"]
+
+
+def test_a_change_in_control_ends_links_and_sessions_and_tells_both_addresses(monkeypatch):
+    steps, generation = _control(monkeypatch)
+    assert steps == [("revoked", "account.email_changed", 1), ("ended", 7), ("audit", "auth.email_changed", "control"),
+                     ("device", None), ("mail", "old@example.test", "control_old"),
+                     ("mail", "new@example.test", "control_new")]
+    assert generation == 3
+
+
+def test_the_superadmins_own_browser_stays_signed_in(monkeypatch):
+    steps, generation = _control(monkeypatch, own=True)
+    assert ("device", "device") in steps and generation == 4
+
+
+def test_an_unproven_old_address_and_a_walk_ins_contact_are_not_told(monkeypatch):
+    assert [s[1] for s in _control(monkeypatch, proven=False)[0] if s[0] == "mail"] == ["new@example.test"]
+    assert not [s for s in _control(monkeypatch, walk_in=True)[0] if s[0] == "mail"]
+
+
+@pytest.mark.parametrize("address, told", [("new@example.test", 1), ("NEW@example.test ", 0), ("old@example.test", 1)])
+def test_the_admin_form_reports_only_a_real_change(monkeypatch, address, told):
+    from apps.accounts import admin_staff_lifecycle as lifecycle
+
+    seen = []
+    locked = User(pk=7, username="u", email="new@example.test" if not told else "was@example.test")
+    monkeypatch.setattr("apps.accounts.authority_notice_signals.lock_access_user", lambda pk, no_key: locked)
+    monkeypatch.setattr("apps.accounts.email_change_undo.changed_in_control",
+                        lambda request, user, before: seen.append((user.email, before.email)))
+
+    class Base:
+        def save_model(self, request, obj, form, change):
+            pass
+
+        def get_readonly_fields(self, request, obj=None):
+            return ()
+
+    class Admin(lifecycle.StaffLifecycleAdminMixin, Base):
+        pass
+
+    obj = User(pk=7, username="u", email=address)
+    Admin.save_model.__wrapped__(Admin(), None, obj, None, True)
+    assert len(seen) == told

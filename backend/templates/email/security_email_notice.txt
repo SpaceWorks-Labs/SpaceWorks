@@ -1,0 +1,6 @@
+{% load i18n %}{% autoescape off %}{{ what }}
+
+{% blocktranslate trimmed with sent_at=at|date:'j M Y, H:i e' %}When: {{ sent_at }}{% endblocktranslate %}
+
+{% translate "If you did not expect this, contact the platform administrator at once." %}
+{% endautoescape %}

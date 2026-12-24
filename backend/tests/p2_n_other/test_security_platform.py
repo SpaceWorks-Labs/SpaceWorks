@@ -37,6 +37,7 @@ def test_module_exemptions_and_platform_gate_are_unchanged(lane):
         ("account", "security_login_code"),
         # Decision 2263d: a changed address, and the link that proves the new one.
         ("account", "security_email_change"), ("account", "security_email_changed"),
+        ("account", "security_email_notice"),  # 2307: the plain note to an address removed or set
     }
     disable_module(lane.space, "email")
     for stream, event in EMAIL_MODULE_EXEMPT:

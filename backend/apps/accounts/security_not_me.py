@@ -97,8 +97,9 @@ def expire_outstanding(user, *, now=None, used=None):
     """Every unused alert of ``user`` stops working (an alert ``used``, a reset completed).
 
     Except a link that brings an old address back: only that link itself, or one sent to an address
-    held even earlier, ends it. Otherwise an intruder who moved the account to their own address could
-    kill the owner's link by resetting the password there.
+    held even earlier, ends it here. Otherwise an intruder who moved the account to their own address could
+    kill the owner's link by resetting the password there. ``email_change_undo`` holds the two other ways it
+    ends: the account went back to that address, or a superadmin changed the address.
     """
     from django.db.models import Q
     from apps.accounts.models import SecurityAlert

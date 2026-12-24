@@ -1,31 +1,55 @@
-"""The one mail an e-mail change sends to the address asked for: a link, or a note that it is in use.
+"""The mails an e-mail change sends besides the security alert.
 
-Both are platform mail with the same subject and are sent the same way, so neither the caller nor the
-time taken tells which one went out. The mail names nobody: the person who asked chose the address, and
-a name they also chose would let them write to strangers.
+``send`` writes to the address asked for: a link, or a note that it is in use. Both are platform mail with
+the same subject and are sent the same way, so neither the caller nor the time taken tells which one went
+out. That mail names nobody: the person who asked chose the address, and a name they also chose would let
+them write to strangers.
+
+``notice`` tells an address that it was removed from an account or set for one (decision 2307). It never
+carries a link: whoever reads that mailbox gets no way into the account from it.
 """
 
 import logging
 
 from django.template.loader import render_to_string
-from django.utils.translation import gettext
+from django.utils import timezone
+from django.utils.translation import gettext, gettext_noop
 
 logger = logging.getLogger(__name__)
 EVENT = "security_email_change"
+NOTICE_EVENT = "security_email_notice"
+RETURNED, CONTROL_OLD, CONTROL_NEW = "returned", "control_old", "control_new"
+NOTICES = {
+    RETURNED: gettext_noop("Your Space Works account uses its earlier e-mail address again, so this address no "
+                           "longer belongs to it."),
+    CONTROL_OLD: gettext_noop("A platform administrator changed the e-mail address of your Space Works account, "
+                              "so this address no longer belongs to it."),
+    CONTROL_NEW: gettext_noop("A platform administrator set this address for your Space Works account."),
+}
 
 
-def send(user, address, link, *, minutes):
+def _dispatch(user, address, subject, template, context, event):
     from apps.integrations.dispatch import dispatch_email
     from config.locale_resolution import override_for
 
-    context = {"link": link, "minutes": minutes}
     try:
         with override_for(user=user):
-            subject = gettext("Use this address for a Space Works account")
-            text_body = render_to_string("email/security_email_change.txt", context)
-            html_body = render_to_string("email/security_email_change.html", context)
+            context = context() if callable(context) else context
+            text_body = render_to_string(f"email/{template}.txt", context)
+            html_body = render_to_string(f"email/{template}.html", context)
+            title = gettext(subject)
         dispatch_email(
-            to_email=address, subject=subject, text_body=text_body, html_body=html_body, makerspace=None,
-            stream="account", event=EVENT, audience="user", connection="platform", persist_body=False, sync=True)
+            to_email=address, subject=title, text_body=text_body, html_body=html_body, makerspace=None,
+            stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True)
     except Exception as exc:
-        logger.warning("email_change_mail_failed", extra={"error_type": type(exc).__name__})
+        logger.warning("email_change_mail_failed", extra={"event": event, "error_type": type(exc).__name__})
+
+
+def send(user, address, link, *, minutes):
+    _dispatch(user, address, gettext_noop("Use this address for a Space Works account"), "security_email_change",
+              {"link": link, "minutes": minutes}, EVENT)
+
+
+def notice(user, address, what):
+    _dispatch(user, address, gettext_noop("The e-mail address of your Space Works account was changed"),
+              "security_email_notice", lambda: {"what": gettext(NOTICES[what]), "at": timezone.now()}, NOTICE_EVENT)

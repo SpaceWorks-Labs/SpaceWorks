@@ -48,7 +48,11 @@ class StaffLifecycleAdminMixin:
             for field in obj._meta.concrete_fields:
                 if field.name in preserved:
                     setattr(obj, field.attname, getattr(locked, field.attname))
-        return super().save_model(request, obj, form, change)
+        super().save_model(request, obj, form, change)
+        if change and (locked.email or "").strip().lower() != (obj.email or "").strip().lower():
+            from .email_change_undo import changed_in_control
+
+            changed_in_control(request, obj, locked)
 
     def has_delete_permission(self, request, obj=None):
         return bool((obj is None or is_person(obj)) and super().has_delete_permission(request, obj))

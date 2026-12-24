@@ -2,7 +2,7 @@
 
 A person can change the e-mail address of their own account (decision 2263d). The address is an identity: password resets, sign-in links and security alerts go there. So a change needs three proofs: a recent sign-in, control of the new mailbox, and no objection from the old one.
 
-Code: `apps/accounts/email_change.py` (rules), `email_change_mail.py` (the mail to the new address), `views_email_change.py` (routes), `security_not_me.py` (undo). Screens: `ChangeEmail.tsx` on `/mfa`, `ConfirmEmailPage.tsx` on `/security/email`, `NotMePage.tsx` on `/security/not-me`.
+Code: `apps/accounts/email_change.py` (rules), `email_change_mail.py` (the mail to the new address and the plain notices), `email_change_undo.py` (which undo links still work), `views_email_change.py` (routes), `security_not_me.py` (undo). Screens: `ChangeEmail.tsx` on `/mfa`, `ConfirmEmailPage.tsx` on `/security/email`, `NotMePage.tsx` on `/security/not-me`.
 
 ## The change
 
@@ -45,6 +45,13 @@ flowchart TD
 
 The reset code is requested only after the address moved back. An intruder's address never receives it.
 
+## Which undo links still work
+
+- Each proven address the account leaves gets its own undo link.
+- Going back to an earlier address counts as using its link, whether the person presses the link or changes the address back in the normal way. That link and every later alert end. The address left behind gets a plain mail without a link.
+- A change made by a superadmin in `/control/` ends every open alert and every session. The old address (if it was proven) and the new one get a plain mail without a link, and `auth.email_changed` is audited with `via: control`.
+- A password reset or an ordinary alert never ends an undo link.
+
 ## Attacks considered
 
 | Attack | What stops it |
@@ -60,7 +67,7 @@ The reset code is requested only after the address moved back. An intruder's add
 | Holding the old address with a new sign-up | A sign-up that never proved the address is released when the owner uses the link. |
 | Undoing from an address the account never proved | An unproven old address gets no link. |
 | A personal access token, app token or guest session | Refused: only the person's own browser session may do this. |
-| A manager changes somebody's address | There is no such route. Platform, walk-in and anonymous accounts are refused. |
+| A manager changes somebody's address | There is no such route; only a superadmin can, in `/control/`. Platform, walk-in and anonymous accounts are refused. |
 
 ## Accepted trade-offs
 

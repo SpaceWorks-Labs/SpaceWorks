@@ -7,6 +7,7 @@ change, "sign out everywhere", "this wasn't me") ends every link still out.
 
 A taken address gives the caller the same answer; the mail to that address then says so instead of
 carrying a link. The OLD address gets the "this wasn't me" alert, whose link brings it back (``restore``).
+Going back to an earlier address counts as using its link (``email_change_undo``).
 """
 
 from datetime import timedelta
@@ -19,7 +20,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
-from apps.accounts import audit_events, device_memory, email_change_mail, security_alerts
+from apps.accounts import audit_events, device_memory, email_change_mail, email_change_undo, security_alerts
 from apps.accounts.credential_revocation import revoke_sessions_only
 from apps.accounts.models import User
 from apps.accounts.password_reset_crypto import credential_fingerprint
@@ -149,7 +150,9 @@ def confirm(user, token, request):
             "email_hash": audit_events.fingerprint(address), "previous_email_hash": audit_events.fingerprint(previous)})
         audit_events.record_auth_event(locked, "member.email_verified", target=locked,
                                        meta={"email_hash": audit_events.fingerprint(address)})
-        if previous:
+        if email_change_undo.returned_to(locked, address, now=now):
+            email_change_undo.tell(locked, previous, email_change_mail.RETURNED)
+        elif previous:
             security_alerts.email_changed(locked, previous)
     from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
     adopt_pending_memberships_for_user(locked)

@@ -16,6 +16,8 @@ NON_LITERAL = frozenset((
     # Final 0.12.0 round: emitters that build `meta` at runtime (metadata denied in staff views).
     "devices.adapter_auto_off", "event.submission_reinstated", "machine_access.granted", "machine_access.renewed",
     "machine_event.cost_approved", "machine_event.cost_withdrawn", "machine_event.linked", "payment.paid_online",
+    # 1.0.0: these add a key only when there is something to say, or merge a provider result.
+    "operations.failure_opened", "payment.failed", "push.device_registered", "report.downloaded", "shop.receipt_emailed",
 ))
 # Dynamic actions that only ever yield string constants (two-way conditional or constant-assigned variable).
 EXACT = frozenset((

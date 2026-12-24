@@ -111,7 +111,7 @@ ENTRIES = (
     P("platform.stripe_connect_settings_updated", gettext_noop("Platform stripe connect settings updated"),
       ("changed_fields",)),
     P("push.device_deleted", gettext_noop("Push device deleted"), ("provider",)),
-    P("push.device_registered", gettext_noop("Push device registered"), ("environment", "provider")),
+    P("push.device_registered", gettext_noop("Push device registered")),
     P("report.retention_fence_satisfied", gettext_noop("Report retention fence satisfied"),
       ("cutoff", "source_module")),
     P("report.rollup_backfill_completed", gettext_noop("Report rollup backfill completed"),

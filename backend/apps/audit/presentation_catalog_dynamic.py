@@ -239,7 +239,7 @@ WRAPPER_SITE_PREFIXES = {
     "makerspaces/membership_verification.py": ("membership.can_",),
     "makerspaces/resource_grants_services.py": ("event.staff_grant_",),
     "payments/connect.py": ("payments.connect_",),
-    "tenant_migration/source_gate.py": ("tenant_migration.source_gate_",),
+    "tenant_migration/source_gate.py": ("tenant_migration.source_gate_", "tenant_migration.source_pause_ended"),
     "accounts/account_deletion_grants.py": ("event.staff_grant_", "booking.staff_grant_"),
     "integrations/messaging/outcomes.py": ("messaging.delivery_", "messaging.provider_status"),
     "integrations/notification_cutover.py": ("notification.cutover_",),

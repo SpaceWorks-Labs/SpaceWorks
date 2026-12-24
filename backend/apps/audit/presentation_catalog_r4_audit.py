@@ -12,7 +12,7 @@ ENTRIES = (
       ("provider",)),
     P("managed_hosting.invoice_payment_mismatch", gettext_noop("Hosting payment differs from invoice; needs reconciliation"),
       ("method", "reference", "paid_amount_minor", "paid_currency", "invoice_amount_minor", "invoice_currency")),
-    P("shop.receipt_emailed", gettext_noop("Shop receipt emailed"), ("guest_email_saved",)),
+    P("shop.receipt_emailed", gettext_noop("Shop receipt emailed")),
     P("account.merge_codes_resent", gettext_noop("Account link codes resent"), ("method", "resends")),
     P("card_design.font_requested", gettext_noop("Card font download requested"), ("family", "weights")),
     P("notification.read", gettext_noop("Notification marked read")),

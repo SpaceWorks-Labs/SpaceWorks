@@ -157,6 +157,7 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("procurement.receipt_delete_failed", "receipt_id"),
         ("space_control.schedule_cancelled", "scheduled_by_id"),
         ("wallet_pass.push_failed", "pass_id"),
+        ("membership.guest_invited", "operation_id"),  # the member's own id for one request, not a row
         ("warranty.document_delete_failed", "document_id"),
         ("warranty.document_delete_failed", "makerspace_id"),
         # Document asset UUIDs are external asset identities, not row PKs.

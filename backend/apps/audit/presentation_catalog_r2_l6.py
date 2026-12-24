@@ -27,6 +27,7 @@ ENTRIES = (
     P("event.seat_claimed", gettext_noop("Seat claimed")),
     P("event.ticket_transfer_offered", gettext_noop("Ticket transfer offered")),
     P("event.ticket_transferred", gettext_noop("Ticket transferred")),
+    P("event.ticket_personal_data_cleared", gettext_noop("Former ticket holder's answers and waiver removed")),
     P("event.ticket_type_changed", gettext_noop("Ticket type changed")),
     P("event.addon_created", gettext_noop("Ticket add-on created")),
     P("event.addon_updated", gettext_noop("Ticket add-on changed")),

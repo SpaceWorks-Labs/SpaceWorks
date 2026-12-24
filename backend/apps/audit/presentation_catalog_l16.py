@@ -12,7 +12,7 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 ENTRIES = (
-    P("issue.dispatched", gettext_noop("Issue sent to technicians"), ("issue_id", "contacts", "sends", "failed")),
+    P("issue.dispatched", gettext_noop("Issue sent to technicians"), ("issue_id", "contacts", "sends")),
     P("dispatch.finished", gettext_noop("Messages to technicians handled"),
       ("issue_id", "delivered", "queued", "unconfirmed", "failed")),
     P("dispatch.not_sent", gettext_noop("Messages to technicians never left"), ("issue_id",)),

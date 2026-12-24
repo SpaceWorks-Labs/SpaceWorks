@@ -39,7 +39,7 @@ def is_replay(sponsor, makerspace, key, operation_id):
 
 
 def remember(sponsor, makerspace, key, operation_id):
-    audit.record(sponsor, ACTION, makerspace=makerspace,
+    audit.record(sponsor, "membership.guest_invited", makerspace=makerspace,
                  meta={"invite_key": key, "operation_id": operation_id or ""})
 
 

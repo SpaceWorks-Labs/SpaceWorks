@@ -29,16 +29,21 @@ def test_one_action_held_for_the_whole_space_is_enough(limits):
     ("loans", "rental_timing"), ("membership", "member_cards.public_verify"),
 ])
 def test_money_and_card_check_settings_are_refused_to_a_limited_space_manager(limits, module, key):
-    assert authority.is_whole_space_setting(module, key), key
     assert authority.decide(ACTOR, SPACE, module, key, lock=None, grant=None).allowed
     limits.narrow = {A.MANAGE_MAKERSPACE}
     decision = authority.decide(ACTOR, SPACE, module, key, lock=None, grant=None)
     assert not decision.allowed and decision.code == "unit_scope_forbids"
 
 
-def test_general_settings_stay_open_to_a_limited_space_manager(limits):
-    limits.narrow = {A.MANAGE_MAKERSPACE}
-    assert authority.decide(ACTOR, SPACE, "events", "card_designs.approval", lock=None, grant=None).allowed
+def test_general_settings_are_refused_to_a_limited_space_manager_too(limits):
+    """Decision 2252 replaced 2188's "general settings stay open": no whole-space setting at all."""
+    for module, key in (("events", "card_designs.approval"), ("inventory", "loan_max_active"),
+                        ("notifications", "notifications.timing"), ("events", "reports.event_pdf")):
+        limits.narrow = set()
+        assert authority.decide(ACTOR, SPACE, module, key, lock=None, grant=None).allowed, key
+        limits.narrow = {A.MANAGE_MAKERSPACE}
+        decision = authority.decide(ACTOR, SPACE, module, key, lock=None, grant=None)
+        assert not decision.allowed and decision.code == "unit_scope_forbids", key
 
 
 def test_the_general_settings_route_cannot_flip_a_money_switch(limits):

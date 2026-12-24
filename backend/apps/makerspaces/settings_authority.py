@@ -19,8 +19,8 @@ key)`, never a bare `MANAGE_MAKERSPACE` check (LANE-RULES §13). The rules, in o
    only while their machine types cover every machine here, because machine settings are
    tenant-wide. `via=module_grant` with the grant id. Otherwise `setting_not_delegated`:
    the manager sees the settings read-only.
-7. **A unit limit** (decisions 2188, 2242) refuses money and card-check settings to anyone
-   confined to one unit, the Space Manager included: `unit_scope_forbids`.
+7. **A unit limit** (decisions 2188, 2242, 2252) refuses every setting to anyone confined to
+   one unit, the Space Manager included: a setting reaches all units. `unit_scope_forbids`.
 """
 
 from dataclasses import dataclass
@@ -37,7 +37,6 @@ from .settings_authority_registry import (
     FIXED_EXCEPTIONS,
     MODULE_MANAGER_ACTIONS,
     is_finance_setting,
-    is_whole_space_setting,
 )
 
 SPACE_MANAGER, MODULE_GRANT, FIXED_EXCEPTION = "space_manager", "module_grant", "fixed_exception"
@@ -119,7 +118,7 @@ def decide(actor, makerspace, module, key, *, lock=_LOOKUP, grant=_LOOKUP,
     """
     decision, action = _decide(actor, makerspace, module, key, lock=lock, grant=grant,
                                permission_check=permission_check, machine_scope_check=machine_scope_check)
-    if decision.allowed and is_whole_space_setting(module, key):
+    if decision.allowed:
         if unit_check is None:
             unit_check = partial(unit_limited, actor, makerspace)
         if unit_check(action):

@@ -1274,6 +1274,12 @@ append `evidence.object_expired`. `recompute_storage` excludes only terminal exp
 `EvidencePhoto` row, its inbound request/return/accountability relationships and the PostgreSQL
 immutability triggers remain unchanged; object expiry does not authorize row pruning.
 
+An expiry that started but did not finish is settled by `evidence/receipt_recovery.py` before every sweep,
+also while the switch is off and in archived spaces (decision 2284). It **never deletes a file version**: a
+file that is there makes the row live again, an older version is copied back, and only when neither key has
+any version left does the row end as `expired`. With the switch on, a photo the sweep is still due to expire
+is left to the sweep. A ledger receipt never expires (decision 2209).
+
 An expired evidence read returns 410 from the terminal state without contacting object storage. Backup,
 restore and tenant migration treat `expiring` as a refusal and `expired` as a signed, state-backed
 intentional-absence tombstone: both final and staging keys must be absent, while the row and retention
@@ -3937,7 +3943,12 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   non-200 answer lets the password through. A refusal is the field's messages plus `code: password_breached`
   (`error_body`) and an `auth.password_breach_rejected` row naming the account, never an actor.
 - **Host recovery.** `manage.py login_security --list | --allow <cidr> | --unblock <ip|all>` beside
-  `axes_reset_ip` (an axes lockout) and `recover_superadmin --reset-mfa`.
+  `axes_reset_ip` (an axes lockout) and `recover_superadmin`.
+- **A superadmin without any second factor is helped only from the server (decision 2289;
+  `accounts/superadmin_recovery.py`).** `recover_superadmin` is its only caller: no view, task or admin action. It
+  refuses anyone but an active platform superadmin, clears every factor, ends every session and token, prints a
+  30-minute one-time link and mails all superadmins. It never sets or shows a password, except in a restore's
+  quarantine, where every password is gone. A platform account and a link without the `host` mark never go together.
 
 ### Passkeys and the relying-party ID (S-A)
 
@@ -10210,6 +10221,12 @@ articles. A text with no German translation shows in English. The contributor ho
   answer to staff says only that a link went out, never whether an account exists. The link is bound to the saved state of the record, so using it
   or any later staff change ends it, and it connects only an account whose VERIFIED e-mail is the recorded one and which is not a minor here. It
   never signs: the guardian signs in their own account like any other.
+- **A wrongly connected guardian account can always leave** (decision 2291, `makerspaces/guardian_change.py`). Staff see whose account is
+  connected (`guardian_account_name`, `guardian_account_email`; the address only as far as they may read that person's member data). A new
+  address over a connected account needs `guardian_change`: a `correction` to an address that is not the account's disconnects it and ends the
+  consents IT signed (a desk signature stays), `another_person` replaces the guardian and ends every consent. The connected person can press
+  "I'm not the guardian": disconnected at once, audited as `membership.minor_guardian_disconnected`, and the staff who may manage that minor
+  get `guardian_declined`, which names no one.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is
@@ -10613,7 +10630,7 @@ change and delete. The D09/D11 guards credit a mount only when its generated con
 - The activity feed (`audit/views_activity.py`) reuses the audit reader tenant and area scope and, for a scoped viewer, shows only entries about in-scope members (via `membership_id` meta or the membership target) plus their own actions; anything with no resolvable member subject is hidden (fail closed).
 - Every audit action is a literal string at its call site (no ternary action names: `DYNAMIC_EXACT_ACTIONS` guard).
 - **One rule for every surface that names a PERSON (decision 963).** Any staff endpoint that returns or acts on a member goes through `member_unit_scope`: `narrow_memberships` / `narrow_user_queryset(qs, actor, space_id, user_lookup, action)` for lists and pickers, `require_member_in_scope` / `require_user_in_scope(actor, space_id, user_id, action)` for one person (a 404, identical to not-found: no existence oracle). A person with no membership (guest, account-only borrower) belongs to no scope, so a scoped actor never reaches them. Pass the surface's own concrete action (an organization grant of THAT action lifts the scope). Aggregates take `actor` and compute over the scoped members only, labelled with `meta.scope = in_scope_members` (`operations/report_member_scope.py`; the runner passes the actor for `SCOPED_MEMBER_REPORT_KEYS` and `COMPLETENESS_ACTOR_REPORT_KEYS`). Area workflow lists (loans, bookings, shop orders, repairs, incidents) stay area-scoped by their area role: the member scope applies to the member register, person pickers, person-naming exports, aggregates and acts on a member. Adding a new member-returning staff route means calling this rule; a route that skips it leaks a scoped lead's out-of-scope members.
-- **What belongs to no unit belongs to whole-space staff (decision 2242).** Discounts, prices, rental timing, tax, refund rules, currency, gateway settings, the public card check, donor lists and receipts, sponsor payments, ID programmes, staff cards and event budgets answer 403 `unit_scope_forbids` to a role limited to one unit. The gate is shared: `settings_authority.decide` for settings (`is_whole_space_setting`), `require_space_wide` / `require_space_wide_any` elsewhere. A limited role still reads discounts for everyone and for its own members. Waiving a loan fee or raising a damage charge needs the borrower in the unit (checked in the service, under the lock); reading a loan stays with the area role (963).
+- **What belongs to no unit belongs to whole-space staff (decision 2242).** Discounts, prices, rental timing, tax, refund rules, currency, gateway settings, the public card check, donor lists and receipts, sponsor payments, ID programmes, staff cards and event budgets answer 403 `unit_scope_forbids` to a role limited to one unit. Decision 2252 widened it to EVERY whole-space setting: modules and features, borrowing rules, security settings, message destinations and wording, the public page's images, the domain, archive requests. The gate is shared: `settings_authority.decide` refuses every setting key, `switch_off_guards.require_switch_authority` every module or feature change (called BEFORE the write, because the unit limit is itself a switch), `require_space_wide` / `require_space_wide_any` the rest; reading stays open, without secrets. A person such staff add (new account, invitation, walk-in) lands in their own unit (`membership_join_units.unit_for_added_member`); someone who is or was a member outside it answers like a stranger, and only whole-space staff bring them back. A password reset outside the unit is a 404. A limited role still reads discounts for everyone and for its own members. Waiving a loan fee or raising a damage charge needs the borrower in the unit (checked in the service, under the lock); reading a loan stays with the area role (963).
 - **A notice is for the whole space or for one unit (decision 2242).** `SpaceNotice.unit` null means everyone; staff limited to one unit post only to it, never publicly, and see whole-space notices read-only (`can_edit`). Members see their unit's notices and those of the units above it (`notifications/notice_units.py`). A unit's notices are purged with its unit data, so they never turn into whole-space ones.
 - **Nobody hands out more access than they hold (decision 2240).** `makerspaces/staff_limits.py` is the one place: a manager limited to a unit or grouping sees and changes only staff rows limited inside it, and every staff row or invitation they create carries their own limits (`StaffInvitation.limits_snapshot`, frozen at sending). They set nobody's limits and reset nobody's MFA.
 - **A machine's records follow the person, the machine does not (decision 2240).** Cards, PINs, access logs, printer jobs and their files go through `devices/member_scope.py` or `require_user_in_scope`; a job whose request is gone is hidden. Live watch and machine state stay open and carry no name, title or file name. A space export and the 3D-printer money report need a whole-space role (403 `unit_scope_forbids`), an export again in the worker and at download.

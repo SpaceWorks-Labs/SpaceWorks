@@ -19,7 +19,7 @@ from apps.core.lock_order import lock_makerspaces
 from .member_unit_scope import require_space_wide
 from .models_settings_authority import ModuleSettingLock, ModuleSettingsGrant
 from .settings_authority import is_space_manager
-from .settings_authority_registry import MODULE_MANAGER_ACTIONS, is_whole_space_setting, module_for_key
+from .settings_authority_registry import MODULE_MANAGER_ACTIONS, module_for_key
 
 SPACE_MANAGER, MIGRATION = "space_manager", "migration"
 
@@ -94,8 +94,7 @@ def set_lock(actor, makerspace, setting_key, locked, note=""):
     _require_manager(actor, makerspace)
     if is_security_feature(setting_key) or module_for_key(setting_key) is None:
         raise ValidationError({"setting_key": gettext("Not a delegable module setting of this space.")})
-    if is_whole_space_setting(module_for_key(setting_key), setting_key):  # decision 2242
-        require_space_wide(actor, makerspace.pk, Action.MANAGE_MAKERSPACE)
+    require_space_wide(actor, makerspace.pk, Action.MANAGE_MAKERSPACE)  # decision 2252
     lock_makerspaces((makerspace.pk,), role="write", serialize=True)
     row = ModuleSettingLock.objects.select_for_update().filter(
         makerspace=makerspace, setting_key=setting_key, released_at__isnull=True).first()

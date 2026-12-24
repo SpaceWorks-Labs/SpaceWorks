@@ -1,10 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { DetailDrawer, ErrorText, KeyValueCard, RelativeTime, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, DetailDrawer, ErrorText, KeyValueCard, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "./ActionDialog";
 import { ApproveRequestDialog } from "./ApproveRequestDialog";
-import { CONSOLE_APPROVES_ORGANIZATIONS, controlRequestHref, hostingStatusLabels, requestedKind, useHostingDecision, useHostingRequest, type HostingRequestRow } from "./onboardingApi";
+import { CONSOLE_APPROVES_ORGANIZATIONS, controlRequestHref, hostingStatusLabels, requestedKind, useHostingDecision, useHostingRequest, useResendApplicantLink, type HostingRequestRow } from "./onboardingApi";
 import { spaceNounTitle } from "../../../lib/spaceNoun";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -41,10 +41,19 @@ function NoteDialog({ request, kind, onClose }: { request: HostingRequestRow; ki
       onSuccess: () => { toast(changes ? t`Changes requested.` : t`Request rejected.`); onClose(); } })} />;
 }
 
+/** An applicant who lost the mail to confirm the address, or to change the request, gets a new link. */
+function ResendLinkDialog({ request, onClose }: { request: HostingRequestRow; onClose: () => void }) {
+  const resend = useResendApplicantLink(request.id);
+  return <ConfirmDialog open title={t`Send the applicant a new link?`} confirmLabel={t`Send link`}
+    message={t`${ph({ applicantEmail: request.applicant_email })} gets an email with a new link. The earlier link stops working.`}
+    pending={resend.isPending} error={resend.error} onCancel={onClose}
+    onConfirm={() => resend.mutate(undefined, { onSuccess: () => { toast(t`New link sent.`); onClose(); } })} />;
+}
+
 /** One hosting request with its revision history and the three decisions. */
 export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   const detail = useHostingRequest(id);
-  const [dialog, setDialog] = useState<"approve" | "request-changes" | "reject" | null>(null);
+  const [dialog, setDialog] = useState<"approve" | "request-changes" | "reject" | "resend" | null>(null);
   const data = detail.data;
   const open = data?.status === "submitted";
   const canApprove = open || (data?.status === "accepted" && !data.created_makerspace);
@@ -59,6 +68,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         {canApprove && !approveHere ? <a className="desk-button-primary" href={controlRequestHref(data.id)} target="_blank" rel="noopener noreferrer">
           {t`Approve in /control/`}<span className="sr-only">{t`(opens in a new tab)`}</span></a> : null}
         {open ? <button type="button" className="desk-button" onClick={() => setDialog("request-changes")}>{t`Request changes…`}</button> : null}
+        {data.status === "pending_verification" || data.status === "changes_requested" ? <button type="button" className="desk-button" onClick={() => setDialog("resend")}>{t`Resend link…`}</button> : null}
         {canApprove || data.status === "changes_requested" ? <button type="button" className="desk-button-danger-outline" onClick={() => setDialog("reject")}>{t`Reject…`}</button> : null}
       </div>
       <KeyValueCard title={t`Request`} items={[
@@ -89,5 +99,6 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
     </div> : null}
     {data && dialog === "approve" ? <ApproveRequestDialog request={data} onClose={() => setDialog(null)} /> : null}
     {data && (dialog === "request-changes" || dialog === "reject") ? <NoteDialog request={data} kind={dialog} onClose={() => setDialog(null)} /> : null}
+    {data && dialog === "resend" ? <ResendLinkDialog request={data} onClose={() => setDialog(null)} /> : null}
   </DetailDrawer>;
 }

@@ -70,3 +70,12 @@ export function useHostingDecision<T>(id: number, action: "approve" | "request-c
       ...(action === "approve" ? [client.invalidateQueries({ queryKey: healthKey }), client.invalidateQueries({ queryKey: ["staff", "makerspaces"] })] : [])]),
   });
 }
+
+/** Mails the applicant a new link (the old one stops working); the server answers 204. */
+export function useResendApplicantLink(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<void>(`${BASE}/${id}/resend-link`),
+    onSuccess: () => client.invalidateQueries({ queryKey: listKey }),
+  });
+}

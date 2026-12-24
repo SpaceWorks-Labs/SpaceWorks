@@ -32,7 +32,7 @@ def form_descriptor(event, schema):
     return result
 
 
-def routes_for(event, *, hackathon, eligible):
+def routes_for(event, *, hackathon, eligible, own_entry=False):
     member = f"/api/v1/member/makerspaces/{event.makerspace_id}/events/{event.pk}"
     def named(name, url):
         return {"name": name, "url": url}
@@ -42,7 +42,9 @@ def routes_for(event, *, hackathon, eligible):
                         ("application_withdraw", "withdraw/"), ("application_rsvp", "rsvp/"),
                         ("application_date_review", "date-review/")):
         name = "events-programme-member-application-" + (suffix.strip("/") or "detail")
-        routes[key] = named(name, member + "/application/" + suffix) if hackathon and eligible else None
+        # Someone the gate refuses keeps the ways to read and give up their own entry (decision 2315).
+        kept = own_entry and key in ("application", "application_withdraw", "application_rsvp")
+        routes[key] = named(name, member + "/application/" + suffix) if hackathon and (eligible or kept) else None
     routes["role_postings"] = named("events-programme-member-role-posting-list", member + "/role-postings/") if eligible and feature_enabled(event.makerspace, "events.volunteering") else None
     routes["prefill"] = named("member-saved-details-prefill", "/api/v1/member/saved-details/prefill/") if eligible else None
     routes["ordinary_register"] = named("public-event-register", f"/api/v1/public/{event.makerspace.slug}/events/{event.public_token}/register/") if eligible and not hackathon else None
@@ -64,7 +66,8 @@ def context_for_token(*, public_token, actor, request=None):
     try:
         require_registration_access(event, actor)
     except APIException as exc:
-        if exc.status_code != 403:
+        # 400 is the audience feature switched off: the entry page must still open for who has one.
+        if exc.status_code not in (400, 403):
             raise
         eligible, reason = False, str(exc.detail.get("code", "audience_required")) if isinstance(exc.detail, dict) else "audience_required"
     details = event_context(event)
@@ -85,7 +88,8 @@ def context_for_token(*, public_token, actor, request=None):
         "admission_requirements": admission_requirements(event, actor, request=request, registration=own_registration),
         "eligibility": {"eligible": eligible, "reason": reason},
         "saved_details": {"readiness": ports().readiness(actor_id=actor.pk) if eligible else "unavailable"},
-        "routes": routes_for(event, hackathon=bool(config), eligible=eligible)}
+        "routes": routes_for(event, hackathon=bool(config), eligible=eligible, own_entry=bool(config) and not eligible
+                             and HackathonApplication.objects.filter(event=event, member=actor).exists())}
 
 
 def owner_application(*, event, config, actor, request=None):
@@ -98,7 +102,7 @@ def owner_application(*, event, config, actor, request=None):
     application = HackathonApplication.objects.filter(event=event, member=actor).first()
     context = {"subject": binding_for(application, SubjectKind.APPLICATION)} if application else None
     with read_boundary(event, actor=actor, command="hackathons.api_context.owner_application", context=context,
-                       revalidate=lambda fresh: member_event(actor, fresh.pk, fresh.makerspace_id)):
+                       revalidate=lambda fresh: member_event(actor, fresh.pk, fresh.makerspace_id, own_entry=True)):
         return project_owner(application, event=event, actor=actor,
                              form=form_descriptor(event, config.application_form),
                              coc={"revision": config.coc_revision, "body": get_object_or_404(HackathonCocRevision, event=event, revision=config.coc_revision).body}, request=request)

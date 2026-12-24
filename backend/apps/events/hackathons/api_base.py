@@ -53,8 +53,8 @@ class ProgrammeView(APIView):
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
-    def member_target(self, request, makerspace_id, pk):
-        return member_event(request.user, pk, makerspace_id)
+    def member_target(self, request, makerspace_id, pk, *, own_entry=False):
+        return member_event(request.user, pk, makerspace_id, own_entry=own_entry)
 
     def team_target(self, request, makerspace_id, pk):
         """Teams, the finder and submissions belong to hackathons alone: off = 404 everywhere (decision 218)."""

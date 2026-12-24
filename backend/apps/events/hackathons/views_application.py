@@ -27,7 +27,7 @@ class ContextView(ProgrammeView):
 class ApplicationView(MemberCommandView):
     @extend_schema(summary="Read my event application", tags=["Event programme"], request=None, responses={200: ApplicationSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
-        event, config = self.member_target(request, makerspace_id, pk)
+        event, config = self.member_target(request, makerspace_id, pk, own_entry=True)
         return Response(owner_application(event=event, config=config, actor=request.user, request=request))
 
     @extend_schema(summary="Save my event application draft", tags=["Event programme"], request=ApplicationInput,
@@ -52,7 +52,7 @@ class ApplicationSubmitView(MemberCommandView):
 class ApplicationWithdrawView(MemberCommandView):
     @extend_schema(summary="Withdraw my event application", tags=["Event programme"], request=WithdrawalInput, responses={200: ApplicationSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
-        event, config = self.member_target(request, makerspace_id, pk)
+        event, config = self.member_target(request, makerspace_id, pk, own_entry=True)
         admission_rsvp.withdraw(event_id=pk, actor=request.user, data=self.command_data(request, WithdrawalInput))
         return Response(owner_application(event=event, config=config, actor=request.user, request=request))
 
@@ -61,7 +61,8 @@ class ApplicationRsvpView(MemberCommandView):
     @extend_schema(summary="Respond to an event offer", tags=["Event programme"], request=RsvpInput, responses={200: ApplicationSerializer, **ERRORS},
                    description="Accepting can return 409 stage_incomplete or stage_policy_invalid.")
     def post(self, request, makerspace_id, pk):
-        event, config = self.member_target(request, makerspace_id, pk)
+        declining = isinstance(request.data, dict) and request.data.get("decision") == "decline"
+        event, config = self.member_target(request, makerspace_id, pk, own_entry=declining)
         admission_rsvp.rsvp(event_id=pk, actor=request.user, data=self.command_data(request, RsvpInput))
         return Response(owner_application(event=event, config=config, actor=request.user, request=request))
 

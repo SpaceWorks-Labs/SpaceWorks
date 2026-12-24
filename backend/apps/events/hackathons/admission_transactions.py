@@ -16,7 +16,7 @@ from apps.events.registration_access import require_registration_access
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .admission_errors import fail
-from .admission_models import HackathonConfig
+from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
 
 
@@ -60,11 +60,18 @@ def require_review_owner(event, review_id, actor):
     return get_object_or_404(ApplicationReviewAssignment, event=event, pk=review_id, reviewer=actor)
 
 
-def member_event(actor, event_id, makerspace_id):
+def leaving(action, data):
+    """Decision 2315: giving up an entry is never refused by the audience or eligibility gate."""
+    return action == "application.withdraw" or (action == "application.rsvp" and data.get("decision") == "decline")
+
+
+def member_event(actor, event_id, makerspace_id, *, own_entry=False):
+    """``own_entry`` (read or give up one's own application) passes the audience gate when there is one."""
     require_member(actor)
     event = get_object_or_404(Event.objects.select_related("makerspace"), pk=event_id, makerspace_id=makerspace_id)
     ports().context_gate(event=event, actor=actor)
-    require_registration_access(event, actor)
+    if not (own_entry and HackathonApplication.objects.filter(event=event, member=actor).exists()):
+        require_registration_access(event, actor)
     return event, require_programme(event)
 
 
@@ -168,7 +175,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
             require_member(actor)
             owner_standing(locked, actor, action, data, replay=replay_receipt(event_id, actor, action, data))
             integration.context_gate(event=locked, actor=actor)
-            require_registration_access(locked, actor)
+            if not leaving(action, data):
+                require_registration_access(locked, actor)
         else:
             event_authority.require(actor, locked, permission)
         # Recheck the live switch under the event boundary before config or receipt DML.
@@ -266,7 +274,8 @@ def owner_standing(event, actor, action, data, *, replay=False):
     elif target:
         raise RuntimeError("Undeclared owner command.")
     ports().context_gate(event=event, actor=actor)
-    require_registration_access(event, actor)
+    if not leaving(action, data):
+        require_registration_access(event, actor)
 
 
 def assert_locked(locks, event_id):

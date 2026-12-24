@@ -23,14 +23,16 @@ export function HackathonApplicationPage({ publicToken, accountId, Fields, onSig
   if (error || !current || (!row && current.routes.application)) return <CenteredCardLayout standalone={false} title={t`Event application`}
     state={error ? { status: 'error', error: error.message, onRetry: [context.error, application.error].filter(Boolean).some(isRetryable) ? () => { void context.refetch(); void application.refetch() } : undefined } : { status: 'loading' }}
     body={t`Load the event to review its current requirements.`} primary={{ label: t`Refresh event`, onClick: () => { void context.refetch() } }} content={<AdmissionArtwork kind="applications" />} />
-  if (!current.eligibility.eligible) return <CenteredCardLayout standalone={false} title={t`Application requirements`}
+  // Decision 2315: who no longer passes the event's rules can still give up their own entry.
+  const leaveOnly = !current.eligibility.eligible
+  if (leaveOnly && !(row && (row.state === 'offered' || row.allowed_actions.includes('withdraw')))) return <CenteredCardLayout standalone={false} title={t`Application requirements`}
     state={{ status: 'ready' }} body={t`This account does not currently meet the event's admission requirements.`} primary={{ label: t`Back to event`, onClick: () => window.history.back() }} />
-  if (current.programme.kind === 'ordinary' || !row) return <CenteredCardLayout standalone={false} title={t`Event registration`}
+  if (!row || current.programme.kind === 'ordinary') return <CenteredCardLayout standalone={false} title={t`Event registration`}
     state={{ status: 'ready' }} body={t`This event uses ordinary registration.`} primary={{ label: t`Continue registration`, onClick: () => onOrdinaryRegister(current) }} />
-  if (row.state === 'draft' || (editing && row.allowed_actions.includes('edit'))) return <ApplicationEditor context={current} application={row} Fields={Fields} prefill={prefill.data}
+  if (!leaveOnly && (row.state === 'draft' || (editing && row.allowed_actions.includes('edit')))) return <ApplicationEditor context={current} application={row} Fields={Fields} prefill={prefill.data}
     pending={mutation.isPending} error={mutation.error} onSave={(body, draft) => mutation.mutateAsync({
       route: draft ? 'application' : 'application_submit', method: draft ? 'PATCH' : 'POST', body }).then(saved => { setEditing(false); return saved })} />
-  return <ApplicationStatus application={row} timeZone={current.event.timezone_name} pending={mutation.isPending} error={mutation.error}
+  return <ApplicationStatus application={row} leaveOnly={leaveOnly} timeZone={current.event.timezone_name} pending={mutation.isPending} error={mutation.error}
     onDateReview={body => mutation.mutate({ route: 'application_date_review', body })}
     onRepair={body => mutation.mutate({ route: 'application_submit', body })}
     onReapply={() => { if (row.state === 'submitted') { setEditing(true); return }; mutation.mutate({ route: 'application', method: 'PATCH', body: { expected_version: row.version,

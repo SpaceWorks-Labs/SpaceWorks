@@ -46,20 +46,20 @@ describe("PersonalApiAccessPage", () => {
     mount();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Read account" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "New token" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+    fireEvent.submit(screen.getByLabelText("Name").closest("form")!); // Enter in a field (screens-05 F30)
     expect(await screen.findByText("You have reached the limit for active tokens. Revoke an existing token before creating another.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Revoke Home automation" })).toBeVisible();
     await waitFor(() => expect(memberRequest.mock.calls.filter(([path, init]) => path === "/auth/access-tokens" && !init?.method)).toHaveLength(2));
   });
 
   it("keeps the revoke dialog open with the refusal when revoking fails", async () => {
     serve({ "DELETE /auth/access-tokens/5": () => Promise.reject(new StructuredApiError(503, { detail: "Try again in a moment." })) });
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
-    const dialog = screen.getByRole("dialog", { name: "Revoke this token?" });
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke Home automation" }));
+    const dialog = screen.getByRole("dialog", { name: "Revoke Home automation?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
     expect(await within(dialog).findByText("Try again in a moment.")).toBeVisible();
-    expect(screen.getByRole("dialog", { name: "Revoke this token?" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Revoke Home automation?" })).toBeVisible();
   });
 
   it("closes the dialog and refreshes the list after a revoke", async () => {
@@ -69,7 +69,7 @@ describe("PersonalApiAccessPage", () => {
       "GET /auth/access-tokens": () => Promise.resolve(revoked ? [] : [TOKEN]),
     });
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke Home automation" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText("No tokens. A token is shown once, right after you create it.")).toBeVisible();

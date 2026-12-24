@@ -74,9 +74,9 @@ it("disconnects an app only after confirmation, then refreshes both lists", asyn
   let apps = [app];
   api(() => { apps = []; }, () => apps);
   const invalidate = vi.spyOn(show(), "invalidateQueries");
-  const launch = await screen.findByRole("button", { name: "Disconnect" });
+  const launch = await screen.findByRole("button", { name: `Disconnect ${app.app_name}` });
   fireEvent.click(launch);
-  const dialog = screen.getByRole("dialog", { name: "Disconnect this app?" });
+  const dialog = screen.getByRole("dialog", { name: `Disconnect ${app.app_name}?` });
   expect(within(dialog).getByText("The app loses access at once and must ask you again.")).toBeVisible();
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(request.mock.calls.filter(([, init]) => init?.method === "DELETE")).toEqual([]);
@@ -117,8 +117,8 @@ it("closes a concealed revoke refusal and retries a service outage", async () =>
   let refusal = new StructuredApiError(404, { code: "not_found", detail: "Not found." });
   api(() => { throw refusal; });
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
-  let dialog = screen.getByRole("dialog", { name: "Revoke this token?" });
+  fireEvent.click(await screen.findByRole("button", { name: `Revoke ${token.name}` }));
+  let dialog = screen.getByRole("dialog", { name: `Revoke ${token.name}?` });
   fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
   expect(await within(dialog).findByText("This item doesn't exist or you can't access it.")).toBeVisible();
   expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
@@ -126,8 +126,8 @@ it("closes a concealed revoke refusal and retries a service outage", async () =>
   expect(request.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(1);
 
   refusal = new StructuredApiError(503, { code: "unavailable", detail: "Token service is unavailable." });
-  fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
-  dialog = screen.getByRole("dialog", { name: "Revoke this token?" });
+  fireEvent.click(screen.getByRole("button", { name: `Revoke ${token.name}` }));
+  dialog = screen.getByRole("dialog", { name: `Revoke ${token.name}?` });
   fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
   expect(await within(dialog).findByText("Token service is unavailable.")).toBeVisible();
   fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }));

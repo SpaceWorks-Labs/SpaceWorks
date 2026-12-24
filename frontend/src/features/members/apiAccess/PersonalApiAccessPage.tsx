@@ -2,6 +2,7 @@ import { QueryErrors } from "../../../components/ui/QueryErrors";
 // /account/api-access (#196): my personal access tokens and the apps I connected.
 // Creating a token asks for a fresh sign-in check (the API client prompts for it).
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -30,7 +31,7 @@ export function PersonalApiAccessPage() {
   const expiresInDays = Number(days);
   const validDays = Number.isInteger(expiresInDays) && expiresInDays >= 1 && expiresInDays <= 365;
   const [secret, setSecret] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ kind: "token" | "app"; id: number } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "token" | "app"; id: number; name: string } | null>(null);
   const creating = useRef(false);
   const revoking = useRef(false);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
@@ -55,7 +56,7 @@ export function PersonalApiAccessPage() {
     onSettled: () => { creating.current = false; },
   });
   const revoke = useMutation({
-    mutationFn: (target: { kind: "token" | "app"; id: number }) => target.kind === "token"
+    mutationFn: (target: { kind: "token" | "app"; id: number; name: string }) => target.kind === "token"
       ? revokeAccessToken(target.id) : disconnectApp(target.id),
     onSuccess: (_result, target) => {
       if (target.kind === "token" && create.error instanceof StructuredApiError
@@ -92,9 +93,10 @@ export function PersonalApiAccessPage() {
   return <><QueryErrors queries={[catalog]} />{<>
     <SettingsLayout standalone header={{ title: t`API access`, subtitle: t`Tokens and apps that act as you. They can never do more than you can.` }}
       state={{ status: tokens.isLoading ? "loading" : "ready" }} sections={[
-        { id: "new-token", title: t`New personal access token`, rows: <div className="grid gap-3">
+        { id: "new-token", title: t`New personal access token`, rows: <div className="grid gap-3"><form className="grid gap-3" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
           <Field label={t`Name`} error={errors.on("name")}><input className="desk-input w-full" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></Field>
           <fieldset className="grid gap-2" aria-describedby={errors.on("scopes") ? "token-scope-error" : undefined}><legend className="font-semibold text-ink">{t`What can it do?`}</legend>
+            {catalog.isLoading ? <LogoLoader label={t`Loading what a token can do…`} size={48} className="min-h-16 py-3" /> : null}
             {options.map((option) => <label key={option.value} className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-accent" checked={scopes.includes(option.value)}
                 onChange={() => toggle(option.value)} />
@@ -112,17 +114,16 @@ export function PersonalApiAccessPage() {
             <input type="number" min={1} max={365} className="desk-input w-32" value={days}
               onChange={(event) => setDays(event.target.value)}
               onBlur={() => setDays(String(Math.min(365, Math.max(1, Number(days) || 90))))} /></Field>
-          <button className="desk-button-primary" disabled={!validDays || !name.trim() || !scopes.length || (needsSpace && !space) || create.isPending}
-            onClick={submit}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create token`}</button>
-          {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(create.error) ? submit : undefined} /> : null}
+          <button type="submit" className="desk-button-primary" disabled={!validDays || !name.trim() || !scopes.length || (needsSpace && !space) || create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create token`}</button>
+          {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(create.error) ? submit : undefined} /> : null}</form>
           {secret ? <ApiClientSecretReveal secret={secret} onDismiss={() => setSecret(null)} /> : null}
         </div> },
         { id: "tokens", title: t`My tokens`, rows: <div className="grid gap-2">
           {tokens.error ? <ErrorBlock error={tokens.error} onRetry={isRetryable(tokens.error) ? () => { void tokens.refetch(); } : undefined} /> : null}
           {liveTokens.map((token) => <ListRow key={token.id} title={token.name}
-            meta={<>{t`${ph({ describeScopes: describeScopes(token.scopes) })} · expires `}<RelativeTime inline date={token.expires_at} /> · {token.last_used_at
+            meta={<><Trans>{ph({ describeScopes: describeScopes(token.scopes) })} · expires <RelativeTime inline date={token.expires_at} /></Trans> · {token.last_used_at
               ? <>{t`last used `}<RelativeTime date={token.last_used_at} /></> : t`never used`}</>}
-            right={<button className="desk-button" disabled={revoke.isPending} onClick={() => setConfirm({ kind: "token", id: token.id })}>{t`Revoke`}</button>} />)}
+            right={<button type="button" className="desk-button" aria-label={t`Revoke ${ph({ tokenName: token.name })}`} disabled={revoke.isPending} onClick={() => setConfirm({ kind: "token", id: token.id, name: token.name })}>{t`Revoke`}</button>} />)}
           {tokens.isSuccess && !liveTokens.length ? <EmptyState message={t`No tokens. A token is shown once, right after you create it.`} /> : null}
         </div> },
         { id: "apps", title: t`Connected apps`, rows: <div className="grid gap-2">
@@ -131,12 +132,12 @@ export function PersonalApiAccessPage() {
           {(apps.data ?? []).map((app) => <ListRow key={app.application_id} title={app.app_name}
             meta={<>{t`${ph({ spaceName: app.space_name })} · ${ph({ describeScopes: describeScopes(app.scopes) })} · connected `}<RelativeTime date={app.granted_at} /></>}
             right={<><StatusPill label={t`Connected`} tone="success" />
-              <button className="desk-button" disabled={revoke.isPending} onClick={() => setConfirm({ kind: "app", id: app.application_id })}>{t`Disconnect`}</button></>} />)}
+              <button type="button" className="desk-button" aria-label={t`Disconnect ${ph({ appName: app.app_name })}`} disabled={revoke.isPending} onClick={() => setConfirm({ kind: "app", id: app.application_id, name: app.app_name })}>{t`Disconnect`}</button></>} />)}
           {apps.isSuccess && !apps.data.length ? <EmptyState message={t`No apps are connected to your account.`} /> : null}
         </div> },
       ]} />
     <ConfirmDialog open={confirm !== null} tone="danger" pending={revoke.isPending} error={revoke.error}
-      title={confirm?.kind === "app" ? t`Disconnect this app?` : t`Revoke this token?`}
+      title={confirm?.kind === "app" ? t`Disconnect ${ph({ appName: confirm.name })}?` : t`Revoke ${ph({ tokenName: confirm?.name ?? "" })}?`}
       message={confirm?.kind === "app" ? t`The app loses access at once and must ask you again.` : t`Anything using it stops working at once.`}
       confirmLabel={revokeRefused ? t`Close` : revoke.error ? t`Retry` : confirm?.kind === "app" ? t`Disconnect` : t`Revoke`}
       onCancel={closeConfirmation} onConfirm={() => {

@@ -24,7 +24,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now, local_wall_to_utc
-from apps.payments.l5_gates import finance_space
+from apps.payments.l5_gates import finance_space, space_finance
 from apps.payments.money import exponent_ok
 from apps.payments.payout_session import full_session, require_full_session, strip_payout_columns
 from apps.payments.reports_finance_ledger import EVENT_FIELDS, FIELDS, build_income_spending, event_finance
@@ -178,7 +178,7 @@ class EventBudgetView(APIView):
         from apps.makerspaces.folded_capabilities import require_capability_locked
         from apps.tenant_migration.gate_runtime import tenant_write
 
-        space, view = finance_space(request, makerspace_id)
+        space, view = space_finance(request, makerspace_id)  # money of the space, not of a unit (2204, 2242)
         if not view.may_record("events"):
             raise PermissionDenied(gettext("Event budgets are set by the Event Manager or finance staff."))
         event = _event(space, event_id)

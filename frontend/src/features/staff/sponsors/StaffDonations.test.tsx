@@ -119,6 +119,8 @@ describe("GiftsList", () => {
     wrap(<GiftsList makerspaceId={2} campaigns={[]} canRecord taxOn={false} />);
     expect(await screen.findByText(/reference UTR9/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/makerspace/2/donations/10/claim/confirm", expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: "Money received" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/2/donations/10/claim/confirm",
       expect.objectContaining({ method: "POST" })));
   });

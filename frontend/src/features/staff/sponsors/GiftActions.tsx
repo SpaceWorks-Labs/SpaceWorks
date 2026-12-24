@@ -2,7 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill } from "../../../components/ui";
+import { ActionControl, StatusPill } from "../../../components/ui";
+import { formatMoney } from "../../../lib/money";
 import { formatDate } from "../../../lib/format";
 import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { GIFT_STATUS, donationStaffApi, invalidateFundraising, type StaffDonation } from "./staffDonationsApi";
@@ -46,6 +47,7 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const error = cancel.error || back.error || received.error || claim.error || reissue.error || pdf.error;
   const toggle = (next: Mode) => setMode(mode === next ? null : next);
   const pending = gift.status === "pending";
+  const amount = formatMoney(gift.amount, gift.currency), donor = gift.donor_name || t`the giver`;
   return <div className="grid justify-items-end gap-2">
     <StatusPill label={GIFT_STATUS[gift.status].label} tone={GIFT_STATUS[gift.status].tone} />
     {gift.open_claim ? <p className="text-xs text-muted">{t`Giver says they paid: reference ${ph({ reference: gift.open_claim.reference })} on ${ph({ paidOn: formatDate(`${gift.open_claim.paid_on}T00:00:00`) })}`}</p> : null}
@@ -55,8 +57,10 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
       {canRecord && gift.status === "paid" ? <button type="button" className="desk-button-ghost" disabled={reissue.isPending}
         onClick={() => reissue.mutate()}>{t`Send receipt again`}</button> : null}
       {canRecord && pending && gift.open_claim ? <>
-        <button type="button" className="desk-button" disabled={claim.isPending} onClick={() => claim.mutate(true)}>{t`Confirm payment`}</button>
-        <button type="button" className="desk-button-ghost" disabled={claim.isPending} onClick={() => claim.mutate(false)}>{t`Reject claim`}</button>
+        <ActionControl action={{ label: t`Confirm payment`, disabled: claim.isPending, onClick: () => claim.mutate(true),
+          confirm: { title: t`Confirm that the money arrived?`, message: t`${amount} from ${donor} is recorded as received and the receipt is sent. Check your account first.`, confirmLabel: t`Money received` } }} />
+        <ActionControl action={{ label: t`Reject claim`, tone: "danger", disabled: claim.isPending, onClick: () => claim.mutate(false),
+          confirm: { title: t`Reject this claim?`, message: t`The gift of ${amount} from ${donor} stays unpaid.`, confirmLabel: t`Reject this claim` } }} />
       </> : null}
       {canRecord && pending && gift.payment_id && !gift.open_claim ? <button type="button" className="desk-button-ghost"
         aria-expanded={mode === "received"} onClick={() => toggle("received")}>{t`Mark received`}</button> : null}

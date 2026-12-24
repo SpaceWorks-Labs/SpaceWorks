@@ -2,7 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, SearchField } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
+import { ConfirmDialog, ErrorBlock, SearchField } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
 import { eventKeys, type StaffEvent } from "../eventsApiTypes";
 import { eventOptions } from "../eventTicketingApi";
@@ -136,11 +137,13 @@ export function SponsorEventLinks({ makerspaceId, sponsorId, canRecord }: { make
     onSuccess: () => void client.invalidateQueries({ queryKey: key }) });
   return <section className="grid gap-3" aria-label={t`Linked events`}>
     <h3 className="title-section">{t`Events`}</h3>
+    {links.isLoading ? <LogoLoader label={t`Loading linked events…`} size={48} className="min-h-16 py-3" /> : null}
+    <ErrorBlock error={links.error || choices.error} resource={t`Linked events`} onRetry={() => { void links.refetch(); if (canRecord) void choices.refetch(); }} />
     {links.data?.length ? <ul className="grid gap-2">{links.data.map(row => <li key={row.id} className="flex items-center gap-3 text-sm">
       <span className="text-ink">{row.event_title}</span><span className="text-muted">{t`as “${ph({ label: row.label })}”`}</span>
       {canRecord ? <button type="button" className="desk-button-ghost ml-auto" disabled={unlink.isPending}
         onClick={() => unlink.mutate(row.id)}>{t`Unlink`}</button> : null}</li>)}</ul>
-      : <p className="text-sm text-muted">{t`Not linked to an event. Add the sponsor on the event first, then link it here.`}</p>}
+      : links.data ? <p className="text-sm text-muted">{t`Not linked to an event. Add the sponsor on the event first, then link it here.`}</p> : null}
     {canRecord && open.length ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); link.mutate(); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event sponsor`}<select className="desk-input" required
         value={eventSponsor} onChange={event => setEventSponsor(event.target.value)}>

@@ -42,7 +42,7 @@ export function PledgesList({ makerspaceId, canRecord }: { makerspaceId: number;
     title={t`${ph({ pledgeAmount: formatMoney(pledge.amount, pledge.currency) })} ${ph({ pledgePeriodLabel: pledgePeriodLabel(pledge.interval) })} · ${ph({ donorName: pledge.donor_name || t`Guest` })}`}
     identity={{ kind: "date", date: pledge.next_due_on }}
     meta={[pledge.campaign_name, pledge.status === "active" ? t`Next on ${ph({ nextDueOn: formatDate(`${pledge.next_due_on}T00:00:00`) })}` : "",
-      pledge.wants_tax_receipt ? "80G" : ""].filter(Boolean).join(" · ")}
+      pledge.wants_tax_receipt ? t`Tax receipt wanted` : ""].filter(Boolean).join(" · ")}
     right={<div className="grid justify-items-end gap-2"><StatusPill label={pledgeStatusLabel(pledge.status)}
       tone={TONE[pledge.status]} />{canRecord ? <PledgeActions makerspaceId={makerspaceId} pledge={pledge} /> : null}</div>} />)}</div>;
 }

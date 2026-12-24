@@ -8,16 +8,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, Field, ListRow, Modal, StatusPill } from "../../../components/ui";
 import { donationStaffApi, donationStaffKeys, type CampaignInput, type StaffCampaign } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
+import { EventTimeInput } from "../../events/EventTimeInput";
 
 const blank: CampaignInput = { kind: "campaign", name: "", slug: "", description: "", goal_amount: null, starts_at: null,
   ends_at: null, is_active: true, is_public: true };
 const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
-const local = (value: string | null) => {
-  if (!value) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const iso = (value: string) => value ? new Date(value).toISOString() : null;
 
 function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: number; campaign?: StaffCampaign; onClose: () => void }) {
   const client = useQueryClient();
@@ -42,10 +37,8 @@ function CampaignForm({ makerspaceId, campaign, onClose }: { makerspaceId: numbe
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t`Goal (optional)`} error={problems.goal_amount}><input className="desk-input tabular-nums" inputMode="decimal" value={form.goal_amount ?? ""}
           onChange={event => set({ goal_amount: event.target.value || null })} /></Field>
-        <Field label={t`Opens`} error={problems.starts_at}><input className="desk-input" type="datetime-local" value={local(form.starts_at)}
-          onChange={event => set({ starts_at: iso(event.target.value) })} /></Field>
-        <Field label={t`Closes`} error={problems.ends_at}><input className="desk-input" type="datetime-local" value={local(form.ends_at)}
-          onChange={event => set({ ends_at: iso(event.target.value) })} /></Field>
+        <EventTimeInput label={t`Opens`} value={form.starts_at} error={problems.starts_at} onChange={starts_at => set({ starts_at })} />
+        <EventTimeInput label={t`Closes`} value={form.ends_at} error={problems.ends_at} onChange={ends_at => set({ ends_at })} />
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active}
         onChange={event => set({ is_active: event.target.checked })} />{t`Taking gifts`}</label>

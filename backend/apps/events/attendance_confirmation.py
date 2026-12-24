@@ -1,8 +1,9 @@
 """Attendance confirmation, "Are you still coming?" (X43, #128 C-35).
 
-Staff send it from the Emails tab; nothing sends it automatically. A send (or reminder)
-is refused within 12 hours of the previous one. The emails go out from a bounded Celery
-task. Each registered person answers on their own private page, with an optional note.
+Staff send it from the Emails tab; nothing sends it automatically. Nobody is asked twice
+within 12 hours: a send reaches the people of the sender's unit (everyone, for staff without
+a unit limit) who were not asked in that time, and is refused when that leaves nobody
+(decision 2303). The emails go out from a bounded Celery task. Each registered person answers on their own private page, with an optional note.
 
 With the event's "free the place on No" switch on (off by default), a No:
 - on a free place cancels the registration, which releases the seat and promotes the waitlist;
@@ -20,6 +21,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import makerspace_write_boundary
 from apps.makerspaces.platform import feature_enabled
 
+from . import unit_scope
 from .hackathons.admission_errors import fail
 from .models import EventRegistration
 from .models_participation import EventAttendanceReply, EventAttendanceRound, EventParticipationSettings
@@ -35,9 +37,11 @@ def require_feature(event):
         fail("not_found", gettext("Not found."), status=404)
 
 
-def _targets(event):
-    return EventRegistration.objects.filter(event=event, status=EventRegistration.Status.REGISTERED,
+def _targets(event, actor=None):
+    """Registered people; for a sender limited to one unit, that unit's people only."""
+    rows = EventRegistration.objects.filter(event=event, status=EventRegistration.Status.REGISTERED,
                                             member__isnull=False, is_crew=False)
+    return unit_scope.narrow(rows, actor, event.makerspace_id, "member_id")
 
 
 def last_counting_round(event):
@@ -46,27 +50,57 @@ def last_counting_round(event):
             .exclude(state=EventAttendanceRound.State.SENT, sent=0).order_by("-created_at").first())
 
 
+def _asked_lately(event, replies, now):
+    """The replies of people asked within 12 hours, by anyone. A send that reached nobody asked nobody."""
+    last = last_counting_round(event)
+    if last is None or now - last.created_at >= INTERVAL:
+        return replies.none()
+    failed = EventAttendanceRound.objects.filter(event=event, state=EventAttendanceRound.State.SENT, sent=0)
+    return replies.filter(reminded_at__gt=now - INTERVAL).exclude(reminded_at__in=failed.values("created_at"))
+
+
+def _open_and_wait(event, replies, now):
+    """(unanswered replies that may be asked now, when the first of the others may be asked again)."""
+    pending = replies.filter(answer="")
+    lately = _asked_lately(event, pending, now)
+    first = lately.order_by("reminded_at").values_list("reminded_at", flat=True).first()
+    return pending.exclude(pk__in=lately.values("pk")), first and first + INTERVAL
+
+
+def next_send_at(event, actor):
+    """When this person's next send can reach someone, or None when it already can."""
+    targets = _targets(event, actor)
+    replies = EventAttendanceReply.objects.filter(event=event, registration__in=targets)
+    if targets.exclude(pk__in=replies.values("registration_id")).exists():
+        return None
+    askable, free_at = _open_and_wait(event, replies, timezone.now())
+    return None if askable.exists() else free_at
+
+
 @event_write(permission="manage_registrations")
 def send(event, *, actor, kind):
     require_feature(event)
     now = timezone.now()
     if event.status != event.Status.PUBLISHED or now >= event.ends_at:
         fail("event_closed", gettext("Attendance can only be confirmed for an upcoming published event."))
-    last = last_counting_round(event)
-    if last and now - last.created_at < INTERVAL:
-        wait = int((last.created_at + INTERVAL - now).total_seconds())
-        fail("attendance_too_soon", gettext("Wait 12 hours between attendance emails."), status=429,
-             fields={"retry_after_seconds": [str(wait)]})
-    if kind == EventAttendanceRound.Kind.REMINDER and not EventAttendanceReply.objects.filter(event=event).exists():
+    targets = _targets(event, actor)
+    replies = EventAttendanceReply.objects.filter(event=event, registration__in=targets)
+    if kind == EventAttendanceRound.Kind.REMINDER and not replies.exists():
         fail("attendance_not_asked", gettext("Send the confirmation before a reminder."), status=400)
     if kind == EventAttendanceRound.Kind.CONFIRMATION:
         asked = EventAttendanceReply.objects.filter(event=event).values("registration_id")
-        for registration in _targets(event).exclude(pk__in=asked):
+        for registration in targets.exclude(pk__in=asked):
             EventAttendanceReply.objects.create(makerspace=event.makerspace, event=event, registration=registration,
                                                 asked_at=now)
-    pending = EventAttendanceReply.objects.filter(event=event, answer="", registration__in=_targets(event))
+    askable, free_at = _open_and_wait(event, replies, now)
+    chosen = list(askable.values_list("pk", flat=True))
+    if free_at and not chosen:
+        fail("attendance_too_soon", gettext("Wait 12 hours between attendance emails."), status=429,
+             fields={"retry_after_seconds": [str(int((free_at - now).total_seconds()))]})
     round_ = EventAttendanceRound.objects.create(makerspace=event.makerspace, event=event, kind=kind,
-                                                 recipients=pending.count(), sent_by=actor)
+                                                 recipients=len(chosen), sent_by=actor)
+    # The stamp says which round asked this person: delivery reaches exactly them, and their 12 hours start here.
+    EventAttendanceReply.objects.filter(event=event, pk__in=chosen).update(reminded_at=round_.created_at)
     audit.record(actor, "event.attendance.sent", makerspace=event.makerspace, target=event,
                  meta={"event_id": event.pk, "round_id": round_.pk, "kind": kind, "recipients": round_.recipients})
     from .tasks_attendance import send_attendance_round_task
@@ -95,7 +129,8 @@ def deliver_round(round_id, *, limit=2000):
 def _deliver_admitted(round_, limit):
     from .notices_r2_l21a import attendance_notice
     name = "attendance_reminder" if round_.kind == EventAttendanceRound.Kind.REMINDER else "attendance_confirmation"
-    replies = list(EventAttendanceReply.objects.filter(event=round_.event, answer="", registration__in=_targets(round_.event))
+    replies = list(EventAttendanceReply.objects.filter(event=round_.event, answer="", reminded_at=round_.created_at,
+                                                       registration__in=_targets(round_.event))
                    .select_related("event__makerspace", "registration").order_by("pk")[:limit])
     sent = 0
     for reply in replies:
@@ -104,9 +139,6 @@ def _deliver_admitted(round_, limit):
     with makerspace_write_boundary((round_.makerspace_id,), role="write", pii_tenants=()):
         EventAttendanceRound.objects.filter(pk=round_.pk, event=round_.event).update(
             sent=sent, state=EventAttendanceRound.State.SENT, finished_at=timezone.now(),
-        )
-        EventAttendanceReply.objects.filter(event=round_.event, pk__in=[r.pk for r in replies]).update(
-            reminded_at=timezone.now(),
         )
     return sent
 
@@ -140,6 +172,9 @@ def reply(registration, *, actor, answer, note=""):
     if row.effect in (EventAttendanceReply.Effect.RELEASED, EventAttendanceReply.Effect.DUE_CASE):
         fail("attendance_final", gettext("Your place was already released."))
     repeated_no = row.answer == answer == EventAttendanceReply.Answer.NO
+    # Organisers were asked to act on a place left to them, so they hear when that "No" is taken back.
+    taken_back = (row.effect == EventAttendanceReply.Effect.LEFT_TO_STAFF
+                  and answer == EventAttendanceReply.Answer.YES)
     row.answer, row.note, row.replied_at = answer, note[:1000], timezone.now()
     if answer == EventAttendanceReply.Answer.YES:
         row.effect = EventAttendanceReply.Effect.NONE
@@ -156,7 +191,7 @@ def reply(registration, *, actor, answer, note=""):
     row.save()
     audit.record(actor, "event.attendance.replied", makerspace=event.makerspace, target=registration,
                  meta={"event_id": event.pk, "registration_id": registration.pk, "answer": answer, "effect": row.effect})
-    if answer == EventAttendanceReply.Answer.NO and not repeated_no:
+    if taken_back or (answer == EventAttendanceReply.Answer.NO and not repeated_no):
         from .notices_r2_l21a import reply_notice
         reply_notice(row)
     return row

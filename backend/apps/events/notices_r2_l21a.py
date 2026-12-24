@@ -57,7 +57,8 @@ def attendance_notice(reply, name, revision):
 
 def reply_notice(reply):
     """Staff only: a registrant answered "not coming". Organisers act on it (a freed seat, a refund to
-    assess, or a multi-ticket place left to them). No name, no note: the Emails tab lists those."""
+    assess, or a multi-ticket place left to them), or took back a "No" that was left to them. No name,
+    no note: the Emails tab lists those."""
     from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
     from apps.integrations.notification_links import local_link as link_to
 
@@ -70,15 +71,23 @@ def reply_notice(reply):
             "left_to_staff": gettext_noop("Their place is part of a multi-ticket order, so it is left to you."),
         }
         outcome_key = outcomes.get(reply.effect, gettext_noop("Their place was not changed."))
-        staff = lambda: {  # noqa: E731 - built in each organiser's language by emit()
-            "subject": gettext("Someone is not coming to %(title)s") % {"title": event.title},
-            "text": gettext("A registrant answered \"No\" to the attendance check for %(title)s. %(outcome)s")
-            % {"title": event.title, "outcome": gettext(outcome_key)},
-            "link": link_to(event.makerspace, "admin", f"events?event={event.pk}")}
+        coming = reply.answer == "yes"
+
+        def staff():  # built in each organiser's language by emit()
+            if coming:
+                subject = gettext("Someone is coming to %(title)s after all") % {"title": event.title}
+                text = gettext("A registrant changed their answer to \"Yes\" for %(title)s. Please keep their place; "
+                               "do not cancel their ticket.") % {"title": event.title}
+            else:
+                subject = gettext("Someone is not coming to %(title)s") % {"title": event.title}
+                text = gettext("A registrant answered \"No\" to the attendance check for %(title)s. %(outcome)s") % {
+                    "title": event.title, "outcome": gettext(outcome_key)}
+            return {"subject": subject, "text": text,
+                    "link": link_to(event.makerspace, "admin", f"events?event={event.pk}")}
         return fanout(space=event.makerspace, feature="events", stream="events", event="attendance_replied",
                       kind=REPLY_SOURCE, source=reply.pk, version=revision(reply.replied_at, reply.effect),
                       subject=reply, staff=staff, rooms=False,
-                      context={"reply_id": reply.pk, "event_id": event.pk})
+                      context={"reply_id": reply.pk, "event_id": event.pk, "coming": coming})
     return send()
 
 
@@ -143,7 +152,7 @@ def reply_eligible(envelope):
     from apps.makerspaces.platform import feature_enabled, module_enabled
     from apps.makerspaces.servability import is_servable
     return bool(row and envelope.audience == "staff" and str(row.pk) == str(envelope.source_id)
-                and row.answer == "no" and row.event.makerspace_id == envelope.makerspace_id
+                and row.answer == ("yes" if envelope.context.get("coming") else "no") and row.event.makerspace_id == envelope.makerspace_id
                 and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events")
                 and feature_enabled(row.event.makerspace, "events.attendance_confirmation"))
 

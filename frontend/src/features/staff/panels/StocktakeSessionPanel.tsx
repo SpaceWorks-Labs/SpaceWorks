@@ -39,7 +39,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   const list = useUrlListState({ status: "", page: "1" });
   const stocktakes = usePaginatedQuery<StocktakeRow>({
     key: ["stocktakes", makerspace.id, list.values.status],
-    page: list.page, onPageChange: list.setPage,
+    page: list.page, onPageChange: list.setPage, onPageGone: list.replacePage,
     path: `/admin/makerspace/${makerspace.id}/stocktakes?status=${encodeURIComponent(list.values.status)}`,
     resetKey: String(makerspace.id),
   });
@@ -95,7 +95,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     </Modal>
     {shelfChecks ? <DetailDrawer open={checksOpen} onClose={() => setChecksOpen(false)} title={t`Check shelves`}><ShelfChecksPanel makerspaceId={makerspace.id} /></DetailDrawer> : null}
     {discipline && canConfigure ? <DetailDrawer open={policyOpen} onClose={() => setPolicyOpen(false)} title={t`Count policy and schedule`}><StocktakeDiscipline makerspaceId={makerspace.id} /></DetailDrawer> : null}
-    <ConfirmDialog open={applyTarget !== null} title={selected?.lines ? plural(ph({ linesCount: selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }), { one: "Apply # adjustment?", other: "Apply # adjustments?" }) : t`Apply adjustments?`} message={t`Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.`} confirmLabel={t`Apply adjustments`} pending={action.isPending} error={action.error} onCancel={() => { action.reset(); setApplyTarget(null); }} onConfirm={() => { if (applyTarget) action.mutate(`/admin/stocktakes/${applyTarget}/apply-adjustments`); }} />
+    <ConfirmDialog open={applyTarget !== null} title={selected?.lines ? plural(ph({ adjustmentCount: selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }), { one: "Apply # adjustment?", other: "Apply # adjustments?" }) : t`Apply adjustments?`} message={t`Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.`} confirmLabel={t`Apply adjustments`} pending={action.isPending} error={action.error} onCancel={() => { action.reset(); setApplyTarget(null); }} onConfirm={() => { if (applyTarget) action.mutate(`/admin/stocktakes/${applyTarget}/apply-adjustments`); }} />
     <Modal open={skippedLines.length > 0} onClose={() => setSkippedLines([])} title={t`Skipped stocktake lines`}>
       <ul className="grid gap-2">{skippedLines.map(line => <li key={line.line_id}>{t`Line ${ph({ lineId: line.line_id })}`}. {line.reason}</li>)}</ul>
     </Modal>

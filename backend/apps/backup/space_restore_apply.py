@@ -25,7 +25,7 @@ from .space_restore_plan import (
     live_queryset,
     prepared_record,
 )
-from .space_restore_skips import ArchiveSkips
+from .space_restore_skips import ArchiveSkips, planned_skips, returning_rows
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
 
 
@@ -47,26 +47,30 @@ def apply_space_restore(makerspace, archive):
     reopen_archive_keys(makerspace, archive)
     # A type the backup does not contain keeps its live rows; the preview named each one.
     labels = archive.replaced_labels()
-    models = insert_order(topologically_sort_models([apps.get_model(label) for label in (*labels, *KEPT_LIVE)]))
+    models = restore_order(archive)
     users = UserRemap(makerspace, archive)
     report = {"replaced": {}, "restored": {}, "kept_live": {}}
     # Ownership predicates join through parents (a registration through its event), so
     # every live set is read, and every reference into a removed row resolved, BEFORE any
     # row is deleted.
     live = {label: set(live_queryset(label, makerspace.pk).values_list("pk", flat=True)) for label in labels}
-    gone = {label: live[label] - archive.pks(label) for label in labels}
+    planned = planned_skips(makerspace, archive, models)
+    if planned.refused:
+        raise SpaceRestoreError("dangling_references", "Rows in the backup need something that was deleted since.")
+    gone = {label: live[label] - (archive.pks(label) - planned.skipped.get(label, set())) for label in labels}
     outcome = resolve(makerspace.pk, gone, apply=True)
     if outcome.blocked:
         raise SpaceRestoreError("dangling_references", "Rows outside this space still point at rows the restore removes.")
     for label in labels:
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
-    skips, pointers = ArchiveSkips(), PointerDeferral()
+    skips, pointers = ArchiveSkips(planned.missing), PointerDeferral()
     with restoring_space(makerspace.pk):
         for model in models:
             report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers)
         pointers.apply()
     report["skipped"] = skips.counts()
+    report["archive_references_cleared"] = dict(skips.cleared)
     _restore_makerspace_row(makerspace, archive, users)
     _relink_external(archive)
     report.update(outcome.summary())
@@ -84,6 +88,12 @@ def apply_space_restore(makerspace, archive):
         raise SpaceRestoreError("integrity_check_failed",
                                 f"The restored rows do not satisfy a database rule: {str(exc).splitlines()[0][:300]}") from None
     return report
+
+
+def restore_order(archive):
+    """The types a restore inserts, each after everything its rows and guards need."""
+    return insert_order(topologically_sort_models(
+        [apps.get_model(label) for label in (*archive.replaced_labels(), *KEPT_LIVE)]))
 
 
 def staff_without_restored_membership(makerspace, archive):
@@ -104,10 +114,7 @@ def staff_without_restored_membership(makerspace, archive):
 
 def _insert(model, archive, users, skips, pointers):
     label = model._meta.label
-    rows = archive.rows(label)
-    if label in KEPT_LIVE:
-        live = set(model._base_manager.filter(pk__in=[row["pk"] for row in rows]).values_list("pk", flat=True))
-        rows = [row for row in rows if model._meta.pk.to_python(row["pk"]) not in live]
+    rows = returning_rows(model, archive)
     # A kept table may hold a newer row under the same number or name: the live one wins.
     on_conflict = " ON CONFLICT DO NOTHING" if label in KEPT_LIVE else ""
     quote = connection.ops.quote_name

@@ -18,6 +18,7 @@ from .space_restore_keys import required_versions
 from .space_restore_merges import MergeFollow
 from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
+from .space_restore_skips import planned_skips
 from .space_restore_users import user_fk_names
 
 MONEY_LISTED = 200
@@ -45,17 +46,19 @@ def live_fingerprint(makerspace):
 def compute_preview(makerspace, archive):
     required_versions(makerspace, archive)  # refuses here when a key the archive needs cannot be opened
     snapshot_at = parse_datetime(str(archive.manifest.get("snapshot_at", "")))
+    from .space_restore_apply import restore_order, staff_without_restored_membership
+    planned = planned_skips(makerspace, archive, restore_order(archive))
     models, gone, relinked = [], {}, 0
     for label in archive.replaced_labels():
         live = set(live_queryset(label, makerspace.pk).values_list("pk", flat=True))
-        archived = archive.pks(label)
+        archived = archive.pks(label) - planned.skipped.get(label, set())
         gone[label] = live - archived
         if live or archived:
             models.append({"label": label, "live": len(live), "archived": len(archived),
                            "removed": len(live - archived), "added": len(archived - live)})
         relinked += _foreign_inbound(makerspace.pk, label, archived & live)
     outcome = resolve(makerspace.pk, gone, apply=False)
-    from .space_restore_apply import staff_without_restored_membership
+    outcome.blocked.extend(planned.refused)
     outcome.blocked.extend({"model": "accounts.User", "pk": str(pk), "field": "track",
                             "references": "makerspaces.MakerspaceMembership", "reason": "staff_after_restore_point",
                             "username": username}
@@ -76,6 +79,8 @@ def compute_preview(makerspace, archive):
         "money_kept": money_kept(makerspace, archive),
         "not_in_backup": rows_not_in_backup(makerspace, archive),
         "evidence_after_restore_point": len(rows_after_restore_point(makerspace, {"evidence.EvidencePhoto"}, snapshot_at)),
+        "archive_references_cleared": dict(planned.cleared),
+        "archive_rows_skipped": planned.counts(),
         "objects": _objects(archive),
         "inbound_relinked": relinked,
         **outcome.summary(),

@@ -24,8 +24,9 @@ def user_fk_names(model):
 
 
 class UserRemap:
-    def __init__(self, makerspace, archive=None):
+    def __init__(self, makerspace, archive=None, *, read_only=False):
         self.makerspace = makerspace
+        self.read_only = read_only
         self.referenced = set()
         self.reattributed = 0
         self.merges = MergeFollow(archive)
@@ -63,6 +64,8 @@ class UserRemap:
         return self._known[user_id]
 
     def _anonymous_id(self):
+        if self.read_only:  # the preview never creates the account
+            return self.makerspace.anonymous_requester_id or 0
         if self._anonymous is None:
             from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
             self._anonymous = get_or_create_anonymous_requester(self.makerspace).pk

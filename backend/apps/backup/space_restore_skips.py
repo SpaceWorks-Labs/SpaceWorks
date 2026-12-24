@@ -5,14 +5,33 @@ exist again: the account guards refuse it, and a retired account is never resurr
 Such a row is skipped, and so is every archived row that depends on a skipped row,
 following the foreign key's ``on_delete`` exactly as a delete would: CASCADE skips the
 dependent, SET_NULL clears the reference, anything else refuses the restore.
+
+An archived row may also point at a row the restore does not bring back: one outside the
+space's own data (a member's own project, a sent email, an organization) that was deleted
+since the backup. Deleting it live cleared or removed the row that pointed at it, so the
+same ``on_delete`` applies here. ``MISSING_TARGET`` decides the keys whose rule is PROTECT
+or RESTRICT; a test refuses an undecided one.
 """
 
 from collections import defaultdict
 from functools import lru_cache
 
+from django.apps import apps
 from django.db import models
+from django.utils.translation import gettext
 
-from .space_restore_plan import SpaceRestoreError
+from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset
+
+CLEAR, SKIP, REFUSE = "clear", "skip", "refuse"
+MISSING_TARGET = {
+    # The preview is the proof for sending; it went with the message, so the message is withdrawn.
+    ("events.EventBroadcast", "confirmed_preview"): CLEAR,
+    # Live, the consent and its endpoint are only ever erased together.
+    ("integrations.MessagingConsent", "endpoint"): SKIP,
+    # A search key generation is never deleted, and a programme cannot exist without its organization.
+    ("events.EventRegistration", "email_hash_generation"): REFUSE,
+    ("id_programmes.IdProgramme", "organization"): REFUSE,
+}
 
 
 @lru_cache(maxsize=None)
@@ -20,9 +39,66 @@ def _relations(model):
     return tuple(field for field in model._meta.concrete_fields if field.is_relation and field.related_model)
 
 
+def _by_on_delete(field):
+    on_delete = field.remote_field.on_delete
+    if on_delete is models.CASCADE:
+        return SKIP
+    return CLEAR if on_delete is models.SET_NULL and field.null else REFUSE
+
+
+def rule_for_missing(label, field):
+    return MISSING_TARGET.get((label, field.name)) or _by_on_delete(field)
+
+
+def returning_rows(model, archive):
+    """The archive's rows a restore inserts: of a kept type only those the live table lost."""
+    label = model._meta.label
+    rows = archive.rows(label)
+    if label not in KEPT_LIVE or not rows:
+        return rows
+    live = set(model._base_manager.filter(pk__in=[row["pk"] for row in rows]).values_list("pk", flat=True))
+    return [row for row in rows if model._meta.pk.to_python(row["pk"]) not in live]
+
+
+def missing_targets(makerspace_id, archive, ordered):
+    """{label: pks} the returning rows point at although nothing will be there after the restore."""
+    restored = {model._meta.label for model in ordered}
+    wanted = defaultdict(set)
+    for model in ordered:
+        # Accounts follow ``UserRemap``; links to spaces are the slice's own boundary (#113).
+        fields = [field for field in _relations(model)
+                  if field.related_model._meta.label not in ("accounts.User", "makerspaces.Makerspace")]
+        for row in returning_rows(model, archive) if fields else ():
+            for field in fields:
+                value = row["fields"].get(field.name)
+                if value not in (None, ""):
+                    wanted[field.related_model._meta.label].add(field.related_model._meta.pk.to_python(value))
+    missing = {}
+    for label, pks in wanted.items():
+        if label in restored:
+            pks = pks - archive.pks(label)
+        if pks:
+            pks = pks - _staying(makerspace_id, label, pks, replaced=label in restored and label not in KEPT_LIVE)
+        if pks:
+            missing[label] = pks
+    return missing
+
+
+def _staying(makerspace_id, label, pks, *, replaced):
+    found = set(apps.get_model(label)._base_manager.filter(pk__in=pks).values_list("pk", flat=True))
+    if found and replaced:  # this space's own live rows of a replaced type go
+        found -= set(live_queryset(label, makerspace_id).filter(pk__in=found).values_list("pk", flat=True))
+    return found
+
+
 class ArchiveSkips:
-    def __init__(self):
+    """``refused`` given (the read-only walk): collects what an insert would raise."""
+
+    def __init__(self, missing=None, refused=None):
+        self.missing = missing or {}
+        self.refused = refused
         self.skipped = defaultdict(set)
+        self.cleared = defaultdict(int)
         self._unavailable_users = None
 
     def admit(self, model, record):
@@ -32,25 +108,41 @@ class ArchiveSkips:
             return self._skip(label, model, record)
         fields = None
         for field in _relations(model):
-            target = field.related_model._meta.label
-            value = record["fields"].get(field.name)
-            if not self.skipped.get(target) or value in (None, ""):
+            rule = self._rule(label, field, record["fields"].get(field.name))
+            if rule is None:
                 continue
-            if field.related_model._meta.pk.to_python(value) not in self.skipped[target]:
-                continue
-            on_delete = field.remote_field.on_delete
-            if on_delete is models.CASCADE:
+            if rule == SKIP:
                 return self._skip(label, model, record)
-            if on_delete is models.SET_NULL and field.null:
-                fields = fields or dict(record["fields"])
-                fields[field.name] = None
+            if rule == REFUSE:
+                self._refuse(label, field, record)
                 continue
-            raise SpaceRestoreError(
-                "archive_conflict", f"{label} row {record['pk']} depends on a row that cannot come back.")
+            fields = fields or dict(record["fields"])
+            fields[field.name] = None
+            self.cleared[f"{label}.{field.name}"] += 1
+            if (label, field.name) == ("events.EventBroadcast", "confirmed_preview") and fields["status"] == "scheduled":
+                fields.update(status="cancelled", available_at=None)
         return record if fields is None else {**record, "fields": fields}
 
     def counts(self):
         return {label: len(pks) for label, pks in self.skipped.items()}
+
+    def _rule(self, label, field, value):
+        """What a reference to a row that will not be there asks for; None when it will."""
+        target = field.related_model._meta.label
+        skipped, missing = self.skipped.get(target), self.missing.get(target)
+        if value in (None, "") or not (skipped or missing):
+            return None
+        pk = field.related_model._meta.pk.to_python(value)
+        if missing and pk in missing:
+            return rule_for_missing(label, field)
+        return _by_on_delete(field) if skipped and pk in skipped else None
+
+    def _refuse(self, label, field, record):
+        if self.refused is None:
+            raise SpaceRestoreError("archive_conflict", gettext(
+                "%(label)s row %(pk)s depends on a row that cannot come back.") % {"label": label, "pk": record["pk"]})
+        self.refused.append({"model": label, "pk": str(record["pk"]), "field": field.name,
+                             "references": field.related_model._meta.label, "reason": "target_deleted"})
 
     def _skip(self, label, model, record):
         self.skipped[label].add(model._meta.pk.to_python(record["pk"]))
@@ -65,3 +157,15 @@ class ArchiveSkips:
             self._unavailable_users = set(User.objects.filter(
                 Q(retired_at__isnull=False) | platform_q()).values_list("pk", flat=True))
         return self._unavailable_users
+
+
+def planned_skips(makerspace, archive, ordered):
+    """Walk the returning rows as the insert will, without writing: what is cleared, left out or refused."""
+    from .space_restore_users import UserRemap
+
+    users = UserRemap(makerspace, archive, read_only=True)
+    skips = ArchiveSkips(missing_targets(makerspace.pk, archive, ordered), refused=[])
+    for model in ordered:
+        for record in returning_rows(model, archive):
+            skips.admit(model, users.remap(model, record))
+    return skips

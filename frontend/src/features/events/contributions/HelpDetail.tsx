@@ -1,4 +1,5 @@
-import { formatDateTime, formatTime } from "../../../lib/format";
+import { formatTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { t, ph } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -19,7 +20,6 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
   const query = useProgrammeDetail<HelpRequest>(scope, surface, path, true, true)
   const [page, setPage] = useState(1)
   const visible = useVisible();
-  useStepBackPage(query, page, setPage);
   const comments = useQuery({ queryKey: [...programmeKey(scope, surface), path, 'comments', page],
     queryFn: () => requestFor(surface)<Page<HelpComment>>(`${basePath(scope, surface)}${path}comments/?page=${page}`),
     enabled: Boolean(query.data), retry: false, gcTime: 0,
@@ -65,7 +65,7 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
         {comments.isPending ? <LogoLoader label={t`Loading comments…`} size={48} className="min-h-16 py-3" /> : null}
         {comments.error ? <p role="alert" className="text-danger">{errorText(comments.error)}</p> : null}
         {comments.isSuccess && !comments.data.results.length ? <p className="text-sm text-muted">{t`No messages yet`}</p> : null}
-        {comments.isSuccess && comments.data.results.map(item => <Card key={item.id}><p className="mb-2 text-xs text-muted">{item.origin === 'team' ? t`Team` : t`Mentor`} · {formatDateTime(item.created_at)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></Card>)}
+        {comments.isSuccess && comments.data.results.map(item => <Card key={item.id}><p className="mb-2 text-xs text-muted">{item.origin === 'team' ? t`Team` : t`Mentor`} · {formatEventDateTime(item.created_at, row?.timezone_name)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></Card>)}
         <Pagination page={page} totalPages={Math.ceil((comments.data?.count ?? 0) / 24)} onChange={setPage} />
         {row?.allowed_actions.includes('comment') ? <form className="grid gap-3" onSubmit={event => {
           event.preventDefault()

@@ -23,8 +23,8 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
     queryFn: () => getMachineErrorLogs(machineId, page),
     placeholderData: keepPreviousData,
   });
-  useStepBackPage(logs, page, setPage);
   const items = collectionResults(logs.data);
+  useStepBackPage({ ...logs, data: { results: items } }, page, setPage);
   const pageInfo = logs.data && !Array.isArray(logs.data) ? logs.data : undefined;
   const add = useMutation({
     mutationFn: () => addMachineErrorLog(machineId, {

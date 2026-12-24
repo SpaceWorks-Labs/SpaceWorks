@@ -39,8 +39,8 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
     queryFn: () => getMachineUsage(machineId, page),
     placeholderData: keepPreviousData,
   });
-  useStepBackPage(usage, page, setPage);
   const items = collectionResults(usage.data);
+  useStepBackPage({ ...usage, data: { results: items } }, page, setPage);
   const pageInfo = usage.data && !Array.isArray(usage.data) ? usage.data : undefined;
   const add = useMutation({
     mutationFn: () => addMachineUsage(machineId, { hours, note: note.trim(), member: member ? Number(member) : undefined, started_at: startedAt ? new Date(startedAt).toISOString() : undefined }),

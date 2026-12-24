@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../../lib/api";
 import { BLANK_RULES } from "./stageDraft";
@@ -58,5 +58,35 @@ describe("stage shortlist (S11)", () => {
     expect(body).toMatchObject({ withdrawn_submission_id: 2 });
     expect(options?.headers).toHaveProperty("Idempotency-Key", body.operation_id);
     client.clear();
+  });
+
+  const mountWith = (answer: (path: string, init?: RequestInit) => unknown) => {
+    vi.mocked(staffRequest).mockReset().mockImplementation(async (path, init) => {
+      const own = answer(String(path), init); if (own !== undefined) return own as never;
+      if (String(path).includes("programme-options")) return { version: 2 } as never;
+      return { count: 0, next: null, previous: null, results: [] } as never;
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StageShortlistPanel eventId={42}
+      stage={{ ...BLANK_RULES, id: 7, position: 1, version: 1, name: "Idea", shortlist_after: true }} /></QueryClientProvider>);
+  };
+
+  it("drops the preview when the choice changes (F13)", async () => {
+    mountWith(path => path.endsWith("/preview/") ? { entries: [{}], candidates: 2, tied_at_cutoff: false, fingerprint: "f" } : path.includes("/shortlist/") ? shortlist : undefined);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Arm crew" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("1 of 2 eligible teams continue.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Plant crew" }));
+    await waitFor(() => expect(screen.queryByText("1 of 2 eligible teams continue.")).toBeNull());
+  });
+
+  it("shows a refused publish inside the dialog (F14) and asks before marking everyone eligible (F16)", async () => {
+    const waiting = { ...shortlist, pending_triage: 1, stage_entries: [{ ...shortlist.stage_entries[0], triage: "pending" }] };
+    mountWith((path, init) => { if (init?.method === "POST") throw new Error("The next stage is open."); return path.includes("/shortlist/") ? waiting : undefined; });
+    fireEvent.click(await screen.findByRole("button", { name: "Mark 1 pending as eligible" }));
+    expect(vi.mocked(staffRequest).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish the shortlist" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
+    expect(await within(screen.getByRole("dialog")).findByText("The next stage is open.")).toBeTruthy();
   });
 });

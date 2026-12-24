@@ -2,8 +2,11 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { CollapsibleSection, ErrorText, Field } from "../../../components/ui";
 import { deadlineText } from "../../events/stageTime";
+import { EventTimeInput } from "../../events/EventTimeInput";
+import type { PickerOption } from "../AsyncSearchPicker";
+import { TeamPicker } from "../eventPickers";
 import { useStageCommands } from "./api";
-import { fromInput, stageErrorMessage, toInput } from "./stageDraft";
+import { stageErrorMessage } from "./stageDraft";
 import { StageShortlistPanel } from "./StageShortlistPanel";
 import type { SavedStage } from "./types";
 
@@ -23,15 +26,17 @@ export function StageTools({ eventId, stage, timezone }: { eventId: number; stag
 
 function Extensions({ eventId, stage, timezone }: { eventId: number; stage: SavedStage & { id: number }; timezone: string }) {
   const { extend } = useStageCommands(eventId, stage.id);
-  const [team, setTeam] = useState(""); const [until, setUntil] = useState(""); const [reason, setReason] = useState("");
+  const [team, setTeam] = useState<PickerOption | null>(null); const [until, setUntil] = useState<string | null>(null); const [reason, setReason] = useState("");
   return <div className="grid gap-3">
-    <ul className="grid gap-1 text-sm">{(stage.extensions ?? []).map(row => <li key={row.id}>{t`${ph({ teamName: row.team_name ?? `Team ${row.team_id}` })}: until ${ph({ deadlineText: deadlineText(row.until, timezone) })}. ${ph({ reason: row.reason })}`}</li>)}</ul>
+    <ul className="grid gap-1 text-sm">{(stage.extensions ?? []).map(row => <li key={row.id}>{row.team_name
+      ? t`${ph({ teamName: row.team_name })}: until ${ph({ deadlineText: deadlineText(row.until, timezone) })}. ${ph({ reason: row.reason })}`
+      : t`Team ${ph({ teamId: row.team_id })}: until ${ph({ deadlineText: deadlineText(row.until, timezone) })}. ${ph({ reason: row.reason })}`}</li>)}</ul>
     <form className="grid gap-3 md:grid-cols-3" onSubmit={event => { event.preventDefault();
-      extend.mutate({ team_id: Number(team), until: fromInput(until)!, reason }, { onSuccess: () => { setTeam(""); setUntil(""); setReason(""); } }); }}>
-      <Field label={t`Team ID`}><input className="desk-input min-h-11" type="number" min={1} required value={team} onChange={e => setTeam(e.target.value)} /></Field>
-      <Field label={t`New deadline (UTC)`}><input className="desk-input min-h-11" type="datetime-local" required value={toInput(fromInput(until))} onChange={e => setUntil(e.target.value)} /></Field>
+      if (team && until) extend.mutate({ team_id: team.id, until, reason }, { onSuccess: () => { setTeam(null); setUntil(null); setReason(""); } }); }}>
+      <TeamPicker eventId={eventId} label={t`Team`} value={team} onChange={setTeam} />
+      <EventTimeInput label={t`New deadline`} timeZone={timezone} required value={until} onChange={setUntil} />
       <Field label={t`Reason`}><input className="desk-input min-h-11" required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></Field>
-      <button type="submit" className="desk-button min-h-11 justify-self-start" disabled={extend.isPending}>{t`Extend this team's deadline`}</button>
+      <button type="submit" className="desk-button min-h-11 justify-self-start" disabled={extend.isPending || !team || !until}>{t`Extend this team's deadline`}</button>
     </form>
     <p className="text-sm text-muted">{t`Work submitted after the stage deadline is still marked late.`}</p>
     {extend.error ? <ErrorText message={stageErrorMessage(extend.error)} /> : null}

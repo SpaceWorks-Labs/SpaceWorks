@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
-import { blankStage, BLANK_RULES, cleanForMode, fromInput, fromPreset, fromSaved, modeAllows, move, saveBody, stageErrorMessage, toInput } from "./stageDraft";
+import { blankStage, BLANK_RULES, cleanForMode, fromPreset, fromSaved, modeAllows, move, saveBody, stageErrorMessage } from "./stageDraft";
 import type { StageDraft } from "./types";
 
 const row = (over: Partial<StageDraft> = {}): StageDraft => ({ ...BLANK_RULES, id: null, key: "k", ...over } as StageDraft);
@@ -24,6 +24,11 @@ describe("drafts", () => {
     expect(rows.map(r => [r.name, r.opens_at, r.deadline, r.id])).toEqual([["One", null, null, null], ["Two", null, null, null]]);
     expect(new Set(rows.map(r => r.key)).size).toBe(2);
   });
+});
+
+it("keeps a saved stage's key across a reload", () => {
+  const saved = [{ id: 7, name: "Final" }] as never;
+  expect(fromSaved(saved)[0].key).toBe(fromSaved(saved)[0].key);
 });
 
 describe("move", () => {
@@ -103,6 +108,4 @@ describe("stageErrorMessage", () => {
 });
 
 describe("datetime-local conversion", () => {
-  it("reads an instant as UTC minutes, and blank as empty", () => { expect(toInput("2026-05-01T10:30:45Z")).toBe("2026-05-01T10:30"); expect(toInput(null)).toBe(""); });
-  it("writes the input back as a UTC instant, and blank as null", () => { expect(fromInput("2026-05-01T10:30")).toBe("2026-05-01T10:30:00.000Z"); expect(fromInput("")).toBeNull(); });
 });

@@ -15,7 +15,8 @@ let counter = 0;
 const localKey = () => `stage-${++counter}`;
 
 export function fromSaved(stages: readonly SavedStage[]): StageDraft[] {
-  return stages.map(stage => ({ ...BLANK_RULES, ...pick(stage), id: stage.id, key: localKey() }));
+  // A saved stage keeps its key across reloads: a new one would remount the row and close its open tools (F13).
+  return stages.map(stage => ({ ...BLANK_RULES, ...pick(stage), id: stage.id, key: stage.id === null ? localKey() : `saved-${stage.id}` }));
 }
 
 /** A preset replaces every row; dates are left for the organiser to set. Existing ids are not reused. */
@@ -24,7 +25,7 @@ export function fromPreset(preset: Preset): StageDraft[] {
 }
 
 export function blankStage(position: number): StageDraft {
-  return { ...BLANK_RULES, name: `Stage ${position}`, id: null, key: localKey() };
+  return { ...BLANK_RULES, name: t`Stage ${ph({ number: position })}`, id: null, key: localKey() };
 }
 
 export function move(rows: readonly StageDraft[], index: number, by: -1 | 1) {
@@ -73,10 +74,10 @@ const REASONS = (): Record<string, string> => ({
   duplicate_field_key: t`two custom fields share the same key`,
   unknown_choice: t`a link kind, file family or video host is not recognised`,
   max_files_below_min: t`the most files allowed is below the fewest required`,
-  links_rule_in_files_only: "a files-only stage cannot have link rules",
-  files_rule_in_links_only: "a links-only stage cannot have file rules",
+  links_rule_in_files_only: t`a files-only stage cannot have link rules`,
+  files_rule_in_links_only: t`a links-only stage cannot have file rules`,
   requirement_in_presentation: t`a presentation stage cannot require files or links`,
-  file_cap_above_hard_cap: "the per-file size is above the hard limit for those file types",
+  file_cap_above_hard_cap: t`the per-file size is above the hard limit for those file types`,
   unknown_preset: t`the preset is not recognised`,
 });
 
@@ -97,13 +98,4 @@ export function stageErrorMessage(error: unknown) {
   if (error.code && promote[error.code]) return promote[error.code];
   if (error.code === "submission_window_by_stage") return t`This event has several submission stages. Edit each stage's window in the stage editor.`;
   return error.message;
-}
-
-/** Wire value for a datetime-local input (UTC, matching the other programme editors). */
-export function toInput(iso: string | null) {
-  return iso ? new Date(iso).toISOString().slice(0, 16) : "";
-}
-
-export function fromInput(value: string) {
-  return value ? new Date(`${value}:00Z`).toISOString() : null;
 }

@@ -10,6 +10,7 @@ import { StageTools } from "./StageTools";
 import type { Preset, StageDraft, StagePlan } from "./types";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const WARNINGS = (): Record<string, string> => ({ ambiguous_deadline_time: t`This deadline is at midnight or noon event time; pick 23:59 or a clearer time.` });
@@ -17,9 +18,10 @@ const WARNINGS = (): Record<string, string> => ({ ambiguous_deadline_time: t`Thi
 /** #178-#180: the organiser's submission stages. Picking a preset only fills the draft; nothing saves until Save. */
 export function StageEditorPanel({ eventId }: { eventId: number }) {
   const plan = useStagePlan(eventId); const save = useSaveStagePlan(eventId);
-  const [rows, setRows] = useState<StageDraft[]>([]); const [preset, setPreset] = useState("");
+  const [rows, setRows] = useState<StageDraft[]>([]); const [fingerprint, setFingerprint] = useState(""); const [preset, setPreset] = useState("");
   const [dirty, setDirty] = useState(false); const [pending, setPending] = useState<Preset | null>(null);
-  useEffect(() => { if (plan.data && !dirty) setRows(fromSaved(plan.data.stages)); }, [plan.data, dirty]);
+  useEffect(() => { if (plan.data && !dirty) { setRows(fromSaved(plan.data.stages)); setFingerprint(plan.data.fingerprint); } }, [plan.data, dirty]);
+  useUnsavedChanges(dirty);
   if (plan.isLoading) return <LogoLoader label={t`Loading submission stages…`} />;
   if (!plan.data) return plan.error ? <ErrorText message={stageErrorMessage(plan.error)} onRetry={isRetryable(plan.error) ? () => void plan.refetch() : undefined} /> : null;
   const data: StagePlan = plan.data;
@@ -28,7 +30,7 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
   const chosen = data.presets.find(item => item.key === preset);
   return <section className="grid gap-5" aria-labelledby="submission-stages-title">
     <div className="grid gap-1"><h3 id="submission-stages-title" className="title-section">{t`Submission stages`}</h3>
-      <p className="text-sm text-muted">{t`Each stage has its own window and requirements. Times are entered in UTC and shown in the event's time zone (${ph({ timezone: data.timezone })}) and yours.`}</p></div>
+      <p className="text-sm text-muted">{t`Each stage has its own window and requirements. Times are entered in the event's time zone (${ph({ timezone: data.timezone })}) and shown in yours as well.`}</p></div>
     <Field label={t`Start from a preset`} hint={t`Replaces the stages below after you confirm. Nothing is saved until you press Save stages.`}>
       <select className="desk-input min-h-11" value="" onChange={e => setPending(data.presets.find(item => item.key === e.target.value) ?? null)}>
         <option value="">{t`Choose a preset…`}</option>{data.presets.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}</select></Field>
@@ -43,9 +45,9 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 className="font-semibold text-ink">{stage.name ? `${index + 1}. ${stage.name}` : t`${ph({ number: index + 1 })}. Untitled stage`}</h4>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="desk-button min-h-11" aria-label={t`Move ${ph({ stageName: stage.name || `stage ${index + 1}` })} up`} disabled={index === 0} onClick={() => change(move(rows, index, -1))}><ArrowUp aria-hidden size={18} /></button>
-            <button type="button" className="desk-button min-h-11" aria-label={t`Move ${ph({ stageName: stage.name || `stage ${index + 1}` })} down`} disabled={index === rows.length - 1} onClick={() => change(move(rows, index, 1))}><ArrowDown aria-hidden size={18} /></button>
-            <button type="button" className="desk-button min-h-11 gap-2" disabled={rows.length === 1} onClick={() => change(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden size={18} />{t`Remove ${ph({ stageName: stage.name || `stage ${index + 1}` })}`}</button>
+            <button type="button" className="desk-button min-h-11" aria-label={stage.name ? t`Move ${ph({ stageName: stage.name })} up` : t`Move stage ${ph({ number: index + 1 })} up`} disabled={index === 0} onClick={() => change(move(rows, index, -1))}><ArrowUp aria-hidden size={18} /></button>
+            <button type="button" className="desk-button min-h-11" aria-label={stage.name ? t`Move ${ph({ stageName: stage.name })} down` : t`Move stage ${ph({ number: index + 1 })} down`} disabled={index === rows.length - 1} onClick={() => change(move(rows, index, 1))}><ArrowDown aria-hidden size={18} /></button>
+            <button type="button" className="desk-button min-h-11 gap-2" disabled={rows.length === 1} onClick={() => change(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden size={18} />{stage.name ? t`Remove ${ph({ stageName: stage.name })}` : t`Remove stage ${ph({ number: index + 1 })}`}</button>
           </div></div>
         {server ? <p className="text-sm text-muted">{t`${ph({ submissions: server.submissions ?? 0 })} submitted · ${ph({ pendingTriage: server.pending_triage ?? 0 })} waiting for triage`}</p> : null}
         {server?.warnings?.map(code => <p key={code} className="rounded-2xl border border-line bg-warn-soft p-3 text-sm text-warn-ink">{WARNINGS()[code] ?? code}</p>)}
@@ -62,7 +64,7 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
     {dirty ? <LiveStatus className="text-sm font-semibold text-ink">{t`You have unsaved stage changes.`}</LiveStatus> : null}
     <div className="flex flex-wrap gap-3">
       <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || save.isPending}
-        onClick={() => save.mutate(saveBody(rows, data.fingerprint, preset), { onSuccess: () => { setDirty(false); setPreset(""); } })}>
+        onClick={() => save.mutate(saveBody(rows, fingerprint, preset), { onSuccess: () => { setDirty(false); setPreset(""); } })}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save stages`}</button>
       {dirty ? <button type="button" className="desk-button min-h-11" onClick={() => { setDirty(false); setPreset(""); void plan.refetch(); }}>{t`Discard changes`}</button> : null}
     </div>

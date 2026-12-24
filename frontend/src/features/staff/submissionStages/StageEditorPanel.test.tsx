@@ -30,7 +30,7 @@ describe("StageEditorPanel", () => {
     renderPanel();
     expect(await screen.findByText("3 submitted · 1 waiting for triage")).toBeTruthy();
     expect(screen.getByText(/midnight or noon/)).toBeTruthy();
-    expect(screen.getByText(/Asia\/Kolkata/)).toBeTruthy();
+    expect(screen.getAllByText(/Asia\/Kolkata/).length).toBeGreaterThan(0);
   });
 
   it("replaces the stages with a preset only after confirming, then saves the full plan", async () => {

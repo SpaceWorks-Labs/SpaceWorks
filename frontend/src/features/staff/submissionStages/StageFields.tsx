@@ -1,8 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui";
 import { deadlineText } from "../../events/stageTime";
+import { EventTimeInput } from "../../events/EventTimeInput";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
-import { cleanForMode, fromInput, modeAllows, toInput } from "./stageDraft";
+import { cleanForMode, modeAllows } from "./stageDraft";
 import type { ContentMode, StageDraft, StagePlan } from "./types";
 
 const MODES = (): Record<ContentMode, string> => ({ files_and_links: t`Files and links`, files_only: t`Files only`,
@@ -15,7 +16,7 @@ type Props = { stage: StageDraft; index: number; last: boolean; plan: StagePlan;
 export function StageFields({ stage, index, last, plan, onChange }: Props) {
   const set = (patch: Partial<StageDraft>) => onChange({ ...stage, ...patch });
   const allow = modeAllows(stage.content_mode);
-  const label = stage.name || `stage ${index + 1}`;
+  const label = stage.name || t`stage ${ph({ number: index + 1 })}`;
   const number = (value: string) => (value.trim() === "" ? null : Number(value));
   return <div className="grid gap-4">
     <div className="grid gap-3 md:grid-cols-2">
@@ -26,9 +27,8 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
     </div>
     <Field label={t`Description for teams`}><textarea className="desk-input min-h-20" maxLength={2000} value={stage.description} onChange={e => set({ description: e.target.value })} /></Field>
     <fieldset className="grid gap-3 md:grid-cols-2"><legend className="font-semibold text-ink">{t`Window`}</legend>
-      {(["opens_at", "deadline"] as const).map(key => <Field key={key} label={key === "opens_at" ? t`Opens (UTC)` : last ? t`Deadline (UTC, empty = event end)` : t`Deadline (UTC)`}
-        hint={stage[key] ? deadlineText(stage[key]!, plan.timezone) : undefined}>
-        <input className="desk-input min-h-11" type="datetime-local" value={toInput(stage[key])} onChange={e => set({ [key]: fromInput(e.target.value) })} /></Field>)}
+      {(["opens_at", "deadline"] as const).map(key => <EventTimeInput key={key} label={key === "opens_at" ? t`Opens` : last ? t`Deadline (empty = event end)` : t`Deadline`}
+        hint={stage[key] ? deadlineText(stage[key]!, plan.timezone) : undefined} timeZone={plan.timezone} value={stage[key]} onChange={iso => set({ [key]: iso })} />)}
       <Field label={t`Grace minutes`}><input className="desk-input min-h-11" type="number" min={0} max={1440} value={stage.grace_minutes} onChange={e => set({ grace_minutes: Number(e.target.value) })} /></Field>
       <Field label={t`Late work`}><select className="desk-input min-h-11" value={stage.late_policy} onChange={e => set({ late_policy: e.target.value as StageDraft["late_policy"] })}>
         <option value="reject">{t`Refuse late submissions`}</option><option value="accept_flagged">{t`Accept and flag late submissions`}</option></select></Field>

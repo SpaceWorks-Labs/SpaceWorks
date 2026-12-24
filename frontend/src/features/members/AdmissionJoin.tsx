@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApplicationFormFields } from "./ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { StructuredApiError } from "../../lib/api";
@@ -43,6 +43,10 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   const [extrasErrors, setExtrasErrors] = useState<JoinExtrasErrors>({});
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  // A refused submit moves to the first field with a problem, which may be above the window (screens-05-r2 F11).
+  const section = useRef<HTMLElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => { if (refusals) section.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [refusals]);
   const chosen = invite?.plan_id ? null : plans.find((plan) => plan.id === planId) ?? null;
   // The named plan's rule (chosen or the invite's), else the default plan's; a closed space closes every plan.
   const named = chosen ?? plans.find((item) => item.id === invite?.plan_id);
@@ -75,7 +79,7 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
     setErrors(next);
     setExtrasErrors(nextExtras);
     const slotReady = checkSlot?.() ?? true;
-    if (!slotReady || Object.keys(next).length || Object.keys(nextExtras).length) return;
+    if (!slotReady || Object.keys(next).length || Object.keys(nextExtras).length) { setRefusals(count => count + 1); return; }
     setUploading(true);
     setUploadError("");
     try {
@@ -88,7 +92,7 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
       setUploading(false);
     }
   };
-  return <section id="join-form" className="desk-panel p-5">
+  return <section id="join-form" ref={section} className="desk-panel p-5">
     <h2 className="title-panel">{pickAnother || (planShut && otherOpen) ? t`Choose another plan` : planShut ? t`This plan is closed` : mode === "closed" ? t`Membership applications are closed` : blocked ? t`Invite-only makerspace` : t`Join this makerspace`}</h2>
     <p className="mt-1 text-sm text-muted">{planShut ? `${shutText}${otherOpen ? ` ${t`Choose another plan.`}` : ""}` : pickAnother ? t`The default plan is not taking new members. Choose another plan.` : mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? inviteEnded ? t`This invite link has expired or was already used. Ask for a new one.` : t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
     {invited ? <LiveStatus className="mt-2 text-sm text-ink">{t`You are joining with an invite link`}{invite?.plan_name ? t` for the ${ph({ planName: invite.plan_name })} plan` : ""}.</LiveStatus> : null}

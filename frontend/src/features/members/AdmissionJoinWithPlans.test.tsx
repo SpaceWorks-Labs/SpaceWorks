@@ -61,6 +61,7 @@ describe("join questions of the space (screens-05 F2, F18)", () => {
     const field = await screen.findByLabelText(/Department/);
     await waitFor(() => expect(field).toHaveAccessibleDescription(expect.stringContaining("Choose Department to continue.")));
     expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveFocus(); // it can be above the window (screens-05-r2 F11)
     expect(onJoin).not.toHaveBeenCalled();
   });
 

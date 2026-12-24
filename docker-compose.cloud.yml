@@ -142,6 +142,7 @@ x-app-env: &app-env
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
   CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
   PUBLIC_APP_BASE_URL: ${PUBLIC_APP_BASE_URL:?set PUBLIC_APP_BASE_URL}
+  PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING: ${PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING:-false}
   PLATFORM_STAFF_ORIGINS: ${PLATFORM_STAFF_ORIGINS:-}
   MANAGED_PLANS_ENABLED: ${MANAGED_PLANS_ENABLED:-}
   MANAGED_BILLING_ONLINE_ENABLED: ${MANAGED_BILLING_ONLINE_ENABLED:-False}
@@ -309,7 +310,7 @@ services:
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: *default-restart
     logging: *default-logging
-    environment: *app-env
+    environment: {<<: *app-env, LIVE_THREADS: "${LIVE_THREADS:-32}"}
     command: ["--role", "backend", "gunicorn", "--config", "python:config.gunicorn_metrics", "config.wsgi:application", "--bind", "0.0.0.0:8000", "-k", "gthread", "--threads", "${LIVE_THREADS:-32}", "--timeout", "0", "--access-logfile", "-", "--error-logfile", "-"]
     volumes:
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro

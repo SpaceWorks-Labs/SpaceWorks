@@ -44,7 +44,7 @@ export const membershipAndMobile = (): CataloguePart => ({
     newIn: [t`Space display and Anthias playlists`,
       t`Display screens: pair a TV with a code and show who is here now, machines now, the events calendar and an announcement, limited to what a visitor could see`] },
   mobile: { icon: Smartphone, value: t`Attested device sessions and native push.`,
-    what: t`Released Android and iOS apps use device sessions that prove the app is genuine, native push and the optional in-app payment sheet. Staff access is a verified step-up on the same person account.`,
+    what: t`The Android and iOS apps are in development. This module is their server side: device sessions that prove the app is genuine, native push and the optional in-app payment sheet. Staff access is a verified step-up on the same person account.`,
     roles: [t`Members`], 
     integrations: [t`Firebase and Apple push`, t`In-app payment sheet`] },
 });

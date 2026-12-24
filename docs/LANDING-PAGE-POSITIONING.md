@@ -126,7 +126,8 @@ tier is suitable for demos or pilots, not dependable production.
 
 ## Product boundaries
 
-Native Android and iOS applications are available from the release links shown on the hub. Connected
+The Android and iOS applications are in development and have no release; the hub says so and shows no
+download link. Connected
 devices have signed identities and configured adapters; these do not grant staff authority or imply
 support for every vendor's hardware. Doors are not opened by a public card scan. External cloud and
 managed-hosting recipes have provider limits and operating requirements of their own.

@@ -11,7 +11,7 @@ export function ProductConnections() {
     t`The public TV reads only what visitors may already see: presence for Here now, machines for Machines now and events for the calendar. A disabled source module hides its section.`,
   ];
   const integrations: [string, string][] = [
-    [t`Phone apps`, t`Branded Android and iOS apps for members and staff, with push notifications and staff access through a verified step-up. Both are available from GitHub Releases.`],
+    [t`Phone apps`, t`Android and iOS apps for members and staff are in development, with push notifications and staff access through a verified step-up. Until then, Space Works runs in the phone's browser.`],
     [t`Connected machines`, t`Printers and label printers on your network enrol with a signed device identity. One adapter API handles status, commands, jobs, access, kiosk checkout, cameras and telemetry; jobs report through the normal workflow.`],
     [t`Messages`, t`Email, an in-app inbox, Telegram, Slack, Mattermost, Discord, signed webhooks, SMS through Twilio and WhatsApp through Twilio or Meta, routed to the rooms and people you choose.`],
     [t`Sign-in`, t`Password, Google, Apple, GitHub, your own OIDC provider, a Supabase or Firebase project and phone codes. Spaces can also take walk-in requests without member accounts.`],

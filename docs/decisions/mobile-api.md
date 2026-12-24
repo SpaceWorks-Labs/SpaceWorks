@@ -45,6 +45,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Date:** 12 November
 - **Decision:** The native Android and iOS apps are described as released and are distributed through GitHub Releases only (landing links go to each repository's latest release), with no store buttons.
 - **Why:** The maintainer chose GitHub Releases rather than app-store distribution.
+- **Changed 24 December (decision 2229):** neither app has a release yet, so the front page says they are in development and shows no download link until one exists. Distribution stays on GitHub Releases.
 - **Status:** current
 
 ### D-196 — Personal access tokens and OAuth app connections

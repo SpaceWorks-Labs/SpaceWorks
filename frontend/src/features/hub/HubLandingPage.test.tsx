@@ -82,22 +82,16 @@ describe("HubLandingPage", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Optional Stripe or Razorpay checkout");
   });
 
-  it("marks the native apps as released, downloadable from GitHub Releases", () => {
+  it("says the phone apps are in development and links to no release (decision 2229)", () => {
     renderLanding();
-    const apps = screen.getByRole("heading", { level: 2, name: "On every phone, in the browser and in native apps." }).closest("section")!;
-    expect(within(apps).queryAllByText("Coming soon")).toHaveLength(0);
-    expect(within(apps).getAllByText("Available")).toHaveLength(5);
-    expect(within(apps).getByText("Android app")).toBeInTheDocument();
-    const links = within(apps).getAllByRole("link");
-    expect(links.map(link => link.getAttribute("href"))).toEqual([
-      "https://github.com/SpaceWorks-Labs/SpaceWorks-Android/releases/latest", "https://github.com/SpaceWorks-Labs/SpaceWorks-iOS/releases/latest"]);
-    expect(links[0]).toHaveAccessibleName("Download from GitHub Releases: the latest Android app (opens in a new tab)");
-    expect(links[1]).toHaveAccessibleName("Download from GitHub Releases: the latest iOS app (opens in a new tab)");
-    for (const link of links) {
-      expect(link).toHaveTextContent("Download from GitHub Releases");
-      expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    }
+    const apps = screen.getByRole("heading", { level: 2, name: "On every phone, in the browser." }).closest("section")!;
+    expect(within(apps).getAllByText("Available")).toHaveLength(3);
+    const row = within(apps).getByText("Android and iPhone apps").closest("li")!;
+    expect(row).toHaveTextContent("There is nothing to download yet. Until then, use Space Works in your phone's browser.");
+    expect(within(row).getByText("In development")).toBeInTheDocument();
+    expect(within(apps).queryAllByRole("link")).toHaveLength(0);
+    expect(document.querySelectorAll('a[href*="SpaceWorks-Android/releases"], a[href*="SpaceWorks-iOS/releases"]')).toHaveLength(0);
+    expect(document.body).not.toHaveTextContent(/GitHub Releases|apps are released/i);
   });
 
   it("links the main repository from the hero, the header and the open-source section, and all three from the footer", () => {

@@ -21,7 +21,7 @@ function features() {
       money: t`Works free. No fee for reports or exports.` },
     { key: "payments", name: t`Money & receipts`, body: t`One ledger for debts, offline receipts, tax, expenses and staff-approved refunds.`,
       money: t`Works free. Each area chooses its own charges switch; online payments are optional.` },
-    { key: "mobile", name: t`Mobile apps`, body: t`Native Android and iOS sessions, push notifications and the optional payment sheet.`,
+    { key: "mobile", name: t`Mobile apps`, body: t`Server support for the Android and iOS apps in development: sessions, push notifications and the optional payment sheet.`,
       money: t`Works free. Uses the same area charges switches and optional online rail as the web.` },
     { key: "devices", name: t`Connected devices`, body: t`Signed printer and label-device connections, adapters, telemetry and camera records.`,
       money: t`Works free. Devices add no separate fee; priced machine work uses the “Track machine charges” setting.` },

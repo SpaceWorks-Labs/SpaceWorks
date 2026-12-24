@@ -31,7 +31,7 @@ The page links to three public repositories:
 | Android app | `github.com/SpaceWorks-Labs/SpaceWorks-Android` |
 | iOS app | `github.com/SpaceWorks-Labs/SpaceWorks-iOS` |
 
-The apps section has a row for the native Android and iOS apps, each with a "Download from GitHub Releases" link (no app-store listings). Both apps are still in development, so those links lead to a "not found" page until the first release is published; the source repositories are linked from the open-source section and the footer. Everything also works in the browser, and members can add their member area to the home screen.
+The apps section has one row for the Android and iPhone apps, marked "In development", with no download link because neither app has a release yet; the source repositories are linked from the open-source section and the footer. Everything also works in the browser, and members can add their member area to the home screen.
 
 ## The Features page
 

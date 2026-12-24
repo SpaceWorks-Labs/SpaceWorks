@@ -57,10 +57,23 @@ function declares(scope: ts.Node, name: string): boolean {
   return ts.isCatchClause(scope) && Boolean(scope.variableDeclaration && binds(scope.variableDeclaration.name));
 }
 
+const parse = (file: string, code: string) =>
+  ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+
+/** True where an identifier reads the imported macro: not a key or property of that name, nor a local that hides it. */
+function readsImport(node: ts.Identifier): boolean {
+  const { parent } = node;
+  if ((ts.isPropertyAccessExpression(parent) && parent.name === node) || (ts.isPropertyAssignment(parent) && parent.name === node)
+    || ts.isJsxAttribute(parent) || ts.isPropertySignature(parent) || (ts.isBindingElement(parent) && parent.propertyName === node)) return false;
+  let scope: ts.Node | undefined = parent;
+  while (scope && !declares(scope, node.text)) scope = scope.parent;
+  return !scope;
+}
+
 /** line-web-placeholders-r3 F1: the transform compiles only a macro that a file imports by its own name and uses on
  *  the spot. Every other form loses the import and crashes on screen, so only that form is allowed. */
-function macroFormProblems(file: string, code: string): string[] {
-  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+function macroForms(file: string, code: string): { problems: string[]; macros: Set<string> } {
+  const source = parse(file, code);
   const problems: string[] = [];
   const add = (node: ts.Node, problem: string) =>
     problems.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${problem}`);
@@ -79,16 +92,33 @@ function macroFormProblems(file: string, code: string): string[] {
       const { parent } = node;
       const used = (ts.isTaggedTemplateExpression(parent) && parent.tag === node) || (ts.isCallExpression(parent) && parent.expression === node)
         || ((ts.isJsxOpeningLikeElement(parent) || ts.isJsxClosingElement(parent)) && parent.tagName === node);
-      const otherName = (ts.isPropertyAccessExpression(parent) && parent.name === node) || (ts.isPropertyAssignment(parent) && parent.name === node)
-        || ts.isJsxAttribute(parent) || ts.isPropertySignature(parent) || (ts.isBindingElement(parent) && parent.propertyName === node);
-      let scope: ts.Node | undefined = node.parent;
-      while (scope && !declares(scope, node.text)) scope = scope.parent;
-      if (!used && !otherName && !scope) add(node, `macro used as a value: ${node.text}`);
+      if (!used && readsImport(node)) add(node, `macro used as a value: ${node.text}`);
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return problems;
+  return { problems, macros };
+}
+
+/** line-web-placeholders-r4 F1: a macro the transform did not compile (its forms in a variable, an optional call, a
+ *  `ph()` in brackets or behind a condition) stays in the output without its import and crashes on screen. */
+function uncompiledMacros(file: string, compiled: string, macros: Set<string>): string[] {
+  // Most compiled files no longer hold any of the names, so they are not parsed.
+  if (![...macros].some(name => new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(compiled))) return [];
+  const left = new Set<string>();
+  const bound = new Set<string>();
+  const visit = (node: ts.Node) => {
+    // The transform imports the runtime component or hook itself, sometimes under the macro's name.
+    if (ts.isImportDeclaration(node)) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings)) for (const element of bindings.elements) bound.add(element.name.text);
+      return;
+    }
+    if (ts.isIdentifier(node) && macros.has(node.text) && readsImport(node)) left.add(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(file, compiled));
+  return [...left].filter(name => !bound.has(name)).map(name => `${file}: macro left in the compiled file: ${name}`);
 }
 
 async function sourceProblems(file: string, code: string): Promise<string[]> {
@@ -99,9 +129,8 @@ async function sourceProblems(file: string, code: string): Promise<string[]> {
   ]);
   const problems = messages.flatMap(({ message = "", placeholders, origin }) =>
     messageProblems(message, placeholders).map(problem => `${file}:${origin?.line}: ${problem}`));
-  problems.push(...macroFormProblems(file, code));
-  // A `ph()` the transform did not reach (brackets, a condition) stays in the output without its import and crashes.
-  if (/(?<![\w.])ph\(/.test(output.code)) problems.push(`${file}: ph() left in the compiled file`);
+  const forms = macroForms(file, code);
+  problems.push(...forms.problems, ...uncompiledMacros(file, output.code, forms.macros));
   return problems;
 }
 
@@ -182,7 +211,17 @@ describe("message sources carry named, truthful placeholders (line-web-placehold
 
   it.each(["(ph({ count: row.x }))", "row.y ? ph({ count: row.x }) : 0"])("catches a ph() the transform cannot see: %s", async value => {
     expect(await sourceProblems("sample.ts", `import { ph, t } from "@lingui/core/macro";\nexport const a = () => t\`a \${${value}}\`;`))
-      .toEqual(["sample.ts:2: positional", "sample.ts: ph() left in the compiled file"]);
+      .toEqual(["sample.ts:2: positional", "sample.ts: macro left in the compiled file: ph"]);
+  });
+
+  it.each([
+    ["plural with its forms in a variable", "plural", "(x: number, forms: Forms) => plural(x, forms)"],
+    ["select with its forms in a variable", "select", "(x: string, forms: Forms) => select(x, forms)"],
+    ["an optional plural call", "plural", "(x: number) => plural?.(x, { one: \"#\", other: \"#\" })"],
+    ["an optional ph call", "ph", "(x: number) => { const v = ph?.({ n: x }); return v; }"],
+  ])("catches %s", async (_form, name, body) => {
+    expect(await sourceProblems("sample.ts", `import { ${name} } from "@lingui/core/macro";\nexport const a = ${body};`))
+      .toEqual([`sample.ts: macro left in the compiled file: ${name}`]);
   });
 
   it.each([
@@ -195,15 +234,15 @@ describe("message sources carry named, truthful placeholders (line-web-placehold
     ["a macro handed to a function", "import { plural } from \"@lingui/core/macro\";\nexport const a = xs.map(plural);", ["2: macro used as a value: plural"]],
     ["a macro under another name", "import { plural } from \"@lingui/core/macro\";\nexport const p = plural;", ["2: macro used as a value: plural"]],
   ])("refuses %s", (_form, code, expected) => {
-    expect(macroFormProblems("sample.ts", code)).toEqual(expected.map(problem => `sample.ts:${problem}`));
+    expect(macroForms("sample.ts", code).problems).toEqual(expected.map(problem => `sample.ts:${problem}`));
   });
 
   it("allows a local that hides a macro's name, and a property of that name", () => {
-    expect(macroFormProblems("sample.ts", [
+    expect(macroForms("sample.ts", [
       "import { select, t } from \"@lingui/core/macro\";",
       "export const a = (rows: Row[]) => rows.map(t => [t, t.id]);",
       "export const b = (row: Row) => { const select = row.select; return { t: t`Hello`, select }; };",
-    ].join("\n"))).toEqual([]);
+    ].join("\n")).problems).toEqual([]);
   });
 
   it("every message in src passes", async () => {

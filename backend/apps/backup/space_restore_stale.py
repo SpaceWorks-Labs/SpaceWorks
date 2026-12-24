@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from django.apps import apps
 from django.utils import timezone
 
+from .space_restore_refunds import ended_since
+
 LIVE_REGISTRATION = ("pending_approval", "registered", "waitlisted")
 UNSENT = ("scheduled", "queued", "sending")
 CAMPAIGNS = {"events.EventBroadcast": ("event", "title"), "bookings.BookingBroadcast": ("space", "name")}
@@ -27,6 +29,8 @@ class StaleRows:
     tickets_cancelled: list = field(default_factory=list)
     promo_uses_kept: list = field(default_factory=list)
     broadcasts_cancelled: list = field(default_factory=list)
+    left_out: dict = field(default_factory=dict)  # label -> pks that do not come back at all
+    explained: set = field(default_factory=set)  # payments whose record is in tickets_cancelled
 
     def report(self):
         return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept,
@@ -36,6 +40,7 @@ class StaleRows:
 def stale_rows(makerspace, archive):
     found = StaleRows()
     _refunded_tickets(makerspace, archive, found)
+    ended_since(makerspace, archive, found)
     _spent_codes(makerspace, archive, found)
     _sent_broadcasts(makerspace, archive, found)
     return found
@@ -66,7 +71,8 @@ def _refunded_tickets(makerspace, archive, found):
             "cancelled_at": ((live and live.cancelled_at) or seat.voided_at or timezone.now()).isoformat()}
         member = live.member if live else None
         found.tickets_cancelled.append({
-            "pk": pk, "name": seat.event.title,
+            "pk": pk, "kind": str(apps.get_model(label)._meta.verbose_name),
+            "name": seat.event.title,
             "person": (member.display_name or member.username) if member else ""})
 
 

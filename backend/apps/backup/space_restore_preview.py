@@ -85,7 +85,8 @@ def compute_preview(makerspace, archive):
         "accounts": _accounts(archive),
         "money_after_restore_point": rows_after_restore_point(makerspace, MONEY_LABELS, snapshot_at),
         "money_kept": money_kept(makerspace, archive),
-        "payments_without_subject": payments_without_subject(makerspace, archive, outcome.deleted),
+        "payments_without_subject": payments_without_subject(
+            makerspace, archive, outcome.deleted, planned.stale.explained),
         **planned.stale.report(),
         "seats_reopened": len(outcome.nulled.get("events.EventOrderSeat.registration", ())),
         "variants_unlinked": variants_unlinked(outcome),

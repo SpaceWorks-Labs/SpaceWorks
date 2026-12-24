@@ -42,39 +42,43 @@ SUBJECT_MODELS = {
     "sponsorship": "payments.SponsorshipCharge",
     "shop_order": "shop.ShopOrder",
 }
-REMOVED, OLDER = "removed", "older"
+REMOVED, OLDER, REFUNDED = "removed", "older", "refunded"
 LISTED = 200
 
 
-def payments_without_subject(makerspace, archive, removed):
-    """Kept money whose subject goes (``removed``) or comes back as it was before the money moved (``older``).
+def payments_without_subject(makerspace, archive, removed, explained=()):
+    """Kept money whose subject goes (``removed``) or comes back as it was before the money moved (``older``),
+    or comes back as paid although the money was given back since (``refunded``). A payment in
+    ``explained`` is left out: its record comes back ended and is listed there.
 
     ``removed`` is ``GraphOutcome.deleted``: the rows of kept types that leave with a parent.
     """
-    rows = [*_payments(makerspace, archive, removed), *_prizes(removed), *_claims(makerspace, archive),
+    rows = [*_payments(makerspace, archive, removed, explained), *_prizes(removed), *_claims(makerspace, archive),
             *_repairs(makerspace, archive)]
     return {"rows": rows[:LISTED], "count": len(rows)}
 
 
-def _payments(makerspace, archive, removed):
-    from apps.payments.models import Payment, Refund, RefundCase
+def _payments(makerspace, archive, removed, explained=()):
+    from apps.payments.models import Payment
+
+    from .space_restore_refunds import money_back
 
     before = {int(row["pk"]): row["fields"] for row in archive.rows("payments.Payment")}
-    refunded = {payment_id for model in (Refund, RefundCase) for payment_id in model._base_manager.filter(
-        payment__makerspace_id=makerspace.pk).exclude(pk__in=archive.pks(model._meta.label))
-        .values_list("payment_id", flat=True)}
+    refunded = money_back(makerspace.pk, archive)
     changed_types = _changed_ticket_types(makerspace, archive)
     for payment in Payment._base_manager.filter(makerspace_id=makerspace.pk).select_related("member").order_by("pk"):
+        if payment.pk in explained:
+            continue
         label = SUBJECT_MODELS[payment.subject_type]
-        moved = (before.get(payment.pk, {}).get("status") != payment.status) or payment.pk in refunded
+        paid_since = before.get(payment.pk, {}).get("status") != payment.status
         if label in KEPT_LIVE:
             outcome = REMOVED if payment.subject_id in removed.get(label, ()) else None
             if outcome is None and label == "events.EventOrder" and payment.subject_id in changed_types:
                 outcome = OLDER
-        elif not moved or not archive.carries(label):
+        elif not (paid_since or payment.pk in refunded) or not archive.carries(label):
             outcome = None
         elif payment.subject_id in archive.pks(label):
-            outcome = OLDER
+            outcome = OLDER if paid_since else REFUNDED
         else:
             outcome = REMOVED if apps.get_model(label)._base_manager.filter(pk=payment.subject_id).exists() else None
         if outcome:

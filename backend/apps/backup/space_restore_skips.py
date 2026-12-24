@@ -108,6 +108,8 @@ class ArchiveSkips:
         label = model._meta.label
         if label == "makerspaces.MakerspaceMembership" and int(record["fields"]["user"]) in self._users():
             return self._skip(label, model, record)
+        if model._meta.pk.to_python(record["pk"]) in self.stale.left_out.get(label, ()):
+            return self._skip(label, model, record)
         change = self.stale.changes.get(label, {}).get(model._meta.pk.to_python(record["pk"]))
         if change:
             record = {**record, "fields": {**record["fields"], **change}}

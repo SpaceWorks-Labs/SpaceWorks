@@ -32,6 +32,7 @@ def restore(tmp_path, monkeypatch):
         (tmp_path / "tenant" / file_name(label)).write_text(
             json.dumps([{"pk": pk, "fields": fields} for pk, fields in archived.items()]))
         (tmp_path / "tenant" / file_name("events.EventOrderSeat")).write_text(json.dumps(list(seats)))
+        monkeypatch.setattr(stale, "ended_since", lambda *_args: None)  # test_space_restore_refunds.py
         monkeypatch.setattr(apps.get_model(manager or label)._meta, "base_manager", Rows(live))
         found = stale.stale_rows(SPACE, SpaceArchive(tmp_path))
         walk = skips.ArchiveSkips(stale=found)
@@ -58,8 +59,8 @@ def test_a_refunded_ticket_stays_cancelled(restore):
     assert [back[pk]["status"] for pk in archived] == ["cancelled", "registered", "registered", "attended", "cancelled"]
     # No new time to undo the cancellation begins with the restore.
     assert (back[101]["cancelled_at"], back[101]["version"]) == (gone.isoformat(), 4)
-    assert report["tickets_cancelled"] == [{"pk": 101, "name": "Workshop", "person": "Ada"},
-                                           {"pk": 105, "name": "Workshop", "person": ""}]
+    assert report["tickets_cancelled"] == [{"pk": 101, "kind": "event registration", "name": "Workshop", "person": "Ada"},
+                                           {"pk": 105, "kind": "event registration", "name": "Workshop", "person": ""}]
 
 
 def test_a_spent_promo_code_stays_spent(restore):
@@ -122,14 +123,15 @@ def world(tmp_path):
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("ended", [True, False], ids=["ended since", "started since"])
 def test_a_pause_stays_with_the_term_it_moves(world, ended):
-    from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
+    from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipTerm
     from apps.makerspaces.models_membership_freeze import MembershipFreeze
     from tests.backup.test_person_projection import _restore
 
     now = timezone.now()
     membership = MakerspaceMembership.objects.filter(makerspace=world.space, user=world.person).first()
     membership = membership or MakerspaceMembership.objects.create(makerspace=world.space, user=world.person, status="active")
-    term = MembershipTerm.objects.create(makerspace=world.space, membership=membership, status="active",
+    term = MembershipTerm.objects.create(membership=membership, status="active",
+                                         plan=MembershipPlan.objects.create(makerspace=world.space, name="Monthly"),
                                          starts_at=now - timedelta(days=20), ends_at=now + timedelta(days=10))
 
     def pause():

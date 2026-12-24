@@ -29,7 +29,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% endif %}
 {% if preview.payments_without_subject.count %}
 <p>{% blocktranslate trimmed with count=preview.payments_without_subject.count %}{{ count }} payment(s) stay but lose what they were for:{% endblocktranslate %}</p>
-<ul>{% for row in preview.payments_without_subject.rows %}<li>{{ row.kind }}: {{ row.name }}{% if row.person %}, {{ row.person }}{% endif %}, {{ row.amount }} {{ row.currency }} ({% if row.outcome == "removed" %}{% translate "removed by the restore" %}{% else %}{% translate "goes back to how it was before the payment" %}{% endif %})</li>{% endfor %}</ul>
+<ul>{% for row in preview.payments_without_subject.rows %}<li>{{ row.kind }}: {{ row.name }}{% if row.person %}, {{ row.person }}{% endif %}, {{ row.amount }} {{ row.currency }} ({% if row.outcome == "removed" %}{% translate "removed by the restore" %}{% elif row.outcome == "refunded" %}{% translate "was refunded, or has a refund waiting, and comes back as paid" %}{% else %}{% translate "goes back to how it was before the payment" %}{% endif %})</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.seats_reopened %}<p>{% blocktranslate trimmed with seats=preview.seats_reopened %}Paid event places without their registration, open to be filled again: {{ seats }}.{% endblocktranslate %}</p>{% endif %}
 {% if preview.variants_unlinked %}
@@ -45,8 +45,8 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <ul>{% for row in preview.shop_counts_to_check %}<li>{{ row.name }}: {{ row.items|join:", " }}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.tickets_cancelled %}
-<p>{% translate "Tickets cancelled after the backup, which stay cancelled. Nobody is told or refunded again:" %}</p>
-<ul>{% for row in preview.tickets_cancelled %}<li>{{ row.name }}{% if row.person %}, {{ row.person }}{% else %} (#{{ row.pk }}){% endif %}</li>{% endfor %}</ul>
+<p>{% translate "Ended after the backup with their money given back or a refund waiting. They stay ended, and nobody is told or refunded again:" %}</p>
+<ul>{% for row in preview.tickets_cancelled %}<li>{% if row.kind %}{{ row.kind }} {% endif %}{{ row.name }}{% if row.person %}, {{ row.person }}{% else %} (#{{ row.pk }}){% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.promo_uses_kept %}
 <p>{% translate "Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:" %}</p>

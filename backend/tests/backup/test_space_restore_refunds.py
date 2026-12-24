@@ -1,0 +1,364 @@
+"""Nobody gets both the money and the ticket back (backend-B16-r4 F1). The round trips need PostgreSQL 16."""
+import json
+from datetime import timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from django.apps import apps
+from django.utils import timezone
+
+from apps.backup import space_restore_refunds as refunds
+from apps.backup import space_restore_skips as skips
+from apps.backup import space_restore_stale as stale
+from apps.backup import space_restore_subjects as subjects
+from apps.backup.space_restore_plan import KEPT_LIVE, SpaceArchive, file_name, restorable_labels
+from apps.payments.models import Payment
+
+SPACE = SimpleNamespace(pk=1)
+GONE = timezone.now() - timedelta(days=2)
+ADA = SimpleNamespace(pk=70, display_name="Ada", username="ada")
+
+
+def test_every_kind_of_charge_is_decided():
+    """A new kind of charge must say what a restore does after its money was given back."""
+    assert set(refunds.AFTER_REFUND) == set(Payment.SubjectType.values)
+    for kind, (rule, why) in refunds.AFTER_REFUND.items():
+        label = subjects.SUBJECT_MODELS[kind]
+        assert why and rule in (refunds.ENDS, refunds.GATED, refunds.NAMED, refunds.KEPT), kind
+        assert (rule == refunds.KEPT) == (label in KEPT_LIVE), kind
+        assert (rule == refunds.ENDS) == (label in refunds.ENDINGS), kind
+
+
+def test_every_ending_is_a_real_state_of_a_record_that_rolls_back():
+    for label, ending in refunds.ENDINGS.items():
+        meta = apps.get_model(label)._meta
+        known = {value for value, _name in meta.get_field(ending.state).flatchoices}
+        assert label in restorable_labels() and not set(ending.opened) & set(ending.ended)
+        assert not known or {*ending.opened, *ending.ended} <= known, label
+        for name in ending.copied:
+            meta.get_field(name)
+    for label, (parent, _column) in refunds.ENDS_WITH.items():
+        assert parent in refunds.ENDINGS, label
+
+
+def test_the_two_gated_kinds_still_have_their_gate():
+    from apps.events.hackathons.team_payments import team_payment_settled
+    from apps.machines.job_money_gate import require_runnable
+
+    assert {kind for kind, (rule, _why) in refunds.AFTER_REFUND.items() if rule == refunds.GATED} == {
+        "machine_service_request", "team_registration"}
+    assert callable(team_payment_settled) and callable(require_runnable)
+
+
+class Table(list):
+    """Rows as a manager that applies the module's own filters, so that a wrong one shows."""
+
+    def _keep(self, row, name, value):
+        path, _, test = name.rpartition("__")
+        if test not in ("in", "isnull", "gt"):
+            path, test = name, ""
+        for part in path.split("__"):
+            row = getattr(row, part, None)
+        return {"in": lambda: row in value, "isnull": lambda: (row is None) == value,
+                "gt": lambda: row > value, "": lambda: row == value}[test]()
+
+    def filter(self, **where):
+        return Table(row for row in self if all(self._keep(row, *item) for item in where.items()))
+
+    def exclude(self, **where):
+        return Table(row for row in self if not all(self._keep(row, *item) for item in where.items()))
+
+    select_related = lambda self, *_names: self  # noqa: E731
+    order_by = lambda self, *_names: Table(sorted(self, key=lambda row: row.pk))  # noqa: E731
+    exists = lambda self: bool(self)  # noqa: E731
+
+    def values_list(self, *names, flat=False):
+        return [getattr(row, names[0]) if flat else tuple(getattr(row, name) for name in names) for row in self]
+
+
+def _live(label, pk, **fields):
+    """An unsaved row; its relations are set without a database."""
+    model, links = apps.get_model(label), {}
+    for name in {field.name for field in model._meta.fields if field.is_relation} & set(fields):
+        links[name] = fields.pop(name)
+    row = model(pk=pk, **fields)
+    for name, target in links.items():
+        setattr(row, model._meta.get_field(name).attname, target.pk)
+        row._state.fields_cache[name] = target
+    return row
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """``run(archived, live, payments)``: a payment is (pk, kind, subject, refund status, case status)."""
+    (tmp_path / "tenant").mkdir()
+    (tmp_path / "manifest.json").write_text(json.dumps({"scope": "makerspace", "makerspace_id": 1}))
+
+    def run(archived, live, payments):
+        tables = {label: Table() for label in (
+            *refunds.ENDINGS, *refunds.ENDS_WITH, refunds.USED_HOURS, "payments.Payment", "payments.Refund",
+            "payments.RefundCase")}
+        for label, rows in live.items():
+            tables[label] = Table(rows)
+        for pk, kind, subject, refund, case in payments:
+            payment = Payment(pk=pk, makerspace_id=1, subject_type=kind, subject_id=subject, amount=Decimal("5.00"),
+                              currency="usd", status="paid_offline", subject_label="Paid")
+            payment._state.fields_cache["member"] = ADA
+            tables["payments.Payment"].append(payment)
+            shared = {"pk": pk, "payment": payment, "payment_id": pk, "amended_by": None, "amount": Decimal("5.00")}
+            if refund:
+                tables["payments.Refund"].append(SimpleNamespace(**shared, status=refund))
+            if case:
+                tables["payments.RefundCase"].append(SimpleNamespace(**shared, status=case))
+        archived = {"payments.Payment": {pk: {"status": "paid_offline"} for pk, *_rest in payments}, **archived}
+        for label in {*refunds.ENDINGS, *archived, "events.EventOrder", refunds.USED_HOURS}:
+            (tmp_path / "tenant" / file_name(label)).write_text(json.dumps(
+                [{"pk": pk, "fields": fields} for pk, fields in archived.get(label, {}).items()]))
+        for label, rows in tables.items():
+            monkeypatch.setattr(apps.get_model(label)._meta, "base_manager", rows)
+        archive, found = SpaceArchive(tmp_path), stale.StaleRows()
+        refunds.ended_since(SPACE, archive, found)
+        walk = skips.ArchiveSkips(stale=found)
+        back = {(label, pk): walk.admit(apps.get_model(label), {"pk": pk, "fields": fields})
+                for label, rows in archived.items() for pk, fields in rows.items() if label != "payments.Payment"}
+        listed = {row["name"] + row["status"] + str(index): row["outcome"] for index, row in enumerate(
+            subjects._payments(SPACE, archive, {}, found.explained))}
+        return SimpleNamespace(found=found, back=back, outcomes=list(listed.values()), skipped=walk.counts())
+    return run
+
+
+EVENT = SimpleNamespace(pk=3, title="Workshop")
+ROOM = SimpleNamespace(pk=5, name="Laser room")
+# label, kind of charge, archived row, live end, its state field, name in the list
+CASES = {
+    "registration": ("events.EventRegistration", "event_registration", {"status": "registered", "version": 1},
+                     {"status": "cancelled", "status_before_cancel": "registered", "cancelled_at": GONE, "version": 4,
+                      "member": ADA, "event": EVENT}, "Workshop"),
+    "day pass": ("makerspaces.GuestPass", "guest_pass", {"status": "active"},
+                 {"status": "revoked", "revoked_at": GONE, "revoked_reason": "Moved", "holder": ADA,
+                  "pass_date": GONE.date()}, str(GONE.date())),
+    "booking": ("bookings.Booking", "booking", {"status": "confirmed"},
+                {"status": "cancelled", "status_before_cancel": "confirmed", "cancelled_at": GONE,
+                 "decision_reason": "Closed", "member": ADA, "space": ROOM}, "Laser room"),
+    "membership": ("makerspaces.MakerspaceMembership", "makerspace_membership", {"status": "active", "user": 70},
+                   {"status": "revoked", "revoked_at": GONE, "user": ADA}, ""),
+    "application": ("makerspaces.MembershipRequest", "membership_request", {"state": "awaiting_payment"},
+                    {"state": "canceled", "decided_at": GONE, "user": ADA, "makerspace_id": 1}, ""),
+    "loan": ("hardware_requests.HardwareRequest", "loan_deposit", {"status": "accepted"},
+             {"status": "expired", "closed_at": GONE, "requester": ADA}, ""),
+    "project": ("events.HackathonSubmission", "submission_fee", {"state": "submitted", "version": 1},
+                {"state": "withdrawn", "version": 3, "title": "Robot"}, "Robot"),
+}
+MONEY_BACK = {"refunded": ("succeeded", None), "being refunded": ("pending", None), "case open": (None, "open"),
+              "case approved": (None, "approved"), "approval failed": ("failed", "approval_failed")}
+
+
+@pytest.fixture
+def no_restore_of_users(monkeypatch):
+    monkeypatch.setattr(skips.ArchiveSkips, "_users", lambda self: set())
+
+
+@pytest.mark.usefixtures("no_restore_of_users")
+@pytest.mark.parametrize("case", sorted(CASES))
+@pytest.mark.parametrize("money", sorted(MONEY_BACK))
+def test_what_was_ended_and_refunded_comes_back_ended(world, case, money):
+    label, kind, archived, live, name = CASES[case]
+    state = refunds.ENDINGS[label].state
+    result = world({label: {9: archived}}, {label: [_live(label, 9, **live)]}, [(1, kind, 9, *MONEY_BACK[money])])
+    fields = result.back[label, 9]["fields"]
+    assert fields[state] == live[state]
+    assert all(fields[key] == value for key, value in live.items() if key in refunds.ENDINGS[label].copied)
+    (row,) = result.found.report()["tickets_cancelled"]
+    assert (row["pk"], row["name"], row["person"]) == (9, name, "" if case == "project" else "Ada") and row["kind"]
+    assert result.outcomes == []  # named once, in the list that says what happens
+
+
+@pytest.mark.usefixtures("no_restore_of_users")
+@pytest.mark.parametrize("case", sorted(CASES))
+@pytest.mark.parametrize("money", [(None, None), ("failed", None), (None, "declined"), (None, "withdrawn"), (None, "void")],
+                         ids=["none", "failed", "declined", "withdrawn", "void"])
+def test_an_ending_whose_money_was_kept_rolls_back_as_usual(world, case, money):
+    label, kind, archived, live, _name = CASES[case]
+    result = world({label: {9: archived}}, {label: [_live(label, 9, **live)]}, [(1, kind, 9, *money)])
+    assert result.back[label, 9]["fields"] == archived and not result.found.tickets_cancelled and not result.outcomes
+
+
+def test_a_refund_without_an_ending_says_that_it_comes_back_as_paid(world):
+    label = "events.EventRegistration"
+    live = _live(label, 9, status="registered", version=2, member=ADA, event=EVENT)
+    result = world({label: {9: {"status": "registered"}}}, {label: [live]}, [(1, "event_registration", 9, "succeeded", None)])
+    assert result.back[label, 9]["fields"] == {"status": "registered"}
+    assert result.outcomes == [subjects.REFUNDED]
+
+
+def test_a_cancelled_event_with_refunds_stays_cancelled(world):
+    """Cancelling an event leaves its registrations as they were; the event itself must not come back open."""
+    event = _live("events.Event", 3, status="cancelled", version=8, title="Workshop")
+    going = _live("events.EventRegistration", 9, status="registered", member=ADA, event=event)
+    order = _live("events.EventOrder", 4, event=event)
+    for kind, subject in (("event_registration", 9), ("event_order", 4)):
+        result = world({"events.Event": {3: {"status": "published", "version": 2}},
+                        "events.EventRegistration": {9: {"status": "registered"}}},
+                       {"events.Event": [event], "events.EventRegistration": [going], "events.EventOrder": [order]},
+                       [(1, kind, subject, None, "open")])
+        assert result.back["events.Event", 3]["fields"] == {"status": "cancelled", "version": 8}
+        assert [row["name"] for row in result.found.tickets_cancelled] == ["Workshop"] and not result.outcomes
+
+
+@pytest.mark.usefixtures("no_restore_of_users")
+def test_a_refunded_term_or_application_keeps_the_membership_revoked(world):
+    member = _live("makerspaces.MakerspaceMembership", 6, status="revoked", revoked_at=GONE, user=ADA,
+                   makerspace_id=1, track="community")
+    term = _live("makerspaces.MembershipTerm", 8, status="cancelled", membership=member, admission_request_id=9)
+    granted = _live("makerspaces.MembershipRequest", 9, state="active", user=ADA, makerspace_id=1)
+    for kind, subject in (("membership_term", 8), ("membership_request", 9)):
+        result = world({"makerspaces.MakerspaceMembership": {6: {"status": "active", "user": 70}},
+                        "makerspaces.MembershipRequest": {9: {"state": "awaiting_payment"}}},
+                       {"makerspaces.MakerspaceMembership": [member], "makerspaces.MembershipTerm": [term],
+                        "makerspaces.MembershipRequest": [granted]}, [(1, kind, subject, "succeeded", None)])
+        assert result.back["makerspaces.MakerspaceMembership", 6]["fields"]["status"] == "revoked"
+    # Paid and awaiting payment, the application would be granted a second time.
+    assert result.back["makerspaces.MembershipRequest", 9]["fields"]["state"] == "revoked"
+
+
+def test_an_application_whose_term_still_runs_is_granted_again(world):
+    term = _live("makerspaces.MembershipTerm", 8, status="active", admission_request_id=9)
+    granted = _live("makerspaces.MembershipRequest", 9, state="active", user=ADA, makerspace_id=1)
+    result = world({"makerspaces.MembershipRequest": {9: {"state": "awaiting_payment"}}},
+                   {"makerspaces.MembershipTerm": [term], "makerspaces.MembershipRequest": [granted]},
+                   [(1, "membership_request", 9, "succeeded", None)])
+    assert result.back["makerspaces.MembershipRequest", 9]["fields"]["state"] == "awaiting_payment"
+
+
+def test_the_plan_hours_of_a_cancelled_booking_stay_given_back(world):
+    label, kind, archived, live, _name = CASES["booking"]
+    result = world({label: {9: archived}, refunds.USED_HOURS: {1: {"booking": 9}, 2: {"booking": 10}}},
+                   {label: [_live(label, 9, **live)],
+                    refunds.USED_HOURS: [SimpleNamespace(pk=5, booking_id=9, entry="reverse")]},
+                   [(1, kind, 9, "succeeded", None)])
+    assert result.back[refunds.USED_HOURS, 1] is None and result.back[refunds.USED_HOURS, 2] is not None
+    assert result.skipped == {refunds.USED_HOURS: 1}
+
+
+@pytest.fixture
+def space(tmp_path):
+    from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
+    from tests.encryption.conftest import enabled_encryption
+
+    with enabled_encryption():
+        person = make_user("refund-person")
+        row, request = seed_space("refund-space", person)
+        yield SimpleNamespace(row=row, person=person, request=request,
+                              archive=lambda: build_space_archive(row, tmp_path / "archive"))
+
+
+def _paid(space, kind, subject):
+    return Payment.objects.create(makerspace=space.row, member=space.person, created_by=space.person, subject_type=kind,
+                                  subject_id=subject, amount=Decimal("5.00"), currency="usd", status="paid_offline",
+                                  subject_label="Paid")
+
+
+def _give_back(space, payment, how):
+    if how == "refunded":
+        apps.get_model("payments.Refund").objects.create(
+            payment=payment, amount=payment.amount, currency="usd", provider="manual", method="cash", status="succeeded",
+            refunded_at=timezone.now(), created_by=space.person)
+    elif how:
+        apps.get_model("payments.RefundCase").objects.create(
+            payment=payment, kind="due", area="events", reason_code="staff_cancelled", due_amount=payment.amount, status=how)
+
+
+def _seed(space, case):
+    """(row, live end) of one kind, with real rows."""
+    from apps.encryption.preparation import prepare_tenants
+
+    now = timezone.now()
+    if case == "registration":
+        row = apps.get_model("events.EventRegistration").objects.get(event__makerspace=space.row)
+        return row, {"status": "cancelled", "status_before_cancel": row.status, "cancelled_at": GONE, "version": 4}
+    if case == "day pass":
+        row = apps.get_model("makerspaces.GuestPass").objects.create(
+            makerspace=space.row, holder=space.person, kind="day", valid_from=now, valid_until=now + timedelta(hours=8),
+            pass_date=now.date())
+        return row, {"status": "revoked", "revoked_at": GONE, "revoked_by": space.person, "revoked_reason": "Moved"}
+    if case == "booking":
+        room = apps.get_model("bookings.BookableSpace").objects.create(makerspace=space.row, name="Room")
+        with prepare_tenants((space.row.pk,)):
+            row = apps.get_model("bookings.Booking").objects.create(
+                space=room, name="Ada", email="ada@example.test", member=space.person, starts_at=now + timedelta(days=1),
+                ends_at=now + timedelta(days=1, hours=1))
+        return row, {"status": "cancelled", "status_before_cancel": "confirmed", "cancelled_at": GONE}
+    product = apps.get_model("inventory.InventoryProduct").objects.create(
+        makerspace=space.row, name="Drill", total_quantity=5, available_quantity=3, reserved_quantity=2)
+    apps.get_model("hardware_requests.HardwareRequestItem").objects.create(
+        request=space.request, product=product, requested_quantity=2, accepted_quantity=2)
+    type(space.request).objects.filter(pk=space.request.pk).update(status="accepted", accepted_at=now)
+    space.request.refresh_from_db()
+    return space.request, {"status": "expired", "closed_at": GONE}
+
+
+KINDS = {"registration": "event_registration", "day pass": "guest_pass", "booking": "booking", "loan": "loan_deposit"}
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("how", ["refunded", "open", "approved", ""])
+@pytest.mark.parametrize("case", sorted(KINDS))
+def test_the_round_trip_of_an_ended_and_refunded_record(space, case, how):
+    from apps.backup.space_restore_preview import compute_preview
+    from tests.backup.test_person_projection import _restore
+
+    row, end = _seed(space, case)
+    before, payment = row.status, _paid(space, KINDS[case], row.pk)
+    archive = space.archive()
+    type(row)._base_manager.filter(pk=row.pk).update(**end)
+    stock = apps.get_model("inventory.InventoryProduct").objects.filter(makerspace=space.row)
+    if case == "loan":  # the live space freed the units when the pickup lapsed
+        stock.update(available_quantity=5, reserved_quantity=0)
+    _give_back(space, payment, how)
+
+    preview = compute_preview(space.row, archive)
+    report = _restore(space.row, archive)
+
+    row.refresh_from_db()
+    assert row.status == (end["status"] if how else before)
+    assert len(preview["tickets_cancelled"]) == len(report["tickets_cancelled"]) == bool(how)
+    assert preview["payments_without_subject"]["count"] == 0
+    if how:
+        assert all(getattr(row, name) == value for name, value in end.items())
+    if case == "loan":
+        assert stock.values_list("available_quantity", "reserved_quantity").get() == ((5, 0) if how else (3, 2))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_round_trip_of_a_refunded_ticket_that_is_still_valid(space):
+    from tests.backup.test_person_projection import _restore
+
+    row, _end = _seed(space, "registration")
+    payment = _paid(space, "event_registration", row.pk)
+    archive = space.archive()
+    _give_back(space, payment, "refunded")
+    report = _restore(space.row, archive)
+    (listed,) = report["payments_without_subject"]["rows"]
+    assert listed["outcome"] == subjects.REFUNDED and not report["tickets_cancelled"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_round_trip_of_a_cancelled_event_and_a_revoked_member(space):
+    from apps.makerspaces.models import MakerspaceMembership
+    from tests.backup.test_person_projection import _restore
+
+    row, _end = _seed(space, "registration")
+    event, member = row.event, MakerspaceMembership.objects.get(makerspace=space.row, user=space.person)
+    type(event).objects.filter(pk=event.pk).update(status="published")
+    payments = [_paid(space, "event_registration", row.pk), _paid(space, "makerspace_membership", member.pk)]
+    archive = space.archive()
+    type(event).objects.filter(pk=event.pk).update(status="cancelled")
+    MakerspaceMembership.objects.filter(pk=member.pk).update(status="revoked", revoked_at=GONE)
+    for payment in payments:
+        _give_back(space, payment, "open")
+    report = _restore(space.row, archive)
+    event.refresh_from_db()
+    member.refresh_from_db()
+    assert (event.status, member.status, member.revoked_at) == ("cancelled", "revoked", GONE)
+    assert len(report["tickets_cancelled"]) == 2

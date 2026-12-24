@@ -28,6 +28,29 @@ def unlink_variants(variant_ids):
 
 
 @transaction.atomic
+def release_closed_loans(request_ids):
+    """Units an accepted loan reserved in the backup, where the loan itself comes back closed.
+
+    Never below zero, and nobody is told: the live space had freed them already. Returns the
+    units that were freed.
+    """
+    from django.db.models import Sum
+
+    from apps.hardware_requests.models import HardwareRequestItem
+    from apps.inventory.models import InventoryProduct
+
+    held = dict(HardwareRequestItem._base_manager.filter(request_id__in=request_ids, accepted_quantity__gt=0)
+                .order_by().values_list("product_id").annotate(Sum("accepted_quantity")))
+    freed = 0
+    for product in InventoryProduct._base_manager.select_for_update().filter(pk__in=list(held)).order_by("pk"):
+        units = min(held[product.pk], product.reserved_quantity)
+        InventoryProduct._base_manager.filter(pk=product.pk).update(
+            available_quantity=product.available_quantity + units, reserved_quantity=product.reserved_quantity - units)
+        freed += units
+    return freed
+
+
+@transaction.atomic
 def reapply_shop_movements(product_id, delta, *, actor, reason):
     """Take what the shop sold (or got back) since the backup off the restored count.
 

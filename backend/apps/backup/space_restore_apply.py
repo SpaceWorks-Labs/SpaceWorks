@@ -27,6 +27,7 @@ from .space_restore_plan import (
 )
 from .space_restore_skips import ArchiveSkips, planned_skips, returning_rows
 from .space_restore_stock import reapply, shop_counts_to_check, shop_sales_reapplied, variants_unlinked
+from .space_restore_refunds import release_ended_loans
 from .space_restore_subjects import payments_without_subject, reopen_cleared_seats
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
 
@@ -62,7 +63,7 @@ def apply_space_restore(makerspace, archive):
     gone = {label: live[label] - (archive.pks(label) - planned.skipped.get(label, set())) for label in labels}
     # Named before the rows go, so that the report still knows whose they were.
     before = resolve(makerspace.pk, gone, apply=False)
-    subjects = payments_without_subject(makerspace, archive, before.deleted)
+    subjects = payments_without_subject(makerspace, archive, before.deleted, planned.stale.explained)
     unlinked, unclear = variants_unlinked(before), shop_counts_to_check(makerspace, archive)
     if unlinked:
         from apps.inventory.availability_shop_restore import unlink_variants
@@ -79,6 +80,7 @@ def apply_space_restore(makerspace, archive):
         for model in models:
             report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers)
         pointers.apply()
+    release_ended_loans(planned.stale.changes, archive)
     report["skipped"] = skips.counts()
     report["archive_references_cleared"] = dict(skips.cleared)
     _restore_makerspace_row(makerspace, archive, users)

@@ -34,3 +34,23 @@ def test_currency_change_needs_confirmation_and_is_audited(path, method):
     assert accepted.status_code == 200
     assert MakerspacePaymentSettings.objects.get(makerspace=space).default_currency == "usd"
     assert AuditLog.objects.filter(action="payment.currency_change_confirmed", makerspace=space).count() == 1
+
+
+def test_a_venue_fee_not_charged_yet_asks_for_confirmation():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.events.models import Event, EventVenueFee
+
+    space = make_space("b14-venue-fee")
+    manager = make_member("b14-venue-fee-manager", space)
+    start = timezone.now() + timedelta(days=5)
+    event = Event.objects.create(makerspace=space, title="Hire", starts_at=start, ends_at=start + timedelta(hours=2))
+    EventVenueFee.objects.create(makerspace=space, event=event, payer=manager, mode="custom", amount=5000)
+
+    refused = authenticated_client(manager).patch(
+        f"/api/v1/admin/makerspace/{space.pk}/profile", {"default_currency": "usd"}, format="json")
+
+    assert refused.status_code == 409
+    assert [row["kind"] for row in refused.data["affected"]] == ["venue_fees"]

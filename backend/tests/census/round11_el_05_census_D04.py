@@ -63,7 +63,7 @@ def order_notice(case, invoke, patch):
 def cancelled_ticket_offer(case, invoke, patch):
     sent = {}
     swap(patch, "apps.operations.notifications_p2", direct_mail_unless_routed=lambda **kwargs: sent.update(kwargs))
-    swap(patch, "apps.events.transfers", accept_url=lambda token: "/accept")
+    swap(patch, "apps.events.transfers", accept_url=lambda token, space: "/accept")
     for at, day in day_edges(case):
         transfer = NS(registration=NS(event=NS(title="Show")), makerspace=named_space(case), expires_at=at,
                       from_member=NS(display_name="Ada", get_full_name=lambda: "Ada L"), token_digest="d" * 20,

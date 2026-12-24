@@ -49,9 +49,9 @@ def require_transfers(registration, *, flag="transfers_allowed"):
         raise OrderRefused("transfer_not_allowed", gettext("This ticket cannot be transferred or changed now."))
 
 
-def accept_url(token):
-    base = (settings.PUBLIC_APP_BASE_URL or "http://localhost:5000").rstrip("/")
-    return f"{base}/member/ticket-transfers/{token}"
+def accept_url(token, space):
+    from apps.makerspaces.website_directory import public_url
+    return public_url(space, "member", f"ticket-transfers/{token}")
 
 
 def offer_transfer(registration, *, actor, to_email):
@@ -105,7 +105,7 @@ def send_offer(transfer, token):
     text = gettext("{sender} wants to pass their ticket for {title} at {space} to you.\n"
                    "Sign in or create your account with this email address, then accept it here:\n"
                    "{url}\nThe offer ends on {date}.\n").format(
-        sender=sender, title=event.title, space=space.name, url=accept_url(token),
+        sender=sender, title=event.title, space=space.name, url=accept_url(token, space),
         date=f"{to_local(space, transfer.expires_at):%d %b %Y}")
     direct_mail_unless_routed(space=space, source_kind="events.ticket_transfer", row=transfer,
                               revision=transfer.token_digest[:16], event="ticket_transfer_received", owner=None,

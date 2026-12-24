@@ -32,9 +32,10 @@ def token_digest(token):
     return hashlib.sha256(str(token or "").encode()).hexdigest()
 
 
-def claim_url(token):
-    base = (settings.PUBLIC_APP_BASE_URL or "http://localhost:5000").rstrip("/")
-    return f"{base}/member/ticket-claims/{token}"
+def claim_url(token, space):
+    """Names the space, so signing in and every link after claiming lead somewhere."""
+    from apps.makerspaces.website_directory import public_url
+    return public_url(space, "member", f"ticket-claims/{token}")
 
 
 def require_seatable(event, buyer):
@@ -115,7 +116,7 @@ def _invite_body(seat, token, chase):
     buyer = seat.order.buyer.display_name or seat.order.buyer.get_full_name() or gettext("Someone")
     body = gettext("{buyer} has a ticket for you to {title} at {space}.\n"
                    "Sign in or create your account with this email address, then claim your place here:\n"
-                   "{claim_url}\n").format(buyer=buyer, title=event.title, space=space.name, claim_url=claim_url(token))
+                   "{claim_url}\n").format(buyer=buyer, title=event.title, space=space.name, claim_url=claim_url(token, space))
     return body + (gettext("This is a reminder: the place is still waiting for you.\n") if chase else "")
 
 

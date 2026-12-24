@@ -139,6 +139,7 @@ class TicketClaimInputSerializer(serializers.Serializer):
 class ClaimPreviewSerializer(serializers.Serializer):
     event_id = serializers.IntegerField()
     makerspace_id = serializers.IntegerField()
+    makerspace_slug = serializers.CharField(help_text="Builds the links after claiming; an emailed link may name no space.")
     event_title = serializers.CharField()
     starts_at = serializers.DateTimeField()
     timezone_name = serializers.CharField()

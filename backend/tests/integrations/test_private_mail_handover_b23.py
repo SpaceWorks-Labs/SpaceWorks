@@ -99,7 +99,7 @@ def ticket_pay_link(patch):
 
 def ticket_transfer(patch):
     from apps.events import transfers
-    patch.setattr(transfers, "accept_url", lambda token: "https://x.test/accept/" + token)
+    patch.setattr(transfers, "accept_url", lambda token, space: "https://x.test/accept/" + token)
     sender = Obj(display_name="Ann")
     transfers.send_offer(Obj(pk=8, makerspace=SPACE, registration=Obj(event=Obj(title="Workshop")),
                              from_member=sender, to_email="friend@example.test", token_digest="d" * 64,

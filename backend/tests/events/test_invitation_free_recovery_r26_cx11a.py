@@ -110,6 +110,6 @@ def test_recoverable_source_renders_translated_instructions_and_exact_url(monkey
     assert "Une personne vous invite" in text and "Connectez-vous avec cette adresse" in text
     assert "Rappel : votre place vous attend." in text
     token = re.search(r"/member/ticket-claims/([A-Za-z0-9_-]+)", text).group(1)
-    assert claim_url(token) in text and find_claim(token).pk == world.seat.pk
+    assert claim_url(token, world.space) in text and find_claim(token).pk == world.seat.pk
     world.log.refresh_from_db()
     assert (world.log.text_body, world.log.html_body) == ("", "")

@@ -410,7 +410,7 @@ test("a ticket is passed on by link: the old code stops, the new one opens the d
     await offer();
     await expect(holder.getByText(/^Offer sent\. It expires /)).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => {
-      link = mailTexts(taker.account.email!, subject, since).at(-1)?.match(/https?:\/\/[^\s/]+(\/member\/ticket-transfers\/\S+)/)?.[1] ?? "";
+      link = mailTexts(taker.account.email!, subject, since).at(-1)?.match(/https?:\/\/[^\s/]+(\/\S*member\/ticket-transfers\/\S+)/)?.[1] ?? "";
       return link;
     }, { message: "the mailed transfer link", timeout: 30_000 }).not.toBe("");
     expect((await mine(giverApi, event)).checkin_token).toBe(before.checkin_token);

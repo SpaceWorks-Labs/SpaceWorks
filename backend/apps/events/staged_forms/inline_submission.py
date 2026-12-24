@@ -19,6 +19,7 @@ from apps.events.models import EventCommandReceipt
 from apps.payments.event_payouts.errors import require
 from .definition_models import EventStageForm
 from .policy import require_stage_schema, validate_draft_definition
+from .publication import live_revision
 from .response_models import StageFormAssignment, StageFormResponse
 from .response_workflow import prepare, submit_locked
 from .stage_workflow import activate_locked
@@ -67,10 +68,10 @@ def prepare_inline(*, event, actor, outer_operation_id, stage_forms):
             require(assignment.creation_operation_id == child and assignment.registration_id is None
                 and (assignment.application_id is None or assignment.application.state == "draft"), "stage_assignment_exists")
         response = SimpleNamespace(pk=None, owner_member_id=actor.pk, event_id=event.pk, event=event,
-            form_revision=definition.current_revision, assignment=assignment)
+            form_revision=live_revision(definition), assignment=assignment)
         prepared = prepare(response=response, actor=actor, data=item, operation_id=child,
                            outer_operation_id=outer_operation_id, slot=slot, subject=subject)
-        result.append(PreparedStage(definition.pk, definition.version, definition.current_revision_id, prepared,
+        result.append(PreparedStage(definition.pk, definition.version, response.form_revision.pk, prepared,
             assignment.version if assignment else None, assignment.response.version if assignment else None))
     return tuple(result)
 
@@ -100,7 +101,7 @@ def bind_locked(*, event, actor, registration, application, prepared_stages, loc
     operations, statuses = {}, []
     for item in prepared_stages:
         definition, prepared = definitions[item.definition_id], item.prepared
-        require(definition.version == item.definition_version and definition.current_revision_id == item.form_revision_id,
+        require(definition.version == item.definition_version and live_revision(definition).pk == item.form_revision_id,
                 "form_revision_changed")
         subject = Participant(event, actor.pk, registration, application, prepared.operation_id)
         assignment = activate_locked(definition=definition, subject=subject, locks=locks)
@@ -133,8 +134,7 @@ def has_virtual_draft_receipt(event, actor, operation_id):
     """A read hint for owner admission. Replay checks the original draft under the event lock."""
     from .transactions import is_draft_acknowledgement, visible_draft_responses
 
-    reference = EventCommandReceipt.objects.filter(
-        event=event, actor=actor, operation_uuid=operation_id,
+    reference = EventCommandReceipt.objects.filter(event=event, actor=actor, operation_uuid=operation_id,
     ).values_list("response_reference", flat=True).first()
     if not is_draft_acknowledgement(reference):
         return False
@@ -263,7 +263,7 @@ def signup_draft_acknowledgement(event, actor, stage_form_id, data, *, digest, r
         signup = EventCommandReceipt.objects.filter(event=event, actor=actor, operation_uuid=creation).first()
         require(signup is not None, "operation_conflict")
         require_signup_receipt(signup, response, subject)
-    require_stage_schema(definition.current_revision.schema)
+    require_stage_schema(live_revision(definition).schema)
     return {"id": assignment.pk, "version": assignment.version, "state": assignment.state,
             "response_id": response.pk, "response_version": response.version}
 

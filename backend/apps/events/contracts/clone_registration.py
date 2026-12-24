@@ -41,13 +41,15 @@ def _copy_stage_forms(source, target, *, actor, tracks):
     from django.http import Http404
     from apps.events.staged_forms.definition_models import EventStageForm
     from apps.events.staged_forms.form_provider import append_locked
+    from apps.events.staged_forms.publication import staged
     from apps.events.staged_forms.stage_workflow import CONFIG_FIELDS
 
     definitions = EventStageForm.objects.filter(event=source).select_related("current_revision").order_by("pk")
     for row in bounded_children(definitions):
-        values = copy_fields(row, CONFIG_FIELDS)
+        view = staged(row)  # the clone is a draft: take what the editor shows
+        values = copy_fields(view, CONFIG_FIELDS)
         try:
-            values["audience"]["track_ids"] = [tracks[pk] for pk in row.audience["track_ids"]]
+            values["audience"]["track_ids"] = [tracks[pk] for pk in view.audience["track_ids"]]
         except KeyError as exc:
             raise Http404 from exc
         clone = EventStageForm.objects.create(event=target, created_by=actor, schema_version=row.schema_version, **values)

@@ -8,6 +8,7 @@ from . import serializers_results as result
 from .definition_models import EventStageForm
 from .inline_submission import signup_draft_candidates
 from .policy import validate_draft_definition
+from .publication import live_revision
 from .response_models import StageFormAssignment, StageFormResponse
 from .projections import assignment_summary, detail
 from .response_workflow import prepare, save, schema_context
@@ -80,7 +81,7 @@ class StageFormContextView(PrivateView):
                 event_id=event.pk, owner_id=request.user.pk, slot=f"stage:{definition.pk}"))
         require(applicable(definition, subject) is not None, "stage_not_applicable", status=404)
         return Response({"stage_form_id": definition.pk, "stage_form_version": definition.version,
-                         "schema": definition.current_revision.schema,
+                         "schema": live_revision(definition).schema,
                          "event_date_revision": event.event_date_revision, "response_id": None})
 
 

@@ -10,6 +10,7 @@ REFERENCES = {
     "events.StageFormResponse.answers_snapshot": "answers[type=file].value[].asset_id -> events.StageFormAsset",
     "events.StageFormResponseRevision.answers_snapshot": "answers[type=file].value[].asset_id -> events.StageFormAsset",
     "events.EventStageForm.audience": "track_ids[] -> events.HackathonTrack",
+    "events.EventStageForm.draft_settings": "audience.track_ids[] -> events.HackathonTrack",
     "events.StageFormAssignment.policy_snapshot": "audience.track_ids[] -> events.HackathonTrack",
 }
 
@@ -26,7 +27,8 @@ def remap_json(field, value, *, map_id):
                         raise ValueError("Invalid stage file reference.")
                     reference["asset_id"] = map_id("events.StageFormAsset", reference["asset_id"])
     else:
-        audience = result["audience"] if field.endswith("policy_snapshot") and "audience" in result else result
+        nested = field.endswith(("policy_snapshot", "draft_settings")) and "audience" in result
+        audience = result["audience"] if nested else result
         for index, pk in enumerate(audience.get("track_ids", [])):
             audience["track_ids"][index] = map_id("events.HackathonTrack", pk)
     return result

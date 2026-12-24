@@ -9,6 +9,7 @@ from apps.events import event_authority
 from apps.makerspaces.member_unit_scope import allowed_user_ids
 
 from .projections import assignment_summary
+from .publication import staged
 
 
 def authoring_actions(actor, event):
@@ -24,7 +25,8 @@ def definition_actions(actor, row):
         return []
     full = event_authority.can_manage_grants(actor, event)
     allowed = ["stage_blocking_policy"] if full else []
-    if row.state == "retired" or row.missed_action == "block" and not full:
+    blocking = "block" in (row.missed_action, staged(row).missed_action)
+    if row.state == "retired" or blocking and not full:
         return allowed
     allowed.append("stage_edit")
     if row.current_revision_id:

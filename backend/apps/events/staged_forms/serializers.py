@@ -5,6 +5,7 @@ from rest_framework import serializers
 from apps.events.programme.serializers import ClosedSerializer, ErrorSerializer
 from apps.core.input_bounds import MaxItemsValidator
 from apps.forms_schema.openapi import FORM_V2_EDITOR_SCHEMA, QUESTION
+from .publication import has_unpublished_changes, staged
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 410, 423, 429, 503)}
 
@@ -173,7 +174,16 @@ class StageDefinitionSerializer(serializers.ModelSerializer):
         fields = ("id", "slug", "title", "stage", "state", "version", "form_id", "current_revision_id",
                   "required", "missed_action", "blocked_actions", "audience", "opens_at", "due_at", "activation_point",
                   "opening_mode", "opening_offset_seconds", "due_mode", "due_after_seconds", "due_event_offset_seconds",
-                  "reminder_offsets", "lock_on_next_stage")
+                  "reminder_offsets", "lock_on_next_stage", "unpublished_changes")
+
+    unpublished_changes = serializers.SerializerMethodField()
+
+    def get_unpublished_changes(self, obj) -> bool:
+        return has_unpublished_changes(obj)
+
+    def to_representation(self, instance):
+        """Staff edit the draft: unpublished settings show in place of the published ones."""
+        return super().to_representation(staged(instance))
 
 
 _STAGE_FORM_PROPERTIES = FORM_V2_EDITOR_SCHEMA["properties"]

@@ -26,6 +26,9 @@ class EventStageForm(models.Model):
     form_id = models.UUIDField(default=uuid4, unique=True, editable=False)
     current_revision = models.ForeignKey("events.EventFormRevision", on_delete=models.PROTECT,
                                         null=True, related_name="+")
+    # B03 r3 F2: see `publication`; the columns below are what is published.
+    published_revision_number = models.PositiveIntegerField(null=True)
+    draft_settings = models.JSONField(null=True)
     opening_mode = models.CharField(max_length=16, default="trigger")
     opens_at = models.DateTimeField(null=True)
     opening_offset_seconds = models.IntegerField(null=True)

@@ -17,6 +17,7 @@ from apps.presence.guard import require_active_principal
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .definition_models import EventStageForm
 from .policy import require_stage_schema
+from .publication import live_revision
 from .response_models import StageFormResponse
 
 _pending = ContextVar("stage_pending_bindings", default={})
@@ -100,7 +101,7 @@ def resolve_context(*, actor_id, selector):
         require(definition.stage == "application", "stage_not_inline")
         participant = resolve_participant(event=event, owner_id=actor.pk, creation_operation_id=subject.creation_operation_id)
         require(applicable(definition, participant) is not None, "stage_not_applicable", status=404)
-        revision, locked = definition.current_revision, False
+        revision, locked = live_revision(definition), False
     schema = require_stage_schema(revision.schema)
     return PrefillContext(owner_id=actor.pk, event_id=event.pk, subject_kind="stage_response",
         subject=subject, stage_form_id=definition.pk, form_id=schema["form_id"], form_revision=revision.revision,

@@ -139,7 +139,8 @@ EXCLUDED_USER_EDGE_REASONS = {edge: _WORK_EDGE for edge in USER_FIELDS if edge[0
 # Typed ID slots inside them are remapped by semantic_reimbursements.
 JSON_FIELDS = frozenset({
     ("events.EventStageForm", "reminder_offsets"), ("events.EventStageForm", "blocked_actions"),
-    ("events.EventStageForm", "audience"), ("events.StageFormAssignment", "policy_snapshot"),
+    ("events.EventStageForm", "audience"), ("events.EventStageForm", "draft_settings"),
+    ("events.StageFormAssignment", "policy_snapshot"),
     ("events.StageFormAsset", "deletion_receipt"),
     ("event_reimbursements.ReimbursementProgramme", "tier_rules"),
     ("event_reimbursements.ReimbursementProgramme", "allowed_categories"),

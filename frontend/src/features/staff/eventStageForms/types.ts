@@ -9,7 +9,9 @@ export type StageSettings = { slug: string; title: string; stage: "application" 
 export type PublishedRevision = { id: number; revision: number; published_at: string };
 export type StageDefinition = StageSettings & { id: number; version: number; state: "draft" | "published" | "retired";
   form_id: string; current_revision_id: number | null; schema: FormSchemaV2 | null;
-  allowed_actions: string[]; published_revisions: PublishedRevision[]; activation_runs?: ActivationRun[] };
+  allowed_actions: string[]; published_revisions: PublishedRevision[]; activation_runs?: ActivationRun[];
+  /** Saved edits of a published form that participants do not get until the next Publish. */
+  unpublished_changes?: boolean };
 export type ActivationRun = { id: number; state: "pending" | "completed" | "partial" | "cancelled"; due_at: string; created_at: string;
   participant_count: number; processed_count: number; never_tried?: ActivationPerson[];
   skipped: (ActivationPerson & { reason: string; retrying: boolean })[] };

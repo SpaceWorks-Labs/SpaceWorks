@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.events import event_authority
 from apps.payments.event_payouts.errors import require
 
+from .publication import live_revision
 from .response_models import StageFormAssignment
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ def process_activation_locked(*, job_id, event, locks, limit):
     # A queued command never preserves revoked authoring authority or stale forms.
     if (job.actor is None or not event_authority.can(job.actor, event, "edit_details")
             or job.effective_due_at <= timezone.now() or job.stage_form.state != "published"
-            or job.pinned_form_revision_id != job.stage_form.current_revision_id):
+            or job.pinned_form_revision_id != live_revision(job.stage_form).pk):
         job.state, job.version = "cancelled", job.version + 1
         job.save()
         record(None, "event.stage_form.activation_cancelled", makerspace=event.makerspace, target=job,

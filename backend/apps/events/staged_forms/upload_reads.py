@@ -12,6 +12,8 @@ from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.forms_schema.sensitive_policy import permitted_questions
 from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_range, stream_private, PrivateTransportError
 from apps.payments.event_payouts.errors import require
+from .definition_models import EventStageForm
+from .publication import live_revision
 from .upload_models import StageFormAsset
 from .http import member_event
 
@@ -74,11 +76,11 @@ def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=
         # A missing opaque ID has the same refusal as a file outside the caller's
         # disclosure path. Only authorization metadata is read before this policy.
         metadata = StageFormAsset.objects.filter(pk=asset_id, event_id=event_id).values(
-            "question_id", "form_revision__schema", "assignment__stage_form__current_revision__schema").first()
+            "question_id", "form_revision__schema", "assignment__stage_form_id").first()
         if metadata is None:
             inaccessible_file(finance, organizer)
         schema = metadata["form_revision__schema"]
-        live = metadata["assignment__stage_form__current_revision__schema"]
+        live = live_revision(EventStageForm.objects.get(pk=metadata["assignment__stage_form_id"])).schema
         question = next((q for q in schema["questions"] if q["id"] == metadata["question_id"]), {})
         current = next((q for q in live["questions"] if q["id"] == metadata["question_id"]), {})
         viewer = "finance" if question.get("sensitive") or current.get("sensitive") else "organizer"

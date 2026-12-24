@@ -107,6 +107,7 @@
     "stage": "pre_event",
     "state": "published",
     "title": "Travel form",
+    "unpublished_changes": false,
     "version": 3
   },
   "list": {
@@ -147,6 +148,7 @@
         "stage": "pre_event",
         "state": "published",
         "title": "Travel form",
+        "unpublished_changes": false,
         "version": 3
       }
     ]

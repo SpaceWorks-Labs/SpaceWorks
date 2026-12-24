@@ -9,6 +9,7 @@ from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse
 from .policy import require_stage_schema, validate_audience, validate_blocking
 from .activation_runs import process_activation_locked
+from .publication import draft_value, live_revision, staged
 from .trigger_service import LATE_COMPLETION_WINDOW, participation_resumed, schedule, trigger_at
 
 
@@ -61,12 +62,16 @@ def configure(*, event_id, actor, data, stage_form_id=None):
         require(data["expected_version"] == (row.version if stage_form_id else 0), "stale_version")
         settings = data["settings"]
         require(not set(settings) - CONFIG_FIELDS, "invalid_stage_settings", status=400)
-        original = {key: getattr(row, key) for key in settings}
+        view = staged(row)
+        original = {key: getattr(view, key) for key in settings}
         old_revision_id = row.current_revision_id
         for key, value in settings.items():
-            setattr(row, key, value)
-        validate_definition(row, ctx.event, ctx.actor)
+            setattr(view, key, value)
+        validate_definition(view, ctx.event, ctx.actor)
         require(row.state != "retired", "stage_retired")
+        if row.state == "published" and settings:  # waits for Publish
+            row.draft_settings = {**(row.draft_settings or {}),
+                                  **{key: draft_value(getattr(view, key)) for key in settings}}
         if stage_form_id:
             row.version += 1
         row.save()
@@ -75,8 +80,8 @@ def configure(*, event_id, actor, data, stage_form_id=None):
             row.current_revision = append_locked(event=ctx.event, actor=ctx.actor,
                 target=row, schema=data["schema"])
             row.save(update_fields=["current_revision"])
-        changed = {key: {"old": original[key], "new": getattr(row, key)}
-                   for key in sorted(settings) if original[key] != getattr(row, key)}
+        changed = {key: {"old": original[key], "new": getattr(view, key)}
+                   for key in sorted(settings) if original[key] != getattr(view, key)}
         for change in changed.values():
             for key, value in change.items():
                 if hasattr(value, "isoformat"):
@@ -97,15 +102,21 @@ def transition(*, event_id, actor, data, stage_form_id, publish):
         ctx.cas(row)
         require(row.state != "retired" if publish else row.state == "published", "invalid_stage_transition")
         if publish:
-            validate_definition(row, ctx.event, ctx.actor)
+            view = staged(row)
+            validate_definition(view, ctx.event, ctx.actor)
             require(row.current_revision_id is not None, "stage_form_revision_required")
             require_stage_schema(row.current_revision.schema)
         elif row.missed_action == "block":
             require(event_authority.can_manage_grants(ctx.actor, ctx.event), "full_manager_required", status=403)
-        row.state, row.version = ("published" if publish else "retired"), row.version + 1
         if publish:
-            row.published_at = timezone.now()
-        else:
+            for key in row.draft_settings or {}:
+                setattr(row, key, getattr(view, key))
+            row.draft_settings = None
+            row.published_revision_number = row.current_revision.revision
+            # A republish keeps the first date, so the same people stay eligible.
+            row.published_at = row.published_at if row.state == "published" else timezone.now()
+        row.state, row.version = ("published" if publish else "retired"), row.version + 1
+        if not publish:
             row.retired_at = timezone.now()
         row.save()
         ctx.audit("event.stage_form.published" if publish else "event.stage_form.retired", row,
@@ -123,7 +134,7 @@ def activate_locked(*, definition, subject, locks, due_at=None):
     from .lifecycle import frozen_policy, reached_rank
     existing = StageFormAssignment.objects.filter(stage_form=definition, owner_member_id=subject.owner_member_id).first()
     reopening = existing and participation_resumed(existing, subject)
-    pinned = existing.pinned_form_revision if reopening else definition.current_revision
+    pinned = existing.pinned_form_revision if reopening else live_revision(definition)
     require_stage_schema(pinned.schema)
     if existing and not reopening:
         if (existing.state != "cancelled" and not existing.imported_paused
@@ -166,7 +177,7 @@ def activate_locked(*, definition, subject, locks, due_at=None):
     row = StageFormAssignment.objects.create(stage_form=definition, event=subject.event,
         owner_member_id=subject.owner_member_id, **values)
     StageFormResponse.objects.create(assignment=row, event=subject.event, owner_member_id=subject.owner_member_id,
-        form_revision=definition.current_revision, answer_event_date_revision=subject.event.event_date_revision)
+        form_revision=pinned, answer_event_date_revision=subject.event.event_date_revision)
     from .notices import enqueue_locked
     if row.state != "scheduled":
         enqueue_locked(row, "opened" if row.state == "open" else "overdue")
@@ -233,7 +244,7 @@ def request_activation(*, event_id, actor, stage_form_id, data):
         require(definition.state == "published", "stage_not_published")
         row = StageActivationJob.objects.create(event=ctx.event, stage_form=definition, actor=ctx.actor,
             operation_id=data["operation_id"], command_digest=ctx.digest, participant_ids=sorted(set(data["participant_ids"])),
-            effective_due_at=data["due_at"], pinned_form_revision=definition.current_revision)
+            effective_due_at=data["due_at"], pinned_form_revision=live_revision(definition))
         ctx.audit("event.stage_form.activation_requested", definition, job_id=row.pk, participant_count=len(row.participant_ids))
         return ctx.finish(row, stage_form_id=definition.pk)
 

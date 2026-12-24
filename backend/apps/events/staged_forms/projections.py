@@ -5,6 +5,7 @@ from apps.accounts import rbac
 from apps.events import event_authority
 from apps.forms_schema.sensitive_policy import project_schema, project_answers
 from apps.payments.event_payouts.errors import require
+from .publication import live_revision
 
 
 def assignment_summary(row):
@@ -43,7 +44,7 @@ def detail(*, actor, response, revision=None, finance=False, owner=False):
         require(selected is not None, "submitted_response_required", status=404)
     snapshot = json.loads(selected.answers_snapshot if selected else response.answers_snapshot)
     schema = selected.form_revision.schema if selected else response.form_revision.schema
-    live = response.assignment.stage_form.current_revision.schema
+    live = live_revision(response.assignment.stage_form).schema
     viewer = "owner" if owner else "finance" if finance else "organizer"
     from apps.forms_schema.sensitive_policy import permitted_questions
     allowed = {q["id"] for q in permitted_questions(schema, viewer=viewer, current_schema=live)}

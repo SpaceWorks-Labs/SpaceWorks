@@ -19,6 +19,8 @@ from django.utils.translation import gettext
 from apps.machines import job_policy
 from apps.makerspaces.local_time import add_local_days
 from apps.machines.job_order import answered_anchor
+from apps.machines.job_money_gate import NOT_RUNNABLE, refunded, run_free
+from apps.machines.job_money_gate import require_unsettled as _require_unsettled
 from apps.machines.quote_rail import close_expired_quote_rail
 from apps.machines.models import MachineServiceRequest
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition
@@ -54,33 +56,6 @@ def _open(row):
 def _require_owner(locked, member):
     if locked.member_id is None or locked.member_id != getattr(member, "pk", None):
         raise ServiceInvalidTransition("Only the person who asked for this job can do that.")
-
-
-def _require_unsettled(locked):
-    """Decision 2193: one charge per job, so a paid (or waived) job's price can never change."""
-    from apps.machines import job_charges
-    lookup = job_charges.prepaid_payment if locked.prepay else job_charges.payment_for
-    if job_charges.settled(lookup(locked)):
-        raise ServiceInvalidTransition(gettext(
-            "This job's charge is already settled, so it cannot be changed or re-priced. Cancel the job (a "
-            "refund is raised for staff to decide) and ask the member to send it again."))
-
-
-def release_sent_back_prepay(locked):
-    """Decision 2232: a prepaid job sent back for changes needs a new quote and payment before it can be
-    accepted. Only a charge still paid and untouched carries over; with charges off the job is free."""
-    from apps.machines import job_charges
-    from apps.machines.service_reprint_money import money_still_held
-    if job_policy.charges_tracked(locked.makerspace):
-        payment = job_charges.payment_for(locked)
-        if job_charges.settled(payment) and money_still_held(payment):
-            return
-        # A job that now prices at nothing cannot be quoted, so it must not be refused either.
-        if quote_preview(locked, minutes=locked.estimated_minutes or 0).total > 0:
-            raise ServiceInvalidTransition(gettext(
-                "This job is paid in advance and was sent back for changes. Send a new quote; it joins the queue "
-                "once the member approves it and pays."))
-    locked.prepay = False
 
 
 def request_changes(service_request, actor, *, code, message):
@@ -232,11 +207,15 @@ def _enter_queue(locked, waited_since, actor, *, now=None):
     reevaluate_head(locked, initiator=initiator_for(actor))
 
 
-def promote_prepaid(service_request, *, actor=None):
+def promote_prepaid(service_request, *, actor=None, free_reason=""):
     """A prepaid quote whose charge is settled joins the queue (sweep or staff "queue now")."""
     from apps.machines import job_charges
     with transaction.atomic():
         locked = _open(service_request)
+        free_reason = str(free_reason or "").strip()
+        if free_reason and locked.status == Status.ACCEPTED and refunded(locked):
+            run_free(locked, actor, free_reason)  # refunded after it queued: it stays in its place
+            return locked
         if locked.status != Status.QUOTED or not locked.prepay or locked.quote_approved_at is None:
             return None
         payment = job_charges.payment_for(locked)
@@ -244,6 +223,12 @@ def promote_prepaid(service_request, *, actor=None):
         free = payment is None and not job_policy.charges_tracked(locked.makerspace)
         if not (free or job_charges.settled(payment)):
             return None
+        if refunded(locked):  # decision 2277: the sweep waits; staff free it or cancel it
+            if actor is None:
+                return None
+            if not free_reason:
+                raise ServiceInvalidTransition(gettext(NOT_RUNNABLE))
+            run_free(locked, actor, free_reason)
         _lock_scope(locked)
         _enter_queue(locked, locked.quoted_at, actor, now=timezone.now())
         _audit_transition(actor, locked, "prepaid_queued", extra={"payment_id": getattr(payment, "pk", None),

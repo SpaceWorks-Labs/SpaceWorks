@@ -98,6 +98,9 @@ def cancel(service_request, actor, *, reason="", by_owner=False, consumed_quanti
         _require_edge(locked, Status.CANCELLED)
         previous = locked.status
         running = previous == Status.IN_PROGRESS
+        if not by_owner and not reason:
+            from apps.machines.job_money_gate import SEND_AGAIN, refunded
+            reason = gettext(SEND_AGAIN) if refunded(locked) else ""  # so the member reads why
         if consumed_quantity and not running:
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"consumed_quantity": gettext("Only a running job can record material used.")})

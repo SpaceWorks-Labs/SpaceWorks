@@ -94,14 +94,23 @@ class SendQuoteView(_JobAction):
                                            consumable_estimates=data.get("consumable_estimates")))
 
 
+class QueueNowSerializer(serializers.Serializer):
+    free_reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+
+
 class QueueNowView(_JobAction):
     @extend_schema(tags=["Admin machine service"], summary="Queue a prepaid job whose charge is settled",
-                   request=None, responses=JOB)
+                   description="`free_reason` runs a job whose payment was refunded for nothing; it needs the "
+                               "authority that waives the job's charge and is audited.",
+                   request=QueueNowSerializer, responses=JOB)
     def post(self, request, pk):
-        # Bodyless: look the job up directly instead of through `job()`, which decodes a body.
+        # The body is optional: look the job up directly instead of through `job()`, which requires one.
         row = _manageable_request(request.user, pk)
         refuse_if_terminal(row)  # 1190(2): a finished job cannot be queued, whatever its prepay flags say
-        return _response(review.promote_prepaid(row, actor=request.user) or row)
+        body = QueueNowSerializer(data=request.data or {})
+        body.is_valid(raise_exception=True)
+        return _response(review.promote_prepaid(
+            row, actor=request.user, free_reason=body.validated_data["free_reason"]) or row)
 
 
 class ReorderView(_JobAction):

@@ -63,7 +63,7 @@ def build(slug, state, stage):
         _after(payment, w, state)
         return w, MachineServiceRequest.objects.get(pk=row.pk), payment
     if state != "none":
-        row = review.promote_prepaid(row)
+        row = review.promote_prepaid(row) or row  # an unpaid charge leaves the quote where it was
     if stage != "accepted":
         row = start(row, w.staff, role_scope.EXEMPT, machine_id=w.machines[0].pk)
     if stage.startswith("failed"):

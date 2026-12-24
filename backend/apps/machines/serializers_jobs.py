@@ -8,6 +8,9 @@ Never another member's data, a staff note, or a storage key.
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.machines.job_charges import prepaid_payment, settled
+from apps.machines.job_money_gate import refunded
+from apps.machines.service_reprint_money import money_still_held
 from apps.machines.event_use import event_summary
 from apps.machines.models import MachineServiceRequest
 from apps.machines.serializers_consumable_profiles import MemberReportableConsumableSerializer
@@ -156,7 +159,17 @@ class MemberJobSerializer(serializers.Serializer):
     def get_event(self, row):
         return event_summary(row)
 
+    def _refunded(self, row):
+        open_states = (Status.PENDING, Status.CHANGES_REQUESTED, Status.QUOTED, Status.ACCEPTED)
+        return row.status in open_states and refunded(row)
+
+    def _given_back(self, row):
+        payment = prepaid_payment(row)
+        return settled(payment) and not money_still_held(payment)
+
     def get_label(self, row) -> str:
+        if self._refunded(row):
+            return "payment_refunded"
         if row.status == Status.QUOTED and row.quote_approved_at:
             return "awaiting_payment"
         return LABELS.get(row.status, row.status)
@@ -193,9 +206,11 @@ class MemberJobSerializer(serializers.Serializer):
         return member_quote(snapshot)
 
     def get_awaiting_payment(self, row) -> bool:
-        return bool(row.status == Status.QUOTED and row.quote_approved_at and row.prepay)
+        return bool(row.status == Status.QUOTED and row.quote_approved_at and row.prepay and not self._refunded(row))
 
     def get_reason(self, row) -> str:
+        if row.status == Status.CANCELLED and row.prepay and self._given_back(row):
+            return row.reason
         return row.reason if row.status in (Status.REJECTED, Status.FAILED) else ""
 
     def get_pickup_code(self, row) -> str:

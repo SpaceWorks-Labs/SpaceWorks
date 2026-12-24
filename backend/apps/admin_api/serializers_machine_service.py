@@ -5,7 +5,7 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.machines.service_reprint_money import covers_rerun
+from apps.admin_api.serializers_machine_service_money import JobMoneyFields
 from apps.machines.event_use import event_summary
 from apps.machines.models import MachineServiceRequest
 from apps.machines.serializers_sessions import MachineEventSummarySerializer
@@ -65,7 +65,7 @@ JOB_FIELDS = (
 )
 
 
-class MachineServiceRequestSerializer(serializers.ModelSerializer):
+class MachineServiceRequestSerializer(JobMoneyFields, serializers.ModelSerializer):
     preassigned_machine_id = serializers.IntegerField(read_only=True, allow_null=True)
     batch_id = serializers.IntegerField(read_only=True, allow_null=True)
     reprint_of_id = serializers.IntegerField(read_only=True, allow_null=True)
@@ -89,8 +89,6 @@ class MachineServiceRequestSerializer(serializers.ModelSerializer):
     run_machine_model = serializers.CharField(read_only=True)
     files = ServiceFileSerializer(many=True, read_only=True)
     accepted_extensions = serializers.SerializerMethodField()
-    reprint_covered = serializers.SerializerMethodField(
-        help_text="On a failed job: whether a reprint is paid by the original's charge (decision 2232).")
     consumptions = ServiceConsumptionSerializer(many=True, read_only=True)
     eta = serializers.SerializerMethodField()
     at_risk_reasons = serializers.SerializerMethodField(
@@ -106,7 +104,7 @@ class MachineServiceRequestSerializer(serializers.ModelSerializer):
             "actual_minutes", "fail_percent_complete", "accepted_at", "started_at",
             "completed_at", "failed_at", "collected_at", "cancelled_at", "created_at", "updated_at",
             "capability_payload", "metering_unit", "planned_quantity", "reserved_quantity", "actual_consumed_quantity", "planned_grams", "reserved_grams", "actual_consumed_grams", "payment", "run_machine_model", "files", "consumptions", "eta",
-            "at_risk_reasons", "event", "accepted_extensions", "reprint_covered", *JOB_FIELDS,
+            "at_risk_reasons", "event", "accepted_extensions", "reprint_covered", "payment_refunded", *JOB_FIELDS,
         )
         read_only_fields = fields
 
@@ -130,10 +128,6 @@ class MachineServiceRequestSerializer(serializers.ModelSerializer):
             return obj.queue.machine_type.slug
         machine = obj.assigned_machine or (obj.bucket.machine if obj.bucket_id else None)
         return machine.machine_type.slug if machine else ""
-
-    def get_reprint_covered(self, obj) -> bool:
-        # Only a failed prepaid job can be covered; every other row answers without a query.
-        return obj.status == "failed" and obj.prepay and covers_rerun(obj)
 
     def get_accepted_extensions(self, obj) -> list[str]:
         return sorted(set(policy_for_request(obj).allowed_extensions))

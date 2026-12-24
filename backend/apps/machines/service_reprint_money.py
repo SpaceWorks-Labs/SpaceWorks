@@ -5,6 +5,7 @@ while the original's charge is paid and has not been refunded or offered back, u
 recorded that the member caused the failure. No recorded cause counts as covered.
 """
 
+from django.db.models import Q
 from django.utils.translation import gettext
 
 from apps.audit.services import record
@@ -47,6 +48,16 @@ def money_still_held(payment):
     return balance > 0 and refund_principal(payment) - balance <= agreed
 
 
+def ran_free(job):
+    """Staff declared this job (or the one it re-runs) free after its refund (decision 2277)."""
+    from apps.audit.models import AuditLog
+
+    return AuditLog.objects.filter(
+        makerspace_id=job.makerspace_id, action="machine_service.run_free",
+        target_type=MachineServiceRequest._meta.label_lower, target_id=str(job.reprint_of_id or job.pk),
+    ).exists()
+
+
 def covers_rerun(original):
     """Whether a re-run of `original` is paid by the original's charge."""
     from .job_charges import prepaid_payment
@@ -54,10 +65,12 @@ def covers_rerun(original):
     if original.status != S.FAILED or original.fail_fault == "member" or not original.prepay:
         return False
     root_id = original.reprint_of_id or original.pk
-    if MachineServiceRequest.objects.filter(
-            makerspace_id=original.makerspace_id, reprint_of_id=root_id, status__in=DELIVERED).exists():
-        return False  # the paid result was delivered already
-    return money_still_held(prepaid_payment(original))
+    chain = MachineServiceRequest.objects.filter(
+        Q(pk=root_id) | Q(reprint_of_id=root_id), makerspace_id=original.makerspace_id)
+    # A delivered result, or a later failure the member caused (its difference is owed back), ends the cover.
+    if chain.filter(Q(status__in=DELIVERED, reprint_of_id=root_id) | Q(fail_fault="member")).exists():
+        return False
+    return ran_free(original) or money_still_held(prepaid_payment(original))
 
 
 def approved_quote(original):

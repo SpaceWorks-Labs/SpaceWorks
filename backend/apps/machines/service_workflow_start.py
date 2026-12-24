@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.machines.job_money_gate import require_runnable
 from apps.machines import role_scope
 from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType, ServiceQueue
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceMachineUnavailable
@@ -123,6 +124,7 @@ def start(service_request, actor, machine_scope, *, machine_id=None, estimated_m
         locked = _locked_request(service_request)
         _require_module(locked.makerspace)
         _require_edge(locked, MachineServiceRequest.Status.IN_PROGRESS)
+        require_runnable(locked)
         queue = None
         if locked.queue_id:
             queue = ServiceQueue.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace", "machine_type").get(pk=locked.queue_id)

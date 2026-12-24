@@ -38,12 +38,13 @@ TABLE = {
     "cancel_queued": _row(GIVEN_UP, without=SETTLED_STAGES),
     "cancel_running": _row(GIVEN_UP, without=SETTLED_STAGES),
     "expire": _row(unpaid="voided", paying="voided", without=("none",)),
-    "queue_sweep": _row(unpaid="refused", paying="refused", without=("none",)),
+    "queue_sweep": _row(unpaid="refused", paying="refused", offered="refused", refunded="refused",
+                        without=("none",)),
     "request_changes": _row(paid="refused", offered="refused", refunded="refused", waived="refused",
                             without=SETTLED_STAGES),
     "accept_sent_back": _row(none="refused", unpaid="refused", paying="refused", offered="refused",
                              refunded="refused"),
-    "start": _row(without=SETTLED_STAGES),
+    "start": _row(offered="refused", refunded="refused", without=SETTLED_STAGES),
     "complete": _row(none="new_charge", without=SETTLED_STAGES),
     "fail_space": _row(without=SETTLED_STAGES),
     # The type's member-fault charge defaults to nothing, so a paid quote is owed back as a difference.
@@ -54,7 +55,8 @@ TABLE = {
     "reprint_unknown": _row(none="charged", paid="covered", waived="covered", offered="charged",
                             refunded="charged", without=SETTLED_STAGES),
     "reprint_member": _row(dict.fromkeys(STATES, "charged"), without=SETTLED_STAGES),
-    "reprint_names_member": _row(dict.fromkeys(STATES, "charged"), without=SETTLED_STAGES),
+    "reprint_names_member": _row(dict.fromkeys(STATES, "charged"), paid="charged_difference",
+                                 without=SETTLED_STAGES),
 }
 STAGE = {"reject": "approved", "cancel": "approved", "member_cancel": "approved", "expire": "approved",
          "queue_sweep": "approved", "request_changes": "accepted", "accept_sent_back": "accepted",
@@ -147,6 +149,9 @@ def test_money_table(step, state, outcome, monkeypatch):
         assert RefundCase.objects.get(payment=payment).reason_code == RefundCase.ReasonCode.QUOTE_DIFFERENCE
     elif outcome == "new_charge":
         assert before[0] == [] and [status for _, status in after[0]] == [Payment.Status.PENDING]
+    elif outcome == "charged_difference":  # the late member fault also returns what the run did not use
+        assert result.prepay is False
+        assert RefundCase.objects.get(payment=payment).reason_code == RefundCase.ReasonCode.QUOTE_DIFFERENCE
     else:
         assert result.prepay is (outcome == "covered")
         assert after == before  # a re-run raises nothing when it is created

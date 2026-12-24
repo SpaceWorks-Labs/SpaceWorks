@@ -15,6 +15,9 @@ ENTRIES = (
       ("template_key", "created_type", "consumables_added", "consumables_skipped")),
     P("machine_service.consumables_estimated", gettext_noop("Job consumables estimated")),  # metadata is denied by the wrapper-namespace policy
     P("machine_service.consumables_recorded", gettext_noop("Job consumables recorded")),  # metadata is denied by the wrapper-namespace policy
+    P("machine_service.fault_recorded", gettext_noop("Job failure cause recorded"), ("fault",)),
+    P("machine_service.run_free", gettext_noop("Refunded job run free"), ("payment_id",)),
+    P("machine_service.reported_material_waived", gettext_noop("Reported material not charged"), ("job_id",)),
     P("machine_type_setup.updated", gettext_noop("Machine type setup changed"), ("fields",)),
     P("machine_type_setup.booking_defaults_applied", gettext_noop("Machine type booking defaults applied to its spaces"),
       ("spaces", "fields")),

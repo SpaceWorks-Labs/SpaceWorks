@@ -11,7 +11,7 @@ import { ReportProblem } from "./ReportProblem";
  * their email address; elsewhere they sign in and come back to this page.
  */
 export function PublicReportProblem({ slug, bootstrap, subject }: {
-  slug: string; bootstrap?: Pick<TenantBootstrap, "features" | "modules" | "makerspace">; subject: { product_id: number } | { machine_id: number };
+  slug: string; bootstrap?: Pick<TenantBootstrap, "features" | "modules" | "makerspace"> | null; subject: { product_id: number } | { machine_id: number };
 }) {
   const mode = useOptionalTenant()?.mode ?? "central";
   const machine = "machine_id" in subject;

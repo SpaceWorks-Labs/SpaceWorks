@@ -109,9 +109,10 @@ choose available tabs. [Role resolution](backend/apps/accounts/rbac_roles.py) ·
    `backend/apps/makerspaces/models_memberships.py`,
    `backend/apps/makerspaces/waiver_services.py`).
 3. **Presence (M3).** A presence session is a time-boxed declaration associated with the member
-   and active membership; it expires by time rather than a cron mutation. Starting a different
-   duration supersedes active sessions, and membership revocation ends them
-   (`backend/apps/presence/models.py`, `backend/apps/presence/services.py`).
+   and active membership. It stops counting at its expiry time; a task that runs every minute then
+   closes the row, audits it and sends the reminder. Starting a different duration supersedes active
+   sessions, and membership revocation ends them (`backend/apps/presence/models.py`,
+   `backend/apps/presence/services.py`, `backend/apps/presence/tasks.py`).
 
 ## 4. Facility eligibility gate
 

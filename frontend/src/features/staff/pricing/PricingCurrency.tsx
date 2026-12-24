@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins } from "lucide-react";
 
@@ -8,6 +8,7 @@ import { CurrencyChangeDialog, needsCurrencyConfirmation } from "../CurrencyChan
 import { isNotFound, pricingApi, pricingError, pricingKeys } from "./pricingApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { useUnitLimited } from "../units/unitLimit";
 
 /** The currency new charges are raised in. A finance setting: the Space Manager edits it; a 404 hides it. */
@@ -16,13 +17,13 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
   const unitLimited = useUnitLimited(makerspaceId);
   const currency = useQuery({ queryKey: pricingKeys.currency(makerspaceId), queryFn: () => pricingApi.currency(makerspaceId),
     retry: false });
-  const [value, setValue] = useState("");
+  const { value, set: setValue, saved } = useServerDraft(currency.data?.default_currency.toUpperCase() ?? "");
   const [left, setLeft] = useState(false);
-  useEffect(() => { if (currency.data) setValue(currency.data.default_currency.toUpperCase()); }, [currency.data]);
   const save = useMutation({
     mutationFn: (confirmed: boolean) => pricingApi.setCurrency(makerspaceId, value.trim().toLowerCase(), confirmed),
     onSuccess: data => {
       client.setQueryData(pricingKeys.currency(makerspaceId), data);
+      saved(value);
       void client.invalidateQueries({ queryKey: ["pricing", makerspaceId] });
       void client.invalidateQueries({ queryKey: ["payment-settings", makerspaceId] });
     },

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorBlock, SettingsRow } from "../../components/ui";
 import { SettingsResetAction } from "./SettingsResetAction";
@@ -13,6 +13,7 @@ import { useEmailSettings } from "../deployment/useEmailSettings";
 import { SpaceEmailSender } from "./SpaceEmailSender";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { keepTyped } from "../../lib/keepTyped";
 import { useMemberUnits } from "./units/unitsApi";
 
 type NotificationRecipient = {
@@ -33,17 +34,13 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
   const queryClient = useQueryClient();
   const editor = useEmailSettings(`/admin/makerspace/${makerspace.id}/api-settings`, ["api-settings", makerspace.id], false);
   const errors = placeFieldErrors(editor.save.error, ["smtp_password"]);
+  // Only what was ticked here: every other box follows a reload, and a tick made while a save runs stays (screens-04 L3).
   const [recipientChecks, setRecipientChecks] = useState<Record<number, boolean>>({});
-  const [recipientsDirty, setRecipientsDirty] = useState(false);
   const recipients = useStaffGet<NotificationRecipient[]>(["notification-recipients", makerspace.id],
     `/admin/makerspace/${makerspace.id}/notification-recipients`);
   // Who gets the space's mail is a whole-space choice: staff limited to a unit read it (decision 2252).
   const readOnly = useMemberUnits(makerspace.id).data?.scoped === true;
-  useEffect(() => {
-    if (!recipients.data) return;
-    setRecipientChecks(Object.fromEntries(recipients.data.map(recipient => [recipient.id, recipient.receives_notifications])));
-    setRecipientsDirty(false);
-  }, [recipients.data]);
+  const recipientsDirty = (recipients.data ?? []).some(recipient => (recipientChecks[recipient.id] ?? recipient.receives_notifications) !== recipient.receives_notifications);
   const saveRecipients = useMutation({
     mutationFn: () =>
       staffRequest<NotificationRecipient[]>(
@@ -59,13 +56,10 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
           }),
         },
       ),
-    onSuccess: (updated) => {
-      setRecipientChecks(
-        Object.fromEntries(
-          updated.map((recipient) => [recipient.id, recipient.receives_notifications]),
-        ),
-      );
-      setRecipientsDirty(false);
+    onMutate: () => recipientChecks,
+    onSuccess: (updated, _sent, sent) => {
+      queryClient.setQueryData(["notification-recipients", makerspace.id], updated);
+      setRecipientChecks(now => keepTyped(now, sent, {}));
       queryClient.invalidateQueries({ queryKey: ["notification-recipients", makerspace.id] });
     },
   });
@@ -101,7 +95,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
 
 
           </div>
-          <SettingsEditorActions dirty={recipientsDirty} onDiscard={() => { setRecipientChecks(Object.fromEntries((recipients.data ?? []).map(recipient => [recipient.id, recipient.receives_notifications]))); setRecipientsDirty(false); }} pending={saveRecipients.isPending} disabled={!recipients.isSuccess || !recipientsDirty || saveRecipients.isPending || !recipients.data?.length} onSave={() => saveRecipients.mutate()} />
+          <SettingsEditorActions dirty={recipientsDirty} onDiscard={() => setRecipientChecks({})} pending={saveRecipients.isPending} disabled={!recipients.isSuccess || !recipientsDirty || saveRecipients.isPending || !recipients.data?.length} onSave={() => saveRecipients.mutate()} />
         </div>
         {readOnly ? <p className="text-sm text-warn-ink">{t`Your access is limited to part of this space, so you can read these settings but not change them.`}</p> : null}
         {recipients.isLoading ? <LogoLoader label={t`Loading recipients…`} size={48} className="min-h-16 py-3" /> : null}
@@ -117,11 +111,8 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
                 disabled={readOnly}
                 checked={recipientChecks[recipient.id] ?? recipient.receives_notifications}
                 onChange={(event) => {
-                  setRecipientChecks({
-                    ...recipientChecks,
-                    [recipient.id]: event.target.checked,
-                  });
-                  setRecipientsDirty(true);
+                  const { checked } = event.target;
+                  setRecipientChecks(now => ({ ...now, [recipient.id]: checked }));
                 }}
               />
               <span>

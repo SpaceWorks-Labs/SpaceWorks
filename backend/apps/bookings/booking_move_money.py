@@ -7,6 +7,8 @@ still be paying, is never touched: the audit row carries both prices for staff. 
 charge with only a checkout link is the one a STAFF move may replace, and only once the
 provider confirms the checkout is closed (decision 2222).
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -16,6 +18,8 @@ from apps.payments.checkout_coordination import settlement_in_progress
 from apps.payments.checkout_expiry import live_checkout_url
 from apps.payments.models import Payment
 from apps.payments.reconciliation import cancel_pending
+from apps.payments.reconciliation_rail import close_rail_unlocked
+from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 from .models import Booking
 from .service_payments import raise_moved_charge

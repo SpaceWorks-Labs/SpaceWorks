@@ -125,5 +125,5 @@ def test_duplicate_count_line_does_not_duplicate_the_count_or_audit(native):
     with no_domain_writes():
         second = send(client, "POST", url, body)
     assert second.status_code == 400
-    assert second.data == ["Product bucket has already been counted in this stocktake."]
+    assert second.data["code"] == "already_counted"
     assert snapshot() == before

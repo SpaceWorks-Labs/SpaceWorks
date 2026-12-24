@@ -20,9 +20,11 @@ from apps.operations.services_stocktake_helpers import (
     StocktakeLineSkipped,
     _apply_ledger_entries,
     _asset_count,
+    _counted_twice,
     _ledger_entries_for_line,
     _product_expected,
     _record_adjustment,
+    _refuse_counted_twice,
     _refuse_product_count_on_individual,
     _refuse_scanned_unit_as_lost,
     _reject_duplicate_line,
@@ -131,7 +133,7 @@ def add_stocktake_line(actor, stocktake, data):
             _refuse_product_count_on_individual(product)
             _validate_item_container(locked, container, product=product)
             expected = _product_expected(product, condition)
-        _reject_duplicate_line(locked, product, asset, condition, container)
+        _reject_duplicate_line(actor, locked, product, asset, condition)
         try:
             line = StocktakeLine.objects.create(
                 stocktake=locked,
@@ -202,7 +204,9 @@ def apply_stocktake_adjustments(actor, stocktake):
         if locked.approval_required and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
             raise PermissionDenied()
         skipped_lines = []
-        for line in locked.lines.select_related("container").order_by("pk"):
+        lines = list(locked.lines.select_related("container").order_by("pk"))
+        twice = _counted_twice(lines)
+        for line in lines:
             try:
                 with transaction.atomic():
                     if line.asset_id:
@@ -217,6 +221,7 @@ def apply_stocktake_adjustments(actor, stocktake):
                         ).first()
                         if line.product is None:
                             raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
+                    _refuse_counted_twice(line, twice)
                     try:
                         _validate_line_scope(locked, line)
                         _validate_line_fresh(line)

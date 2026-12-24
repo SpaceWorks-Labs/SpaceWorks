@@ -1,6 +1,10 @@
+from collections import Counter
+
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts import rbac
+from apps.boxes.models import Box
 from apps.inventory import availability
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.operations.models import (
@@ -113,16 +117,41 @@ def _validate_item_container(stocktake, container, *, product=None, asset=None):
         raise ValidationError({"asset_id": gettext("Asset is outside the stocktake container.")})
 
 
-def _reject_duplicate_line(stocktake, product, asset, condition, container):
+def _second_count_refusal(box_label=""):
+    """An item has one stock figure, not one per container, so two lines for it would each expect the whole stock."""
+    detail = gettext("This item is already counted in {container}. Remove that line and enter the total for all places.").format(
+        container=box_label) if box_label else gettext(
+        "This item is already counted. Remove that line and enter the total for all places.")
+    return ValidationError({"detail": detail, "code": "already_counted"})
+
+
+def _counted_twice(lines):
+    """The ids of the lines whose item was counted more than once in the same condition (screens-02a-r3 F2).
+
+    Applying only one of them would take the units in the other places off the books, so none is applied.
+    """
+    seen = Counter((line.product_id, line.condition) for line in lines if line.product_id)
+    return {line.pk for line in lines if line.product_id and seen[line.product_id, line.condition] > 1}
+
+
+def _refuse_counted_twice(line, twice):
+    if line.pk in twice:
+        raise StocktakeLineSkipped("counted_twice", gettext(
+            "{item} was counted more than once in this count, so its stock was not changed. "
+            "Count it again and enter the total for all places.").format(item=line.product.name))
+
+
+def _reject_duplicate_line(actor, stocktake, product, asset, condition):
     lines = StocktakeLine.objects.filter(stocktake=stocktake)
     if asset is not None:
         if lines.filter(asset=asset).exists():
             raise ValidationError(gettext("Asset has already been counted in this stocktake."))
         return
-    duplicates = lines.filter(product=product, condition=condition)
-    duplicates = duplicates.filter(container=container) if container else duplicates.filter(container__isnull=True)
-    if duplicates.exists():
-        raise ValidationError(gettext("Product bucket has already been counted in this stocktake."))
+    first = lines.filter(product=product, condition=condition).order_by("pk").first()
+    if first is not None:
+        # The container is named only to someone who may count in it.
+        named = rbac.scope_by_action(actor, rbac.Action.EDIT_INVENTORY, Box.objects.filter(pk=first.container_id))
+        raise _second_count_refusal(named.values_list("label", flat=True).first() or "")
 
 
 def _validate_line_fresh(line):

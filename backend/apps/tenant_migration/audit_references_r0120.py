@@ -27,6 +27,10 @@ EDGES = {
     # E-B1/E-B2/E-B3 and the 0.12.0 hosting / notification lanes: ids the drift guard found in audit meta.
     ("card_design.org_default_created", "design_id"): AuditReference(R, "card_designs.CardDesign"),
     ("card_design.org_default_created", "organization_id"): AuditReference(S, "organizations.Organization"),
+    ("card_design.org_default_moved", "design_id"): AuditReference(R, "card_designs.CardDesign"),
+    ("card_design.org_default_moved", "organization_id"): AuditReference(S, "organizations.Organization"),
+    ("card_design.org_default_moved", "from_makerspace_id"): AuditReference(S, "makerspaces.Makerspace"),
+    ("card_design.org_default_moved", "to_makerspace_id"): AuditReference(S, "makerspaces.Makerspace"),
     ("card_number_scheme.published", "design_id"): AuditReference(R, "card_designs.CardDesign"),
     ("card_number_scheme.published", "scheme_id"): AuditReference(R, "card_designs.CardNumberScheme"),
     ("card_number_scheme.published", "title_id"): AuditReference(R, "makerspaces.MembershipTitle"),

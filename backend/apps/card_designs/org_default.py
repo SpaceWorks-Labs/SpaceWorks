@@ -113,6 +113,9 @@ def create(actor, organization, *, template=None, theme="light", revalidate_acce
         ids = current_ids
     else:
         anchor = Makerspace.objects.get(pk=ids[0])
+    if existing(organization.pk) is not None:  # one per organisation, wherever its row is now
+        from .org_default_home import rehome
+        anchor = rehome(actor, organization.pk).makerspace
     row, created = get_or_create(anchor, "member_cards", actor=actor, template=template, theme=theme,
                                  organization=organization)
     if created:

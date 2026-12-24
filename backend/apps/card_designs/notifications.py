@@ -60,6 +60,19 @@ def programme_decided(card_id):
     return _card("programme_card", card_id, "programme_card_decided")
 
 
+def _cannot_open(design):
+    """An organisation default needs approval rights in every owned space; others are not told about it."""
+    if design.domain != "member_cards" or not design.organization_id:
+        return ()
+    from apps.accounts.models import User
+    from apps.integrations.destinations import NotificationScope
+    from apps.integrations.staff_notifications import staff_user_ids_for_feature
+
+    from .approval import can_approve
+    ids = staff_user_ids_for_feature(design.makerspace, "members", "card_design_pending", NotificationScope())
+    return [user.pk for user in User.objects.filter(pk__in=ids) if not can_approve(user, design)]
+
+
 @safe_notification
 def design_awaiting_approval(approval_id):
     from .models import CardDesignApproval
@@ -67,7 +80,7 @@ def design_awaiting_approval(approval_id):
     if row is None:
         return None
     space = row.design.makerspace
-    return fanout(row=row, space=space, feature="members", stream="membership", event="card_design_pending",
+    return fanout(exclude_staff_ids=_cannot_open(row.design), row=row, space=space, feature="members", stream="membership", event="card_design_pending",
                   source_kind=DESIGN_SOURCE, revision=revision(row.pk, row.revision),
                   staff_body=lambda: body(
                       gettext("A card design is waiting for approval"),

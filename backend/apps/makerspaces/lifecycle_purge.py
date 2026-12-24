@@ -72,6 +72,8 @@ def purge_locked(locked, actor, clear_presentations):
         raise ValidationError(gettext("Cannot purge a makerspace that is not archived."))
     from .lifecycle_purge_money import require_money_settled
     require_money_settled(locked)
+    from apps.card_designs.org_default_home import rehome_before_purge
+    rehome_before_purge(actor, locked.pk)
     # The exact guard admits staff-track deletion and scopes all cascade writes.
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.tenant_purge_makerspace_id', %s, true)", [str(locked.pk)])

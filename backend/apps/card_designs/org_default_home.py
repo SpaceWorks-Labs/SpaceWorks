@@ -1,0 +1,126 @@
+"""An organisation's default member card lives in the first space it owns now (decision 2285).
+
+The row and the pictures it uses move when that changes (a link removed or added, a space about to
+be purged), so a space that left can neither switch the design off nor take it with it.
+"""
+import json
+import uuid
+
+from django.db import transaction
+from django.db.models import F, Value
+from django.db.models.functions import Greatest
+from django.utils.translation import gettext_lazy
+from rest_framework.exceptions import APIException
+
+from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
+from apps.evidence.storage import StorageUnavailable
+from apps.makerspaces.models import Makerspace
+from apps.makerspaces.servability import is_servable
+from apps.tenant_migration.gate_runtime import assert_write_allowed
+
+from .asset_library import _documents_mentioning
+from .layout import asset_ids
+from .models import CardDesign, CardDesignAsset, CardDesignRevision
+from .storage import delete_quietly, get_bytes, put_bytes
+
+
+class DesignFilesUnavailable(APIException):
+    status_code = 503
+    default_detail = gettext_lazy("The card design's pictures could not be moved. Try again shortly.")
+    default_code = "storage_unavailable"
+
+
+def _count(space, delta):
+    """Counted, never refused: a full space must not block an unlink or a purge."""
+    Makerspace.objects.filter(pk=space.pk).update(storage_bytes_used=Greatest(F("storage_bytes_used") + delta, Value(0)))
+
+
+def _carry(asset, source, target, *, shared):
+    """Give the target the picture. An unshared one moves with its id, so saved versions still resolve; a picture
+    the old space also uses is copied under a new id. -> the new id when it changed."""
+    data = get_bytes(asset.object_key)
+    if data is None:  # its file is already gone: the design shows the placeholder, as before
+        return None
+    asset_id = uuid.uuid4() if shared else asset.asset_id
+    key = f"card-assets/{target.pk}/{uuid.uuid4().hex}"
+    put_bytes(key, data, asset.content_type)
+    _count(target, len(data))
+    if shared:
+        CardDesignAsset.objects.create(
+            asset_id=asset_id, makerspace=target, kind=asset.kind, object_key=key, content_type=asset.content_type,
+            size_bytes=len(data), sha256=asset.sha256, width_px=asset.width_px, height_px=asset.height_px,
+            mean_colour=asset.mean_colour, ready=True, uploaded_by=asset.uploaded_by)
+        return str(asset_id)
+    old_key, size = asset.object_key, asset.size_bytes
+    asset.makerspace, asset.object_key = target, key
+    asset.save(update_fields=["makerspace", "object_key"])
+    _count(source, -size)
+    transaction.on_commit(lambda: delete_quietly(old_key), robust=True)
+    return None
+
+
+def _rewrite(document, moved):
+    if document is None:
+        return None
+    text = json.dumps(document)
+    for old, new in moved.items():
+        text = text.replace(old, new)
+    return json.loads(text)
+
+
+@transaction.atomic
+def rehome(actor, organization_id, *, leaving=None):
+    """Move the default card to the first usable owned space. `leaving` is a space about to be purged."""
+    from apps.tenant_rls.context import bind
+
+    from .org_default import owned_space_ids
+    with bind(None):
+        design = CardDesign.objects.select_for_update().filter(
+            organization_id=organization_id, domain="member_cards", event__isnull=True).first()
+        if design is None:
+            return None
+        ids = [space_id for space_id in owned_space_ids(organization_id) if space_id != leaving]
+        spaces = Makerspace.objects.in_bulk(ids)
+        target = next((spaces[i] for i in ids if i in spaces and is_servable(spaces[i])), None)
+        if target is None or design.makerspace_id == target.pk:
+            return design
+        source = design.makerspace
+        # No file moves while a space is being exported or moved. A space being purged is past that.
+        for space_id in sorted({target.pk, source.pk} - {leaving}):
+            assert_write_allowed(space_id)
+        lock_makerspaces((target.pk,), role="write", serialize=True)
+        documents = [design.document, design.published_document,
+                     *CardDesignRevision.objects.filter(design=design).values_list("document", flat=True)]
+        used = set().union(*(asset_ids(document) for document in documents if document))
+        design.makerspace = target
+        design.save(update_fields=["makerspace", "updated_at"])  # first: it no longer counts as the old space's use
+        renamed, pictures = {}, 0
+        try:
+            for asset in CardDesignAsset.objects.select_for_update().filter(
+                    makerspace=source, asset_id__in=used, ready=True):
+                old_id = str(asset.asset_id)
+                shared = leaving != source.pk and bool(_documents_mentioning(source, asset.asset_id))
+                new_id = _carry(asset, source, target, shared=shared)
+                pictures += 1
+                if new_id:
+                    renamed[old_id] = new_id
+        except StorageUnavailable as exc:
+            raise DesignFilesUnavailable from exc
+        if renamed:  # saved versions are append-only and keep the old ids
+            design.document = _rewrite(design.document, renamed)
+            design.published_document = _rewrite(design.published_document, renamed)
+            design.save(update_fields=["document", "published_document", "updated_at"])
+        audit.record(actor, "card_design.org_default_moved", makerspace=target, target=design,
+                     meta={"design_id": design.pk, "organization_id": organization_id,
+                           "from_makerspace_id": source.pk, "to_makerspace_id": target.pk, "pictures": pictures})
+    return design
+
+
+def rehome_before_purge(actor, makerspace_id):
+    """Inside the purge, before anything is collected or deleted."""
+    organizations = list(CardDesign.objects.filter(
+        makerspace_id=makerspace_id, organization__isnull=False, domain="member_cards",
+        event__isnull=True).values_list("organization_id", flat=True))
+    for organization_id in organizations:
+        rehome(actor, organization_id, leaving=makerspace_id)

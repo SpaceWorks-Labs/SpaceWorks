@@ -89,6 +89,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.maintenance.services_documents.finalize_log_document": "Runs inside the model-resolved maintenance document route.",
     "apps.makerspaces.lifecycle_storage._delete_public_image_keys": "Tenant purge is an express source-gate exclusion.",
     "apps.card_designs.templates_files._store": "Runs inside the template and artwork import routes, which resolve their tenant before storing.",
+    "apps.card_designs.org_default_home._carry": "rehome asserts the write gate of the target, and of the space the pictures leave, in the same transaction.",
     "apps.devices.services_adapter_artifacts._upload": "Runs inside the adapter media routes (device or staff), which resolve their tenant first.",
     "apps.devices.services_adapter_artifacts._complete": "Runs inside the adapter media routes (device or staff), which resolve their tenant first.",
     "apps.events.programme.cover_finalize._discard": "Failed-conversion cleanup inside the tenant-resolved event and series cover routes.",

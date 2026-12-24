@@ -64,6 +64,7 @@ def change_link(actor, organization_id, makerspace_id, *, relationship=None):
         audit.record(actor, "organization.link_deleted", makerspace=space, target=row,
                      meta={"organization_id": organization.pk, "relationship": row.relationship})
         row.delete()
+        _rehome_default_card(actor, organization.pk)
         return None
     if not organization.is_active:
         raise OrganizationConflict(gettext("Reactivate the organization before linking a makerspace."))
@@ -91,4 +92,11 @@ def change_link(actor, organization_id, makerspace_id, *, relationship=None):
         audit.record(actor, "organization.link_created" if created else "organization.link_updated",
                      makerspace=space, target=row,
                      meta={"organization_id": organization.pk, "relationship": relationship})
+        _rehome_default_card(actor, organization.pk)
     return row
+
+
+def _rehome_default_card(actor, organization_id):
+    """The default member card follows the first space the organisation owns (decision 2285)."""
+    from apps.card_designs.org_default_home import rehome
+    rehome(actor, organization_id)

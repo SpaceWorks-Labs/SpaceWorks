@@ -49,6 +49,8 @@ ENTRIES = (
     P("card_number_scheme.updated", gettext_noop("Card numbering draft changed"), ()),
     P("card_number_scheme.published", gettext_noop("Card numbering published with its design"), ()),
     P("card_design.org_default_created", gettext_noop("Organisation default card design created"), ("spaces",)),
+    P("card_design.org_default_moved", gettext_noop("Organisation default card design moved"),
+      ("organization_id", "from_makerspace_id", "to_makerspace_id")),
     P("card_verification.staff_viewed", gettext_noop("Staff opened a scanned card check"), ("state",)),
     P("member_card.downloaded", gettext_noop("Member card downloaded"), ("card_id", "format", "side")),
     P("member_card.emailed", gettext_noop("Member card emailed"), ("card_id", "count")),
@@ -93,6 +95,5 @@ ENTRIES = (
     P("wallet_pass.guest_issued", gettext_noop("Guest pass added to a wallet"), ("pass_id", "platform")),
     # Apple's pass web service: a device asked for (or stopped) updates to a pass. No device id is kept here.
     P("wallet_pass.device_registered", gettext_noop("Wallet pass device registered"), ("pass_id", "platform", "created")),
-    P("wallet_pass.device_unregistered", gettext_noop("Wallet pass device unregistered"),
-      ("pass_id", "platform", "reason", "count")),
+    P("wallet_pass.device_unregistered", gettext_noop("Wallet pass device unregistered")),
 )

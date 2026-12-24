@@ -39,7 +39,7 @@ function AccountScreen({ slug, children, onAuthenticated }: { slug: string; chil
     { key: 'programme', label: t`Events`, href: `${home}/events`, icon: CalendarDays },
     { key: 'saved-details', label: t`Saved details`, href: `${home}/member/account/saved-details`, icon: UserRound },
   ] }]} user={{ menu: [{ label: t`Account`, href: `${home}/member/account` }], name: account.data?.display_name || account.data?.username || t`Your account`,
-    onSignOut: () => { void logout().finally(onAuthenticated) } }}>
+    onSignOut: () => { void logout().catch(() => undefined).finally(onAuthenticated) } }}>
     <div className="mb-4 flex justify-end"><ProgrammeMakerToggle /></div>
     {denied ? <MemberAuthPanel makerspaceSlug={slug} onAuthenticated={onAuthenticated} /> : account.isPending
       ? <BrandLoader label={t`Opening your event programme`} />

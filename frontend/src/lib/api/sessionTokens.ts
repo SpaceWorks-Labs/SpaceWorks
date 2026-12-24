@@ -8,6 +8,8 @@ import { clearJobs } from "../../components/ui/jobStore";
 import { wipeOfflineScopes } from "../../features/staff/eventCheckInOfflineStore";
 import { currentSessionContext, notifySessionCleared, offlineSessionPrefix, type SessionContext } from "./sessionContext";
 import { browserSessionIdentity } from "./reauthentication";
+import { deskToSignOut, holdDeskSignOut, pendingDeskSignOut, releaseDeskSignOut } from "./deskSignOut";
+import { apiError } from "./errors";
 
 type Session = { token: string; owner?: string; generation: number; refresh: Promise<boolean> | null };
 const sessions = new Map<SessionContext, Session>();
@@ -98,6 +100,9 @@ const refreshOptions = (context: SessionContext): RequestInit => ({
 });
 
 export function refreshAccessToken(context = currentSessionContext()): Promise<boolean> {
+  // The last person's sign-out at a shared desk is not confirmed yet: their cookie must not be used (decision 2243).
+  const signingOut = () => context === "person" && pendingDeskSignOut() !== null;
+  if (signingOut()) return Promise.resolve(false);
   const state = session(context);
   if (state.refresh) return state.refresh;
   const generation = state.generation;
@@ -106,7 +111,7 @@ export function refreshAccessToken(context = currentSessionContext()): Promise<b
     const response = await fetch(authUrl("refresh"), refreshOptions(context)).catch(() => null);
     if (!response?.ok) return false;
     const body = await response.json().catch(() => ({})) as { access?: string };
-    if (typeof body.access !== "string" || !body.access || state.generation !== generation) return false;
+    if (typeof body.access !== "string" || !body.access || state.generation !== generation || signingOut()) return false;
     const owner = tokenOwner(body.access);
     if (state.owner && owner !== state.owner) {
       // A different tab may have replaced this context's cookie. Never replay the
@@ -116,7 +121,7 @@ export function refreshAccessToken(context = currentSessionContext()): Promise<b
     }
     if (beforeSessionTransition()) return false;
     await resumePushAfterRefresh(suspended, body.access);
-    if (state.generation !== generation) return false;
+    if (state.generation !== generation || signingOut()) return false;
     // Rotation keeps the generation: concurrent requests from this session can retry.
     state.token = body.access;
     state.owner = owner;
@@ -127,9 +132,17 @@ export function refreshAccessToken(context = currentSessionContext()): Promise<b
   return pending;
 }
 
+const DESK_SIGN_OUT_TIMEOUT_MS = 10_000;
+
+/** Rejects when the server did not confirm, since the sign-in cookie may then still work. */
 export async function logout(context = currentSessionContext()): Promise<void> {
+  const desk = context === "person" ? deskToSignOut() : null;
+  if (desk) { holdDeskSignOut(desk); clearAccessToken(context); }
   await freezeBeforeAuthMutation("/auth/logout", "POST");
   // Fence an in-flight refresh before waiting for the server's cookie deletion.
   clearAccessToken(context);
-  await fetch(authUrl("logout"), refreshOptions(context));
+  const response = await fetch(authUrl("logout"), { ...refreshOptions(context),
+    ...(desk ? { signal: AbortSignal.timeout(DESK_SIGN_OUT_TIMEOUT_MS) } : {}) });
+  if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
+  if (desk) releaseDeskSignOut();
 }

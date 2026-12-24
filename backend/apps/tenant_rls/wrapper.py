@@ -98,7 +98,9 @@ def release_connections():
         session = getattr(db, "_tenant_rls_session_dirty", False)
         if not (dirty or session):
             continue
-        db._tenant_rls_dirty = db._tenant_rls_session_dirty = False
+        # A rolled-back savepoint brings the old settings back, so a transaction is only clean once it ended.
+        db._tenant_rls_dirty = dirty and _in_transaction(db)
+        db._tenant_rls_session_dirty = False
         if db.connection is None:
             continue
         try:

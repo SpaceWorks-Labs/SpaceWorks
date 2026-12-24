@@ -17,56 +17,85 @@ sequenceDiagram
   SM->>Old: Backup and restore > Move to your own server
   Old->>Old: Superadmin approves the request
   Old->>Old: Export with the destination key
-  Old-->>New: Copy the encrypted file and its SHA-256
+  Old-->>New: Copy the encrypted file, check its SHA-256
   New->>New: Import and activate the space
   SM->>New: Everyone signs in again
 ```
 
 ## Before you start
 
-- A running destination server on the same release or newer. Setup and updates give it a restore key by themselves; its public half is `TENANT_MIGRATION_AGE_RECIPIENT` in its `.env`.
-- Superadmin access on both servers.
-- A [verified backup](offsite-backups.md) of the source.
+- A running new server on the same release or newer. Setup and updates give it a restore key by themselves. The old server locks the file with the public half of that key, so only the new server can open it.
+- Superadmin access on both servers, and a login on the new server itself (SSH).
+- A [verified backup](offsite-backups.md) of the old server.
+
+Commands run on the **new server**, from the install folder (`/opt/spaceworks` unless you chose another).
 
 ## Steps
 
-1. **Request.** The Space Manager opens **Backup & restore > Move to your own server** and asks the platform operator to move the space.
-2. **Approve and export.** On the source server the superadmin approves the request (**Platform > Data & recovery > Self-host moves**), opens **personal data access** for the space (the archive holds everyone's data; the export dialog asks for it), and runs the export using the **destination server's** `TENANT_MIGRATION_AGE_RECIPIENT` as the one-shot key. The space is frozen for writes while the move is prepared; clients see HTTP 423 for it. The host form of the export is:
+1. **Ask for the move (old server).** The Space Manager opens **Backup & restore > Move to your own server** and presses **Request a move to self-host**.
 
-```bash
-bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py export_portable_tenant_dump --makerspace <slug> --actor-id <superadmin id> \
-  --output /var/lib/spaceworks/ops/work/move.tar.age --recipient <destination age public key>
-```
+2. **Get the key of the new server (new server).**
 
-The file is then in `/var/lib/spaceworks/ops/work/` on the source server.
+   ```bash
+   cd /opt/spaceworks
+   bash scripts/move-space.sh key
+   ```
 
-3. **Copy.** Move the encrypted archive and its SHA-256 to the destination.
-4. **Import** on the destination as its superadmin:
+   **You should see** one long line that starts with `age1`. It is not secret. Copy it.
 
-```bash
-bash scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management \
-  python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> --actor-id <superadmin id> \
-  [--slug <new-slug>] [--decisions decisions.json] [--no-activate]
-```
+3. **Export the space (old server).** Tell your staff first: nobody can change the space while the file is made. The superadmin opens **Platform > Data & recovery > Self-host moves** and, beside the space:
 
-5. **Check.** Open the space and confirm members, loans and evidence. Re-issue kiosk station URLs and PINs.
-6. **Retire the source** space only once the move is confirmed.
+   1. Press **Approve…**, then **Approve move**.
+   2. Press **Export…**. If the window asks for it, open personal data access first: the file holds everyone's data.
+   3. Paste the `age1` line and press **Start export**.
+
+   **You should see** the status **Exporting**, and later **Exported** with `SHA-256` and 16 characters. Write those 16 characters down. If it says **Failed**, the reason is on the same line.
+
+4. **Download the file (old server).** Press **Download**. It is on your own computer now, usually in the Downloads folder.
+
+5. **Copy the file to the new server (your own computer).** Put the real file name, your login and the server's address in this command:
+
+   ```bash
+   scp <downloaded file> you@new-server:move.tar.age
+   ```
+
+   **You should see** `100%`.
+
+6. **Import the space (new server).** Put the 16 characters from step 3 in place of the example:
+
+   ```bash
+   cd /opt/spaceworks
+   bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef
+   ```
+
+   The script first checks that the file is complete, and stops if it is not. It then gives the file to the app with the right permissions, imports the space and opens it. If the short name of the space is taken there, the app chooses a free one; to choose it yourself, add `--slug <name>`.
+
+   **You should see** `The file is complete.`, an import number, `Imported (name) as /(short name) (active).` and `Done.` Keep the import number until then.
+
+   | The script says | Do this |
+   | --- | --- |
+   | `The file is not the one the old server made` | Compare the 16 characters. If they are right, copy the file again (step 5). |
+   | `Add --admin and one of these usernames` | Run it again with `--admin <username>`: the superadmin of the new server who does the import. |
+   | An email address already belongs to someone here | Run it again with `--decisions <file>`: see [what travels](#what-travels-and-what-does-not). |
+
+7. **Check.** Open the space on the new server and look at the members, the loans and the photos. Make new kiosk addresses and PINs. Everyone signs in again.
+
+8. **Clean up.** Do this only when the space works on the new server. Remove the file there with `rm ~/move.tar.age`, delete it on your own computer, and press **Delete file…** beside the move on the old server. Then archive the space on the old server.
 
 ### If the import stops
 
-The command prints an import number first. If storage or the database does not answer for a while, the import
-stays open and this server's scheduler retries it for about five hours. To finish it yourself, or after it was
-marked failed, wait 15 minutes and run the same command again with `--retry`:
+The import number is printed first. If storage or the database does not answer for a while, the import stays open
+and the new server tries it again by itself for about five hours. To finish it yourself, or after it was marked
+failed, wait 15 minutes and run the same command again with the number:
 
 ```bash
-bash scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management \
-  python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> \
-  --actor-id <superadmin id> --retry <import number>
+bash scripts/move-space.sh import ~/move.tar.age --sha256 0123456789abcdef --retry <import number>
 ```
 
-It checks that the archive is the same one, puts its files back, verifies them and activates the space. The
-people and records that were already imported are kept, and the source server is never contacted or changed. If
-the import stopped before it created the space, the command says so: run it again without `--retry`.
+It checks that the file is the same one, puts its files back, verifies them and opens the space. The people and
+records that were already imported are kept, and the old server is never contacted or changed. `--retry` also
+finishes an import that was made with `--no-activate` and whose files were cleaned up in the meantime. If the
+import stopped before it created the space, the script says so: run it again without `--retry`.
 
 ## What travels and what does not
 
@@ -85,13 +114,14 @@ The export first pauses changes in the space and waits until every upload addres
 
 Superadmins can also run and track moves from **Platform > Data & recovery** (the tenant migration pages) and import a space archive under **Import a space**.
 
-Keep the move page open on the source until the switch-over is done: it renews the pause on changes, which otherwise ends after two hours. If the pause ran out or the space was reopened, the page says so and the source refuses to retire: export again and pair again. An archive made with the `export_tenant_migration_archive` command works the same way; one made before this check existed must be exported again.
+Keep the move page open on the source until the switch-over is done: it renews the pause on changes, which otherwise ends after two hours. If the pause ran out or the space was reopened, the page says so and the source refuses to retire: export again and pair again. An archive made before this check existed must be exported again.
 
 ### If the move did not work out
 
 - **Archive the source only after the new server shows the import as finished and checked.**
-- The import failed, expired or is no longer wanted: on the new server choose **Stop the import of (space name) for good**. It signs an abort receipt. Take it to the old server, **Platform > Data & recovery > Moved spaces**, and recover the space there. This also works when the import never created a space.
-- The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen (space name) without a receipt**. You confirm your identity and type the name of the space. Nothing can prove that the other copy is off, so be sure of it first: two live copies cannot be merged.
+- The import failed, expired or is no longer wanted: on the new server choose **Stop the import of (space name) for good**. It signs an abort receipt. Take the receipt to the old server, **Platform > Data & recovery > Moved spaces**, paste it and recover the space there. This also works when the import never created a space.
+- Once the abort receipt is signed, that archive can never go live on the new server, by the console or by the import command (`archive_aborted`). To move the space later, export it again. While another space from the same archive is live or suspended there, no receipt is signed.
+- The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen (space name) without a receipt**. You confirm your identity and type the name of the space. The switch-over receipt is withdrawn. If the lost server comes back, keep it offline until its copy is off: do not activate the import there, choose **Stop the import of (space name) for good**. If the copy is already active, archive it there first.
 - The source is only paused, not archived: choose **Reopen**. It works once the pause has run out or its export has finished. Files exported before can no longer be used.
 
 A file handed over by hand (the self-host move above) has no such check, because the two servers never talk. Retire the source only when nobody changed it after the export.

@@ -54,7 +54,9 @@ Use `recover_managed_capture --describe --actor-id <platform-user-id>` first to 
 owner, generation and unresolved-writer count. Describing a pause does not clear it.
 
 Portable managed export runs as the finite `export_portable_tenant_dump` management command with
-`--makerspace`, `--actor-id` and `--output`. Only that job receives maintenance/scratch credentials.
+`--makerspace`, `--actor-id`, `--recipient` and `--output`. It makes a complete encrypted database copy of one space.
+It does not move a space: `import_portable_tenant_dump` refuses this format. A move starts on the **Self-host moves**
+screen. Only that job receives maintenance/scratch credentials.
 Provide two private, non-routable, operator-owned scratch databases through the version-1
 `CLOUD_SCRATCH_DATABASES_FILE`, each with the documented `spaceworks_scratch_identity` marker and no
 runtime CONNECT privilege. Their database names must be distinct and their PostgreSQL majors must match

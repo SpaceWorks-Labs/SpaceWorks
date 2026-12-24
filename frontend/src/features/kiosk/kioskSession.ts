@@ -41,6 +41,7 @@ export function useIdleReset(active: boolean, expiresAt: string | null | undefin
     let warningTimer: number;
     let countdownTimer: number | undefined;
     let warned = false;
+    let pressed = false;
     let releaseTimer: number | undefined;
     const clear = () => {
       window.clearTimeout(resetTimer);
@@ -58,14 +59,20 @@ export function useIdleReset(active: boolean, expiresAt: string | null | undefin
         warned = true; tick(); countdownTimer = window.setInterval(tick, 1000);
       }, Math.max(0, delay - IDLE_WARNING_MS));
     };
-    const bump = () => { setSeconds(null); warned = false; schedule(); };
+    const bump = () => { setSeconds(null); warned = false; pressed = false; schedule(); };
     bumpRef.current = bump;
     bump();
     // A press while the warning shows counts at once, but the warning stays until the press is over. Taking it away earlier
     // moves the page under the finger, and the click then lands on another button (screens-09-r3 L1).
-    const activity = () => { if (!warned) bump(); else if (!dialogWarning) schedule(); };
+    // The browser repeats keydown while a key is held, and clicks a focused button at each repeat of Enter. A key that sticks,
+    // or has something lying on it, is nobody at the screen: only its first press counts (screens-09-r4 F2). Pointer and
+    // touch presses do not repeat, and wheel and movement are not listened to.
+    const activity = (event: Event) => {
+      if ((event as KeyboardEvent).repeat) return;
+      if (!warned) bump(); else if (!dialogWarning) { pressed = true; schedule(); }
+    };
     const release = (event: Event) => {
-      if (!warned || dialogWarning) return;
+      if (!warned || !pressed) return;
       window.clearTimeout(releaseTimer);
       releaseTimer = window.setTimeout(bump, event.type.startsWith("pointer") ? CLICK_WAIT_MS : 0);
     };

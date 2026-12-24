@@ -80,3 +80,23 @@ it("takes the warning away after a press without a click, and after a key is let
   act(() => vi.advanceTimersByTime(1));
   expect(keep()).toBeNull();
 });
+
+it("a key that stays pressed keeps nobody signed in (screens-09-r4 F2)", () => {
+  vi.useFakeTimers();
+  const reset = vi.fn();
+  render(<Station onReset={reset} />);
+  const issue = screen.getByRole("button", { name: "Issue items" });
+  const hold = (seconds: number) => {
+    for (let second = 0; second < seconds; second += 1) {
+      act(() => vi.advanceTimersByTime(1_000));
+      fireEvent.keyDown(issue, { key: "Enter", repeat: true });
+      fireEvent.click(issue); // held Enter on a focused button clicks it again and again
+    }
+  };
+  fireEvent.keyDown(issue, { key: "Enter" });
+  hold(KIOSK_IDLE_RESET_MS / 1000 - 5);
+  expect(screen.getByRole("button", { name: "Keep working" })).toBeInTheDocument();
+  expect(reset).not.toHaveBeenCalled();
+  hold(5);
+  expect(reset).toHaveBeenCalledOnce();
+});

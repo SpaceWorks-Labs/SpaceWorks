@@ -96,6 +96,10 @@ it("closes the warning only when the press on it is finished, so nothing underne
   expect(open()).toBe(false);
 
   keep = await warned();
+  // A key held since before the warning is no answer to it, not even when it comes up (screens-09-r4 F2).
+  fireEvent.keyDown(keep, { key: "Enter", repeat: true });
+  fireEvent.keyUp(keep, { key: "Enter" });
+  expect(open()).toBe(true);
   expect(fireEvent.keyDown(keep, { key: "Enter" })).toBe(false); // the browser makes no click of it
   expect(open()).toBe(true);
   expect(keep).toHaveFocus();

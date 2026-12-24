@@ -35,7 +35,9 @@ export function SharedScreenWarning({ seconds, onKeep }: { seconds: number; onKe
     const stop = (event: KeyboardEvent) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const down = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && !(event.key === "Enter" && button.current?.contains(event.target as Node))) return;
-      stop(event); held = event.key;
+      stop(event);
+      // A key held since before the warning came is not an answer to it (screens-09-r4 F2).
+      if (!event.repeat) held = event.key;
     };
     const up = (event: KeyboardEvent) => { if (held && event.key === held) { stop(event); keep.current(); } };
     window.addEventListener("keydown", down, true);

@@ -24,7 +24,7 @@ sequenceDiagram
 
 ## Before you start
 
-- A running destination server on the same release or newer, with its restore key configured (`TENANT_MIGRATION_AGE_RECIPIENT` and `TENANT_MIGRATION_AGE_IDENTITY_FILE`).
+- A running destination server on the same release or newer. Setup and updates give it a restore key by themselves; its public half is `TENANT_MIGRATION_AGE_RECIPIENT` in its `.env`.
 - Superadmin access on both servers.
 - A [verified backup](offsite-backups.md) of the source.
 
@@ -34,14 +34,17 @@ sequenceDiagram
 2. **Approve and export.** On the source server the superadmin approves the request (**Platform > Data & recovery > Self-host moves**), opens **personal data access** for the space (the archive holds everyone's data; the export dialog asks for it), and runs the export using the **destination server's** `TENANT_MIGRATION_AGE_RECIPIENT` as the one-shot key. The space is frozen for writes while the move is prepared; clients see HTTP 423 for it. The host form of the export is:
 
 ```bash
-python manage.py export_portable_tenant_dump --makerspace <slug> --actor-id <superadmin id> \
-  --output ./move.tar.age --recipient <destination age public key>
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py export_portable_tenant_dump --makerspace <slug> --actor-id <superadmin id> \
+  --output /var/lib/spaceworks/ops/work/move.tar.age --recipient <destination age public key>
 ```
+
+The file is then in `/var/lib/spaceworks/ops/work/` on the source server.
+
 3. **Copy.** Move the encrypted archive and its SHA-256 to the destination.
 4. **Import** on the destination as its superadmin:
 
 ```bash
-scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management \
+bash scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management \
   python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> --actor-id <superadmin id> \
   [--slug <new-slug>] [--decisions decisions.json] [--no-activate]
 ```
@@ -56,7 +59,8 @@ stays open and this server's scheduler retries it for about five hours. To finis
 marked failed, wait 15 minutes and run the same command again with `--retry`:
 
 ```bash
-python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> \
+bash scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.age:ro" backend --role management \
+  python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> \
   --actor-id <superadmin id> --retry <import number>
 ```
 
@@ -71,7 +75,7 @@ the import stopped before it created the space, the command says so: run it agai
 - If an email already exists on the destination, the import refuses. Pass a `--decisions` file that links that person instead.
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
-> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source with `python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
+> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source with `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
 
 ## Between hosted servers
 

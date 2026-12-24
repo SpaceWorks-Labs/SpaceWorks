@@ -69,6 +69,16 @@ describe("refund approval can cancel the tickets (parity C18)", () => {
     expect(screen.queryByRole("checkbox", { name: /cancel the tickets/ })).toBeNull();
   });
 
+  it("says what a refund means for a place nobody has taken, only on a ticket order", () => {
+    const { unmount } = mount(ticketCase, false);
+    chooseApproval();
+    expect(screen.getByText(/can no longer be taken once the whole amount went back/)).toBeVisible();
+    unmount();
+    mount({ ...ticketCase, payment: { ...ticketCase.payment, subject_type: "event_registration" } }, false);
+    chooseApproval();
+    expect(screen.queryByText(/nobody has taken yet/)).toBeNull();
+  });
+
   it("explains the two refusal codes", () => {
     expect(caseErrorMessage(new StructuredApiError(400, { code: "refund_cancel_tickets_unavailable", detail: "x" }))).toMatch(/turned off/);
     expect(caseErrorMessage(new StructuredApiError(400, { code: "refund_cancel_tickets_not_event", detail: "x" }))).toMatch(/Only a refund on an event ticket/);

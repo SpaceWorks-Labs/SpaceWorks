@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('../../../lib/api', () => ({ staffRequest: request }))
 
+import { EventOrderDetail } from './EventOrderDetail'
 import { EventOrdersList } from './EventOrdersList'
 
 const order = {
@@ -35,4 +36,43 @@ it('opens one order with its lines, fees and places from the order detail endpoi
   expect(screen.getByText('Fees')).toBeInTheDocument()
   expect(screen.getByText('Not claimed yet')).toBeInTheDocument()
   expect(screen.getAllByText('guest@example.com').length).toBeGreaterThan(0)
+})
+
+const twoPlaces = { ...order, seats: [{ ...order.seats[0], seating_problem: 'contact_taken' },
+  { ...order.seats[0], id: 10, status: 'claimed', attendee_email: 'here@example.com' }] }
+const showDetail = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <EventOrderDetail orderId={31} onClose={() => {}} /></QueryClientProvider>)
+
+// Decision 2265, round 2: the desk could only refund the whole order or cancel every ticket of it.
+it('gives back only the empty place, after a confirmation', async () => {
+  request.mockImplementation(async (path: string) => path.endsWith('/give-back/')
+    ? { ...twoPlaces, seats: [{ ...twoPlaces.seats[0], status: 'void', seating_problem: '' }, twoPlaces.seats[1]] } : twoPlaces)
+  showDetail()
+  const buttons = await screen.findAllByRole('button', { name: /^Give this place back/ })
+  expect(buttons).toHaveLength(1)
+  fireEvent.click(buttons[0])
+  const dialog = await screen.findByRole('dialog', { name: 'Give this place back?' })
+  expect(within(dialog).getByText('guest@example.com')).toBeInTheDocument()
+  expect(request).toHaveBeenCalledTimes(1)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Give the place back' }))
+  expect(await screen.findByText('Void')).toBeInTheDocument()
+  expect(request).toHaveBeenCalledWith('/admin/event-orders/31/seats/9/give-back/', expect.objectContaining({ method: 'POST' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Give this place back?' })).toBeNull())
+  expect(screen.queryByRole('button', { name: /^Give this place back/ })).toBeNull()
+})
+
+it('says why a place could not be given back and offers nothing on an unpaid order', async () => {
+  request.mockImplementation(async (path: string) => {
+    if (path.endsWith('/give-back/')) throw new Error('Only a paid place that nobody has taken can be given back.')
+    return twoPlaces
+  })
+  const { unmount } = showDetail()
+  fireEvent.click(await screen.findByRole('button', { name: /^Give this place back/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Give the place back' }))
+  expect(await within(await screen.findByRole('dialog', { name: 'Give this place back?' })).findByRole('alert')).toBeInTheDocument()
+  unmount()
+  request.mockImplementation(async () => ({ ...twoPlaces, status: 'pending' }))
+  showDetail()
+  expect(await screen.findByText('guest@example.com')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Give this place back/ })).toBeNull()
 })

@@ -31,6 +31,7 @@ PROBLEMS = (
     ("contact_taken", "Another entry of this event uses the same email address"),
     ("email_missing", "The account has no email address"),
     ("not_allowed", "This event does not admit the account"),
+    ("refunded", "Money for the order was given back"),
     ("closed", "The event is over or not published"),
     ("try_again", "It did not work this time"),
 )
@@ -52,6 +53,8 @@ def problem_code(exc, seat, member):
     code, detail = _refusal_code(exc), getattr(exc, "detail", None)
     if code in _NOT_ABOUT_THE_PLACE:
         return ""
+    if code == "place_refunded":
+        return "refunded"
     if isinstance(exc, DuplicateRegistration) or code == "already_registered":
         return "already_registered"
     if isinstance(exc, (EventInvalidTransition, RegistrationClosed)):
@@ -151,6 +154,7 @@ def retry_seat(seat_id):
 @event_write
 def _retry(event, *, member, actor, seat_id):
     from .orders_attendees import is_buyer_seat
+    from .orders_money_back import money_back
     seat = _open_seat(event, seat_id)
     if seat is None:
         return False
@@ -160,4 +164,7 @@ def _retry(event, *, member, actor, seat_id):
     if not seat.buyer_seat:
         seat.buyer_seat = True
         seat.save(update_fields=["buyer_seat"])
+    if money_back(seat.order, partly=True):  # a person may still take it after a part refund; the sweep never does
+        mark(seat, "refunded", actor=actor)
+        return False
     return not fill_buyer_seat(seat, actor=actor)

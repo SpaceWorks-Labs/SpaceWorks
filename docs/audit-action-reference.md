@@ -616,6 +616,7 @@ wrapper actions that show a label built from the key. 739 of them show their met
 | `event.order_expired` | Ticket checkout expired | Withheld |
 | `event.order_paid` | Ticket order paid | Withheld |
 | `event.order_seat_cancelled` | Order seat cancelled | Withheld |
+| `event.order_seat_given_back` | Unclaimed paid place given back by staff | Withheld |
 | `event.order_seat_unfulfilled` | Paid seat could not be claimed | Withheld |
 | `event.order_unfulfilled` | Paid order could not be seated | Withheld |
 | `event.organizers_updated` | Event organizers updated | Withheld |

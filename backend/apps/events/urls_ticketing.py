@@ -6,7 +6,7 @@ from .views_ticketing_money import (
 )
 from .views_ticketing_staff import (
     EventAddonDetailView, EventAddonListView, EventOrderDetailView, EventOrderListView,
-    EventRegistrationCollectPaymentView, EventRegistrationPayLinkView, EventSalesSettingsView,
+    EventOrderSeatGiveBackView, EventRegistrationCollectPaymentView, EventRegistrationPayLinkView, EventSalesSettingsView,
 )
 
 urlpatterns = [
@@ -22,6 +22,8 @@ urlpatterns = [
     path("events/<int:pk>/sales-settings/", EventSalesSettingsView.as_view(), name="admin-event-sales-settings"),
     path("events/<int:pk>/orders/", EventOrderListView.as_view(), name="admin-event-orders"),
     path("event-orders/<int:pk>/", EventOrderDetailView.as_view(), name="admin-event-order-detail"),
+    path("event-orders/<int:pk>/seats/<int:seat_id>/give-back/", EventOrderSeatGiveBackView.as_view(),
+         name="admin-event-order-seat-give-back"),
     path("event-registrations/<int:pk>/collect-payment/", EventRegistrationCollectPaymentView.as_view(),
          name="admin-event-registration-collect-payment"),
     path("event-registrations/<int:pk>/pay-link/", EventRegistrationPayLinkView.as_view(),

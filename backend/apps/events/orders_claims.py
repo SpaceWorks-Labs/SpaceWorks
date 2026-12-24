@@ -18,6 +18,7 @@ from .models import EventOrder, EventOrderSeat
 from .orders_attendees import token_digest
 from .orders_context import filling_seat
 from .orders_errors import OrderRefused
+from .orders_money_back import money_back
 from .services_write_boundary import event_write
 from .transfer_recipient import prepared_answers
 
@@ -34,6 +35,9 @@ def fill_seat(seat, *, member, actor, **values):
             .get(pk=seat.pk))
     if seat.status != EventOrderSeat.Status.UNCLAIMED or seat.order.status != EventOrder.Status.PAID:
         raise OrderRefused("claim_invalid", gettext("This place has already been claimed or was cancelled."))
+    if money_back(seat.order):
+        raise OrderRefused("place_refunded", gettext(
+            "The money for this place was given back, so it cannot be taken any more. Ask the event team."))
     with filling_seat(seat):
         try:
             registration = register(seat.event, member=member, actor=actor,

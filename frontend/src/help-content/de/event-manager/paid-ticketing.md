@@ -17,6 +17,8 @@ Mit aktivierten Ticket-Bestellungen können Käufer:innen mehrere Plätze und Ex
 
 Bezahlte Bestellungen erscheinen unter **Ticket-Bestellungen**. Aktionscodes funktionieren nur bei Tickets mit Festpreis.
 
+Bei einem bezahlten Platz, der leer bleibt, steht der Grund. Um nur diesen Platz zu beenden, öffne die Bestellung mit **Ansehen** und wähle **Diesen Platz zurückgeben**: Er wird für jemand anderen frei, und sein Anteil wartet bei den Erstattungen, bis das Team entscheidet. Die anderen Plätze der Bestellung bleiben.
+
 ## Zusatzoptionen
 
 Gib unter **Zusatzoptionen** jedem Extra einen Namen, eine Art (Set, Essen, Merchandise, Workshop-Platz, Sonstiges), einen Preis, Größen und Bestand und wähle dann **Zusatzoption hinzufügen**. **Verkauf beenden** pausiert eine. Der Bestand der Zusatzoptionen gehört der Veranstaltung, nie dem Inventar der Werkstatt.

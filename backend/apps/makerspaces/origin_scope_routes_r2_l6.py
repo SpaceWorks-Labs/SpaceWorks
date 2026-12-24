@@ -11,6 +11,7 @@ MODEL_LOOKUPS = {
     )},
     "admin-event-addon-detail": ("events.EventAddon", "makerspace_id"),
     "admin-event-order-detail": ("events.EventOrder", "makerspace_id"),
+    "admin-event-order-seat-give-back": ("events.EventOrder", "makerspace_id"),
     "admin-event-series-pass-types": ("events.EventSeries", "makerspace_id"),
     "admin-event-pass-type-detail": ("events.EventPassType", "makerspace_id"),
     **{name: ("events.EventRegistration", "event__makerspace_id") for name in (

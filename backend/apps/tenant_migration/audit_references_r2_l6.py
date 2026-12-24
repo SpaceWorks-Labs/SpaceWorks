@@ -11,7 +11,8 @@ def _remap(model, *edges):
 
 _ORDER_ACTIONS = ("order_created", "pass_order_created", "order_paid", "order_unfulfilled", "order_cancelled",
                   "order_expired", "order_due_opened", "order_seat_cancelled", "order_seat_unfulfilled", "order_attendees_updated",
-                  "seat_invited", "seat_claimed", "seat_not_filled", "pass_occurrence_cancelled", "ticket_type_changed")
+                  "seat_invited", "seat_claimed", "seat_not_filled", "pass_occurrence_cancelled", "ticket_type_changed",
+                  "order_seat_given_back")
 
 EDGES = {
     **_remap("events.EventOrder", *((f"event.{action}", "order_id") for action in _ORDER_ACTIONS)),
@@ -24,7 +25,7 @@ EDGES = {
              ("event.pass_type_saved", "series_id")),
     **_remap("events.EventOrderSeat", *((f"event.{action}", "seat_id") for action in (
         "order_seat_cancelled", "order_seat_unfulfilled", "seat_invited", "seat_claimed",
-        "seat_not_filled"))),
+        "seat_not_filled", "order_seat_given_back"))),
     **_remap("events.EventOrderDue", ("event.order_due_opened", "due_id"), ("event.pass_occurrence_cancelled",
                                                                              "due_id")),
     **_remap("payments.RefundCase", ("event.order_due_opened", "case_id")),

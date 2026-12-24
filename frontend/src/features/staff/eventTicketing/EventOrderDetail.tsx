@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
-import { useQuery } from "@tanstack/react-query";
-import { Callout, ErrorText, KeyValueCard, Modal, RelativeTime, StatusPill } from "../../../components/ui";
+import { ph, t } from "@lingui/core/macro";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Callout, ConfirmDialog, ErrorText, KeyValueCard, Modal, RelativeTime, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { money } from "../../events/ticketing/ticketingApi";
 import { deskSeatProblem, orderPill, paidNotSeated } from "../../events/ticketing/seatProblems";
-import type { StaffOrder } from "./staffTicketingApi";
+import { giveBackPlace, type StaffOrder } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -15,6 +16,17 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
   const order = useQuery({ queryKey: ["staff-event-order", orderId], retry: false,
     queryFn: () => staffRequest<StaffOrder>(`/admin/event-orders/${orderId}/`) });
   const row = order.data;
+  const client = useQueryClient();
+  const [returning, setReturning] = useState<number>();
+  const giveBack = useMutation({ mutationFn: (seatId: number) => giveBackPlace(orderId, seatId),
+    onSuccess: async saved => {
+      client.setQueryData(["staff-event-order", orderId], saved);
+      setReturning(undefined);
+      await Promise.all([["event"], ["refund-cases"]].map(queryKey => client.invalidateQueries({ queryKey })));
+    },
+    // Somebody may have taken the place meanwhile: show the order as it is now behind the refusal.
+    onError: () => void order.refetch() });
+  const chosen = row?.seats.find(seat => seat.id === returning);
   return <Modal open onClose={onClose} title={t`Order #${orderId}`} size="xl">
     {order.isLoading ? <LogoLoader label={t`Loading order…`} size={48} className="min-h-16 py-3" /> : null}
     {order.error ? <ErrorText message={order.error.message} onRetry={isRetryable(order.error) ? () => void order.refetch() : undefined} /> : null}
@@ -47,8 +59,17 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
           <span className="flex justify-between gap-3"><span className="min-w-0 break-words text-ink">{seat.attendee_email || t`No email yet`}</span>
             <span className="text-muted">{SEAT_LABEL[seat.status] ?? seat.status}</span></span>
           {seat.status === "unclaimed" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem)}</span> : null}
+          {seat.status === "unclaimed" && row.status === "paid" ? <button type="button" className="desk-button min-h-11 justify-self-start"
+            aria-label={seat.attendee_email ? t`Give this place back: ${ph({ attendee: seat.attendee_email })}` : t`Give this place back`}
+            onClick={() => { giveBack.reset(); setReturning(seat.id); }}>{t`Give this place back`}</button> : null}
         </li>)}</ul> : <p className="text-sm text-muted">{t`No places on this order.`}</p>}
       </section>
     </div> : null}
+    <ConfirmDialog open={returning !== undefined} title={t`Give this place back?`} confirmLabel={t`Give the place back`} tone="danger"
+      message={t`Nobody can take this place any more, and it is free for somebody else. What is still owed for it goes to the refunds to decide: no money moves until somebody approves it. The other places of this order stay as they are.`}
+      pending={giveBack.isPending} error={giveBack.error} onCancel={() => setReturning(undefined)}
+      onConfirm={() => { if (returning !== undefined) giveBack.mutate(returning); }}>
+      {chosen ? <p className="break-words text-sm text-ink">{chosen.attendee_email || t`No email yet`}</p> : null}
+    </ConfirmDialog>
   </Modal>;
 }

@@ -148,15 +148,11 @@ def seat_people(order, *, actor, payment=None):
         send_invite(seat, actor=actor)
 
 
-def _void_duplicate_seat(seat, *, actor, payment):
-    from .models import EventOrderDue
-    from .orders_refunds import open_order_due, seat_share
+def place_share(seat, payment):
+    """What one place of an order cost: its ticket line's share, or its part of a series pass."""
+    from .orders_refunds import seat_share
 
-    order = seat.order
-    seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
-    seat.seating_problem = ""
-    seat.save(update_fields=["status", "voided_at", "seating_problem"])
-    amount = seat_share(seat)
+    order, amount = seat.order, seat_share(seat)
     if order.kind == EventOrder.Kind.PASS:
         from decimal import ROUND_DOWN
         from apps.payments.money import quantize_money
@@ -166,10 +162,26 @@ def _void_duplicate_seat(seat, *, actor, payment):
         amount = quantize_money(total / count, order.currency, ROUND_DOWN)
         if not order.seats.filter(pk__gt=seat.pk).exists():
             amount = total - amount * (count - 1)
+    return amount
+
+
+def _void_duplicate_seat(seat, *, actor, payment, amount=None, given_back=False):
+    """End one paid place nobody holds and open a staff-decided refund case for its share, or for `amount`."""
+    from .models import EventOrderDue
+    from .orders_refunds import open_order_due
+
+    order, amount = seat.order, place_share(seat, payment) if amount is None else amount
+    seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
+    seat.seating_problem = ""
+    seat.save(update_fields=["status", "voided_at", "seating_problem"])
     open_order_due(order, amount=amount, kind=EventOrderDue.Kind.UNFULFILLED, actor=actor,
                    reason_code="order_unfulfilled", seat=seat, event=seat.event)
-    record(actor, "event.order_seat_unfulfilled", makerspace=order.makerspace, target=order,
-           meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "already_registered", "amount": str(amount)})
+    if given_back:
+        record(actor, "event.order_seat_given_back", makerspace=order.makerspace, target=order,
+               meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "given_back", "amount": str(amount)})
+    else:
+        record(actor, "event.order_seat_unfulfilled", makerspace=order.makerspace, target=order,
+               meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "already_registered", "amount": str(amount)})
 
 
 def unfulfilled(order, payment, *, actor):

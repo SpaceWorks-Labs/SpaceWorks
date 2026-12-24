@@ -16,6 +16,7 @@ ENTRIES = (
     P("event.order_paid", gettext_noop("Ticket order paid")),
     P("event.order_unfulfilled", gettext_noop("Paid order could not be seated")),
     P("event.order_seat_unfulfilled", gettext_noop("Paid seat could not be claimed")),
+    P("event.order_seat_given_back", gettext_noop("Unclaimed paid place given back by staff")),
     P("event.order_code_uses_released", gettext_noop("Unused order code redemptions restored")),
     P("event.order_cancelled", gettext_noop("Ticket order cancelled")),
     P("event.order_expired", gettext_noop("Ticket checkout expired")),

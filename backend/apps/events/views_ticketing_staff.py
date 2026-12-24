@@ -146,11 +146,11 @@ def _can_manage_series_orders(actor, series, makerspace_id):
                 and event_authority.can(actor, series, MANAGE_REGISTRATIONS))
 
 
-class EventOrderDetailView(APIView):
+class _StaffOrderView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderSerializer, **ERRORS})
-    def get(self, request, pk):
+    def order(self, request, pk):
+        """The order with the places this caller may see; refuses like a missing one otherwise."""
         orders = EventOrder.objects.select_related("buyer", "event", "series")
         order = get_object_or_404(orders, pk=pk)
         seats = order.seats.filter(makerspace_id=order.makerspace_id, event__makerspace_id=order.makerspace_id)
@@ -176,8 +176,29 @@ class EventOrderDetailView(APIView):
         seats = unit_scope.narrow(seats, request.user, order.makerspace_id, "registration__member_id")
         if not series_allowed:
             seats = seats.filter(event=event)
-        prefetch_related_objects([order], "lines", Prefetch("seats", queryset=seats.select_related("line")))
-        return Response(StaffOrderSerializer(order, context={"request": request}).data)
+        prefetch_related_objects([order], "lines", Prefetch("seats", queryset=seats.select_related("line", "event")))
+        return order
+
+
+class EventOrderDetailView(_StaffOrderView):
+    @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderSerializer, **ERRORS})
+    def get(self, request, pk):
+        return Response(StaffOrderSerializer(self.order(request, pk), context={"request": request}).data)
+
+
+class EventOrderSeatGiveBackView(_StaffOrderView):
+    @extend_schema(summary="Give one unclaimed paid place back", tags=["Admin events"], request=None,
+                   description="Ends one paid place nobody has taken and opens a refund case for its share. No money "
+                               "moves until staff decide the case; the order's other places stay. Refuses with "
+                               "`place_not_empty` (409) once the place was taken or given back.",
+                   responses={200: StaffOrderSerializer, **ERRORS})
+    def post(self, request, pk, seat_id):
+        from .orders_money_back import give_back_place
+        seat = next((row for row in self.order(request, pk).seats.all() if row.pk == seat_id), None)
+        if seat is None:
+            raise NotFound()
+        give_back_place(seat.event, actor=request.user, seat_id=seat.pk)
+        return Response(StaffOrderSerializer(self.order(request, pk), context={"request": request}).data)
 
 
 class EventRegistrationCollectPaymentView(APIView):

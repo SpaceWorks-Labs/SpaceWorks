@@ -32,7 +32,7 @@ export type OrderQuote = {
 export type OrderSeat = { id: number; event_id: number; ticket_type_id: number | null; status: "unclaimed" | "claimed" | "void";
   attendee_email: string; registration_id: number | null; invited_at: string | null; claimed_at: string | null;
   /** Why this paid place is still empty (decision 2265); absent or blank when nothing is wrong. */
-  seating_problem?: "" | "answers_needed" | "already_registered" | "contact_taken" | "email_missing" | "not_allowed" | "closed" | "try_again" };
+  seating_problem?: "" | "answers_needed" | "already_registered" | "contact_taken" | "email_missing" | "not_allowed" | "refunded" | "closed" | "try_again" };
 export type OrderLine = { id: number; kind: string; label: string; quantity: number; unit_amount: string; line_total: string };
 export type TicketOrder = {
   id: number; kind: "tickets" | "pass" | "type_change"; status: "pending" | "paid" | "cancelled" | "expired" | "unfulfilled";

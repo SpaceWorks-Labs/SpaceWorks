@@ -178,7 +178,7 @@ admin-id-programme-card-photo admin-event-id-card-photo""".split())
 # re-checks it). The refund override, venue fees and series pass prices are money policy: a staff
 # role in the target space (`manage_events`) only.
 DELEGABLE_ROUTES |= frozenset("""admin-event-addons admin-event-addon-detail admin-event-sales-settings
-admin-event-orders admin-event-order-detail admin-event-registration-collect-payment
+admin-event-orders admin-event-order-detail admin-event-order-seat-give-back admin-event-registration-collect-payment
 admin-event-registration-pay-link""".split())
 MEMBERSHIP_ROUTES |= frozenset("""admin-event-refund-policy admin-event-venue-fee admin-event-venue-fee-charge
 admin-event-series-pass-types admin-event-pass-type-detail""".split())

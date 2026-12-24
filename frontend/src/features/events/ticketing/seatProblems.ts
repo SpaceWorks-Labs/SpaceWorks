@@ -10,6 +10,7 @@ export function buyerSeatProblem(problem: OrderSeat["seating_problem"]) {
     case "contact_taken": return t`This email address is already on the event's list under another entry. Ask the event team to sort it out.`;
     case "email_missing": return t`Your account has no email address. Add one in your profile, then choose “This one is mine”.`;
     case "not_allowed": return t`The event does not admit this account at the moment. Ask the event team.`;
+    case "refunded": return t`Money for this order was given back, so this place is not taken for you any more. Ask the event team if you still want to come.`;
     case "closed": return t`The event is over or not published, so this place could not be taken. Ask the event team about your money.`;
     default: return t`This place is paid, but it could not be confirmed yet. Try again in a few minutes, or ask the event team.`;
   }
@@ -24,6 +25,7 @@ export function deskSeatProblem(problem: OrderSeat["seating_problem"]) {
     case "contact_taken": return t`Another guest on the list has the same email address. Cancel or correct that entry.`;
     case "email_missing": return t`The buyer's account has no email address. Ask them to add one.`;
     case "not_allowed": return t`The event does not admit this account. Check who may register, and the person's membership.`;
+    case "refunded": return t`Money for this order was given back, so this place is no longer filled by itself. Give it back to free it for somebody else.`;
     case "closed": return t`The event is over or not published. Decide with the buyer about a refund.`;
     default: return t`Paid, but not on the guest list yet. A buyer's own place is tried again every 15 minutes.`;
   }

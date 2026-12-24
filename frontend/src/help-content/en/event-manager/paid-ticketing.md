@@ -17,6 +17,8 @@ With ticket orders on, a buyer can buy several places and extras at once. Set ea
 
 Paid orders appear under **Ticket orders**. Promo codes work only on fixed-price tickets.
 
+A paid place that stays empty says why. To end only that place, open the order with **View** and choose **Give this place back**: it is free for somebody else, and its share waits under the refunds until staff decide. The other places of the order stay.
+
 ## Add-ons
 
 Under **Add-ons**, give each extra a name, kind (kit, meal, merchandise, session seat, other), price, sizes and stock, then **Add add-on**. **Stop selling** pauses one. Add-on stock belongs to the event, never to the workshop inventory.

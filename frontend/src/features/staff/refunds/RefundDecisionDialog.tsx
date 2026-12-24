@@ -112,6 +112,9 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
           {/* Decision 2145: with events.refund_cancels_tickets off, approving never touches the ticket. Say so. */}
           {t`The ticket stays valid after this refund. To free the place, cancel the ticket from the event.`}
         </p> : null}
+        {refundCase.payment.subject_type === "event_order" && !cancelTickets ? <p className="text-sm text-muted">
+          {t`A place of this order that nobody has taken yet stays open after a part refund, but it can no longer be taken once the whole amount went back. To free one place, open the order in the event and give that place back.`}
+        </p> : null}
         {offline ? <>
           <p className="text-sm text-muted">{t`This charge was paid in person, so the money goes back the same way. Record how it was returned; the receipt is permanent.`}</p>
           <RefundReceiptFields state={receipt} dateError={dateError ?? undefined} onEdit={() => { setProblem(null); setDateError(null); }} />

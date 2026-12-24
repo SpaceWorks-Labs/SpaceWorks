@@ -16,7 +16,7 @@ const space = { id: 7, name: "Lab", enabled_modules: ["reports"] } as Makerspace
 beforeEach(() => {
   request.mockReset(); download.mockClear();
   request.mockImplementation((url: string) => Promise.resolve(url.endsWith("/catalog") ? { results: [report] }
-    : url.endsWith("/report-schedules") || url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
+    : url.includes("/report-schedules?") ? { count: 0, next: null, previous: null, results: [] } : url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
 });
 function panel() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -68,7 +68,7 @@ it("shows readable grain labels and keeps the API values", async () => {
   request.mockImplementation((url: string) => Promise.resolve(url.endsWith("/catalog")
     ? { results: [{ ...report, grains: ["day", "week", "month"] }] } : { rows: [], typed_rows: [] }));
   panel();
-  const grain = await screen.findByRole("combobox", { name: "Grain" });
+  const grain = await screen.findByRole("combobox", { name: "Group by" });
   expect(screen.getByRole("option", { name: "Day" })).toHaveValue("day");
   expect(screen.getByRole("option", { name: "Week" })).toHaveValue("week");
   expect(screen.getByRole("option", { name: "Month" })).toHaveValue("month");
@@ -78,14 +78,14 @@ it("shows readable grain labels and keeps the API values", async () => {
 
 it("opens on the Summary report when the catalog lists it", async () => {
   request.mockImplementation((url: string) => Promise.resolve(url.endsWith("/catalog") ? { results: [report, { ...report, key: "summary", title: "Summary", summary: true, exportable: false }] }
-    : url.endsWith("/report-schedules") || url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
+    : url.includes("/report-schedules?") ? { count: 0, next: null, previous: null, results: [] } : url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
   panel();
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Report" })).toHaveValue("summary"));
 });
 it("shows a catalog failure inline with Retry and keeps the page rendering", async () => {
   let fail = true;
   request.mockImplementation((url: string) => url.endsWith("/catalog") ? (fail ? Promise.reject(new Error("boom")) : Promise.resolve({ results: [report] }))
-    : Promise.resolve(url.endsWith("/report-schedules") || url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
+    : Promise.resolve(url.includes("/report-schedules?") ? { count: 0, next: null, previous: null, results: [] } : url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));
   panel();
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load reports");
   expect(screen.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();

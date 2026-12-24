@@ -1,19 +1,21 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText, OverflowMenu, RelativeTime, StatusPill } from "../../../components/ui";
+import { Pagination } from "../../../components/ui/Pagination";
 import { isRetryable } from "../../../lib/api/errors";
+import { usePaginatedQuery } from "../../../lib/usePaginatedQuery";
 import type { ReportCatalogItem } from "./operationsReportsConfig";
 import { emptyScheduleForm, ReportScheduleForm, scheduleToForm } from "./ReportScheduleForm";
 import {
   cadences, comparisonOptions, createSchedule, deliveryStatusLabel,
   deleteSchedule,
   listChatDestinations,
-  listSchedules,
   reportScheduleKeys,
   runScheduleNow,
   scheduleErrorText,
+  schedulesPath,
   updateSchedule,
   type ReportDelivery,
   type ReportSchedule,
@@ -29,7 +31,8 @@ const when = (value: string | null) => (value ? <RelativeTime date={value} /> : 
 /** Recurring exports. `reports` is the catalog already filtered to exportable + available. */
 export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: number; reports: ReportCatalogItem[] }) {
   const client = useQueryClient();
-  const schedules = useQuery({ queryKey: reportScheduleKeys.list(makerspaceId), queryFn: () => listSchedules(makerspaceId) });
+  const schedules = usePaginatedQuery<ReportSchedule>({ key: [...reportScheduleKeys.list(makerspaceId)], path: schedulesPath(makerspaceId),
+    resetKey: String(makerspaceId) });
   const destinations = useQuery({
     queryKey: reportScheduleKeys.destinations(makerspaceId),
     queryFn: () => listChatDestinations(makerspaceId),
@@ -85,15 +88,15 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       {schedules.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {schedules.isError ? <ErrorText message={scheduleErrorText(schedules.error, t`Could not load schedules.`)}
         onRetry={isRetryable(schedules.error) ? () => void schedules.refetch() : undefined} /> : null}
-      {schedules.data?.length === 0 ? <EmptyState message={t`No schedules yet. Create your first scheduled report.`} /> : null}
-      {schedules.data?.map((schedule) => (
+      {schedules.data && schedules.count === 0 ? <EmptyState message={t`No schedules yet. Create your first scheduled report.`} /> : null}
+      {schedules.results.map((schedule) => (
         <div key={schedule.id} className="border-t border-line py-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-ink">{title(schedule.report_key)}</p>
               <p className="text-xs text-muted">
                 {[cadences().find(([value]) => value === schedule.cadence)?.[1], schedule.format.toUpperCase(), reportFieldLabel(schedule.grain)].filter(Boolean).join(" · ")}
-                {schedule.filters?.window_days ? t` · last ${ph({ windowDays: schedule.filters.window_days })} days` : ""}
+                {schedule.filters?.window_days ? ` · ${plural(ph({ windowDays: Number(schedule.filters.window_days) }), { one: "last day", other: "last # days" })}` : ""}
                 {destinationLabel(schedule.destination) ? ` · ${destinationLabel(schedule.destination)}` : ""}
                 {schedule.recipient_emails.length ? ` · ${schedule.recipient_emails.join(", ")}` : ""}
                 {schedule.recipient_roles?.length ? t` · roles: ${ph({ recipientRoles: schedule.recipient_roles.join(", ") })}` : ""}
@@ -142,6 +145,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
           ) : null}
         </div>
       ))}
+      <Pagination page={schedules.page} totalPages={schedules.totalPages} count={schedules.count} pageSize={schedules.pageSize} onChange={schedules.setPage} />
       <div className="mt-4 border-t border-line pt-4">
         {creating ? (
           <ReportScheduleForm

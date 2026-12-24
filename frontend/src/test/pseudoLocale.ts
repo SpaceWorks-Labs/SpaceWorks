@@ -4,7 +4,8 @@
 import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 
-export const PSEUDO_LOCALE = "x-pseudo";
+// A valid language tag: `plural` asks Intl for this locale's rules, and Intl refuses "x-pseudo".
+export const PSEUDO_LOCALE = "en-x-pseudo";
 
 /** The pseudo translation of an English source message: "Reason" -> "[[Reason]]". */
 export const pseudo = (message: string) => `[[${message}]]`;

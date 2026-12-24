@@ -71,12 +71,11 @@ export const reportScheduleKeys = {
   destinations: (makerspaceId: number) => ["notification-destinations", makerspaceId] as const,
 };
 
-export function listSchedules(makerspaceId: number) {
-  return staffRequest<ReportSchedule[]>(`/admin/makerspaces/${makerspaceId}/report-schedules`);
-}
+/** The list is a page (`usePaginatedQuery`), like every list endpoint. */
+export const schedulesPath = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/report-schedules`;
 
 export function createSchedule(makerspaceId: number, input: ReportScheduleInput) {
-  return staffRequest<ReportSchedule>(`/admin/makerspaces/${makerspaceId}/report-schedules`, {
+  return staffRequest<ReportSchedule>(schedulesPath(makerspaceId), {
     method: "POST",
     body: JSON.stringify(input),
   });

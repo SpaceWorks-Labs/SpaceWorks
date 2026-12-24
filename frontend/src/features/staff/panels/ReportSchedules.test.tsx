@@ -51,7 +51,7 @@ function route(path: string, options?: RequestInit) {
   if (options?.method === "POST" || options?.method === "PATCH") return Promise.resolve({ ...schedule, id: 4 });
   if (options?.method === "DELETE") return Promise.resolve(undefined);
   if (path.endsWith("/notification-destinations")) return Promise.resolve(destinations);
-  if (path.endsWith("/report-schedules")) return Promise.resolve([schedule]);
+  if (path.includes("/report-schedules?")) return Promise.resolve({ count: 1, next: null, previous: null, results: [schedule] });
   return Promise.resolve([]);
 }
 
@@ -95,6 +95,25 @@ describe("ReportSchedules", () => {
       fireEvent.click(screen.getByRole("button", { name: "Run now" }));
       expect(await screen.findByRole("status")).toHaveTextContent(pseudo("Sent"));
     } finally { restore(); }
+  });
+
+  it("pages through the schedules the server sends one page at a time", async () => {
+    const other = { ...schedule, id: 40, report_key: "payment-reconciliation" };
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => path.includes("/report-schedules?")
+      ? Promise.resolve({ count: 25, next: null, previous: null, results: path.includes("page=2") ? [other] : [schedule] })
+      : route(path, options));
+    renderPanel();
+    expect(await screen.findByText("Most lent")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Payment reconciliation")).toBeVisible();
+    expect(screen.queryByText("Most lent")).toBeNull();
+  });
+
+  it("says so when no schedule exists yet", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/report-schedules?")
+      ? { count: 0, next: null, previous: null, results: [] } : []));
+    renderPanel();
+    expect(await screen.findByText("No schedules yet. Create your first scheduled report.")).toBeVisible();
   });
 
   it("reports a skipped run instead of a raw 409", async () => {

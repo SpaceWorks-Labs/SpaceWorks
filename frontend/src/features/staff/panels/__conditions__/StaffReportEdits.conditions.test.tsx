@@ -218,7 +218,7 @@ it("cancels schedule deletion and retries only the outage inside confirmation", 
     new StructuredApiError(403, { code: "permission_denied", detail: "You cannot delete this schedule." })];
   request.mockImplementation(async (path, init) => {
     if (init?.method === "DELETE") throw errors.shift();
-    return path.endsWith("/report-schedules") ? [schedule] : [];
+    return path.includes("/report-schedules?") ? { count: 1, next: null, previous: null, results: [schedule] } : [];
   });
   const { client, invalidate } = mount(<ReportSchedules makerspaceId={7} reports={[reportItem("most-lent", { title: "Most lent" })]} />);
   const open = async () => {

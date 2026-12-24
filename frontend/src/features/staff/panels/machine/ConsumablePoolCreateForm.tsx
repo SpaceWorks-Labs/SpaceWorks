@@ -144,9 +144,9 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
         onSelect={(color, colorHex) => setPool((current) => ({ ...current, color, colorHex }))}
       />
       <div className="flex flex-wrap items-center gap-2">
+        {/* The label carries the state, as in SharedConsumablesSection: aria-pressed on top would say it twice. */}
         <button
-          aria-pressed={pool.isPublic}
-          className={pool.isPublic ? "desk-button-success" : "desk-button-warn"}
+          className={pool.isPublic ? "desk-button-warn" : "desk-button-success"}
           type="button"
           onClick={() => setPool({ ...pool, isPublic: !pool.isPublic })}
         >

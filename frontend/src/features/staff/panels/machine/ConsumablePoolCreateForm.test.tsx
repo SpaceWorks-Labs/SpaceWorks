@@ -70,6 +70,15 @@ beforeEach(() => {
 });
 
 describe("ConsumablePoolCreateForm", () => {
+  it("says the visibility once, in the button's own words (screens-02b F27)", () => {
+    renderForm(printerType);
+    const button = screen.getByRole("button", { name: /(Visible to|Hidden from) requesters/ });
+    expect(button).not.toHaveAttribute("aria-pressed");
+    const before = button.textContent;
+    fireEvent.click(button);
+    expect(button.textContent).not.toBe(before);
+  });
+
   it("selects a named tile and submits its most recent pool hex separately", async () => {
     const { container } = renderForm(printerType);
 

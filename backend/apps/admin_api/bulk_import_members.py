@@ -18,7 +18,7 @@ from datetime import date, datetime
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from apps.payments.tax.gstin import PATTERN as GSTIN_PATTERN, STATE_NAMES
+from apps.payments.tax.gstin import PATTERN as GSTIN_PATTERN, STATE_NAMES, normalize as normalize_gstin
 
 _STATE_CODES = {name.casefold(): code for code, name in STATE_NAMES.items()}
 
@@ -69,7 +69,7 @@ def normalise(row, mapping):
     email = _text(row, mapping, "email").lower()
     state = _text(row, mapping, "state_code")
     state_code = _STATE_CODES.get(state.casefold(), state.zfill(2) if state else "")
-    gstin = _text(row, mapping, "gstin").upper()
+    gstin = normalize_gstin(_text(row, mapping, "gstin"))
     out = {"name": _text(row, mapping, "name")[:200], "email": email,
            "phone": _PHONE.sub("", _text(row, mapping, "phone"))[:32],
            "member_number": _text(row, mapping, "member_number")[:40], "plan": _text(row, mapping, "plan"),
@@ -79,7 +79,8 @@ def normalise(row, mapping):
     errors = []
     if state_code and state_code not in STATE_NAMES:
         errors.append("state_code_invalid")
-    if gstin and (not GSTIN_PATTERN.fullmatch(gstin) or gstin[:2] not in STATE_NAMES):
+    if gstin and (not GSTIN_PATTERN.fullmatch(gstin) or gstin[:2] not in STATE_NAMES
+                  or (state_code and gstin[:2] != state_code)):  # the record form refuses the pair
         errors.append("gstin_invalid")
     try:
         validate_email(email)

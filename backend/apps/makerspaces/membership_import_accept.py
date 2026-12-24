@@ -57,8 +57,9 @@ def accept_import(user, makerspace, row, imported):
     if imported.state_code or imported.gstin or imported.staff_notes:
         record = MembershipRecord.objects.filter(membership=membership).first() or MembershipRecord(
             makerspace=makerspace, membership=membership)
-        record.state_code = record.state_code or imported.state_code
-        record.gstin = record.gstin or imported.gstin
+        state_code, gstin = record.state_code or imported.state_code, record.gstin or imported.gstin
+        if not (state_code and gstin and gstin[:2] != state_code):  # never join two states on one record
+            record.state_code, record.gstin = state_code, gstin
         record.staff_notes = record.staff_notes or imported.staff_notes
         record.save()
     imported.status, imported.membership, imported.accepted_at = (

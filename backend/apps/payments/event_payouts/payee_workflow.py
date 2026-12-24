@@ -28,8 +28,10 @@ def projection(row):
 
 
 def open_correction(row):
-    """What finance last asked the owner to correct, until they send new details (a new revision has no reviews)."""
-    if row is None or row.state != "current" or row.verified_at:
+    """What finance last asked the owner to correct, until they send new details (a new revision has no reviews).
+
+    A cancelled or paid payout takes no new details, so nothing is asked any more (api-contract-r2 F8)."""
+    if row is None or row.state != "current" or row.verified_at or row.obligation.state != "open":
         return None
     latest = row.reviews.order_by("-sequence").first()
     if latest is None or latest.kind != "correction_requested":

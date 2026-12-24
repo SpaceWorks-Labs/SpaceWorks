@@ -41,7 +41,8 @@ def review(kind, note=""):
 def payee(*reviews, **changes):
     newest_first = list(reversed(reviews))
     values = {"pk": UUID(int=7), "version": 2, "state": "current", "country": "IN", "method": "cash", "template_key": "cash",
-              "template_version": 1, "details": '{"holder_name": "Private owner"}', "verified_at": None, "purge_due_at": None}
+              "template_version": 1, "details": '{"holder_name": "Private owner"}', "verified_at": None, "purge_due_at": None,
+              "obligation": SimpleNamespace(state="open")}
     return SimpleNamespace(**{**values, **changes}, reviews=SimpleNamespace(
         order_by=lambda *_: SimpleNamespace(first=lambda: newest_first[0] if newest_first else None)))
 
@@ -67,7 +68,8 @@ def test_the_owner_reads_what_finance_asked_them_to_correct(monkeypatch):
 
 def test_an_answered_or_absent_request_is_not_shown(monkeypatch):
     asked = review("correction_requested", "Old request")
-    for row in (payee(), payee(asked, state="superseded"), payee(asked, review("verified"), verified_at="2036-01-01T00:00:00Z")):
+    for row in (payee(), payee(asked, state="superseded"), payee(asked, review("verified"), verified_at="2036-01-01T00:00:00Z"),
+                payee(asked, obligation=SimpleNamespace(state="cancelled")), payee(asked, obligation=SimpleNamespace(state="settled"))):
         assert owner_context(monkeypatch, row)["payee"]["correction"] is None
     answer = owner_context(monkeypatch, None)
     assert answer["payee"] == {"state": "payee_not_requested"}

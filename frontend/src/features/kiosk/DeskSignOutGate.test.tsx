@@ -27,7 +27,7 @@ const wait = async (ms: number) => { act(() => { vi.advanceTimersByTime(ms); });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
-  localStorage.clear(); sessionStorage.clear(); releaseDeskSignOut();
+  releaseDeskSignOut(); localStorage.clear(); sessionStorage.clear(); // a release writes the sign-out number
   vi.stubGlobal("fetch", vi.fn((url: string) => String(url).endsWith("/auth/logout") ? signOutAnswer()
     : Promise.resolve(new Response(JSON.stringify({ access: TOKEN }), { status: 200 }))));
   Object.defineProperty(window, "location", { configurable: true, value: { ...real, origin: real.origin, href: real.href, pathname: "/events", search: "", replace, reload } });
@@ -96,6 +96,32 @@ it("locks a second tab, drops the access it holds, and reloads it when the first
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: PENDING, newValue: null })); });
   await settle();
   expect(replace).toHaveBeenCalledWith("/kiosk/lab");
+});
+
+it.each(["pageshow", "visibilitychange"])("hides a page the browser kept from before the sign-out, on %s (screens-09-r3 F1)", async event => {
+  setAccessToken(TOKEN, "person");
+  show("/member");
+  expect(screen.getByText("Private page")).toBeVisible();
+  // Another page of this tab, or another tab, signed the person out while this one was frozen: no storage event, no mark.
+  localStorage.setItem("spaceworks.desk-signed-out", "41 /kiosk/lab");
+  act(() => { if (event === "pageshow") window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); else document.dispatchEvent(new Event(event)); });
+  expect(screen.queryByText("Private page")).toBeNull();
+  await settle();
+  expect(getAccessToken("person")).toBe("");
+  expect(replace).toHaveBeenCalledWith("/kiosk/lab");
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
+it("counts every confirmed sign-out at the desk, and none on a person's own device (screens-09-r3 F1)", async () => {
+  const count = () => localStorage.getItem("spaceworks.desk-signed-out");
+  signOutAnswer = answer(204);
+  await logout("person");
+  expect(count()).toBeNull();
+  sessionStorage.setItem("spaceworks.public-desk", "/kiosk/lab");
+  await logout("person");
+  expect(count()).toBe("1 /kiosk/lab");
+  await logout("person");
+  expect(count()).toBe("2 /kiosk/lab");
 });
 
 it("ignores a refresh that was already on its way when the sign-out started", async () => {

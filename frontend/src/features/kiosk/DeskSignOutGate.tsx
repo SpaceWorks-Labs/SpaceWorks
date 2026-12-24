@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { useLocation } from "react-router-dom";
 import { CenteredCardLayout } from "../../components/layouts";
 import { clearAccessToken } from "../../lib/api/sessionTokens";
-import { pendingDeskSignOut, subscribeDeskSignOut } from "../../lib/api/deskSignOut";
+import { deskSignedOutSinceLoad, pendingDeskSignOut, subscribeDeskSignOut } from "../../lib/api/deskSignOut";
 import { isStationPath, returnToDesk, signOutDesk } from "./publicDesk";
 
 const RETRY_MS = 15_000;
@@ -12,6 +12,8 @@ const RETRY_MS = 15_000;
  *  the next person could use; the sign-out is repeated until the server confirms it (decision 2243). */
 export function DeskSignOutGate({ children }: { children: ReactNode }) {
   const pending = useSyncExternalStore(subscribeDeskSignOut, pendingDeskSignOut);
+  // This page was loaded before somebody was signed out here, so it may still show them (screens-09-r3 F1).
+  const outdated = useSyncExternalStore(subscribeDeskSignOut, deskSignedOutSinceLoad);
   // A staffed station has its own lock and may hold unsent handovers, so it is neither covered nor reloaded.
   const station = isStationPath(useLocation().pathname);
   const [trying, setTrying] = useState(true);
@@ -20,6 +22,7 @@ export function DeskSignOutGate({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(false);
   const inFlight = useRef(false);
   const lastDesk = useRef(pending);
+  const leaving = useRef(false);
   const attempt = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true; setTrying(true);
@@ -40,10 +43,14 @@ export function DeskSignOutGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     setLocked(!station && (pending !== null || lastDesk.current !== null));
     if (pending) { lastDesk.current = pending; return; }
-    if (lastDesk.current && !station) returnToDesk(lastDesk.current);
+    const desk = lastDesk.current ?? outdated;
     lastDesk.current = null;
-  }, [pending, station]);
-  if (station || (!waiting && !locked)) return children;
+    if (!desk || station || leaving.current) return;
+    leaving.current = true;
+    void clearAccessToken("person");
+    returnToDesk(desk);
+  }, [pending, station, outdated]);
+  if (station || (!waiting && !locked && outdated === null)) return children;
   return <CenteredCardLayout media={{ icon: "Lock", tone: "warn" }} title={t`Signing out the last person`}
     body={!failed ? t`One moment. This shared screen opens again when it is done.`
       : <p role="alert">{t`This shared screen stays locked, because the last person's sign-out could not be confirmed. Check the connection. It tries again by itself and opens when the sign-out is confirmed.`}</p>}

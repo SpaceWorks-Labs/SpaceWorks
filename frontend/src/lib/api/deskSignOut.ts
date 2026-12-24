@@ -5,6 +5,10 @@ import { readSession, readStorage, removeStorage, writeStorage } from "../safeSt
 // localStorage, so a reload, a restart or a second tab sees it too. Only the public desk sets it; a person's own phone never does.
 export const DESK_KEY = "spaceworks.public-desk";
 const PENDING_KEY = "spaceworks.desk-sign-out";
+// "<number> <desk>" of the last confirmed sign-out. A page that the browser froze or kept in memory gets no `storage` event,
+// and the mark above is gone again by then; the number still tells it that somebody was signed out since it was loaded.
+const DONE_KEY = "spaceworks.desk-signed-out";
+const doneAtLoad = readStorage(DONE_KEY);
 let held: string | null = null; // storage is full or blocked: at least this page stays locked
 const listeners = new Set<() => void>();
 const notify = () => { listeners.forEach(listener => listener()); };
@@ -19,8 +23,16 @@ export function holdDeskSignOut(desk: string) {
   notify();
 }
 
+/** The desk that signed somebody out after this page was loaded, or null. */
+export function deskSignedOutSinceLoad(): string | null {
+  const done = readStorage(DONE_KEY);
+  return done && done !== doneAtLoad ? done.slice(done.indexOf(" ") + 1) : null;
+}
+
 /** Only a sign-out the server confirmed may call this. */
 export function releaseDeskSignOut() {
+  const desk = pendingDeskSignOut();
+  if (desk) writeStorage(DONE_KEY, `${(Number.parseInt(readStorage(DONE_KEY), 10) || 0) + 1} ${desk}`);
   held = null;
   removeStorage(PENDING_KEY);
   notify();
@@ -37,5 +49,13 @@ export function subscribeDeskSignOut(listener: () => void) {
   };
   listeners.add(listener);
   window.addEventListener("storage", storage);
-  return () => { listeners.delete(listener); window.removeEventListener("storage", storage); };
+  // Back from the browser's memory, or from a frozen tab: look again before the page is used.
+  window.addEventListener("pageshow", listener);
+  document.addEventListener("visibilitychange", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", storage);
+    window.removeEventListener("pageshow", listener);
+    document.removeEventListener("visibilitychange", listener);
+  };
 }

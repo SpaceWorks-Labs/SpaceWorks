@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { OutageImpact } from "./ServiceStateDialog";
+import { OutageImpact, ServiceStateDialog } from "./ServiceStateDialog";
+import type { IssueDetail } from "./repairsApi";
 
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest }));
@@ -39,4 +40,20 @@ it("says so when nothing is booked and says the check failed, with a retry, when
   api.staffRequest.mockResolvedValueOnce({ already_out_of_service: false, booking_count: 1, bookings: [], events: [], other_event_bookings: 0 });
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("1 pending or confirmed booking falls in this time.")).toBeVisible();
+});
+
+it.each([
+  ["Block new bookings", "out_of_service:block", "Room 1 is out of service."],
+  ["Only warn", "out_of_service:warn", "Room 1 is out of service. New bookings are still possible and show a warning."],
+  ["", "in_service", "Room 1 is back in service."],
+])("says the result in words, never as a code: %s (screens-04-r2 F6)", async (mode, state, text) => {
+  api.staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST"
+    ? { state, outage_id: 1, affected_bookings: mode ? [{ id: 8, starts_at: "2026-11-20T10:00:00Z", ends_at: "2026-11-20T12:00:00Z", status: "no_show" }] : [] }
+    : { already_out_of_service: false, booking_count: 0, bookings: [], events: [], other_event_bookings: 0 });
+  render(<QueryClientProvider client={new QueryClient()}><ServiceStateDialog makerspaceId={4} onClose={() => {}}
+    issue={{ id: 1, title: "Leak", subject_type: "bookable_space", subject_id: 6, subject_label: "Room 1" } as IssueDetail} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("radio", { name: mode || "Back in service" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText(text)).toBeVisible();
+  if (mode) expect(screen.getByText(/\(No-show\)/)).toBeVisible();
 });

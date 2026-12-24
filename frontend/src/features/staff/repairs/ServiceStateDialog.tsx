@@ -1,11 +1,12 @@
-import { formatLocale } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock, Modal, SegmentedControl } from "../../../components/ui";
+import { AffectedBookingRow, AffectedBookings } from "./AffectedBookings";
 import { useRoomOutageImpact, useServiceState, type IssueDetail, type ServiceStateResult } from "./repairsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 function iso(value: string) {
   const date = value ? new Date(value) : null;
@@ -22,7 +23,7 @@ export function OutageImpact({ makerspaceId, roomId, back }: { makerspaceId: num
   return <section className="grid gap-1 rounded-md border border-line p-2 text-sm" aria-label={t`Outage impact`}>
     {impact.data.already_out_of_service ? <p role="alert">{t`This room is already out of service.`}</p> : null}
     <p>{count ? plural(count, { one: "# pending or confirmed booking falls in this time.", other: "# pending or confirmed bookings fall in this time." }) : t`No bookings fall in this time.`}</p>
-    {impact.data.bookings.map(row => <p key={row.id}>#{row.id} · {new Date(row.starts_at).toLocaleString(formatLocale())} ({row.status})</p>)}
+    {impact.data.bookings.map(row => <AffectedBookingRow key={row.id} row={row} />)}
     {events.length ? <><p className="font-semibold">{t`Events using this room`}</p>
       <ul className="grid gap-1">{events.map(row => <li key={row.event_id}>{row.title}</li>)}</ul></> : null}
     {other ? <p>{plural(other, { one: "# more booking holds the room for an event you cannot see.", other: "# more bookings hold the room for events you cannot see." })}</p> : null}
@@ -43,14 +44,15 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
   const [mode, setMode] = useState<"block" | "warn">("block");
   const [quantity, setQuantity] = useState("1");
   const [result, setResult] = useState<ServiceStateResult | null>(null);
+  useUnsavedWork(!result && back !== "");
   const room = issue.subject_type === "bookable_space";
   const counted = issue.subject_type === "inventory_product";
   return <Modal open title={t`In or out of service`} onClose={onClose}>
     {result ? <div className="grid gap-3">
-      <p>{t`Done: ${ph({ subjectLabel: issue.subject_label })} is now ${ph({ state: result.state.replace(/[_:]/g, " ") })}.`}</p>
-      {result.affected_bookings.length ? <div className="grid gap-1"><p className="font-semibold">{t`Bookings inside the outage`}</p>
-        {result.affected_bookings.map(row => <p key={row.id} className="text-sm">#{row.id} · {new Date(row.starts_at).toLocaleString(formatLocale())} ({row.status})</p>)}
-        <p className="text-sm text-muted">{t`Their bookers were emailed. Cancel or keep each one from the Bookings tab.`}</p></div> : null}
+      <p>{direction === "in" ? t`${ph({ subjectLabel: issue.subject_label })} is back in service.`
+        : result.state === "out_of_service:warn" ? t`${ph({ subjectLabel: issue.subject_label })} is out of service. New bookings are still possible and show a warning.`
+          : t`${ph({ subjectLabel: issue.subject_label })} is out of service.`}</p>
+      <AffectedBookings bookings={result.affected_bookings} />
       <div className="flex justify-end"><button type="button" className="desk-button-primary" onClick={onClose}>{t`Done`}</button></div>
     </div> : <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();

@@ -31,6 +31,22 @@ function sendAdvice(row: IssueDetail["dispatches"][number]) {
   return "";
 }
 
+/** Why a message failed (`apps/maintenance/repairs/channels.py`, `dispatch.py`); "" when the code says nothing useful. */
+function failureReason(code: string) {
+  if (/^(telegram|whatsapp|sms)_off$/.test(code)) return t`this channel is switched off for the space`;
+  if (/^(telegram|whatsapp|sms)_unconfigured$/.test(code)) return t`this channel is not set up`;
+  switch (code) {
+    case "whatsapp_template_missing": return t`no WhatsApp template is chosen for this message`;
+    case "template_rejected": case "invalid_template_parameters": return t`WhatsApp refused the message template`;
+    case "email_not_sent": return t`the email could not be sent`;
+    case "connection_failed": return t`the message service could not be reached`;
+    case "issue_not_open": return t`the repair was no longer open`;
+    case "consent_withdrawn": return t`the technician can no longer be reached this way`;
+    case "sender_not_allowed": return t`the sender no longer manages this repair`;
+    default: return "";
+  }
+}
+
 /** Only a real failure is red: a message still on its way, or one with no answer yet, says so. */
 function sendStatus(row: IssueDetail["dispatches"][number]) {
   if (row.status === "delivered") return { tone: "success" as const, label: t`Sent` };
@@ -40,7 +56,8 @@ function sendStatus(row: IssueDetail["dispatches"][number]) {
   if (row.status === "sending" || row.failure_code === "email_pending") {
     return { tone: "warn" as const, label: t({ id: "staff.repairs.send.unconfirmed", message: "Not confirmed" }) };
   }
-  return { tone: "danger" as const, label: row.failure_code ? t`Failed: ${ph({ failureCode: row.failure_code.replace(/_/g, " ") })}` : t`Failed` };
+  const reason = failureReason(row.failure_code);
+  return { tone: "danger" as const, label: reason ? t`Failed: ${reason}` : t`Failed` };
 }
 
 /** The issue's record: the report, photos, who works it, the quote, parts, sends and the full history. */

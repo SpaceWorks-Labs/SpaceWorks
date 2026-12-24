@@ -22,5 +22,23 @@ it("shows a waiting message as waiting and only a real failure as failed (backen
   expect(screen.getByText("This has waited for more than an hour. The email log shows what holds it back.")).toBeVisible();
   expect(screen.getAllByText(/^Failed/)).toHaveLength(2);
   expect(screen.getByText("It never left. You can send it again.")).toBeVisible();
-  expect(screen.getByText("Failed: email not sent")).toBeVisible();
+  expect(screen.getByText("Failed: the email could not be sent")).toBeVisible();
+});
+
+it.each([
+  ["telegram_off", "Failed: this channel is switched off for the space"],
+  ["sms_unconfigured", "Failed: this channel is not set up"],
+  ["whatsapp_template_missing", "Failed: no WhatsApp template is chosen for this message"],
+  ["template_rejected", "Failed: WhatsApp refused the message template"],
+  ["connection_failed", "Failed: the message service could not be reached"],
+  ["issue_not_open", "Failed: the repair was no longer open"],
+  ["consent_withdrawn", "Failed: the technician can no longer be reached this way"],
+  ["sender_not_allowed", "Failed: the sender no longer manages this repair"],
+  ["http_418_teapot", "Failed"],
+])("says why a message failed, never its code: %s (screens-04-r2 F6)", (code, text) => {
+  const issue = { id: 9, area: "machines", subject_type: "machine", subject_id: 2, subject_label: "Laser A", title: "Lens",
+    state: "assigned", viewer_role: "manager", assignees: [], events: [], photos: [], parts: [], created_at: "2026-12-01T10:00:00Z",
+    dispatches: [send(1, "failed", code)] } as unknown as IssueDetail;
+  render(<MemoryRouter><IssueRecord issue={issue} /></MemoryRouter>);
+  expect(screen.getByText(text)).toBeVisible();
 });

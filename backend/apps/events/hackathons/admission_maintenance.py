@@ -1,5 +1,6 @@
 """Scheduled expiry and FIFO promotion; G registers source-gated task entry points."""
 from contextlib import ExitStack, contextmanager
+from datetime import timedelta
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -11,7 +12,7 @@ from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .admission_errors import fail
 from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
-from .admission_transactions import CommandContext, admission_enabled, lock_accounts, lock_domain_parents, record
+from .admission_transactions import CommandContext, admission_enabled, lock_accounts, lock_domain_parents, notice, record
 from .capacity_admission import occupancy
 
 
@@ -73,6 +74,39 @@ def expire_due(*, event_id, limit=100):
         from .admission_promotion import promote_after_release
         promote_after_release(ctx)
     return expired
+
+
+# The sweep runs every few minutes, so an offer this far past its deadline was never swept.
+MISSED_AFTER = timedelta(hours=1)
+FRESH_PERIOD = timedelta(hours=48)
+
+
+def renew_missed_offers(*, event_id):
+    """Decision 2316: an offer that ran out while nothing swept gets a fresh short period and a notice."""
+    from .admission_rsvp import subject_applications_locked
+    with maintenance_boundary(event_id) as ctx:
+        now = timezone.now()
+        if ctx.event.status != "published" or now >= ctx.event.ends_at:
+            return 0
+        # No limit: an offer left for a later run would be expired by this one.
+        missed = list(HackathonApplication.objects.filter(event=ctx.event, state="offered",
+            rsvp_due_at__lte=now - MISSED_AFTER).order_by("rsvp_due_at", "pk"))
+        renewed = set()
+        for app in missed:
+            if app.pk in renewed:
+                continue
+            cohort, applications = subject_applications_locked(app)
+            if not cohort:
+                applications = [HackathonApplication.objects.select_for_update().get(pk=app.pk)]
+            if any(a.state != "offered" for a in applications):
+                continue
+            for item in applications:
+                item.rsvp_due_at, item.version = now + FRESH_PERIOD, item.version + 1
+                item.save()
+                record(ctx, "rsvp_extended", item, reason_code="sweep_missed", version=item.version)
+                notice(ctx, item, "rsvp_extended")
+                renewed.add(item.pk)
+        return len(renewed)
 
 
 def promotion_preview(*, event, config):

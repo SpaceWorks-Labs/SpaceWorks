@@ -46,6 +46,7 @@ NOTICE_RENDERER = "apps.events.hackathons.admission_notifications.render_notice"
 TASK_ENTRY_POINTS = (
     "apps.events.hackathons.admission_maintenance.expire_due",
     "apps.events.hackathons.admission_maintenance.resume_waitlist",
+    "apps.events.hackathons.admission_maintenance.renew_missed_offers",
     "apps.events.hackathons.admission_maintenance.freeze_closed_applications",
 )
 

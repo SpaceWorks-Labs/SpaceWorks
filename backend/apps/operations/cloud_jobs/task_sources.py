@@ -133,7 +133,7 @@ TASK_SOURCES = {
     A + "events.tasks_assets.sweep_asset_retention_task": platform(_RETENTION),
     A + "events.tasks_assets.sweep_asset_work_task": platform(_RETENTION),
     A + "events.tasks_contributions.sweep_contributor_maintenance_task": gated("events"),
-    A + "events.tasks_programme.sweep_admission_deadlines_task": gated("events.hackathons"),
+    A + "events.tasks_programme.sweep_admission_deadlines_task": gated("events.hackathons|events.applications"),
     A + "events.tasks_recovery.sweep_judging_notices_task": gated("events"),
     A + "events.tasks_recovery.sweep_print_cleanup_task": platform(_RETENTION),
     # Managed-only programme wrappers (CLOUD_PROGRAMMES) of the events entries above.

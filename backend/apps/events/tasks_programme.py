@@ -4,7 +4,6 @@ import logging
 
 from celery import shared_task
 
-from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.separability.registry import runtime_active
 from apps.operations.cloud_jobs import bounded
@@ -19,21 +18,24 @@ def sweep_admission_deadlines_task():
         return 0
     from .hackathons.admission_models import HackathonConfig
     from .hackathons.admission_maintenance import (
-        expire_due, freeze_closed_applications, resume_waitlist,
+        expire_due, freeze_closed_applications, renew_missed_offers, resume_waitlist,
     )
+    from .hackathons.admission_transactions import admission_enabled
 
     from apps.makerspaces.scheduled_scope import live_space_ids
     configs = servable_queryset(HackathonConfig.objects.filter(
-        enabled=True, event__makerspace_id__in=live_space_ids("events.hackathons"),
+        # Applications use the same engine as hackathons, so either switch needs the sweep.
+        enabled=True, event__makerspace_id__in=live_space_ids("events.hackathons|events.applications"),
     ), relation="event__makerspace").select_related("event__makerspace").order_by("event_id")
     processed = 0
     for config in bounded.page(configs, "event-admission-configs"):
-        if not feature_enabled(config.event.makerspace, "events.hackathons"):
+        if not admission_enabled(config.event.makerspace):
             continue
         try:
             # Each call establishes its own source/fence/domain boundary. No broker
             # or provider I/O runs while the domain transaction holds row locks.
             freeze_closed_applications(event_id=config.event_id, limit=100)
+            renew_missed_offers(event_id=config.event_id)  # decision 2316, before anything expires
             expire_due(event_id=config.event_id, limit=100)
             resume_waitlist(event_id=config.event_id)
             processed += 1

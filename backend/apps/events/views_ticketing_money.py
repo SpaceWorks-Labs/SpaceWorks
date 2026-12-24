@@ -13,6 +13,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.events import unit_scope
 from apps.accounts import rbac
 from apps.accounts.bare_lookup import get_or_bare_404
 from apps.accounts.tenant_refusal import has_staff_standing
@@ -92,6 +93,7 @@ class EventVenueFeeView(APIView):
     def get(self, request, pk):
         event = money_event(request.user, pk, feature="events.venue_fees")
         fee = get_object_or_404(EventVenueFee.objects.select_related("payer", "event__makerspace"), event=event)
+        unit_scope.require(request.user, event.makerspace_id, fee.payer_id)  # decision 2237
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 
     @extend_schema(tags=["Admin events"], summary="Set who pays the venue fee and how much",
@@ -112,6 +114,8 @@ class EventVenueFeeView(APIView):
                 if values.get("room_id") else None)
         organization = (get_or_bare_404(Organization, pk=values["organization_id"], makerspace_links__makerspace=event.makerspace)
                         if values.get("organization_id") else None)
+        for person in (payer.pk, *EventVenueFee.objects.filter(event=event).values_list("payer_id", flat=True)):
+            unit_scope.require(request.user, event.makerspace_id, person)  # new and present payer (2237)
         fee = configure(event, actor=request.user, payer=payer, organization=organization, room=room,
                         mode=values["mode"], basis=values["basis"], amount=values.get("amount"))
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
@@ -125,6 +129,8 @@ class EventVenueFeeChargeView(APIView):
     def post(self, request, pk):
         from .venue_fees import charge
         event = money_event(request.user, pk, feature="events.venue_fees")
+        for person in EventVenueFee.objects.filter(event=event).values_list("payer_id", flat=True):
+            unit_scope.require(request.user, event.makerspace_id, person)
         fee, _payment = charge(event, actor=request.user)
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 

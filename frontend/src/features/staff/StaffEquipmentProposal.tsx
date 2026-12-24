@@ -13,7 +13,8 @@ import { capabilityOn } from "../../lib/features";
 import { formatDate } from "../../lib/format";
 import { refusalCode, eligibilityMessage } from "../../lib/eligibilityCopy";
 import { EventsOnlyBadge } from "./eventEquipment/EventsOnlyBadge";
-import { PagePager } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
+import { ErrorBlock, PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -66,7 +67,12 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
     if ((!flags.events && body.event_registration_id) || (!flags.bookings && body.booking_id) || (!flags.loans && body.items) || (unverifiedKit && body.kit && (!flags.loans || !flags.consumables) && !knownKit) || (!flags.loans && !flags.consumables)) return;
     if (getSessionOwner(context) !== String(actor)) { setOpen(false); return; }
     setPending(true); setMessage("");
-    try { const result = await submitContextualStaff(tenant, body); if (intent.complete(scope, body)) { wasUncertain.current = false; setUncertain(false); setMessage(result.kind === "request" ? t`Equipment request submitted for review.` : t`Consumable plan saved. No stock was used.`); } }
+    try { const result = await submitContextualStaff(tenant, body); if (intent.complete(scope, body)) {
+      wasUncertain.current = false; setUncertain(false);
+      // The request is filed: an unchanged form would invite a second, identical one (screens-01b F10).
+      setSelected([]); setQuantities({}); setKit(null); setPurpose(""); setAddContext(false); setOtherTarget(null); setOtherParticipant(null);
+      setMessage(result.kind === "request" ? t`Equipment request submitted for review.` : t`Consumable plan saved. No stock was used.`);
+    } }
     catch (error) {
       const status = (error as { status?: number })?.status;
       if (status === 400 && !wasUncertain.current) {
@@ -91,7 +97,9 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
       {counterpartOn ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={addContext} disabled={pending || uncertain} onChange={event => { setAddContext(event.target.checked); setOtherTarget(null); setOtherParticipant(null); }} /> {domain === "event" ? t`Also link a booking` : t`Also link an event`}</label> : null}
       {counterpartOn && addContext && !pending && !uncertain ? <div className="grid gap-2"><Choices tenant={tenant} scope={scope} domain={domain === "event" ? "booking" : "event"} onSelect={id => { setOtherTarget(id); setOtherParticipant(null); }} />{domain === "booking" && otherTarget ? <Participants key={otherTarget} eventId={otherTarget} scope={scope} value={otherParticipant} onChange={setOtherParticipant} /> : null}</div> : null}
       <KitChoice scope={scope} staff={{ tenant, domain, resource: resourceId }} value={kit} onChange={setKit} disabled={pending || uncertain} consumableOnly={!availability.loans} />
-      {!availability.loans ? null : products.isPending ? <LogoLoader label={t`Loading equipment…`} size={48} className="min-h-16 py-3" /> : products.isError ? <p className="text-sm text-danger" role="alert">{t`Equipment is unavailable for your access.`}</p> : <>
+      {!availability.loans ? null : products.isPending ? <LogoLoader label={t`Loading equipment…`} size={48} className="min-h-16 py-3" /> : products.isError ? isRetryable(products.error)
+        ? <ErrorBlock error={products.error} resource={t`equipment`} onRetry={() => { void products.refetch(); }} />
+        : <p className="text-sm text-danger" role="alert">{t`Equipment is unavailable for your access.`}</p> : <>
         {!products.data.results.length ? <p className="text-sm text-muted">{t`No requestable equipment is listed for this person here.`}</p> : null}
         <ul className="grid gap-1" aria-label={t`Equipment`}>{products.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" disabled={pending || uncertain} checked={selected.includes(row.id)} onChange={event => setSelected(ids => event.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} /> {row.name}</label>{row.event_only ? <EventsOnlyBadge /> : null}{availabilityText(row) ? <span className="text-sm text-muted">{availabilityText(row)}</span> : null}{selected.includes(row.id) ? <label className="flex items-center gap-1 text-sm">{t`Quantity`}<input className="desk-input w-20" type="number" min={1} max={99} disabled={pending || uncertain} value={quantities[row.id] ?? 1} onChange={event => { const value = Math.min(99, Math.max(1, Math.trunc(Number(event.target.value) || 1))); setQuantities(previous => ({ ...previous, [row.id]: value })); }} /></label> : null}</li>)}</ul>
         <PagePager page={page} setPage={setPage} next={products.data.next} disabled={pending || uncertain} />

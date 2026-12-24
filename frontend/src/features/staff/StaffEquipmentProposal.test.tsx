@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 import { StaffEquipmentProposal } from "./StaffEquipmentProposal";
 import { PendingIntake, type StaffBody } from "../inventory/contextualIntake";
 import { StaffListContext } from "./StaffListContext";
@@ -151,7 +152,7 @@ it("submits an independently selected booking with the source event registration
     if (path.includes("equipment-request-products")) return Promise.resolve({ results: [{ id: 8, name: "Drill" }], next: null, previous: null });
     if (path.includes("equipment-kits")) return Promise.resolve({ results: [], next: null, previous: null });
     if (path.includes("/makerspaces/4/spaces/")) return Promise.resolve({ results: [{ id: 5, name: "Room" }], next: null, previous: null });
-    if (path.includes("/spaces/5/bookings/")) return Promise.resolve({ results: [{ id: 6 }], next: null, previous: null });
+    if (path.includes("/spaces/5/bookings/")) return Promise.resolve({ results: [{ id: 6, starts_at: "2026-10-05T10:00:00Z" }], next: null, previous: null });
     return Promise.resolve({ kind: "request", request_id: 10, status: "pending_approval", replayed: false });
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -159,7 +160,7 @@ it("submits an independently selected booking with the source event registration
   fireEvent.click(screen.getByRole("button", { name: "Propose equipment" }));
   fireEvent.click(screen.getByLabelText("Also link a booking"));
   fireEvent.click(await screen.findByRole("button", { name: "Room" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Booking #6" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Room · / }));
   fireEvent.click(await screen.findByLabelText("Drill"));
   fireEvent.change(screen.getByLabelText("Purpose"), { target: { value: "Workshop" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
@@ -242,4 +243,28 @@ it("shows stored availability and submits the chosen quantity", async () => {
   await waitFor(() => expect(mock.request.mock.calls.some(call => String(call[0]).endsWith("/equipment-requests/contextual"))).toBe(true));
   const call = mock.request.mock.calls.find(item => String(item[0]).endsWith("/equipment-requests/contextual"));
   expect(JSON.parse(String(call?.[1]?.body)).items).toEqual([{ product_id: 8, quantity: 2 }]);
+});
+
+it("starts empty after a sent request and offers Retry when the items fail to load (screens-01b F10)", async () => {
+  mock.owner = "1"; mock.request.mockReset();
+  let down = true;
+  mock.request.mockImplementation((path: string) => {
+    if (path.includes("equipment-request-products")) return down ? Promise.reject(new StructuredApiError(500, { detail: "down" }))
+      : Promise.resolve({ results: [{ id: 8, name: "Oscilloscope", event_only: false }], next: null, previous: null });
+    if (path.includes("equipment-kits")) return Promise.resolve({ results: [], next: null, previous: null });
+    return Promise.resolve({ kind: "request", request_id: 5, status: "pending_approval", replayed: false });
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <StaffListContext.Provider value={{ ownerName: "staff", canShare: false, actorId: 1, makerspace: { id: 4, enabled_modules: ["bookings", "staff_admin"], enabled_features: ["loans.enabled"] } }}>
+      <StaffEquipmentProposal tenant={4} domain="booking" resourceId={9} targetId={3} pendingOwner={new PendingIntake<StaffBody>()} /></StaffListContext.Provider></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Propose equipment" }));
+  const retry = await screen.findByRole("button", { name: /Retry|Try again/ });
+  expect(screen.queryByText("Equipment is unavailable for your access.")).toBeNull();
+  down = false;
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Oscilloscope/ }));
+  fireEvent.change(screen.getByLabelText("Purpose"), { target: { value: "Workshop" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+  await waitFor(() => expect(screen.getByLabelText("Purpose")).toHaveValue(""));
+  expect(screen.getByRole("checkbox", { name: /Oscilloscope/ })).not.toBeChecked();
 });

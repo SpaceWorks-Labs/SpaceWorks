@@ -17,7 +17,7 @@ keywords: choose space, switch makerspace, superadmin in space, audited, pii, pe
 
 Names, emails and phone numbers show masked for you until you open a window.
 
-1. On the banner, press **Open PII access**.
+1. On the banner, press **Open personal data access**.
 2. Type a reason (10 to 300 characters).
 3. Press **Open for 30 minutes**.
 4. Press **Close now** when you're done.

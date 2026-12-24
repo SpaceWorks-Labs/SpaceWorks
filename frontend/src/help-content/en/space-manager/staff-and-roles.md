@@ -18,7 +18,7 @@ Space Manager and Member are each held alone. Only the platform administrator gi
 
 ## Add someone
 
-1. Open **Users** (shown as **Staff & roles**) and press **Add staff**.
+1. Open **Staff & roles** and press **Add staff**.
 2. Under **Add by**, choose **A member of this space** and find them, or **Invite by email**.
 3. Tick their roles. For a Machine Manager or Technician, choose what they cover.
 4. Press **Grant roles** or **Send invitation**.

@@ -6,7 +6,7 @@ keywords: platform dashboard, problems, checks, usage, limits, scheduler, analyt
 ---
 1. Open **Platform dashboard**.
 2. Read the space counts and the delivery and usage totals.
-3. Check **Problems**: each check shows OK, warning or error. Press **Inspect** on any item.
+3. Check **Problems**: each check shows OK, warning or error. Press **Open in control panel** on any item to deal with it.
 4. Press **Run checks now** to check again. Checks also run every 15 minutes on their own.
 5. Review **Makerspace usage**, **Scheduler freshness** and **Analytics** to compare spaces.
 6. The **Backup status** rail links to the backup settings.

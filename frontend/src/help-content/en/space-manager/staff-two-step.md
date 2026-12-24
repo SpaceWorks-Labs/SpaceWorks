@@ -15,7 +15,7 @@ A person who gains a staff role sees a banner with the date their grace period e
 ## When someone loses their device
 
 1. Ask them to sign in with a recovery code, if they saved one.
-2. Otherwise, open **Users**, find the person and press **Reset authenticator**. Give a reason.
+2. Otherwise, open **Staff & roles**, find the person and press **Reset authenticator**. Give a reason.
 3. They enrol again at their next sign-in.
 
 > **Who can do this:** the Space Manager (or the platform administrator) resets a staff member's authenticator. Every staff member enrols themselves.

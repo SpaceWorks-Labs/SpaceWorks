@@ -8,7 +8,7 @@ Only you give, change or remove the Space Manager role.
 
 ## Give someone the Space Manager role
 
-1. Open **Users** (shown as **Staff & roles**) and pick the space.
+1. Open **Staff & roles** and pick the space.
 2. Use **Grant roles** for an existing member, or **Invite by email**.
 3. Tick **Space Manager** on its own; it can't be combined with other roles.
 4. Press **Save roles**.

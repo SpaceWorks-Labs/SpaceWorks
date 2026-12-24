@@ -8,7 +8,7 @@ actions: manage_machines, manage_printing
 ---
 ## The To-Buy list
 
-1. Open **To Buy** and press **Add item**: name, quantity, estimated cost and a link.
+1. Open **To buy** and press **Add item**: name, quantity, estimated cost and a link.
 2. Move it along with **Approve**, **Mark ordered** and **Mark received**, or simply **Mark bought** with the actual cost and the receipt.
 3. Press **Move to inventory** to put it on the shelf.
 

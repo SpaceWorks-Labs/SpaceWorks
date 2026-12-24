@@ -9,7 +9,7 @@ Damaged units land on the **To-be-fixed** shelf (the **Repair shelf** in the men
 
 ## Clear the shelf
 
-1. Open **To-be-fixed**.
+1. Open **Repair shelf**.
 2. For a unit that's mended, set the quantity and press **Repaired**. It's back in stock.
 3. For one that can't be saved, use **Scrap** from its menu and confirm.
 

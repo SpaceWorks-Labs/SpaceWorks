@@ -16,7 +16,7 @@ Organisation members can register for an event when the hosting space opens it t
 
 ## Analytics
 
-1. Choose **Org analytics**.
+1. Choose **Organization analytics**.
 2. **Choose an organization** and a **Report**.
 3. Read the **Organization total** and the **Breakdown by makerspace**.
 

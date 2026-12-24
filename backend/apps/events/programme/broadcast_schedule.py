@@ -133,10 +133,13 @@ def resume_scheduled_broadcasts():
     """G wires this task to periodic recovery; it also works after enqueue loss."""
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.makerspaces.servability import servable_q
+    from apps.operations.cloud_jobs import rotation
     # A closed space, or one with event broadcasts switched off, releases nothing; the rows wait (#183B).
+    # Another switch, or an error, can hold a row back as well, so each run takes the next ones in turn.
     due = EventBroadcast.objects.filter(servable_q("makerspace"), status="scheduled", available_at__lte=timezone.now(),
                                         makerspace_id__in=live_space_ids("events.broadcasts"))
-    rows = list(due.order_by("available_at", "pk").values_list("makerspace_id", "pk")[:200])
+    ids = rotation.take(due, "event-broadcast-schedule", 200)
+    rows = list(due.filter(pk__in=ids).order_by("available_at", "pk").values_list("makerspace_id", "pk"))
     counts = {"skipped": 0}
     recover_for_tenants(((space_id, (pk,)) for space_id, pk in rows),
         operation="event_broadcast_schedule", counts=counts, callback=release_due)

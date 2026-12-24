@@ -1,0 +1,48 @@
+"""Turns for scheduled sweeps that take a bounded batch of due rows.
+
+A sweep that always takes the first N due rows stops moving when those N fail, or have nothing to
+do, on every run: the rows behind them are never reached. Each run here starts after the last row
+the previous run took and comes round to the start, so every due row gets its turn.
+
+The place is kept in the shared cache. It is only a hint: when it is lost, the next run starts from
+the first row again. The rows themselves stay the durable work.
+"""
+from django.core.cache import cache
+
+from . import bounded
+
+
+def _key(label):
+    return f"sweep-turn:{label}"
+
+
+def take(rows, label, limit, *, field="pk"):
+    """Up to `limit` values of the unique column `field`, beginning after the last run's batch."""
+    after = cache.get(_key(label))
+    rows = rows.order_by(field)
+    ahead = rows if after is None else rows.filter(**{f"{field}__gt": after})
+    values = list(ahead.values_list(field, flat=True)[:limit])
+    if after is not None and len(values) < limit:
+        values += rows.filter(**{f"{field}__lte": after}).values_list(field, flat=True)[:limit - len(values)]
+    if values:
+        cache.set(_key(label), values[-1], timeout=None)
+    return values
+
+
+def batch(rows, label, limit):
+    """The same batch as a queryset of the rows."""
+    return rows.filter(pk__in=take(rows, label, limit)).order_by("pk")
+
+
+def turn(rows, label, limit):
+    """`batch` for a loop over `bounded.page`, which keeps its own cursor inside a free chunk."""
+    return rows.order_by("pk")[:limit] if bounded.active() else batch(rows, label, limit)
+
+
+def shift(label, size):
+    """0, 1, 2 ... `size` - 1 on successive runs: which of a few groups goes first."""
+    if size < 2:
+        return 0
+    step = (cache.get(_key(label)) or 0) + 1
+    cache.set(_key(label), step, timeout=None)
+    return (step - 1) % size

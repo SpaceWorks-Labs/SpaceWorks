@@ -22,7 +22,7 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.audit.services import record
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 from .models import EventCheckoutHold, EventOrder
 from .services_write_boundary import event_write
@@ -107,10 +107,11 @@ def _expire_series(series, *, actor, order_id, rail=None):
 
 def due_expiries(limit):
     from apps.makerspaces.scheduled_scope import live_space_ids
-    return list(EventCheckoutHold.objects.filter(
+    # Closed spaces stay in: `expire` still closes their payment page. In turn, because their holds stay due.
+    return rotation.take(EventCheckoutHold.objects.filter(
         released_at__isnull=True, expires_at__lte=timezone.now(), order__status=EventOrder.Status.PENDING,
         order__makerspace_id__in=live_space_ids("events.orders"),
-    ).order_by("expires_at", "pk").values_list("order_id", flat=True)[:limit])
+    ), "event-order-expiry", limit, field="order_id")
 
 
 def missed_settlements(limit):
@@ -127,11 +128,12 @@ def missed_settlements(limit):
 
 def due_reminders(limit):
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.makerspaces.servability import servable_q
     cutoff = timezone.now() - REMINDER_AFTER
-    return list(EventOrder.objects.filter(status=EventOrder.Status.PENDING, hold__isnull=True,
-                                          makerspace_id__in=live_space_ids("events.orders"),
-                                          reminded_at__isnull=True, created_at__lte=cutoff)
-                .order_by("pk").values_list("pk", flat=True)[:limit])
+    return rotation.take(EventOrder.objects.filter(
+        servable_q("makerspace"), status=EventOrder.Status.PENDING, hold__isnull=True,
+        makerspace_id__in=live_space_ids("events.orders"), reminded_at__isnull=True, created_at__lte=cutoff,
+    ), "event-order-reminder", limit)
 
 
 def remind(order_id):

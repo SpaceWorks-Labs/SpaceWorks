@@ -46,11 +46,13 @@ def _pending_charge(registration):
 def due(limit):
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.makerspaces.servability import servable_q
-    # A closed space cannot release a place; its overdue rows must not fill every batch.
-    return list(EventRegistration.objects.filter(
+    from apps.operations.cloud_jobs import rotation
+    # A closed space cannot release a place; its overdue rows must not fill every batch. Nor may rows that keep
+    # failing: each run takes the next ones in turn.
+    return rotation.take(EventRegistration.objects.filter(
         servable_q("event__makerspace"), pay_by__lte=timezone.now(), status=EventRegistration.Status.REGISTERED, event__status=Event.Status.PUBLISHED,
         event__makerspace_id__in=live_space_ids(FEATURE),
-    ).order_by("pay_by", "pk").values_list("pk", flat=True)[:limit])
+    ), "event-pay-window", limit)
 
 
 def expire(registration_id):

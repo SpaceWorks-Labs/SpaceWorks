@@ -3,6 +3,7 @@
 A closed space refuses the write, so its due rows stay due. A sweep that takes the first N due rows would
 pick the same ones on every run and never reach an open space behind them.
 """
+from django.core.exceptions import EmptyResultSet
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
@@ -18,12 +19,18 @@ def sweep_queries(monkeypatch, sweep):
     """The SELECTs `sweep` would run, with every read answered empty (no database)."""
     seen = []
 
+    def note(queryset):
+        try:
+            seen.append(str(queryset.query))
+        except EmptyResultSet:
+            pass  # `pk IN ()`: Django sends no query at all
+
     def fetch(queryset):
-        seen.append(str(queryset.query))
+        note(queryset)
         queryset._result_cache = []
 
     def iterator(queryset, *args, **kwargs):
-        seen.append(str(queryset.query))
+        note(queryset)
         return iter(())
 
     monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda *args, **kwargs: {1})

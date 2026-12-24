@@ -49,7 +49,8 @@ export function MarkBoughtDialog({ item, makerspaceId, timeZone, vendorsEnabled,
   });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   const amountValid = /^\d+(\.\d{1,3})?$/.test(form.amount.trim());
-  const ready = amountValid && Number(form.amount) > 0 && (!needsRefill || Number(form.refill_amount) > 0);
+  const refillValid = /^\d{1,10}(\.\d{1,2})?$/.test(form.refill_amount.trim());
+  const ready = amountValid && Number(form.amount) > 0 && (!needsRefill || (refillValid && Number(form.refill_amount) > 0));
   return <Modal open onClose={onClose} title={t`Mark ${ph({ name: item.name })} bought`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready && !save.isPending) save.mutate(); }}>
       <p className="text-sm text-muted">{t`This records what was paid in the finance ledger and moves the item to Received. Nothing is paid out.`}</p>
@@ -65,7 +66,8 @@ export function MarkBoughtDialog({ item, makerspaceId, timeZone, vendorsEnabled,
         <option value="">{t`Not a saved vendor (type the name)`}</option>
         {(vendors.data ?? []).map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></Field> : null}
       {!usePicked ? <Field label={vendorsEnabled ? t`Supplier name` : t`Supplier`}><input className="desk-input" maxLength={200} value={form.vendor_name} onChange={set("vendor_name")} /></Field> : null}
-      {needsRefill ? <Field label={t`Amount received (grams)`} hint={t`Added back to the machine consumable this request came from.`}>
+      {needsRefill ? <Field label={t`Amount received (grams)`} hint={t`Added back to the machine consumable this request came from.`}
+        error={form.refill_amount.trim() && !refillValid ? t`Use digits and a point for decimals, for example 12.50.` : undefined}>
         <input className="desk-input" inputMode="decimal" required value={form.refill_amount} onChange={set("refill_amount")} /></Field> : null}
       <Field label={t`Receipt photo or PDF (optional)`} hint={t`JPEG, PNG, WebP or PDF, up to 10 MB.`}><input type="file" className="desk-input"
         accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event => setFile(event.target.files?.[0] ?? null)} /></Field>

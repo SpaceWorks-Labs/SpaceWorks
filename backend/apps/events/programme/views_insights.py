@@ -5,6 +5,7 @@ never accept an event or person id, so the only scope is the one the caller's au
 """
 
 from django.http import Http404
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -77,6 +78,7 @@ class SpaceEventInsightsView(APIView):
             deny_local(request.user, space.pk, before=switches)
         require_module(space, "events")
         require_feature(space, FEATURE)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_EVENTS)  # decision 2219: a whole-space report
         return _respond(Event.objects.filter(makerspace=space))
 
 

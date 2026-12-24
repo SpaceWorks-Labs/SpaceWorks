@@ -6,6 +6,7 @@ import pytest
 from apps.audit.models import AuditLog
 from apps.payments.models import PaymentDocument, Refund, RefundCase
 from apps.payments.refund_policy import refundable_balance
+from apps.payments.services_refund_decisions import approve_case
 from apps.payments.services_refund_webhooks import apply_stripe_refund_event
 from apps.payments.services_refunds import refund_payment
 from tests.payments.test_refunds import paid_deposit, stripe_space
@@ -44,8 +45,27 @@ def test_late_failure_amends_the_refund_reopens_the_balance_and_tells_staff(monk
     case = RefundCase.objects.get(payment=payment)
     assert case.status == RefundCase.Status.APPROVAL_FAILED and case.refund_id == correction.pk
     assert AuditLog.objects.filter(action="payment.refund_reversed_by_provider").count() == 1
-    for note in PaymentDocument.objects.filter(refund=refund):
+    notes = list(PaymentDocument.objects.filter(refund=refund))
+    assert notes  # the loop below must have something to check
+    for note in notes:
         assert PaymentDocument.objects.filter(reverses=note).exists()
+
+
+@pytest.mark.parametrize("due, expected", [("0.00", "4.00"), ("3.00", "7.00")])
+def test_the_failed_amount_is_added_to_the_case_that_was_already_open(monkeypatch, due, expected):
+    space, staff = stripe_space(f"joined-{due[0]}", monkeypatch, [
+        {"id": f"re_join{due[0]}", "status": "succeeded"}, {"id": f"re_again{due[0]}", "status": "succeeded"}])
+    payment = paid_deposit(space, staff)
+    refund = refund_payment(payment, amount="4.00", reason="Returned early", actor=staff)
+    case = RefundCase.objects.create(payment=payment, kind=RefundCase.Kind.REQUEST, area="",
+                                     reason_code=RefundCase.ReasonCode.MEMBER_REQUEST, due_amount=Decimal(due))
+
+    apply_stripe_refund_event(space, _event(f"evt_join{due[0]}", "failed", payment, refund), provider="raw")
+
+    case.refresh_from_db()
+    assert case.due_amount == Decimal(expected) and case.status == RefundCase.Status.APPROVAL_FAILED
+    approve_case(case, actor=staff)
+    assert Refund.objects.get(external_refund_id=f"re_again{due[0]}").amount == Decimal(expected)
 
 
 def test_failure_delivered_first_needs_no_amendment(monkeypatch):

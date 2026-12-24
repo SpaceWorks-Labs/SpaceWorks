@@ -39,6 +39,8 @@ def _return_to_staff(payment, failed, cases, *, actor):
     active = None if separate else RefundCase.objects.select_for_update(of=("self",)).filter(
         payment=payment, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
     ).first()
+    if active is not None and active.pk not in {case.pk for case in cases}:
+        _add_failed_amount(payment, active, failed)
     targets = [active] if active is not None else list(cases)
     if not targets:
         case = RefundCase.objects.create(
@@ -54,3 +56,16 @@ def _return_to_staff(payment, failed, cases, *, actor):
         case.refund = failed
         case.save(update_fields=["refund", "updated_at"])
     mark_approval_failed(targets, failed, actor=actor)
+
+
+def _add_failed_amount(payment, case, failed):
+    """The joined case was opened for something else, so it must owe the failed amount as well."""
+    from apps.payments.refund_policy import refundable_balance, round_down
+
+    total = round_down(min(case.due_amount + failed.amount, refundable_balance(payment)), payment.currency)
+    facts = {"rule": "provider_refund_failed", "share": str(failed.amount), "refund_id": failed.amends_id,
+             "reason_code": RefundCase.ReasonCode.PROVIDER_REFUND_FAILED}
+    shares = list((case.policy_snapshot or {}).get("shares", []))
+    case.due_amount = total
+    case.policy_snapshot = {**(case.policy_snapshot or {}), "shares": [*shares, facts]}
+    case.save(update_fields=["due_amount", "policy_snapshot", "updated_at"])

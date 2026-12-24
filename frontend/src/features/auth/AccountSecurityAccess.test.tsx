@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MemberAccountPage } from "../members/MemberAccountPage";
@@ -26,6 +26,7 @@ vi.mock("../../components/layouts", () => ({
   CenteredCardLayout: ({ content, footer }: CenteredCardLayoutProps) => <>{content}{footer}</>,
 }));
 vi.mock("../members/MemberPortalTabs", () => ({ MemberPortalTabs: ({ children }: { children: ReactNode }) => children }));
+vi.mock("../organizationLeave/OwnOrganizations", () => ({ OwnOrganizations: () => null }));
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Member sign in</p> }));
 vi.mock("../organizations/OrganizationSelfCreation", () => ({
   useOrganizationSelfCreationVisible: () => false, OrganizationSelfCreation: () => null,
@@ -47,9 +48,10 @@ describe("account security without membership self-service", () => {
     const fetcher = vi.fn(async (_url: string, _options?: RequestInit) => new Response(JSON.stringify({ web_sessions: 1, devices: 0 }), { status: 200 }));
     vi.stubGlobal("fetch", fetcher);
     render(<MemoryRouter initialEntries={["/m/venue/member/account?section=security"]}>
-      <QueryClientProvider client={client}><Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes></QueryClientProvider>
+      <QueryClientProvider client={client}><Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /><Route path="*" element={<p>Member sign in</p>} /></Routes></QueryClientProvider>
     </MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     await screen.findByText("Member sign in");
     expect(fetcher).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/logout-all$/), expect.objectContaining({ method: "POST" }));
     expect(fetcher.mock.calls.every(call => !String(call[0]).includes("/sessions"))).toBe(true);

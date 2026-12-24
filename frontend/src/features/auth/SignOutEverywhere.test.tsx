@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { SignOutEverywhere } from "./SignOutEverywhere";
@@ -64,6 +64,7 @@ describe("account-wide sign-out", () => {
     vi.stubGlobal("fetch", fetcher);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
 
     await screen.findByText(/^Sign in:/);
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -87,6 +88,19 @@ describe("account-wide sign-out", () => {
     expect(screen.getByText(/^Sign in:/)).toHaveTextContent('"search":"","hash":"","state":null');
   });
 
+  it("asks before ending every session (screens-08 F20)", async () => {
+    setAccessToken(token(7), "person");
+    const fetcher = vi.fn(async () => reply({ web_sessions: 1, devices: 0 }));
+    vi.stubGlobal("fetch", fetcher);
+    show("person");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Sign out everywhere?" }));
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("fences a refresh already in flight when logout succeeds", async () => {
     setAccessToken(token(7), "person");
     let complete!: (response: Response) => void;
@@ -96,6 +110,7 @@ describe("account-wide sign-out", () => {
     const refreshing = refreshAccessToken("person");
     show("person");
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     await screen.findByText(/^Sign in:/);
     complete(reply({ access: token(7) }));
     expect(await refreshing).toBe(false);
@@ -111,6 +126,7 @@ describe("account-wide sign-out", () => {
       return reply({ detail: "Unable to revoke sessions" }, 503);
     }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     await screen.findByRole("alert");
     expect(getAccessToken("person")).toBe(token(7));
     expect(client.getQueryData(["private"])).toBe("kept");
@@ -125,6 +141,7 @@ describe("account-wide sign-out", () => {
     vi.stubGlobal("fetch", fetcher);
     show("person");
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
     expect(getAccessToken("person")).toBe(token(7));
     await waitFor(() => expect(fetcher).toHaveBeenCalled());
@@ -139,6 +156,7 @@ describe("account-wide sign-out", () => {
     const client = new QueryClient(); client.setQueryData(["private"], "embedded data");
     render(<MemoryRouter><QueryClientProvider client={client}><SignOutEverywhere signInHref="/sign-in" /></QueryClientProvider></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     await waitFor(() => expect(client.getQueryCache().getAll()).toHaveLength(0));
   });
 });

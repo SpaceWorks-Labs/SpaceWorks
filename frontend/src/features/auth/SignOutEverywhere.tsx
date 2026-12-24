@@ -7,14 +7,16 @@ import { currentSessionContext } from "../../lib/api/sessionContext";
 import { clearAccountSessions } from "../../lib/api/sessionTokens";
 import { listQueues, stopQueue, wipeQueueIfSynced } from "../kiosk/offlineQueueStore";
 import { BoxArt } from "../../components/BoxSpinner";
+import { ConfirmDialog } from "../../components/ui";
 
 export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: string; onSignedOut?: () => void }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const signOut = async () => {
-    setPending(true); setError("");
+    setConfirming(false); setPending(true); setError("");
     const context = currentSessionContext();
     try {
       await staffRequest("/auth/logout-all", { method: "POST", credentials: "include" }, context);
@@ -36,9 +38,12 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
   };
   return <section className="grid gap-3" aria-label={t`Sign out everywhere`}>
     <p className="text-sm text-muted">{t`End this account’s sessions on every browser and device.`}</p>
-    <button type="button" className="desk-button" disabled={pending} onClick={() => void signOut()}>
+    <button type="button" className="desk-button" disabled={pending} onClick={() => { setError(""); setConfirming(true); }}>
       {pending ? <><BoxArt size={16} mono />{t`Signing out…`}</> : t`Sign out everywhere`}
     </button>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+    {confirming ? <ConfirmDialog open title={t`Sign out everywhere?`} confirmLabel={t`Sign out everywhere`}
+      message={t`You'll be signed out here and on every other browser and device, and will need to sign in again on each one.`}
+      onCancel={() => setConfirming(false)} onConfirm={() => void signOut()} /> : null}
   </section>;
 }

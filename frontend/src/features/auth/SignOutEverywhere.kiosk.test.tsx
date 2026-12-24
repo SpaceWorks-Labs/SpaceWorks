@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
@@ -48,6 +48,7 @@ it("stops the operator's unsynced queue and keeps its photo, deletes their synce
       <Route path="/sign-in" element={<p>Signed out</p>} /></Routes>
   </QueryClientProvider></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Sign out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
   await screen.findByText("Signed out");
 
   const kept = await loadQueue(mine.scope);

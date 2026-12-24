@@ -7,9 +7,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from django.apps import apps
 
 from apps.tenant_migration import purged_payment_subjects as purged
 from apps.tenant_migration.insertion_errors import ImportVerificationError
+from apps.tenant_migration.references import PAYMENT_SUBJECT_REFERENCES
 from apps.tenant_migration.row_dispositions import row_disposition
 from apps.tenant_migration.schemas import validate_snapshot
 from apps.tenant_migration.semantic_remap import remap_semantic_references
@@ -34,12 +36,15 @@ def _payment(pk, subject_type="booking", subject_id=70):
 @pytest.mark.parametrize("subject_type", SUBJECTS)
 def test_a_payment_for_a_purged_subject_is_kept_and_points_at_nothing_live(subject_type):
     source = _payment(41, subject_type)
-    references = _references(marker(41))
+    # The sidecar names another type: the payment row's own type decides which table the id comes from.
+    other = SUBJECTS[(SUBJECTS.index(subject_type) + 1) % len(SUBJECTS)]
+    references = _references(marker(41, subject_type=other, target_model_label=PAYMENT_SUBJECT_REFERENCES[other]))
     pk_map = Mock(reserve_inert=Mock(return_value=9001), lookup=Mock(side_effect=AssertionError("no live subject")))
     row = dict(source)
     assert row_disposition("payments.Payment", source, references) == "insert"
     assert remap_semantic_references("payments.Payment", source, row, pk_map, references)
     assert row["subject_id"] == 9001
+    pk_map.reserve_inert.assert_called_once_with(apps.get_model(PAYMENT_SUBJECT_REFERENCES[subject_type]))
 
 
 def test_every_charge_of_one_purged_subject_keeps_one_id():

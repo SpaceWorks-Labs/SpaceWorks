@@ -76,3 +76,17 @@ it("explains a link that no longer works", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Use this address" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Ask for a new one on your account security page.");
 });
+
+it.each([["the form", <ChangeEmail />], ["the confirmation", <ConfirmEmailPage />]])("warns about the old mailbox before the change on %s", async (_name, ui) => {
+  api.staff.mockResolvedValue({ email: "old@example.test", email_verified: true, email_undo_days: 9 });
+  show(ui);
+  expect(await screen.findByText(/For 9 days after the change, whoever reads your old mailbox can bring the old address back\./)).toBeVisible();
+  expect(api.member).not.toHaveBeenCalled();
+});
+
+it("does not warn when the old address was never confirmed", async () => {
+  api.staff.mockResolvedValue({ email: "old@example.test", email_verified: false, email_undo_days: 9 });
+  show(<ChangeEmail />);
+  expect(await screen.findByText("Your address is old@example.test.")).toBeVisible();
+  expect(screen.queryByText(/whoever reads your old mailbox/)).not.toBeInTheDocument();
+});

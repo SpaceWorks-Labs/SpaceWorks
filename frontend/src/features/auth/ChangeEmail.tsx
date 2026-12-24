@@ -6,6 +6,7 @@ import { ErrorText, Field } from "../../components/ui";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { OldAddressWarning } from "./OldAddressWarning";
 import { accountEmail, accountEmailKey, requestEmailChange } from "./emailChangeApi";
 
 /**
@@ -31,6 +32,7 @@ export function ChangeEmail() {
       <input className="desk-input w-full" type="email" autoComplete="email" maxLength={254} value={email} disabled={change.isPending}
         onChange={event => { setEmail(event.target.value); if (change.error) change.reset(); }} />
     </Field>
+    <OldAddressWarning profile={profile.data} />
     {errors.general ? <ErrorText message={authErrorMessage(change.error, errors.general)} /> : null}
     <button type="submit" className="desk-button min-h-11 justify-self-start" disabled={!address || change.isPending}>
       {change.isPending ? t`Sending…` : t`Send the link`}</button>

@@ -1,6 +1,6 @@
 import { memberRequest, staffRequest } from "../../lib/api";
 
-export type AccountEmail = { email?: string; email_verified?: boolean };
+export type AccountEmail = { email?: string; email_verified?: boolean; email_undo_days?: number };
 export const accountEmailKey = ["auth", "account-email"] as const;
 
 /** The signed-in person's own address, from the session profile. */

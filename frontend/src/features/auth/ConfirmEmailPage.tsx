@@ -1,11 +1,12 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { clearAccessToken, refreshAccessToken } from "../../lib/api";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
-import { confirmEmailChange } from "./emailChangeApi";
+import { accountEmail, accountEmailKey, confirmEmailChange } from "./emailChangeApi";
+import { OldAddressWarning } from "./OldAddressWarning";
 import { useNoReferrer } from "./useNoReferrer";
 
 // Read once from `#token=` and dropped from the address bar; it survives React's double state initialiser.
@@ -32,6 +33,7 @@ export function ConfirmEmailPage() {
     return () => { active = false; };
   }, []);
   const confirm = useMutation({ mutationFn: () => confirmEmailChange(token), onSuccess: () => { held = ""; clearAccessToken(); } });
+  const profile = useQuery({ queryKey: accountEmailKey, queryFn: accountEmail, retry: false, enabled: signedIn === true && !confirm.data });
   const signIn = { label: t`Sign in`, href: "/member" };
   const title = t`Confirm your new e-mail address`;
   if (!token) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "warn" }} title={t`This link is incomplete`}
@@ -44,7 +46,8 @@ export function ConfirmEmailPage() {
   if (!signedIn) return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
     body={t`Sign in to the account that asked for this change, in this browser. Then open the link in the e-mail again.`} primary={signIn} />;
   return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "accent" }} title={title}
-    body={t`Your account will use this address to sign in. We then sign you out everywhere and tell your old address.`}
+    body={<div className="grid gap-3"><p>{t`Your account will use this address to sign in. We then sign you out everywhere and tell your old address.`}</p>
+      {profile.isLoading ? null : <OldAddressWarning profile={profile.data} />}</div>}
     content={confirm.error ? <p role="alert" className="text-sm text-danger">{authErrorMessage(confirm.error, t`We couldn't change your address just now. Try again.`)}</p> : undefined}
     primary={{ label: t`Use this address`, pending: confirm.isPending, pendingLabel: t`Changing your address…`, onClick: () => confirm.mutate() }}
     escape={{ label: t`Keep my old address`, href: "/mfa" }} />;

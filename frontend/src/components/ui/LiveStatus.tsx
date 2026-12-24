@@ -1,5 +1,5 @@
-import { createElement, useCallback, useEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
-import { useAnnouncementWithdraw, useAnnouncer } from "./EmptyState";
+import { createElement, useCallback, useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import { useAnnouncedText } from "./EmptyState";
 
 type StatusTag = "p" | "div" | "span" | "li" | "section" | "output" | "strong" | "small" | "td" | "dd" | "em" | "b" | "aside"
   | "footer" | "header" | "ul" | "ol";
@@ -26,24 +26,14 @@ function spokenText(element: HTMLElement) {
  * message is heard once, from the announcer. With no announcer above it (a bare unit test), it is its own polite region.
  */
 export function LiveStatus({ as = "p", children, ref, ...rest }: LiveStatusProps) {
-  const announce = useAnnouncer();
-  const withdraw = useAnnouncementWithdraw();
   const node = useRef<HTMLElement | null>(null);
   const attach = useCallback((element: HTMLElement | null) => {
     node.current = element;
     if (typeof ref === "function") ref(element);
     else if (ref) ref.current = element;
   }, [ref]);
-  const said = useRef("");
-  useEffect(() => {
-    const text = node.current ? spokenText(node.current) : "";
-    if (text === said.current) return;
-    if (said.current) withdraw?.(said.current);
-    if (text) announce?.(text);
-    said.current = text;
-  });
-  // Gone from the screen means gone from the announcer too, so nothing stale is left to read.
-  useEffect(() => () => { if (said.current) withdraw?.(said.current); }, [withdraw]);
-  const live = announce ? { "aria-live": "off" as const } : {};
+  // Gone from the screen, or changed, means taken back out of the announcer, so nothing stale is left to read.
+  const announced = useAnnouncedText(() => (node.current ? spokenText(node.current) : ""));
+  const live = announced ? { "aria-live": "off" as const } : {};
   return createElement(as, { ...rest, ...live, role: "status", ref: attach }, children);
 }

@@ -51,7 +51,7 @@ it("pill keeps polling while closed and unmounts its dialog controls", async () 
   fireEvent.click(screen.getByRole("button", { name: /Background jobs/ }));
   expect(screen.getByRole("dialog", { name: "Background jobs" })).toBeInTheDocument();
   // The dialog keeps its own always-mounted region (decision 2178), which repeats the tray status text.
-  const statuses = () => within(screen.getByRole("dialog", { name: "Background jobs" })).getAllByRole("status").map(node => node.textContent);
+  const statuses = () => within(screen.getByRole("dialog", { name: "Background jobs" })).getAllByRole("status").map(node => node.textContent?.trim());
   await waitFor(() => expect(statuses()).toEqual(["Export: Done", "Export: Done"]));
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("button", { name: "Dismiss Export" })).toBeNull();

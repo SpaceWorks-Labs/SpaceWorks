@@ -4,13 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { LiveAnnouncer } from "./EmptyState";
 import { LiveStatus } from "./LiveStatus";
-
-/** The announcer's own region: always mounted, `aria-atomic`, and the only one that is live. */
-function announcerRegion(container: HTMLElement) {
-  const region = container.querySelector<HTMLElement>('span.sr-only[role="status"][aria-atomic="true"]');
-  if (!region) throw new Error("no LiveAnnouncer region");
-  return region;
-}
+import { ANNOUNCER, announcerRegion } from "../../test/announcer";
 
 function Result() {
   const [saved, setSaved] = useState(0);
@@ -53,7 +47,7 @@ describe("LiveStatus (decision 2178)", () => {
 
   it("reads two paragraphs as two sentences", async () => {
     const { container } = render(<LiveAnnouncer><LiveStatus as="div"><p>Fees waived.</p><p>{1} refund case opened</p></LiveStatus></LiveAnnouncer>);
-    await waitFor(() => expect(announcerRegion(container).textContent).toBe("Fees waived. 1 refund case opened"));
+    await waitFor(() => expect(announcerRegion(container).textContent?.trim()).toBe("Fees waived. 1 refund case opened"));
   });
 
   it("is its own polite region with no announcer above it", () => {
@@ -75,6 +69,6 @@ describe("LiveStatus (decision 2178)", () => {
       <LiveStatus>Inside the dialog</LiveStatus></LiveAnnouncer></div></LiveAnnouncer>);
     const inner = announcerRegion(screen.getByTestId("layer"));
     await waitFor(() => expect(inner).toHaveTextContent("Inside the dialog"));
-    expect(container.querySelectorAll('span.sr-only[aria-atomic="true"]')).toHaveLength(2);
+    expect(container.querySelectorAll(ANNOUNCER)).toHaveLength(2);
   });
 });

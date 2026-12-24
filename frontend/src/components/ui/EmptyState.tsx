@@ -1,60 +1,83 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionControl } from "./ActionControl";
 import type { EmptyProps } from "./types";
-const Announce = createContext<((message: string) => void) | null>(null);
-const Withdraw = createContext<((message: string) => void) | null>(null);
+
+type Entry = { id: number; text: string };
+/** `announce` returns the entry's id; `withdraw(id)` takes back only that entry. */
+export type Announcer = { announce: (text: string) => number; withdraw: (id: number) => void };
+const Announce = createContext<Announcer | null>(null);
+let lastId = 0;
 
 /**
- * One always-mounted polite region for everything below it: a message is heard because only the region's text changes.
- * A nested announcer defers to the outer one, except an `independent` one (a modal or drawer panel), whose region must sit
- * inside the `aria-modal` layer or some screen readers never read it.
+ * One always-mounted polite region for everything below it (decision 2178). Each message is its own child node, added a
+ * frame after it is asked for: an added node is read once, a repeated text is a new node, and a neighbour leaving never
+ * wipes a message that is still on screen. A message that leaves the screen leaves the region (removal is silent), so
+ * browse mode never meets a stale copy. A nested announcer defers to the outer one, except an `independent` one (a modal,
+ * drawer or scanner panel), whose region must sit inside the `aria-modal` layer or some screen readers never read it.
  */
 export function LiveAnnouncer({ children, independent = false }: { children: ReactNode; independent?: boolean }) {
   const outer = useContext(Announce);
-  const parent = independent ? null : outer;
-  const [message, setMessage] = useState("");
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const pending = useRef<Entry[]>([]);
   const frame = useRef<number | null>(null);
-  const pending = useRef<string[]>([]);
-  const announce = useCallback((text: string) => {
-    if (!pending.current.includes(text)) pending.current.push(text);
-    if (frame.current !== null) return;
-    setMessage("");
-    frame.current = window.requestAnimationFrame(() => {
-      frame.current = null;
-      setMessage(pending.current.join(" "));
-      pending.current = [];
-    });
-  }, []);
-  // A message whose screen text is gone leaves the region, so browse mode never meets a stale copy. Emptying is silent.
-  const withdraw = useCallback((text: string) => {
-    pending.current = pending.current.filter(item => item !== text);
-    setMessage(current => (current.includes(text) ? "" : current));
-  }, []);
+  const announcer = useMemo<Announcer>(() => ({
+    announce(text) {
+      const id = ++lastId;
+      pending.current.push({ id, text });
+      frame.current ??= window.requestAnimationFrame(() => {
+        frame.current = null;
+        const added = pending.current;
+        pending.current = [];
+        setEntries(list => [...list, ...added]);
+      });
+      return id;
+    },
+    withdraw(id) {
+      pending.current = pending.current.filter(entry => entry.id !== id);
+      setEntries(list => (list.some(entry => entry.id === id) ? list.filter(entry => entry.id !== id) : list));
+    },
+  }), []);
   useEffect(() => () => {
     if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     frame.current = null;
     pending.current = [];
   }, []);
-  if (parent) return <>{children}</>;
-  return <Announce.Provider value={announce}><Withdraw.Provider value={withdraw}>{children}
-    <span role="status" aria-atomic="true" className="sr-only" data-live-announcer="">{message}</span>
-  </Withdraw.Provider></Announce.Provider>;
+  if (outer && !independent) return <>{children}</>;
+  return <Announce.Provider value={announcer}>{children}
+    <span role="status" aria-atomic="false" className="sr-only" data-live-announcer="">
+      {entries.map(entry => <span key={entry.id}>{entry.text} </span>)}
+    </span>
+  </Announce.Provider>;
 }
 
-/** The nearest announcer's `announce`, or null when nothing above mounts one. */
+/** The nearest announcer, or null when nothing above mounts one. */
 export function useAnnouncer() {
   return useContext(Announce);
 }
 
-/** Takes a message back out of the nearest announcer's region once it is no longer on screen. */
-export function useAnnouncementWithdraw() {
-  return useContext(Withdraw);
+/**
+ * Hands `read()` to the nearest announcer after every render in which it changed, and takes it back when it changes again
+ * or the caller unmounts. Returns whether an announcer is above (without one the caller must be its own live region).
+ */
+export function useAnnouncedText(read: () => string) {
+  const announcer = useContext(Announce);
+  const said = useRef<{ text: string; id: number | null }>({ text: "", id: null });
+  useEffect(() => {
+    const text = read();
+    if (text === said.current.text) return;
+    if (said.current.id !== null) announcer?.withdraw(said.current.id);
+    said.current = { text, id: text && announcer ? announcer.announce(text) : null };
+  });
+  useEffect(() => () => {
+    if (said.current.id !== null) announcer?.withdraw(said.current.id);
+    // Reset, or StrictMode's second effect pass sees the same text and never announces it again (aud-a11y-r2 F1).
+    said.current = { text: "", id: null };
+  }, [announcer]);
+  return announcer !== null;
 }
 
 export function useStatusAnnouncement(message: string | undefined) {
-  const announce = useContext(Announce);
-  useEffect(() => { if (message) announce?.(message); }, [announce, message]);
-  return announce ? undefined : "status";
+  return useAnnouncedText(() => message ?? "") ? undefined : "status";
 }
 
 export type EmptyStateProps = EmptyProps | { title: string; description?: string; action?: ReactNode };

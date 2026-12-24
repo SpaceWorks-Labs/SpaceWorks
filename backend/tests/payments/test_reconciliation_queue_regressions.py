@@ -166,6 +166,9 @@ def test_pre_0059_pending_refunds_lookup_before_reusing_the_original_provider_ke
         refund_api.list.assert_called_once()
         refund_api.create.assert_not_called()
         assert (refund.status, refund.external_refund_id) == ("failed", None)
+        released = AuditLog.objects.get(
+            action="payment.refund_failed", target_type="payments.payment", target_id=str(payment.pk))
+        assert (released.makerspace_id, released.meta["refund_id"]) == (space.pk, refund.pk)
     else:
         refund_api.create.assert_not_called()
         assert (refund.status, refund.external_refund_id) == ("pending", None)

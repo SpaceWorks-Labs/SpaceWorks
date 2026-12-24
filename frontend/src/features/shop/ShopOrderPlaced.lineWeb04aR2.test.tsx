@@ -16,3 +16,9 @@ it("keeps the desk sentence when no online payment was expected", () => {
   expect(screen.getByText(/at the desk when you collect\./)).toBeVisible();
   expect(screen.queryByText(/couldn't open the payment page/)).toBeNull();
 });
+
+it("points a member to their payments page to pay online (line-web-04a-r3 F1)", () => {
+  render(<ShopOrderPlaced placed={{ order, status_token: "", signedIn: true, paymentNotOpened: true }} path={(part = "") => `/m/lab/${part}`} />);
+  expect(screen.getByText(/^We couldn't open the payment page\. Your order is held until .+\. Pay online from your payments page or at the desk before then\.$/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Pay from your payments page" })).toHaveAttribute("href", "/m/lab/member/payments");
+});

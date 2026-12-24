@@ -40,7 +40,7 @@ it.each(["javascript:alert(1)", ""])("does not navigate and says the payment pag
   fireEvent.click(await screen.findByRole("button", { name: "Continue to payment" }));
   expect(await screen.findByText("K7Q2")).toBeVisible();
   expect(assign).not.toHaveBeenCalled();
-  // A member's order page has no Pay online, so the member is sent to the desk, before the hold ends.
-  expect(screen.getByText(/^We couldn't open the payment page\. Your order is held until .+\. Pay at the desk before then\.$/)).toBeVisible();
+  // A member pays online from their payments page (line-web-04a-r3 F1), or at the desk, before the hold ends.
+  expect(screen.getByText(/^We couldn't open the payment page\. Your order is held until .+\. Pay online from your payments page or at the desk before then\.$/)).toBeVisible();
   expect(screen.queryByText(/at the desk when you collect/)).toBeNull();
 });

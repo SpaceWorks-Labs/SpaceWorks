@@ -63,9 +63,14 @@ describe("kiosk encrypted queue", () => {
 
   it("prunes an expired queue once all its work is synced: wipes keys/images, and cannot queue fresh work", async () => {
     const queue = await save();
-    const command = draft();
-    await enqueueCommand(queue.scope, queue.works[0].id, command);
+    const image = new Blob(["SYNCED-IMAGE"], { type: "image/jpeg" });
+    const command: ReplayEnvelope = { ...draft(), kind: "reviewed_issue", payload: { request_id: 7 },
+      evidence: { evidence_type: "issue", content_type: image.type, size_bytes: image.size } };
+    await enqueueCommand(queue.scope, queue.works[0].id, command, image);
     await updateCommand(queue.scope, command.client_command_id, { status: "succeeded" });
+    const before = await openQueueDb();
+    expect(await requestValue(before.transaction("evidence").objectStore("evidence").getAll())).toHaveLength(1);
+    before.close();
     const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now + 901_000);
     expect(await loadQueue(queue.scope)).toBeNull();
     expect(await listQueues()).toEqual([]);

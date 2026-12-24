@@ -8,10 +8,10 @@ from apps.events import attendance_confirmation as attendance, notices_r2_l21a
 from apps.events.hackathons.admission_errors import ProgrammeError
 
 
-def _reply(monkeypatch, effect, previous, answer):
+def _reply(monkeypatch, effect, previous, answer, status="registered"):
     row = SimpleNamespace(effect=effect, answer=previous, note="", replied_at=None, save=lambda: None)
     sent = []
-    registration = SimpleNamespace(pk=3, member_id=8, status="registered",
+    registration = SimpleNamespace(pk=3, member_id=8, status=status,
                                    event=SimpleNamespace(pk=1, makerspace=None, ends_at=attendance.timezone.now().replace(year=2999)))
     monkeypatch.setattr(attendance, "require_feature", lambda event: None)
     monkeypatch.setattr(attendance, "EventAttendanceReply", SimpleNamespace(
@@ -57,7 +57,8 @@ def test_the_taken_back_notice_says_so_and_stays_deliverable(monkeypatch):
     monkeypatch.setattr(notifications_p2, "safe_adapter", lambda function: function)
     monkeypatch.setattr(notification_links, "local_link", lambda *a: "link")
     event = SimpleNamespace(pk=1, title="Build night", makerspace=None, makerspace_id=5)
-    reply = SimpleNamespace(pk=3, answer="yes", effect="none", replied_at=None, event=event)
+    reply = SimpleNamespace(pk=3, answer="yes", effect="none", replied_at=None, event=event,
+                            registration=SimpleNamespace(status="registered"))
     notices_r2_l21a.reply_notice(reply)
     assert "after all" in sent["staff"]()["subject"]
 
@@ -71,3 +72,14 @@ def test_the_taken_back_notice_says_so_and_stays_deliverable(monkeypatch):
     assert notices_r2_l21a.reply_eligible(envelope)
     reply.answer = "no"
     assert not notices_r2_l21a.reply_eligible(envelope)
+
+
+@pytest.mark.parametrize("effect", ["left_to_staff", "none"])
+@pytest.mark.parametrize("status", ["cancelled", "rejected"])
+def test_yes_is_refused_once_the_place_is_gone(monkeypatch, effect, status):
+    """B01 r4 F1: no "still coming" and no "keep their place" for a place nobody holds."""
+    told = []
+    monkeypatch.setattr(notices_r2_l21a, "reply_notice", told.append)
+    with pytest.raises(ProgrammeError) as refused:
+        _reply(monkeypatch, effect, "no", "yes", status=status)
+    assert refused.value.detail["code"] == "attendance_final" and told == []

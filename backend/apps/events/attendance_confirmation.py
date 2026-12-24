@@ -32,6 +32,10 @@ FEATURE = "events.attendance_confirmation"
 INTERVAL = timedelta(hours=12)
 
 
+def holds_place(registration):
+    return registration.status in (EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED)
+
+
 def require_feature(event):
     if not feature_enabled(event.makerspace, FEATURE):
         fail("not_found", gettext("Not found."), status=404)
@@ -172,6 +176,11 @@ def reply(registration, *, actor, answer, note=""):
     if row.effect in (EventAttendanceReply.Effect.RELEASED, EventAttendanceReply.Effect.DUE_CASE):
         fail("attendance_final", gettext("Your place was already released."))
     repeated_no = row.answer == answer == EventAttendanceReply.Answer.NO
+    # A cancelled or declined registration keeps no place, so "Yes" must not say it does.
+    if answer == EventAttendanceReply.Answer.YES and not holds_place(
+            EventRegistration.objects.get(pk=registration.pk)):
+        fail("attendance_final", gettext("Your place was already released. You can register again from the "
+                                         "event page, or join the waitlist if it is full."))
     # Organisers were asked to act on a place left to them, so they hear when that "No" is taken back.
     taken_back = (row.effect == EventAttendanceReply.Effect.LEFT_TO_STAFF
                   and answer == EventAttendanceReply.Answer.YES)

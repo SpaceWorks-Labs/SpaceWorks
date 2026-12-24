@@ -118,6 +118,7 @@ class AttendanceMemberView(ProgrammeView):
         return {"event_id": event.pk, "event_title": event.title, "starts_at": event.starts_at,
                 "timezone_name": event.timezone_name, "registration_id": reply.registration_id, "answer": reply.answer or None, "note": reply.note,
                 "replied_at": reply.replied_at, "effect": reply.effect,
+                "place_held": attendance_confirmation.holds_place(reply.registration),
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no}
 
     @extend_schema(summary="Get my attendance reply", tags=TAGS, request=None, responses={200: OwnAttendanceSerializer, **ERRORS})

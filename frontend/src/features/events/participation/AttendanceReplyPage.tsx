@@ -12,7 +12,7 @@ import { Card, ConfirmDialog, ErrorText } from "../../../components/ui";
 const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
 type Own = { event_id: number; event_title: string; starts_at: string; timezone_name?: string; registration_id: number;
-  answer: "yes" | "no" | null; note: string; replied_at: string | null; effect: string; free_on_no: boolean };
+  answer: "yes" | "no" | null; note: string; replied_at: string | null; effect: string; free_on_no: boolean; place_held?: boolean };
 
 const EFFECTS = (): Record<string, string> => ({
   released: t`Your place was released for someone on the waitlist.`,
@@ -41,14 +41,17 @@ export function AttendanceReplyPage() {
   if (!own.data) return <LogoLoader label={t`Loading…`} />;
   // Only a released place is final; a group booking left to the organisers can still change its answer.
   const data = own.data, settled = data.effect === "released" || data.effect === "due_case";
+  // A cancelled or declined registration has no place to keep, whatever was answered before.
+  const gone = data.place_held === false;
   const freesPlace = data.free_on_no && data.effect !== "left_to_staff";
   return <div className="mx-auto grid max-w-xl gap-4 p-4">
     <h1 className="font-display text-2xl text-ink">{t`Are you still coming?`}</h1>
     <p className="text-ink">{data.event_title}, {formatEventDateTime(data.starts_at, data.timezone_name)}</p>
     {reply.error ? <ErrorText message={reply.error.message} /> : null}
-    <p role="status" className={data.answer ? "text-ink" : "sr-only"}>{data.answer ? data.answer === "yes" ? t`You answered: still coming.` : t`You answered: not coming.` : ""}</p>
-    {data.effect !== "none" ? <Card><p className="text-sm text-ink">{EFFECTS()[data.effect]}</p></Card> : null}
-    {settled ? null : <Card><div className="grid gap-3">
+    <p role="status" className={data.answer && !gone ? "text-ink" : "sr-only"}>{data.answer && !gone ? data.answer === "yes" ? t`You answered: still coming.` : t`You answered: not coming.` : ""}</p>
+    {data.effect !== "none" && (settled || !gone) ? <Card><p className="text-sm text-ink">{EFFECTS()[data.effect]}</p></Card> : null}
+    {gone ? <Card><p className="text-sm text-ink">{t`You no longer have a place at this event. You can register again from the event page, or join the waitlist if it is full.`}</p></Card> : null}
+    {settled || gone ? null : <Card><div className="grid gap-3">
       <label className="grid gap-1 text-sm text-ink">{t`A note for the organisers (optional)`}<textarea className="desk-input min-h-20" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
       {freesPlace ? <p className="text-sm text-muted">{t`If you answer No, your place goes to someone else.`}</p> : null}
       <div className="flex flex-wrap gap-2">

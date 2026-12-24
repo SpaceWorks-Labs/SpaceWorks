@@ -152,7 +152,8 @@ def reply_eligible(envelope):
     from apps.makerspaces.platform import feature_enabled, module_enabled
     from apps.makerspaces.servability import is_servable
     return bool(row and envelope.audience == "staff" and str(row.pk) == str(envelope.source_id)
-                and row.answer == ("yes" if envelope.context.get("coming") else "no") and row.event.makerspace_id == envelope.makerspace_id
+                and row.answer == ("yes" if envelope.context.get("coming") else "no")
+                and not (envelope.context.get("coming") and row.registration.status != "registered") and row.event.makerspace_id == envelope.makerspace_id
                 and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events")
                 and feature_enabled(row.event.makerspace, "events.attendance_confirmation"))
 

@@ -53,6 +53,7 @@ class OwnAttendanceSerializer(serializers.Serializer):
     note = serializers.CharField()
     replied_at = serializers.DateTimeField(allow_null=True)
     effect = serializers.CharField()
+    place_held = serializers.BooleanField()
     free_on_no = serializers.BooleanField()
 
 

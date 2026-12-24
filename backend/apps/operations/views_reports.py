@@ -8,7 +8,6 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
 from apps.makerspaces.guards import require_feature, require_module
 from apps.operations import accountability, reports
-from apps.operations.org_report_strategies import STRATEGIES
 from apps.operations.report_registry import (
     DEPLOYMENT_AGGREGATE_REPORT_DEFINITIONS,
     DEPLOYMENT_AGGREGATE_REPORT_KEYS,
@@ -16,7 +15,7 @@ from apps.operations.report_registry import (
     REPORT_REGISTRY,
 )
 from apps.operations.report_exports import _csv_response, _xlsx_cell, _xlsx_response
-from apps.operations.report_condition_metrics import condition_metrics
+from apps.operations.report_catalog_entry import _catalog_entry
 from apps.operations.report_exports_provenance import (
     actor_label,
     build_provenance,
@@ -47,12 +46,9 @@ from apps.operations.views_report_helpers import (
     _require_source_modules,
     _require_superadmin,
 )
-from .report_retired import newly_schedulable
 from .report_render_throttles import ReportRenderThrottle
 from .report_download import _export_response
 from .report_definitions_machines import MACHINE_REPORT_KEYS
-from config.locale_resolution import display
-from .report_groups import catalog_group_fields
 from apps.constants import PRIVATE_NO_STORE
 
 ERROR_RESPONSES = {
@@ -284,19 +280,3 @@ def report_data(makerspace_id, report_key):
 
 def report_rows(makerspace_id, report_key):
     return reports.report_rows(report_key, makerspace_id)
-
-
-def _catalog_entry(definition, *, available, reason):
-    return {
-        "key": definition.key, "title": display(definition.title) or definition.key.replace("-", " ").title(),
-        "fields": list(definition.fields), "exportable": definition.exportable, "export_estimate": definition.exportable,
-        "summary": definition.summary, "required_modules": list(definition.required_modules),
-        "available": available, "unavailable_reason": reason,
-        "grains": list(definition.grains or ("day",)), "chart_hint": definition.chart_hint,
-        "chart_spec": definition.chart_spec, "identity_bearing": definition.identity_bearing,
-        "aggregate_supported": definition.key in STRATEGIES,
-        "allowed_formats": list(definition.allowed_formats),
-        "schedulable": newly_schedulable(definition), "previewable": definition.previewable,
-        "condition_metrics": list(condition_metrics(definition)),
-        **catalog_group_fields(definition),
-    }

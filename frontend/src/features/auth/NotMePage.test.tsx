@@ -10,9 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { announcerRegion } from "../../test/announcer";
 import { expectNoA11yViolations } from "../../test/axe";
+import { getAccessToken } from "../../lib/api";
 import { NotMePage } from "./NotMePage";
 
 const fetchMock = vi.fn();
+const replace = vi.fn();
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json" } }));
 // A new Response per call: the preview and the confirmation each read their own body.
@@ -93,6 +95,18 @@ describe("NotMePage", () => {
     const [, init] = fetchMock.mock.calls[0];
     expect(init.credentials).toBe("include");
     expect(JSON.parse(init.body)).toEqual({ sign_in_token: "one.time" });
+  });
+
+  it("starts the superadmin session when the link was made on the server", async () => {
+    window.history.replaceState(null, "", "/security/not-me#signin=host.link");
+    vi.stubGlobal("location", Object.create(window.location, { replace: { value: replace },
+      pathname: { value: "/security/not-me" }, search: { value: "" }, hash: { value: "#signin=host.link" } }));
+    answers(200, { access: "a.b.c", surface: "platform", user: {} });
+    render(<NotMePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/mfa?context=platform"));
+    expect(getAccessToken("platform")).toBe("a.b.c");
+    expect(getAccessToken("person")).not.toBe("a.b.c");
   });
 
   it("says which sign-in methods were removed", async () => {

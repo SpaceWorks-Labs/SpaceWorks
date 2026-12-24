@@ -155,7 +155,7 @@ allow/deny rules and the automatic-block list in `/control/`, the Have I Been Pw
 check (k-anonymity, fail-open) on every password a person or admin sets, optional Cloudflare Turnstile
 after failed sign-ins (off until keys; the SPA CSP allows `challenges.cloudflare.com` only then), and the
 per-space staff IP allow-list and CAPTCHA settings. Host recovery: `manage.py login_security --list |
---allow <cidr> | --unblock <ip|all>` beside `axes_reset_ip` and `recover_superadmin --reset-mfa`. Rules
+--allow <cidr> | --unblock <ip|all>` beside `axes_reset_ip` and `recover_superadmin`. Rules
 are under **IP blocking, allow/deny rules and CAPTCHA** in `docs/INVARIANTS.md`.
 
 **Staff MFA and invitations.** Since release 2 (lane S-A, owner decision #62) two-step sign-in is
@@ -181,8 +181,8 @@ Secrets and enrollment keys use the existing Fernet mechanism. Credential versio
 invalidate older access, refresh, device and control-panel sessions. `/mfa/control/`
 finishes the Django password session of an enrolled superadmin before `/control/` becomes
 accessible. Operators can recover a lost superadmin authenticator with host-only
-`recover_superadmin --reset-mfa`; this clears the credential and sessions and returns the
-account to password sign-in until it enrolls again (superadmin MFA is optional). A superadmin
+`recover_superadmin`; this clears every factor and session, prints a one-time sign-in link and returns
+the account to password sign-in until it enrolls again (superadmin MFA is optional). A superadmin
 can also reset a forgotten password by emailed OTP through the platform context
 (`/admin/reset-password?context=platform`): it needs platform mail configured and a request
 Origin in `PLATFORM_STAFF_ORIGINS`, and is re-checked at confirmation. The member-context flow

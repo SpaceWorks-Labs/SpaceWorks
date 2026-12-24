@@ -1,6 +1,6 @@
 """Host command: reset one person's two-step sign-in (superadmin rule, on the server shell).
 
-Beside ``recover_superadmin --reset-mfa`` (which recovers the superadmin's own factor):
+Beside ``recover_superadmin`` (which recovers the superadmin's own factors):
 this one is for people. It clears the authenticator, every passkey and the recovery
 codes and ends every session; the reset is audited as ``auth.mfa_reset`` (rule ``host``).
 """
@@ -23,7 +23,7 @@ class Command(BaseCommand):
         person = User.objects.filter(username=options["username"]).first()
         if person is None or not is_person(person):
             raise CommandError("No personal account has that username. For the superadmin use "
-                               "recover_superadmin --reset-mfa.")
+                               "recover_superadmin.")
         try:
             mfa_reset.reset(None, person, options["reason"], rule=mfa_reset.RULE_HOST)
         except Exception as exc:

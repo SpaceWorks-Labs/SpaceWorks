@@ -132,11 +132,8 @@ def test_an_offsite_copy_can_be_brought_back_to_an_empty_server():
 
 def test_a_locked_out_superadmin_gets_a_command_that_works():
     page = section("docs/how-to/staff-and-superadmin-mfa.md", "A superadmin is locked out")
-    assert f"{ONE_OFF}changepassword" in page and "reset_superadmin_mfa" in page
-    # recover_superadmin refuses unless a restore has just finished.
-    assert "The deployment is not quarantined." in read("backend/apps/backup/management/commands/recover_superadmin.py") + \
-        "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "backend/apps/backup").glob("*.py"))
-    assert f"{ONE_OFF}recover_superadmin" not in page
+    assert f"{ONE_OFF}changepassword" in page and "bash scripts/recover-superadmin.sh <username>" in page
+    assert "manage.py shell" not in page
 
 
 @pytest.mark.parametrize("name", ["docs/how-to/offsite-backups.md", "docs/how-to/move-a-space.md"])

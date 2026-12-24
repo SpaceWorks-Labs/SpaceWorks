@@ -106,8 +106,11 @@ EXEMPTIONS = {
         '0cec1401eddfc1f2a0fb233df6a40ca3a5c5a051067b9b7a45fcfed0a2baaefc',
         'StaffMfaGrace.create is guarded by the user-keyed unique row with an IntegrityError catch; the ends_at write is max(now, started_at+1us) from immutable started_at, idempotent under interleaving'),
     'apps/accounts/mfa_recovery.py::reset_superadmin_mfa::save#1': (
-        '31b8757b28a44f5c3f4220fce2436bedc9ba3db87d8e0ac29dd4d2b578aac85f',
+        '056f1fbc8e119c002575a3fc591eb6ec3307b6ff542c78d8d33876ced245bc77',
         'User fetched select_for_update inside @transaction.atomic; the UserMFA reset writes constants (empty secret, -1, new uuid version)'),
+    'apps/accounts/superadmin_recovery.py::recover::create#1': (
+        'b26a5878b10ca540efbb281b465516ce0ebf01562ffbd008a92e326044e94d1c',
+        'User is re-read select_for_update inside @transaction.atomic; the link row is new, with a random unique digest'),
     'apps/accounts/mfa_reset.py::_clear::get_or_create#1': (
         '30328a4b6bb45fbc428b89bdbc777b9a7a883998611022255080a1bcff94f726',
         'User and UserMFA rows both taken select_for_update inside transaction.atomic before the reset constants are written'),

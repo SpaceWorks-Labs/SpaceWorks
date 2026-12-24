@@ -33,7 +33,7 @@ A restore stops every old password, so there is always one command to run first.
 1. On the server, make a new password for a superadmin. It prints the password once:
 
    ```bash
-   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_superadmin <username> --reset-mfa
+   bash scripts/recover-superadmin.sh <username>
    ```
 2. Sign in at `/admin` with it, tick the box and press **Lift quarantine**. The control panel (`/control/`) is closed until
    then.
@@ -43,7 +43,7 @@ A restore stops every old password, so there is always one command to run first.
    bash scripts/spaceworks-compose.sh bundled up -d --no-deps worker beat live
    ```
 
-`The deployment is not quarantined.` means step 1 is not what you need: see
+Does step 1 print a link instead of a password? Then no restore is waiting, and the gate is not your problem: see
 [Cannot sign in](../my-site-is-broken.md#you-cannot-sign-in).
 
 ### One space answers 423

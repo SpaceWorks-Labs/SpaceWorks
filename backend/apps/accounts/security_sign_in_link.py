@@ -4,6 +4,9 @@ Where password sign-in is off, unlinking the phone and providers could remove a 
 last way in, so another is given first: a link that signs them in once. It is an
 ``MFAChallenge`` row of its own purpose (never accepted by ``auth/mfa/*``), bound to the
 credential state it was made in, and a second factor the person kept is still asked for.
+
+The platform superadmin gets one only from the server (``superadmin_recovery``, decision 2289). That row
+carries ``host``; a platform account and a link without it never go together.
 """
 
 import logging
@@ -36,7 +39,7 @@ def needed(user, found):
     return not (policy.passkeys_enabled and found["kept_passkeys"])
 
 
-def create(user, alert_id=None):
+def create(user, alert_id=None, *, ttl=TTL, host=False):
     """A fresh link secret for a locked ``user``, made after their credentials have changed."""
     from apps.accounts.models_mfa import MFAChallenge, UserMFA
     from apps.accounts.password_reset_crypto import credential_fingerprint
@@ -48,8 +51,9 @@ def create(user, alert_id=None):
         user=user, token_digest=mfa_challenges.digest(raw), mfa_version=row.version,
         credential_fingerprint=credential_fingerprint(user, user.email),
         auth_generation=current_auth_generation(),
-        context={"purpose": PURPOSE, "credential_generation": user.credential_generation, "alert": alert_id},
-        expires_at=timezone.now() + TTL)
+        context={"purpose": PURPOSE, "credential_generation": user.credential_generation, "alert": alert_id,
+                 **({"host": True} if host else {})},
+        expires_at=timezone.now() + ttl)
     return raw
 
 
@@ -118,6 +122,7 @@ def redeem(raw, request):
     from apps.accounts.models_mfa import MFAChallenge, UserMFA
     from apps.accounts.security_not_me import SecurityAlertUsed
     from apps.accounts.services_mfa import active
+    from apps.accounts.staff_identity import is_platform
     from apps.accounts.surface_policy import token_kind
 
     found = MFAChallenge.objects.filter(
@@ -130,11 +135,15 @@ def redeem(raw, request):
     link = MFAChallenge.objects.select_for_update().get(pk=found["pk"])
     if link.consumed_at is not None or link.expires_at <= timezone.now() or not _unchanged(link, user):
         raise SecurityAlertUsed()
+    platform = is_platform(user)
+    if platform != bool(link.context.get("host")):
+        raise SecurityAlertUsed()
     active(user)
     link.consumed_at = timezone.now()
     link.save(update_fields=["consumed_at"])
     audit_events.record_auth_event(user, "auth.sign_in_link_used", target=user)
-    context = {**mfa_sessions.context(request, surface="member", login_method="email_link"),
+    context = {**mfa_sessions.context(request, surface="platform" if platform else "member",
+                                      login_method="email_link"),
                "kind": token_kind(user), "credential_generation": user.credential_generation}
     if mfa_policy.needs_challenge(user):
         return mfa_challenges.start(user, context=context)

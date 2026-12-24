@@ -29,7 +29,7 @@ host_bundle_files() {
     scripts/installer/probe-external.py scripts/installer/outside-services.sh scripts/installer/outside-signin.sh scripts/installer/outside-checks.sh
     scripts/installer/external-db-dump.py scripts/installer/external-restore-db.py
     scripts/switch-services.sh
-    scripts/backup-now.sh
+    scripts/backup-now.sh scripts/recover-superadmin.sh
     scripts/move-space.sh
     scripts/installer/operator-commands.sh
     scripts/installer/restore-terminal.py scripts/installer/retention-receipts.py

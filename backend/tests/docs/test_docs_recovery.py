@@ -35,7 +35,8 @@ def test_every_first_day_and_backup_page_sends_people_to_the_copy_steps(name):
 @pytest.mark.parametrize("name", RESTORE_PAGES)
 def test_every_restore_page_says_how_to_sign_in_again(name):
     page = " ".join(read(name).split())
-    for needed in ("recover_superadmin", "Lift quarantine", START_SERVICES):
+    assert "recover_superadmin" in page or "scripts/recover-superadmin.sh" in page
+    for needed in ("Lift quarantine", START_SERVICES):
         assert needed in page, needed
     # The control panel is closed in quarantine, so nobody can acknowledge there.
     assert not re.search(r"(reviews?|acknowledges?)[^.]{0,60}(in|under) `/control/`", page)
@@ -46,7 +47,7 @@ def test_the_sign_in_steps_use_the_words_on_the_screen():
     steps = section(RESTORE, "Sign in after a restore")
     for label in ("Recovery quarantine", "Staff access is paused", "Lift quarantine"):
         assert label in steps and label in screen, label
-    assert "--reset-mfa" in steps
+    assert "bash scripts/recover-superadmin.sh <username>" in steps
 
 
 def _recovery_screens():

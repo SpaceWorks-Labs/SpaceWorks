@@ -120,7 +120,7 @@ New to this, or in a hurry? [Restore](runbooks/restore.md) has the same steps on
    The supervisor verifies the archive, drains writers, takes its own pre-restore snapshot, restores the database
    and objects, re-grants the runtime database login and checks readiness. If anything fails it puts the snapshot back.
 4. A disaster restore ends in **quarantine**. Old passwords and sessions stop working and `/control/` is closed. Run
-   `recover_superadmin <username> --reset-mfa` on the host, sign in at `/admin` with the password it prints, and press
+   `bash scripts/recover-superadmin.sh <username>` on the host, sign in at `/admin` with the password it prints, and press
    **Lift quarantine**. The exact commands are in
    [Sign in after a restore](runbooks/restore.md#sign-in-after-a-restore).
 5. Start the background services, which the restore leaves stopped:

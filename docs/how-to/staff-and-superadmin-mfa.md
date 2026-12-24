@@ -47,14 +47,18 @@ The reason (3 to 300 characters) is audited. It works for people, not for the pl
 
 Run these on the server, from the install folder. They are for the platform administrator account.
 
-1. **Lost authenticator?** Sign in with one of the recovery codes you saved. Each works once. No codes left? Remove the
-   authenticator from the account. Put your username in place of `admin`:
+1. **Lost authenticator?** Sign in with one of the recovery codes you saved. Each works once. No codes left? Run this
+   with your own username:
 
    ```bash
-   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -c 'from apps.accounts.models import User; from apps.accounts.mfa_recovery import reset_superadmin_mfa; reset_superadmin_mfa(User.objects.get(username="admin"))'
+   bash scripts/recover-superadmin.sh <username>
    ```
 
-   **You should see** no error. Sign in with your password, then set up the authenticator again. The change is audited.
+   It asks you to type the username again. **You should see** `Recovered superadmin: <username>` and a link. Open the
+   link and press **Sign in**. It works once, for 30 minutes. Then set up the authenticator again and save the new codes.
+
+   The command removes the authenticator, any passkey and the old recovery codes, and signs the account out everywhere.
+   Your password stays the same. It is written to the audit log, and every superadmin gets an email.
 2. **Forgot the password?** Set a new one. The command asks for it twice and shows nothing while you type:
 
    ```bash
@@ -66,7 +70,9 @@ Run these on the server, from the install folder. They are for the platform admi
    bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py axes_reset_username <username>
    ```
 
-> **Note** `recover_superadmin` works only right after a disaster restore. At any other time it stops with `The deployment is not quarantined.` and changes nothing. See [Sign in after a restore](../runbooks/restore.md#sign-in-after-a-restore).
+> **Note** Only a platform superadmin can be recovered this way, and only from the server. For staff and members use
+> `reset_mfa` above. Right after a disaster restore the same command prints a new password instead of a link. See
+> [Sign in after a restore](../runbooks/restore.md#sign-in-after-a-restore).
 
 ## Sign-in blocks and IP rules
 

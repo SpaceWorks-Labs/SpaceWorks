@@ -15,8 +15,8 @@ curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/downloa
 ```
 
 Run it on a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`. A Mac
-cannot run a SpaceWorks server: the installer refuses it. On Windows, open an Ubuntu terminal in WSL2 or use a Linux VM and run the same
-command there; the installer refuses a new native Windows install.
+cannot run a SpaceWorks server: the installer refuses it. On Windows, use Ubuntu inside WSL2: see
+[Windows with WSL2](#windows-with-wsl2).
 
 ```mermaid
 flowchart LR
@@ -66,8 +66,10 @@ To read the script before running it, download it first (`curl -fsSLo install.sh
 - 64-bit (x86_64 or arm64) Linux with root or `sudo`.
 - At least 2 GB RAM (4 GB recommended) and 10 GB free disk.
 - **3 GB more RAM if you run Events on a public domain.** Setup then adds a virus scanner (ClamAV) for uploaded
-  files. Quick setup adds it without asking. On a small server, answer **n** to quick setup and choose `none` or
-  `external` at the file scanning question. See [Events operator setup](../events/operations.md).
+  files. Quick setup adds it only when the server has at least 5 GiB of free memory; otherwise it leaves the scanner
+  off and says so. To choose yourself, answer **n** to quick setup and pick `bundled`, `external` or `none` at the
+  file scanning question. See [Events operator setup](../events/operations.md) and
+  [Turn on the virus scanner later](#turn-on-the-virus-scanner-later).
 - `curl`, `tar`, `bash` 4.4 or newer and Python 3.10 or newer. The installer offers to install Python on Debian, Ubuntu
   and Fedora.
 - Outbound access to `github.com`, `api.github.com` and `ghcr.io`.
@@ -90,7 +92,7 @@ plan and exits without installing, writing or starting anything.
 
 Everything else takes the recommended answer: one makerspace, bundled storage, the organization named after
 the makerspace, the admin username `admin` with a generated password, no control-plane web access and no
-deploy runner. With Events and a domain it also adds the virus scanner. Online payment keys are added later in
+deploy runner. With Events and a domain it also adds the virus scanner when memory allows. Online payment keys are added later in
 Settings.
 
 Answer **n** for the full questionnaire. It covers, in order: hosting model (one makerspace, several at
@@ -162,5 +164,64 @@ More about updating is in [Upgrades](upgrades.md).
 The installer prints one final block: the address to open, how to sign in (a generated password is saved in a
 private file it names), the guided setup on the dashboard, and where `install.log` is.
 
+**Do this on the first day: copy the keys off the server.** The last page names three files that exist
+nowhere else: the platform key, the restore key and `.env`. If the server dies before you copied them, nobody can open your backups. It takes five minutes:
+[Copy the keys off the server](backups.md#copy-the-keys-off-the-server).
+
+Something does not work? See [My site is broken](../my-site-is-broken.md).
+
 The full step-by-step guide, answers-file format and troubleshooting table are in
 [Install and update](../install-and-update.md).
+
+## Windows with WSL2
+
+Windows can run SpaceWorks for a trial or a small site, inside Ubuntu. For a site that people depend on, use a Linux
+server: when Windows sleeps, restarts for updates or shuts down, your site is offline.
+
+1. Open **PowerShell** as administrator and install Ubuntu. Restart Windows when it asks:
+
+   ```powershell
+   wsl --install -d Ubuntu-24.04
+   ```
+2. Open **Ubuntu** from the Start menu. The first time, it asks for a new username and password. You need this password
+   for `sudo` later.
+3. In the Ubuntu window, check that system services are on:
+
+   ```bash
+   systemctl is-system-running
+   ```
+
+   **You should see** `running` or `degraded`. If you see `offline`, close Ubuntu, run `wsl --update` and then
+   `wsl --shutdown` in PowerShell, and open Ubuntu again.
+4. Paste the install command from the top of this page **in the Ubuntu window**, not in PowerShell. The installer offers
+   to install Docker inside Ubuntu; answer yes. You do not need Docker Desktop.
+5. Open `http://localhost/admin` in your Windows browser.
+6. Turn off sleep in the Windows power settings. After each restart of Windows, open Ubuntu once and leave the window
+   open: that starts the site again.
+
+Other computers can reach the site only after you set up port forwarding in Windows, or a
+[Cloudflare Tunnel](cloudflare-free.md). The tunnel is the easier one.
+
+## Turn on the virus scanner later
+
+Quick setup leaves the scanner off when the server has less than 5 GiB of free memory: 3 GiB for the scanner and 2 GiB
+for the rest of SpaceWorks. After you add memory, run these steps as the install owner in the install directory.
+
+1. Keep a copy with `cp -p .env .env.before-scanner`. In `.env`, set these four lines. Change a line that is already there; do not add a second one.
+
+   ```text
+   UPLOAD_SCAN_POLICY=clamav
+   CLAMD_HOST=clamav
+   CLAMD_PORT=3310
+   COMPOSE_PROFILES=clamav
+   ```
+
+2. Download the scanner, then apply the settings:
+
+   ```bash
+   docker pull clamav/clamav:1.5.5-debian13-slim
+   bash scripts/apply-settings.sh
+   ```
+
+The first start downloads the virus signatures and can take several minutes. If the command stops waiting before the
+scanner is ready, run `bash scripts/apply-settings.sh` again. To go back, restore the copy and apply it. Files uploaded earlier are not scanned again.

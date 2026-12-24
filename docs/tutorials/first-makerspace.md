@@ -10,7 +10,7 @@ updated: 2026-11-11
 
 **You will finish with** a running install, a space with a name, logo and opening hours, the areas you actually use switched on, one extra staff member, and a public page you can open in a private browser window.
 
-**You need** a 64-bit Linux server (or a computer with Docker Desktop for a trial), a user who can run `sudo`, and about 30 minutes. For the full installer reference see [Install and update](../install-and-update.md); for a plainer walkthrough of the questions see [Setting up Space Works](../setup-for-makerspaces.md).
+**You need** a 64-bit Linux server (on Windows, see [Quick install](../hosting/quick-install.md#windows-with-wsl2)), a user who can run `sudo`, and about 30 minutes. For the full installer reference see [Install and update](../install-and-update.md); for a plainer walkthrough of the questions see [Setting up Space Works](../setup-for-makerspaces.md).
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ flowchart LR
 
 6. When the installer finishes, copy the final block: the address to open, the admin login, and the install log location.
 
-   > **Warning** Quick setup makes the admin password for you. It is saved in `/opt/spaceworks/.spaceworks-bootstrap-credential.json` on the server. Copy it to a safe place. Also keep a copy of the generated `.env` file somewhere safe and off the server; it holds your encryption keys. See [Back up and restore](../backup-and-restore.md).
+   > **Warning** Quick setup makes the admin password for you. It is saved in `/opt/spaceworks/.spaceworks-bootstrap-credential.json` on the server. Copy it to a safe place. Then [copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server): without `age-identity.txt` and `.env`, nobody can open your backups if this server dies.
 
 ## Part 2: Sign in and run the guided setup
 

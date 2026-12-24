@@ -51,7 +51,7 @@ function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHr
   const reason = latestDecision(claim)?.reason;
   const save = () => {
     try {
-      const normalized = claimDraftLines(lines); setValidation("");
+      const normalized = claimDraftLines(lines, currency); setValidation("");
       mutation.mutate({ path: `${reimbursementPath(scope)}claim/`, method: "PUT", body: { expected_version: claim.version, lines: normalized } },
         { onSuccess: () => setDirty(false) });
     } catch (error) { setValidation(error instanceof Error ? error.message : t`Check your claim fields.`); }
@@ -63,7 +63,7 @@ function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHr
       onClick: () => mutation.mutate({ path: `${reimbursementPath(scope)}claim/submit/`, body: { expected_version: claim.version, current_revision: claim.current_revision } }) }}
     form={<div className="grid gap-5"><p>{t`Enter each eligible expense in its original currency. Finance reviews exchange rates and applies your accepted cap. Approval creates an amount owed; payments are recorded after a human makes them.`}</p>
       <p role="status">{canEdit ? t`Claim status: ${ph({ reimbursementStateLabel: reimbursementStateLabel(claim.display_state) })}` : t`Claim status: ${ph({ reimbursementStateLabel: reimbursementStateLabel(claim.display_state) })} · Read-only`}</p>{reason ? <p>{reason}</p> : null}
-      {lines.map(line => <ClaimLineEditor key={line.line_uuid} line={line} categories={categories} readOnly={!canEdit || mutation.isPending || uploads.busy}
+      {lines.map(line => <ClaimLineEditor key={line.line_uuid} line={line} categories={categories} awardCurrency={currency} readOnly={!canEdit || mutation.isPending || uploads.busy}
         upload={uploads.upload} onChange={next => { setLines(current => current.map(item => item.line_uuid === next.line_uuid ? next : item)); setDirty(true); }}
         onRemove={() => { setLines(lines.filter(item => item.line_uuid !== line.line_uuid)); setDirty(true); }} />)}
       {canEdit ? <button type="button" className="desk-button justify-self-start" disabled={lines.length >= 50 || mutation.isPending || uploads.busy} onClick={() => {
@@ -71,5 +71,5 @@ function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHr
       }}>{t`Add expense`}</button> : null}
       <button type="button" className="desk-button" disabled={!canEdit || mutation.isPending || uploads.busy} onClick={save}>{t`Save claim draft`}</button>
       {validation || mutation.error ? <p role="alert">{validation || commandError(mutation.error)}</p> : null}
-      <p role="status" className={mutation.isSuccess || dirty ? undefined : "sr-only"}>{mutation.isSuccess ? t`Your claim was saved.` : dirty ? t`You have unsaved expenses.` : ""}</p></div>} />;
+      <p role="status" className={mutation.isSuccess || dirty ? undefined : "sr-only"}>{dirty ? t`You have unsaved expenses.` : mutation.isSuccess ? t`Your claim was saved.` : ""}</p></div>} />;
 }

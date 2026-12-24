@@ -11,8 +11,8 @@ export function newClaimLine(currency: string, category: Category): ClaimLine {
   return { line_uuid: crypto.randomUUID(), category, vendor: "", description: "", traveller: "", expense_date: "",
     original_amount_minor: 0, original_currency: currency, fx_rate: "1", rate_date: "", rate_source: "receipt", source_note: "", route: {}, receipt: null };
 }
-export function ClaimLineEditor({ line, categories, onChange, upload, onRemove, readOnly }: {
-  line: ClaimLine; categories: Category[]; onChange: (value: ClaimLine) => void; upload: UploadFormFiles; onRemove: () => void; readOnly: boolean;
+export function ClaimLineEditor({ line, categories, awardCurrency, onChange, upload, onRemove, readOnly }: {
+  line: ClaimLine; categories: Category[]; awardCurrency: string; onChange: (value: ClaimLine) => void; upload: UploadFormFiles; onRemove: () => void; readOnly: boolean;
 }) {
   const [total, setTotal] = useState(line.receipt?.receipt_total_minor ?? 0);
   const text = (key: "vendor" | "description" | "traveller" | "expense_date" | "rate_date" | "source_note", label: string, type = "text", maxLength = 500) => <Field label={label} key={key}>
@@ -22,9 +22,10 @@ export function ClaimLineEditor({ line, categories, onChange, upload, onRemove, 
     <div className="grid gap-4 md:grid-cols-2">{text("vendor", t`Vendor`)}{text("traveller", t`Traveller`, "text", 200)}{text("description", t`Expense description`, "text", 2000)}{text("expense_date", t`Expense date`, "date")}</div>
     <Field label={t`Original amount (${ph({ originalCurrency: line.original_currency })})`} hint={t`For example 12.50, as printed on the receipt.`}><MinorAmountInput required currency={line.original_currency} value={line.original_amount_minor || null} onChange={minor => onChange({ ...line, original_amount_minor: minor ?? Number.NaN })} /></Field>
     <Field label={t`Original currency`} hint={t`Use the currency printed on the receipt.`}><input className="desk-input" required pattern="[A-Z]{3}" maxLength={3} value={line.original_currency} onChange={event => onChange({ ...line, original_currency: event.target.value.toUpperCase() })} /></Field>
-    <div className="grid gap-4 md:grid-cols-2"><Field label={t`FX rate to award currency`} hint={t`Award currency units per original currency unit. Use 1 for the same currency.`}><input className="desk-input" inputMode="decimal" required pattern="(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?" value={line.fx_rate} onChange={event => onChange({ ...line, fx_rate: event.target.value })} /></Field>
+    {/* screens-05 F13: a receipt in the award currency needs no exchange; the draft sends rate 1 for it. */}
+    {line.original_currency === awardCurrency ? null : <div className="grid gap-4 md:grid-cols-2"><Field label={t`FX rate to award currency`} hint={t`Award currency units per original currency unit. Use 1 for the same currency.`}><input className="desk-input" inputMode="decimal" required pattern="(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?" value={line.fx_rate} onChange={event => onChange({ ...line, fx_rate: event.target.value })} /></Field>
       {text("rate_date", t`Exchange-rate date`, "date")}
-      <Field label={t`Rate source`}><select className="desk-input" value={line.rate_source} onChange={event => onChange({ ...line, rate_source: event.target.value as ClaimLine["rate_source"] })}><option value="receipt">{t`Receipt`}</option><option value="manual">{t`Manual`}</option></select></Field>{text("source_note", t`Exchange-rate source note`)}</div>
+      <Field label={t`Rate source`}><select className="desk-input" value={line.rate_source} onChange={event => onChange({ ...line, rate_source: event.target.value as ClaimLine["rate_source"] })}><option value="receipt">{t`Receipt`}</option><option value="manual">{t`Manual`}</option></select></Field>{text("source_note", t`Exchange-rate source note`)}</div>}
     {line.category === "lodging" ? <div className="grid gap-4 md:grid-cols-3">
       <Field label={t`Lodging starts`}><input className="desk-input" required type="date" value={line.lodging_starts_on ?? ""} onChange={event => onChange({ ...line, lodging_starts_on: event.target.value })} /></Field>
       <Field label={t`Lodging ends`}><input className="desk-input" required type="date" value={line.lodging_ends_on ?? ""} onChange={event => onChange({ ...line, lodging_ends_on: event.target.value })} /></Field>

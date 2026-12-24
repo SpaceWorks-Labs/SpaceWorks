@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
 import type { ClaimLine } from "./types";
 
-export function claimDraftLines(lines: ClaimLine[]) {
+export function claimDraftLines(entered: ClaimLine[], awardCurrency = "") {
+  const lines = entered.map(line => line.original_currency && line.original_currency === awardCurrency
+    ? { ...line, fx_rate: "1", rate_date: line.expense_date, rate_source: "receipt" as const, source_note: "" } : line);
   // An empty draft is allowed (it opens the claim so receipts can be uploaded); submitting needs at least one line.
   if (lines.length > 50 || new Set(lines.map(line => line.line_uuid)).size !== lines.length) throw new Error(t`Add up to fifty distinct expenses.`);
   return lines.map(line => {

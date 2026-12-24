@@ -85,6 +85,12 @@ def _static_origins():
     return {origin for origin in origins if origin}
 
 
+def static_origins():
+    """The addresses of those pages, the app first, then the staff console addresses in order."""
+    listed = [normalize_origin(origin) for origin in (settings.PUBLIC_APP_BASE_URL, *settings.PLATFORM_STAFF_ORIGINS)]
+    return [origin for origin in dict.fromkeys(listed) if origin]
+
+
 def static_hosts():
     """The hosts of the pages this deployment itself serves: the app and the platform staff console."""
     return frozenset(urlsplit(origin).hostname for origin in _static_origins())

@@ -66,5 +66,7 @@ export function captchaChallenge(error: unknown) {
   if (!(error instanceof StructuredApiError) || (error.code !== "captcha_required" && error.code !== "captcha_failed")) return null;
   const siteKey = typeof error.body.turnstile_site_key === "string" ? error.body.turnstile_site_key : "";
   const action = typeof error.body.turnstile_action === "string" ? error.body.turnstile_action : "login";
-  return { siteKey, action };
+  // Set when this page cannot show the check: the address of a page of ours that can.
+  const page = typeof error.body.turnstile_page === "string" && /^https?:\/\/[^\s/]+\/?$/.test(error.body.turnstile_page) ? error.body.turnstile_page : undefined;
+  return { siteKey, action, page };
 }

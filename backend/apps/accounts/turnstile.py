@@ -2,7 +2,9 @@
 
 Off until BOTH keys are set. A request from an origin this deployment verifiably serves
 (``passkeys.rp_id.is_trusted_origin``: the app URL, a platform staff origin, or a space's
-verified custom domain) is asked when that host is in ``TURNSTILE_HOSTNAMES`` (empty: its own host).
+verified custom domain) is asked for a token of that page. When ``TURNSTILE_HOSTNAMES`` is set and does not list the
+page, it is asked all the same, for a token of a listed page, and the refusal names that page (``other_page``): a
+page forgotten in the list never switches the CAPTCHA off (aud-security r3 R3).
 Leaving the ``Origin`` out, or naming one we do not serve, is no way around it (decision 2260): such a
 request is asked too, for a token solved on one of our own pages. The one exception is a request with
 no ``Origin`` on a route the phone apps share (all but ``WEB_ONLY_ROUTES``): an app cannot show the
@@ -67,14 +69,30 @@ def verified_host(request):
     return urlsplit(origin).hostname or ""
 
 
+def listed_hosts():
+    """``TURNSTILE_HOSTNAMES`` in lower case; empty means that every page of ours may show the widget."""
+    return frozenset(name.strip().lower() for name in settings.TURNSTILE_HOSTNAMES if name.strip())
+
+
+def other_page(request, hosts):
+    """The address of a page that can show the widget when the page this request comes from cannot, else ``""``."""
+    host = verified_host(request)
+    if not host or not hosts or host in hosts:
+        return ""
+    from apps.accounts.passkeys.rp_id import static_origins
+
+    ours = [origin for origin in static_origins() if urlsplit(origin).hostname in hosts]
+    return ours[0] if ours else f"https://{sorted(hosts)[0]}"
+
+
 def token_hosts(request, route):
     """The hosts a token may have been solved on for this request; empty when it is not asked for one."""
     if not configured() or route not in CAPTCHA_ROUTES:
         return frozenset()
-    allowed = frozenset(name.strip().lower() for name in settings.TURNSTILE_HOSTNAMES if name.strip())
+    allowed = listed_hosts()
     host = verified_host(request)
     if host:
-        return frozenset({host}) if not allowed or host in allowed else frozenset()
+        return frozenset({host}) if not allowed or host in allowed else allowed
     if not request.headers.get("Origin") and route not in WEB_ONLY_ROUTES:
         return frozenset()
     from apps.accounts.passkeys.rp_id import is_trusted_origin, static_hosts

@@ -61,4 +61,20 @@ describe("useTurnstileGate / TurnstileWidget", () => {
     expect(tokenHeaders()).toEqual({});
   });
 
+  it("links to a page that can show the check when this one cannot", () => {
+    render(<Harness configuredKey="config-key" onToken={vi.fn()} />);
+    const elsewhere = apiError(400, { code: "captcha_required", turnstile_site_key: "k", turnstile_action: "login", turnstile_page: "https://app.example" });
+    act(() => { expect(gate.catchError(elsewhere)).toBe(true); });
+    expect(screen.getByText("This page can't show the check that you're a person. Sign in at app.example instead.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open app.example" })).toHaveAttribute("href", "https://app.example");
+    expect(scripts()).toHaveLength(0);
+  });
+
+  it("never links to an address that is not a web page", () => {
+    render(<Harness configuredKey="config-key" onToken={vi.fn()} />);
+    const odd = apiError(400, { code: "captcha_required", turnstile_site_key: "k", turnstile_page: "javascript:alert(1)" });
+    act(() => { gate.catchError(odd); });
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
 });

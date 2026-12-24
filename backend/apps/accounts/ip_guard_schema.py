@@ -19,6 +19,8 @@ _SCHEMA = {
                                            "payload_too_large", "unsupported_media_type"]},
         "turnstile_site_key": {"type": "string", "description": "Captcha refusals only: the widget's site key."},
         "turnstile_action": {"type": "string", "description": "Captcha refusals only: the widget action to use."},
+        "turnstile_page": {"type": "string", "description": "Captcha refusals only, and only when the page that asked "
+                           "is not in TURNSTILE_HOSTNAMES: the address of a page that can show the widget."},
     },
     "required": ["detail", "code"],
 }

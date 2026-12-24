@@ -69,11 +69,11 @@ def _unreadable(route, status):
     return JsonResponse({"detail": detail, "code": code}, status=status)
 
 
-def _captcha_refusal(code, action):
+def _captcha_refusal(code, action, page=""):
     detail = ("Complete the CAPTCHA to continue." if code == CAPTCHA_REQUIRED
               else "The CAPTCHA could not be verified. Try again.")
     return JsonResponse({"detail": detail, "code": code, "turnstile_site_key": settings.TURNSTILE_SITE_KEY,
-                         "turnstile_action": action}, status=400)
+                         "turnstile_action": action, **({"turnstile_page": page} if page else {})}, status=400)
 
 
 def _audit_captcha_failure(source):
@@ -97,9 +97,9 @@ def _captcha(request, source, action, hosts):
     if result == turnstile.UNAVAILABLE and settings.TURNSTILE_FAIL_MODE == "open":
         return None
     if result == turnstile.MISSING:
-        return _captcha_refusal(CAPTCHA_REQUIRED, action)
+        return _captcha_refusal(CAPTCHA_REQUIRED, action, turnstile.other_page(request, hosts))
     _audit_captcha_failure(source)
-    return _captcha_refusal(CAPTCHA_FAILED, action)
+    return _captcha_refusal(CAPTCHA_FAILED, action, turnstile.other_page(request, hosts))
 
 
 def _captcha_needed(request, source):

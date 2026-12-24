@@ -138,10 +138,12 @@ def test_a_blocked_source_without_our_page_keeps_the_429(settings, verdicts):
     assert refused.status_code == 429 and refused.json()["code"] == "ip_blocked"
 
 
-def test_inactive_without_keys_or_outside_the_hostname_list(settings, verdicts):
+def test_inactive_without_keys_but_never_because_a_page_is_missing_from_the_list(settings, verdicts):
     fail_three()
     settings.TURNSTILE_HOSTNAMES = ["app.example"]
-    assert login().status_code == 401
+    asked = login()
+    assert (asked.status_code, asked.json()["code"], asked.json()["turnstile_page"]) == (
+        400, "captcha_required", "https://app.example")
     settings.TURNSTILE_HOSTNAMES = ["localhost"]
     assert login().status_code == 400
     settings.TURNSTILE_SITE_KEY = settings.TURNSTILE_SECRET_KEY = ""

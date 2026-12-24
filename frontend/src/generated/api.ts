@@ -3486,6 +3486,7 @@ export type AdmissionRequest = {
   "form_completed_at"?: string | null;
   "hold_note"?: string;
   "hold_until"?: string | null;
+  "payment_lapsed": boolean;
   "refund_from": string | null;
 };
 

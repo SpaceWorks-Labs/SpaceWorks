@@ -358920,6 +358920,10 @@
                         "format": "date-time",
                         "nullable": true
                     },
+                    "payment_lapsed": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "refund_from": {
                         "type": "string",
                         "nullable": true,
@@ -358932,6 +358936,7 @@
                     "edit_schema",
                     "id",
                     "join_fields",
+                    "payment_lapsed",
                     "refund_from",
                     "state",
                     "vouches"

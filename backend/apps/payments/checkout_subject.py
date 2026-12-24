@@ -21,6 +21,17 @@ class PaymentSubjectCancelled(APIException):
         })
 
 
+class PaymentPlanClosed(PaymentSubjectCancelled):
+    default_code = "membership_plan_closed_unpaid"
+
+    def __init__(self):
+        APIException.__init__(self, {
+            "detail": gettext("This plan is closed to new members and the time to pay has passed. Do not pay. "
+                              "Cancel this application and choose another plan, or ask the space to reopen it."),
+            "code": self.default_code,
+        })
+
+
 def cancelled_registrations(makerspace_id):
     from apps.events.models import Event, EventRegistration
 
@@ -40,6 +51,10 @@ def _cancelled_subjects(makerspace_id, subject_type):
         return cancelled_registrations(makerspace_id)
     if subject_type == Payment.SubjectType.BOOKING and not app_is_tombstoned("bookings"):
         return cancelled_bookings(makerspace_id)
+    if subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
+        from apps.makerspaces.membership_plan_promise import lapsed_admissions
+
+        return lapsed_admissions(makerspace_id)
     return None
 
 
@@ -65,4 +80,6 @@ def cancelled_pending_payment_ids(payments):
 
 def require_payable_subject(payment):
     if subject_is_cancelled(payment):
+        if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
+            raise PaymentPlanClosed()
         raise PaymentSubjectCancelled()

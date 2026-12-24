@@ -30,7 +30,9 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
         assert_write_allowed(makerspace.pk)
         makerspace = lock_makerspace(makerspace.pk, role="write")
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
-        ensure_join_allowed(makerspace, plan=plan or (request.selected_plan if request else None))
+        from apps.makerspaces.membership_plan_promise import promise_holds
+        ensure_join_allowed(makerspace, plan=plan or (request.selected_plan if request else None),
+                            check_plan=not (request is not None and promise_holds(request)))
         # Decision 223 (k): a minor needs a standing guardian consent (inert unless membership.minors is on).
         from apps.makerspaces.minors_guard import require_minor_clearance
         require_minor_clearance(user, makerspace, "membership")

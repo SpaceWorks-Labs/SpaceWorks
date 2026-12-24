@@ -57,6 +57,8 @@ export type JoinFieldsInput = { phone?: string; state_code?: string; photo?: { o
 export type AdmissionPayment = { id: number; status: string; amount: string; currency: string };
 export type AdmissionVouch = { voucher_id: number; voucher_name: string; created_at: string; expires_at: string };
 export type AdmissionRequest = {
+  /** Decision 2298: the time to pay has passed on a closed plan. */
+  payment_lapsed?: boolean;
   /** Who is to refund a payment that bought no membership. */
   refund_from?: string | null;
   id: number;

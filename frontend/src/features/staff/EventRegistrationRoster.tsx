@@ -35,6 +35,7 @@ import type { EventRegistration } from "./eventsApiTypes";
 import { invalidateRegistrationViews, type RegistrationFilters } from "./eventsRegistrationApi";
 import { RegistrationFiltersBar, TicketedFiltersBar } from "./eventRoster/RegistrationFilters";
 import { PayByNotice } from "../events/PayByNotice";
+import { RequoteRegistration } from "./eventRoster/RequoteRegistration";
 import { GuestCsvButton } from "./eventRoster/GuestCsvButton";
 import { BulkDecisionBar } from "./bulk/BulkDecisionBar";
 import { EventPanelPager } from "./EventPanelPager";
@@ -48,6 +49,8 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
 }) {
   const client = useQueryClient();
   const [rejecting, setRejecting] = useState<EventRegistration | null>(null);
+  // r2 F5: undoing a check-in asks first, as the scanner tool does; one tap on the wrong row must not change attendance.
+  const [uncheck, setUncheck] = useState<EventRegistration | null>(null);
   const [page, setPageState] = useState(1);
   const [adding, setAdding] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -112,7 +115,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
       ...(ticketsOn ? [{ key: "ticket", header: t`Ticket`, render: (row: EventRegistration) => row.ticket_type_name || "—" }] : []),
       // P6-F5: walk-ins may have no email or phone; never render an empty, nameless link.
       { key: "contact", header: t`Contact`, render: row => !row.email && !row.phone ? <span className="text-muted">—</span> : <>{row.email ? <a className="inline-flex min-h-11 items-center [overflow-wrap:anywhere] hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : null}{row.phone ? <a className="flex min-h-11 items-center text-muted hover:underline" href={`tel:${row.phone}`}>{row.phone}</a> : null}</> },
-      { key: "status", header: t`Status`, render: row => <><StatusBadge status={row.status} label={opsStatusLabel(row.status)} /><ParticipationChips row={row} />{row.no_longer_eligible ? <span className="mt-1 block text-xs text-warn-ink">{t`No longer eligible`}</span> : null}<PayByNotice payBy={row.pay_by} audience="staff" /></> },
+      { key: "status", header: t`Status`, render: row => <><StatusBadge status={row.status} label={opsStatusLabel(row.status)} /><ParticipationChips row={row} />{row.no_longer_eligible ? <span className="mt-1 block text-xs text-warn-ink">{t`No longer eligible`}</span> : null}<PayByNotice payBy={row.pay_by} audience="staff" />{access.registrations ? <RequoteRegistration row={row} makerspaceId={makerspaceId} eventId={event.id} /> : null}</> },
       { key: "actions", header: t`Action`, render: row => {
         const pending = pendingFor(row.id);
         const rowError = errorFor(row.id);
@@ -123,7 +126,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
             {row.status === "pending_approval" ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => approve.mutate(row.id)}>{t`Approve`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
             {row.status === "waitlisted" && event.registration_requires_approval ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => promote.mutate(row.id)}>{t`Promote`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
             {access.checkIn && row.status === "registered" && checkable ? <button className="desk-button-success" type="button" disabled={pending} onClick={() => attended.mutate(row.id)}>{t`Mark attended`}</button> : null}
-            {access.checkIn && row.status === "attended" ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => correct.mutate(row.id)}>{t`Correct attendance`}</button> : null}
+            {access.checkIn && row.status === "attended" ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => { correct.reset(); setUncheck(row); }}>{t`Correct attendance`}</button> : null}
             {access.registrations ? <ReacceptButton eventId={event.id} row={row} onDone={() => void rows.refetch()} /> : null}
             {!hasAction ? "—" : null}
             {access.registrations ? <EventRegistrationAnswers row={row} schema={event.custom_form} makerspaceId={makerspaceId} eventId={event.id} /> : null}
@@ -139,6 +142,11 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
       confirmLabel={t`Turn down`} pending={reject.isPending} error={reject.error}
       onCancel={() => { setRejecting(null); reject.reset(); }}
       onConfirm={() => { if (rejecting) reject.mutate(rejecting.id, { onSuccess: () => setRejecting(null) }); }} />
+    <ConfirmDialog open={uncheck !== null} tone="danger" title={t`Undo this check-in?`}
+      message={uncheck ? t`${ph({ guestName: uncheck.name || t`This person` })} is marked as not attended. Scan them again if they are at the door.` : ""}
+      confirmLabel={t`Undo check-in`} cancelLabel={t`Keep check-in`} pending={correct.isPending} error={correct.error}
+      onCancel={() => setUncheck(null)}
+      onConfirm={() => { if (uncheck) correct.mutate(uncheck.id, { onSuccess: () => setUncheck(null) }); }} />
     <div className="mt-3"><EventPanelPager page={page} setPage={setPage} count={rows.data?.count} next={rows.data?.next} /></div>
   </section>;
 }

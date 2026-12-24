@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ActionControl, Card, ErrorText } from '../../../components/ui'
 import { LiveStatus } from '../../../components/ui/LiveStatus'
@@ -10,6 +10,9 @@ import { EventTimeInput } from '../../events/EventTimeInput'
 /** One applicant's RSVP, changed by staff. Give it `key={applicationId}`: what was typed belongs to that applicant. */
 export function RsvpOverridePanel({ eventId, applicationId, version, name }: { eventId: number; applicationId: number; version: number; name: string }) {
   const commands = useRef(new CommandSession()), client = useQueryClient()
+  // It opens below the queue: move there, so it is seen and read out.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [])
   const [deadline, setDeadline] = useState<string | null>(null), [reason, setReason] = useState('participant_requested')
   const [decision, setDecision] = useState('accept')
   // Each recorded override raises the application's version; the next one must be based on that, not on the row as it was opened.
@@ -26,7 +29,7 @@ export function RsvpOverridePanel({ eventId, applicationId, version, name }: { e
     } })
   const outcome = decision === 'accept' ? t`${name} takes the offered place. They are told that staff recorded it.` : decision === 'decline' ? t`${name} gives up the offered place. It can go to someone else. They are told that staff recorded it.`
     : t`${name} moves to the waitlist and gives up the offered place. They are told that staff recorded it.`
-  return <Card><section className="grid gap-3" aria-label={t`RSVP overrides`}><h2 className="title-section">{t`RSVP help for ${name}`}</h2>
+  return <Card><section className="grid gap-3" aria-label={t`RSVP overrides`}><h2 ref={heading} tabIndex={-1} className="title-section outline-none">{t`RSVP help for ${name}`}</h2>
     <p className="text-sm text-muted">{t`An override records your reason and notifies the participant. It cannot bypass confirmed-seat capacity.`}</p>
     <label className="grid gap-1 text-sm text-ink">{t`Reason`}<select className="desk-input" value={reason} onChange={e => setReason(e.target.value)}>
       <option value="participant_requested">{t`Participant requested assistance`}</option><option value="organizer_extension">{t`Organizer extended the deadline`}</option></select></label>

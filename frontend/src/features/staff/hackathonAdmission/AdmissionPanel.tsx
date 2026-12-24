@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -23,7 +24,8 @@ const DECIDABLE = ['submitted', 'waitlisted', 'rejected']
  * resets when the queue changes.
  */
 export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers, onReview, onSelectApplication, canManage = false }: {
-  makerspaceId: number; eventId: number; configVersion: number; reviewers: Array<{ id: number; label: string }>
+  makerspaceId: number; eventId: number; configVersion: number; /** Undefined until the whole list has arrived. */
+  reviewers: Array<{ id: number; label: string }> | undefined
   onReview: (reviewId: number) => void
   onSelectApplication?: (subject: { id: number; version: number; name: string }) => void
   canManage?: boolean
@@ -70,7 +72,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
         {elsewhere ? <p className="text-sm text-muted">{plural(ph({ elsewhere }), { one: '# selected application is on another page or queue. It is listed below.', other: '# selected applications are on other pages or queues. They are listed below.' })}
           {' '}<button type="button" className="desk-button" onClick={() => setSelected({})}>{t`Clear selection`}</button></p> : null}
         <fieldset className="grid gap-1"><legend className="text-sm font-semibold text-ink">{t`Eligible reviewers`}</legend>
-          {reviewers.length ? reviewers.map(reviewer => <label key={reviewer.id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
+          {!reviewers ? <p className="text-sm text-muted">{t`The list of reviewers is not loaded yet.`}</p> : reviewers.length ? reviewers.map(reviewer => <label key={reviewer.id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
             <input type="checkbox" checked={reviewerIds.includes(reviewer.id)} onChange={e => setReviewerIds(e.target.checked ? [...reviewerIds, reviewer.id] : reviewerIds.filter(id => id !== reviewer.id))} />{reviewer.label}</label>)
             : <p className="text-sm text-muted">{t`Nobody holds the review permission yet. Grant it under More › People › Team.`}</p>}</fieldset>
         <button className="desk-button justify-self-start" type="button" disabled={action.isPending || !reviewerIds.length || !Object.keys(selected).length}
@@ -85,7 +87,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
           {selected[key(application)] ? <select className="desk-input" aria-label={t`Decision for ${ph({ alias: application.alias })}`} value={selected[key(application)].outcome}
             onChange={e => decideOne(key(application), e.target.value as DecisionOutcome)}>{OUTCOMES.map(value => <option key={value} value={value}>{outcomeLabel(value)}</option>)}</select> : null}
           <StatusBadge status={application.state} label={applicationStateLabel(application.state)} />
-          {application.state === 'offered' && application.rsvp_due_at ? <span className="text-sm text-muted">{t`RSVP due`} <RelativeTime date={application.rsvp_due_at} /></span> : null}
+          {application.state === 'offered' && application.rsvp_due_at ? <span className="text-sm text-muted"><Trans>RSVP due <RelativeTime date={application.rsvp_due_at} inline /></Trans></span> : null}
         </span>
         <span className="flex flex-wrap gap-2">
           {application.review_id ? <button type="button" className="desk-button-primary" onClick={() => onReview(application.review_id!)}>{t`Open my review`}</button> : null}

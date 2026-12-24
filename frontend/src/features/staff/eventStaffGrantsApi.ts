@@ -29,9 +29,22 @@ export const eventStaffGrantKeys = {
   accessible: ["events", "accessible"] as const,
 };
 
+const grantPage = (target: StaffGrantTarget, page: number) =>
+  staffRequest<Paginated<EventStaffGrant>>(`${base(target)}/staff-grants/?page=${page}`);
 export function useEventStaffGrants(target: StaffGrantTarget, page: number, enabled = true) {
   return useQuery({ queryKey: [...eventStaffGrantKeys.resource(target), "grants", page], enabled,
-    queryFn: () => staffRequest<Paginated<EventStaffGrant>>(`${base(target)}/staff-grants/?page=${page}`) });
+    queryFn: () => grantPage(target, page) });
+}
+/** Everyone with access, for a picker that must offer all of them and not the first 24. */
+export function useAllEventStaffGrants(target: StaffGrantTarget, enabled = true) {
+  return useQuery({ queryKey: [...eventStaffGrantKeys.resource(target), "grants", "all"], enabled, queryFn: async () => {
+    const rows: EventStaffGrant[] = [];
+    for (let page = 1; ; page += 1) {
+      const next = await grantPage(target, page);
+      rows.push(...next.results);
+      if (!next.next) return rows;
+    }
+  } });
 }
 export function useEventStaffInvites(target: StaffGrantTarget, page: number) {
   return useQuery({ queryKey: [...eventStaffGrantKeys.resource(target), "invites", page],

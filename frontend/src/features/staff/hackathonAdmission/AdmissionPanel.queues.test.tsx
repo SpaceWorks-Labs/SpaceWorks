@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"), staffRequest: request }));
 import { AdmissionPanel } from "./AdmissionPanel";
+import { AdmissionWorkspace } from "../eventProgramme/AdmissionWorkspace";
+import type { StaffEvent } from "../eventsApi";
 import { applicationQueueCount, applicationQueueHref } from "./applicationQueues";
 
 const application = (over: object) => ({ id: 1, event_id: 4, version: 1, state: "submitted", alias: "Applicant A", answers: [], blind: false,
@@ -73,5 +75,29 @@ describe("application queues (DEEP-UX-2)", () => {
     const body = JSON.parse(request.mock.calls.find(([path]) => String(path).includes("application-decisions/stage"))![1].body);
     expect(body.decisions).toEqual([{ application_id: 1, expected_version: 1, outcome: "reject", reason_code: "review_complete" },
       { application_id: 2, expected_version: 1, outcome: "waitlist", reason_code: "review_complete" }]);
+  });
+});
+
+describe("reviewers and RSVP help beside the queue (screens-03-r2 F8)", () => {
+  const event = { id: 4, makerspace_id: 9 } as StaffEvent;
+  const mount = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <AdmissionWorkspace event={event} canManage /></QueryClientProvider></MemoryRouter>);
+  const serve = (grants: (path: string) => unknown) => request.mockImplementation(async (path: string) => path.includes("/staff-grants/") ? grants(path)
+    : path.includes("/applications/") ? { count: 1, next: null, previous: null, results: [application({ state: "offered" })], state_counts: counts } : { version: 1 });
+  it("lists a reviewer of the second page, and says nobody only once the list is there", async () => {
+    let release: (value: unknown) => void = () => undefined;
+    serve(path => path.endsWith("page=1") ? new Promise(resolve => { release = resolve; })
+      : { count: 25, next: null, previous: null, results: [{ id: 25, user: 70, user_name: "Noor Haddad", permissions: ["review_applications"] }] });
+    mount();
+    expect(await screen.findByText("The list of reviewers is not loaded yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nobody holds the review permission/)).toBeNull();
+    release({ count: 25, next: "page=2", previous: null, results: [] });
+    expect(await screen.findByRole("checkbox", { name: "Noor Haddad" })).toBeInTheDocument();
+  });
+  it("moves the focus to RSVP help when it opens", async () => {
+    serve(() => ({ count: 0, next: null, previous: null, results: [] }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /RSVP/ }));
+    expect(await screen.findByRole("heading", { name: "RSVP help for Applicant A" })).toHaveFocus();
   });
 });

@@ -10,11 +10,9 @@ import { expect, it } from "vitest";
  */
 const NOT_YET: string[] = [
   "features/staff/BookableSpaceForm.tsx",
-  "features/staff/OrganizationHoursBankEditor.tsx",
 ];
 /** Files that match the search but have no page that can go away. */
 const REVIEWED: Record<string, string> = {
-  "features/staff/eventProgramme/AdmissionWorkspace.tsx": "`page` picks a step of one configuration, not a page of rows.",
   "features/staff/eventCredentials/BulkCertificates.tsx": "The failures of one finished batch; the page is a part of the batch answer.",
 };
 

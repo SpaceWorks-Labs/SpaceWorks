@@ -39,7 +39,11 @@ def assert_mail_budget(user):
     The caller holds the ``User`` row lock, so parallel sign-ins cannot pass together."""
     from apps.accounts.models_mfa import MFAChallenge
 
+    from apps.accounts.password_reset_crypto import credential_fingerprint
+
+    # Codes asked for with an old password do not count: a reset lifts the limit, as the answer says.
     recent = MFAChallenge.objects.filter(user=user, context__purpose=PURPOSE_RISK,
+                                         credential_fingerprint=credential_fingerprint(user, user.email),
                                          created_at__gte=timezone.now() - timedelta(hours=1))
     if recent.count() >= CODES_PER_HOUR:
         logger.warning("login_code_limit_reached", extra={"user_id": user.pk})

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingReservationEditor } from "./BookingReservationEditor";
 import type { BookableSpace, Booking } from "./bookingsApi";
 import type { CustomFormQuestion } from "../forms/customFormTypes";
+import { toastStore } from "../../components/ui/toastStore";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({
@@ -88,5 +89,20 @@ describe("reservation edits after live schema changes", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/bookings/4/details/", {
       method: "PATCH", body: JSON.stringify({ note: "Updated note" }),
     }));
+  });
+});
+
+describe("a staff move that keeps the old price", () => {
+  beforeEach(() => { request.mockReset(); });
+
+  it("says the old price still stands and what to do (decision 2222)", async () => {
+    request.mockResolvedValue({ ...booking, price_left_standing: { old_price: "10.00", new_price: "30.00", currency: "INR" } });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Edit booking time" }));
+    fireEvent.change(screen.getByLabelText("New start (your local time)"), { target: { value: "2099-10-17T10:00" } });
+    fireEvent.change(screen.getByLabelText("New end (your local time)"), { target: { value: "2099-10-17T13:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save booking time" }));
+    await waitFor(() => expect(toastStore.snapshot().map((row) => row.message)).toContainEqual(
+      expect.stringMatching(/old price of INR 10\.00 still stands.*cancel this booking and book the new time/)));
   });
 });

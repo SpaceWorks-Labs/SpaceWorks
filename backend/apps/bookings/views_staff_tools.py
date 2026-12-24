@@ -15,7 +15,7 @@ from apps.payments.models import Payment
 from . import booking_authority
 from .serializers_admin import BookingAdminSerializer, BookableSpaceAdminSerializer, EmptyActionSerializer
 from .serializers_staff_tools import (
-    BookingCloneInputSerializer, BookingDetailsInputSerializer, BookingTimeInputSerializer,
+    BookingCloneInputSerializer, BookingDetailsInputSerializer, BookingTimeInputSerializer, BookingTimeResultSerializer,
 )
 from .services_clone import clone_space
 from .services_restore import restore_booking
@@ -55,14 +55,14 @@ class _BookingToolsView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [BookingToolsThrottle]
 
-    def execute(self, request, pk, serializer_class, operation):
+    def execute(self, request, pk, serializer_class, operation, result_class=BookingAdminSerializer):
         booking = _manageable_booking(request.user, pk)
         serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         booking = operation(booking, actor=request.user, **serializer.validated_data)
         context = scoped_payment_context(request.user, rbac.Action.MANAGE_BOOKINGS,
                                          Payment.SubjectType.BOOKING, [booking.pk])
-        return Response(BookingAdminSerializer(booking, context=context).data)
+        return Response(result_class(booking, context=context).data)
 
 
 class BookingDetailsEditView(_BookingToolsView):
@@ -75,10 +75,10 @@ class BookingDetailsEditView(_BookingToolsView):
 
 class BookingTimeEditView(_BookingToolsView):
     @extend_schema(tags=["Admin bookings"], summary="Move a pending or confirmed reservation",
-                   description="Requires resource manage_reservations and bookings.staff_tools. Both old and proposed windows must be beyond the cutoff; ordinary admission rules apply. Identity and status are preserved. A changed price needs `price_confirmation`; an unpaid charge follows it, a paid or in-payment one is left for staff and both prices are audited.",
-                   request=BookingTimeInputSerializer, responses={200: BookingAdminSerializer, **ERRORS})
+                   description="Requires resource manage_reservations and bookings.staff_tools. Both old and proposed windows must be beyond the cutoff; ordinary admission rules apply. Identity and status are preserved. A changed price needs `price_confirmation`; an unpaid charge follows it (a checkout link is closed first); a paid one, or one that may be being paid, is kept, both prices are audited and `price_left_standing` is returned.",
+                   request=BookingTimeInputSerializer, responses={200: BookingTimeResultSerializer, **ERRORS})
     def post(self, request, pk):
-        return self.execute(request, pk, BookingTimeInputSerializer, edit_booking_time)
+        return self.execute(request, pk, BookingTimeInputSerializer, edit_booking_time, BookingTimeResultSerializer)
 
 
 class BookingRestoreView(_BookingToolsView):

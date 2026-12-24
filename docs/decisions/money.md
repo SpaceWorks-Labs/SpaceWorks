@@ -5,7 +5,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-2186 — Moving a booking re-prices it
 - **Area:** money
 - **Date:** 18 December
-- **Decision:** A move re-prices the booking under the same lock when the quote changes; an unchanged quote changes nothing. A member confirms the new price while the debt is unpaid with no live checkout, claim or settlement, and the debt or frozen quote then follows the new length; otherwise the member gets 409 `price_changed` and asks staff. Staff confirm the price too; a settled payment is never edited and the audit entry keeps the old and new price. This narrows D-159: approval charges the price quoted at request time, or the one confirmed on a later move.
+- **Decision:** A move re-prices the booking under the same lock when the quote changes; an unchanged quote changes nothing. A member confirms the new price while the debt is unpaid with no live checkout, claim or settlement, and the debt or frozen quote then follows the new length; otherwise the member gets 409 `price_changed` and asks staff. Staff confirm the price too; a settled payment is never edited and the audit entry keeps the old and new price. A staff move also replaces an unpaid charge that only has a checkout link, once the provider confirms the link is closed; otherwise the old price stands and the screen says so (D-2222). This narrows D-159: approval charges the price quoted at request time, or the one confirmed on a later move.
 - **Why:** A longer move at the old price gave away paid room time.
 - **Status:** current
 - **Implemented in:** `backend/apps/bookings/booking_move_hours.py`, `backend/apps/bookings/booking_move_money.py`

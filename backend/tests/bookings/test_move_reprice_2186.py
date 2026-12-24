@@ -153,3 +153,61 @@ def test_owner_move_runs_who_can_use():
     start, end = slot(3, 1)
     with pytest.raises(EligibilityRefused):
         reschedule_booking(booking, actor=member, starts_at=start, ends_at=end)
+
+
+def _linked_charge(tag, monkeypatch, closes):
+    """A one-hour unpaid booking whose charge has a checkout link; `closes` is the provider's answer."""
+    from apps.payments import reconciliation
+
+    maker, staff, member, room, _, _ = world(tag, hours=0)
+    _tools(maker)
+    booking = book(room, member, hours=1)
+    old = debts(maker, booking)[0]
+    Payment.objects.filter(pk=old.pk).update(
+        external_order_id=f"order_{tag}", checkout_url="https://pay.test/x", online_rail=Payment.OnlineRail.CHECKOUT,
+        provider=Payment.Provider.RAZORPAY)
+    asked = []
+    monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort",
+                        lambda payment, **kwargs: asked.append(kwargs) or closes)
+    return maker, staff, booking, old.pk, asked
+
+
+@pytest.mark.parametrize("closes", [True, False])
+def test_staff_move_replaces_a_linked_charge_only_when_the_provider_confirms_closure(monkeypatch, closes):
+    maker, staff, booking, old_pk, asked = _linked_charge(f"rp-link-{int(closes)}", monkeypatch, closes)
+    start, end = slot(3, 3)
+    moved = confirmed(edit_booking_time, booking, actor=staff, starts_at=start, ends_at=end)
+    rows = [(row.status, row.amount) for row in debts(maker, booking)]
+    meta = AuditLog.objects.get(action="booking.rescheduled", makerspace=maker).meta
+    assert asked == [{"require_remote_close": True}]
+    if closes:
+        assert rows == [("canceled", D("10.00")), ("pending", D("30.00"))]
+        assert meta["money"] == "charge_replaced" and not hasattr(moved, "price_left_standing")
+    else:
+        assert rows == [("pending", D("10.00"))]
+        assert meta["money"] == "left_for_staff"
+        assert moved.price_left_standing == {"old_price": "10.00", "new_price": "30.00", "currency": meta["currency"]}
+
+
+def test_a_payment_arriving_after_the_move_lands_on_the_replaced_charge(monkeypatch):
+    """The provider closed the link, but money taken just before still arrives: the new debt is untouched."""
+    from django.db import transaction
+
+    from apps.payments.capture_flags import promote_cancelled
+
+    maker, staff, booking, old_pk, _ = _linked_charge("rp-late", monkeypatch, True)
+    start, end = slot(3, 3)
+    confirmed(edit_booking_time, booking, actor=staff, starts_at=start, ends_at=end)
+    with transaction.atomic():
+        promote_cancelled(Payment.objects.select_related("makerspace").get(pk=old_pk),
+                          provider=Payment.Provider.RAZORPAY, provider_payment_id="pay_late")
+    assert [(row.status, row.amount) for row in debts(maker, booking)] == [
+        ("paid_online", D("10.00")), ("pending", D("30.00"))]
+
+
+def test_staff_move_leaves_a_charge_someone_is_paying_without_asking_the_provider(monkeypatch):
+    maker, staff, booking, old_pk, asked = _linked_charge("rp-paying", monkeypatch, True)
+    Payment.objects.filter(pk=old_pk).update(stripe_payment_intent_id="pi_live")
+    start, end = slot(3, 3)
+    confirmed(edit_booking_time, booking, actor=staff, starts_at=start, ends_at=end)
+    assert not asked and [(row.status, row.amount) for row in debts(maker, booking)] == [("pending", D("10.00"))]

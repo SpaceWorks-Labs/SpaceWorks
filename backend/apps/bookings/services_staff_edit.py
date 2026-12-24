@@ -80,7 +80,10 @@ def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_
     notify_booking_status(locked, "confirmed" if locked.status == "confirmed" else "created")
     from .event_link_notices import booking_changed
     booking_changed(locked, "moved")
-    return _refresh(locked)
+    result = _refresh(locked)
+    if money.get("money") == "left_for_staff":  # decision 2222: the staff screen says the old price stands
+        result.price_left_standing = {key: money[key] for key in ("old_price", "new_price", "currency")}
+    return result
 
 
 @transaction.atomic

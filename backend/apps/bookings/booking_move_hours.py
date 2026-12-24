@@ -9,8 +9,9 @@ Nothing changes unless the move itself changes the quote: a different total, or 
 hours (or another term / period) than the booking held. Then `price_confirmation` must match
 the digest `staff_price_confirmation` issues, else 409 `price_changed` with the fresh preview
 and the whole transaction rolls back. `booking_move_money` then settles the debt: a settled
-charge or one with a live rail is never touched, so a member gets 409 without a preview and
-staff move the booking and settle the difference with the Money tools.
+charge or one with a live rail is never edited, so a member gets 409 without a preview. Staff
+may move it: an unpaid charge behind a mere checkout link is replaced once the provider confirms
+the link is closed (decision 2222), anything else keeps its old price and staff are told.
 """
 from django.utils.translation import gettext
 
@@ -64,7 +65,7 @@ def retake_hours_for_move(space, locked, *, actor, old_window, staff=False, pric
         if held is not None:
             included_hours_ledger.consume(locked, actor=actor)
         if moves_money:
-            money = booking_move_money.apply(locked, actor, state, after)
+            money = booking_move_money.apply(locked, actor, state, after, staff=staff)
     elif held is not None:
         included_hours_ledger.consume(locked, actor=actor)
     return money

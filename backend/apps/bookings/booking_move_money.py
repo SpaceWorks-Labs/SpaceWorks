@@ -3,7 +3,9 @@
 A pending booking holds only a frozen quote, which is frozen again. A confirmed booking's
 unpaid charge is cancelled and a new one raised at the next `programme_generation` (amount,
 tax and pricing snapshot of a charge are immutable). A settled charge, or one a payer can
-still be paying, is never touched: the audit row carries both prices for staff.
+still be paying, is never touched: the audit row carries both prices for staff. An unpaid
+charge with only a checkout link is the one a STAFF move may replace, and only once the
+provider confirms the checkout is closed (decision 2222).
 """
 from dataclasses import dataclass
 from decimal import Decimal
@@ -26,14 +28,19 @@ class CurrentCharge:
     total: Decimal
     #: Settled, or a payer may be paying it right now: never edited.
     closed: bool
+    #: Closed only by a checkout link, which a staff move may try to close.
+    link_only: bool = False
 
 
-def _live_rail(payment):
+def _paying_now(payment):
     return bool(
-        live_checkout_url(payment) or payment.stripe_checkout_session_id or payment.external_order_id
-        or payment.stripe_payment_intent_id or payment.external_payment_id
+        payment.stripe_payment_intent_id or payment.external_payment_id
         or payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT
         or settlement_in_progress(payment))
+
+
+def _has_checkout(payment):
+    return bool(live_checkout_url(payment) or payment.stripe_checkout_session_id or payment.external_order_id)
 
 
 def current_charge(booking):
@@ -43,8 +50,10 @@ def current_charge(booking):
     ).order_by("-programme_generation", "-pk").first()
     if payment is not None and payment.status != Payment.Status.CANCELED:
         total = (payment.pricing_snapshot or {}).get("total") or payment.amount
-        closed = payment.status != Payment.Status.PENDING or _live_rail(payment)
-        return CurrentCharge(payment, Decimal(str(total)), closed)
+        pending = payment.status == Payment.Status.PENDING
+        busy, linked = _paying_now(payment), _has_checkout(payment)
+        return CurrentCharge(payment, Decimal(str(total)), not pending or busy or linked,
+                             link_only=pending and linked and not busy)
     frozen = (booking.pricing_snapshot or {}).get("total") if booking.status == Booking.Status.PENDING else None
     return CurrentCharge(payment, Decimal(str(frozen or 0)), False)
 
@@ -59,15 +68,18 @@ def _refreeze(booking, priced):
     booking.pricing_snapshot = snapshot
 
 
-def apply(booking, actor, state, priced):
+def apply(booking, actor, state, priced, *, staff=False):
     facts = {"old_price": str(state.total), "new_price": str(priced.total), "currency": priced.currency}
-    if state.closed:
+    if state.closed and not (staff and state.link_only):
         return {**facts, "money": "left_for_staff"}
     if booking.status == Booking.Status.PENDING:
         _refreeze(booking, priced)
         return {**facts, "money": "quote_refrozen"}
     if state.payment is not None and state.payment.status == Payment.Status.PENDING:
-        cancel_pending(makerspace=booking.space.makerspace, subject_type=Payment.SubjectType.BOOKING,
-                       subject_id=booking.pk, actor=actor, payment_id=state.payment.pk, pending_only=True)
+        cancelled = cancel_pending(
+            makerspace=booking.space.makerspace, subject_type=Payment.SubjectType.BOOKING, subject_id=booking.pk,
+            actor=actor, payment_id=state.payment.pk, pending_only=True, require_checkout_closed=state.link_only)
+        if cancelled is None:  # the provider did not confirm the checkout is closed
+            return {**facts, "money": "left_for_staff"}
     raise_moved_charge(booking, actor, priced, previous=state.payment)
     return {**facts, "money": "charge_replaced"}

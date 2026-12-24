@@ -4,6 +4,22 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.core.input_bounds import MaxItemsValidator
 
+from .serializers_reservation import BookingAdminSerializer
+
+
+class PriceLeftStandingSerializer(serializers.Serializer):
+    old_price = serializers.CharField()
+    new_price = serializers.CharField()
+    currency = serializers.CharField()
+
+
+class BookingTimeResultSerializer(BookingAdminSerializer):
+    price_left_standing = PriceLeftStandingSerializer(
+        required=False, help_text="Present when the move kept the old charge: paid, or possibly being paid.")
+
+    class Meta(BookingAdminSerializer.Meta):
+        fields = (*BookingAdminSerializer.Meta.fields, "price_left_standing")
+
 
 class StrictInputSerializer(serializers.Serializer):
     def to_internal_value(self, data):

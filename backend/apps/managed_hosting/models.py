@@ -179,6 +179,15 @@ class PlatformHostingBillingSettings(models.Model):
             setattr(self, field, encrypt_value(getattr(self, field)))
         super().save(*args, **kwargs)
 
+    def checkout_ready(self):
+        """Whether a hosting page may open: the chosen provider's keys AND its webhook secret
+        (decision 2274). Without the secret the provider could never report the payment."""
+        if self.provider == "stripe":
+            return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+        if self.provider == "razorpay":
+            return bool(self.razorpay_key_id and self.razorpay_key_secret and self.razorpay_webhook_secret)
+        return False
+
     def set_secret(self, field, raw):
         setattr(self, field, encrypt_value(raw) if raw else "")
 

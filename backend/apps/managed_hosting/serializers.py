@@ -107,7 +107,11 @@ class HostingInvoiceSerializer(serializers.ModelSerializer):
         return obj.status == HostingInvoice.Status.OPEN and obj.due_on < timezone.localdate()
 
     def get_online_payable(self, obj) -> bool:
-        return obj.status == HostingInvoice.Status.OPEN and online_billing_enabled()
+        if obj.status != HostingInvoice.Status.OPEN or not online_billing_enabled():
+            return False
+        if not hasattr(self, "_checkout_ready"):  # one read for a whole list
+            self._checkout_ready = PlatformHostingBillingSettings.load().checkout_ready()
+        return self._checkout_ready
 
 
 class BillingContactChoiceSerializer(serializers.Serializer):

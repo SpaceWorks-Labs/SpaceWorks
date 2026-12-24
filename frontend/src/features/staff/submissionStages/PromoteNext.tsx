@@ -11,8 +11,13 @@ export function PromoteNext({ eventId, stageId, shortlist }: { eventId: number; 
   const live = new Set(shortlist.stage_entries.map(row => row.submission_id));
   const gone = (shortlist.current?.entries ?? []).filter(entry => !live.has(entry.submission_id));
   const [chosen, setChosen] = useState(""); const [confirm, setConfirm] = useState(false);
-  if (!gone.length) return <p className="text-sm text-muted">{t`If a shortlisted team withdraws, you can promote the next ranked team here.`}</p>;
+  const refunded = (promote.data?.current?.entries ?? [])
+    .filter(entry => promote.data?.fee_refunded_submission_ids?.includes(entry.submission_id))
+    .map(entry => entry.title || t`Team ${ph({ teamId: entry.team_id })}`).join(", ");
+  const note = refunded ? <p role="status" className="text-sm text-warn-ink">{t`The entry fee was already refunded or approved for refund, so these teams moved on without paying it: ${ph({ teamNames: refunded })}`}</p> : null;
+  if (!gone.length) return <div className="grid gap-2">{note}<p className="text-sm text-muted">{t`If a shortlisted team withdraws, you can promote the next ranked team here.`}</p></div>;
   return <div className="grid gap-3 rounded-2xl border border-line p-3">
+    {note}
     <Field label={t`Withdrawn shortlisted team`} hint={t`The next ranked team from the same judging round takes the place; tied teams come in together.`}>
       <select className="desk-input min-h-11" value={chosen} onChange={e => setChosen(e.target.value)}><option value="">{t`Choose a team…`}</option>
         {gone.map(entry => <option key={entry.submission_id} value={entry.submission_id}>{entry.title || t`Team ${ph({ teamId: entry.team_id })}`}</option>)}</select></Field>

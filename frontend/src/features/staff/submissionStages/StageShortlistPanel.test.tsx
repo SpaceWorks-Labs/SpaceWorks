@@ -60,6 +60,17 @@ describe("stage shortlist (S11)", () => {
     client.clear();
   });
 
+  it("names the promoted teams whose entry fee was already refunded (B04-F8)", async () => {
+    const published: Shortlist = { ...shortlist, stage_entries: shortlist.stage_entries.slice(0, 1), allowed_actions: ["promote"],
+      current: { ...shortlist.current!, selection: "top_n", source_round_id: 5, published_at: "2026-11-02T00:00:00Z" } };
+    const promoted = { ...published, fee_refunded_submission_ids: [1] };
+    mountWith(path => path.endsWith("/promote/") ? promoted : path.includes("/shortlist/") ? published : undefined);
+    fireEvent.change(await screen.findByLabelText("Withdrawn shortlisted team"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Promote next team" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Promote and publish" }));
+    expect(await screen.findByText(/moved on without paying it: Robot arm/)).toBeTruthy();
+  });
+
   const mountWith = (answer: (path: string, init?: RequestInit) => unknown) => {
     vi.mocked(staffRequest).mockReset().mockImplementation(async (path, init) => {
       const own = answer(String(path), init); if (own !== undefined) return own as never;

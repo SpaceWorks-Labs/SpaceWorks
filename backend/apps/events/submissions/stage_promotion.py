@@ -84,7 +84,7 @@ def promote_next(*, actor, event_id, stage_id, values):
             from apps.events.judging.boundary import notice
             notice(ctx.event, "stage_promoted", announcement.pk, 1)
         from .stage_shortlists import projection
-        result = projection(ctx.event, stage)
+        result = {**projection(ctx.event, stage), "fee_refunded_submission_ids": refunded}
         port.store_receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest,
                            result=result)
         return result

@@ -196,6 +196,9 @@ class ShortlistSerializer(serializers.Serializer):
     email_enabled = serializers.BooleanField()
     current = ShortlistCurrentSerializer(allow_null=True)
     allowed_actions = serializers.ListField(child=serializers.CharField())
+    fee_refunded_submission_ids = serializers.ListField(
+        child=serializers.IntegerField(), required=False,
+        help_text="Promotion only: promoted projects whose entry fee was already refunded or approved for refund.")
 
 
 class ExtensionInput(ClosedSerializer):

@@ -68,10 +68,30 @@ def request_entry_fee(*, actor, event, team):
     project = HackathonSubmission.objects.filter(event_id=event.pk, team_id=team.pk).first()
     if project is None:
         raise SubmissionError("project_draft_required", 409)  # Save the draft first; it stays a draft.
+    _require_still_in(event, project)
     raise_charge(event=event, subject_type="submission_fee", subject_id=project.pk, member=actor, amount=amount,
                  actor=actor, audit_action="event.submission.fee_raised",
                  target={"type": "project", "id": project.pk, "label": "Project entry fee"})
     return projection(event, project)
+
+
+def _require_still_in(event, project):
+    """B04-F8: a voided fee can be raised again, so a charge that would be raised now (none yet, or a
+    voided one) is refused for a project that is out of the event or off a published shortlist."""
+    from apps.events.judging.shortlist_seam import not_shortlisted_project_ids
+    from apps.events.programme_charges import find_charge
+    from apps.payments.models import Payment
+    from .models_stages import SubmissionStage
+    from .stage_runtime import shortlist_status
+    payment = find_charge(event, "submission_fee", project.pk)
+    if payment is not None and payment.status != Payment.Status.CANCELED:
+        return
+    if project.state in ("withdrawn", "disqualified"):
+        raise SubmissionError("invalid_transition", 409)
+    gates = SubmissionStage.objects.filter(event_id=event.pk, shortlist_after=True)
+    if (project.pk in not_shortlisted_project_ids(event)
+            or any(shortlist_status(stage, project) == "not_shortlisted" for stage in gates)):
+        raise SubmissionError("not_shortlisted", 409)
 
 
 def on_disqualified(*, event, project, actor):

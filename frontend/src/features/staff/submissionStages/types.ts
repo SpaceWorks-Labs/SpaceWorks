@@ -42,5 +42,6 @@ export type StageEntryRead = { submission_id: number; team_id: number; team_name
 export type Shortlist = { stage_id: number; label: string; pending_triage: number; candidates: number; email_enabled: boolean;
   stage_entries: StageEntryRead[];
   current: { id: number; selection: string; top_n: number | null; source_round_id: number | null; created_at: string;
-    published_at: string | null; entries: ShortlistEntry[] } | null; allowed_actions: string[] };
+    published_at: string | null; entries: ShortlistEntry[] } | null; allowed_actions: string[];
+  fee_refunded_submission_ids?: number[] };
 export type ShortlistSelection = { selection: "top_n" | "manual"; top_n?: number; source_round_id?: number | null; submission_ids?: number[] };

@@ -7,7 +7,10 @@ import pytest
 from rest_framework.exceptions import PermissionDenied
 
 from apps.events import event_authority, programme_charges
-from apps.events.submissions import promotion_fees, stage_promotion
+from apps.events.judging import shortlist_seam
+from apps.events.submissions import entry_fees, promotion_fees, stage_promotion
+from apps.events.submissions.errors import SubmissionError
+from apps.events.submissions.models_stages import SubmissionStage
 from apps.payments import refund_policy, services_refund_cases
 from apps.payments.models import Payment, RefundCase
 
@@ -52,3 +55,23 @@ def test_promotion_needs_the_full_event_manager(monkeypatch):
         stage_promotion.promote_next(actor=SimpleNamespace(pk=1), event_id=1, stage_id=2,
                                      values={"withdrawn_submission_id": 3, "operation_id": "x"})
     port.receipt.assert_not_called()
+
+
+@pytest.mark.parametrize("state,out,code", [
+    ("withdrawn", [], "invalid_transition"),
+    ("submitted", [7], "not_shortlisted"),
+])
+def test_a_leader_who_is_out_cannot_raise_the_voided_fee_again(monkeypatch, state, out, code):
+    monkeypatch.setattr(programme_charges, "find_charge",
+                        lambda *args, **kwargs: SimpleNamespace(status=Payment.Status.CANCELED))
+    monkeypatch.setattr(shortlist_seam, "not_shortlisted_project_ids", lambda event, **kwargs: out)
+    monkeypatch.setattr(SubmissionStage.objects, "filter", lambda **kwargs: [])
+    with pytest.raises(SubmissionError) as refused:
+        entry_fees._require_still_in(SimpleNamespace(pk=1), SimpleNamespace(pk=7, state=state))
+    assert refused.value.code == code
+
+
+def test_a_fee_that_is_still_owed_is_answered_as_before(monkeypatch):
+    monkeypatch.setattr(programme_charges, "find_charge",
+                        lambda *args, **kwargs: SimpleNamespace(status=Payment.Status.PENDING))
+    entry_fees._require_still_in(SimpleNamespace(pk=1), SimpleNamespace(pk=7, state="withdrawn"))

@@ -66,7 +66,29 @@ def test_only_a_retry_that_would_still_run_is_cancelled(monkeypatch, settings, p
     sql, = updates
     # The full profile has no drain: only its own task retries, and only inside the window.
     assert ('"updated_at" >=' in sql) is (profile == "full")
+    assert ("% 4" in sql) is (profile == "full")
     assert "canonical_acceptance" in sql and "quota_refusal" in sql
+
+
+@pytest.mark.django_db
+def test_a_used_up_failure_keeps_its_record_and_a_waiting_one_its_error(settings):
+    """backend-B24-r3 F6: "cancelled" is not said of mail that was tried for the last time."""
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    lab, root = space(), superadmin()
+    rows = {attempts: _log(lab, source_metadata={"keep": 1}) for attempts in (0, 2, 4, 5, 8)}
+    for attempts, row in rows.items():
+        EmailLog.objects.filter(pk=row.pk).update(status="failed", error="smtp timeout", attempts=attempts)
+    fresh = _log(lab)
+    assert held_mail.cancel_held_mail(lab, root) == 4
+    for attempts, row in rows.items():
+        row.refresh_from_db()
+        if attempts in (4, 8):
+            assert (row.status, row.error, row.source_metadata) == ("failed", "smtp timeout", {"keep": 1})
+        else:
+            assert (row.status, row.error) == ("skipped", "space_archived")
+            assert row.source_metadata == {"keep": 1, "error_before_archive": "smtp timeout"}
+    fresh.refresh_from_db()
+    assert (fresh.status, fresh.source_metadata) == ("skipped", {})
 
 
 def test_unarchive_closes_a_stuck_send_as_unknown(monkeypatch):

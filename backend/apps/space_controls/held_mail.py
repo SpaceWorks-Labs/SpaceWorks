@@ -17,7 +17,9 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, F, Func, JSONField, Q, When
+from django.db.models.functions import JSONObject
+from django.db.models.lookups import GreaterThan
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -28,6 +30,8 @@ ARCHIVED_REASON = "space_archived"
 UNKNOWN_RESULT = "email_result_unknown"
 # The full profile retries a failure from its own task: the longest wait is 15.5 minutes plus the send itself.
 TASK_RETRY_WINDOW = timedelta(minutes=20)
+TASK_ATTEMPTS = 4  # `deliver_email_task`: the first try and three retries; a manual retry adds four more
+PREVIOUS_ERROR = "error_before_archive"
 
 
 def held_mail_ids(makerspace_id, *, now=None):
@@ -65,7 +69,8 @@ def _retry_waits(now):
     if free_profile():
         live |= Q(email_retryable=True)
     else:
-        live |= Q(email_retry_at__isnull=False) | Q(updated_at__gte=now - TASK_RETRY_WINDOW)
+        tries_left = Q(attempts=0) | Q(GreaterThan(F("attempts") % TASK_ATTEMPTS, 0))
+        live |= Q(email_retry_at__isnull=False) | Q(updated_at__gte=now - TASK_RETRY_WINDOW) & tries_left
     return Q(status=EmailLog.Status.FAILED) & live
 
 
@@ -94,6 +99,10 @@ def cancel_held_mail(space, actor):
     waiting = Q(status=EmailLog.Status.PENDING) | _retry_waits(now)
     count = EmailLog.objects.filter(waiting, makerspace_id=space.pk, email_retryable=True).exclude(
         pk__in=_settled(space)).update(
+        # The failure it had stays readable: "cancelled" alone would claim that nothing was ever tried.
+        source_metadata=Case(When(status=EmailLog.Status.FAILED, then=Func(
+            F("source_metadata"), JSONObject(**{PREVIOUS_ERROR: F("error")}), template="(%(expressions)s)",
+            arg_joiner=" || ", output_field=JSONField())), default=F("source_metadata")),
         status=EmailLog.Status.SKIPPED, error=ARCHIVED_REASON, email_retry_at=None,
         lease_token=new_token(), updated_at=now)
     if count:

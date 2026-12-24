@@ -47,6 +47,8 @@ def test_bad_invites_have_uniform_404_and_do_not_register(state):
         event = open_event(space, "invite")
     response = signup(event, account(), invite_code=code)
     assert response.status_code == 404
+    # persona-fx-public r3 F2: one code and one sentence for every cause, so a spent code reads like an unknown one.
+    assert (response.data["code"], response.data["detail"]) == ("invitation_invalid", "Invitation not found.")
     assert not event.registrations.filter(member__username="attendee").exists()
 
 

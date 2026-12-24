@@ -2,7 +2,7 @@
 
 Codes stay credentials: matched by their deployment-keyed digest, never echoed, and every
 invalid, expired, revoked, exhausted or foreign code is the same 404
-(`access_code_invalid` for access codes, the existing "Promo code not found" for promos).
+(`access_code_invalid` for access codes, `promo_code_invalid` for promos: one code for every cause).
 A use is spent only when the order is placed, under the promo row lock.
 """
 
@@ -48,7 +48,7 @@ def discount_promo(event, code, *, lock=False):
     require_feature(event, "events.promo_codes")
     promo = _live(event, code, lock=lock)
     if promo is None or promo.kind != "discount":
-        raise NotFound(gettext("Promo code not found."))
+        raise NotFound({"detail": gettext("Promo code not found."), "code": "promo_code_invalid"})
     return promo
 
 
@@ -96,7 +96,7 @@ def spend(promo, uses):
         return
     locked = EventPromoCode.objects.select_for_update().get(pk=promo.pk)
     if locked.uses + uses > locked.max_uses or locked.revoked_at:
-        raise NotFound(gettext("Promo code not found."))
+        raise NotFound({"detail": gettext("Promo code not found."), "code": "promo_code_invalid"})
     locked.uses += uses
     locked.save(update_fields=["uses"])
 

@@ -36,6 +36,7 @@ PUBLIC_EVENT_ERRORS = {
 PUBLIC_EVENT_REGISTRATION_ERRORS = {
     **PUBLIC_EVENT_ERRORS,
     401: OpenApiResponse(ErrorSerializer, description='Authentication is required.'),
+    404: OpenApiResponse(ErrorSerializer, description='Event not found; `promo_code_invalid` or `invitation_invalid` for a code that cannot be used (one code for every cause).'),
     403: OpenApiResponse(ErrorSerializer, description='An active authenticated account is required; member audiences also require active membership and the current waiver.'),
     409: OpenApiResponse(ErrorSerializer, description='Event state conflict, price_changed, or idempotency_conflict when an operation ID is reused with different input.'),
 }

@@ -60,7 +60,10 @@ def test_promo_limits_and_scoping_are_uniform_and_atomic(state):
     elif state == "unknown":
         code = "unknown"
     user = account()
-    assert signup(event, user, ticket_type_id=ticket.pk, promo_code=code).status_code == 404
+    response = signup(event, user, ticket_type_id=ticket.pk, promo_code=code)
+    assert response.status_code == 404
+    # persona-fx-public r3 F2: one code and one sentence for every cause, so a spent code reads like an unknown one.
+    assert (response.data["code"], response.data["detail"]) == ("promo_code_invalid", "Promo code not found.")
     assert not event.registrations.filter(member=user).exists()
 
 

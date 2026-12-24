@@ -63,7 +63,7 @@ def redeem_invite_locked(event, code, member, *, actor):
     ) or (invite.email_digest and (not member or not member.email or not member.email_verified_at or not hmac.compare_digest(
         invite.email_digest, code_digest(member.email, "email")
     ))):
-        raise NotFound(gettext("Invitation not found."))
+        raise NotFound({"detail": gettext("Invitation not found."), "code": "invitation_invalid"})
     invite.uses += 1
     invite.save(update_fields=["uses"])
     _audit(event, actor, "event.invite_consumed", invite, {"uses": invite.uses})
@@ -112,7 +112,7 @@ def redeem_invite(event, code, member, *, actor):
             or invite.expires_at and invite.expires_at <= timezone.now()
             or invite.email_digest and (not member or not member.email or not member.email_verified_at
                 or not hmac.compare_digest(invite.email_digest, code_digest(member.email, "email")))):
-        raise NotFound(gettext("Invitation not found."))
+        raise NotFound({"detail": gettext("Invitation not found."), "code": "invitation_invalid"})
     require_organization_audience(event, member)
     require_feature(event, "events.invites")
     with write_boundary(event, lock_only_tenants=(),
@@ -167,4 +167,4 @@ def _admission(event, member, actor, *, code=None):
                 or invite.expires_at and invite.expires_at <= timezone.now()
                 or invite.email_digest and (not live or not live.email or not live.email_verified_at
                     or not hmac.compare_digest(invite.email_digest, code_digest(live.email, "email")))):
-            raise NotFound(gettext("Invitation not found."))
+            raise NotFound({"detail": gettext("Invitation not found."), "code": "invitation_invalid"})

@@ -61,7 +61,9 @@ def redeem_promo(event, code, amount):
     if not promo or promo.kind != "discount" or promo.ticket_type_id or promo.revoked_at or promo.uses >= promo.max_uses or (
         promo.expires_at and promo.expires_at <= timezone.now()
     ):
-        raise NotFound(gettext("Promo code not found."))
+        # persona-fx-public r3 F2: one code for every cause (unknown, used up, expired, revoked): the form can name the
+        # field without telling a real code from a spent one.
+        raise NotFound({"detail": gettext("Promo code not found."), "code": "promo_code_invalid"})
     discount = amount * Decimal(promo.percent_off) / 100 if promo.percent_off else promo.amount_off
     currency = RateCard(event.makerspace, "events").currency
     discount = quantize_money(min(amount, discount), currency, ROUND_HALF_UP)

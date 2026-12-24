@@ -14,6 +14,8 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
   const hasTax = Number(receipt.tax_total) > 0;
   // Tax added on top reads "Tax" (decision 2236: Subtotal, Tax, Total); older payloads without the field keep "Tax included".
   const taxInclusive = (receipt as ShopReceipt & { tax_inclusive?: boolean }).tax_inclusive ?? true;
+  // A waived order is settled but nothing was charged: never "Paid" (line-web-04a-r4 F3).
+  const waived = Boolean((receipt as ShopReceipt & { waived?: boolean }).waived);
   return <article aria-label={receipt.document_title || t`Receipt`} data-format={format}
     className={`shop-receipt bg-panel text-ink ${slip ? "shop-receipt-80" : "shop-receipt-a4"} grid gap-3 rounded-xl border border-line p-4`}>
     <header className={slip ? "grid gap-0.5 text-center" : "flex flex-wrap justify-between gap-4"}>
@@ -44,9 +46,9 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
       <div className="flex justify-between gap-2"><dt>{t`Subtotal`}</dt><dd className="tabular-nums">{money(receipt.subtotal)}</dd></div>
       {Number(receipt.discount_total) > 0 ? <div className="flex justify-between gap-2"><dt>{t`Discount`}</dt><dd className="tabular-nums">−{money(receipt.discount_total)}</dd></div> : null}
       {hasTax ? <div className="flex justify-between gap-2"><dt>{taxInclusive ? t`Tax included` : t`Tax`}</dt><dd className="tabular-nums">{money(receipt.tax_total)}</dd></div> : null}
-      <div className="flex justify-between gap-2 font-semibold"><dt>{t`Total`}</dt><dd className="tabular-nums">{money(receipt.total)}</dd></div>
+      <div className="flex justify-between gap-2 font-semibold"><dt>{waived ? t`Order total` : t`Total`}</dt><dd className="tabular-nums">{money(receipt.total)}</dd></div>
     </dl>
-    <p className="font-semibold">{receipt.paid ? receipt.method ? t`Paid · ${ph({ method: METHOD_LABELS[receipt.method] ?? receipt.method })}` : t`Paid` : t`Not paid yet`}</p>
+    <p className="font-semibold">{waived ? t`Waived, nothing was charged` : receipt.paid ? receipt.method ? t`Paid · ${ph({ method: METHOD_LABELS[receipt.method] ?? receipt.method })}` : t`Paid` : t`Not paid yet`}</p>
     {receipt.notes.map(note => <p key={note} className="text-xs">{note}</p>)}
   </article>;
 }

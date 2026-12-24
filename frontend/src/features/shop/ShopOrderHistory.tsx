@@ -9,7 +9,9 @@ const when = (value: string) => new Date(value).toLocaleString(formatLocale(), {
 export function ShopOrderHistory({ order }: { order: ShopBuyerOrder }) {
   const stages = [
     { label: t`Order placed`, at: order.created_at },
-    { label: Number(order.amount_due) > 0 ? t`Payment received` : t`No payment due`, at: order.paid_at },
+    // A waived order was settled without any money taken (line-web-04a-r4 F3).
+    { label: (order as ShopBuyerOrder & { payment_waived?: boolean }).payment_waived ? t`Waived, nothing was charged`
+      : Number(order.amount_due) > 0 ? t`Payment received` : t`No payment due`, at: order.paid_at },
     { label: t`Ready to collect`, at: order.ready_at },
     { label: t`Collected`, at: order.collected_at },
     ...(["cancelled", "unfulfilled"].includes(order.status)

@@ -56,7 +56,7 @@ export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: 
       {!taxInclusive && Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Subtotal`}</dt><dd className="tabular-nums">{money(order.subtotal)}</dd></div> : null}
       {Number(order.discount_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Discount`}</dt><dd className="tabular-nums">−{money(order.discount_total)}</dd></div> : null}
       {Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{taxInclusive ? t`Tax included` : t`Tax`}</dt><dd className="tabular-nums">{money(order.tax_total)}</dd></div> : null}
-      <div className="flex justify-between text-base font-semibold text-ink"><dt>{order.paid_at ? t`Total charged` : t`Order total`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div>
+      <div className="flex justify-between text-base font-semibold text-ink"><dt>{order.paid_at && !(order as ShopBuyerOrder & { payment_waived?: boolean }).payment_waived ? t`Total charged` : t`Order total`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div>
       {isUnpaid(order.status) && Number(order.amount_due) > 0 ? <div className="flex justify-between font-semibold text-ink"><dt>{interrupted ? t`Amount due` : payOnline ? t`Still to pay` : order.status === "held" ? t`Amount due` : t`To pay at the desk`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div> : null}
     </dl>
     <ShopOrderHistory order={order} />

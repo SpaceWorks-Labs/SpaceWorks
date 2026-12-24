@@ -242,6 +242,7 @@ class ShopReceiptSerializer(serializers.Serializer):
     total = MoneyField(**MONEY)
     #: False when the tax was added on top of the subtotal (line-web-04a-r3 F5); absent from older payloads.
     tax_inclusive = serializers.BooleanField(required=False)
+    waived = serializers.BooleanField(required=False, help_text="Settled by a waiver: nothing was charged.")
     status = serializers.CharField()
     paid = serializers.BooleanField()
     method = serializers.CharField(allow_blank=True)

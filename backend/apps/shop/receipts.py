@@ -16,7 +16,9 @@ from apps.makerspaces.platform import feature_enabled
 
 from .errors import ShopRefused
 from .orders_core import order_payment
-from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+from apps.payments.constants import (
+    PAID_OR_WAIVED_PAYMENT_STATUSES, PAYMENT_PAID_OFFLINE, PAYMENT_PAID_ONLINE, PAYMENT_WAIVED,
+)
 
 
 def _document(payment):
@@ -24,6 +26,21 @@ def _document(payment):
         return None
     return payment.documents.filter(kind="receipt", reverses__isnull=True, reversed_by__isnull=True).order_by(
         "-issued_at", "-pk").first()
+
+
+def _method(payment, document):
+    """How the money came in: the document's settlement method, else the desk's receipt, else online. A waived or
+    unpaid charge has none, and a provider name such as ``unclaimed`` is never a method (line-web-04a-r4 F3)."""
+    if getattr(document, "settlement_method", ""):
+        return document.settlement_method
+    if payment is None:
+        return ""
+    if payment.status == PAYMENT_PAID_ONLINE:
+        return "online"
+    if payment.status == PAYMENT_PAID_OFFLINE:
+        settlement = payment.manual_settlements.order_by("-pk").first()
+        return getattr(settlement, "method", "") or ""
+    return ""
 
 
 def receipt_payload(order):
@@ -47,7 +64,9 @@ def receipt_payload(order):
         # receipt reads "Tax", not "Tax included" (line-web-04a-r3 F5).
         "tax_inclusive": order.tax_total > 0 and order.amount_due == order.total,
         "status": order.status, "paid": payment is None or payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES,
-        "method": getattr(document, "settlement_method", "") or getattr(payment, "provider", "") or "",
+        # Waived: settled, but nothing was charged, so the receipt never says "Paid" (line-web-04a-r4 F3).
+        "waived": payment is not None and payment.status == PAYMENT_WAIVED,
+        "method": _method(payment, document),
         "notes": breakdown.get("notes") or [],
     }
 

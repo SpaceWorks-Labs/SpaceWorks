@@ -151,6 +151,8 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
     tax_total = MoneyField(**MONEY)
     amount_due = MoneyField(**MONEY)
     tax_inclusive = serializers.SerializerMethodField()
+    #: Settled by a waiver: nothing was charged, so the order never reads as paid (line-web-04a-r4 F3).
+    payment_waived = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
     expires_at = serializers.DateTimeField(allow_null=True)
     paid_at = serializers.DateTimeField(allow_null=True)
@@ -166,6 +168,15 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
     def get_tax_inclusive(self, order) -> bool:
         # The stored amounts are frozen at checkout, including for orders before this API field.
         return order.tax_total > 0 and order.amount_due == order.total
+
+    def get_payment_waived(self, order) -> bool:
+        if not order.paid_at:  # only a settled order can be waived; open ones need no lookup
+            return False
+        from apps.payments.constants import PAYMENT_WAIVED
+
+        from .orders_core import order_payment
+        payment = order_payment(order)
+        return payment is not None and payment.status == PAYMENT_WAIVED
 
     def get_pickup_event_title(self, order) -> str:
         return pickup_event_title(order)

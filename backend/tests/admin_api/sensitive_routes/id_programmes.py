@@ -1,0 +1,26 @@
+"""Staff routes of `id_programmes` that return money, personal details or a stored file (see the package)."""
+
+ROWS = {
+    "id_programmes.views.OrganizationProgrammeListView.get": "person | unit",
+    "id_programmes.views.OrganizationProgrammeListView.post": "person | unit",
+    "id_programmes.views.ProgrammeDesignView.get": "person | unit",
+    "id_programmes.views.ProgrammeDetailView.delete": "person,file | unit",
+    "id_programmes.views.ProgrammeDetailView.get": "person | unit",
+    "id_programmes.views.ProgrammeDetailView.patch": "person | unit",
+    "id_programmes.views_archive.ProgrammeArchiveView.post": "person | unit",
+    "id_programmes.views_archive.ProgrammeUnarchiveView.post": "person | unit",
+    "id_programmes.views_card_erase.ProgrammeCardEraseView.post": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardDetailView.delete": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardDetailView.get": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardDetailView.patch": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardDownloadView.get": "file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardEmailView.post": "person | unit",
+    "id_programmes.views_cards.ProgrammeCardJobView.get": "file | unit",
+    "id_programmes.views_cards.ProgrammeCardJobView.post": "money,person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardListView.get": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardListView.post": "person,file | unit,window",
+    "id_programmes.views_cards.ProgrammeCardPhotoRequestView.post": "person | unit",
+    "id_programmes.views_cards.ProgrammeDecisionView.post": "person | unit,window",
+    "id_programmes.views_cards.ProgrammeImportView.post": "person | unit,window",
+    "id_programmes.views_preview.ProgrammeSheetPreviewView.post": "person | unit,window",
+}

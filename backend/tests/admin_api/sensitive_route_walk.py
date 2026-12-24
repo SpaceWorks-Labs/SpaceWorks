@@ -17,19 +17,35 @@ KINDS = {
     "money": re.compile(r"amount|balance|payment|refund|payout|revenue|outstanding|price|_fee\b|budget|invoice|"
                         r"receipt|settlement|ledger|\bcharge", re.IGNORECASE),
     "person": re.compile(r"email|phone|requester|member_name|display_name|username|holder|borrower|answers|"
-                         r"date_of_birth|full_name"),
+                         r"date_of_birth|full_name|\b(registration|signup|attendee|applicant|guest|visitor)(\.|__)name\b|"
+                         r"model = (EventRegistration|Visitor|GuestAccess)\b[\s\S]{0,400}?'name'"),
     "file": re.compile(r"download|presign|object_key|artifact|csv_response|xlsx|export_response|"
                        r"StreamingHttpResponse|FileResponse|signed_url"),
 }
-# A check is "reached" when the walk arrives in one of these modules.
-CHECKS = {
-    "unit": walk.SCOPE_MODULES | {
-        "apps.events.unit_scope", "apps.events.hackathons.application_scope",
-        "apps.payments.event_payouts.unit_scope", "apps.operations.report_unit_scope",
-        "apps.operations.report_member_scope", "apps.operations.report_schedule_reach",
-        "apps.operations.ledger_visibility"},
-    "window": {"apps.accounts.pii_presentation", "apps.hardware_requests.display"},
+# A check is "reached" only when the walk arrives in one of these exact functions; importing or using something
+# else from the same module does not count. Whether it is reached with this row's data cannot be read statically:
+# that is what a behaviour test is for (`PROVEN` in the registry test).
+_UNIT = {
+    "apps.makerspaces.member_unit_scope": "unit_paths_for is_narrowed narrow_by_unit_lookup narrow_memberships "
+    "member_in_scope require_member_in_scope unit_in_scope require_space_wide holds_space_wide "
+    "require_space_wide_any require_request_in_scope allowed_member_ids allowed_user_ids narrow_user_queryset "
+    "user_in_scope require_user_in_scope",
+    "apps.groupings.scope": "narrow value_in_scope",
+    "apps.payments.unit_payer_scope": "payer_user_ids narrow_payments require_payer_in_scope",
+    "apps.events.unit_scope": "narrow allowed_ids require require_registrations",
+    "apps.events.hackathons.application_scope": "narrow_applications require_applications require_subjects",
+    "apps.payments.event_payouts.unit_scope": "narrow is_limited require_owners",
+    "apps.operations.report_unit_scope": "refusal_reason require_report_unit_scope",
+    "apps.operations.report_member_scope": "member_ids",
+    "apps.operations.report_schedule_reach": "manageable manager_reaches recipient_reaches",
+    "apps.operations.ledger_visibility": "in_unit_rows visible_holder_q",
 }
+_WINDOW = {
+    "apps.accounts.pii_presentation": "pii_visible person_space_ids person_pii_visible mask_data "
+    "require_pii_access PiiMaskingSerializerMixin",
+}
+CHECKS = {kind: {f"{module}.{name}" for module, names in homes.items() for name in names.split()}
+          for kind, homes in (("unit", _UNIT), ("window", _WINDOW))}
 
 
 def _defs(module):
@@ -95,29 +111,37 @@ def _nearby(parts):
     return "\n".join(words)
 
 
-def _reached(parts):
-    """Every module the whole walk from this handler arrives in."""
+def reached_by(parts):
+    """Dotted names of every definition the whole walk from this handler arrives in."""
     queue = [target for module, node in parts for target in _targets(module, node)]
-    seen, modules = set(), {module for module, _ in parts}
+    seen = set()
     while queue:
         module, name = item = queue.pop()
         if item in seen:
             continue
         seen.add(item)
-        modules.add(module)
         if not walk._SKIP.search(module):
             queue.extend(_targets(module, _defs(module)[name]))
-    return modules
+    # A check handler that is itself one of the handler's parts (a mixin on the view) counts too.
+    own = {f"{module}.{node.name}" for module, node in parts if getattr(node, "name", None)}
+    return own | {f"{module}.{name}" for module, name in seen}
 
 
-def decision_of(parts):
+# Handlers that return a person's plain `name` in a way the words cannot show.
+BY_HAND = {
+    "events.id_cards_views.EventCardScanView.post": "person",
+    "events.id_cards_views_settings.EventCardExtrasView.get": "person",
+}
+
+
+def decision_of(parts, extra=()):
     """"money,person | unit,window" for a sensitive handler, "permission" standing for neither; else None."""
     words = _nearby(parts)
-    kinds = [kind for kind, pattern in KINDS.items() if pattern.search(words)]
+    kinds = [kind for kind, pattern in KINDS.items() if pattern.search(words) or kind in extra]
     if not kinds:
         return None
-    modules = _reached(parts)
-    checks = [check for check, homes in CHECKS.items() if modules & homes]
+    reached = reached_by(parts)
+    checks = [check for check, functions in CHECKS.items() if reached & functions]
     return f"{','.join(kinds)} | {','.join(checks) or 'permission'}"
 
 
@@ -129,7 +153,8 @@ def sensitive_handlers():
         if walk._superadmin_only(view):
             continue
         for key, parts, *hooks in walk._handlers(view):
-            decision = decision_of([*parts, *(part for group in hooks for part in group)])
+            decision = decision_of([*parts, *(part for group in hooks for part in group)],
+                                   (BY_HAND[key],) if key in BY_HAND else ())
             if decision:
                 found[key] = decision
     return found

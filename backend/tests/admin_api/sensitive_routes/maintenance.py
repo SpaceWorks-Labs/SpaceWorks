@@ -1,0 +1,26 @@
+"""Staff routes of `maintenance` that return money, personal details or a stored file (see the package)."""
+
+ROWS = {
+    "maintenance.incidents.views_assignees.IncidentAssigneeListView.get": "person | permission",
+    "maintenance.repairs.views_contacts.TechnicianCandidatesView.get": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianConsentView.post": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianDetailView.delete": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianDetailView.get": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianDetailView.patch": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianListView.get": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianListView.post": "person | window",
+    "maintenance.repairs.views_contacts.TechnicianOptInLinkView.post": "person | permission",
+    "maintenance.repairs.views_issues.IssueDetailView.get": "money,person | window",
+    "maintenance.repairs.views_issues.IssueListView.get": "person | window",
+    "maintenance.repairs.views_issues.IssueListView.post": "money,person | window",
+    "maintenance.repairs.views_loan_handoff.LoanRepairsView.post": "money | permission",
+    "maintenance.repairs.views_maintenance.MachineScheduleRunView.post": "money | permission",
+    "maintenance.repairs.views_maintenance.SubjectScheduleRunView.post": "money | permission",
+    "maintenance.repairs.views_staff.IssuePhotoUploadView.post": "file | permission",
+    "maintenance.repairs.views_staff.MyRepairJobsView.get": "person | window",
+    "maintenance.repairs.views_staff.ServiceStateView.post": "person | permission",
+    "maintenance.views_documents.MaintenanceLogDocumentDetailView.delete": "file | permission",
+    "maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post": "money,file | permission",
+    "maintenance.views_documents.MaintenanceLogDocumentPresignView.post": "money,file | permission",
+    "maintenance.views_documents.MaintenanceLogDocumentUrlView.get": "file | permission",
+}

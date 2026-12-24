@@ -5,6 +5,7 @@ import logging
 
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts.rbac import Action
 from apps.audit import services as audit
 from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces import resource_grants_services as lifecycle
@@ -44,6 +45,7 @@ ADAPTER = lifecycle.GrantAdapter(
     scope=lambda space: {"makerspace_id": space.makerspace_id, "space": space},
     can_manage=booking_authority.can_manage_grants, can=booking_authority.can,
     active=booking_authority.active, lock_authority=lock_tenant_authority,
+    limit_action=Action.MANAGE_BOOKINGS,
 )
 
 

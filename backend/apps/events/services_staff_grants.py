@@ -11,12 +11,12 @@ from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.servability import is_servable
 
-from . import event_authority
+from . import event_authority, unit_scope
 from .event_permissions import PERMISSIONS
 from .models import EventStaffGrant, EventStaffGrantInvite
 from .staff_grant_locks import lock_authority
 from .contributions.authority import subset_validator
-from .contributions.grant_sources import manual_changed, revoke_speaker_sources, separate_check_in
+from .contributions.grant_sources import held_by_hand, manual_changed, revoke_speaker_sources, separate_check_in
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +67,7 @@ ADAPTER = lifecycle.GrantAdapter(
     label_field="role_label",
     subset_validator=subset_validator,
     grant_written=manual_changed,
+    limit_action=unit_scope.ACTION, held=held_by_hand,
 )
 
 

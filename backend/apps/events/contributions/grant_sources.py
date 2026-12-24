@@ -36,6 +36,15 @@ def speaker_check_in(grant):
         grant=grant, source_kind="speaker", revoked_at__isnull=True).exists()
 
 
+def held_by_hand(grant):
+    """What an edit may keep without adding access: the hand grant, plus the box a speaker role ticks for it."""
+    held = set(EventGrantEntitlement.objects.filter(
+        grant=grant, source_kind="manual", revoked_at__isnull=True).values_list("permissions", flat=True).first() or ())
+    if not _separate_check_in.get() and speaker_check_in(grant):
+        held.add("check_in")
+    return held
+
+
 def _without_speaker_check_in(grant, desired, existing):
     """An edit saves every ticked box; the box the speaker role ticked is not a hand grant."""
     wanted = _separate_check_in.get()

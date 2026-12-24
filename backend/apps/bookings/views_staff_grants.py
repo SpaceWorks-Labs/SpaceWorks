@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff, active_user
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.origin_scope import (
     AMBIGUOUS_STAFF_ORIGIN_SCOPE, NO_STAFF_ORIGIN_SCOPE, staff_origin_scope,
 )
@@ -30,7 +31,8 @@ ERRORS[400] = OpenApiResponse({"type": "object", "additionalProperties": {}},
                             description="Field validation, module or feature disabled.")
 MANAGER_CONTRACT = ("Requires live tenant MANAGE_BOOKINGS and bookings.staff_grants. "
                     "Resource grantees cannot delegate. Invitations expire after seven days; "
-                    "sender authority and permission subset are rechecked on redemption.")
+                    "sender authority and permission subset are rechecked on redemption. A manager limited to one "
+                    "unit sees and changes the access of people in it only, and adds none (403 unit_scope_forbids).")
 
 
 class StaffGrantRedeemThrottle(SimpleRateThrottle):
@@ -50,7 +52,10 @@ class BookingStaffGrantListView(RecentReauthenticationMixin, APIView):
         return target
 
     def rows(self, model, target):
-        return model.objects.filter(space=target, makerspace_id=target.makerspace_id).order_by("id")
+        """A unit-limited manager sees the access of their own unit only (decision 2301)."""
+        rows = model.objects.filter(space=target, makerspace_id=target.makerspace_id).order_by("id")
+        visible = lifecycle.visible_grants if model is BookingSpaceStaffGrant else lifecycle.visible_invites
+        return visible(services.ADAPTER, rows, self.request.user, target.makerspace_id)
 
     @extend_schema(summary="List booking staff grants",
                    tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
@@ -85,6 +90,7 @@ def _manageable_row(actor, model, pk):
     row = get_object_or_404(model.objects.select_related("space__makerspace").filter(
         space_id__in=booking_authority.visible_spaces(actor).values("pk")), pk=pk)
     booking_authority.require(actor, row.space, None)
+    lifecycle.require_visible(services.ADAPTER, row, actor)
     services.require_feature(row.space)
     return row
 

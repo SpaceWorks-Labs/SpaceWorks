@@ -18,9 +18,10 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.staff_identity import person_q
 from apps.audit.services import record
+from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.makerspaces.resource_grants_services import _audit as grant_audit, credential_digest
 
-from . import event_authority
+from . import event_authority, unit_scope
 from .contributions.grant_sources import revoke_speaker_sources, speaker_granted
 from .event_permissions import CHECK_IN, EDIT_DETAILS
 from .models import EventPageSection, EventStaffGrant, EventSpeaker
@@ -74,6 +75,8 @@ def _require_link_authority(actor, event, grant_check_in):
     if grant_check_in and not (event_authority.can_manage_grants(actor, event)
                                and event_authority.can(actor, event, CHECK_IN)):
         raise PermissionDenied(gettext("Only an event manager can also grant check-in access."))
+    if grant_check_in:  # door access carries no unit limit (decision 2301)
+        require_space_wide(actor, event.makerspace_id, unit_scope.ACTION)
 
 
 def _ensure_check_in_grant(event, speaker, granted_by):
@@ -160,7 +163,9 @@ def claim_speaker(token, *, actor):
         from apps.accounts.models import User
         # Like an invite redemption: the creator's CURRENT authority must still cover it.
         creator = User.objects.filter(pk=speaker.assigned_by_id).first()
-        if creator and event_authority.can_manage_grants(creator, event) and event_authority.can(creator, event, CHECK_IN):
+        if (creator and event_authority.can_manage_grants(creator, event)
+                and event_authority.can(creator, event, CHECK_IN)
+                and not is_narrowed(creator, event.makerspace_id, unit_scope.ACTION)):
             _ensure_check_in_grant(event, speaker, creator)
     return speaker
 

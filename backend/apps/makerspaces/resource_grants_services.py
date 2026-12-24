@@ -10,11 +10,16 @@ from typing import Callable, Literal, Protocol
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as ModelValidationError
 from django.db import transaction
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.audit.services import record
+from .member_unit_scope import (
+    is_narrowed, narrow_user_queryset, require_space_wide, require_user_in_scope,
+)
 from .resource_grants_models import validate_permission_set
+from .staff_limits import invitation_too_wide
 
 
 class GrantSubsetValidator(Protocol):
@@ -47,6 +52,10 @@ class GrantAdapter:
     # Called under authority locks for issue/update/revoke AND redemption.
     subset_validator: GrantSubsetValidator | None = None
     grant_written: Callable | None = None
+    # The action whose unit limit narrows this access (decision 2301); both real adapters name it.
+    limit_action: str | None = None
+    # The permissions a person holds by hand, when `row.permissions` also shows other sources (events).
+    held: Callable = lambda row: row.permissions
 
 
 def credential_digest(value, *, namespace, purpose):
@@ -62,6 +71,41 @@ def _permissions(adapter, values):
     except ModelValidationError as exc:
         raise ValidationError({"permissions": exc.messages}) from exc
     return sorted(values)
+
+
+def visible_grants(adapter, rows, actor, makerspace_id):
+    """The grants a unit-limited manager may see: those of people in their own unit (decision 2301)."""
+    return narrow_user_queryset(rows, actor, makerspace_id, "user_id", adapter.limit_action)
+
+
+def visible_invites(adapter, rows, actor, makerspace_id):
+    """An invitation names nobody, so a unit-limited manager sees only the ones they made."""
+    return rows.filter(created_by=actor) if is_narrowed(actor, makerspace_id, adapter.limit_action) else rows
+
+
+def require_visible(adapter, row, actor):
+    """The same 404 as a missing row when the lists above leave `row` out."""
+    if isinstance(row, adapter.invite_model):
+        if not visible_invites(adapter, adapter.invite_model.objects.filter(pk=row.pk), actor,
+                               row.makerspace_id).exists():
+            raise Http404()
+    else:
+        require_user_in_scope(actor, row.makerspace_id, row.user_id, adapter.limit_action)
+
+
+def _require_unit(adapter, actor, target, permissions, operation, row):
+    """Room, event and series access carries no unit limit, so nobody who has one hands it out (2240, 2301)."""
+    if adapter.limit_action is None:
+        return
+    if operation == "redeem_invite":  # `actor` is the sender, who may have been limited since
+        if is_narrowed(actor, target.makerspace_id, adapter.limit_action):
+            raise invitation_too_wide()
+        return
+    if row is not None:
+        require_visible(adapter, row, actor)
+    if operation == "create_invite" or (
+            operation == "update_permissions" and set(permissions) - set(adapter.held(row))):
+        require_space_wide(actor, target.makerspace_id, adapter.limit_action)
 
 
 def _require_subset(
@@ -81,11 +125,13 @@ def _require_subset(
         # still revalidated through the adapter so the two can never drift apart.
         if allowed is not True or not all(adapter.can(actor, target, p) for p in permissions):
             raise PermissionDenied(gettext("Resource staff access cannot exceed current authority."))
+        _require_unit(adapter, actor, target, permissions, operation, row)
         return actor
     if not adapter.can_manage(actor, target) or not all(
         adapter.can(actor, target, permission) for permission in permissions
     ):
         raise PermissionDenied(gettext("Resource staff access cannot exceed current authority."))
+    _require_unit(adapter, actor, target, permissions, operation, row)
     return actor
 
 

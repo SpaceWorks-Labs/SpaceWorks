@@ -137,12 +137,17 @@ def limits_for_new_staff(actor, space_id, snapshot=None):
     rules = rules_for(actor, space_id)
     if _resolve(space_id, snapshot) is None or (rules is not None and not _snapshot_inside(rules, space_id, snapshot)):
         # The inviter was limited, or the unit removed, after the invitation left: the link stops working.
-        error = PermissionDenied()
-        error.detail = {"code": "unit_scope_forbids",
-                        "detail": gettext("This invitation gives more access than the person who sent it has now. "
-                                          "Ask for a new invitation.")}
-        raise error
+        raise invitation_too_wide()
     return snapshot
+
+
+def invitation_too_wide():
+    """The typed refusal for an invitation whose sender could not send it today."""
+    error = PermissionDenied()
+    error.detail = {"code": "unit_scope_forbids",
+                    "detail": gettext("This invitation gives more access than the person who sent it has now. "
+                                      "Ask for a new invitation.")}
+    return error
 
 
 def apply_limits(actor, membership, limits):

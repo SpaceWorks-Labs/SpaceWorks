@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff, active_user
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.origin_scope import (
     AMBIGUOUS_STAFF_ORIGIN_SCOPE, NO_STAFF_ORIGIN_SCOPE, staff_origin_scope,
 )
@@ -34,7 +35,9 @@ ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 
 CO_ORGANIZER_NOTE = (
     "Full event managers see and manage every row. A co-organizer holding `manage_team` on this "
     "event (never on a series) may also call it: lists contain only the rows they issued, and "
-    "writes are limited to helper permissions they hold live, event-wide (403 otherwise)."
+    "writes are limited to helper permissions they hold live, event-wide (403 otherwise). "
+    "A manager limited to one unit sees and changes the access of people in it only, and adds none "
+    "(403 `unit_scope_forbids`)."
 )
 
 
@@ -66,7 +69,9 @@ class EventStaffGrantListView(RecentReauthenticationMixin, APIView):
         if not event_authority.can_manage_grants(actor, target):
             # A delegated co-organizer never reads broader grants: only what it issued.
             rows = rows.filter(**{"granted_by" if model is EventStaffGrant else "created_by": actor})
-        return rows.order_by("id")
+        # Decision 2301: a manager limited to one unit sees the access of that unit only.
+        visible = lifecycle.visible_grants if model is EventStaffGrant else lifecycle.visible_invites
+        return visible(services.ADAPTER, rows, actor, target.makerspace_id).order_by("id")
 
     @extend_schema(summary="List event staff grants", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantListSerializer, **ERRORS})
@@ -103,6 +108,7 @@ def _manageable_row(actor, model, pk):
     row = get_object_or_404(rows, pk=pk)
     target = row.event if row.event_id else row.series
     event_authority.require(actor, target, _delegation_permission(not row.event_id))
+    lifecycle.require_visible(services.ADAPTER, row, actor)
     return row
 
 

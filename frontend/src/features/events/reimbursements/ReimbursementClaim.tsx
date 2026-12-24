@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { FormPageLayout } from "../../../components/layouts";
@@ -32,10 +32,10 @@ export function ReimbursementClaim({ scope, onDirtyChange, backHref }: { scope: 
       {start.error ? <p role="alert">{commandError(start.error)}</p> : null}</>
       : <p>{t`An expense claim opens after you accept an award and the event has ended.`}</p>}</div>;
   }
-  return <ClaimEditor key={`${scope.actorId}:${scope.makerspaceId}:${scope.eventId}:${row.claim.uuid}`} scope={scope} claim={row.claim} categories={categories} currency={currency} onDirtyChange={onDirtyChange} backHref={backHref} />;
+  return <ClaimEditor key={`${scope.actorId}:${scope.makerspaceId}:${scope.eventId}:${row.claim.uuid}`} scope={scope} claim={row.claim} timeZone={row.timezone_name} categories={categories} currency={currency} onDirtyChange={onDirtyChange} backHref={backHref} />;
 }
 
-function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHref }: { scope: ReimbursementScope; claim: ClaimSummary;
+function ClaimEditor({ scope, claim, timeZone, categories, currency, onDirtyChange, backHref }: { scope: ReimbursementScope; claim: ClaimSummary; timeZone?: string;
   categories: Category[]; currency: string; onDirtyChange?: (dirty: boolean) => void; backHref?: string }) {
   const [lines, setLines] = useState(claim.draft?.lines ?? []);
   const [dirty, setDirty] = useState(false);
@@ -56,7 +56,7 @@ function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHr
         { onSuccess: () => setDirty(false) });
     } catch (error) { setValidation(error instanceof Error ? error.message : t`Check your claim fields.`); }
   };
-  return <FormPageLayout header={{ title: t`Your expense claim`, subtitle: t`Due ${ph({ dateTime: formatDateTime(due) })}` }} state={{ status: "ready" }}
+  return <FormPageLayout header={{ title: t`Your expense claim`, subtitle: t`Due ${ph({ dateTime: formatEventDateTime(due, timeZone) })}` }} state={{ status: "ready" }}
     back={backHref ? { label: t`Back to travel support`, href: backHref } : undefined}
     submit={{ label: t`Submit saved claim`, pending: mutation.isPending, disabled: !canSubmit || dirty || uploads.busy,
       disabledReason: dirty ? t`Save your draft before submitting it.` : uploads.busy ? t`Wait for files to finish checking.` : !lines.length ? t`Add at least one expense.` : t`Claim submission is closed.`,

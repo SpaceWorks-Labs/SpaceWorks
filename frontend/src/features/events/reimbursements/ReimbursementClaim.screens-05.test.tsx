@@ -15,7 +15,7 @@ const line = (over: Partial<ClaimLine> = {}): ClaimLine => ({ line_uuid: "a", ca
 const show = (draft: ClaimLine) => {
   const claim = { id: 9, uuid: "c", version: 4, state: "draft", display_state: "draft", current_revision: 1, effective_due_at: "2026-12-20T00:00:00Z",
     info_due_at: null, allowed_actions: ["edit", "submit"], decisions: [], draft: { lines: [draft] } };
-  mocked.row = { programme: { currency: "INR", allowed_categories: ["rail"] }, award: { currency: "INR" }, claim, allowed_actions: [] };
+  mocked.row = { timezone_name: "Asia/Kolkata", programme: { currency: "INR", allowed_categories: ["rail"] }, award: { currency: "INR" }, claim, allowed_actions: [] };
   render(<ReimbursementClaim scope={{ actorId: 1, makerspaceId: 2, eventId: 41 }} />);
 };
 beforeEach(() => { mocked.mutate.mockReset(); mocked.success = false; });
@@ -43,4 +43,9 @@ it("still asks for the rate of a foreign receipt", () => {
   fireEvent.click(screen.getByRole("button", { name: "Save claim draft" }));
   expect(screen.getByRole("alert")).toBeVisible();
   expect(mocked.mutate).not.toHaveBeenCalled();
+});
+
+it("names the clock of the deadline (r2 F6)", () => {
+  show(line());
+  expect(screen.getByText(/Due Dec 20, 2026, 5:30\sAM GMT\+5:30/)).toBeVisible();
 });

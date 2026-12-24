@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "./formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { refusalText } from "../inventory/publicErrorState";
 import { AppShell } from "../../components/shell";
@@ -112,7 +112,7 @@ export function MemberEventTicketPage() {
     <Icon name={canDownload ? "CheckCircle" : "Clock"} className="h-16 w-16" /></div>;
   // Shown on the generic card, and beside a designed ticket's picture (screens-05 F1).
   const facts = current ? [
-    { label: t`When`, value: <time dateTime={current.event.starts_at}>{formatDateTime(current.event.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone: current.event.timezone_name || undefined })}</time> },
+    { label: t`When`, value: <time dateTime={current.event.starts_at}>{formatEventDateTime(current.event.starts_at, current.event.timezone_name)}</time> },
     ...(current.event.location || mapUrl ? [{ label: t`Where`, value: <span className="grid gap-1">
       {current.event.location ? <span>{current.event.location}</span> : null}
       {mapUrl ? <a className="text-brand-ink underline" href={mapUrl} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only">{" "}{t`(opens in a new tab)`}</span></a> : null}

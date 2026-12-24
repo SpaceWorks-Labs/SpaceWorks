@@ -7,7 +7,7 @@ export function inZone(iso: string, timeZone?: string) {
   try {
     return new Intl.DateTimeFormat(formatLocale(), { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
   } catch {
-    return new Date(iso).toLocaleString(formatLocale());
+    return new Date(iso).toLocaleString(formatLocale(), { timeZoneName: "short" });
   }
 }
 

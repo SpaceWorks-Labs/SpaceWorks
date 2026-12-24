@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContainersPanel } from "./ContainersPanel";
 import type { Makerspace } from "./shared";
+import { StructuredApiError } from "../../../lib/api/errors";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: request }));
@@ -101,5 +102,28 @@ describe("ContainersPanel (IN-14)", () => {
     request.mockRejectedValue(new Error("boom"));
     setup();
     expect(await screen.findByText(/Couldn.t load containers/)).toBeInTheDocument();
+  });
+});
+
+describe("ContainersPanel dead ends (screens-02a F15, X4)", () => {
+  it("says a linked container was not found and leads back to the list", async () => {
+    server();
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation((path: string) => path.endsWith("/admin/containers/99") ? Promise.reject(Object.assign(new Error("Not found."), { status: 404 })) : answer(path));
+    setup("/admin/containers?container=99");
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("This container was not found. It may have been deleted.")).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "All containers" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByText("Soldering box")).toBeInTheDocument();
+  });
+
+  it("goes back a page when the page it was on is gone", async () => {
+    server();
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation((path: string) => path.includes("page=2") ? Promise.reject(new StructuredApiError(404, { code: "not_found", detail: "Invalid page." })) : answer(path));
+    setup("/admin/containers?page=2");
+    expect(await screen.findByText("Soldering box")).toBeInTheDocument();
+    expect(screen.queryByText("Invalid page.")).toBeNull();
   });
 });

@@ -30,7 +30,7 @@ describe("PageHandleForm", () => {
     const run = vi.fn<(operation: PageOperation) => void>();
     const { rerender } = wrap(<PageHandleForm state={editorFixture({ version: 5, handle: "forge" })} owner={owner} disabled={false} run={run} />);
     expect(screen.getByText(/Current handle: \/forge\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rename handle" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rename handle" })).toHaveAttribute("aria-disabled", "true"); // blocked but focusable, with its reason (line-web-04a-r2 F8)
     fireEvent.click(screen.getByRole("button", { name: "Release handle and unpublish" }));
     expect(run).not.toHaveBeenCalled();
     rerender(<PageHandleForm state={editorFixture({ version: 6, handle: "forge" })} owner={owner} disabled={false} run={run} />);
@@ -41,7 +41,7 @@ describe("PageHandleForm", () => {
   it("says Not claimed and offers claim, with no release button", () => {
     wrap(<PageHandleForm state={editorFixture({ handle: null })} owner={owner} disabled={false} run={vi.fn<(operation: PageOperation) => void>()} />);
     expect(screen.getByText(/Current handle: Not claimed\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Claim handle" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Claim handle" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Release handle and unpublish" })).toBeNull();
   });
   it("lowercases the typed handle, validates the pattern, and claims with the lowercased value", () => {
@@ -49,7 +49,7 @@ describe("PageHandleForm", () => {
     wrap(<PageHandleForm state={editorFixture({ version: 3, handle: null })} owner={owner} disabled={false} run={run} />);
     const input = screen.getByLabelText("Handle");
     fireEvent.change(input, { target: { value: "-Bad" } });
-    expect(screen.getByRole("button", { name: "Claim handle" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Claim handle" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Check availability" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "Maker-Hub" } });
     expect(input).toHaveValue("maker-hub");

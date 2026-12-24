@@ -6,11 +6,8 @@ import {
   Sparkles, Wrench, type LucideIcon,
 } from "lucide-react";
 
-/** A known IANA zone, or undefined (the viewer's zone) when the row has none or the name is invalid. */
-export function knownZone(timeZone?: string | null): string | undefined {
-  if (!timeZone) return undefined;
-  try { new Intl.DateTimeFormat("en", { timeZone }); return timeZone; } catch { return undefined; }
-}
+// Moved to lib/format so public pages and the shop share it (line-web-04a-r2 F5); kept here under its old name.
+export { knownZone } from "../../lib/format";
 
 const monthYear = (value: string) => {
   const date = new Date(`${value}T00:00:00`);

@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { MakerspaceEmailSettings } from "./MakerspaceEmailSettings";
 import { useMakerspaceSettingsSections } from "./makerspaceSettingsSections";
 import type { Makerspace } from "./StaffPanels";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 
 const { query, emailEditor, units } = vi.hoisted(() => ({ query: vi.fn(), emailEditor: vi.fn(), units: vi.fn() }));
 vi.mock("./units/unitsApi", () => ({ useMemberUnits: units }));
@@ -39,9 +40,13 @@ it("has no Email sending settings section while the email module is off, and has
   expect(sections(["staff_admin", "notifications"]).some(section => section.id === "email")).toBe(false);
   const on = sections(["staff_admin", "email"]).find(section => section.id === "email");
   expect(on?.title).toBe("Email sending");
-  const rows = on?.rows as ReactElement<{ makerspace: Makerspace }>;
-  expect(rows.type).toBe(MakerspaceEmailSettings);
-  expect(rows.props.makerspace.id).toBe(7);
+  // The whole-space limit (decision 2252) stands around the form, for this same space.
+  const limit = on?.rows as ReactElement<{ makerspaceId: number; children: ReactElement<{ makerspace: Makerspace }> }>;
+  expect(limit.type).toBe(WholeSpaceFieldset);
+  expect(limit.props.makerspaceId).toBe(7);
+  const form = limit.props.children;
+  expect(form.type).toBe(MakerspaceEmailSettings);
+  expect(form.props.makerspace.id).toBe(7);
 });
 
 it("reads the space's own email settings endpoint, sender and recipients, never the platform one", () => {

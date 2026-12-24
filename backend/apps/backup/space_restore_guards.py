@@ -19,17 +19,11 @@ from contextlib import contextmanager
 
 from django.db import DatabaseError, connection
 
+from apps.tenant_migration.dependency_order import DEFERRED_POINTERS
+
 from .space_restore_plan import SpaceRestoreError
 
 SETTING = "app.space_restore_makerspace_id"
-DEFERRED_POINTERS = {
-    "event_reimbursements.ReimbursementClaim": ("current_revision", "current_decision"),
-    "events.EventStageForm": ("current_revision",),
-    "events.HackathonSubmission": ("current_snapshot",),
-    "events.StageFormAssignment": ("completed_response",),
-    "events.StageFormResponse": ("current_submitted_revision",),
-    "payments.EventPayoutObligation": ("current_revision",),
-}
 
 
 @contextmanager

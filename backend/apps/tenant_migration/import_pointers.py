@@ -10,12 +10,14 @@ those triggers are not, so two things are arranged here:
 * rows of a model with a self pointer (``EventPayoutEntry.amends``, ``PayoutHold.releases``,
   ``EventPayoutObligationRevision.previous_revision``) are inserted parents first.
 
-Only the packages' portable models are affected; every other model keeps the
-importer's original single-INSERT behaviour.
+Pointers listed in ``dependency_order.DEFERRED_POINTERS`` (shared with the one-space restore)
+and every forward pointer of the packages' portable models are deferred; every other model
+keeps the importer's original single-INSERT behaviour.
 """
 from django.db import connection
 
 from .catalog_reimbursements import PORTABLE_MODELS
+from .dependency_order import DEFERRED_POINTERS
 
 
 def _self_fields(model):
@@ -67,11 +69,12 @@ class PointerDeferral:
 
     def defer(self, model, row):
         label = model._meta.label
-        if label not in PORTABLE_MODELS:
+        listed, portable = DEFERRED_POINTERS.get(label, ()), label in PORTABLE_MODELS
+        if not listed and not portable:
             return
         here = self.position[label]
         for field in model._meta.local_concrete_fields:
-            if (field.is_relation and field.null and field.related_model is not None
+            if ((portable or field.name in listed) and field.is_relation and field.null and field.related_model is not None
                     and self.position.get(field.related_model._meta.label, -1) > here
                     and row[field.column] is not None):
                 self.pending.append((model, row[model._meta.pk.column], field.column, row[field.column]))

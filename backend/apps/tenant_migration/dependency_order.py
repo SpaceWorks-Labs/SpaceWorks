@@ -18,6 +18,17 @@ SEMANTIC_DEPENDENCIES = {
     "events.GalleryEntryLink": _SNAPSHOT_CONTENT,
 }
 
+# Nullable keys to a row that can only go in later, whose insert guard demands that row.
+# The import and the one-space restore both insert them empty and set them afterwards.
+DEFERRED_POINTERS = {
+    "event_reimbursements.ReimbursementClaim": ("current_revision", "current_decision"),
+    "events.EventStageForm": ("current_revision",),
+    "events.HackathonSubmission": ("current_snapshot",),
+    "events.StageFormAssignment": ("completed_response",),
+    "events.StageFormResponse": ("current_submitted_revision",),
+    "payments.EventPayoutObligation": ("current_revision",),
+}
+
 
 def concrete_fk_dependencies(models, *, include_nullable=True):
     """Return concrete FK dependencies plus finalized-consumption source dependencies."""

@@ -50,6 +50,8 @@ def _published_project(event, user):
         snapshot = _model("SubmissionSnapshot").objects.create(
             submission=project, sequence=1, submitted_by=user, project=document, sealed_member_ids=[user.pk],
             content_sha256=canonical_digest({"project": document, "members": [user.pk]}))
+    # A submitted project points at its newest snapshot, which points back at the project.
+    _model("HackathonSubmission").objects.filter(pk=project.pk).update(current_snapshot=snapshot)
     values = {"kind": "code", "url": URL, "provider": "other", "public_requested": True}
     link = _model("SubmissionLink").objects.create(submission=project, **values)
     _model("SnapshotLink").objects.create(snapshot=snapshot, link=link, **values)
@@ -85,6 +87,8 @@ def test_a_corrected_check_in_and_a_published_gallery_survive_an_import(memory_o
     correction = _model("EventAttendanceCorrection").objects.get(event__makerspace=target)
     scan = _model("EventCheckInEvent").objects.get(pk=correction.invalidated_through_checkin_id)
     assert scan.makerspace_id == target.pk and scan.operation_id == case.source_data
+    project = _model("HackathonSubmission").objects.get(event__makerspace=target)
+    assert project.current_snapshot_id == project.snapshots.get().pk
     link = _model("SnapshotLink").objects.get(snapshot__submission__event__makerspace=target).link_id
     assert _model("GalleryConsentItem").objects.get(consent__event__makerspace=target).link_id == link
     assert _model("GalleryEntryLink").objects.get(entry__event__makerspace=target).link_id == link

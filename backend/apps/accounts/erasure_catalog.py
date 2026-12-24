@@ -98,7 +98,7 @@ _ELSEWHERE = {
         integrations.NotificationDelivery integrations.NotificationEndpoint integrations.NotificationEndpointChallenge
         integrations.NotificationEnvelope""",
     "hosting_requests/retention.py, 90 days after the decision": "hosting_requests.HostingRequest",
-    "its own file retention": """events.HackathonParticipantAsset events.StageFormAsset evidence.EvidencePhoto
+    "its own file retention": """events.HackathonParticipantAsset events.StageFormAsset events.SubmissionAsset evidence.EvidencePhoto
         evidence.EvidenceObjectRetentionState machines.ServiceRequestFile""",
 }
 
@@ -110,9 +110,10 @@ _KEPT = {
         event_reimbursements.ClaimScreeningReview event_reimbursements.GrantAward event_reimbursements.GrantRequest
         event_reimbursements.ReimbursementClaim events.EventOrder events.EventOrderLine events.HackathonPrizeClaim
         machines.MachineSession machines.MachineSessionAmendment machines.ServiceRequestConsumption
+        machines.ServiceRequestConsumableUsage
         makerspaces.VolunteerCredit payments.DonorTaxDetail payments.EventPayeeReview payments.EventPayeeRevision
         payments.EventPayoutObligation payments.EventPayoutObligationRevision payments.FinanceAttachment
-        payments.Payment payments.PaymentClaim payments.PaymentDocument payments.PayoutHold payments.PriceDiscount
+        payments.Payment payments.PaymentClaim payments.PaymentDispute payments.PaymentDocument payments.PayoutHold payments.PriceDiscount
         payments.ReceiptAllocationOverride payments.Refund payments.RefundCase shop.ShopOrderLine""",
     "Signed or issued to prove something later; the database refuses any change.": """
         events.EventAttendanceCertificate events.EventFeedbackResponse makerspaces.GuardianConsent
@@ -120,7 +121,8 @@ _KEPT = {
     "Append-only history of an event and its judging; the database refuses any change.": """
         events.AdmissionStageReview events.ApplicationReview events.EventContributionHoursEntry
         events.EventHelpAction events.EventHelpComment events.EventRequirementOverride events.EventRoleAnswerRevision
-        events.EventShiftAttendanceCorrection events.HackathonApplicationAnswerRevision
+        events.EventShiftAttendanceCorrection events.GalleryConsentRevision
+        events.HackathonApplicationAnswerRevision
         events.JudgePairwiseComparison events.JudgeScore events.JudgingReason events.MentorRoundCheckin
         events.OfficeHoursChange events.StageFormResponseRevision events.SubmissionSnapshot events.TeamComment""",
     "Handover evidence: who had an item, and its state when it came back.": """
@@ -146,6 +148,7 @@ _KEPT = {
     "Contact details of a business or of the space itself.": """integrations.PlatformEmailSettings
         makerspaces.Makerspace makerspaces.MembershipPlan organizations.Organization payments.Sponsor
         procurement.Vendor warranty.Warranty""",
+    "Proof of which platform operator opened personal data, whose, and why.": "accounts.PlatformPiiAccessGrant",
     "Which imported account became which; the space move's own evidence.": "tenant_migration.ImportIdentityDecision",
 }
 

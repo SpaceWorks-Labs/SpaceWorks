@@ -83,13 +83,14 @@ These stay, with the reason:
   `ClaimScreeningReview`, `DonorTaxDetail`, `EventOrder`, `EventOrderLine`, `EventPayeeReview`,
   `EventPayeeRevision`, `EventPayoutObligation`, `EventPayoutObligationRevision`, `FinanceAttachment`,
   `GrantAward`, `GrantRequest`, `HackathonPrizeClaim`, `MachineSession`, `MachineSessionAmendment`, `Payment`,
-  `PaymentClaim`, `PaymentDocument`, `PayoutHold`, `PriceDiscount`, `ReceiptAllocationOverride`, `Refund`,
-  `RefundCase`, `ReimbursementClaim`, `ServiceRequestConsumption`, `ShopOrderLine`, `VolunteerCredit`.
+  `PaymentClaim`, `PaymentDispute`, `PaymentDocument`, `PayoutHold`, `PriceDiscount`, `ReceiptAllocationOverride`, `Refund`,
+  `RefundCase`, `ReimbursementClaim`, `ServiceRequestConsumableUsage`, `ServiceRequestConsumption`,
+  `ShopOrderLine`, `VolunteerCredit`.
 - Signed or issued to prove something later; the database refuses any change. `EventAttendanceCertificate`,
   `EventFeedbackResponse`, `GuardianConsent`, `MembershipTermStatusEvent`.
 - Append-only history of an event and its judging; the database refuses any change. `AdmissionStageReview`,
   `ApplicationReview`, `EventContributionHoursEntry`, `EventHelpAction`, `EventHelpComment`,
-  `EventRequirementOverride`, `EventRoleAnswerRevision`, `EventShiftAttendanceCorrection`,
+  `EventRequirementOverride`, `EventRoleAnswerRevision`, `EventShiftAttendanceCorrection`, `GalleryConsentRevision`,
   `HackathonApplicationAnswerRevision`, `JudgePairwiseComparison`, `JudgeScore`, `JudgingReason`,
   `MentorRoundCheckin`, `OfficeHoursChange`, `StageFormResponseRevision`, `SubmissionSnapshot`, `TeamComment`.
 - Handover evidence: who had an item, and its state when it came back. `BookingDepartureEvent`,
@@ -110,6 +111,7 @@ These stay, with the reason:
 - Messages a space sent to many people. `BookingBroadcast`, `EventBroadcast`, `MemberBroadcast`.
 - Contact details of a business or of the space itself. `Makerspace`, `MembershipPlan`, `Organization`,
   `PlatformEmailSettings`, `Sponsor`, `Vendor`, `Warranty`.
+- Proof of which platform operator opened personal data, whose, and why. `PlatformPiiAccessGrant`.
 - Which imported account became which; the space move's own evidence. `ImportIdentityDecision`.
 - A donor's name and address stay only when a tax receipt was asked for (`DonorTaxDetail`).
 - `GuardianConsent`: the signature of a guardian is the proof that a minor was allowed to take part.

@@ -1,4 +1,5 @@
 """Staff routes: shelf-pointer poses and calibration, NFC/PIN credentials and camera watch sessions."""
+from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,6 +18,7 @@ from apps.devices.serializers_adapter import (
     BindingConfigSerializer, JobCreateSerializer, JogSerializer, PoseKeySerializer, PoseSerializer, PoseWriteSerializer, WatchSerializer, WatchStartSerializer,
 )
 from apps.devices.serializers_adapter_logs import BindingJobSerializer
+from apps.devices.services_adapter_versions import require_config_unchanged
 from apps.devices.throttles import WATCH_RELAY_THROTTLES, WATCH_START_THROTTLES
 from apps.devices.views_adapter_admin import ERRORS, TAG
 from apps.devices.views_adapter_admin_logs import JOB_PARAMS, binding_jobs, paginate_credentials
@@ -187,9 +189,15 @@ class AdapterBindingConfigView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Set a binding's server-enforced safety config (idle auto-off, area clear)",
+                   description="Replaces the whole config. Send `expected_config` to get 409 `stale_version` instead of "
+                               "overwriting a colleague's change.",
                    request=BindingConfigSerializer, responses={200: DOC["binding_config"], **ERRORS})
     def put(self, request, pk):
         from apps.devices import services_adapter_admin as admin
-        binding = admin.set_config(request.user, pk, dict(_valid(BindingConfigSerializer, request.data)))
+        config = dict(_valid(BindingConfigSerializer, request.data))
+        with transaction.atomic():
+            if "expected_config" in config:
+                require_config_unchanged(request.user, pk, config.pop("expected_config"))
+            binding = admin.set_config(request.user, pk, config)
         from apps.devices.services_adapter_safety import config_view
         return Response({"id": str(binding.pk), **config_view(binding)})

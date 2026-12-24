@@ -6,7 +6,7 @@ import { adapterKeys, adaptersApi, type TypeProfile } from "./adaptersApi";
 export function useSaveTypeProfile(makerspaceId: number, typeId: number) {
   const client = useQueryClient();
   const key = adapterKeys.profile(makerspaceId, typeId);
-  return useMutation({ mutationFn: (config: TypeProfile) => adaptersApi.setProfile(makerspaceId, typeId, config),
+  return useMutation({ mutationFn: (config: TypeProfile & { expected_updated_at: string | null }) => adaptersApi.setProfile(makerspaceId, typeId, config),
     onSuccess: async answer => {
       await client.cancelQueries({ queryKey: key });
       client.setQueryData(key, answer);

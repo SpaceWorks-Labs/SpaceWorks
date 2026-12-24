@@ -148,7 +148,7 @@ describe("shelf pointer states", () => {
     fireEvent.change(screen.getByLabelText(/Strongest laser power/), { target: { value: "40" } });
     fireEvent.click(screen.getByRole("button", { name: "Save laser limits" }));
     await waitFor(() => expect(sent("PUT", "/admin/adapter-bindings/b1/config")).toHaveLength(1));
-    expect(JSON.parse(sent("PUT", "/admin/adapter-bindings/b1/config")[0][1].body)).toEqual({ max_session_minutes: 30, laser_max_power_pct: 40 });
+    expect(JSON.parse(sent("PUT", "/admin/adapter-bindings/b1/config")[0][1].body)).toEqual({ max_session_minutes: 30, laser_max_power_pct: 40, expected_config: { max_session_minutes: 30 } });
     expect(await screen.findByText("This adapter has been revoked and can no longer be used.")).toBeVisible();
   });
 

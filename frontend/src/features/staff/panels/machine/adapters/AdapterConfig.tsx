@@ -1,9 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { adapterErrorMessage } from "./adapterCopy";
-import { adapterKeys, adaptersApi, type AdapterSummary, type Binding, type SafetyConfig } from "./adaptersApi";
+import type { Binding, SafetyConfig } from "./adaptersApi";
+import { useSaveBindingConfig } from "./useSaveBindingConfig";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 import { keepTyped } from "../../../../../lib/keepTyped";
@@ -19,7 +19,6 @@ const show = (value: unknown) => value === undefined ? t`not set` : typeof value
  * not sent, which clears any override it had.
  */
 export function AdapterConfig({ makerspaceId, binding, name, disabled }: { makerspaceId: number; binding: Binding; name: string; disabled: boolean }) {
-  const client = useQueryClient();
   const formId = useId();
   const own = binding.config ?? {};
   const effective = binding.effective_config ?? {};
@@ -29,22 +28,20 @@ export function AdapterConfig({ makerspaceId, binding, name, disabled }: { maker
   const minutesNow = (key: Minutes): string | null => key in minutes ? minutes[key] ?? null : own[key] !== undefined ? String(own[key]) : null;
   const flagNow = (key: Flag): boolean | null => key in flags ? flags[key] ?? null : own[key] ?? null;
   const autoNow = auto ?? own.auto_apply_terminal ?? false;
-  const save = useMutation({ mutationFn: () => {
+  const save = useSaveBindingConfig(makerspaceId, binding);
+  const send = () => {
     // The save replaces the whole config, so the shelf-pointer caps (edited on the pointer screen) are carried over untouched.
     const config: SafetyConfig = { ...(own.laser_max_power_pct !== undefined ? { laser_max_power_pct: own.laser_max_power_pct } : {}), ...(own.max_on_seconds !== undefined ? { max_on_seconds: own.max_on_seconds } : {}) };
     (["auto_off_idle_minutes", "max_session_minutes"] as Minutes[]).forEach(key => { const value = minutesNow(key); if (value !== null && toMinutes(value)) config[key] = toMinutes(value); });
     (["require_area_clear", "require_filter_ok"] as Flag[]).forEach(key => { const value = flagNow(key); if (value !== null) config[key] = value; });
     if (autoNow || own.auto_apply_terminal !== undefined) config.auto_apply_terminal = autoNow;
-    return adaptersApi.setConfig(binding.id, config);
-  }, onMutate: () => ({ minutes, flags, auto }), onSuccess: async (answer, _sent, sent) => {
-    // The answer replaces the stored values on screen at once; a slow or failed reload must not show the old ones as saved (screens-02b-r2 F2).
-    await client.cancelQueries({ queryKey: [...adapterKeys.root(makerspaceId), "detail"] });
-    client.setQueriesData<AdapterSummary>({ queryKey: [...adapterKeys.root(makerspaceId), "detail"] }, row => row && { ...row,
-      bindings: row.bindings.map(item => item.id === binding.id ? { ...item, config: answer.config, effective_config: answer.effective_config } : item) });
-    setMinutes(now => keepTyped(now, sent.minutes, {})); setFlags(now => keepTyped(now, sent.flags, {})); setAuto(now => now === sent.auto ? null : now); void client.invalidateQueries({ queryKey: adapterKeys.root(makerspaceId) }); } });
+    const sent = { minutes, flags, auto };
+    save.mutate(config, { onSuccess: () => {
+      setMinutes(now => keepTyped(now, sent.minutes, {})); setFlags(now => keepTyped(now, sent.flags, {})); setAuto(now => now === sent.auto ? null : now); } });
+  };
   const bad = (key: Minutes) => { const value = minutesNow(key); return value !== null && toMinutes(value) === undefined; };
   /** Save on a bad number goes to that box instead of doing nothing; the box names its own rule (F21). */
-  const submit = () => { const wrong = (["auto_off_idle_minutes", "max_session_minutes"] as Minutes[]).find(bad); if (wrong) document.getElementById(`${formId}-${wrong}`)?.focus(); else save.mutate(); };
+  const submit = () => { const wrong = (["auto_off_idle_minutes", "max_session_minutes"] as Minutes[]).find(bad); if (wrong) document.getElementById(`${formId}-${wrong}`)?.focus(); else send(); };
   const editMinutes = (key: Minutes, value: string | null) => { save.reset(); setMinutes({ ...minutes, [key]: value }); };
   const source = (key: string) => effective[key]?.source === "binding" ? t`overridden here` : t`follows the machine type`;
   const minutesField = (key: Minutes, label: string) => <fieldset className="grid gap-2 rounded-control border border-line p-3">

@@ -129,7 +129,7 @@ describe("device adapters, second round", () => {
     fireEvent.click(screen.getByLabelText(/Apply clean results automatically/));
     fireEvent.click(screen.getByRole("button", { name: "Save safety settings" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b1/config",
-      { method: "PUT", body: JSON.stringify({ auto_off_idle_minutes: 20, auto_apply_terminal: true }) }));
+      { method: "PUT", body: JSON.stringify({ auto_off_idle_minutes: 20, auto_apply_terminal: true, expected_config: { max_session_minutes: 60 } }) }));
     expect(screen.getByText(/A failed report is always held for staff to review/)).toBeVisible();
   });
 
@@ -224,7 +224,7 @@ describe("device adapters, second round", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save defaults" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/1/machine-types/3/adapter-profile", expect.objectContaining({ method: "PUT" })));
     expect(JSON.parse(String(staffRequest.mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body)))
-      .toEqual({ auto_off_idle_minutes: 15, max_session_minutes: 120, require_area_clear: true, require_filter_ok: true });
+      .toEqual({ auto_off_idle_minutes: 15, max_session_minutes: 120, require_area_clear: true, require_filter_ok: true, expected_updated_at: now });
   });
 });
 

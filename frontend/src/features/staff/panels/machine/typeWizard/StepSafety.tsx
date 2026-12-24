@@ -31,9 +31,10 @@ function SafetyForm({ ctx, profile }: StepProps & { profile: Profile }) {
   const form: Form = { ...stored, ...draft };
   const bad = (value: string) => value.trim() !== "" && minutes(value) === undefined;
   const save = useSaveTypeProfile(ctx.makerspaceId, typeId);
-  // The PUT replaces the whole profile, so limits this form does not show (laser power, time on) are sent back as stored.
+  // The PUT replaces the whole profile, so limits this form does not show (laser power, time on) are sent back as stored,
+  // and the server refuses it when a colleague saved after this page read it (screens-02b-r3 F1).
   const submit = () => save.mutate({ ...saved, auto_off_idle_minutes: minutes(form.idle), max_session_minutes: minutes(form.longest),
-    require_area_clear: form.clear, require_filter_ok: form.filter }, { onSuccess: () => setDraft(now => draftAfterSave(now, draft)) });
+    require_area_clear: form.clear, require_filter_ok: form.filter, expected_updated_at: profile.updated_at }, { onSuccess: () => setDraft(now => draftAfterSave(now, draft)) });
   const edit = (patch: Partial<Form>) => { save.reset(); setDraft(now => ({ ...now, ...patch })); };
   // A suggestion on screen protects nobody until it is stored, so leaving asks (screens-02b-r2 F4).
   useReportUnsaved(draft !== null || suggesting);

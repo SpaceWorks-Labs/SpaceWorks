@@ -20,10 +20,11 @@ type Props = { makerspaceId: number; typeId: number; name: string };
 /** Decision 2194: no form, and so no Save, until the stored profile is known, also offline. */
 function TypeProfileForm(props: Props) {
   const profile = useQuery({ queryKey: adapterKeys.profile(props.makerspaceId, props.typeId), queryFn: () => adaptersApi.profile(props.makerspaceId, props.typeId) });
-  return <LoadedForm query={profile} message={adapterErrorMessage}>{stored => <ProfileForm {...props} saved={stored.config} reloadError={profile.error} />}</LoadedForm>;
+  return <LoadedForm query={profile} message={adapterErrorMessage}>{stored => <ProfileForm {...props} profile={stored} reloadError={profile.error} />}</LoadedForm>;
 }
 
-function ProfileForm({ makerspaceId, typeId, name, saved, reloadError }: Props & { saved: TypeProfile; reloadError: unknown }) {
+function ProfileForm({ makerspaceId, typeId, name, profile, reloadError }: Props & { profile: { config: TypeProfile; updated_at: string | null }; reloadError: unknown }) {
+  const saved = profile.config;
   const [draft, setDraft] = useState<Partial<{ idle: string; longest: string; clear: boolean; filter: boolean }> | null>(null);
   // Only what was typed: every other field follows a reload.
   const form = { idle: saved.auto_off_idle_minutes ? String(saved.auto_off_idle_minutes) : "", longest: saved.max_session_minutes ? String(saved.max_session_minutes) : "",
@@ -31,9 +32,10 @@ function ProfileForm({ makerspaceId, typeId, name, saved, reloadError }: Props &
   const edit = (patch: NonNullable<typeof draft>) => setDraft(now => ({ ...now, ...patch }));
   const bad = (value: string) => value.trim() !== "" && toMinutes(value) === undefined;
   const save = useSaveTypeProfile(makerspaceId, typeId);
-  // The PUT replaces the whole profile, so limits this form does not show are sent back as stored.
+  // The PUT replaces the whole profile, so limits this form does not show are sent back as stored,
+  // and the server refuses it when a colleague saved after this page read it (screens-02b-r3 F1).
   const submit = () => save.mutate({ ...saved, auto_off_idle_minutes: toMinutes(form.idle), max_session_minutes: toMinutes(form.longest),
-    require_area_clear: form.clear, require_filter_ok: form.filter }, { onSuccess: () => setDraft(now => draftAfterSave(now, draft)) });
+    require_area_clear: form.clear, require_filter_ok: form.filter, expected_updated_at: profile.updated_at }, { onSuccess: () => setDraft(now => draftAfterSave(now, draft)) });
   return <form className="grid gap-3" aria-label={t`Safety defaults for ${name}`} onSubmit={event => { event.preventDefault(); if (!bad(form.idle) && !bad(form.longest)) submit(); }}>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={t`Switch off when idle for (minutes)`} hint={t`Empty means no automatic switch-off.`} error={bad(form.idle) ? t`Use a whole number from 1 to 1440.` : undefined}>

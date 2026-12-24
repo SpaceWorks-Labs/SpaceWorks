@@ -101,7 +101,7 @@ describe("a step whose saved values did not load offers no Save (decision 2194, 
     fireEvent.change(await screen.findByLabelText("Longest session (minutes)"), { target: { value: "60" } });
     fireEvent.click(screen.getByRole("button", { name: "Save safety defaults" }));
     await waitFor(() => expect(calls("PUT", profile)).toHaveLength(1));
-    expect(JSON.parse(calls("PUT", profile)[0][1].body)).toEqual({ laser_max_power_pct: 60, max_session_minutes: 60, require_area_clear: true, require_filter_ok: false });
+    expect(JSON.parse(calls("PUT", profile)[0][1].body)).toEqual({ laser_max_power_pct: 60, max_session_minutes: 60, require_area_clear: true, require_filter_ok: false, expected_updated_at: "2026-12-01T00:00:00Z" });
   });
 
   it("drops the saved notice when a price is edited again (F28)", async () => {

@@ -183,6 +183,8 @@ class BindingConfigSerializer(StrictSerializer):
     auto_apply_terminal = serializers.BooleanField(required=False)  # a clean terminal report skips staff review
     laser_max_power_pct = serializers.IntegerField(min_value=1, max_value=100, required=False)  # shelf pointer cap
     max_on_seconds = serializers.IntegerField(min_value=1, max_value=600, required=False)  # shelf pointer cap
+    expected_config = serializers.DictField(
+        required=False, help_text="The `config` you read. 409 `stale_version` when it is no longer the stored one.")
 
 
 class TypeProfileSerializer(StrictSerializer):
@@ -192,6 +194,9 @@ class TypeProfileSerializer(StrictSerializer):
     require_area_clear = serializers.BooleanField(required=False)
     max_session_minutes = serializers.IntegerField(min_value=1, max_value=1440, required=False)
     require_filter_ok = serializers.BooleanField(required=False)
+    expected_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True,
+        help_text="The `updated_at` you read (null: none stored). 409 `stale_version` when it is no longer the stored one.")
 
 
 class WebhookWriteSerializer(StrictSerializer):

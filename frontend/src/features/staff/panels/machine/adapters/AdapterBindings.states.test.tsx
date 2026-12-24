@@ -114,7 +114,7 @@ describe("AdapterConfig states", () => {
     expect(screen.getAllByText(/follows the machine type/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Save safety settings" }));
     await waitFor(() => expect(sent("PUT", "/admin/adapter-bindings/b1/config")).toHaveLength(1));
-    expect(JSON.parse(sent("PUT", "/admin/adapter-bindings/b1/config")[0][1].body)).toEqual({ laser_max_power_pct: 40 });
+    expect(JSON.parse(sent("PUT", "/admin/adapter-bindings/b1/config")[0][1].body)).toEqual({ laser_max_power_pct: 40, expected_config: { laser_max_power_pct: 40 } });
     expect(await screen.findByText("Saved.")).toBeVisible();
     // The message belongs to what was saved, so a new choice takes it away (screens-02b F28).
     fireEvent.change(screen.getByLabelText("Where the value for Longest session (minutes) comes from"), { target: { value: "override" } });

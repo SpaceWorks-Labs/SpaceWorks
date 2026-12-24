@@ -8,6 +8,8 @@ from uuid import NAMESPACE_URL, uuid5, uuid4
 
 import jwt
 from django.utils.crypto import constant_time_compare
+from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 
 from .notification_providers import CallbackEvent, EndpointProof, ProviderResult
 from .notification_slack_http import api, credentials_for, failure_result, live_endpoint, message_text, room, ProviderFailure
@@ -183,6 +185,12 @@ def complete_install(config, data):
         "redirect_uri": redirect_uri("slack", config.makerspace_id, challenge.pk), "code_verifier": verifier(proof_code)})
     if not tokens.get("ok") or not tokens.get("access_token") or not tokens.get("team", {}).get("id"):
         raise ProviderFailure("provider_error")
+    if tokens.get("expires_in") or tokens.get("refresh_token"):
+        # A rotating token stops working within hours and nothing here renews it (B13-r3 F3).
+        raise ValidationError({"channel": gettext(
+            "This Slack app has token rotation turned on, so its token would stop working within hours. "
+            "Turn token rotation off under OAuth & Permissions (if Slack does not let you, create an app "
+            "without it), then install again.")})
     creds.update(bot_token=tokens["access_token"], team_id=tokens["team"]["id"])
     return save_install(config, actor, creds, workspace_identity(tokens["team"]["id"]))
 

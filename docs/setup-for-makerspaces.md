@@ -159,7 +159,8 @@ Log into the **staff console** address (`/admin`) and:
 
    For Slack, turn on **PKCE** in your Slack app (**OAuth & Permissions**, or `pkce_enabled: true` in the
    app manifest) before you press **Install Slack app**, or the install fails at the last step. Slack does
-   not let you turn PKCE off again without contacting Slack support.
+   not let you turn PKCE off again without contacting Slack support. Leave **token rotation** off: an app with
+   rotation on is refused at install, because Space Works does not renew a rotating token.
 
 ### Who gets told, and where
 

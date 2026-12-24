@@ -15,6 +15,8 @@ import { NotMePage } from "./NotMePage";
 const fetchMock = vi.fn();
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json" } }));
+// A new Response per call: the preview and the confirmation each read their own body.
+const answers = (status: number, body: unknown) => fetchMock.mockImplementation(() => json(status, body));
 const RESULT = { signed_out: true, password_reset_requested: true,
   mfa_reset: { superadmin: true, space_managers_of: [{ name: "Fab Lab", slug: "fab" }] } };
 
@@ -28,7 +30,7 @@ afterEach(() => { vi.unstubAllGlobals(); document.head.querySelectorAll('meta[na
 describe("NotMePage", () => {
   // Decision 2178: the result used to mount with its own status region, so screen readers never read it.
   it("reads the result through the region that was mounted before the click", async () => {
-    fetchMock.mockReturnValue(json(200, RESULT));
+    answers(200, RESULT);
     render(<NotMePage />);
     const region = announcerRegion();
     expect(region).toBeEmptyDOMElement();
@@ -37,7 +39,7 @@ describe("NotMePage", () => {
     expect(region.isConnected).toBe(true);
   });
 
-  it("clears the fragment, sets no-referrer and sends nothing until the click", async () => {
+  it("clears the fragment, sets no-referrer and only asks for the list until the click", async () => {
     const { container } = render(<NotMePage />);
     expect(window.location.hash).toBe("");
     expect(window.location.pathname).toBe("/security/not-me");
@@ -45,17 +47,17 @@ describe("NotMePage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Didn't do this?" })).toBeVisible();
     expect(screen.getByText("Older passkeys and authenticator apps stay as they are.")).toBeInTheDocument();
     await new Promise(resolve => setTimeout(resolve, 20));
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([{ token: "signed.alert.token", preview: true }]);
     await expectNoA11yViolations(container);
   });
 
   it("posts the token cookie-less on click and names who can reset two-step sign-in", async () => {
-    fetchMock.mockReturnValue(json(200, RESULT));
+    answers(200, RESULT);
     render(<NotMePage />);
     fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Your account is secured" })).toBeVisible();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1];
     expect(String(url)).toMatch(/\/auth\/security-alerts\/not-me$/);
     expect(init).toMatchObject({ method: "POST", credentials: "omit", referrerPolicy: "no-referrer" });
     expect(JSON.parse(init.body)).toEqual({ token: "signed.alert.token" });
@@ -63,9 +65,18 @@ describe("NotMePage", () => {
     expect(screen.getByText(/ask the platform administrator or the Space Manager of Fab Lab/)).toBeInTheDocument();
   });
 
+  it("lists what will go before the person confirms", async () => {
+    answers(200, { preview: true,
+      removed: { phone: false, providers: ["google"], authenticator: false, passkeys: 1, recovery_codes: false } });
+    render(<NotMePage />);
+    expect(await screen.findByText("unlink these sign-in providers: google;")).toBeInTheDocument();
+    expect(screen.getByText("remove newly added passkeys: 1;")).toBeInTheDocument();
+    expect(screen.queryByText("unlink your phone number;")).not.toBeInTheDocument();
+  });
+
   it("says which sign-in methods were removed", async () => {
-    fetchMock.mockReturnValue(json(200, { ...RESULT,
-      removed: { phone: true, providers: ["google"], authenticator: false, passkeys: 2, recovery_codes: false } }));
+    answers(200, { ...RESULT,
+      removed: { phone: true, providers: ["google"], authenticator: false, passkeys: 2, recovery_codes: false } });
     render(<NotMePage />);
     fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
     expect(await screen.findByText("We unlinked your phone number.")).toBeInTheDocument();
@@ -75,7 +86,7 @@ describe("NotMePage", () => {
   });
 
   it("shows plain copy for a used link and lets the person try again", async () => {
-    fetchMock.mockReturnValue(json(400, { detail: "raw", code: "security_alert_used" }));
+    answers(400, { detail: "raw", code: "security_alert_used" });
     render(<NotMePage />);
     fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This link was already used or has expired.");

@@ -9,7 +9,7 @@ one transaction:
   device grants, pending proofs) and forgets every remembered device;
 - unlinks every phone number and social sign-in (decision 2191: the person has just proved
   the e-mail address and can link them again), and removes authenticators, passkeys and
-  recovery codes added at or after the reported event;
+  recovery codes added since the earliest alert still unused (decision 2244);
 - turns the password off (``set_unusable_password``) and requests a reset code to the
   account email through the ordinary recovery queue;
 - marks this alert used and expires every other outstanding alert of the person.
@@ -30,7 +30,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
-from apps.accounts.security_not_me_methods import remove_added_methods
+from apps.accounts.security_not_me_methods import plan, remove_added_methods, summary
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +88,18 @@ def mfa_reset_contacts(user):
     return {"superadmin": True, "space_managers_of": spaces}
 
 
+def preview(token):
+    """What using this link would remove. Reads only: nothing is revoked, spent or audited."""
+    from apps.accounts.models import User
+
+    alert_id, nonce = _payload(token)
+    row = _live(alert_id, nonce)
+    user = User.objects.filter(pk=row.user_id).first()
+    if user is None:
+        raise SecurityAlertUsed()
+    return {"preview": True, "removed": summary(plan(user, row))}
+
+
 def use(token, request):
     alert_id, nonce = _payload(token)
     row = _live(alert_id, nonce)  # cheap refusal before any lock
@@ -107,7 +119,7 @@ def use(token, request):
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)
         device_memory.revoke_all(locked, now=now)
-        removed = remove_added_methods(locked, row)
+        removed = summary(remove_added_methods(locked, row))
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
         expire_outstanding(locked, now=now)

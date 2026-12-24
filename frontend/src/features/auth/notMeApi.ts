@@ -11,13 +11,21 @@ export type NotMeResult = GeneratedResult & {
   removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean };
 };
 
-export async function reportNotMe(token: string): Promise<NotMeResult> {
-  await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");
+async function post<T>(body: Record<string, unknown>): Promise<T> {
   const response = await fetch(`${API_V1_URL}/auth/security-alerts/not-me`, {
     method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw apiError(response.status, data, response.headers);
-  return data as NotMeResult;
+  return data as T;
+}
+
+/** What the link would remove. Reads only, so it may run before the person confirms. */
+export const previewNotMe = (token: string) =>
+  post<{ preview: boolean; removed: NonNullable<NotMeResult["removed"]> }>({ token, preview: true });
+
+export async function reportNotMe(token: string): Promise<NotMeResult> {
+  await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");
+  return post<NotMeResult>({ token });
 }

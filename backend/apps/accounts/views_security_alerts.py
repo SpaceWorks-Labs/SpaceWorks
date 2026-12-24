@@ -17,6 +17,9 @@ from apps.openapi_errors import errors
 class NotMeRequestSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=512, write_only=True,
                                   help_text="The value after `#token=` in the alert link.")
+    preview = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Only list what using the link would remove (`preview` and `removed`); changes nothing.")
 
 
 class MfaResetContactSerializer(serializers.Serializer):
@@ -58,8 +61,9 @@ class SecurityAlertNotMeView(APIView):
         description=(
             "Signs the account out everywhere, forgets every remembered device, turns the password off "
             "and requests a reset code to the account email. Unlinks every phone number and social sign-in, and "
-            "removes authenticators, passkeys and recovery codes added at or after the reported event; older "
-            "second factors are kept. The link works once; "
+            "removes authenticators, passkeys and recovery codes added since the earliest alert of the person "
+            "that is still unused and unexpired; older second factors are kept. With `preview: true` it only "
+            "answers `{preview, removed}`. The link works once; "
             "using any alert, or completing a password reset, expires every other alert. Refusals are "
             "`security_alert_used` (400)."),
         responses={200: NotMeResultSerializer,
@@ -69,6 +73,10 @@ class SecurityAlertNotMeView(APIView):
     def post(self, request):
         serializer = NotMeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if serializer.validated_data["preview"]:
+            response = Response(security_not_me.preview(serializer.validated_data["token"]))
+            response["Cache-Control"] = "no-store"
+            return response
         response = Response(security_not_me.use(serializer.validated_data["token"], request))
         # The browser that opened the link may hold this account's session: end it here too.
         clear_refresh_cookies(response, request=request)

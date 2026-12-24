@@ -76,6 +76,46 @@ def test_factors_added_after_the_event_are_removed(mail, django_capture_on_commi
     assert not WebAuthnCredential.objects.filter(user=user).exists()
 
 
+def _alert_token(user, mail, capture, *, hours_ago, event="new_device"):
+    with capture(execute=True):
+        row = security_alerts.create(user, event)
+    item = mail[-1]
+    SecurityAlert.objects.filter(pk=row.pk).update(sent_at=timezone.now() - timedelta(hours=hours_ago))
+    return item["text_body"].split("#token=", 1)[1].split()[0]
+
+
+@pytest.mark.parametrize("password,social_only", [(True, False), (False, False), (False, True)])
+def test_the_newest_alert_still_removes_what_the_thief_added_first(
+        mail, django_capture_on_commit_callbacks, monkeypatch, password, social_only):
+    """The thief signs in, adds a passkey, changes the password; the owner opens the last mail."""
+    from apps.accounts.models_login_methods import PlatformLoginMethods
+
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
+    policy = PlatformLoginMethods.load()
+    policy.password_enabled = password
+    if social_only:
+        policy.phone_enabled = policy.passkeys_enabled = False
+    policy.save()
+    user = person("b12-order")
+    kept = _passkey(user, "owners", age=timedelta())
+    WebAuthnCredential.objects.filter(pk=kept.pk).update(created_at=timezone.now() - timedelta(days=3))
+    _alert_token(user, mail, django_capture_on_commit_callbacks, hours_ago=3)
+    added = _passkey(user, "thiefs", age=timedelta())
+    WebAuthnCredential.objects.filter(pk=added.pk).update(created_at=timezone.now() - timedelta(hours=2))
+    token = _alert_token(user, mail, django_capture_on_commit_callbacks, hours_ago=1, event="password_changed")
+    client = APIClient()
+
+    seen = client.post(NOT_ME, {"token": token, "preview": True}, format="json", HTTP_ORIGIN=ORIGIN)
+    assert seen.data["removed"]["passkeys"] == 1
+    assert WebAuthnCredential.objects.filter(pk=added.pk).exists()  # a preview changes nothing
+
+    with django_capture_on_commit_callbacks(execute=True):
+        data = client.post(NOT_ME, {"token": token}, format="json", HTTP_ORIGIN=ORIGIN).data
+
+    assert data["removed"]["passkeys"] == 1
+    assert list(WebAuthnCredential.objects.filter(user=user).values_list("pk", flat=True)) == [kept.pk]
+
+
 def test_linking_a_provider_raises_the_alert():
     user = person("b12-linked")
     _explicit_link(user, "google", "sub-b12")

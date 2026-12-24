@@ -1,9 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CenteredCardLayout } from "../../components/layouts";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { PageHelp } from "../help/PageHelp";
-import { reportNotMe, type NotMeResult } from "./notMeApi";
+import { previewNotMe, reportNotMe, type NotMeResult } from "./notMeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // The token survives a second render (React's strict mode runs state initialisers twice) but
@@ -48,9 +48,22 @@ function removedLines(removed: NotMeResult["removed"]) {
   ].filter((line): line is string => Boolean(line));
 }
 
+/** The same list before anything happens. */
+function plannedLines(removed: NonNullable<NotMeResult["removed"]>) {
+  const providers = removed.providers.join(", ");
+  const lines = [
+    removed.phone && t({ id: "auth.notMe.planPhone", message: "unlink your phone number;" }),
+    providers && t({ id: "auth.notMe.planProviders", message: `unlink these sign-in providers: ${ph({ providers })};` }),
+    removed.authenticator && t({ id: "auth.notMe.planAuthenticator", message: "remove a newly added authenticator app;" }),
+    removed.passkeys > 0 && t({ id: "auth.notMe.planPasskeys", message: `remove newly added passkeys: ${ph({ count: removed.passkeys })};` }),
+    removed.recovery_codes && t({ id: "auth.notMe.planRecoveryCodes", message: "remove your recovery codes;" }),
+  ].filter((line): line is string => Boolean(line));
+  return lines.length ? lines : [t({ id: "auth.notMe.planNothing", message: "keep your phone number, providers and passkeys: there is nothing to remove." })];
+}
+
 /**
- * "This wasn't me" from a security alert email (`/security/not-me#token=...`). Nothing happens on
- * load: the token is held in memory and sent only when the person presses the button.
+ * "This wasn't me" from a security alert email (`/security/not-me#token=...`). Nothing changes on
+ * load: the page only asks what would be removed, and acts when the person presses the button.
  */
 export function NotMePage() {
   useNoReferrer();
@@ -59,6 +72,14 @@ export function NotMePage() {
   const [state, setState] = useState<"ready" | "sending">("ready");
   const [result, setResult] = useState<NotMeResult>();
   const [error, setError] = useState("");
+  const [planned, setPlanned] = useState<NotMeResult["removed"]>();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!token || asked.current) return;
+    asked.current = true;
+    // A refused or failed preview leaves the general list; the button then says why.
+    previewNotMe(token).then(answer => setPlanned(answer.removed), () => undefined);
+  }, [token]);
   const send = async () => {
     setState("sending"); setError("");
     try { setResult(await reportNotMe(token)); heldToken = ""; }
@@ -82,8 +103,9 @@ export function NotMePage() {
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
       <ul className="grid list-disc gap-1 pl-5"><li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
         <li>{t`turn off your current password and email you a code to choose a new one.`}</li>
-        <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>
-        <li>{t({ id: "auth.notMe.willRemoveNew", message: "remove passkeys, authenticator apps and recovery codes added since this activity." })}</li></ul>
+        {planned ? plannedLines(planned).map(line => <li key={line}>{line}</li>) : <>
+          <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>
+          <li>{t({ id: "auth.notMe.willRemoveNew", message: "remove passkeys, authenticator apps and recovery codes added since this activity." })}</li></>}</ul>
       <p>{t({ id: "auth.notMe.olderStay", message: "Older passkeys and authenticator apps stay as they are." })}</p></div>}
     content={error ? <p role="alert" className="text-sm text-danger">{error}</p> : undefined}
     primary={{ label: t`Secure my account`, pending: state === "sending", pendingLabel: t`Securing your account…`, onClick: () => void send() }}

@@ -12,10 +12,7 @@ from apps.audit import services as audit
 from .platform_key_rotation import Kind, current_fingerprint
 
 # Where the installer keeps the private halves, inside SPACEWORKS_OPS_HOST_DIR on the server.
-HOST_FILES = {
-    Kind.PLATFORM: "/var/lib/spaceworks/ops/work/age-identity.txt",
-    Kind.SERVER: "/var/lib/spaceworks/ops/restore-key/identity.txt",
-}
+HOST_FILES = {Kind.PLATFORM: "work/age-identity.txt", Kind.SERVER: "restore-key/identity.txt"}
 
 
 def current_keys():
@@ -31,7 +28,8 @@ def key_copy_due(row):
 def key_copies():
     """The keys this server uses and, on an install made by the installer, the file to copy."""
     managed = settings.SPACEWORKS_DEPLOYMENT_MODE == "managed"
-    return [{"kind": kind, "file": "" if managed else HOST_FILES[kind]} for kind in current_keys()]
+    folder = settings.SPACEWORKS_OPS_HOST_DIR
+    return [{"kind": kind, "file": "" if managed else f"{folder}/{HOST_FILES[kind]}"} for kind in current_keys()]
 
 
 def confirm_key_copy(actor, row):

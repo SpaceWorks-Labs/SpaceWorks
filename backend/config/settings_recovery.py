@@ -51,6 +51,8 @@ BACKUP_PRESIGN_DRAIN_SECONDS = _drain_seconds(env.int(
     "BACKUP_PRESIGN_DRAIN_SECONDS", default=LONGEST_UPLOAD_URL_SECONDS
 ))
 BACKUP_OPS_DIR = env("BACKUP_OPS_DIR", default="/var/lib/spaceworks/ops")
+# The same folder as the server's owner sees it; only named in texts, never opened by the app.
+SPACEWORKS_OPS_HOST_DIR = env("SPACEWORKS_OPS_HOST_DIR", default="/var/lib/spaceworks/ops").rstrip("/")
 TENANT_DUMP_STAGING_DIR = env("TENANT_DUMP_STAGING_DIR", default="")
 TENANT_DUMP_STAGING_MAX_AGE_SECONDS = env.int(
     "TENANT_DUMP_STAGING_MAX_AGE_SECONDS", default=7 * 24 * 60 * 60

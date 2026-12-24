@@ -57,6 +57,7 @@ published main release. Forks configure their own repository, releases, runner a
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SPACEWORKS_REPOSITORY` | `SpaceWorks-Labs/SpaceWorks` | Strict GitHub `owner/repo`; installer source, release lookup and runner registration URL. Persisted in `.env`. The lower-cased owner supplies default GHCR backend/frontend image namespaces unless `MAKERSPACE_BACKEND_IMAGE` / `MAKERSPACE_FRONTEND_IMAGE` override them. An install that still saves the old `SpaceWorks-HQ/*` repository or `ghcr.io/spaceworks-hq/*` images is switched to `SpaceWorks-Labs` / `ghcr.io/spaceworks-labs` automatically by the updater, installer re-run and compose wrapper; forks are untouched. |
+| `SPACEWORKS_OPS_HOST_DIR` | `/var/lib/spaceworks/ops` | Host directory for the database pointer, operation lock, backup work files and key files. The console names the key files to copy in this folder. |
 
 ## TLS, cookies and proxies
 
@@ -542,7 +543,6 @@ for production, `docker-compose.cloud.yml` and the managed/free files for cloud 
 | `LIVE_THREADS` | `32` | Threads of the separate live-update (SSE) web process; each open stream holds one. |
 | `CELERY_CONCURRENCY` | `4` | Celery worker processes. |
 | `SPACEWORKS_HOST_STATE_DIR` | `/var/lib/spaceworks/host` | Host directory for the restore marker and host state. |
-| `SPACEWORKS_OPS_HOST_DIR` | `/var/lib/spaceworks/ops` | Host directory for the database pointer, operation lock and backup work files. |
 | `SPACEWORKS_DB_POINTER_GENERATION` | set by the wrapper | Generation of the atomic database pointer. `scripts/spaceworks-compose.sh` supplies it with `DATABASE_URL`; never set it by hand. |
 | `BACKEND_PORT` | `8000` | Cloud and managed Compose files: loopback-only host port of the backend. Send remote traffic through the frontend edge. |
 | `FRONTEND_PORT` | `8080` | `docker-compose.cloud.yml`: host port of the website. |

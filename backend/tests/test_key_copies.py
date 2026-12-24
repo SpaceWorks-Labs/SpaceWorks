@@ -38,6 +38,9 @@ def test_the_reminder_names_the_files_the_installer_made():
         {"kind": "server", "file": "/var/lib/spaceworks/ops/restore-key/identity.txt"}]
     with override_settings(SPACEWORKS_DEPLOYMENT_MODE="managed"):
         assert [item["file"] for item in key_copies.key_copies()] == ["", ""]
+    with override_settings(SPACEWORKS_OPS_HOST_DIR="/srv/spaceworks-ops"):
+        assert [item["file"] for item in key_copies.key_copies()] == [
+            "/srv/spaceworks-ops/work/age-identity.txt", "/srv/spaceworks-ops/restore-key/identity.txt"]
 
 
 @pytest.mark.django_db

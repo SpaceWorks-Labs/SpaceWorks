@@ -251,3 +251,17 @@ def test_listing_does_not_spend_issue_budget_and_redeem_has_a_separate_scope(
     assert issue(client, makerspace, membership).status_code == 201
     assert issue(client, makerspace, membership).status_code == 429
     assert rates["member_claim_issue"] != rates["member_claim_redeem"]
+
+
+def test_ten_wrong_codes_do_not_burn_a_code_at_the_shipped_limit():
+    makerspace, _, _, membership, client = claim_setup("shipped-limit")
+    created = issue(client, makerspace, membership)
+    code = created.data["code"]
+    wrong = f"{code.rsplit('-', 1)[0]}-AAAA"
+
+    for _ in range(10):  # fails if the limit ever returns to 5
+        with pytest.raises(ClaimCodeError):
+            consume_claim_code(wrong, redemption_ip="203.0.113.20")
+    consume_claim_code(code, redemption_ip="203.0.113.20")
+
+    assert MemberClaimCode.objects.get(pk=created.data["id"]).consumed_at is not None

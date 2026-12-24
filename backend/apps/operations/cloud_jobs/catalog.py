@@ -62,6 +62,8 @@ LEGACY_ENTRIES = (
     ("cleanup-expired-tenant-import-jobs", "apps.tenant_migration.tasks.cleanup_expired_import_jobs_task", 60),
     ("cleanup-abandoned-tenant-import-objects", "apps.tenant_migration.tasks.cleanup_abandoned_import_objects_task", 60),
     ("cleanup-refused-tenant-dump-artifacts", "apps.tenant_migration.tasks.cleanup_refused_tenant_dump_artifacts_task", 60),
+    # Ends the write freeze of an export or capture whose worker died: without it a space stays frozen.
+    ("sweep-tenant-migration-artifacts", "apps.tenant_migration.tasks.sweep_tenant_migration_artifacts_task", 1440),
     ("resume-expired-tenant-import-finalizations", "apps.tenant_migration.tasks.resume_expired_finalizing_import_jobs_task", 5),
     # Integrated on staging (Pages, mobile messaging/push/accounts, inventory analytics,
     # hosting): every scheduler runs these exactly as the beat-less command did.
@@ -149,6 +151,7 @@ _RETAINED = frozenset({
     "purge-expired-backup-archives", "cleanup-expired-restore-rollbacks",
     "cleanup-expired-tenant-import-jobs", "cleanup-abandoned-tenant-import-objects",
     "cleanup-refused-tenant-dump-artifacts", "resume-expired-tenant-import-finalizations",
+    "sweep-tenant-migration-artifacts",
     # Events byte retention and custody must outlive a tombstoned Events app.
     "event-asset-work", "event-asset-retention", "event-asset-obligations", "event-print-cleanup",
     "event-stage-file-retention", "finance-event-payout-retention",

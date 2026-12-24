@@ -74,8 +74,10 @@ TASK_SOURCES = {
     **{A + "tenant_migration.tasks." + name: platform(_MIGRATION) for name in (
         "cleanup_abandoned_import_objects_task", "cleanup_expired_import_jobs_task",
         "cleanup_refused_tenant_dump_artifacts_task", "resume_expired_finalizing_import_jobs_task",
-        "run_import_job_task", "run_migration_export_job_task", "stage_import_job_task")},
+        "run_import_job_task", "run_migration_export_job_task", "stage_import_job_task",
+        "sweep_tenant_migration_artifacts_task")},
     A + "data_export.subject_tasks.sweep_subject_exports_task": platform("subject-access exports are a legal right"),
+    A + "admin_api.tasks.purge_expired_import_payloads": platform(_RETENTION),
     A + "data_export.tasks.purge_expired_exports_task": platform(_RETENTION),
     A + "data_export.tasks.run_data_export_task": platform("staff data export is core"),
     # Evidence and the core loan spine.

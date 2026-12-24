@@ -39,8 +39,9 @@ flowchart TB
     due tasks synchronously in fair, **bounded** chunks (`cloud_jobs/bounded.py`, `tick_service.py`).
 
   So **every beat entry must also be a catalogue row**, or it never runs on a managed or free deployment.
-  `tests/modules/test_nca_audit_0120_tasks.py` enforces this, and also that every entry names the task's
-  registered Celery name: the module that *defines* the task, not one that re-exports it.
+  `tests/cloud/jobs/test_every_job_in_every_deployment.py` enforces this and holds the short list of jobs a
+  deployment leaves out, each with its reason. `tests/modules/test_nca_audit_0120_tasks.py` checks that every
+  entry names the task's registered Celery name: the module that *defines* the task, not one that re-exports it.
 - **Switch map.** `operations/cloud_jobs/task_sources.py` maps every scheduled task to the switch that owns it.
   There are three kinds:
   - `gated(source)` skips every space where that module or capability is off.
@@ -379,5 +380,5 @@ How to read the columns:
 | `tasks.run_migration_export_job_task` | on demand | - | platform | per tenant | - | The source export claims and holds source_archive_write for its full lifecycle. |
 | `tasks.run_selfhost_move_export_task` | on demand | - | - | exempt | - | Release 2 L11: the superadmin-run PORTABLE export of a self-host move (#128 C-23). |
 | `tasks.stage_import_job_task` | on demand | - | platform | exempt | - | Target-side import staging does not mutate the frozen source. |
-| `tasks.sweep_tenant_migration_artifacts_task` | cron(hour=4, minute=20) | - | platform | exempt | - | Clears what an interrupted space move or tenant dump left behind: staging files, temporary databases, stopped exports and unused freezes. |
+| `tasks.sweep_tenant_migration_artifacts_task` | cron(hour=4, minute=20) | 1440 min | platform | exempt | - | Clears what an interrupted space move or tenant dump left behind: staging files, temporary databases, stopped exports and unused freezes. |
 

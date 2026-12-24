@@ -6,15 +6,15 @@ models never travelling, (3) scoped-PII fields registered for encryption, and (4
 function being catalogued so a restored database keeps its immutability triggers. Not run in source preparation.
 """
 import re
-from pathlib import Path
 
 import pytest
 
 from apps.backup.managed.function_catalog import APPLICATION_FUNCTIONS
 from apps.backup.slice_rows import SLICE_ROW_SPECS
-from apps.backup.space_restore_plan import restorable_labels
+from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
 from apps.data_export.models import EXPORTED_MODEL_FIELDS, MODELS, OMITTED_MODELS
 from apps.encryption.registry import fields_for_label
+from tests.backup.migration_functions import composed_in_python, functions_left_by_migrations
 
 # Tenant history or configuration: travels with the space and is restored by a one-space restore.
 TENANT_MODELS = (
@@ -45,19 +45,11 @@ SCOPED_PII = {
     "makerspaces.GuardianConsent": {"signed_name"},
     "maintenance.Incident": {"involved_note"},
 }
-# Release-0.12 migrations that create SQL guard functions (the owner guard was missing from the catalog).
-GUARD_MIGRATIONS = (
-    "events/migrations/0088_event_booking_decision_guard.py",
-    "inventory/migrations/0019_equipment_snapshot_guards.py",
-    "makerspaces/migrations/0139_guest_pass_immutability.py",
-)
-
-
 @pytest.mark.parametrize("label", TENANT_MODELS)
 def test_tenant_model_is_exported_and_restored_with_its_space(label):
     assert label in EXPORTED_MODEL_FIELDS, f"{label} is not an exported tenant model"
     assert label in SLICE_ROW_SPECS, f"{label} has no tenant dataset, so a one-space archive would drop it"
-    assert label in restorable_labels()
+    assert label in restorable_labels() or label in KEPT_LIVE  # kept live: named in the preview instead
 
 
 @pytest.mark.parametrize("label", NEVER_TRAVEL + ORGANIZATION_LINKED_OMITTED)
@@ -82,10 +74,12 @@ def test_scoped_pii_fields_are_registered_for_encryption(label, names):
     assert names <= {field.field_name for field in fields_for_label(label)}
 
 
-def test_every_release_0120_guard_function_is_catalogued():
-    backend = Path(__file__).resolve().parents[2] / "apps"
-    created = set()
-    for relative in GUARD_MIGRATIONS:
-        created |= set(re.findall(r"CREATE (?:OR REPLACE )?FUNCTION\s+([a-z_0-9]+)", (backend / relative).read_text()))
-    assert created, "the guard migrations define no functions: update GUARD_MIGRATIONS"
-    assert sorted(created - APPLICATION_FUNCTIONS) == []
+def test_every_function_the_migrations_leave_is_catalogued():
+    """A managed deployment refuses to finish while one application function is unclassified."""
+    left = functions_left_by_migrations()
+    assert "space_restore_member_identity" in left and len(left) > 300
+    # Dropped by backup 0032 in a loop over the catalogue, which no replay of the text can see.
+    left = {name: made_by for name, made_by in left.items() if not name.startswith("backup_b1_")}
+    assert {name: made_by for name, made_by in left.items() if name not in APPLICATION_FUNCTIONS} == {}
+    # A name put together in Python is not readable here; look the function up by hand and add the migration.
+    assert composed_in_python() == {"events.0095_search_vector_tags_org"}

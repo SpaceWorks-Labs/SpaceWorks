@@ -116,7 +116,7 @@ inside that bundle. Images are then pulled at that exact release tag.
 | `--frontend full` / `--frontend api-only` | Answers the frontend question up front (`SPACEWORKS_FRONTEND`); a different value than an existing install's is refused. |
 | `--repo owner/name` | Installs and updates from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
-| `--resume` | Continues a verified incomplete install of the same release after a failure. |
+| `--resume` | Continues an install that stopped part-way, from the step it reached. Settings you corrected in `.env` are kept. |
 | `--yes` | Installs missing system packages, such as Docker or Python, without asking. An unattended update that needs a package stops and names it without this option. |
 | `--bootstrap-python` | Lets the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Opt-in free single-process profile ([cloud-free](deploy/cloud-free.md)). |
@@ -191,7 +191,8 @@ flowchart TD
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |
 | `Warning: ... MiB RAM detected` | Add RAM or swap; the stack can be slow or restart under memory pressure. To change what each container may use, see [memory limits](environment-operations.md#memory-limits-for-containers). |
 | `Docker is inaccessible` / `Docker Desktop is installed but not running` | Start Docker (`sudo systemctl start docker`, or Docker Desktop), then rerun. If you were just added to the `docker` group, sign out and back in. |
-| `... contains state without a completed version marker` | A previous install stopped part-way: rerun with `--resume`, or move that directory aside. |
+| `... holds an unfinished install. Continue it with:` | A previous install stopped part-way. Run the command it prints; it ends in `sh -s -- --resume` and names the release that was being installed. |
+| `... contains state without a completed version marker, and no install journal` | The folder holds files that no install can continue. Move it aside, then run the installer again. |
 | `This install already has a frontend mode` | Full/API-only is chosen at first install; see [API-only and external storage](self-hosting.md). |
 | `The app did not become ready in time` | `cd /opt/spaceworks && bash scripts/spaceworks-compose.sh bundled logs backend`, fix the cause, then rerun with `--resume`. |
 

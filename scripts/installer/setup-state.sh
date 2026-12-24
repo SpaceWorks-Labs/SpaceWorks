@@ -24,6 +24,24 @@ ensure_station_pepper() {
   fi
 }
 
+# Print the public half of the platform key at $1 in the app container. A key made by an interrupted
+# run is used as it is, never replaced; a new one gets its name only when it is complete.
+ensure_platform_key() {
+  local public
+  public="$(${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" sh -c '
+set -eu
+umask 077
+if [ ! -e "$1" ]; then
+  rm -f "$1.new"
+  age-keygen -o "$1.new"
+  sync "$1.new"
+  mv "$1.new" "$1"
+fi
+age-keygen -y "$1"' sh "$1" | tr -d '\r\n')" || return
+  [[ "$public" =~ ^age1[0-9a-z]{58}$ ]] || { echo 'The platform key file has no usable public key.' >&2; return 1; }
+  printf '%s' "$public"
+}
+
 save_bootstrap_credential() {
   [[ "${GEN_PASS:-0}" == 1 ]] || return 0
   SETUP_BOOTSTRAP_PASSWORD="$ADMINPASS" SETUP_BOOTSTRAP_USER="$ADMINUSER" \

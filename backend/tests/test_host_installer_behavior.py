@@ -69,14 +69,18 @@ set -euo pipefail
 if [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == free ]]; then
   printf 'setup free args=%s\\n' "$*" >> "$TEST_HOST_LOG"; exit 0
 fi
-source .spaceworks-answers
+# As in setup.sh: the answers are gone once the first account and areas exist.
+if [[ -f .spaceworks-answers ]]; then
+  source .spaceworks-answers
+  cp .spaceworks-answers "$TEST_ANSWERS_COPY"
+  stat -c %a .spaceworks-answers > "$TEST_ANSWERS_MODE"
+fi
 printf 'setup uid=%s group=%s repository=%s\\n' "${TEST_UID:-1000}" "${TEST_GROUP:-none}" "$SPACEWORKS_REPOSITORY" >> "$TEST_HOST_LOG"
-cp .spaceworks-answers "$TEST_ANSWERS_COPY"
-stat -c %a .spaceworks-answers > "$TEST_ANSWERS_MODE"
 if [[ ! -f .env ]]; then (umask 077; printf 'SECRET_KEY=stable-fixture-key\\n' > .env); fi
 python3 scripts/installer/state.py phase --root "$PWD" --repository "$SPACEWORKS_REPOSITORY" --release "$MAKERSPACE_IMAGE_TAG" --phase environment
 [[ "${TEST_SETUP_FAIL:-0}" != 1 ]] || exit 23
-[[ ! "$INSTALL_RUNNER" =~ ^[Yy] ]] || bash scripts/install-runner.sh
+[[ ! "${INSTALL_RUNNER:-N}" =~ ^[Yy] ]] || bash scripts/install-runner.sh
+python3 scripts/installer/state.py phase --root "$PWD" --repository "$SPACEWORKS_REPOSITORY" --release "$MAKERSPACE_IMAGE_TAG" --phase configured
 rm -f .spaceworks-answers
 python3 scripts/installer/state.py phase --root "$PWD" --repository "$SPACEWORKS_REPOSITORY" --release "$MAKERSPACE_IMAGE_TAG" --phase complete
 ''')
@@ -441,3 +445,52 @@ def test_unknown_profile_refuses_before_any_effect(installer):
     result, log = fresh(installer, SPACEWORKS_DEPLOYMENT_PROFILE="paid")
     assert result.returncode == 64 and not log and not installer[2]
     assert not (installer[0] / "installed").exists()
+
+
+def stop_at(root, tool, pattern, before=""):
+    """The next call of TOOL whose arguments match PATTERN does BEFORE, then ends as a stopped run does."""
+    shim, real = root / "bin" / tool, root / "bin" / f"real-{tool}"
+    if not shim.exists():
+        write_script(shim, f'exec "{shutil.which(tool)}" "$@"\n')
+    shim.rename(real)
+    write_script(shim, f'''real="{real.as_posix()}"
+if [[ "$*" == {pattern} && ! -f "{root.as_posix()}/stopped" ]]; then
+  touch "{root.as_posix()}/stopped"
+  {before}
+  exit 137
+fi
+exec "$real" "$@"
+''')
+
+
+# (tool, its arguments, what it leaves behind, how the owner goes on). The first row wrote nothing yet.
+INTERRUPTIONS = {
+    "first journal write": ("python3", '*"state.py prepare"*', 'touch "$SPACEWORKS_DIR/.spaceworks-install.abcd1234.new"', "again"),
+    "half-way through the copy": ("cp", '"-a -- "*', '"$real" "$@"; printf "#!/usr" > "$SPACEWORKS_DIR/setup.sh"; rm "$SPACEWORKS_DIR/scripts/update.sh"', "resume"),
+    "copy not recorded": ("python3", '*"state.py phase"*"--phase copied"', ":", "resume"),
+    "settings not recorded": ("python3", '*"state.py phase"*"--phase environment"', ":", "resume"),
+    "setup not recorded as complete": ("python3", '*"state.py phase"*"--phase complete"', ":", "resume"),
+    "recovery tools": ("python3", '"-I - install "*', ":", "resume"),
+}
+
+
+@pytest.mark.parametrize("name", INTERRUPTIONS)
+def test_an_install_stopped_at_any_point_is_finished_by_one_command(installer, name):
+    root = installer[0]
+    tool, pattern, before, way = INTERRUPTIONS[name]
+    stop_at(root, tool, pattern, before)
+    stopped, _ = fresh(installer)
+    assert stopped.returncode != 0 and (root / "stopped").exists(), stopped.stdout + stopped.stderr
+    target = root / "installed"
+    settings = (target / ".env").read_bytes() if (target / ".env").exists() else None
+    if way == "again":
+        result, _ = fresh(installer)
+    else:
+        plain, _ = fresh(installer)
+        assert plain.returncode != 0 and f"SPACEWORKS_VERSION={VERSION}" in plain.stderr and "sh -s -- --resume" in plain.stderr
+        result, _ = run(installer, "--resume", "--non-interactive")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (target / ".spaceworks-version").read_text().strip() == VERSION
+    assert (target / "setup.sh").read_bytes() == (root / "release-source/setup.sh").read_bytes()
+    assert (target / "scripts/update.sh").exists() and not list(target.glob(".spaceworks-install.*.new"))
+    assert settings is None or (target / ".env").read_bytes() == settings

@@ -128,7 +128,7 @@ Pass options after `sh -s --`, or use the matching environment variable.
 | `--frontend full` or `--frontend api-only` | Answer the website question up front (`SPACEWORKS_FRONTEND`). Chosen once, at first install. |
 | `--repo owner/name` | Install and update from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
-| `--resume` | Continue a verified incomplete install of the same release after a failure. |
+| `--resume` | Continue an install that stopped part-way. The installer prints the full command when it finds one. |
 | `--yes` | Install missing system packages, such as Docker or Python, without asking. An unattended update that needs a package stops and names it without this option. |
 | `--bootstrap-python` | Let the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Prepare the opt-in free single-process profile. See [Cloud and providers](cloud.md#free-profile). |

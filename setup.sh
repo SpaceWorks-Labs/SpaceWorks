@@ -196,10 +196,8 @@ fi
 # the privileged host scripts. Docker performs the ownership step so setup does not
 # require host sudo merely to create uid 10001's bind mount.
 if ! env_file_has BACKUP_AGE_RECIPIENT .env; then
-  ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" age-keygen \
-    -o /var/lib/spaceworks/ops/work/age-identity.txt >/dev/null
-  BACKUP_RECIPIENT="$(${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" age-keygen \
-    -y /var/lib/spaceworks/ops/work/age-identity.txt | tr -d '\r\n')"
+  BACKUP_RECIPIENT="$(ensure_platform_key /var/lib/spaceworks/ops/work/age-identity.txt)" \
+    || die 'Could not make the platform key; fix the message above and run setup again.'
   env_file_update .env "BACKUP_AGE_RECIPIENT=$BACKUP_RECIPIENT"
   checkpoint_install services
   refresh_compose_config

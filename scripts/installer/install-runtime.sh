@@ -84,14 +84,21 @@ Choose 1-7 [4]: ")"
     RUN_INSTALLED_AS_ROOT=1
   fi
 elif ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -e "$INSTALL_DIR"; then
-  if ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -d "$INSTALL_DIR" && [[ -z "$(${RUN_ROOT[@]+"${RUN_ROOT[@]}"} find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+  if ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} test -d "$INSTALL_DIR" && [[ -z "$(${RUN_ROOT[@]+"${RUN_ROOT[@]}"} find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 ! -name '.spaceworks-install.*.new' -print -quit)" ]]; then
     EMPTY_INSTALL_DIR=1
+    # A run stopped while it wrote its very first file leaves only that part file here.
+    [[ "${SPACEWORKS_INSTALL_DRY_RUN:-0}" == 1 ]] || ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -type f -name '.spaceworks-install.*.new' -delete
   else
-    if [[ "${INSTALL_RESUME:-0}" == 1 && -f "$INSTALL_DIR/.spaceworks-install.json" ]]; then
-      python3 "$STAGE_DIR/scripts/installer/state.py" validate --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION" || die 'Unsafe incomplete installation.'
+    if [[ -f "$INSTALL_DIR/.spaceworks-install.json" ]]; then
+      if [[ "${INSTALL_RESUME:-0}" != 1 ]]; then
+        resume_command="$(python3 "$STAGE_DIR/scripts/installer/state.py" resume-command --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION")" || exit 1
+        die "$INSTALL_DIR holds an unfinished install. Continue it with: $resume_command"
+      fi
+      python3 "$STAGE_DIR/scripts/installer/state.py" recover-copy --root "$INSTALL_DIR" --repository "$REPOSITORY" --release "$VERSION" --source "$STAGE_DIR" \
+        || die 'The unfinished install was kept as it is; follow the message above.'
       ACTION=resume
     else
-      die "$INSTALL_DIR contains state without a completed version marker. Use --resume only for a verified incomplete install."
+      die "$INSTALL_DIR contains state without a completed version marker, and no install journal. Move that folder aside, then run the installer again."
     fi
   fi
 else

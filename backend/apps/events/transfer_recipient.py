@@ -22,9 +22,11 @@ LIVE_OR_REFUSED = ("pending_approval", "registered", "waitlisted", "attended", "
 
 
 def require_nothing_owed(row):
-    """Decision 2246: the debt stays on the former holder, so a place moves only once nothing is owed."""
+    """Decision 2246: the debt stays on the former holder, and a free crew place belongs to its crew member."""
     from apps.payments.models import Payment
     from .models import EventOrder
+    if row.is_crew:
+        raise OrderRefused("transfer_not_allowed", gettext("A crew place cannot be transferred."))
     subjects = (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT)
     if (Payment.objects.filter(makerspace_id=row.event.makerspace_id, subject_type__in=subjects,
                                subject_id=row.pk, status=Payment.Status.PENDING).exists()

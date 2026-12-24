@@ -84,3 +84,11 @@ def test_an_unpaid_place_is_not_offered_or_accepted(django_capture_on_commit_cal
     assert refused.status_code == 409 and refused.data["code"] == "payment_settlement_pending", refused.data
     offered = _offer(registration.member, registration, friend.email)
     assert offered.status_code == 409 and offered.data["code"] == "payment_settlement_pending", offered.data
+
+
+def test_a_crew_place_is_not_offered(django_capture_on_commit_callbacks):
+    friend = verified("friend")
+    _space, _event, _ticket, registration, _url = _offered(django_capture_on_commit_callbacks, friend)
+    EventRegistration.objects.filter(pk=registration.pk).update(is_crew=True)
+    offered = _offer(registration.member, registration, friend.email)
+    assert offered.status_code == 409 and offered.data["code"] == "transfer_not_allowed", offered.data

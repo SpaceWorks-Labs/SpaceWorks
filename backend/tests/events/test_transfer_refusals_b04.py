@@ -24,3 +24,9 @@ def test_a_place_with_something_owed_is_refused(monkeypatch, charge, order):
     with pytest.raises(OrderRefused) as refused:
         transfer_recipient.require_nothing_owed(_row())
     assert refused.value.code == "payment_settlement_pending"
+
+
+def test_a_crew_place_is_refused():
+    with pytest.raises(OrderRefused) as refused:
+        transfer_recipient.require_nothing_owed(_row(is_crew=True))
+    assert refused.value.code == "transfer_not_allowed"

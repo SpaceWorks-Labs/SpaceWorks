@@ -27,7 +27,7 @@ def asked(monkeypatch, settings):
     monkeypatch.setattr(email_change.audit_events, "record_auth_event",
                         lambda actor, action, **kw: seen.audits.append((action, kw["meta"])))
     monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
-    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", lambda **kw: seen.mails.append(kw))
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", lambda **kw: seen.mails.append(kw) or SimpleNamespace(status="sent"))
     return seen
 
 
@@ -133,9 +133,26 @@ def test_an_address_that_is_already_back_counts_as_restored():
     assert email_change.restore(_user(), alert) is True
 
 
-def test_mail_failures_never_reach_the_caller(monkeypatch):
-    def broken(**kwargs):
-        raise RuntimeError("smtp down")
+def _broken(**kwargs):
+    raise RuntimeError("smtp down")
 
-    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", broken)
-    assert email_change_mail.send(_user(), NEW, None, minutes=60) is None
+
+@pytest.mark.parametrize("failure", ["refused", "raised", "no quota"])
+def test_a_mail_that_was_not_accepted_is_said_alike_for_free_and_taken(asked, monkeypatch, failure):
+    if failure == "no quota":
+        monkeypatch.setattr(email_change, "reserve_platform_otp_quota", lambda: False)
+    else:
+        monkeypatch.setattr("apps.integrations.dispatch.dispatch_email",
+                            _broken if failure == "raised" else lambda **kw: SimpleNamespace(status="failed"))
+    answers = []
+    for holder in (None, SimpleNamespace(stale=False, email_verified_at=timezone.now())):
+        asked.holder = holder
+        with pytest.raises(email_change.EmailChangeUnavailable) as refused:
+            email_change.request_change(_user(), NEW)
+        answers.append((refused.value.status_code, str(refused.value.detail)))
+    assert answers[0] == answers[1] and answers[0][0] == 503 and "email_unavailable" in answers[0][1]
+
+
+def test_a_failing_mail_never_raises(monkeypatch):
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", _broken)
+    assert email_change_mail.send(_user(), NEW, None, minutes=60) is False

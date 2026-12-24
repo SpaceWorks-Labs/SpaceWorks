@@ -65,6 +65,7 @@ This holds for every security alert, not only the one about the address. An aler
 | A stolen or unattended session changes the address | Recent re-authentication on the request; the confirmation needs the same signed-in person and the link from the new mailbox, but no second proof. The old address is told and can undo it for 14 days. |
 | Finding out who has an account | Taken and free addresses get the same status, text and audit row. The mail has the same subject and is sent through the same call. The confirmation has one refusal for every reason. |
 | Attaching a stranger's address, or a mail scanner opening the link | Opening the page changes nothing. The same signed-in person must press the button, so a link opened by its recipient alone is useless. |
+| A mail that could not be sent | 503 `email_unavailable`, the same for a free and a taken address, so nobody waits for a mail that never left. |
 | Flooding a mailbox | 10 requests an hour per person, 5 an hour per target address, and the platform's mail quota. |
 | Putting text into a mail to a stranger | The mail to the new address names nobody and repeats no text the person can choose. |
 | Using a link twice, or an old link | The link is bound to the password, the current address and the credential generation. The change itself, a new password and "sign out everywhere" end it. |

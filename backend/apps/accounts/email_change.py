@@ -112,8 +112,10 @@ def request_change(user, address):
         link = f"{(settings.PUBLIC_APP_BASE_URL or '').rstrip('/')}/security/email#token={token}"
     audit_events.record_auth_event(user, "auth.email_change_requested", target=user,
                                    meta={"email_hash": audit_events.fingerprint(address)})
-    if reserve_platform_otp_quota():
-        email_change_mail.send(user, address, link, minutes=int(LINK_TTL.total_seconds() // 60))
+    # The same refusal whether the address is free or taken, so it tells the caller nothing about the address.
+    if not (reserve_platform_otp_quota()
+            and email_change_mail.send(user, address, link, minutes=int(LINK_TTL.total_seconds() // 60))):
+        raise EmailChangeUnavailable()
 
 
 def _payload(user, token):

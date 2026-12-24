@@ -31,7 +31,9 @@ NOTICES = {
 
 
 def _dispatch(user, address, subject, template, context, event):
+    """True when the mail was accepted. Never raises."""
     from apps.integrations.dispatch import dispatch_email
+    from apps.integrations.transient_mail import accepted
     from config.locale_resolution import override_for
 
     try:
@@ -40,16 +42,17 @@ def _dispatch(user, address, subject, template, context, event):
             text_body = render_to_string(f"email/{template}.txt", context)
             html_body = render_to_string(f"email/{template}.html", context)
             title = gettext(subject)
-        dispatch_email(
+        return accepted(dispatch_email(
             to_email=address, subject=title, text_body=text_body, html_body=html_body, makerspace=None,
-            stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True)
+            stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True))
     except Exception as exc:
         logger.warning("email_change_mail_failed", extra={"event": event, "error_type": type(exc).__name__})
+        return False
 
 
 def send(user, address, link, *, minutes):
-    _dispatch(user, address, gettext_noop("Use this address for a Space Works account"), "security_email_change",
-              {"link": link, "minutes": minutes}, EVENT)
+    return _dispatch(user, address, gettext_noop("Use this address for a Space Works account"), "security_email_change",
+                     {"link": link, "minutes": minutes}, EVENT)
 
 
 def notice(user, address, what):

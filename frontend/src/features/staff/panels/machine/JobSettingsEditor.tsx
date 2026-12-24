@@ -4,6 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { fileGroups } from "./jobLabels";
 import { errorCode, useJobSettings, useSaveJobSettings, type JobSettings } from "./machineJobsApi";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
+import { useReportUnsaved } from "./typeWizard/unsavedStep";
+import { ErrorBlock } from "../../../../components/ui/ErrorBlock";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
@@ -22,10 +24,11 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
   const [draft, setDraft] = useState<JobSettings | null>(null);
   const chargesOn = useStaffChargesOn("machines", makerspaceId); // #184: free machine jobs have no money settings
   useEffect(() => { if (query.data) setDraft(query.data); }, [query.data]);
+  useReportUnsaved(Boolean(draft && query.data) && JSON.stringify(draft) !== JSON.stringify(query.data));
   if (!visible) return null;
   const lockCode = [errorCode(save.error), errorCode(query.error)].find(code => code && READ_ONLY()[code]);
   const readOnly = !!lockCode;
-  const set = (patch: Partial<JobSettings>) => setDraft(current => current ? { ...current, ...patch } : current);
+  const set = (patch: Partial<JobSettings>) => { save.reset(); setDraft(current => current ? { ...current, ...patch } : current); };
   // The hint sits outside the label so the control's accessible name stays the short label.
   const field = (label: string, control: React.ReactNode, hint?: string) => <div className="grid content-start gap-1">
     <label className="grid gap-1 text-sm">{label}{control}</label>
@@ -70,7 +73,7 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
       {!readOnly ? <button className="desk-button-primary w-fit" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save job settings`}</button> : null}
       {save.isSuccess ? <LiveStatus className="text-sm">{t`Job settings saved.`}</LiveStatus> : null}
     </form> : null}
-    {[query.error, save.error].map((error, index) => error instanceof Error && !(errorCode(error) && READ_ONLY()[errorCode(error)!])
-      ? <p className="text-sm text-danger" role="alert" key={index}>{error.message}</p> : null)}
+    {query.error && !READ_ONLY()[errorCode(query.error) ?? ""] ? <ErrorBlock error={query.error} onRetry={() => { void query.refetch(); }} /> : null}
+    {save.error && !READ_ONLY()[errorCode(save.error) ?? ""] ? <p className="text-sm text-danger" role="alert">{save.error.message}</p> : null}
   </section>;
 }

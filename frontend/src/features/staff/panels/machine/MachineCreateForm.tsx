@@ -14,6 +14,7 @@ import {
   type Machine,
   type MachineType,
 } from "../../machinesApi";
+import { useReportUnsaved } from "./typeWizard/unsavedStep";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
@@ -102,6 +103,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
     setWarrantyForm((current) => ({ ...current, [field]: value }));
   };
   const hasWarrantyDetails = Object.values(warrantyForm).some((value) => value.trim());
+  useReportUnsaved(createdMachine ? hasWarrantyDetails && !warranty.isSuccess : Boolean(name.trim() || model.trim() || location.trim()));
   // UX-B: a 400 sits on the field it names; anything else stays in the form's alert.
   const placed = placeFieldErrors(create.error, wantsModel ? ["name", "type_payload", "location"] : ["name", "location"]);
   const wire = wireFieldErrors(placed.on, errorIds);

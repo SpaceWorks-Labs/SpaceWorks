@@ -33,7 +33,7 @@ export function SpecConsumables({ rows, onChange }: { rows: Row[]; onChange: (ne
           <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name ?? row.key ?? "" })} down`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>{t`Down`}</button>
           <button type="button" className="desk-button-danger min-h-11" aria-label={t`Remove consumable ${ph({ name: row.name ?? row.key ?? "" })}`} onClick={() => onChange(rows.filter((_, at) => at !== index))}>{t`Remove`}</button></div></>}
     </li>)}</ul>
-    {editing === "new" ? <ConsumableRowEditor templateMode isNew saving={false} onCancel={done} onSave={draft => { onChange([...rows, toRow(draft)]); done(); }} />
+    {editing === "new" ? <ConsumableRowEditor templateMode isNew takenKeys={rows.map(row => row.key ?? "")} saving={false} onCancel={done} onSave={draft => { onChange([...rows, toRow(draft)]); done(); }} />
       : editing === null ? <div><button type="button" className="desk-button min-h-11" onClick={() => setEditing("new")}>{t`Add a consumable`}</button></div> : null}
   </div>;
 }

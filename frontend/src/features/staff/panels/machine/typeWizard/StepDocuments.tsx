@@ -2,9 +2,10 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
-import { LogoLoader } from "../../../../../components/LogoLoader";
+import { LoadedForm } from "../../../LoadedForm";
 import { TypeDocuments } from "./TypeDocuments";
 import { useSaveTypeSetup, useTypeSetup, type TypeSetup } from "./typeSetupApi";
+import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -18,6 +19,7 @@ function NotesForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
   const [draft, setDraft] = useState<Form | null>(null);
   const form = draft ?? saved;
   const save = useSaveTypeSetup(ctx.makerspaceId, typeId);
+  useReportUnsaved(draft !== null);
   const set = (patch: Partial<Form>) => { save.reset(); setDraft({ ...form, ...patch }); };
   const dirty = draft !== null || (fresh && suggestion !== "");
   const tooLong = form.notes.length > 10000;
@@ -40,9 +42,7 @@ export function StepDocuments({ ctx }: StepProps) {
   const type = ctx.machineType!;
   const setup = useTypeSetup(ctx.makerspaceId, type.id);
   return <div className="grid gap-5">
-    {setup.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
-    {setup.isError ? <p role="alert" className="text-sm text-danger">{setup.error.message}</p> : null}
-    {setup.data ? <NotesForm key={setup.data.updated_at ?? "new"} ctx={ctx} setup={setup.data} /> : null}
+    <LoadedForm query={setup}>{saved => <NotesForm key={saved.updated_at ?? "new"} ctx={ctx} setup={saved} />}</LoadedForm>
     <TypeDocuments makerspaceId={ctx.makerspaceId} typeId={type.id} />
   </div>;
 }

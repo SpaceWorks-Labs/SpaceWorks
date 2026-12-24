@@ -5,18 +5,24 @@ import { BoxArt } from "../../../../../components/BoxSpinner";
 import { AttributeChips } from "./AttributeChips";
 import { useConsumableStock } from "./consumablesApi";
 import { blankDraft, draftProblem, keyFromName, withUnit, type ProfileDraft } from "./profileDraft";
+import { freeKey } from "./freeKey";
 import { ESTIMATE_BY, KINDS, RECORD_BY, UNITS, type ConsumableUnit, type EstimateBy, type RecordBy } from "./profileUnits";
+import { useReportUnsaved } from "./unsavedStep";
 import { StockLinkPicker } from "./StockLinkPicker";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** One profile row's form: used for a new custom row and for editing an existing one (the key and a used row's unit are fixed). */
-export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isNew, unitLocked = false, currency, templateMode = false, saving, error, onSave, onCancel }: {
+export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isNew, unitLocked = false, currency, templateMode = false, takenKeys = [], saving, error, onSave, onCancel }: {
   makerspaceId?: number; typeId?: number; initial?: ProfileDraft; isNew: boolean; unitLocked?: boolean; currency?: string;
   /** A template row: no price, stock link or ids, just the shape a new type starts with. */
   templateMode?: boolean;
+  /** Keys the other rows already use. */
+  takenKeys?: string[];
   saving: boolean; error?: string; onSave: (draft: ProfileDraft) => void; onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<ProfileDraft>(initial ?? blankDraft);
+  const [opened] = useState(draft);
+  useReportUnsaved(JSON.stringify(draft) !== JSON.stringify(opened));
   const [keyTouched, setKeyTouched] = useState(Boolean(initial));
   const stock = useConsumableStock(makerspaceId, typeId, "", !templateMode);
   const set = (patch: Partial<ProfileDraft>) => setDraft(current => ({ ...current, ...patch }));
@@ -26,7 +32,7 @@ export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isN
   return <form className="grid gap-3 rounded-xl border border-line bg-bg p-3" onSubmit={event => { event.preventDefault(); if (!problem) onSave(draft); }}>
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{t`Name`}<input className="desk-input" value={draft.name} maxLength={100} required
-        onChange={event => set({ name: event.target.value, ...(isNew && !keyTouched ? { key: keyFromName(event.target.value) } : {}) })} /></label>
+        onChange={event => set({ name: event.target.value, ...(isNew && !keyTouched ? { key: keyFromName(event.target.value) || (event.target.value.trim() ? freeKey("consumable", takenKeys) : "") } : {}) })} /></label>
       <label className="grid gap-1 text-sm">{t`Key`}<input className="desk-input code-text" value={draft.key} disabled={!isNew} maxLength={50}
         onChange={event => { setKeyTouched(true); set({ key: event.target.value }); }} /></label>
       <label className="grid gap-1 text-sm">{t`Kind`}<select className="desk-input" value={draft.kind} onChange={event => set({ kind: event.target.value as ProfileDraft["kind"] })}>

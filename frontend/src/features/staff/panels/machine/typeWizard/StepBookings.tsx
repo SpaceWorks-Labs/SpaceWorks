@@ -2,9 +2,10 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
-import { LogoLoader } from "../../../../../components/LogoLoader";
 import { ConfirmDialog } from "../../../../../components/ui";
+import { LoadedForm } from "../../../LoadedForm";
 import { useApplyBookingDefaults, useSaveTypeSetup, useTypeSetup, type ApprovalMode, type TypeSetup } from "./typeSetupApi";
+import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -36,6 +37,7 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
   const slot = whole(form.slot, 1); const before = whole(form.before, 0); const after = whole(form.after, 0);
   const invalid = slot === null || before === null || after === null;
   const dirty = draft !== null || fresh && (saved.slot !== "" || saved.before !== "" || saved.mode !== "");
+  useReportUnsaved(draft !== null);
   const set = (patch: Partial<Form>) => { save.reset(); apply.reset(); setDraft({ ...form, ...patch }); };
   const field = (label: string, key: "slot" | "before" | "after", hint: string, bad: boolean) => <label className="grid gap-1 text-sm">{label}
     <input className="desk-input tabular-nums" inputMode="numeric" value={form[key]} placeholder={t`No default`} onChange={event => set({ [key]: event.target.value })} />
@@ -72,7 +74,5 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
 /** Step 7: booking defaults new bookable spaces of this type start with, and a one-time apply to the existing ones. */
 export function StepBookings({ ctx }: StepProps) {
   const setup = useTypeSetup(ctx.makerspaceId, ctx.machineType!.id);
-  if (setup.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
-  if (setup.isError) return <p role="alert" className="text-sm text-danger">{setup.error.message}</p>;
-  return <BookingsForm key={setup.data?.updated_at ?? "new"} ctx={ctx} setup={setup.data!} />;
+  return <LoadedForm query={setup}>{saved => <BookingsForm key={saved.updated_at ?? "new"} ctx={ctx} setup={saved} />}</LoadedForm>;
 }

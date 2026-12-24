@@ -14,6 +14,7 @@ const calls = (method: string, suffix: string) => staffRequest.mock.calls.filter
 
 describe("StepDocuments", () => {
   beforeEach(() => {
+    vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.test");
     order.length = 0; staffRequest.mockReset();
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => { order.push(`${init.method} ${url}`); return new Response(null, { status: 200 }); }));
     staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
@@ -27,7 +28,7 @@ describe("StepDocuments", () => {
       return {};
     });
   });
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
   it("uploads through presign, then storage, then attach, with the member-visible choice", async () => {
     renderWithQuery(<StepDocuments ctx={context()} />);

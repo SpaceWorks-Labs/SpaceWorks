@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { setOpenToAll } from "../../../../machine-access/api";
 import { MachineAccessPanel } from "../../../../machine-access/MachineAccessPanel";
+import { ErrorText } from "../../../../../components/ui/ErrorText";
+import { isRetryable } from "../../../../../lib/api/errors";
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { yesNo } from "./ReadOnlyStep";
 import type { StepProps } from "./wizardTypes";
@@ -36,6 +38,7 @@ export function StepAccess({ ctx }: StepProps) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11" disabled={!mine.length || openAll.isPending} onClick={() => setConfirmOpen(true)}>{t`Open every machine of this type`}</button>
         <button type="button" className="desk-button-ghost min-h-11" disabled={!mine.length || openAll.isPending} onClick={() => openAll.mutate(false)}>{t`Require access for every machine`}</button></div>
+      {machines.isError ? <ErrorText message={t`The machine list could not be loaded.`} onRetry={isRetryable(machines.error) ? () => { void machines.refetch(); } : undefined} /> : null}
       {!mine.length && machines.isSuccess ? <p className="text-xs text-muted">{t`No machines of this type yet. Add them in the last step, then come back.`}</p> : null}
       <ConfirmDialog open={confirmOpen} title={t`Open every machine of this type?`}
         message={plural(ph({ mineCount: mine.length }), { one: "# machine will be open to every active member.", other: "# machines will be open to every active member." })}

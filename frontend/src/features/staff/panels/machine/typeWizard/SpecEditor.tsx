@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { SpecConsumables } from "./SpecConsumables";
 import { SpecIntake } from "./SpecIntake";
@@ -12,8 +12,12 @@ const TITLES = (): Record<SpecSection, string> => ({ basics: t`Basics`, consumab
   bookings: t`Bookings`, safety: t`Safety`, maintenance: t`Maintenance`, job: t`Jobs`, notifications: t`Notifications`, documents: t`Documents and training` });
 
 function Section({ id, problem, server, children }: { id: SpecSection; problem?: string; server?: string; children: ReactNode }) {
-  const shown = problem || server;
-  return <details className="rounded-lg border border-line" open={Boolean(shown) || undefined}>
+  const shown = Boolean(problem || server);
+  const [open, setOpen] = useState(shown);
+  const [wasShown, setWasShown] = useState(shown);
+  // A new problem opens its section; fixing it never closes the section someone is typing in.
+  if (shown !== wasShown) { setWasShown(shown); if (shown) setOpen(true); }
+  return <details className="rounded-lg border border-line" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="min-h-11 cursor-pointer px-3 py-2 text-sm font-semibold text-ink">{TITLES()[id]}{shown ? <span className="ml-2 text-danger">{t`Needs attention`}</span> : null}</summary>
     <div className="grid gap-3 p-3">{children}
       {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}

@@ -21,7 +21,7 @@ export function TemplateCataloguePanel({ makerspaceId }: { makerspaceId: number 
       {templates.isLoading ? <LogoLoader label={t`Loading templates…`} size={48} className="min-h-16 py-3" /> : null}
       {templates.isError ? <p role="alert" className="text-sm text-danger">{templates.error.message}</p> : null}
       <ul className="grid gap-2">{(templates.data ?? []).map(row => <li key={`${row.key}-${row.id}`} className="grid gap-2 rounded-lg border border-line p-3">
-        {editing?.key === row.key ? <TemplateForm source={row} copy={editing.copy} saving={save.isPending} error={save.error?.message} onCancel={() => setEditing(null)} onSave={body => save.mutate(body, finish)} /> : <>
+        {editing?.key === row.key ? <TemplateForm source={row} copy={editing.copy} takenKeys={(templates.data ?? []).map(item => item.key)} saving={save.isPending} error={save.error} onCancel={() => setEditing(null)} onSave={body => save.mutate(body, finish)} /> : <>
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words">{row.name}</strong>
             <span className="flex flex-wrap gap-1">{row.is_builtin && !row.customised ? <Badge tone="neutral">{t`Built-in`}</Badge> : row.customised ? <Badge tone="info">{t`Customised`}</Badge> : <Badge tone="accent">{t`Your template`}</Badge>}
               {row.is_active ? null : <Badge tone="warn">{t`Hidden`}</Badge>}</span></div>

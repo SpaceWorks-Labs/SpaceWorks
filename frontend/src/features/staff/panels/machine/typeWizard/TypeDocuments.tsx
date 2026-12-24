@@ -6,6 +6,7 @@ import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { loadDocumentInWindow, machineDocumentAccept } from "../../../machineDocumentsApi";
 import { ConfirmDialog } from "../../../../../components/ui";
+import { useReportUnsaved } from "./unsavedStep";
 import { deleteTypeDocument, typeDocsKey, typeDocumentUrl, uploadTypeDocument, useTypeDocuments, type TypeDocument } from "./typeSetupApi";
 
 export const formatBytes = (value: number) => value < 1024 ? `${value} B` : value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KB` : `${(value / (1024 * 1024)).toFixed(1)} MB`;
@@ -19,6 +20,7 @@ export function TypeDocuments({ makerspaceId, typeId }: { makerspaceId: number; 
   const [title, setTitle] = useState("");
   const [visible, setVisible] = useState(true);
   const [removing, setRemoving] = useState<TypeDocument | null>(null);
+  useReportUnsaved(file !== null);
   const refresh = () => client.invalidateQueries({ queryKey: typeDocsKey(makerspaceId, typeId) });
   const upload = useMutation({ mutationFn: () => {
     if (!file) throw new Error(t`Choose a document to upload`);

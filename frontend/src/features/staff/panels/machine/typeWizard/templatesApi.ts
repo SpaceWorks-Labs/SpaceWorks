@@ -23,7 +23,9 @@ export type TemplateSpec = {
 };
 export type TypeTemplate = { id: number | null; key: string; name: string; description: string; category: string; icon: string; spec: TemplateSpec;
   is_builtin: boolean; customised: boolean; based_on: string | null; is_active: boolean };
-export type TemplateInput = Pick<TypeTemplate, "key" | "name" | "description" | "category" | "icon" | "spec" | "is_active">;
+export type TemplateInput = Pick<TypeTemplate, "key" | "name" | "description" | "category" | "icon" | "spec" | "is_active">
+  /** A copy: the server refuses a key that is already a template instead of replacing it. */
+  & { create_only?: boolean };
 export type Prefill = Pick<TemplateSpec, "pricing" | "access" | "bookings" | "safety" | "maintenance" | "job" | "notifications" | "documents">;
 export type ApplyResult = { machine_type_id: number; created_type: boolean; template_key: string; consumables_added: string[]; consumables_skipped: string[]; prefill: Prefill };
 export type ApplyBody = { machine_type_id?: number | null; name?: string; slug?: string };

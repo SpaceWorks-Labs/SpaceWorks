@@ -42,6 +42,10 @@ describe("IntakeFieldsEditor states", () => {
     expect(await screen.findByDisplayValue("Size")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Remove field" }));
     fireEvent.click(screen.getByRole("button", { name: "Save intake fields" }));
+    // Taking every question away asks first, wherever the editor is shown.
+    const confirm = await screen.findByRole("dialog", { name: "Remove every question?" });
+    expect(calls("PUT", intake)).toHaveLength(0);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove questions" }));
     await waitFor(() => expect(calls("PUT", intake)).toHaveLength(1));
     expect(JSON.parse(calls("PUT", intake)[0][1].body)).toEqual({ intake_schema: {} });
     expect(await screen.findByText("Intake fields saved.")).toBeVisible();
@@ -58,6 +62,53 @@ describe("IntakeFieldsEditor states", () => {
     expect(screen.getByLabelText("Key")).toHaveValue("sheet_size");
     fireEvent.click(screen.getByRole("button", { name: "Save intake fields" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Intake is switched off.");
+  });
+});
+
+describe("a step whose saved values did not load offers no Save (decision 2194, screens-02b F1)", () => {
+  beforeEach(() => { staffRequest.mockReset(); });
+  const down = new StructuredApiError(503, { detail: "Down for a moment." });
+  const adapter = context({ printerAdapter: true, spec: { ...baseSpec, safety: { idle_auto_off_minutes: 15 } } as never });
+  const steps = [
+    ["safety", () => <StepSafety ctx={adapter} />, "Save safety defaults", { machine_type_id: 9, config: { require_area_clear: true }, updated_at: "2026-12-01T00:00:00Z" }],
+    ["intake", () => <IntakeFieldsEditor makerspaceId={1} typeId={9} />, "Save intake fields", { intake_schema: null }],
+    ["pricing", () => <StepPricing ctx={context()} />, "Save pricing", { currency: "USD", results: [] }],
+  ] as const;
+
+  it.each(steps)("%s: a failed load shows the error and Retry, then the form", async (_name, ui, save, loaded) => {
+    staffRequest.mockRejectedValueOnce(down).mockResolvedValue(loaded);
+    renderWithQuery(ui());
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: save })).toBeEnabled();
+  });
+
+  it.each(steps)("%s: nothing can be saved while it loads", async (_name, ui, save) => {
+    staffRequest.mockImplementation(() => new Promise(() => undefined));
+    renderWithQuery(ui());
+    await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: save })).toBeNull();
+  });
+
+  it("keeps the stored limits the safety form does not show", async () => {
+    const profile = "/admin/makerspace/1/machine-types/9/adapter-profile";
+    serve({ [`GET ${profile}`]: { machine_type_id: 9, config: { laser_max_power_pct: 60, require_area_clear: true }, updated_at: "2026-12-01T00:00:00Z" }, [`PUT ${profile}`]: {} });
+    renderWithQuery(<StepSafety ctx={adapter} />);
+    fireEvent.change(await screen.findByLabelText("Longest session (minutes)"), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save safety defaults" }));
+    await waitFor(() => expect(calls("PUT", profile)).toHaveLength(1));
+    expect(JSON.parse(calls("PUT", profile)[0][1].body)).toEqual({ laser_max_power_pct: 60, max_session_minutes: 60, require_area_clear: true, require_filter_ok: false });
+  });
+
+  it("drops the saved notice when a price is edited again (F28)", async () => {
+    serve({ "PUT /admin/makerspace/1/machine-type-pricing/9": {}, "/machine-type-pricing": { currency: "USD", results: [] } });
+    renderWithQuery(<StepPricing ctx={context()} />);
+    fireEvent.change(await screen.findByLabelText(/Rate per unit/), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save pricing" }));
+    expect(await screen.findByText("Pricing saved.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/Rate per unit/), { target: { value: "3" } });
+    expect(screen.queryByText("Pricing saved.")).toBeNull();
   });
 });
 
@@ -219,5 +270,15 @@ describe("TypeDocuments states", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent("That file is no longer in storage.");
       expect(close).toHaveBeenCalledOnce();
     } finally { open.mockRestore(); }
+  });
+});
+
+describe("a failed machine list (screens-02b F19)", () => {
+  beforeEach(() => { staffRequest.mockReset(); staffRequest.mockRejectedValue(new StructuredApiError(503, { detail: "Try later." })); });
+  it.each([["access", StepAccess], ["maintenance", StepMaintenance]])("the %s step says so and offers another try", async (_name, Step) => {
+    renderWithQuery(<Step ctx={context()} />);
+    expect(await screen.findByText("The machine list could not be loaded.")).toBeVisible();
+    expect(screen.queryByText(/No machines of this type yet/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeVisible();
   });
 });

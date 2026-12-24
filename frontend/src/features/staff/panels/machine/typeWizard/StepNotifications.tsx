@@ -9,6 +9,7 @@ import { notificationEventLabel } from "../../../../notifications/notificationEv
 import { RecipientTarget, type Draft } from "../../../NotificationRecipientEvent";
 import { EMPTY_SCOPE, type RecipientRulesResponse } from "../../../notificationDestinationTypes";
 import { bodyWithAdded, bodyWithout, eventRules, forType, offeredEvents, ruleLabel, type MACHINE_EVENTS } from "./typeNotificationRules";
+import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 
 const FEATURES = (): Record<string, string> => ({ stock: t`Stock`, devices: t`Devices`, maintenance: t`Maintenance` });
@@ -20,6 +21,7 @@ function EventRow({ item, data, typeId, suggested, save, pending }: {
   save: (body: ReturnType<typeof bodyWithout>, onSuccess?: () => void) => void; pending: boolean;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  useReportUnsaved(draft !== null && ready(draft));
   const mine = eventRules(data, item.feature, item.event).filter(rule => forType(rule, typeId));
   const labels = { role: t`A role`, user: t`A named member`, members: t`All members`, requester: t`The person it is about` };
   return <li className="grid gap-2 rounded-lg border border-line p-3">

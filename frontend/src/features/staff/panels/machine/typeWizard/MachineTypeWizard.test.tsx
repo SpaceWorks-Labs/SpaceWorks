@@ -48,6 +48,26 @@ describe("MachineTypeWizard", () => {
     expect(screen.getByText("Required")).toBeVisible();
   });
 
+  it("offers the templates as one real radio group, so arrow keys work (screens-02b F26)", async () => {
+    show();
+    const laser = await screen.findByRole("radio", { name: /Laser cutter/ });
+    const blank = screen.getByRole("radio", { name: /Start blank/ });
+    expect(laser.tagName).toBe("INPUT");
+    expect(laser).toHaveAttribute("name", blank.getAttribute("name"));
+    expect(screen.getByRole("group", { name: "Templates" })).toContainElement(laser);
+    fireEvent.click(laser);
+    expect(laser).toBeChecked();
+  });
+
+  it("gives a type named without Latin letters a slug (screens-02b F24)", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /Start blank/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Next: Basics/ }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "लेज़र" } });
+    expect(screen.getByLabelText("Slug")).toHaveValue("type-1");
+    expect(screen.getByRole("button", { name: "Create type and continue" })).toBeEnabled();
+  });
+
   it("starts blank without calling apply", async () => {
     show();
     fireEvent.click(await screen.findByRole("radio", { name: /Start blank/ }));
@@ -73,5 +93,28 @@ describe("MachineTypeWizard", () => {
     const options = within(screen.getByLabelText("Go to step")).getAllByRole("option");
     expect(options).toHaveLength(12);
     options.forEach(option => expect(option).not.toBeDisabled());
+  });
+
+  it("asks before Next, Back, Go to step or Close drops a typed price (screens-02b F2b)", async () => {
+    const onClose = vi.fn();
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/machine-type-pricing")
+      ? { currency: "USD", results: [{ machine_type_id: 9, rate_per_unit: "1.00", flat_fee: "0.00", payment_enabled: true }] } : route(path, init));
+    show({ machineType: type as never, onClose });
+    fireEvent.change(screen.getByLabelText("Go to step"), { target: { value: "pricing" } });
+    fireEvent.change(await screen.findByLabelText(/Rate per unit/), { target: { value: "7" } });
+    for (const name of [/^Next:/, "Back", "Close", "Close dialog"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      const ask = await screen.findByRole("dialog", { name: "Discard changes?" });
+      fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Discard changes?" })).toBeNull());
+      expect(screen.getByLabelText(/Rate per unit/)).toHaveValue(7);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Go to step"), { target: { value: "consumables" } });
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Discard changes?" })).getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("Acrylic sheet")).toBeVisible();
+    // A step that was only looked at never asks.
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { staffRequest } from "../../../../../lib/api";
+import { ErrorText } from "../../../../../components/ui/ErrorText";
+import { isRetryable } from "../../../../../lib/api/errors";
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { collectPublicPages } from "../../../../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../../../../types/inventory";
@@ -60,6 +62,7 @@ export function StepMaintenance({ ctx }: StepProps) {
         <button type="button" className="desk-button min-h-11" disabled={!mine.length || create.isPending} onClick={() => create.mutate(item)}>
           {create.isPending && create.variables === item ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create on every machine`}</button>}
     </li>)}</ul>
+    {machines.isError ? <ErrorText message={t`The machine list could not be loaded.`} onRetry={isRetryable(machines.error) ? () => { void machines.refetch(); } : undefined} /> : null}
     {!mine.length && machines.isSuccess && items.length ? <p className="text-xs text-muted">{t`No machines of this type yet.`}</p> : null}
     {create.error ? <p role="alert" className="text-sm text-danger">{create.error.message}</p> : null}
   </div>;

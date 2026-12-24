@@ -6,7 +6,8 @@ import { ErrorBlock, Field } from '../../../components/ui'
 import type { Aggregate, EventScope, RoleApplication } from '../../events/contributions/types'
 import { MentorDeskPage } from '../mentorDesk/MentorDeskPage'
 import { MentorAssignmentsPanel } from '../mentorDesk/MentorAssignmentsPanel'
-import { MentorRoundSetup } from '../mentorDesk/MentorRoundSetup'
+import { LiveStatus } from '../../../components/ui/LiveStatus'
+import { MentorRoundSetup, roundStateLabel, type RoundConfig } from '../mentorDesk/MentorRoundSetup'
 import { MentorRoundsPanel } from '../mentorDesk/MentorRoundsPanel'
 import { MentorSettingsPanel, HelpCategoryEditor } from '../mentorDesk/MentorSettingsPanel'
 import { MentorConflictForm } from '../mentorDesk/MentorConflictForm'
@@ -21,31 +22,33 @@ import { renderContributorBuilder, RoundAnswerFields } from './ProgrammeDraftFor
 import { sessionScope } from './sessionScope'
 import { useProgrammeQuery, type Readiness } from './api'
 
-type Round = Aggregate & { label: string }
 type HelpType = Aggregate & { key: string; label: string; skill_tags: string[]; priority: number; open_limit: number;
   claim_minutes: number; expiry_minutes: number; organizer_contact_action: string }
 export function MentorWorkspace({ scope, manager, roundsEnabled, ownAssignmentId }: {
   scope: EventScope; manager: boolean; roundsEnabled: boolean; ownAssignmentId?: number
 }) {
-  const [mentorId, setMentorId] = useState(ownAssignmentId ?? 0), [roundId, setRoundId] = useState(0)
+  const [mentorId, setMentorId] = useState(ownAssignmentId ?? 0), [roundId, setRoundId] = useState(0), [created, setCreated] = useState('')
   // Each picker holds its whole list, so a team, mentor or round past the first page can still be chosen.
   const roles = useWholeList<RoleApplication & { member_name?: string }>(scope, '/roles/', manager, { filters: { role: 'mentor', state: 'approved' } })
-  const rounds = useWholeList<Round>(scope, '/mentor-rounds/', roundsEnabled, { live: true })
+  const rounds = useWholeList<RoundConfig>(scope, '/mentor-rounds/', roundsEnabled, { live: true })
   const categories = useWholeList<HelpType>(scope, '/help-types/', manager)
   const allTeams = useWholeList<Aggregate & { name: string }>(scope, '/teams/', manager)
   const memberCategories = useQuery({ queryKey: ['member', scope.accountId, 'help-topics', scope.eventId, ...sessionScope()], enabled: !manager, gcTime: 0, retry: false,
     queryFn: () => memberRequest<{ results: { key: string; label: string }[] }>(`/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/help-topics/`) })
+  const round = rounds.data?.find(row => row.id === roundId)
   const readiness = useProgrammeQuery<Readiness>(scope.eventId, 'readiness')
   const teams = (allTeams.data ?? []).map(row => ({ id: row.id, label: row.name }))
   const mentors = (roles.data ?? []).filter(row => row.role === 'mentor' && row.state === 'approved').map(row => ({ id: row.id, label: row.member_name || t`Mentor ${ph({ id: row.id })}` }))
   const failed = [roles, rounds, categories, allTeams, memberCategories, ...(manager ? [readiness] : [])].filter(query => query.error)
   return <div className="grid gap-5">
     <ErrorBlock error={failed[0]?.error} onRetry={() => failed.forEach(query => void query.refetch())} />
-    <MentorDeskPage scope={scope} teams={teams} categories={categories.data ?? memberCategories.data?.results ?? []}
+    <MentorDeskPage scope={scope} categories={categories.data ?? memberCategories.data?.results ?? []}
       rounds={roundsEnabled ? <div className="grid gap-5">
-        {manager ? <MentorRoundSetup scope={scope} categories={categories.data} renderFormBuilder={renderContributorBuilder} /> : null}
-        <Field label={t`Mentor check-in round`}><select className="desk-input" value={roundId} onChange={event => setRoundId(Number(event.target.value))}>
-          <option value={0}>{t`Choose a round`}</option>{rounds.data?.map(row => <option value={row.id} key={row.id}>{row.label}</option>)}</select></Field>
+        <Field label={t`Mentor check-in round`}><select className="desk-input" value={roundId} onChange={event => { setRoundId(Number(event.target.value)); setCreated('') }}>
+          <option value={0}>{manager ? t`New round` : t`Choose a round`}</option>{rounds.data?.map(row => <option value={row.id} key={row.id}>{t`${ph({ round: row.label })} (${ph({ state: roundStateLabel(row.state) })})`}</option>)}</select></Field>
+        {created ? <LiveStatus className="text-sm text-success-ink">{t`${ph({ round: created })} is saved as a draft. Open it when mentors should start visiting.`}</LiveStatus> : null}
+        {manager && (round || !roundId) ? <MentorRoundSetup key={roundId} scope={scope} initial={round} categories={categories.data} renderFormBuilder={renderContributorBuilder}
+          onCreated={made => { setRoundId(made.id); setCreated(made.label) }} /> : null}
         {roundId ? <MentorRoundsPanel key={roundId} scope={scope} roundId={roundId} sessionId={JSON.stringify(sessionScope())}
           renderForm={props => <RoundAnswerFields {...props} />} /> : null}
       </div> : undefined}

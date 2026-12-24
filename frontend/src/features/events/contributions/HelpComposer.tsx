@@ -17,7 +17,7 @@ export function HelpComposer({ scope, surface, teams, categories }: {
   useUnsavedWork([summary, table].some(Boolean))
   const command = useProgrammeCommand(scope, surface)
   // No teams means a drop-in request on an event without hackathon teams (#128 C-36, E2-f).
-  const dropIn = teams.length === 0
+  const dropIn = surface === 'member' && teams.length === 0
   return <Card><form className="grid gap-4" onSubmit={event => {
     event.preventDefault()
     command.mutate({ path: '/help/', version: 0, fields: { ...(dropIn ? {} : { team_id: team }), type_key: category, summary, zone: table ? { table } : {} } },
@@ -33,6 +33,6 @@ export function HelpComposer({ scope, surface, teams, categories }: {
     <Field label={t`Table or bench`} hint={t`Optional. Use your event's table label.`}><input className="desk-input" maxLength={40} value={table} onChange={event => setTable(event.target.value)} /></Field>
     {command.isSuccess ? <LiveStatus className="text-sm text-success-ink">{surface === 'admin' ? t`Help request raised.` : t`Request sent. A mentor will come to you.`}</LiveStatus> : null}
     {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
-    <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending || (!dropIn && !team) || !category}>{command.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Request help`}</button>
+    <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending || (!dropIn && !teams.some(row => row.id === team)) || !category}>{command.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Request help`}</button>
   </form></Card>
 }

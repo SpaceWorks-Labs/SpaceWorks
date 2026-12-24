@@ -25,4 +25,4 @@ Funktioniert etwas nicht, das du ausgeliehen, gebucht oder genutzt hast, sag es 
 
 Der Space schreibt dir per E-Mail, wenn es behoben ist. Bei einem ausgeliehenen Werkzeug erhältst du möglicherweise außerdem eine optionale private Mitteilung, wenn das Team die Meldung prüft; bei einem Raum eine Mitteilung, wenn das Buchungsproblem gelöst ist. Ändert das Team das Rückgabedatum deiner Ausleihe, wirst du über die neue Frist benachrichtigt.
 
-> **Wer das tun kann:** die Person, zu der die Ausleihe, der Auftrag oder die Buchung gehört. Ausleihende ohne Konto nutzen ihre bestätigte E-Mail-Adresse.
+> **Wer das tun kann:** die Person, zu der die Ausleihe, der Auftrag oder die Buchung gehört, angemeldet in ihrem Konto. Für Personen ohne Konto gibt es kein Meldeformular: Sag dem Team am Empfang Bescheid.

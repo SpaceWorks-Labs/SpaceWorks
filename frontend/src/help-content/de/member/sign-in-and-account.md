@@ -8,11 +8,10 @@ Ein Space-Works-Konto funktioniert in jedem Space, dem du auf dieser Seite beitr
 
 ## Ein Konto erstellen
 
-1. Öffne deinen Mitgliederbereich (`/member`) und wähle **Bei deinem Konto anmelden**.
-2. Wechsle zu **Konto erstellen**.
-3. Gib deinen Namen, deine E-Mail-Adresse, einen **Benutzernamen** und ein Passwort ein. Eine Telefonnummer ist optional. Der Benutzername ist mit einem Vorschlag vorausgefüllt und sagt dir beim Tippen, ob er vergeben oder reserviert ist.
-4. Tippe auf **Konto erstellen**, öffne dann die E-Mail, die wir senden, und bestätige deine Adresse.
-5. Melde dich an. Wirst du aufgefordert, **Bestätige deine E-Mail-Adresse**, gib den Code aus der E-Mail ein und tippe auf **E-Mail verifizieren**.
+1. Drücke auf der Seite des Space **Jetzt beitreten** oder **Beitritt anfragen**; das öffnet direkt **Konto erstellen**. (In deinem Mitgliederbereich (`/member`) kannst du auch selbst zu **Konto erstellen** wechseln.)
+2. Gib deinen Namen, deine E-Mail-Adresse, einen **Benutzernamen** und ein Passwort ein. Eine Telefonnummer ist optional. Der Benutzername ist mit einem Vorschlag vorausgefüllt und sagt dir beim Tippen, ob er vergeben oder reserviert ist.
+3. Drücke **Konto erstellen**. Der Bildschirm sagt dir, dass wir dir einen 6-stelligen Code per E-Mail geschickt haben, und lässt deine E-Mail-Adresse eingetragen.
+4. Melde dich mit deinem Passwort an. Wirst du aufgefordert, **E-Mail-Adresse bestätigen**, gib den 6-stelligen Code aus der E-Mail ein und drücke **E-Mail bestätigen**. Es gibt keinen Link, dem du folgen musst.
 
 Manche Spaces bieten auch Schaltflächen für Google, Apple oder GitHub an (zum Beispiel **Weiter mit GitHub**). Welche davon erscheinen, legt die Plattformbetreiberin oder der Plattformbetreiber fest, und dafür müssen zuerst die Schlüssel des Anbieters eingerichtet sein. GitHub meldet dich nur an, wenn dein GitHub-Konto eine verifizierte primäre E-Mail-Adresse hat. Ist die Selbstregistrierung geschlossen, bittet dich der Bildschirm, ein Teammitglied zu bitten, dich hinzuzufügen.
 

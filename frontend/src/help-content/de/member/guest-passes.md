@@ -11,7 +11,7 @@ Ein Gastpass ist eine datierte Erlaubnis für eine Person, die kein Mitglied ist
 ## Einen Gast mitbringen (Mitglieder)
 
 1. Öffne **Start** in deinem Mitgliederbereich und such **Gast mitbringen**.
-2. Gib die **E-Mail des Gasts** ein. Der Gast braucht ein Konto; falls er keins hat, bitte das Team am Empfang, ihn als Gast ohne Konto zu registrieren.
+2. Gib die **E-Mail des Gasts** ein. Der Gast braucht hier ein Konto. Die Antwort ist für jede Adresse gleich und nennt keinen Grund, sie verrät also nie, ob jemand ein Konto hat. Steht der Gast danach nicht in der Liste, teile die Registrierungsseite, die der Bildschirm anbietet, oder er kommt zum Empfang.
 3. Drücke **Gast mitbringen**.
 
 ![Screenshot: the Bring a guest panel on Home](screenshot:member-bring-a-guest)

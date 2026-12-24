@@ -14,7 +14,7 @@ modules: bookings
 
 ![Screenshot: a resource page with Choose a time](screenshot:member-book-slot)
 
-Die Zeiten werden in der Zeitzone deines Geräts angezeigt. Eine kostenpflichtige Buchung wird berechnet, sobald sie bestätigt ist.
+Die Zeiten gelten in der Zeitzone des Spaces, die das Formular über Beginn und Ende nennt (zum Beispiel „Die Zeiten gelten in der Zeitzone des Spaces (Europe/Berlin).“). Nur wenn ein Space keine Zeitzone eingestellt hat, wird die Zeitzone deines Geräts verwendet. Eine kostenpflichtige Buchung wird berechnet, sobald sie bestätigt ist.
 
 ## Deine Bestätigung und der QR-Code für die Ankunft
 

@@ -31,7 +31,7 @@ Staff check that the money arrived and confirm your payment.
 
 ## A pay link
 
-Staff can send a pay link for a charge, even to someone without an account. Open it and pay; it expires after a while.
+Staff can send a pay link for a charge, even to someone without an account. Open it to see what is owed and the **Pay by** deadline; after that the link expires and you ask the space for a new one. After you pay online you return to a page with the amount paid, a reference and a button back to the space. If the provider is still confirming, press **Refresh**. A cancelled checkout charges nothing and offers **Back to the payment**.
 
 If you owe a charge, you can see it here with a live account even without a membership, for example a loan late fee. A membership that has been revoked can't use this tab.
 

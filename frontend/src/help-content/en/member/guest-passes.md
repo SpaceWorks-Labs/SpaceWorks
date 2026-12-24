@@ -11,7 +11,7 @@ A guest pass is a dated permit for a person who is not a member. It is never a m
 ## Bring a guest (members)
 
 1. Open **Home** in your member area and find **Bring a guest**.
-2. Enter **Guest's e-mail**. The guest needs an account; if they have none, ask staff at the desk to register them as a walk-in.
+2. Enter **Guest's e-mail**. The guest needs an account here. The answer is the same for every address and gives no reason, so it never tells you whether someone has an account. If the guest is not listed afterwards, share the sign-up page the screen offers, or they can come to the desk.
 3. Press **Bring guest**.
 
 ![Screenshot: the Bring a guest panel on Home](screenshot:member-bring-a-guest)

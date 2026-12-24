@@ -24,16 +24,16 @@ Du brauchst ein Konto; eine Anmeldung als Gast gibt es nicht. Dir wird erst etwa
 
 ## Dein Ticket
 
-1. Drücke in deinem Tab **Veranstaltungen** auf **Ticket öffnen**.
+1. Drücke in deinem Tab **Veranstaltungen** auf **Ticket öffnen**. Ohne Mitgliedschaft hier gibt es keinen Tab Veranstaltungen: Öffne **Dein Veranstaltungsverlauf** (`member/events/history`) und drücke auf die Veranstaltung.
 2. Zeige den Check-in-QR-Code am Eingang oder wähle **Ticket-PNG herunterladen**.
 3. Füge es deinem Kalender hinzu oder wähle **Karte öffnen**.
 
-Der QR-Code erscheint, sobald dein Platz bestätigt ist. Zum Stornieren drücke vor der Frist der Veranstaltung **Anmeldung stornieren**.
+Der QR-Code erscheint, sobald dein Platz bestätigt ist; ein Platz auf der Warteliste, in Prüfung oder storniert hat keinen. Zum Stornieren drücke vor der Frist der Veranstaltung **Anmeldung stornieren**. Die Seite sagt dann, dass die Anmeldung storniert wurde; eine Erstattung richtet sich nach den Stornobedingungen der Veranstaltung.
 
 ## Nach der Veranstaltung
 
 - **Feedback geben** bei deinen vergangenen Veranstaltungen.
-- Deine Zertifikate findest du, wo die Veranstaltenden sie ausstellen, unter **Zertifikate** in deinem Tab **Veranstaltungen**. Drücke **PDF herunterladen** (oder zuerst **PDF vorbereiten**) oder **Bild herunterladen (PNG)**.
+- Deine Zertifikate findest du, wo die Veranstaltenden sie ausstellen, unter **Zertifikate** in deinem Tab **Veranstaltungen** oder, ohne Mitgliedschaft hier, in **Dein Veranstaltungsverlauf** (`member/events/history`). Drücke **PDF herunterladen** (oder zuerst **PDF vorbereiten**) oder **Bild herunterladen (PNG)**.
 - Als Vortragende eingeladen? Öffne den Link für Vortragende, melde dich an und drücke **Einladung als Vortragende annehmen**.
 
 > **Wer das tun kann:** alle mit einem Konto. Veranstaltungen nur für Mitglieder brauchen eine aktive Mitgliedschaft und den Haftungsverzicht des Space.

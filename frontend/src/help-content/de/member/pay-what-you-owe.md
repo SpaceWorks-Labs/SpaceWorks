@@ -31,7 +31,7 @@ Das Team prüft, ob das Geld angekommen ist, und bestätigt deine Zahlung.
 
 ## Ein Zahlungslink
 
-Das Team kann für eine Forderung einen Zahlungslink senden, sogar an Personen ohne Konto. Öffne ihn und bezahle; er läuft nach einer Weile ab.
+Das Team kann für eine Forderung einen Zahlungslink senden, sogar an Personen ohne Konto. Öffne ihn, um zu sehen, was offen ist und bis wann du zahlen kannst; danach läuft der Link ab und du bittest den Space um einen neuen. Nach einer Online-Zahlung kommst du auf eine Seite mit dem gezahlten Betrag, einer Referenz und einem Knopf zurück zum Space. Bestätigt der Anbieter noch, drücke **Aktualisieren**. Ein abgebrochener Bezahlvorgang kostet nichts und bietet **Zurück zur Zahlung** an.
 
 Schuldest du eine Forderung, siehst du sie hier mit einem aktiven Konto auch ohne Mitgliedschaft, zum Beispiel eine Mahngebühr für eine Ausleihe. Eine widerrufene Mitgliedschaft kann diesen Tab nicht nutzen.
 

@@ -36,6 +36,9 @@ html:has(.sw-sticky-footer) { scroll-padding-bottom: calc(5.5rem + env(safe-area
 /* Overlays sit above the shell navigation, so their own bars only pad for the device inset. */
 .sw-overlay-layer { --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }
 
+/* The page behind a dialog, drawer or scanner stays where it was (screens-06-r2 F8). */
+html:has([role="dialog"][aria-modal="true"]) { overflow: hidden; scrollbar-gutter: stable; }
+
 /* A sticky action bar at the bottom of a page, form, drawer or dialog body. */
 .sw-sticky-footer {
   position: sticky;

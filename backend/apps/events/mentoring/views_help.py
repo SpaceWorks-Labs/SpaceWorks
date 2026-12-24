@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework import serializers
 from rest_framework.response import Response
 from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
@@ -30,8 +31,13 @@ def collection_standing(event, actor):
     _participant(event, actor)
 
 
+# One component each: a second `page_schema` call would make a second class with the same name.
+HELP_PAGE = page_schema("MemberHelpPage", HelpSerializer)
+COMMENT_PAGE = page_schema("HelpCommentPage", CommentSerializer)
+
+
 class HelpCollectionView(ProgrammeView):
-    @extend_schema(summary="List my help requests", responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS})
+    @extend_schema(summary="List my help requests", responses={200: HELP_PAGE, **ERRORS})
     def get(self, request, pk, makerspace_id=None):
         event = self.event(request, pk, makerspace_id,
             standing=lambda event: collection_standing(event, request.user))
@@ -78,10 +84,28 @@ class HelpCollectionView(ProgrammeView):
             member=not self.admin), status=result.status)
 
 
-@extend_schema_view(get=extend_schema(summary="List the mentor help queue", responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS}))
+@extend_schema_view(get=extend_schema(summary="List the mentor help queue", responses={200: HELP_PAGE, **ERRORS}))
 class AdminHelpCollectionView(HelpCollectionView):
     admin = True
     permission_classes = [IsActiveStaff]
+
+
+class HelpTeamSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+
+
+class AdminHelpTeamsView(ProgrammeView):
+    admin = True
+    permission_classes = [IsActiveStaff]
+    http_method_names = ["get", "head", "options"]
+
+    @extend_schema(summary="List the teams I may raise help for", responses={200: page_schema("MentorHelpTeamPage", HelpTeamSerializer), **ERRORS},
+                   description="For a mentor of this event on shift; anyone else gets 404. Leaves out the mentor's own team, "
+                               "teams they have a conflict with and teams outside their unit.")
+    def get(self, request, pk):
+        event = self.event(request, pk)
+        return paginated(request, policy.raisable_teams(actor=request.user, event=event), dict)
 
 
 def _asker_standing(actor, event, help_id):
@@ -132,7 +156,7 @@ class AdminHelpDetailView(HelpDetailView):
 
 
 class HelpCommentsView(HelpDetailView):
-    @extend_schema(summary="List my help request comments", responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS})
+    @extend_schema(summary="List my help request comments", responses={200: COMMENT_PAGE, **ERRORS})
     def get(self, request, pk, help_id, makerspace_id=None):
         event, row = self.target(request, pk, help_id, makerspace_id)
         return self.read(request, event, help_id, lambda: paginated(
@@ -146,7 +170,7 @@ class HelpCommentsView(HelpDetailView):
         return Response(self.read(request, event, help_id, lambda: projections.comment(result.row)), status=result.status)
 
 
-@extend_schema_view(get=extend_schema(summary="List help request comments", responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS}),
+@extend_schema_view(get=extend_schema(summary="List help request comments", responses={200: COMMENT_PAGE, **ERRORS}),
                     post=extend_schema(summary="Add a help request comment", request=CommentInputSerializer, responses={201: CommentSerializer, **ERRORS}))
 class AdminHelpCommentsView(HelpCommentsView):
     admin = True

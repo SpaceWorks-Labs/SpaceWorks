@@ -63,6 +63,7 @@ def test_audit_consumable_ids_in_list_rows_remap_without_changing_other_values()
     writer._audit_meta = AUDIT_META_REFERENCES
     writer._source_id_prefix = SOURCE_ID_PREFIX
     writer._audit_disposition = AuditReferenceDisposition
+    writer._unavailable_meta_ids = set()
     action = "machine_service.consumption_recorded"
     source = {"request_id": 3, "consumptions": [{"machine_consumable_id": 11, "quantity": "2.5",
                                                "historic_tool_id": 7}]}
@@ -71,7 +72,9 @@ def test_audit_consumable_ids_in_list_rows_remap_without_changing_other_values()
     assert projected["consumptions"][0]["historic_tool_id"] == "source:7"
     row = {"action": action, "actor_id": None, "target_type": "", "target_id": "", "meta": projected}
     mapping = PkMap({("machines.MachineServiceRequest", "3"): 32, ("machines.MachineConsumable", "11"): 77})
-    assert remap_semantic_references("audit.AuditLog", {}, row, mapping, {})
+    state = SimpleNamespace(unresolved_audit_meta_ids=0)
+    assert remap_semantic_references("audit.AuditLog", {}, row, mapping, state)
+    assert state.unresolved_audit_meta_ids == 0
     assert row["meta"] == {"request_id": 32, "consumptions": [
         {"machine_consumable_id": 77, "quantity": "2.5", "historic_tool_id": "source:7"},
     ]}

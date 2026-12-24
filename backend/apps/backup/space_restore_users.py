@@ -13,6 +13,7 @@ from functools import lru_cache
 from apps.accounts.models import User
 
 from .space_restore_merges import MergeFollow
+from .space_restore_ties import PRESENTATION, TIED
 
 
 @lru_cache(maxsize=None)
@@ -48,8 +49,8 @@ class UserRemap:
                 continue
             source = int(value)
             user_id = self.merges.survivor(source)
-            if user_id != source:
-                user_id = self.merges.resolve(model, name, fields, source, user_id)
+            if user_id != source or (model._meta.label, name) in TIED or model._meta.label == PRESENTATION:
+                user_id = self.merges.resolve(model, name, fields, source, user_id, record["pk"])
             if self._exists(user_id):
                 self.referenced.add(user_id)
                 fields[name] = user_id

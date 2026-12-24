@@ -37,7 +37,8 @@ def test_only_the_space_restore_sets_the_setting():
     named = {path.relative_to(root).as_posix() for path in root.rglob("*.py")
              if guards.SETTING in path.read_text(encoding="utf-8")}
     assert named == {"backup/space_restore_guards.py", "backup/migrations/_space_restore_insert_guards.py",
-                     "backup/migrations/0040_space_restore_insert_guards.py"}
+                     "backup/migrations/0040_space_restore_insert_guards.py",
+                     "backup/migrations/_space_restore_member_guards.py"}
     entered = {path.relative_to(root).as_posix() for path in root.rglob("*.py")
                if "restoring_space(" in path.read_text(encoding="utf-8")}
     assert entered == {"backup/space_restore_guards.py", "backup/space_restore_apply.py"}

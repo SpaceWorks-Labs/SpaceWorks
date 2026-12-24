@@ -105,6 +105,8 @@ cat /opt/spaceworks/.spaceworks-version
    rm ~/spaceworks-age-identity.txt ~/spaceworks-restore-key.txt ~/spaceworks-env.txt
    ```
 
+8. In the staff console, open **Platform overview** and press **Confirm the copy**. Until you do, a reminder stays there.
+
 **What about the original on the server?** Backups only need the public half, which is in `.env`, so they keep working
 without the file. Once two checked copies are stored, you can remove it, so that someone who breaks into the server
 cannot open your offsite backups:

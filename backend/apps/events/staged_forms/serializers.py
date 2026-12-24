@@ -183,6 +183,7 @@ class StageDefinitionSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         """Staff edit the draft: unpublished settings show in place of the published ones."""
+        self._stored = instance  # what may be done is judged on the published row too
         return super().to_representation(staged(instance))
 
 
@@ -219,7 +220,7 @@ class StageDefinitionDetailSerializer(StageDefinitionSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_allowed_actions(self, obj):
         from .console import definition_actions
-        return definition_actions(self.context["actor"], obj)
+        return definition_actions(self.context["actor"], getattr(self, "_stored", obj))
 
     @extend_schema_field(StagePublishedRevisionSerializer(many=True))
     def get_published_revisions(self, obj):

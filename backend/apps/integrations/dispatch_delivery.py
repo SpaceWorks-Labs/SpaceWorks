@@ -216,6 +216,12 @@ def _deliver(log):
                 "definite_nonacceptance" if refused else "unknown"}
             log.email_retryable = False
             lease_save(log, ["source_metadata", "email_retryable", "updated_at"])
+        elif log.event == "security_sign_in_link":
+            # Only a definite refusal frees one of the three links (accounts.security_sign_in_link).
+            from .mail_providers.delivery import definite_nonacceptance
+            log.source_metadata = {**log.source_metadata, "acceptance":
+                "definite_nonacceptance" if definite_nonacceptance(exc) else "unknown"}
+            lease_save(log, ["source_metadata", "updated_at"])
         if isinstance(exc, BudgetDeferred):
             from .mail_providers.outbox import defer_delivery
             deferred = True

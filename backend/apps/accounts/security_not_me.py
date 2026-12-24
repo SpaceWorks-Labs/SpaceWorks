@@ -80,9 +80,10 @@ def resend_link(token):
         if user is None or not security_sign_in_link.renewable(user, row.pk):
             raise SecurityAlertUsed()
         raw = security_sign_in_link.replace(user, row.pk)
-        more = security_sign_in_link.renewable(user, row.pk)
         transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(user, raw, to=mailbox(user, row))))
-    return {"sign_in_link": "sent" if any(link_sent) else "failed", "can_resend": more}
+    # Asked after the send: a refused mail does not use up a link.
+    return {"sign_in_link": "sent" if any(link_sent) else "failed",
+            "can_resend": security_sign_in_link.renewable(user, row.pk)}
 
 
 def _live(alert_id, nonce, *, lock=False):

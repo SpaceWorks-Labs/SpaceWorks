@@ -80,6 +80,7 @@ def send(user, raw, *, to=None):
             makerspace=None, stream="account", event=EVENT, audience="user",
             connection="platform", persist_body=False, sync=True, recipient_id=user.pk)
         sent = accepted(log)
+        _remember_mail(raw, log)
     except Exception:
         logger.exception("sign_in_link_send_failed")
         return False
@@ -113,7 +114,31 @@ def renewable(user, alert_id):
     links = list(_links(user, alert_id))
     latest = links[0] if links else None
     return (latest is not None and _unfinished(latest) and _unchanged(latest, user)
-            and len(links) < MAX_LINKS)
+            and len(links) - len(_undelivered(links)) < MAX_LINKS)
+
+
+def _undelivered(links):
+    """Ids of the mails that were definitely never accepted; an uncertain answer is not among them."""
+    from django.db.models import Q
+
+    from apps.integrations.models import EmailLog
+
+    ids = [link.context["log"] for link in links if link.context.get("log")]
+    refused = Q(status="skipped") | Q(status="failed", source_metadata__acceptance="definite_nonacceptance")
+    return set(EmailLog.objects.filter(refused, pk__in=ids).values_list("pk", flat=True))
+
+
+def _remember_mail(raw, log):
+    """Keep which mail carried this link, so a refusal (also one seen later by the worker) is known."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    if not getattr(log, "pk", None):
+        return
+    with transaction.atomic():
+        link = MFAChallenge.objects.select_for_update().filter(token_digest=mfa_challenges.digest(raw)).first()
+        if link is not None:
+            link.context = {**link.context, "log": log.pk}
+            link.save(update_fields=["context"])
 
 
 def _unfinished(link):

@@ -1,5 +1,6 @@
-// Lingui catalogue configuration (phase 8 i18n). English is the source locale and today the
-// only catalogue; the locale list comes from the generated registry (scripts/generate-locales.mjs).
+// Lingui catalogue configuration (phase 8 i18n). English is the source locale, German ships beside
+// it, and a text without a translation shows in English. The locale list comes from the generated
+// registry (scripts/generate-locales.mjs).
 import { defineConfig } from "@lingui/conf";
 import { formatter } from "@lingui/format-po";
 import { SUPPORTED_LOCALES } from "./src/generated/locales";

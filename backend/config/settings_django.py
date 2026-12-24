@@ -244,7 +244,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Phase 8 i18n: one code-defined locale registry (config/supported_locales.json), never an
-# env read. English is the only catalogue; docs/i18n.md covers adding a language.
+# env read. German ships beside English and an untranslated text shows in English;
+# docs/i18n.md covers adding a language.
 LANGUAGE_CODE = SYSTEM_LOCALE
 LANGUAGES = django_languages()
 LOCALE_PATHS = [BASE_DIR / "locale"]

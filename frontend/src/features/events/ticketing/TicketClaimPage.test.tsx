@@ -35,6 +35,14 @@ describe("ticket claim page", () => {
     expect(await screen.findByText("Your place is confirmed.")).toBeVisible();
   });
 
+  it("shows the ticket as theirs when the answer to an earlier press was lost (screens-05-r2 F4)", async () => {
+    mocks.request.mockResolvedValue({ ...preview, registration_id: 31 });
+    show("transfer");
+    expect(await screen.findByText("The ticket is now yours.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "View my ticket" })).toHaveAttribute("href", "/m/lab/member/events/31/ticket");
+    expect(screen.queryByRole("button", { name: "Accept the ticket" })).toBeNull();
+  });
+
   it("asks a visitor to sign in first: no account-less registration", async () => {
     mocks.request.mockRejectedValue(new StructuredApiError(401, { detail: "Sign in." }));
     show();

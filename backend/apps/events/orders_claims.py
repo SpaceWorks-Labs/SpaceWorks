@@ -28,7 +28,6 @@ REGISTRATION_KEYS = ("custom_answers", "form_payload", "host_waiver_id", "host_w
 
 def fill_seat(seat, *, member, actor, **values):
     """Turn a locked, unclaimed, paid seat into `member`'s registration (caller holds the boundary)."""
-    import secrets
     from .services_registration import register
     # of=("self",): line.ticket_type is nullable, and Postgres refuses FOR UPDATE across an outer join.
     seat = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "line__ticket_type")
@@ -47,10 +46,9 @@ def fill_seat(seat, *, member, actor, **values):
             raise OrderRefused("already_registered", gettext("You already have a place at this event.")) from None
     seat.registration, seat.status, seat.claimed_at = registration, EventOrderSeat.Status.CLAIMED, timezone.now()
     seat.attendee_email = (member.email or seat.attendee_email).strip().lower()
-    seat.claim_token_digest = secrets.token_hex(32)
+    # The link keeps its digest: every use of it checks the status, and its taker may repeat a lost answer (`open_claim`).
     seat.seating_problem = ""
-    seat.save(update_fields=["registration", "status", "claimed_at", "attendee_email", "claim_token_digest",
-                             "seating_problem"])
+    seat.save(update_fields=["registration", "status", "claimed_at", "attendee_email", "seating_problem"])
     record(actor, "event.seat_claimed", makerspace=seat.makerspace, target=seat.order,
            meta={"order_id": seat.order_id, "seat_id": seat.pk, "registration_id": registration.pk})
     return registration
@@ -63,6 +61,19 @@ def find_claim(token):
     if seat is None:
         raise OrderRefused("claim_invalid", gettext("This claim link is not valid any more."))
     return seat
+
+
+def open_claim(token, user):
+    """The seat this link still offers, or the one `user` already took through it (a retry after a lost answer)."""
+    try:
+        return find_claim(token)
+    except OrderRefused:
+        taken = (EventOrderSeat.objects.select_related("order__buyer", "event__makerspace", "line__ticket_type", "registration")
+                 .filter(claim_token_digest=token_digest(token), status=EventOrderSeat.Status.CLAIMED,
+                         registration__member=user).first() if token and len(str(token)) <= 128 else None)
+        if taken is None:
+            raise
+        return taken
 
 
 def require_claim_standing(seat, user, *, claim_token_digest=None, buyer_owned=False):
@@ -83,7 +94,9 @@ def require_claimant(seat, user):
 
 def claim(token, *, user, values=None):
     from .orders_seating import noting_problem
-    seat = find_claim(token)
+    seat = open_claim(token, user)
+    if seat.status == EventOrderSeat.Status.CLAIMED:
+        return seat.registration
     with noting_problem(seat, user), prepared_answers(seat.event, user, values or {}):
         return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
                       claim_token_digest=token_digest(token))

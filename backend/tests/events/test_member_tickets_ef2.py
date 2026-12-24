@@ -153,7 +153,10 @@ def test_a_seat_claim_link_answers_an_unknown_or_used_token_alike_and_takes_the_
     with django_capture_on_commit_callbacks(execute=True):
         home = claim(client_for(friend), token)
     assert home.status_code == 201, home.data
-    used = claim(client_for(friend), token)
+    # screens-05-r2 F4: the taker may repeat the request (the answer can be lost); the link is spent for anyone else.
+    again = claim(client_for(friend), token)
+    assert (again.status_code, again.data) == (201, home.data)
+    used = claim(stranger, token)
     _same(used, unknown, (404, "claim_invalid"))
 
 
@@ -183,5 +186,8 @@ def test_a_transfer_link_answers_an_unknown_or_used_token_alike_and_takes_the_ri
     with django_capture_on_commit_callbacks(execute=True):
         home = accept(client_for(friend), token)
     assert home.status_code == 201, home.data
-    _same(accept(client_for(friend), token), unknown, (404, "claim_invalid"))
+    again = accept(client_for(friend), token)  # screens-05-r2 F4: the taker may repeat it; nobody else
+    assert (again.status_code, again.data) == (201, home.data)
+    _same(accept(stranger, token), unknown, (404, "claim_invalid"))
+    _same(accept(client_for(owner), token), unknown, (404, "claim_invalid"))
     assert EventRegistration.objects.get(pk=registration.pk).member_id == friend.pk

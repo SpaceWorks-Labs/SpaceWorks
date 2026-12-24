@@ -46,7 +46,7 @@ def test_complete_private_source_policies_are_inspected(relative, original, repl
 @pytest.mark.parametrize("relative,original,replacement", [
     ("services_preflight.py", '    require_module(target.makerspace, "events")',
      '    private = transfer.to_email\n    require_module(target.makerspace, "events")'),
-    ("orders_claims.py", '    seat = find_claim(token)', '    seat = find_claim(token)\n    private = seat.attendee_email'),
+    ("orders_claims.py", '    seat = open_claim(token, user)', '    seat = open_claim(token, user)\n    private = seat.attendee_email'),
     ("orders_claims.py", '    require_feature(event, "events.orders")',
      '    private = seat.attendee_email\n    require_feature(event, "events.orders")'),
     ("transfers.py", "    require_transfers(row)\n    event = row.event",

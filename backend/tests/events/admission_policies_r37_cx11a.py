@@ -101,8 +101,8 @@ def private_read_failures(extra=None):
     # These are metadata-only entrypoints. Recipient reads belong inside the
     # admitted locked command; a helper call is just as private as an attribute.
     entrypoints = {"services_preflight.py": ("preflight",),
-                   "orders_claims.py": ("find_claim", "claim", "claim_own_seat"),
-                   "transfers.py": ("accept",)}
+                   "orders_claims.py": ("find_claim", "open_claim", "claim", "claim_own_seat"),
+                   "transfers.py": ("find_offer", "open_offer", "accept")}
     for relative, names in entrypoints.items():
         for name in names:
             node = function(relative, name, extra)

@@ -59,7 +59,8 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
   }
   const data = preview.data;
   const from = data?.from_name ?? "", title = data?.event_title ?? "", when = data ? formatEventDateTime(data.starts_at, data.timezone_name) : "", type = data?.ticket_type ?? "";
-  const done = accept.data;
+  // The place may be theirs already: the answer to an earlier press can get lost on the way (screens-05-r2 F4).
+  const done = accept.data ?? (data?.registration_id ? { registration_id: data.registration_id } : undefined);
   return <CenteredCardLayout width={480} eyebrow={t`Event ticket`} title={copy.title}
     state={restoring || preview.isLoading ? { status: "loading" } : { status: "ready" }}
     body={done ? copy.done : data ? (type ? <Trans>{from} has a {type} ticket for you to <strong className="text-ink">{title}</strong> on {when}.</Trans>

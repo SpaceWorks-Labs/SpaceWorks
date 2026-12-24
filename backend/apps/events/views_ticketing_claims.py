@@ -41,26 +41,26 @@ class TicketClaimView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Preview a seat someone bought for me", request=None,
                    responses={200: ClaimPreviewSerializer, **ERRORS})
     def get(self, request, token):
-        from .orders_claims import find_claim
+        from .orders_claims import open_claim
         from .services_write_boundary import read_boundary
-        seat = find_claim(token)
+        seat = open_claim(token, request.user)
         def revalidate(fresh):
             nonlocal seat
-            seat = find_claim(token)
+            seat = open_claim(token, request.user)
             get_object_or_404(Event, pk=fresh.pk, order_seats__pk=seat.pk, makerspace_id=fresh.makerspace_id)
             self.space(fresh.makerspace_id)
         with read_boundary(seat.event, actor=request.user,
                            command="views_ticketing_claims.TicketClaimView.get", revalidate=revalidate):
             email = (request.user.email or "").strip().lower()
+            matches = bool(seat.registration_id or email and email == seat.attendee_email.strip().lower())
             return Response({"event_id": seat.event_id, "makerspace_id": seat.event.makerspace_id,
                              "makerspace_slug": seat.event.makerspace.slug,
                              "event_title": seat.event.title, "starts_at": seat.event.starts_at,
                              "timezone_name": seat.event.timezone_name,
                              "ticket_type": seat.line.ticket_type.name if seat.line.ticket_type_id else seat.line.label,
                              "from_name": _first_name(seat.order.buyer),
-                             "email_matches": bool(email) and email == seat.attendee_email.strip().lower(),
-                             **(claim_requirements(seat.event, request.user)
-                                if email and email == seat.attendee_email.strip().lower()
+                             "email_matches": matches, "registration_id": seat.registration_id,
+                             **(claim_requirements(seat.event, request.user) if matches and not seat.registration_id
                                 else {"custom_form": None, "host_waiver": None})})
 
     @extend_schema(tags=["Member events"], summary="Claim the seat: it becomes my registration",
@@ -117,25 +117,27 @@ class TicketTransferAcceptView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Preview a ticket offered to me", request=None,
                    responses={200: ClaimPreviewSerializer, **ERRORS})
     def get(self, request, token):
-        from .transfers import find_offer
+        from .transfers import open_offer
         from .services_write_boundary import read_boundary
-        transfer = find_offer(token)
+        transfer = open_offer(token, request.user)
         def revalidate(fresh):
             nonlocal transfer
-            transfer = find_offer(token)
+            transfer = open_offer(token, request.user)
             get_object_or_404(Event, pk=fresh.pk, registrations__transfers__pk=transfer.pk,
                               makerspace_id=fresh.makerspace_id)
             self.space(fresh.makerspace_id)
         with read_boundary(transfer.registration.event, actor=request.user,
                            command="views_ticketing_claims.TicketTransferAcceptView.get", revalidate=revalidate) as event:
             registration = transfer.registration
-            email = (request.user.email or "").strip().lower()
+            taken = transfer.status == "accepted"
+            matches = taken or (request.user.email or "").strip().lower() == transfer.to_email
             return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id,
                              "makerspace_slug": event.makerspace.slug, "event_title": event.title,
                              "starts_at": event.starts_at, "timezone_name": event.timezone_name,
                              "ticket_type": registration.ticket_type.name if registration.ticket_type_id else "",
-                             "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email,
-                             **(requirements(event, request.user) if email == transfer.to_email
+                             "from_name": _first_name(transfer.from_member), "email_matches": matches,
+                             "registration_id": registration.pk if taken else None,
+                             **(requirements(event, request.user) if matches and not taken
                                 else {"custom_form": None, "host_waiver": None})})
 
     @extend_schema(tags=["Member events"], summary="Accept the ticket: the registration becomes mine",

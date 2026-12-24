@@ -146,6 +146,7 @@ class ClaimPreviewSerializer(serializers.Serializer):
     ticket_type = serializers.CharField(allow_blank=True)
     from_name = serializers.CharField()
     email_matches = serializers.BooleanField()
+    registration_id = serializers.IntegerField(allow_null=True, help_text="Set once I took this place through this link.")
     custom_form = serializers.JSONField(required=False, allow_null=True,
                                         help_text="Ticket transfers only: questions the new holder answers.")
     host_waiver = serializers.DictField(required=False, allow_null=True,

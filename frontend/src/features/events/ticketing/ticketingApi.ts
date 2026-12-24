@@ -48,6 +48,8 @@ export type OrderRequest = {
 };
 export type ClaimPreview = { event_id: number; makerspace_id: number; makerspace_slug?: string; event_title: string; starts_at: string; timezone_name?: string;
   ticket_type: string; from_name: string; email_matches: boolean;
+  /** Set once the reader took this place through this link. */
+  registration_id?: number | null;
   /** What the person taking the place still has to accept and answer. */
   custom_form?: VersionedCustomFormSchema; host_waiver?: { id: number; version: string; body: string } | null };
 

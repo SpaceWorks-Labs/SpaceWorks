@@ -97,7 +97,10 @@ def test_recipient_switch_loss_precedes_encrypted_address_broker_preparation_and
         row.refresh_from_db()
         registration = row.registration
         assert (row.status, row.registration_id) == ("claimed", restored.data["registration_id"])
-        assert row.claim_token_digest != token_digest(token)
+        # The link is spent by its status; its taker alone may read or repeat it (screens-05-r2 F4).
+        with pytest.raises(orders_claims.OrderRefused):
+            orders_claims.open_claim(token, world.actor)
+        assert orders_claims.open_claim(token, recipient).pk == row.pk
         action = "event.seat_claimed"
     assert (registration.member_id, registration.email, registration.status) == (recipient.pk, recipient.email, "registered")
     assert AuditLog.objects.filter(makerspace=world.space, action=action).count() == 1

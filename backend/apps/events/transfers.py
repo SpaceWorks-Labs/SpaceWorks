@@ -160,8 +160,23 @@ def find_offer(token):
     return transfer
 
 
+def open_offer(token, user):
+    """The offer this link still makes, or the one `user` already accepted and holds (a retry after a lost answer)."""
+    try:
+        return find_offer(token)
+    except OrderRefused:
+        taken = (EventTicketTransfer.objects.select_related("registration__event__makerspace", "from_member")
+                 .filter(token_digest=token_digest(token), status="accepted", accepted_by=user,
+                         registration__member=user).first() if token and len(str(token)) <= 128 else None)
+        if taken is None:
+            raise
+        return taken
+
+
 def accept(token, *, user, values=None):
-    transfer = find_offer(token)
+    transfer = open_offer(token, user)
+    if transfer.status == "accepted":
+        return transfer.registration
     # The valid bearer establishes link standing. Check metadata prerequisites
     # before reading the encrypted recipient address or consulting its broker.
     event = transfer.registration.event

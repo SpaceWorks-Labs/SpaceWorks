@@ -6,6 +6,8 @@ import pytest
 from apps.accounts import oidc_pinned_http
 from apps.accounts.hosted_idp_config import assert_public_jwks_host
 from apps.accounts.social_jwt import SocialProviderUnavailable
+from apps.admin_api import import_sources_sheets
+from apps.analytics import grafana_client
 from apps.integrations.smtp_validation import peer_address_allowed
 from apps.integrations.webhook_validation import _is_forbidden_address
 
@@ -32,6 +34,23 @@ def test_every_check_refuses_the_address(address, monkeypatch, settings):
         assert_public_jwks_host("https://idp.example.com/keys")
     assert _is_forbidden_address(address)
     assert not peer_address_allowed(ipaddress.ip_address(address))
+    with pytest.raises(import_sources_sheets.SheetImportError):
+        import_sources_sheets._public_addresses("docs.example.com")
+    with pytest.raises(grafana_client.GrafanaUnreachable):
+        grafana_client.check_host("https://grafana.example.com", allow_private=False)
+
+
+@pytest.mark.parametrize("address", ["169.254.169.254", "fd00:ec2::254", "224.0.0.1"])
+def test_the_private_grafana_option_still_refuses_metadata(address, monkeypatch):
+    _answers(monkeypatch, address)
+    with pytest.raises(grafana_client.GrafanaUnreachable):
+        grafana_client.check_host("https://grafana.example.com", allow_private=True)
+
+
+@pytest.mark.parametrize("address", ["10.1.2.3", "127.0.0.1", "fd12::5"])
+def test_the_private_grafana_option_admits_a_private_host(address, monkeypatch):
+    _answers(monkeypatch, address)
+    assert str(grafana_client.check_host("https://grafana.internal", allow_private=True)) == address
 
 
 def test_every_check_accepts_a_public_address(monkeypatch):
@@ -42,3 +61,5 @@ def test_every_check_accepts_a_public_address(monkeypatch):
     assert_public_jwks_host("https://idp.example.com/keys")
     assert not _is_forbidden_address(PUBLIC)
     assert peer_address_allowed(ipaddress.ip_address(PUBLIC))
+    assert [str(found) for found in import_sources_sheets._public_addresses("docs.example.com")] == [PUBLIC]
+    assert str(grafana_client.check_host("https://grafana.example.com", allow_private=False)) == PUBLIC

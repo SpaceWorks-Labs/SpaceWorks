@@ -37,6 +37,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from rest_framework.exceptions import APIException
 
 from apps.core.ascii_int import ascii_int
+from apps.outbound_policy import refusal
 
 logger = logging.getLogger(__name__)
 
@@ -125,8 +126,7 @@ def _public_addresses(host):
     for family, _type, _proto, _name, sockaddr in answers:
         address = ip_address(str(sockaddr[0]).split("%", 1)[0])
         address = getattr(address, "ipv4_mapped", None) or address
-        if (family not in (socket.AF_INET, socket.AF_INET6) or not address.is_global
-                or address.is_multicast or address.is_reserved):
+        if family not in (socket.AF_INET, socket.AF_INET6) or refusal(str(address)):
             raise _fail("sheet_unreachable", "private_address", host=host)
         addresses.append(address)
     if not addresses:

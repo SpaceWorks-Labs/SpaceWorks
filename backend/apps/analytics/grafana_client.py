@@ -15,6 +15,7 @@ from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from apps.outbound_policy import refusal
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ def check_host(base_url, *, allow_private):
         except ValueError:
             raise GrafanaUnreachable("dns_failed") from None
         address = getattr(address, "ipv4_mapped", None) or address
-        if not allow_private and (not address.is_global or address.is_multicast or address.is_reserved):
+        # The private-host option admits a Grafana beside the server; a metadata address never passes.
+        if refusal(str(address), allow_private=allow_private, allow_loopback=allow_private):
             raise GrafanaUnreachable("private_address")
         addresses.append(address)
     return min(addresses, key=lambda address: address.version)

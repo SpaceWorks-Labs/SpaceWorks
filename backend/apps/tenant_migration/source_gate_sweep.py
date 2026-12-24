@@ -10,6 +10,8 @@ own id, but the restore sweep (``apps.backup.tasks_space_restore``) reopens that
 lease has run out.
 """
 
+import logging
+
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -25,6 +27,7 @@ from .source_gate import _lease
 from .source_gate_release import release_failed_run
 
 State = SourceMigrationGate.State
+logger = logging.getLogger(__name__)
 
 
 def release_interrupted_freezes(*, now=None):
@@ -32,13 +35,22 @@ def release_interrupted_freezes(*, now=None):
     released = 0
     closed = SourceMigrationGate.objects.filter(state__in=(State.DRAINING, State.QUIESCED))
     for space_id in list(closed.order_by("pk").values_list("pk", flat=True)):
-        with transaction.atomic():
-            if not try_acquire_exclusive(space_id):
-                continue
-            gate = closed.filter(pk=space_id).first()
-            if gate is not None and _run_is_over(gate, now):
-                released += release_failed_run(_lease(gate))
+        try:
+            with transaction.atomic():
+                if not try_acquire_exclusive(space_id):
+                    continue
+                gate = closed.filter(pk=space_id).first()
+                if gate is not None and _run_is_over(gate, now):
+                    released += release_failed_run(_lease(gate))
+        except Exception:  # one space must not keep every later one frozen; the next sweep tries it again
+            logger.exception("tenant_migration.freeze_release_failed", extra={"makerspace_id": space_id})
     return released
+
+
+def hold_freeze_of(makerspace_id, owner_id):
+    """Take the lock ``release_run_of`` needs, if this run still freezes the space. False: it is still at work."""
+    frozen = owner_id is not None and SourceMigrationGate.objects.filter(pk=makerspace_id, owner_id=owner_id).exists()
+    return not frozen or try_acquire_exclusive(makerspace_id)
 
 
 def release_run_of(makerspace_id, owner_id):

@@ -243,6 +243,37 @@ def test_the_sweep_leaves_a_freeze_no_known_run_made(owner_run, failed_move):
     assert source_gate_sweep._run_is_over(_gate(), timezone.now()) is failed_move
 
 
+def test_one_space_that_cannot_be_released_does_not_keep_the_others_frozen(monkeypatch):
+    """B08-r2 F6."""
+    closed = Mock()
+    closed.order_by.return_value.values_list.return_value = [1, 2]
+    closed.filter.side_effect = lambda pk: Mock(first=lambda: SimpleNamespace(pk=pk))
+    monkeypatch.setattr(SourceMigrationGate, "objects", Mock(filter=lambda **_k: closed))
+    monkeypatch.setattr(source_gate_sweep.transaction, "atomic", lambda: nullcontext())
+    monkeypatch.setattr(source_gate_sweep, "try_acquire_exclusive", lambda _pk: True)
+    monkeypatch.setattr(source_gate_sweep, "_run_is_over", lambda _gate, _now: True)
+    monkeypatch.setattr(source_gate_sweep, "_lease", lambda gate: gate.pk)
+
+    def release(pk):
+        if pk == 1:
+            raise RuntimeError("broken row")
+        return True
+
+    monkeypatch.setattr(source_gate_sweep, "release_failed_run", release)
+    assert source_gate_sweep.release_interrupted_freezes() == 1
+
+
+@pytest.mark.parametrize("owner,frozen,lock,held", [
+    (None, True, False, True), (OWNER, False, False, True), (OWNER, True, True, True), (OWNER, True, False, False),
+])
+def test_a_new_attempt_waits_only_for_an_earlier_run_that_is_still_at_work(monkeypatch, owner, frozen, lock, held):
+    rows = Mock()
+    rows.filter.return_value.exists.return_value = frozen
+    monkeypatch.setattr(SourceMigrationGate, "objects", rows)
+    monkeypatch.setattr(source_gate_sweep, "try_acquire_exclusive", lambda _pk: lock)
+    assert source_gate_sweep.hold_freeze_of(7, owner) is held
+
+
 def test_the_artifact_sweep_runs_the_freeze_sweep():
     import inspect
 

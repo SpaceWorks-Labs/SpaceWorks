@@ -27,11 +27,12 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, ValidationError
 
-from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
 from .move_window import require_move_window, require_window_still_open
+from .source_gate_sweep import hold_freeze_of, release_run_of
 
 Status = SelfHostMoveRequest.Status
 
@@ -136,11 +137,15 @@ def start_export(actor, move, recipient):
     try:
         with transaction.atomic():
             # A failed export may be run again with a (possibly new) target key.
+            earlier = SelfHostMoveRequest.objects.filter(pk=move.pk).values_list("export_attempt", flat=True).first()
+            if not hold_freeze_of(move.makerspace_id, earlier):
+                raise MoveConflict("move_export_finishing", gettext(
+                    "The last export of this space is still finishing. Try again in a few minutes."))
             locked = _locked(move, Status.APPROVED, Status.FAILED)
+            release_run_of(locked.makerspace_id, earlier)  # the new attempt replaces the only name it had
             locked.status, locked.recipient_fingerprint, locked.failure_code = Status.EXPORTING, fingerprint, ""
             locked.export_attempt = attempt = uuid.uuid4()
-            locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "export_attempt",
-                                       "updated_at"])
+            locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "export_attempt", "updated_at"])
             audit.record(actor, "selfhost_move.export_started", makerspace=locked.makerspace, target=locked,
                          meta={"status": locked.status, "recipient_fingerprint": fingerprint})
             transaction.on_commit(lambda: _dispatch(locked.pk, value, actor.pk, attempt))
@@ -244,7 +249,6 @@ def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None, cla
 def discard_artifact(actor, move):
     _require_superadmin(actor)
     with transaction.atomic():
-        from apps.core.lock_order import lock_makerspaces
         lock_makerspaces((move.makerspace_id,), role="lock_only")
         locked = SelfHostMoveRequest.objects.select_for_update().get(pk=move.pk)
         _delete_artifact(locked, actor, makerspace=locked.makerspace)

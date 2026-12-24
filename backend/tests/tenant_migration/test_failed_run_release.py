@@ -10,9 +10,10 @@ from django.utils import timezone
 from apps.accounts import pii_access
 from apps.audit.models import AuditLog
 from apps.data_export.models import DataExportJob
-from apps.tenant_migration import services_export_job, source_gate
+from apps.tenant_migration import selfhost_move, services_export_job, source_gate
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE, _new_lock_connection
 from apps.tenant_migration.models import SourceMigrationGate, TenantDumpCapture
+from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from apps.tenant_migration.models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
 from apps.tenant_migration.source_gate_release import release_failed_run
 from apps.tenant_migration.source_gate_sweep import release_interrupted_freezes
@@ -114,3 +115,26 @@ def test_the_sweep_fails_a_killed_capture_and_keeps_a_finished_export_frozen():
     assert capture.status == TenantDumpCapture.Status.FAILED
     assert SourceMigrationGate.objects.get(pk=captured.pk).state == State.OPEN
     assert SourceMigrationGate.objects.get(pk=exported.pk).state == State.DRAINING
+
+
+def test_a_new_move_attempt_ends_the_freeze_the_earlier_one_left(monkeypatch):
+    """B08-r2 F6: the new attempt replaces the only record that names the earlier freeze."""
+    space, actor, earlier = make_space("second-attempt"), make_actor(), uuid.uuid4()
+    pii_access.open_grant(actor, space, "Exporting the space for its move")
+    monkeypatch.setattr(selfhost_move, "canonical_one_shot_recipient", lambda _raw: ("age1x", "f" * 16))
+    monkeypatch.setattr(selfhost_move, "_dispatch", lambda *_a: None)
+    move = SelfHostMoveRequest.objects.create(
+        makerspace=space, status=SelfHostMoveRequest.Status.FAILED, export_attempt=earlier)
+    source_gate.claim(space, actor, owner_id=earlier)
+    holder = _new_lock_connection()
+    try:
+        with holder.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [SOURCE_GATE_LOCK_NAMESPACE, space.pk])
+        with pytest.raises(selfhost_move.MoveConflict) as refused:
+            selfhost_move.start_export(actor, move, "age1x")
+        assert refused.value.code == "move_export_finishing"
+    finally:
+        holder.close()
+    started = selfhost_move.start_export(actor, move, "age1x")
+    assert started.export_attempt != earlier
+    assert SourceMigrationGate.objects.get(pk=space.pk).state == State.OPEN

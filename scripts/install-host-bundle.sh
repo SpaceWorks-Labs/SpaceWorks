@@ -30,6 +30,7 @@ host_bundle_files() {
     scripts/installer/external-db-dump.py scripts/installer/external-restore-db.py
     scripts/switch-services.sh
     scripts/backup-now.sh
+    scripts/move-space.sh
     scripts/installer/operator-commands.sh
     scripts/installer/restore-terminal.py scripts/installer/retention-receipts.py
     scripts/installer/retention.sh

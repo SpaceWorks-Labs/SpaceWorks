@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
 import type { GroupingDimension, SmartCondition } from "./groupingsApi";
 import { SmartGroupsPanel } from "./SmartGroupsPanel";
 import { smartRuleLines } from "./smartRuleText";
@@ -30,9 +31,8 @@ it("describes every kind of rule in words, never by id (screens-04 F26)", () => 
 it("a saved group shows its rules, and a question is chosen by its wording", async () => {
   request.mockImplementation(async (path, init) => {
     if (init?.method === "POST") return {} as never;
-    if (path.endsWith("/membership-admission")) return { application_schema: [
-      { id: "q_trade", label: "Your trade", type: "single_choice", options: ["wood", "metal"], required: false },
-      { id: "q_ok", label: "Agree?", type: "yes_no", options: [], required: false }] } as never;
+    if (path.endsWith("/smart-groups/questions")) return [
+      { id: "q_trade", label: "Your trade", options: [{ value: "wood", label: "wood" }, { value: "metal", label: "metal" }] }] as never;
     return [{ id: 5, name: "Locals", description: "", definition, archived: false, created_at: "x", updated_at: "x" }] as never;
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SmartGroupsPanel makerspaceId={7} dimensions={dimensions} /></QueryClientProvider>);
@@ -42,10 +42,27 @@ it("a saved group shows its rules, and a question is chosen by its wording", asy
   const form = within(screen.getByRole("form", { name: "New smart group" }));
   fireEvent.change(form.getByLabelText("Smart group name"), { target: { value: "Metal people" } });
   fireEvent.change(form.getByLabelText("Condition"), { target: { value: "answer" } });
-  expect(form.queryByRole("option", { name: "Agree?" })).toBeNull();
   fireEvent.change(form.getByLabelText("Question"), { target: { value: "q_trade" } });
   fireEvent.change(form.getByLabelText("Answer"), { target: { value: "metal" } });
   fireEvent.click(form.getByRole("button", { name: "Save smart group" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspaces/7/smart-groups", { method: "POST",
     body: JSON.stringify({ name: "Metal people", definition: { all: [{ field: "answer", key: "q_trade", op: "eq", value: "metal" }] } }) }));
+});
+
+it.each([403, 500])("a %s on the questions is an error, not an empty form, and no rule shows a stored key (screens-04-r2 F3)", async status => {
+  let answer = () => { throw new StructuredApiError(status, { detail: "Not now." }); };
+  request.mockImplementation(async path => {
+    if (path.endsWith("/smart-groups/questions")) return answer() as never;
+    return [{ id: 5, name: "Locals", description: "", definition, archived: false, created_at: "x", updated_at: "x" }] as never;
+  });
+  const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SmartGroupsPanel makerspaceId={7} dimensions={dimensions} /></QueryClientProvider>);
+  expect(await screen.findByText("The answer to a question you cannot see is “wood”")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "answer" } });
+  expect(await screen.findByRole("option", { name: "The questions could not be loaded" })).toBeInTheDocument();
+  expect(screen.queryByText("The application form has no question to match")).toBeNull();
+  expect(container).not.toHaveTextContent("q_trade");
+  if (status === 403) { expect(screen.queryByRole("button", { name: "Retry" })).toBeNull(); return; }
+  answer = (() => [{ id: "q_trade", label: "Your trade", options: [] }]) as never;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("The answer to “Your trade” is “wood”")).toBeVisible();
 });

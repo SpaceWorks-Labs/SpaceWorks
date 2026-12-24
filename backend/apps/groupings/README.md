@@ -17,7 +17,7 @@ Entry points for other apps: `scope.narrow`, `scope.value_in_scope`, `scope.rule
 | Route group | Routes | Who may call it |
 | --- | --- | --- |
 | `/api/v1/admin/makerspaces/{makerspace_id}/grouping-dimensions` | 5 | staff action, per route: see the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/smart-groups` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/smart-groups` | 6 | staff action, per route: see the view |
 | `/api/v1/admin/makerspaces/{makerspace_id}/grouping-values` | 3 | staff action, per route: see the view |
 | `/api/v1/admin/makerspaces/{makerspace_id}/eligibility` | 2 | staff with `MANAGE_MAKERSPACE` |
 | `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 1 | staff action, per route: see the view |

@@ -118,6 +118,17 @@ class SmartGroupSerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField()
 
 
+class SmartQuestionOptionSerializer(serializers.Serializer):
+    value = serializers.CharField(help_text="What a rule compares with.")
+    label = serializers.CharField()
+
+
+class SmartQuestionSerializer(serializers.Serializer):
+    id = serializers.CharField(help_text="The `key` of an `answer` rule.")
+    label = serializers.CharField()
+    options = SmartQuestionOptionSerializer(many=True)
+
+
 class SmartGroupPreviewSerializer(serializers.Serializer):
     count = serializers.IntegerField(help_text="Members that match and the caller may see.")
     membership_ids = serializers.ListField(child=serializers.IntegerField(), help_text="At most the first 50 ids.")

@@ -18,6 +18,8 @@ export type SmartCondition =
   | { field: string; op: string; value?: unknown; key?: string; dimension?: number };
 export type SmartGroup = { id: number; name: string; description: string; definition: SmartCondition; archived: boolean;
   created_at: string; updated_at: string };
+/** A join-form question a rule can match, in the words of the form. */
+export type SmartQuestion = { id: string; label: string; options: { value: string; label: string }[] };
 /** A value the signed-in member holds in a dimension the space asks on the join form (read-only). */
 export type MyGrouping = { dimension_id: number; dimension: string; value_id: number; value: string };
 export type ActivityRow = { id: number; actor: number | null; actor_display: string | null; action: string; action_label: string;
@@ -62,6 +64,7 @@ export const groupingsApi = {
   restoreSmartGroup: (id: number, groupId: number) =>
     staffRequest<SmartGroup>(`${space(id)}/smart-groups/${groupId}/restore`, { method: "POST" }),
   smartGroups: (id: number, archived = false) => staffRequest<SmartGroup[]>(`${space(id)}/smart-groups${archived ? "?archived=1" : ""}`),
+  smartQuestions: (id: number) => staffRequest<SmartQuestion[]>(`${space(id)}/smart-groups/questions`),
   createSmartGroup: (id: number, input: { name: string; description?: string; definition: SmartCondition }) =>
     staffRequest<SmartGroup>(`${space(id)}/smart-groups`, json("POST", input)),
   archiveSmartGroup: (id: number, groupId: number) =>
@@ -94,6 +97,12 @@ export function useGroupingDimensions(makerspaceId: number, enabled = true) {
 export function useSmartGroups(makerspaceId: number, enabled = true) {
   return useQuery({ queryKey: groupingKeys.smart(makerspaceId), queryFn: () => groupingsApi.smartGroups(makerspaceId),
     enabled: enabled && makerspaceId > 0, retry: false });
+}
+
+/** Read with the smart groups' own permission, so a member manager sees the wording without reading the settings. */
+export function useSmartQuestions(makerspaceId: number) {
+  return useQuery({ queryKey: [...groupingKeys.smart(makerspaceId), "questions"], queryFn: () => groupingsApi.smartQuestions(makerspaceId),
+    enabled: makerspaceId > 0, retry: false });
 }
 
 export function useActivity(makerspaceId: number, page: number, filters: ActivityFilters) {

@@ -3,7 +3,7 @@ import { formatCalendarDate } from "../../../lib/format";
 import type { GroupingDimension, SmartCondition } from "./groupingsApi";
 
 type Leaf = Extract<SmartCondition, { field: string }>;
-type Names = { dimensions: GroupingDimension[]; question: (key: string) => string };
+type Names = { dimensions: GroupingDimension[]; question: (key: string) => string | undefined };
 const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : [String(value ?? "")]);
 const days = (value: unknown) => Number(value) || 0;
 
@@ -39,6 +39,10 @@ function leafText(leaf: Leaf, names: Names): string {
     case "age": return ageText(leaf);
     case "answer": {
       const question = names.question(leaf.key ?? "");
+      // Withdrawn, sensitive, still loading or unreadable: say so, never the stored key.
+      if (!question) return leaf.op === "not_empty" ? t`A question you cannot see is answered`
+        : leaf.op === "contains" ? t`The answer to a question you cannot see contains “${ph({ answer: list(leaf.value).join(", ") })}”`
+          : t`The answer to a question you cannot see is “${ph({ answer: list(leaf.value).join(", ") })}”`;
       return leaf.op === "not_empty" ? t`“${question}” is answered`
         : leaf.op === "contains" ? t`The answer to “${question}” contains “${ph({ answer: list(leaf.value).join(", ") })}”`
           : t`The answer to “${question}” is “${ph({ answer: list(leaf.value).join(", ") })}”`;

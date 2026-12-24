@@ -3,10 +3,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText } from "../../../components/ui";
-import { groupingErrorText, groupingKeys, groupingsApi, useSmartGroups, type GroupingDimension, type SmartCondition, type SmartGroup } from "./groupingsApi";
+import { groupingErrorText, groupingKeys, groupingsApi, useSmartGroups, useSmartQuestions, type GroupingDimension, type SmartCondition, type SmartGroup, type SmartQuestion } from "./groupingsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { smartRuleLines } from "./smartRuleText";
-import { useSmartQuestions, type SmartQuestion } from "./smartQuestions";
+import { isRetryable } from "../../../lib/api/errors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Row = { negate: boolean; field: string; dimension: string; value: string; key: string };
 const EMPTY_ROW: Row = { negate: false, field: "grouping", dimension: "", value: "", key: "" };
@@ -25,9 +26,12 @@ export function rowToCondition(row: Row): SmartCondition | null {
   return leaf && row.negate ? { not: leaf } : leaf;
 }
 
-function Builder({ makerspaceId, dimensions, questions }: { makerspaceId: number; dimensions: GroupingDimension[]; questions: SmartQuestion[] }) {
+type Questions = { rows: SmartQuestion[]; loading: boolean; error: unknown; retry: () => void };
+
+function Builder({ makerspaceId, dimensions, questions: { rows: questions, loading, error, retry } }: { makerspaceId: number; dimensions: GroupingDimension[]; questions: Questions }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
+  useUnsavedWork(name !== "");
   const [mode, setMode] = useState<"all" | "any">("all");
   const [rows, setRows] = useState<Row[]>([EMPTY_ROW]);
   const items = rows.map(rowToCondition);
@@ -69,8 +73,8 @@ function Builder({ makerspaceId, dimensions, questions }: { makerspaceId: number
           <select className="desk-input" value={row.value} onChange={event => set(index, { value: event.target.value })}>
             <option value="">{t`Choose…`}</option><option value="active">{t`Active`}</option><option value="revoked">{t`Revoked`}</option></select></label> : <>
           {row.field === "answer" ? <label className="grid gap-1 text-sm">{t`Question`}
-            <select className="desk-input" value={row.key} onChange={event => set(index, { key: event.target.value, value: "" })}>
-              <option value="">{questions.length ? t`Choose…` : t`The application form has no question to match`}</option>
+            <select className="desk-input" value={row.key} disabled={!questions.length} onChange={event => set(index, { key: event.target.value, value: "" })}>
+              <option value="">{questions.length ? t`Choose…` : loading ? t`Loading questions…` : error ? t`The questions could not be loaded` : t`The application form has no question to match`}</option>
               {questions.map(question => <option key={question.id} value={question.id}>{question.label}</option>)}</select></label> : null}
           <label className="grid gap-1 text-sm">{row.field === "answer" ? t`Answer` : t`Number`}
             {options.length ? <select className="desk-input" value={row.value} onChange={event => set(index, { value: event.target.value })}>
@@ -80,6 +84,7 @@ function Builder({ makerspaceId, dimensions, questions }: { makerspaceId: number
         {rows.length > 1 ? <button type="button" className="desk-button" onClick={() => setRows(current => current.filter((_, i) => i !== index))}>{t`Remove`}</button> : null}
       </div>;
     })}
+    {error && rows.some(row => row.field === "answer") ? <ErrorText message={groupingErrorText(error)} onRetry={isRetryable(error) ? retry : undefined} /> : null}
     <div className="flex flex-wrap gap-3">
       <button type="button" className="desk-button" disabled={rows.length >= 10} onClick={() => setRows(current => [...current, EMPTY_ROW])}>{t`Add condition`}</button>
       <button type="submit" className="desk-button-primary min-h-11" disabled={create.isPending || !name.trim() || !complete}>{t`Save smart group`}</button>
@@ -100,7 +105,7 @@ export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: n
   const client = useQueryClient();
   const groups = useSmartGroups(makerspaceId);
   const questions = useSmartQuestions(makerspaceId);
-  const names = { dimensions, question: (key: string) => questions.find(question => question.id === key)?.label ?? key };
+  const names = { dimensions, question: (key: string) => questions.data?.find(question => question.id === key)?.label };
   const [confirm, setConfirm] = useState<SmartGroup | null>(null);
   const archive = useMutation({ mutationFn: (id: number) => groupingsApi.archiveSmartGroup(makerspaceId, id),
     onSuccess: () => { setConfirm(null); void client.invalidateQueries({ queryKey: groupingKeys.smart(makerspaceId) }); } });
@@ -119,6 +124,7 @@ export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: n
       message={t`This removes the smart group from the member register filters until you restore it.`}
       error={archive.error ? new Error(groupingErrorText(archive.error)) : undefined}
       onCancel={() => { setConfirm(null); archive.reset(); }} onConfirm={() => { if (confirm) archive.mutate(confirm.id); }} />
-    <Builder makerspaceId={makerspaceId} dimensions={dimensions} questions={questions} />
+    <Builder makerspaceId={makerspaceId} dimensions={dimensions}
+      questions={{ rows: questions.data ?? [], loading: questions.isPending, error: questions.error, retry: () => void questions.refetch() }} />
   </section>;
 }

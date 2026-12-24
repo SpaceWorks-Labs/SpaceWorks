@@ -2,6 +2,7 @@
 
 * `GET/POST admin/makerspaces/<id>/smart-groups` -- list / create (manage_members).
 * `GET/PATCH admin/makerspaces/<id>/smart-groups/<pk>`; `POST .../archive`, `POST .../restore`.
+* `GET admin/makerspaces/<id>/smart-groups/questions` -- the join-form questions a rule can match (manage_members).
 * `GET admin/makerspaces/<id>/smart-groups/<pk>/preview` -- how many members match, within the caller's own scope.
 
 A smart group is a saved filter, so any member manager may use one; it can never reveal a member outside the
@@ -17,11 +18,12 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
-from apps.groupings import smart, smart_services
+from apps.groupings import smart, smart_questions, smart_services
 from apps.groupings.models import SmartGroup
 from apps.makerspaces import member_unit_scope as unit_scope
 from apps.groupings.serializers import (
     SmartGroupPatchSerializer, SmartGroupPreviewSerializer, SmartGroupSerializer, SmartGroupWriteSerializer,
+    SmartQuestionSerializer,
 )
 
 TAG = "Admin groupings"
@@ -69,6 +71,17 @@ class SmartGroupListView(APIView):
         data.is_valid(raise_exception=True)
         group = smart_services.create_smart_group(request.user, space, **data.validated_data)
         return Response(group_dict(group), status=status.HTTP_201_CREATED)
+
+
+class SmartQuestionListView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=[TAG], summary="List the application questions a smart group can match",
+                   description="Requires manage_members and membership.groupings. Id, wording and choices only; sensitive "
+                               "questions are left out because no rule can match them. Empty while the form is off.",
+                   responses={200: SmartQuestionSerializer(many=True), **ERRORS})
+    def get(self, request, makerspace_id):
+        return Response(smart_questions.smart_questions(staff_space(request.user, makerspace_id, "groupings", MEMBERS)))
 
 
 class SmartGroupDetailView(APIView):

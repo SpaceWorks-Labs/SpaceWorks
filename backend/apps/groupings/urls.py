@@ -5,6 +5,7 @@ from apps.groupings.views_assign import MembershipGroupingsView, StaffGroupingSc
 from apps.groupings.eligibility_views import EligibilityAreaView, EligibilitySettingsView
 from apps.groupings.views_smart import (
     SmartGroupArchiveView, SmartGroupDetailView, SmartGroupListView, SmartGroupPreviewView, SmartGroupRestoreView,
+    SmartQuestionListView,
 )
 from apps.groupings.views_structure import (
     GroupingDimensionArchiveView, GroupingDimensionDetailView, GroupingDimensionListView,
@@ -36,6 +37,7 @@ urlpatterns = [
     path(f"{_SPACE}/staff/<int:membership_id>/grouping-scope", StaffGroupingScopeView.as_view(),
          name="admin-staff-grouping-scope"),
     path(f"{_SPACE}/smart-groups", SmartGroupListView.as_view(), name="admin-smart-groups"),
+    path(f"{_SPACE}/smart-groups/questions", SmartQuestionListView.as_view(), name="admin-smart-questions"),
     path(f"{_SPACE}/smart-groups/<int:pk>", SmartGroupDetailView.as_view(), name="admin-smart-group"),
     path(f"{_SPACE}/smart-groups/<int:pk>/archive", SmartGroupArchiveView.as_view(), name="admin-smart-group-archive"),
     path(f"{_SPACE}/smart-groups/<int:pk>/restore", SmartGroupRestoreView.as_view(),

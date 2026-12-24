@@ -39,7 +39,7 @@ MEMBERSHIP_ROUTES |= frozenset({"finance-accounting-export"})
 # `membership.grouping_scoped_staff` switch; none is delegable.
 MEMBERSHIP_ROUTES |= frozenset("""admin-grouping-dimensions admin-grouping-dimension admin-grouping-dimension-archive
 admin-grouping-dimension-restore admin-grouping-value-create admin-grouping-value admin-grouping-value-archive
-admin-grouping-value-restore admin-membership-groupings admin-staff-grouping-scope admin-smart-groups admin-smart-group
+admin-grouping-value-restore admin-membership-groupings admin-staff-grouping-scope admin-smart-groups admin-smart-questions admin-smart-group
 admin-smart-group-archive admin-smart-group-restore admin-smart-group-preview""".split())
 # screens-04-r2 F2: the "Done by" search of the activity feed, over the reader's own scoped rows; not delegable.
 MEMBERSHIP_ROUTES |= frozenset({"admin-activity-people"})

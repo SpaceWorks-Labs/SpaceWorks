@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 
 type Props = {
   makerspaceId: number; makerspaceSlug: string; registrationId: number; status: string;
-  event: { public_token: string; starts_at: string }; currentTicketTypeId?: number | null;
+  event: { public_token: string; starts_at: string; timezone_name?: string }; currentTicketTypeId?: number | null;
 };
 
 function errorMessage(error: unknown) {
@@ -27,13 +27,13 @@ export function TicketManageActions({ makerspaceId, makerspaceSlug, registration
   const upcoming = Date.parse(event.starts_at) > Date.now();
   if (!confirmed || !upcoming || !makerspaceId) return null;
   return <div className="grid gap-4">
-    <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} />
+    <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} timeZone={event.timezone_name} />
     <ChangeTypeCard makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={registrationId}
       publicToken={event.public_token} currentTicketTypeId={currentTicketTypeId ?? null} />
   </div>;
 }
 
-function TransferCard({ makerspaceId, registrationId }: { makerspaceId: number; registrationId: number }) {
+function TransferCard({ makerspaceId, registrationId, timeZone }: { makerspaceId: number; registrationId: number; timeZone?: string }) {
   const [email, setEmail] = useState("");
   const sending = useRef(false);
   // line-web-02-r3 F1: one key per address, reused on retry, so a lost response never makes a second offer.
@@ -55,7 +55,7 @@ function TransferCard({ makerspaceId, registrationId }: { makerspaceId: number; 
     <Field label={t`Their email address`}><input className="desk-input" type="email" required value={email} disabled={transfer.isPending || transfer.isSuccess}
       onChange={e => setEmail(e.target.value)} autoComplete="email" /></Field>
     {transfer.error ? <ErrorText message={errorMessage(transfer.error)} /> : null}
-    <p role="status" className={transfer.data ? "text-sm text-ink" : "sr-only"}>{transfer.data ? <time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${ph({ dateTime: formatDateTime(transfer.data.expires_at) })}.`}</time> : null}</p>
+    <p role="status" className={transfer.data ? "text-sm text-ink" : "sr-only"}>{transfer.data ? <time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${ph({ dateTime: formatEventDateTime(transfer.data.expires_at, timeZone) })}.`}</time> : null}</p>
     <button type="submit" className="desk-button justify-self-start" disabled={transfer.isPending || transfer.isSuccess || !email.trim()}>
       {transfer.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send the transfer offer`}</button>
   </form></Card>;

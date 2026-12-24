@@ -5,7 +5,7 @@ export type StageScope = { actorId: number; makerspaceId: number; eventId: numbe
 export type StageAssignment = {
   id: number; stage_form_id: number; title: string; version: number;
   state: "scheduled" | "open" | "completed" | "overdue" | "cancelled";
-  due_at: string; opens_at: string; due_revision: number; required: boolean;
+  due_at: string; timezone_name?: string; opens_at: string; due_revision: number; required: boolean;
   pinned_form_revision_id: number; response_id: number; response_version: number; blocked_actions: string[];
   stage_form_version?: number; allowed_actions?: string[]; next_stage_locked_at?: string | null;
 };

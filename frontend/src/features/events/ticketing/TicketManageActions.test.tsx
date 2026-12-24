@@ -53,6 +53,13 @@ async function confirmChange() {
 }
 
 describe("ticket transfer and type change", () => {
+  it("shows the offer's end on the event's clock (screens-05 F14)", async () => {
+    mocks.member.mockResolvedValue({ id: 9, status: "offered", expires_at: "2026-12-01T18:30:00Z" });
+    show({ event: { public_token: "tok", starts_at: future, timezone_name: "Asia/Kolkata" } });
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "friend@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send the transfer offer" }));
+    expect(await screen.findByText(/It expires Dec 2, 2026, 12:00\sAM GMT\+5:30/)).toBeVisible();
+  });
   it("offers the ticket to an email address and shows when the offer expires", async () => {
     mocks.member.mockResolvedValue({ id: 9, status: "offered", expires_at: "2026-12-01T10:00:00Z" });
     show();

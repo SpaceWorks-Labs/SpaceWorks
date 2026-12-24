@@ -30,7 +30,7 @@ export function HackathonApplicationPage({ publicToken, accountId, Fields, onSig
   if (row.state === 'draft' || (editing && row.allowed_actions.includes('edit'))) return <ApplicationEditor context={current} application={row} Fields={Fields} prefill={prefill.data}
     pending={mutation.isPending} error={mutation.error} onSave={(body, draft) => mutation.mutateAsync({
       route: draft ? 'application' : 'application_submit', method: draft ? 'PATCH' : 'POST', body }).then(saved => { setEditing(false); return saved })} />
-  return <ApplicationStatus application={row} pending={mutation.isPending} error={mutation.error}
+  return <ApplicationStatus application={row} timeZone={current.event.timezone_name} pending={mutation.isPending} error={mutation.error}
     onDateReview={body => mutation.mutate({ route: 'application_date_review', body })}
     onRepair={body => mutation.mutate({ route: 'application_submit', body })}
     onReapply={() => { if (row.state === 'submitted') { setEditing(true); return }; mutation.mutate({ route: 'application', method: 'PATCH', body: { expected_version: row.version,

@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from '@tanstack/react-query'
 import { Clock, Users } from 'lucide-react'
@@ -14,8 +14,17 @@ import { HostConsentRepair } from './HostConsentRepair'
 import type { Application } from './types'
 import { applicationStateLabel } from './labels'
 
-export function ApplicationStatus({ application, pending, error, onAction, onRepair, onReapply, onDateReview }: {
-  application: Application; pending: boolean; error: Error | null
+const saveStateLabel = (state: string) => {
+  switch (state) {
+    case 'pending': return t`Waiting to save`
+    case 'applied': return t`Saved`
+    case 'conflict': return t`Needs your review`
+    default: return t`Not saved`
+  }
+}
+
+export function ApplicationStatus({ application, timeZone, pending, error, onAction, onRepair, onReapply, onDateReview }: {
+  application: Application; /** The event's zone: the reply deadline is read on its clock. */ timeZone?: string; pending: boolean; error: Error | null
   onDateReview: (body: Record<string, unknown>) => void
   onRepair: (body: Record<string, unknown>) => void; onReapply: () => void
   onAction: (action: 'accept' | 'decline' | 'waitlist' | 'withdraw') => void
@@ -34,7 +43,7 @@ export function ApplicationStatus({ application, pending, error, onAction, onRep
         <p className="mt-1 text-sm text-muted">{offered ? t`Reply before the deadline. Offers can exceed the number of confirmed seats; a seat is reserved when your RSVP completes.`
           : application.state === 'submitted' ? t`Your application is with the event team. A decision appears here after it is released.`
           : application.state === 'waitlisted' ? t`You are on the waitlist. We will let you know when a place can be offered.` : t`Your latest application state is shown above.`}</p>
-        {application.rsvp_due_at ? <p className="mt-2 text-sm">{t`Reply by ${ph({ dateTime: formatDateTime(application.rsvp_due_at) })}.`}</p> : null}
+        {application.rsvp_due_at ? <p className="mt-2 text-sm">{t`Reply by ${ph({ dateTime: formatEventDateTime(application.rsvp_due_at, timeZone) })}.`}</p> : null}
       </div></div></Card>
       <AnswerDateReview application={application} pending={pending} onReview={onDateReview} />
       <HostConsentRepair application={application} pending={pending} onRepair={onRepair} />
@@ -57,7 +66,7 @@ export function ApplicationStatus({ application, pending, error, onAction, onRep
         confirm: { title: t`Withdraw your application?`, message: t`The organisers stop reviewing it and any place offered to you is released. This cannot be undone.`, confirmLabel: t`Withdraw application` },
         onClick: () => onAction('withdraw') }} /></span> : null}
       {showPrice && application.admission.quote ? <p className="text-sm text-ink">{t`Ticket quote: ${ph({ money: formatMoney(application.admission.quote.amount, application.admission.quote.currency) })}. Charges are recorded when your place is confirmed.`}</p> : null}
-      <p role="status" className={application.save_intent ? "text-sm text-muted" : "sr-only"}>{application.save_intent ? <>{t`Saved details: ${ph({ state: intent.data?.state ?? application.save_intent.state })}.`}{['conflict', 'failed'].includes(intent.data?.state ?? '') ? <>{" "}{t`Your application succeeded. Review your Saved details to resolve the separate save.`}</> : null}</> : null}</p>
+      <p role="status" className={application.save_intent ? "text-sm text-muted" : "sr-only"}>{application.save_intent ? <>{t`Saved details: ${ph({ state: saveStateLabel(intent.data?.state ?? application.save_intent.state) })}.`}{['conflict', 'failed'].includes(intent.data?.state ?? '') ? <>{" "}{t`Your application succeeded. Review your Saved details to resolve the separate save.`}</> : null}</> : null}</p>
       {intent.error ? <ErrorText message={t`Your application succeeded. Saved-detail status is temporarily unavailable.`} /> : null}
     </div>} />
 }

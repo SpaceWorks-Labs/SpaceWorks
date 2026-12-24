@@ -1,4 +1,5 @@
-import { formatDateTime, formatList } from "../../../lib/format";
+import { formatList } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t, ph } from "@lingui/core/macro";
 import { useState } from "react";
@@ -26,7 +27,7 @@ export function StageForms({ scope, onOpen }: { scope: StageScope; onOpen: (resp
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <h2 className="font-semibold">{row.title}</h2><p>{stageAssignmentStateLabel(stageDueState(row, now))} · {row.required ? t`Required` : t`Optional`}</p>
-      <p className="text-sm text-muted"><time dateTime={row.due_at}>{t`Due ${ph({ dateTime: formatDateTime(row.due_at) })}`}</time></p>
+      <p className="text-sm text-muted"><time dateTime={row.due_at}>{t`Due ${ph({ dateTime: formatEventDateTime(row.due_at, row.timezone_name) })}`}</time></p>
       {row.blocked_actions.length ? <p className="text-sm">{t`Required before: ${ph({ actions: formatList(row.blocked_actions.map(stageBlockedActionLabel)) })}.`}</p> : null}
       <button className="desk-button min-h-11" type="button" onClick={() => onOpen(row.response_id)}>{t`Open ${ph({ title: row.title })}`}</button>
     </article>) }} />;

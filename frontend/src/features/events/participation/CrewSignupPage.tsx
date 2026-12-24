@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -13,7 +13,7 @@ import { ownSavedDetails } from "../../accountSavedDetails/api";
 const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
 type Crew = { id: number; version: number; crew_role: string; state: string; show_publicly: boolean };
-type State = { event_id: number; event_title: string; starts_at: string; open: boolean; approval_required: boolean; crew: Crew | null };
+type State = { event_id: number; event_title: string; starts_at: string; timezone_name?: string; open: boolean; approval_required: boolean; crew: Crew | null };
 
 
 /** The crew sign-up link (#128 C-36). A crew place is free; dietary needs stay private (#28). */
@@ -48,7 +48,7 @@ export function CrewSignupPage() {
   const data = state.data, live = data.crew && ["applied", "approved"].includes(data.crew.state);
   return <div className="mx-auto grid max-w-xl gap-4 p-4">
     <h1 className="font-display text-2xl text-ink">{t`Join the crew`}</h1>
-    <p className="text-ink">{data.event_title}, {formatDateTime(data.starts_at)}</p>
+    <p className="text-ink">{data.event_title}, {formatEventDateTime(data.starts_at, data.timezone_name)}</p>
     {signup.error || withdraw.error ? <ErrorText message={(signup.error ?? withdraw.error)!.message} /> : null}
     {data.crew ? <Card><div className="flex flex-wrap items-center justify-between gap-3">
       <StatusBadge status={data.crew.state} label={labels[data.crew.state] ?? data.crew.state} />

@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { ConfirmDialog } from "../../../components/ui";
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
@@ -56,7 +56,7 @@ function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: {
   const blocked = closed || uploads.busy;
   const canSave = response.allowed_actions?.some(action => action === "save" || action === "stage_save") === true;
   const canSubmit = response.allowed_actions?.some(action => action === "submit" || action === "stage_submit") === true;
-  return <FormPageLayout header={{ title: response.assignment.title, subtitle: t`Due ${ph({ dateTime: formatDateTime(response.assignment.due_at) })}` }}
+  return <FormPageLayout header={{ title: response.assignment.title, subtitle: t`Due ${ph({ dateTime: formatEventDateTime(response.assignment.due_at, response.assignment.timezone_name) })}` }}
     state={{ status: "ready" }} submit={{ label: response.selected_revision ? t`Resubmit form` : t`Submit form`, onClick: () => submit(true), pending: mutation.isPending,
       disabled: blocked || !canSubmit, disabledReason: uploads.busy ? t`Wait for files to finish checking.` : t`Submission is unavailable. Ask the organizer if you need an extension.` }}
     form={<div className="grid gap-5">

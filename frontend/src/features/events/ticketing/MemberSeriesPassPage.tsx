@@ -1,4 +1,3 @@
-import { formatDateTime } from "../../../lib/format";
 import { ph, plural, t } from "@lingui/core/macro";
 import { formatEventDateTime } from "../formatEventDateTime";
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +72,7 @@ export function MemberSeriesPassPage() {
           <input type="radio" name="pass" value={row.id} checked={selected === row.id} onChange={() => setChoice(row.id)} />
           <span className="grid gap-0.5"><span className="font-semibold">{row.name}</span>
             <span className="text-muted">{chargesOn && Number(row.amount) ? formatPrice(row.amount, row.currency) : t`Free`}</span>
-            {row.sales_end_at ? <span className="text-muted">{t`On sale until ${ph({ dateTime: formatDateTime(row.sales_end_at) })}`}</span> : null}</span>
+            {row.sales_end_at ? <span className="text-muted">{t`On sale until ${ph({ dateTime: formatEventDateTime(row.sales_end_at, row.covered_dates?.[0]?.timezone_name) })}`}</span> : null}</span>
         </label>)}
       </fieldset> : null}
       {covered.length ? <section className="grid gap-1 text-sm text-ink" aria-labelledby="pass-covered-dates">

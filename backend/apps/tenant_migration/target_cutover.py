@@ -8,6 +8,7 @@ from apps.accounts.models import User
 from apps.audit import services as audit
 
 from . import target_state
+from .archive_abort import lock_archive, refuse_aborted_archive, require_no_other_copy
 from .import_run_lock import import_run_lock
 from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
@@ -50,6 +51,7 @@ def activate_target(*, pairing, import_job, receipt_envelope, actor):
 
 @transaction.atomic
 def _activate_target_transaction(*, pairing, import_job, receipt_envelope, actor):
+    lock_archive(pairing.archive_digest)
     pairing, job, target = _lock_target_scope(pairing, import_job)
     _require_activation_ready(job)
     receipt = verify_and_persist_peer_receipt(
@@ -68,6 +70,7 @@ def _activate_target_transaction(*, pairing, import_job, receipt_envelope, actor
             )
         return persisted_envelope(receipt)
 
+    refuse_aborted_archive(pairing.archive_digest)
     from apps.makerspaces.loan_context_generations import rotate
     from apps.data_export.loan_context_integrity import validate_loan_context_import
     validate_loan_context_import(target.pk)
@@ -126,6 +129,7 @@ def abort_target(*, pairing, import_job, actor):
 
 @transaction.atomic
 def _abort_target_transaction(*, pairing, import_job, actor):
+    lock_archive(pairing.archive_digest)
     pairing, _job, target = _lock_target_scope(pairing, import_job)
     existing = MigrationReceipt.objects.filter(
         pairing=pairing,
@@ -138,6 +142,7 @@ def _abort_target_transaction(*, pairing, import_job, actor):
                 "The abort receipt exists without an aborted target."
             )
         return persisted_envelope(existing)
+    require_no_other_copy(pairing)
     if target_state.transition_target(
         target.pk, target_state.IMPORTING, target_state.ABORTED
     ) != 1:

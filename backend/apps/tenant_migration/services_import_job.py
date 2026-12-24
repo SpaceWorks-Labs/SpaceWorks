@@ -81,7 +81,11 @@ def submit_identity_decisions(*, actor, job, decisions):
 @transaction.atomic
 def claim_import_job(*, actor, job, target_identity=None, offline=False):
     """Move a ready import to its single runnable state under a row lock."""
+    from .archive_abort import lock_archive, refuse_aborted_archive
+
     _require_superadmin(actor)
+    lock_archive(job.source_archive_digest)
+    refuse_aborted_archive(job.source_archive_digest)
     locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
     if locked.status != TenantImportJob.Status.READY:
         from .protocol_errors import ImportStateError

@@ -13,7 +13,7 @@ from apps.audit.models import AuditLog
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import cutover
 from apps.tenant_migration.import_job_cleanup import cleanup_expired_import_jobs
-from apps.tenant_migration.models import MigratedOutHandoff, SourceMigrationGate, TenantImportJob
+from apps.tenant_migration.models import MigratedOutHandoff, MigrationReceipt, SourceMigrationGate, TenantImportJob
 from apps.tenant_migration.models_import_job import ImportIdentityDecision
 from apps.tenant_migration.protocol_errors import ImportStateError, ReceiptReplayError, TransitionConflictError
 from tests.accounts.reauth_helpers import session_token
@@ -103,19 +103,25 @@ def test_a_failed_import_that_has_a_space_is_aborted_too():
     assert job.target_makerspace.lifecycle_state == "aborted"
 
 
-@pytest.mark.parametrize("state, offline, refused", [
-    ("active", False, True), ("active", True, True), ("importing", True, True), ("importing", False, False)])
-def test_no_abort_while_another_copy_of_the_archive_is_or_can_go_live(state, offline, refused):
-    actor = superadmin(f"undo-copy-{state}-{offline}")
+@pytest.mark.parametrize("own_space", [False, True])
+@pytest.mark.parametrize("state, status, offline, refused", [
+    ("active", Status.COMPLETED, True, True), ("active", Status.COMPLETED, False, True),
+    ("suspended", Status.COMPLETED, True, True), (None, Status.MATERIALIZING, True, True),
+    ("importing", Status.FINALIZING, True, True), ("importing", Status.COMPLETED, True, False),
+    ("importing", Status.FAILED, True, False), ("aborted", Status.COMPLETED, True, False),
+])
+def test_no_abort_while_another_copy_of_the_archive_is_live_or_running(own_space, state, status, offline, refused):
+    actor = superadmin("undo-copy")
     pairing, _source, _key = target_pairing(actor)
-    job = _spaceless(pairing, Status.FAILED)
-    copy = Makerspace.objects.create(name="Copy", slug=f"undo-copy-{state}-{offline}".lower(), lifecycle_state=state)
+    job = import_job(pairing) if own_space else _spaceless(pairing, Status.FAILED)
+    copy = state and Makerspace.objects.create(name="Copy", slug="undo-copy", lifecycle_state=state)
     TenantImportJob.objects.create(
-        source_archive_digest=pairing.archive_digest, target_makerspace=copy, status=Status.COMPLETED,
+        source_archive_digest=pairing.archive_digest, target_makerspace=copy, status=status,
         run_request={"offline": offline}, expires_at=timezone.now() + timedelta(days=1))
     if refused:
         with pytest.raises(TransitionConflictError):
             cutover.abort_target(pairing=pairing, import_job=job, actor=actor)
+        assert not MigrationReceipt.objects.filter(pairing=pairing).exists()
     else:
         assert cutover.abort_target(pairing=pairing, import_job=job, actor=actor)
 

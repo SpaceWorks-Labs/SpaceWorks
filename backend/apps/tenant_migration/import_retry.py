@@ -15,6 +15,7 @@ from apps.audit import services as audit
 from apps.backup.digests import sha256_file
 
 from . import object_storage
+from .archive_abort import refuse_aborted_archive
 from .import_run_lock import import_run_lock
 from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
@@ -36,6 +37,7 @@ def retry_import(actor, job_id, archive, sha256, *, activate=True):
         sha256_file(archive), sha256
     ):
         raise SelfHostImportError("archive_mismatch", gettext("This is not the archive that import was started with."))
+    refuse_aborted_archive(sha256)
     if job.status not in (Status.FAILED, Status.MATERIALIZING, Status.FINALIZING, Status.COMPLETED):
         raise nothing_to_retry()
     if job.status == Status.FAILED:

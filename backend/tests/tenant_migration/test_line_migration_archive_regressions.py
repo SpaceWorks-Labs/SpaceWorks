@@ -292,13 +292,14 @@ def test_unprivileged_cli_import_creates_no_copy(tmp_path, settings):
 
 
 def test_cli_import_cleans_up_copy_if_admission_refuses(tmp_path, settings, monkeypatch):
-    from apps.tenant_migration import services_import_job, services_import_staging
+    from apps.tenant_migration import selfhost_move_import, services_import_job, services_import_staging
     from apps.tenant_migration.selfhost_move_import import import_selfhost_move
 
     archive = tmp_path / "source.age"
     archive.write_bytes(b"archive")
     settings.BACKUP_OPS_DIR = tmp_path
     monkeypatch.setattr(services_import_job, "_require_superadmin", Mock())
+    monkeypatch.setattr(selfhost_move_import, "refuse_aborted_archive", Mock())
 
     def refuse(*, archive_path, **kwargs):
         assert archive_path.read_bytes() == b"archive"

@@ -6,13 +6,12 @@ lock first. ``claim_import_job``, staging, the upload and ``--retry`` all refuse
 """
 
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
 
-from . import target_state
+from .archive_abort import lock_archive, require_no_other_copy
 from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
 from .protocol_errors import TransitionConflictError
@@ -28,6 +27,7 @@ def abort_unfinished_import(*, pairing, actor):
     The import row may be missing: an expired one was deleted before its pairing was made. Its
     number is never given out again, so the promise holds then too.
     """
+    lock_archive(pairing.archive_digest)
     pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
     job = TenantImportJob.objects.select_for_update().filter(pk=pairing.migration_id).first()
     existing = MigrationReceipt.objects.filter(
@@ -67,12 +67,7 @@ def _require_never_live(pairing, job):
     activated = ReceiptConsumption.objects.filter(
         receipt__pairing=pairing, purpose=ReceiptConsumption.Purpose.ACTIVATE_TARGET,
     ).exists()
-    # A hand-carried copy of the same archive activates itself, without a pairing.
-    live_copy = TenantImportJob.objects.filter(
-        Q(target_makerspace__lifecycle_state=target_state.ACTIVE)
-        | Q(target_makerspace__lifecycle_state=target_state.IMPORTING, run_request__offline=True),
-        source_archive_digest=pairing.archive_digest,
-    ).exists()
-    if activated or live_copy:
+    if activated:
         raise TransitionConflictError(gettext(
-            "A space from this archive is active on this server or can still become active, so its move cannot be aborted."))
+            "This import already went live on this server, so its move cannot be aborted."))
+    require_no_other_copy(pairing)

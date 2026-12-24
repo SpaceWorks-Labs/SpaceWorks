@@ -26,6 +26,7 @@ from django.utils.translation import gettext
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
+from .archive_abort import lock_archive, refuse_aborted_archive
 from .models_import_job import ImportIdentityDecision, TenantImportJob
 
 Resolution = ImportIdentityDecision.IdentityResolution
@@ -66,6 +67,7 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
     from .target_creation import validate_target_identity
 
     _require_superadmin(actor)
+    refuse_aborted_archive(sha256)
     target_identity = validate_target_identity({"slug": slug} if slug is not None else {})
     root = Path(settings.BACKUP_OPS_DIR, "tenant-imports")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -118,6 +120,8 @@ def _activate(job):
     _require_activation_ready(job)
     with transaction.atomic():
         from apps.makerspaces.loan_context_generations import rotate
+        lock_archive(job.source_archive_digest)
+        refuse_aborted_archive(job.source_archive_digest)
         target = lock_makerspace(job.target_makerspace_id, role="lock_only")
         from apps.data_export.loan_context_integrity import validate_loan_context_import
         validate_loan_context_import(target.pk)

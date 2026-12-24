@@ -8972,9 +8972,15 @@ change with chunked upload. It accommodates an 8 MiB chunk, not the legacy whole
   under the row lock before the receipt exists, and run, staging, upload and `--retry` refuse that status). An expired
   import that a pairing names loses its archive and identity decisions but keeps its row until that receipt is signed
   (`import_expiry.py`). If the target is gone for good, `cutover.reopen_source_without_receipt` needs a recent sign-in,
-  the typed name and its own audit action; no other path may reopen a MIGRATED_OUT source without a receipt.
+  the typed name and its own audit action; no other path may reopen a MIGRATED_OUT source without a receipt. A reopened
+  move never hands out its switch-over receipt again (409 `receipt_withdrawn`).
+- **An abort receipt speaks for the archive, not for one import (decision 2269).** `archive_abort.py`: signing, claiming
+  a run, `activate_target` and the hand-carried `_activate` take one transaction lock on the archive's digest before any
+  row lock. Signing refuses while another copy of the archive runs offline or is active or suspended; once a receipt
+  exists, no copy goes live on this server (`archive_aborted`). A new way to activate an import must do the same.
 - **Files of a dead import are deleted only under its run lock (decision 2269).** `import_rollback.rollback_dead_import`
-  takes `import_run_lock`, reads the status again and then deletes; `--retry` and `activate_target` hold the same lock.
+  takes `import_run_lock`, reads the status again and then deletes; `--retry`, `activate_target` and
+  the hand-carried `_activate` hold the same lock.
   A caller that already holds it calls `rollback_import_objects` itself.
 - **Only an unused pause can be ended by hand (decision 2269).** `source_gate_reopen.end_pause` needs the exact fencing
   token and the free exclusive lock, and refuses while an export, restore or cutover runs or an unknown owner's lease

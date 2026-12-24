@@ -24,7 +24,7 @@ export function bookingRefusalText(error: unknown): string | undefined {
     case "space_inactive": return t`This space is switched off, so it can't take bookings or be changed.`;
     case "space_already_inactive": return t`This space is already switched off. The page has been refreshed.`;
     case "machine_under_repair": return t`This machine is out of service for repair at that time. Choose another space or check with the front desk.`;
-    case "machine_tagged_out": return t`This machine is tagged out for safety. It must be cleared before the booking can be approved.`;
+    case "machine_tagged_out": return t`This machine is out of use for safety. It can be booked again once staff release it.`;
     case "booking_quota_reached":
     case "quota_reached": return t`This makerspace has reached its booking allowance. Contact the space for help.`;
     case "machine_retired": return t`The machine behind this space is retired, so it can't be booked.`;

@@ -19,8 +19,8 @@ describe("supervisedErrorMessage", () => {
   });
 
   it("explains a certification refusal, a missing record and a session the member does not lead", () => {
-    expect(supervisedErrorMessage(refusal(403, { detail: "You are not a certified instructor for this machine." })))
-      .toBe("Only an instructor certified on this machine can open a supervised session.");
+    expect(supervisedErrorMessage(refusal(403, { code: "instructor_required", detail: "Any language." })))
+      .toBe("Only staff who run this machine, or someone trained on it, can open a supervised session.");
     expect(supervisedErrorMessage(refusal(404, { detail: "Not found." }))).toBe("That session, machine or account could not be found.");
     expect(supervisedErrorMessage(refusal(403, {}))).toBe("You don't lead this session.");
   });

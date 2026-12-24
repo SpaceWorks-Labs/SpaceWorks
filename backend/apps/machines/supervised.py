@@ -149,7 +149,8 @@ def open_session(machine, instructor, *, event=None, note=""):
     lock_makerspaces((machine.makerspace_id,), role="write")
     machine = Machine.objects.select_for_update(no_key=True).get(pk=machine.pk, makerspace_id=machine.makerspace_id)
     if not may_instruct(instructor, machine):
-        raise PermissionDenied(gettext("Only a certified instructor can open a supervised session."))
+        raise PermissionDenied({"code": "instructor_required", "detail": gettext(
+            "Only staff who run this machine, or someone trained on it, can open a supervised session.")})
     _require_adult_instructor(instructor, machine.makerspace)
     if event is not None and event.makerspace_id != machine.makerspace_id:
         raise ValidationError({"event_id": gettext("Choose an event of this makerspace.")})

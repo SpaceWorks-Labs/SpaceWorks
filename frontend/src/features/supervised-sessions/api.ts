@@ -46,6 +46,7 @@ const errorCopy = (): Record<string, string> => ({
   member_account_required: t`Supervised sessions need a personal account.`,
   feature_disabled: t`Supervised sessions are switched off for this space.`,
   module_disabled: t`Machines are switched off for this space.`,
+  instructor_required: t`Only staff who run this machine, or someone trained on it, can open a supervised session.`,
   instructor_must_be_adult: t`Supervised sessions must be led by an adult instructor.`,
 });
 
@@ -54,7 +55,6 @@ export function supervisedErrorMessage(error: unknown): string {
   if (error instanceof StructuredApiError) {
     const known = error.code ? errorCopy()[error.code] : undefined;
     if (known) return known;
-    if (error.status === 403 && /certified instructor/i.test(error.message)) return t`Only an instructor certified on this machine can open a supervised session.`;
     if (error.status === 404) return t`That session, machine or account could not be found.`;
     if (error.status === 403 && !error.detail) return t`You don't lead this session.`;
   }

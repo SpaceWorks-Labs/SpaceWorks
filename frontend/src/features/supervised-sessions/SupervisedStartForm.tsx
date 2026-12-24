@@ -26,11 +26,12 @@ export function SupervisedStartForm({ makerspaceId, machineId, onOpened }: {
   }}>
     <div className="grid gap-1">
       <h3 id="supervised-start-title" className="title-panel">{t`Start a supervised session`}</h3>
-      <p className="text-sm text-muted">{t`For instructors certified on the machine. People you add may use it while the session is open, and each use is recorded under you.`}</p>
+      <p className="text-sm text-muted">{t`For staff who run the machine and people trained on it. People you add may use it while the session is open, and each use is recorded under you.`}</p>
     </div>
     <div className="grid gap-4 sm:grid-cols-2">
       {machineId ? null : <SupervisedMachineSelect makerspaceId={makerspaceId} value={machine} onChange={next => { setMachine(next); setEvent(""); }} />}
-      <EventPurposePicker makerspaceId={makerspaceId} machineId={target || undefined} value={event} onChange={setEvent} disabled={open.isPending} />
+      {/* Which events a session accepts depends on its machine, so none are offered before one is chosen (decision 2282). */}
+      {target ? <EventPurposePicker makerspaceId={makerspaceId} machineId={target} value={event} onChange={setEvent} disabled={open.isPending} /> : null}
     </div>
     <Field label={t`Note (optional)`}>
       <input className="desk-input" maxLength={300} value={note} onChange={change => setNote(change.target.value)} />

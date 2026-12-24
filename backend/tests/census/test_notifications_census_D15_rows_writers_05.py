@@ -238,7 +238,7 @@ WRITERS = (
     ('apps/machines/supervised.py::add_supervisee', '57d164ce52f06d7e613aec0097e9716137ad646071ad6cfe5610fe7b4d68f79e'),
     ('apps/machines/supervised.py::close_session', '358c36b75017150f56923e8a509352d8d654ef918431d3ed9df57ef03a88a45b'),
     ('apps/machines/supervised.py::end_use', '0c801c0ac8b3f537addb2fd071b6a4517a0714ff02992cbcf7bf754a63711980'),
-    ('apps/machines/supervised.py::open_session', 'e9cdd5725dd1f65ec706feb72257a9aab604782e8eeec1e4c56b1d60dddc88bd'),
+    ('apps/machines/supervised.py::open_session', '0d35e2cf18bbc119f5fd60a9047dd50a21254b113250952b5b5e0c9be55ce141'),
     ('apps/machines/supervised.py::remove_supervisee', 'ca98b028d453cdb97b0047e24d422d8a405b1a129d16fca5ee00aedc0b2978ad'),
     ('apps/machines/supervised.py::start_use', 'd19f5d3dcffa4c89dd832b9d64de9a07dda5091dc3f26091aad6008b8699fe12'),
     ('apps/machines/tagout.py::release', '19c6df40164b9993783ece0a14969e43e2d30b5dd7c334d7ab96f269d68d1ad9'),

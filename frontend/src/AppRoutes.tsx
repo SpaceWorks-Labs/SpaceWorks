@@ -72,6 +72,7 @@ function MemberTabRoute() {
 
 export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landing: ReactNode }) {
   const location = useLocation();
+  const path = location.pathname.replace(/\/+$/, "") || "/";
   let routes: ReactNode;
   if (isProgrammePath(location.pathname)) {
     routes = <ProgrammeRoutes />;
@@ -86,23 +87,23 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/admin/reset-password" element={<ConsolePasswordResetPage />} />
       <Route path="/m/:slug/admin/reset-password" element={<KeyedRoute><ConsolePasswordResetPage /></KeyedRoute>} />
     </Routes>;
-  } else if (location.pathname === "/account/restore" || location.pathname === "/auth/supabase/callback") {
+  } else if (path === "/account/restore" || path === "/auth/supabase/callback") {
     routes = <Routes><Route path="/account/restore" element={<AccountRestorePage />} /><Route path="/auth/supabase/callback" element={<HostedIdpCallbackPage />} /></Routes>;
-  } else if (location.pathname === "/oauth/authorize") {
+  } else if (path === "/oauth/authorize") {
     routes = <Routes><Route path="/oauth/authorize" element={<OAuthConsentPage />} /></Routes>;
-  } else if (location.pathname === "/account/api-access") {
+  } else if (path === "/account/api-access") {
     routes = <Routes><Route path="/account/api-access" element={<PersonalApiAccessPage />} /></Routes>;
-  } else if (location.pathname === "/mfa") {
+  } else if (path === "/mfa") {
     routes = <Routes><Route path="/mfa" element={<MfaAccountPage />} /></Routes>;
-  } else if (location.pathname === "/security/not-me") {
+  } else if (path === "/security/not-me") {
     routes = <Routes><Route path="/security/not-me" element={<NotMePage />} /></Routes>;
-  } else if (location.pathname === "/staff-invitations/accept") {
+  } else if (path === "/staff-invitations/accept") {
     routes = <Routes><Route path="/staff-invitations/accept" element={<StaffInvitationAcceptPage />} /></Routes>;
-  } else if (location.pathname === "/staff/booking-invite") {
+  } else if (path === "/staff/booking-invite") {
     routes = <Routes><Route path="/staff/booking-invite" element={<BookingStaffInvitePage />} /></Routes>;
-  } else if (location.pathname === "/staff/event-invite") {
+  } else if (path === "/staff/event-invite") {
     routes = <Routes><Route path="/staff/event-invite" element={<EventStaffInvitePage />} /></Routes>;
-  } else if (location.pathname === "/member/archived") {
+  } else if (path === "/member/archived") {
     routes = <Routes><Route path="/member/archived" element={<ArchivedPayments />} /></Routes>;
   } else if (location.pathname.startsWith("/unsubscribe/")) {
     routes = <Routes><Route path="/unsubscribe/:token" element={<KeyedRoute><UnsubscribePage /></KeyedRoute>} /></Routes>;
@@ -110,19 +111,17 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
     routes = <Routes><Route path="/pay/:token" element={<KeyedRoute><PayLinkPage /></KeyedRoute>} /></Routes>;
   } else if (location.pathname.startsWith("/organization-invitations/redeem/")) {
     routes = <Routes><Route path="/organization-invitations/redeem/:token" element={<KeyedRoute><OrganizationInvitationRedeemPage /></KeyedRoute>} /></Routes>;
-  } else if (location.pathname === "/display") {
+  } else if (path === "/display") {
     // Decision 307: the paired TV screen. Before every tenant route: it has no tenant until staff claim it.
     routes = <Routes><Route path="/display" element={<SpaceDisplayPage />} /></Routes>;
-  } else if (location.pathname === "/discover/bookings") {
-    routes = <Routes><Route path="/discover/bookings" element={<BookingDiscoverPage />} /></Routes>;
-  } else if (location.pathname === "/discover") {
-    routes = <Routes><Route path="/discover" element={<EventDiscoverPage />} /></Routes>;
-  } else if (location.pathname === "/privacy" || location.pathname === "/terms") {
+  } else if (path === "/discover" || path === "/discover/bookings") {
+    routes = <Routes><Route path="/discover" element={<EventDiscoverPage />} /><Route path="/discover/bookings" element={<BookingDiscoverPage />} /></Routes>;
+  } else if (path === "/privacy" || path === "/terms") {
     routes = <Routes><Route path="/privacy" element={<LegalPage slug="privacy" />} /><Route path="/terms" element={<LegalPage slug="terms" />} /></Routes>;
   } else if (mode === "single") {
     routes = <Routes>
       <Route path="/" element={<FamilyHome />} />
-      <Route path="/m/:slug" element={<KeyedRoute><SingleTenantHome /></KeyedRoute>} />
+      <Route path="/m/:slug/*" element={<SingleTenantHome />} />
       <Route path="/spaces" element={<SpacesPage />} />
       <Route path="/inventory" element={<PublicInventoryRoute />} />
       <Route path="/items/:itemId" element={<KeyedRoute><PublicItemPage /></KeyedRoute>} />

@@ -35,6 +35,14 @@ describe("member travel support page", () => {
     expect(screen.getByRole("button", { name: "Accept award" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Decline award" })).toBeInTheDocument();
   });
+  it("shows the award's own claim deadline after a pause moved it", () => {
+    mocked.data = summary({ award: { id: 3, uuid: "a", version: 1, state: "accepted", amount_minor: 150000, currency: "INR", award_revision: 1,
+      accept_by: "2026-12-05T00:00:00Z", claim_due_at: "2026-12-30T12:00:00Z", accepted_at: "2026-12-01T00:00:00Z", reason_code: "", calculation_snapshot: {} } });
+    render(<Reimbursements scope={scope} {...handlers()} />);
+    const deadline = screen.getByText(/Expense claims are due by/);
+    expect(deadline).toHaveTextContent(/30/);
+    expect(deadline).not.toHaveTextContent(/20 Dec|Dec 20/);
+  });
   it("opens a claim once the award is accepted and shows the payout link and appeal", () => {
     const h = handlers();
     mocked.data = summary({ claim: { id: 9, uuid: "c", version: 4, state: "partially_approved", display_state: "partially_approved",

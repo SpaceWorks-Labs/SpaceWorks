@@ -12,7 +12,7 @@ export type RequestContext = { programme_id: number; programme_version: number; 
 export type GrantRequest = { id: number; uuid: string; version: number; state: string; estimated_total_minor: number; currency: string;
   reason_code: string; reason: string; submission?: RequestSubmission };
 export type Award = { id: number; uuid: string; version: number; state: string; amount_minor: number; currency: string; award_revision: number;
-  accept_by: string; accepted_at: string | null; reason_code: string; calculation_snapshot: Record<string, unknown> };
+  accept_by: string; claim_due_at?: string; accepted_at: string | null; reason_code: string; calculation_snapshot: Record<string, unknown> };
 export type ClaimLine = { line_uuid: string; category: Category; vendor: string; description: string; traveller: string;
   expense_date: string; original_amount_minor: number; original_currency: string; fx_rate: string; rate_date: string;
   rate_source: "manual" | "receipt"; source_note: string; route: ItineraryValue | Record<string, never>;
@@ -32,5 +32,5 @@ export type ProgrammeSummary = { initialized: boolean; enabled?: boolean; curren
   request_closes_at?: string | null; claim_due_at?: string; allowed_categories?: Category[]; exclusions?: string[];
   attendance_required?: boolean; category_limits?: Partial<Record<Category, number>> };
 /** Backend `MemberSummary`. Actions: create_request, submit_request, withdraw_request, accept_award, decline_award, create_claim. */
-export type ReimbursementOverview = { available: boolean; allowed_actions: string[]; programme: ProgrammeSummary;
+export type ReimbursementOverview = { available: boolean; timezone_name?: string; allowed_actions: string[]; programme: ProgrammeSummary;
   request_context: RequestContext | null; request: GrantRequest | null; award: Award | null; claim: ClaimSummary | null };

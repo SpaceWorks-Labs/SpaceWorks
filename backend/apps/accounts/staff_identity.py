@@ -102,8 +102,19 @@ def staff_holder_q(makerspace_id=None, prefix=""):
     return person_q(prefix) & Q(Exists(rows))
 
 
+def holds_organization_seat(user):
+    """Any active organization membership carrying staff actions or a governance seat, whatever the
+    organization's standing. For protecting the account (who may reset it), never for granting."""
+    from apps.organizations.models import OrganizationMembership
+
+    return (OrganizationMembership.objects.filter(user=user, status=OrganizationMembership.Status.ACTIVE)
+            .exclude(granted_actions=[], governance_actions=[]).exists())
+
+
 def has_elevated_authority(user):
-    """Staff role, organization authority or a resource grant anywhere servable."""
+    """Staff role, organization authority or a resource grant anywhere servable.
+
+    Protective (two-step sign-in, merge, password help): a paused organization still counts."""
     if not _live_person(user):
         return False
     if has_staff_role(user):
@@ -111,7 +122,7 @@ def has_elevated_authority(user):
     from apps.accounts import rbac
     from apps.makerspaces.resource_grant_sources import has_authority
 
-    return has_authority(user) or rbac.has_any_org_authority(user)
+    return has_authority(user) or rbac.has_any_org_authority(user, include_paused=True)
 
 
 def actor_ids_for(user):

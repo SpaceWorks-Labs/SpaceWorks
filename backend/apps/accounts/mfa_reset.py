@@ -41,19 +41,18 @@ def _authority_only_in(person, makerspace_id):
     same pattern as ``hardware_requests.permissions``); the binding returns after.
     """
     from apps.tenant_rls.context import bind
-    from apps.tenant_rls.wrapper import release_connections
-    release_connections()
     with bind(None):
         return _authority_only_in_open(person, makerspace_id)
 
 
 def _authority_only_in_open(person, makerspace_id):
-    from apps.accounts.rbac import has_any_org_authority
+    from apps.accounts.staff_identity import holds_organization_seat
     from apps.makerspaces.models import Makerspace, MakerspaceMembership
     from apps.makerspaces.resource_grant_sources import has_authority
     staff_spaces = set(MakerspaceMembership.staff_tracks.filter(user=person, status="active")
                        .values_list("makerspace_id", flat=True))
-    if staff_spaces - {makerspace_id} or has_any_org_authority(person):
+    # A paused organization's rights come back, so they still protect the account they will return to.
+    if staff_spaces - {makerspace_id} or holds_organization_seat(person):
         return False
     elsewhere = Makerspace.objects.exclude(pk=makerspace_id).values_list("pk", flat=True)
     return not has_authority(person, makerspace_ids=elsewhere)

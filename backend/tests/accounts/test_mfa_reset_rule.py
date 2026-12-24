@@ -174,3 +174,41 @@ def test_only_host_rule_is_accepted_without_an_actor(spaces):
     with pytest.raises(mfa_reset.MfaResetNotAllowed):
         mfa_reset.reset(None, target, "No actor", rule=mfa_reset.RULE_SUPERADMIN)
     assert mfa_reset.reset(None, target, "Host recovery", rule=mfa_reset.RULE_HOST) == mfa_reset.RULE_HOST
+
+
+def _through_organization(space, person, *, slug, granted=(), governance=()):
+    from apps.organizations.models import Organization, OrganizationMakerspace, OrganizationMembership
+
+    organization = Organization.objects.create(name=slug.title(), slug=slug)
+    OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="manager")
+    OrganizationMembership.objects.create(organization=organization, user=person, granted_actions=list(granted),
+                                          governance_actions=list(governance))
+    return organization
+
+
+@pytest.mark.parametrize("seat", ["granted", "governance"])
+@pytest.mark.parametrize("standing", ["approved", "suspended", "pending_review"])
+def test_an_organization_seat_still_protects_the_account_while_paused(spaces, seat, standing):
+    """backend-B23 r3 F3: a pause removes what a person may do, not what protects the account."""
+    from apps.accounts import rbac, staff_identity
+    from apps.organizations.governance import GOVERNANCE_ACTIONS
+    from apps.organizations.models import Organization
+
+    a, b = spaces
+    manager = make_staff(a, username="reset-org-manager", password=PASSWORD)
+    person = make_staff(a, username="reset-org-person", password=PASSWORD, role_slug="inventory_manager")
+    assert mfa_reset.rule_for(manager, person, a) == mfa_reset.RULE_SPACE_MANAGER
+    given = ({"granted": [rbac.Action.MANAGE_EVENTS]} if seat == "granted"
+             else {"governance": [sorted(GOVERNANCE_ACTIONS)[0]]})
+    organization = _through_organization(b, person, slug="reset-org", **given)
+    Organization.objects.filter(pk=organization.pk).update(review_status=standing)
+
+    assert mfa_reset.rule_for(manager, person, a) is None
+    with pytest.raises(mfa_reset.MfaResetNotAllowed):
+        mfa_reset.reset(manager, person, "Lost phone", a)
+    root = User.objects.create_superuser("reset-org-root", password=PASSWORD)
+    assert mfa_reset.rule_for(root, person, a) == mfa_reset.RULE_SUPERADMIN
+    if seat == "granted":
+        MakerspaceMembership.staff_tracks.filter(user=person).delete()
+        assert staff_identity.has_elevated_authority(person)  # two-step sign-in stays required
+        assert rbac.can(person, rbac.Action.MANAGE_EVENTS, b.pk) is (standing == "approved")  # nothing is granted

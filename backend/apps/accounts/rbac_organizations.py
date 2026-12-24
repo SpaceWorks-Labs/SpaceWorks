@@ -13,8 +13,10 @@ from .rbac_actions import (
 )
 
 
-def _organization_authority_memberships(actor, *, makerspace_ids=None):
-    """Active organization grants whose linked makerspace may serve traffic."""
+def _organization_authority_memberships(actor, *, makerspace_ids=None, include_paused=False):
+    """Active organization grants whose linked makerspace may serve traffic.
+
+    ``include_paused`` is for checks that PROTECT the person, never for granting."""
     from apps.makerspaces.servability import servable_q
     from apps.organizations.models import OrganizationMembership
 
@@ -33,10 +35,11 @@ def _organization_authority_memberships(actor, *, makerspace_ids=None):
             user=actor,
             status=OrganizationMembership.Status.ACTIVE,
             organization__is_active=True,
-            organization__review_status="approved",  # decision 2250: suspending pauses these rights
         )
         & servable_q("organization__makerspace_links__makerspace")
     )
+    if not include_paused:
+        filters &= Q(organization__review_status="approved")  # decision 2250: suspending pauses these rights
     if makerspace_ids is not None:
         filters &= Q(
             organization__makerspace_links__makerspace_id__in=makerspace_ids
@@ -44,14 +47,14 @@ def _organization_authority_memberships(actor, *, makerspace_ids=None):
     return OrganizationMembership.objects.filter(filters)
 
 
-def has_any_org_authority(actor) -> bool:
+def has_any_org_authority(actor, *, include_paused=False) -> bool:
     """Return whether one indexed query finds any usable organization grant."""
     if actor is None or not getattr(actor, "is_authenticated", False):
         return False
     granted_filter = Q()
     for action in ORGANIZATION_GRANTABLE_ACTIONS:
         granted_filter |= Q(granted_actions__contains=[action])
-    return _organization_authority_memberships(actor).filter(
+    return _organization_authority_memberships(actor, include_paused=include_paused).filter(
         granted_filter
     ).exists()
 

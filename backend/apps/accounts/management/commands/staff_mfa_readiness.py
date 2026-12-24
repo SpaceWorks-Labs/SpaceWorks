@@ -11,7 +11,7 @@ from django.core.management.base import BaseCommand
 from apps.accounts import mfa_policy
 from apps.accounts.models import User
 from apps.accounts.models_mfa_grace import StaffMfaGrace
-from apps.accounts.staff_identity import person_q
+from apps.accounts.staff_identity import holds_organization_seat, person_q
 
 
 class Command(BaseCommand):
@@ -33,7 +33,7 @@ class Command(BaseCommand):
                 slug = row.makerspace.slug if row else "(organization or resource grant)"
                 manager = row is not None and rbac.is_space_manager_identity(person, row.makerspace_id)
                 path = ("superadmin" if manager or len(spaces) != 1 or row is None
-                        or rbac.has_any_org_authority(person) else "superadmin or the space's Space Manager")
+                        or holds_organization_seat(person) else "superadmin or the space's Space Manager")
                 rows.append(f"{slug}\t{person.username}\tgrace ends: {grace}\treset: {path}")
         for line in rows:
             self.stdout.write(line)

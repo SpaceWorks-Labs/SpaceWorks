@@ -16,7 +16,9 @@ function varianceText(session: ShopCashSession) {
 }
 
 /** Cash-up: open the drawer with a float, close it with the counted cash, and a second person confirms the count. */
-export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId: number; canManage: boolean; onLeave: () => void }) {
+export function ShopCashUp({ makerspaceId, canManage, unitLimited = false, onLeave }: {
+  makerspaceId: number; canManage: boolean; unitLimited?: boolean; onLeave: () => void;
+}) {
   const client = useQueryClient();
   const [float, setFloat] = useState("");
   const [counted, setCounted] = useState("");
@@ -70,7 +72,8 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
     ? { label: t`Open the drawer`, onClick: () => open.mutate(), pending: open.isPending, disabled: !floatValid, disabledReason: floatValid ? undefined : t`Enter the opening float.` }
     : step === "count"
       ? { label: t`Close and record the count`, onClick: () => close.mutate(), pending: close.isPending, disabled: !countValid, disabledReason: countValid ? undefined : t`Enter the counted cash.` }
-      : { label: t`Confirm the count`, onClick: () => confirm.mutate(), pending: confirm.isPending };
+      : { label: t`Confirm the count`, onClick: () => confirm.mutate(), pending: confirm.isPending,
+        disabled: unitLimited, disabledReason: unitLimited ? t`A shop manager of the whole space confirms this count.` : undefined };
   return <FlowLayout standalone={false} title={t`Cash-up`} subject={t`The front-desk cash drawer for shop sales.`} steps={steps} current={step}
     state={failedRead ? { status: "error", error: staffShopError(failedRead.error),
       onRetry: isRetryable(failedRead.error) ? () => { void failedRead.refetch(); } : undefined }

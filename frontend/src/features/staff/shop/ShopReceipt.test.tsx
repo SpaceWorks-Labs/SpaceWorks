@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { ShopReceipt } from "./ShopReceipt";
 
 const mocks = vi.hoisted(() => ({ staff: vi.fn() }));
@@ -65,5 +66,28 @@ describe("shop receipt", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Send receipt" }));
     expect(await screen.findByText(`The receipt was not sent: ${text}`)).toBeVisible();
     expect(screen.queryByText("Receipt sent.")).not.toBeInTheDocument();
+  });
+
+  it("says when the receipt already went to that address", async () => {
+    mocks.staff.mockImplementation((_path: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST" ? { sent: false, reason: "already_sent", sent_at: "2026-11-04T10:00:00Z" } : receipt));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Send receipt" }));
+    expect(await screen.findByText(/The receipt was already sent to this address at .+\. Wait a few minutes/)).toBeVisible();
+  });
+
+  it("asks before sending to an address that is not on the order", async () => {
+    mocks.staff.mockImplementation((_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Promise.resolve(receipt);
+      return String(init.body).includes("confirm_other_address") ? Promise.resolve({ sent: true, reason: "" })
+        : Promise.reject(new StructuredApiError(409, { detail: "This is not the address on the order.", code: "confirm_other_address" }));
+    });
+    show();
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "other@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send to this other address" }));
+    expect(await screen.findByText("Receipt sent.")).toBeVisible();
+    expect(mocks.staff).toHaveBeenLastCalledWith("/admin/shop/orders/77/receipt/", expect.objectContaining({
+      body: JSON.stringify({ email: "other@example.com", confirm_other_address: true }) }));
   });
 });

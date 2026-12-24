@@ -8,7 +8,7 @@ import { EmptyState, StatCard } from "../../../components/ui";
 import { shopMoney } from "../../shop/shopApi";
 import { staffShopError, staffShopKeys } from "./staffShopApi";
 import { CHANNEL_LABELS, fetchReport, METHOD_LABELS, type ShopCurrencyReport } from "./staffShopOrdersApi";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
@@ -57,16 +57,19 @@ function CurrencyReport({ report }: { report: ShopCurrencyReport }) {
 }
 
 /** Shop takings for a date range: sales, refunds and tax, by channel, payment method and month, and the best sellers. */
-export function ShopReports({ makerspaceId }: { makerspaceId: number }) {
+export function ShopReports({ makerspaceId, unitLimited = false }: { makerspaceId: number; unitLimited?: boolean }) {
   const today = new Date();
   const [from, setFrom] = useState(iso(new Date(today.getFullYear(), today.getMonth() - 2, 1)));
   const [to, setTo] = useState(iso(today));
   const valid = Boolean(from && to && from <= to);
   const query = useQuery({ queryKey: staffShopKeys.report(makerspaceId, from, to), queryFn: () => fetchReport(makerspaceId, from, to),
-    enabled: valid, placeholderData: keepPreviousData });
+    enabled: valid && !unitLimited, placeholderData: keepPreviousData });
   const reports = valid && !query.error ? query.data?.by_currency : undefined;
   const legacyReport = valid && !query.error && query.data && !reports;
   const empty = { message: t`Nothing in this period.` };
+  if (unitLimited || (query.error instanceof StructuredApiError && query.error.code === "unit_scope_forbids")) return <DashboardLayout
+    header={{ eyebrow: t`Shop`, title: t`Shop reports` }} state={{ status: "ready" }} stats={[]} main={[]}
+    callout={{ size: "inline", tone: "warn", lead: t`This report covers the whole space, and your access is limited to part of it. Ask a manager of the whole space.` }} />;
   // The date range stays usable whatever the query does, so a failed or empty range can always be changed.
   return <DashboardLayout header={{ eyebrow: t`Shop`, title: t`Shop reports`, subtitle: t`Online orders and desk sales in the chosen period.` }}
     state={valid && query.isPending ? { status: "loading" } : { status: "ready" }}

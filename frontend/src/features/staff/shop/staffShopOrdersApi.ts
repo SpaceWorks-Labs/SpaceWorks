@@ -45,8 +45,9 @@ export type ReturnRow = { line_id: number; quantity: number; disposition: "resto
 export const returnItems = (id: number, rows: ReturnRow[], reason: string, key: string) =>
   staffRequest<ShopStaffOrder>(`${order(id)}/returns/`, { ...post({ rows, reason }), headers: { "Idempotency-Key": key } });
 export const fetchReceipt = (id: number) => staffRequest<ShopReceipt>(`${order(id)}/receipt/`);
-export const emailReceipt = (id: number, email: string) =>
-  staffRequest<ReceiptDelivery>(`${order(id)}/receipt/`, post(email ? { email } : {}));
+export const emailReceipt = (id: number, email: string, confirmOther = false) =>
+  staffRequest<ReceiptDelivery>(`${order(id)}/receipt/`,
+    post(email ? { email, ...(confirmOther && { confirm_other_address: true }) } : {}));
 
 export const posQuote = (ms: number, lines: Line[], memberId: number | null) =>
   staffRequest<ShopQuote>(`${space(ms)}/pos/quote/`, post({ lines, member_id: memberId }));

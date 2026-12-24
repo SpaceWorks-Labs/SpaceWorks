@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { fromPairs, toPairs } from "./ShopOptionsEditor";
+import { keepTyped } from "../../../lib/keepTyped";
 import type { ShopAccess } from "./shopAccess";
 import { validShopAmount, type ProductDraft, type ShopProduct } from "./staffShopApi";
 import { blankVariant, type VariantRow } from "./ShopVariantsEditor";
@@ -40,6 +41,29 @@ export function formFromProduct(product?: ShopProduct, currency?: string): Produ
       is_active: variant.is_active ?? true, options: toPairs(variant.options), on_hand: variant.on_hand, available: variant.available })),
     parts: product.components.map(part => ({ variant_id: Number(part.variant_id), quantity: Number(part.quantity) || 1 })),
   };
+}
+
+/**
+ * The form after a save, when someone kept typing while it ran (screens-04 L3). Fields and rows still as sent take the
+ * server's values; later text stays. A new row gets the id it was saved under, so a second save does not add it twice.
+ */
+export function keepTypedProduct(current: ProductForm, sent: ProductForm, answer: ProductForm): ProductForm {
+  if (JSON.stringify(current) === JSON.stringify(sent)) return answer;
+  const fresh = answer.variants.filter(row => !sent.variants.some(before => before.id === row.id)).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  const savedAs = new Map(sent.variants.map(row => {
+    if (row.id !== undefined) return [row.key, answer.variants.find(after => after.id === row.id)] as const;
+    const at = fresh.findIndex(after => after.name === (row.name.trim() || "Standard"));
+    return [row.key, at < 0 ? undefined : fresh.splice(at, 1)[0]] as const;
+  }));
+  const rows = current.variants.map(row => {
+    const before = sent.variants.find(other => other.key === row.key);
+    const after = savedAs.get(row.key);
+    return before && after ? keepTyped(row, before, { ...after, key: row.key }) : row;
+  });
+  // A new row removed while it was being saved exists now: show it, so it can be archived. An archived one stays gone.
+  const saved = sent.variants.filter(row => row.id === undefined && !current.variants.some(other => other.key === row.key))
+    .flatMap(row => savedAs.get(row.key) ?? []);
+  return { ...keepTyped(current, sent, answer), variants: [...rows, ...saved, ...fresh] };
 }
 
 /** Only switched-on features are written, so turning a feature off never silently clears its stored values. */

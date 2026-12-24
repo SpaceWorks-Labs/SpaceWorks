@@ -15,6 +15,8 @@ export function shopAccess(actions: readonly string[], isSuperadmin: boolean, sp
   const on = (key: string) => capabilityOn(space, key);
   return {
     manage, sell, view,
+    /** The role covers one unit only: prices, reports and confirming a count are whole-space work (decision 2304). */
+    limited: false,
     features: {
       tax: on("shop.tax"), returns: on("shop.returns"), cashUp: on("shop.cash_up"), memberPrices: on("shop.member_prices"),
       orderLimits: on("shop.order_limits"), bundles: on("shop.bundles"), consumableLink: on("shop.consumable_link"),

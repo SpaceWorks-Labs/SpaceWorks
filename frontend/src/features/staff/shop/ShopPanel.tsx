@@ -10,6 +10,7 @@ import { shopAccess, shopViews, type ShopView } from "./shopAccess";
 import { ShopOrders } from "./ShopOrders";
 import { useRoutedSubTab } from "../useRoutedSubTab";
 import { ownedAreas } from "../areaPayments/areaPaymentsApi";
+import { useEffectiveAuthority } from "../settingsAuthorityApi";
 
 const ShopPos = lazy(() => import("./ShopPos").then(m => ({ default: m.ShopPos })));
 const ShopCashUp = lazy(() => import("./ShopCashUp").then(m => ({ default: m.ShopCashUp })));
@@ -20,9 +21,16 @@ const ShopReports = lazy(() => import("./ShopReports").then(m => ({ default: m.S
 const ShopSettingsForm = lazy(() => import("./ShopSettingsForm").then(m => ({ default: m.ShopSettingsForm })));
 const PaymentsPanel = lazy(() => import("../PaymentsPanel").then(m => ({ default: m.PaymentsPanel })));
 
+/** A shop manager may not list the units, so the answer comes from what they may change in the shop's settings. */
+function useShopUnitLimited(makerspaceId: number, manages: boolean) {
+  const shop = useEffectiveAuthority(makerspaceId, manages).data?.modules?.find(row => row.module === "shop");
+  return shop?.keys.some(row => row.code === "unit_scope_forbids") ?? false;
+}
+
 /** L22 staff Shop tab: orders and the desk for sellers; catalogue, stock, reports and settings for managers. */
 export function ShopPanel({ makerspace, actions, isSuperadmin }: { makerspace: Makerspace; actions: readonly string[]; isSuperadmin: boolean }) {
-  const access = shopAccess(actions, isSuperadmin, makerspace);
+  const role = shopAccess(actions, isSuperadmin, makerspace);
+  const access = { ...role, limited: useShopUnitLimited(makerspace.id, role.manage) };
   // Decision 242(a): the Shop Manager's own-area Payments queue sits with the rest of the shop.
   const ownsShopMoney = ownedAreas(actions, isSuperadmin || actions.includes("view_finance")).includes("shop");
   const views: { key: ShopView | "payments"; label: string }[] = [...shopViews(access),
@@ -39,11 +47,11 @@ export function ShopPanel({ makerspace, actions, isSuperadmin }: { makerspace: M
       <Suspense fallback={<LogoLoader label={t`Loading panel`} />}>
         {active === "orders" ? <ShopOrders makerspaceId={ms} access={access} /> : null}
         {active === "pos" ? <ShopPos makerspaceId={ms} access={access} /> : null}
-        {active === "cash" ? <ShopCashUp makerspaceId={ms} canManage={access.manage} onLeave={() => route.select(views[0].key)} /> : null}
+        {active === "cash" ? <ShopCashUp makerspaceId={ms} canManage={access.manage} unitLimited={access.limited} onLeave={() => route.select(views[0].key)} /> : null}
         {active === "catalogue" ? <ShopCatalogue makerspaceId={ms} access={access} /> : null}
         {active === "events" ? <ShopEventOffers makerspaceId={ms} /> : null}
         {active === "stock" ? <ShopStock makerspaceId={ms} access={access} /> : null}
-        {active === "reports" ? <ShopReports makerspaceId={ms} /> : null}
+        {active === "reports" ? <ShopReports makerspaceId={ms} unitLimited={access.limited} /> : null}
         {active === "settings" ? <ShopSettingsForm makerspaceId={ms} /> : null}
         {active === "payments" ? <PaymentsPanel makerspaceId={ms} actorActions={actions} isSuperadmin={isSuperadmin} area="shop" embedded /> : null}
       </Suspense>

@@ -33,7 +33,7 @@ export function ShopProductFields({ form, onChange, access }: { form: ProductFor
       value={form.max_per_order} onChange={event => onChange({ max_per_order: event.target.value })} /></Field> : null}
     {features.tax ? <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Tax rate (%)`} hint={t`Prices include this tax. Leave empty to use no tax class.`}><input className="desk-input min-h-11" inputMode="decimal"
-        value={form.tax_percent} onChange={event => onChange({ tax_percent: event.target.value })} /></Field>
+        disabled={access.limited} value={form.tax_percent} onChange={event => onChange({ tax_percent: event.target.value })} /></Field>
       <Field label={t`HSN code`}><input className="desk-input min-h-11" value={form.hsn_code} onChange={event => onChange({ hsn_code: event.target.value })} /></Field>
     </div> : null}
   </div>;

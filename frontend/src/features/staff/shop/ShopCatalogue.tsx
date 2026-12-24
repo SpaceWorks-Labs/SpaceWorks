@@ -40,7 +40,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
     onDone={() => setEditing(null)} />;
   const rows = query.data?.results ?? [];
   return <><ListLayout header={{ eyebrow: t`Shop`, title: t`Catalogue`, subtitle: t`What the shop sells, online and at the desk.`,
-    primary: { label: t`New product`, icon: "Plus", onClick: () => setEditing("new") } }}
+    primary: access.limited ? undefined : { label: t`New product`, icon: "Plus", onClick: () => setEditing("new") } }}
     tabs={[{ key: "live", label: t`On sale` }, { key: "low", label: t`Running low` }, { key: "archived", label: t`Archived` }]} activeTab={view}
     onTabChange={key => { setView(key as typeof view); setPage(1); }}
     filters={{ search: { label: t`Search products`, placeholder: t`Product name`, value: search, onChange: next => { setSearch(next); setPage(1); } } }}
@@ -50,7 +50,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
     state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={!rows.length} empty={archived ? { message: t`No archived products.` } : view === "low" ? { message: t`Nothing is at or below its reorder point.` }
-      : { message: t`No products yet. Add the first thing you sell.`, action: { label: t`New product`, onClick: () => setEditing("new") } }}
+      : { message: t`No products yet. Add the first thing you sell.`, action: access.limited ? undefined : { label: t`New product`, onClick: () => setEditing("new") } }}
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: rows.map(product => {
       const stock = (product.variants ?? []).filter(variant => variant.is_active && !variant.archived_at).reduce((sum, variant) => sum + (variant.available ?? 0), 0);

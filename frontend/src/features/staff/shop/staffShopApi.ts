@@ -83,6 +83,7 @@ export function validShopAmount(value: string, currency?: string) {
 // Built when an error is shown (not at import), so the copy follows the active language.
 const messages = (): Record<string, string> => ({
   setting_not_delegated: t`Only the Space Manager can change these shop settings here.`,
+  unit_scope_forbids: t`Your role is limited to one unit, so you can't change this.`,
   setting_locked: t`These settings are locked by the platform and cannot be changed in this space.`,
   cash_session_closed: t`Open the cash drawer in Cash-up before taking cash.`,
   cash_session_open: t`A cash drawer is already open.`,

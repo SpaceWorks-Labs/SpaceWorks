@@ -160,7 +160,11 @@ def test_an_import_whose_requester_lost_authority_fails_instead_of_looping(monke
         type(actor).objects.filter(pk=actor.pk).update(is_superuser=False)
     monkeypatch.setattr("apps.tenant_migration.tasks.run_import_job_task.delay",
                         lambda job_id, actor_id: run_import_job(job_id, actor_id=actor_id))
+    alerts = []
+    monkeypatch.setattr("apps.integrations.operation_failure_hooks.safely", lambda **kwargs: alerts.append(kwargs))
     assert import_job_cleanup.resume_expired_finalizing_import_jobs(now=timezone.now()) == 1
     job.refresh_from_db()
     assert (job.status, job.failure_code) == (Status.FAILED, "forbidden")
     assert AuditLog.objects.filter(action="tenant_migration.import_run_refused", target_id=str(job.pk)).exists()
+    assert [(alert["event"], alert["source"].pk, alert["recovered"]) for alert in alerts] == [
+        ("tenant_import_failed", job.pk, False)]

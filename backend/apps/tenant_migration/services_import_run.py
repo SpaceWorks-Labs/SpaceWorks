@@ -108,6 +108,8 @@ def _refuse_requester(job_id, actor, attempt=None):
             actor, "tenant_migration.import_run_refused", target=job,
             meta={"import_id": str(job.pk), "failure_code": "forbidden", "format_version": 1},
         )
+        from apps.integrations.operation_failure_hooks import tenant_import
+        transaction.on_commit(lambda: tenant_import(job))
     return job
 
 

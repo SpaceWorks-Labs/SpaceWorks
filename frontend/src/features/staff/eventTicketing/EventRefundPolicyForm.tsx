@@ -26,7 +26,10 @@ function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save:
   const { value: values, set: setValues, saved: keepLater } = useServerDraft(formValues(saved));
   const set = <K extends keyof RefundPolicyInput>(key: K, value: RefundPolicyInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const refused = save.error instanceof StructuredApiError && save.error.code === "policy_less_generous";
-  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => { keepLater(values); toast(t`Refund policy saved.`); } }); }}>
+  // r3 F2: a box emptied and then hidden by the switch cannot be refused by the browser, so it takes the saved value back.
+  const body = (): RefundPolicyInput => values.enabled ? values : { ...values, ...Object.fromEntries(Object.entries(formValues(saved))
+    .filter(([key]) => Number.isNaN(values[key as keyof RefundPolicyInput]) || (key === "cancellation_fee" && values.cancellation_fee.trim() === ""))) };
+  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); const sent = body(); save.mutate(sent, { onSuccess: () => { keepLater(sent); toast(t`Refund policy saved.`); } }); }}>
     <h3 className="title-section flex items-center gap-2"><BadgePercent aria-hidden="true" size={18} />{t`Refund policy for this event`}</h3>
     {saved.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={values.enabled} disabled={disabled}

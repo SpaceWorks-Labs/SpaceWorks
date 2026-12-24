@@ -36,11 +36,16 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
     onChange({ ...value, auto_approval_conditions: setCondition(conditions, next, Boolean(min || max)) });
   };
   const order = value.join_order ?? "form_first";
+  // r3 F2: an emptied due-days box that another order hides is left out of the save, so the saved number stays.
+  const setOrder = (join_order: JoinOrder) => {
+    const { form_due_days, ...rest } = value;
+    onChange({ ...rest, join_order, ...(Number.isNaN(form_due_days) ? {} : { form_due_days }) });
+  };
   return <>
     {features.includes("membership.join_order") ? <fieldset className="grid gap-3 rounded border border-line p-3">
       <legend className="text-sm font-semibold text-ink">{t`Join order`}</legend>
       <label className="grid gap-1 text-sm text-ink">{t`When is the form asked?`}
-        <select className="desk-input max-w-full" value={order} onChange={(event) => onChange({ ...value, join_order: event.target.value as JoinOrder })}>
+        <select className="desk-input max-w-full" value={order} onChange={(event) => setOrder(event.target.value as JoinOrder)}>
           {ORDERS.map((item) => <option key={item.value} value={item.value}>{item.label()}</option>)}</select>
         <span className="text-muted">{ORDERS.find((item) => item.value === order)?.help()}</span></label>
       {order === "request_first" ? <label className="grid gap-1 text-sm text-ink">{t`Days to complete the form after acceptance`}

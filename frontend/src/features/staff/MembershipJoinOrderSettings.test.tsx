@@ -22,6 +22,17 @@ describe("join order and automatic approval settings (decision 975)", () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...value, join_order: "request_first", form_due_days: 10 });
   });
 
+  it("r3 F2: an emptied due-days box hidden by another order is left out of the save, never sent as null", () => {
+    const onChange = vi.fn();
+    const blank = { ...value, join_order: "request_first", form_due_days: Number.NaN } as AdmissionSettings;
+    render(<MembershipJoinOrderSettings value={blank} features={["membership.join_order"]} onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText(/When is the form asked/), { target: { value: "form_first" } });
+    const sent = onChange.mock.lastCall?.[0] as AdmissionSettings;
+    expect(sent.join_order).toBe("form_first");
+    expect("form_due_days" in sent).toBe(false);
+    expect(JSON.parse(JSON.stringify(sent))).not.toHaveProperty("form_due_days");
+  });
+
   it("builds the typed condition list, including the age range", () => {
     const onChange = vi.fn();
     const on = { ...value, auto_approve: true } as AdmissionSettings;

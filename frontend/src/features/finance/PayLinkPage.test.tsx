@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
 import { PayLinkPage } from "./PayLinkPage";
+import { rememberCheckoutToken } from "./PayLinkComplete";
 
 const finance = vi.hoisted(() => ({ payLinkRequest: vi.fn() }));
 vi.mock("./financeApi", () => finance);
@@ -102,7 +103,7 @@ describe("persona-fx-public r2 F4", () => {
   });
 
   it("while the provider is still confirming, offers Refresh and the way back", async () => {
-    window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
+    rememberCheckoutToken("tok");
     finance.payLinkRequest.mockResolvedValue({ ...link, makerspace_slug: "lab", attempt: "att-tok" });
     mount("/pay/complete?attempt=att-tok&checkout=success");
     expect(await screen.findByRole("button", { name: "Refresh" })).toBeInTheDocument();
@@ -111,7 +112,7 @@ describe("persona-fx-public r2 F4", () => {
   });
 
   it("after a cancelled checkout, offers the way back to the payment", async () => {
-    window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
+    rememberCheckoutToken("tok");
     finance.payLinkRequest.mockResolvedValue({ ...link, attempt: "att-tok" });
     mount("/pay/complete?attempt=att-tok&checkout=cancelled");
     expect(await screen.findByRole("link", { name: "Back to the payment" })).toHaveAttribute("href", "/pay/tok");

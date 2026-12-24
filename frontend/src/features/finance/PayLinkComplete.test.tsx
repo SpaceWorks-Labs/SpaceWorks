@@ -10,7 +10,7 @@ vi.mock("./financeApi", () => finance);
 vi.mock("../shop/shopApi", async (importOriginal) => ({ ...await importOriginal<typeof import("../shop/shopApi")>(), restartGuestCheckout: shopRestart }));
 
 import { StructuredApiError } from "../../lib/api";
-import { GIFT_CHECKOUT_KEY, PAY_LINK_CHECKOUT_KEY, SHOP_CHECKOUT_KEY } from "../../lib/checkoutReturn";
+import { GIFT_CHECKOUT_KEY, PAY_LINK_CHECKOUT_KEY, SHOP_CHECKOUT_KEY, payLinkAtCheckout } from "../../lib/checkoutReturn";
 import { rememberGiftCheckout } from "../donations/giftCheckout";
 import { ShopGuestPayOnline } from "../shop/ShopGuestPayOnline";
 import { PayLinkPage } from "./PayLinkPage";
@@ -60,16 +60,31 @@ describe("the payment return page", () => {
     expect(screen.queryByText(/Paid/)).toBeNull();
   });
 
-  it("another tab without an entry shows the neutral page; the receipt is shown once and then forgotten", async () => {
+  it("another tab without an entry shows the neutral page", () => {
     at("/pay/complete?attempt=att-A&checkout=success");
     expect(screen.getByText("If your payment went through, the space has it on record. You can close this page.")).toBeVisible();
     expect(finance.payLinkRequest).not.toHaveBeenCalled();
-    cleanup();
+  });
+
+  it("decision 2300: a reload in the same tab still shows the receipt; after 30 minutes, neutral words", async () => {
+    const start = Date.parse("2026-12-24T10:00:00Z");
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
     rememberCheckoutToken("tok-A");
     finance.payLinkRequest.mockResolvedValue(linkA);
     at("/pay/complete?attempt=att-A&checkout=success");
     expect(await screen.findByText("Reference #42")).toBeVisible();
-    await waitFor(() => expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBeNull());
+    cleanup();
+    now.mockReturnValue(start + 29 * 60 * 1000);
+    at("/pay/complete?attempt=att-A&checkout=success"); // the reload
+    expect(await screen.findByText("Reference #42")).toBeVisible();
+    cleanup();
+    finance.payLinkRequest.mockClear();
+    now.mockReturnValue(start + 31 * 60 * 1000);
+    at("/pay/complete?attempt=att-A&checkout=success");
+    expect(screen.getByText("If your payment went through, the space has it on record. You can close this page.")).toBeVisible();
+    expect(screen.queryByText(/Reference/)).toBeNull();
+    expect(finance.payLinkRequest).not.toHaveBeenCalled();
+    now.mockRestore();
   });
 
   it("a charge waived or cancelled meanwhile is not 'being confirmed'", async () => {
@@ -97,6 +112,6 @@ describe("the payment return page", () => {
     expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBeNull();
     rememberCheckoutToken("tok-B");
     expect(window.sessionStorage.getItem(GIFT_CHECKOUT_KEY)).toBeNull();
-    expect(window.sessionStorage.getItem(PAY_LINK_CHECKOUT_KEY)).toBe("tok-B");
+    expect(payLinkAtCheckout()).toBe("tok-B");
   });
 });

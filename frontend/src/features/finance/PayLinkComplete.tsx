@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CenteredCardLayout } from "../../components/layouts";
 import { isRetryable } from "../../lib/api/errors";
 import {
-  PAY_LINK_CHECKOUT_KEY, SHOP_CHECKOUT_KEY, payLinkAtCheckout, rememberPayLinkCheckout, shopAtCheckout,
+  SHOP_CHECKOUT_KEY, payLinkAtCheckout, rememberPayLinkCheckout, shopAtCheckout,
 } from "../../lib/checkoutReturn";
 import { formatMoney } from "../../lib/money";
 import { removeSession } from "../../lib/safeStorage";
@@ -29,8 +29,9 @@ const goHome = () => ({ label: t`Go home`, href: "/" });
 /**
  * persona-fx-public r2 F4 / r3 F1: every account-less checkout returns here. A receipt is shown only for the
  * charge this return belongs to: the pay link this tab left from AND whose `attempt` matches the one in the return
- * address. Anything else (another checkout's return, an entry from an earlier visitor, a reload after the result
- * was shown) gets neutral words, never an amount or a reference. The entry is forgotten once the result is shown.
+ * address. Anything else (another checkout's return, an entry older than 30 minutes, another tab) gets neutral
+ * words, never an amount or a reference. Decision 2300: a reload in the same tab still shows the receipt; the
+ * entry lasts until the next checkout starts, the tab closes, or 30 minutes have passed.
  */
 export function PayLinkComplete({ cancelled, attempt }: { cancelled: boolean; attempt: string }) {
   const mode = useOptionalTenant()?.mode ?? "central";
@@ -42,8 +43,6 @@ export function PayLinkComplete({ cancelled, attempt }: { cancelled: boolean; at
     retry: false, enabled: Boolean(token) });
   const data = link.data;
   const ours = Boolean(data && attempt && data.attempt === attempt);
-  const final = ours && (cancelled || data?.status !== "pending");
-  useEffect(() => { if (final) removeSession(PAY_LINK_CHECKOUT_KEY); }, [final]);
   useEffect(() => { if (shop) removeSession(SHOP_CHECKOUT_KEY); }, [shop]);
   if (gift) {
     const backToGift = { label: t`Back to your gift`, href: `/donate/gift/${encodeURIComponent(gift)}` };

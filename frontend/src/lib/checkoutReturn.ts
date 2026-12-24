@@ -19,8 +19,18 @@ export function leaveForCheckout(key: string, value: string) {
   writeSession(key, value);
 }
 
-export const rememberPayLinkCheckout = (token: string) => leaveForCheckout(PAY_LINK_CHECKOUT_KEY, token);
-export const payLinkAtCheckout = () => readSession(PAY_LINK_CHECKOUT_KEY) ?? "";
+/** Decision 2300: a pay-link entry lives until the next checkout starts, the tab closes, or this long has passed. */
+export const PAY_LINK_ENTRY_MS = 30 * 60 * 1000;
+export const rememberPayLinkCheckout = (token: string) =>
+  leaveForCheckout(PAY_LINK_CHECKOUT_KEY, JSON.stringify({ token, at: Date.now() }));
+export function payLinkAtCheckout(now = Date.now()): string {
+  try {
+    const value: unknown = JSON.parse(readSession(PAY_LINK_CHECKOUT_KEY) ?? "null");
+    const { token, at } = (value ?? {}) as { token?: unknown; at?: unknown };
+    if (typeof token !== "string" || typeof at !== "number" || now - at > PAY_LINK_ENTRY_MS || now < at) return "";
+    return token;
+  } catch { return ""; }
+}
 
 /** A guest shop order: its space, and the order's status link when the buyer left from it. */
 export type ShopCheckoutEntry = { slug: string; token?: string };

@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests import workflow
+from apps.hardware_requests.direct_loan_return_details import return_already_recorded
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import InvalidTransition
@@ -17,6 +18,7 @@ from apps.hardware_requests.serializers import (
     ReturnDueSerializer,
     ReturnRequestSerializer,
 )
+from apps.hardware_requests.submission_idempotency import RETURN_IDEMPOTENCY_HEADER
 from apps.hardware_requests.view_helpers import (
     ACTION_ERROR_RESPONSES,
     ERROR_503,
@@ -96,7 +98,7 @@ class ReturnRequestView(APIView):
     @extend_schema(
         tags=["Admin requests"],
         summary="Return issued request items",
-        request=ReturnRequestSerializer,
+        request=ReturnRequestSerializer, parameters=[RETURN_IDEMPOTENCY_HEADER],
         responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
     )
     def post(self, request, pk, *args, **kwargs):
@@ -105,7 +107,10 @@ class ReturnRequestView(APIView):
             pk,
             rbac.Action.RETURN_REQUEST,
         )
-        _require_status(hardware_request, _ON_LOAN, "return")
+        # Sent again after a lost answer: the first one may have closed the loan, and it is answered as recorded (2282).
+        key = request.headers.get("Idempotency-Key", "")
+        if not return_already_recorded(hardware_request, request.user, key):
+            _require_status(hardware_request, _ON_LOAN, "return")
         serializer = ReturnRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = workflow.return_items(
@@ -115,7 +120,7 @@ class ReturnRequestView(APIView):
             serializer.validated_data["remark"],
             serializer.validated_data["box_code"],
             serializer.validated_data["resolutions"],
-            capture_source=serializer.validated_data["capture_source"],
+            capture_source=serializer.validated_data["capture_source"], operation_key=key,
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
         return Response(AdminRequestSerializer(updated, context={"request": request}).data)

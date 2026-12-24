@@ -19,6 +19,7 @@ import { issueErrorMessage } from "../issueErrors";
 import { invalidateRequestQueues } from "../panels/QueuesInvalidation";
 import { isStaleLendingConflict } from "../lendingRefusals";
 import { scannedToolName, type QrResolveResponse } from "../DirectLoansTypes";
+import { answerLost, isOutOnLoan, keyHeader, lostAnswerCallout, lostAnswerLeaveText, requestReturnKey } from "./lostAnswer";
 import { DeclareLostDialog } from "../panels/DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -53,14 +54,16 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     { request_id: row.id, phase: mode, box_code: boxCode, ...(mode === "return" ? { resolutions: finalResolutions } : {}) }, kitEnabled && Boolean(boxCode) && itemsReady);
   const ready = Boolean(boxCode && borrowerChecked && evidence && itemsReady && kits.ready && (mode !== "return" || remark.trim()));
   const mutation = useMutation({
-    mutationFn: async () => {
-      if (!ready) throw new Error(t`Complete the scan, borrower, items and photo steps first.`);
+    mutationFn: async ({ check }: { check?: boolean }) => {
+      if (!ready && !check) throw new Error(t`Complete the scan, borrower, items and photo steps first.`);
       if (mode === "issue") {
+        // After a lost answer: a request that is out on loan was issued by the first try (decision 2282).
+        if (check && await isOutOnLoan(makerspace.id, row.id)) return;
         await staffRequest(`/admin/requests/${row.id}/assign-box`, { method: "POST", body: JSON.stringify({ box_code: boxCode }) });
         setBoxAssigned(true);
         await staffRequest(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
       } else {
-        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
+        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", headers: keyHeader(requestReturnKey(row)), body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
       }
     },
     onSuccess: () => {
@@ -87,17 +90,20 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     : step === 2 ? t`Check the quantities and required asset scans to continue.`
     : t`Add the required photo, return remark and kit checklist before confirming.`;
   const saving = mutation.isPending;
+  // While the outcome is unknown the entry stays as it was sent; the only way on is to check it.
+  const lost = answerLost(mutation.error);
+  const send = () => mutation.mutate({ check: lost });
   return <><FlowLayout presentation="dialog" open={!declaring} title={mode === "issue" ? t`Issue request #${ph({ id: row.id })}` : t`Return request #${ph({ id: row.id })}`}
     subject={row.requester_display || row.requester_username} state={{ status: "ready" }} compact={compact}
     current={String(step)} steps={stepLabels.map((label, index) => ({ key: String(index), label,
       state: index < step ? "done" : index === step ? "current" : "todo" }))}
     onStepSelect={key => { if (!saving && Number(key) < step) setStep(Number(key)); }}
     onCancel={() => { if (!saving) onClose(); }}
-    leaveGuard={evidence && step !== 4 ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
+    leaveGuard={lost ? lostAnswerLeaveText() : evidence && step !== 4 ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
     footer={{ back: step > 0 && step < 4 && !compact ? { label: t`Back`, disabled: saving, onClick: () => setStep(step - 1) } : undefined,
       next: { label: step < 3 && !compact ? t`Next` : mode === "issue" ? t`Confirm issue` : t`Confirm return`, pending: saving, pendingLabel: t`Saving…`,
-        disabled: step < 3 && !compact ? !nextReady : !ready, disabledReason: blockedReason,
-        onClick: () => { if (step < 3 && !compact) setStep(step + 1); else mutation.mutate(); } } }}
+        disabled: step < 3 && !compact ? !nextReady : !ready && !lost, disabledReason: blockedReason,
+        onClick: () => { if (step < 3 && !compact) setStep(step + 1); else send(); } } }}
     result={step === 4 ? { tone: "success", title: mode === "issue" ? t`Issued to ${ph({ requesterDisplay: row.requester_display || row.requester_username })}` : t`Return recorded`,
       summary: <><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
         const resolution = finalResolutions.find(value => value.item_id === item.id);
@@ -105,13 +111,13 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       })}{remark ? <p>{remark}</p> : null}<button className="desk-button mt-4" type="button" onClick={() => window.print()}>{t`Print receipt`}</button></>,
       children: mode === "return" && needsDamageCharges(makerspace, finalResolutions) ? <DamageChargeStep makerspaceId={makerspace.id} requestId={row.id} /> : undefined,
       next: { label: t`Done`, onClick: onClose } } : undefined}
-    error={mutation.error ? { size: "panel", tone: "danger", lead: boxAssigned && mode === "issue" ? t`Box assigned, but issue failed.` : mode === "issue" ? t`Couldn't confirm the issue.` : t`Couldn't confirm the return.`,
+    error={lost ? lostAnswerCallout(send) : mutation.error ? { size: "panel", tone: "danger", lead: boxAssigned && mode === "issue" ? t`Box assigned, but issue failed.` : mode === "issue" ? t`Couldn't confirm the issue.` : t`Couldn't confirm the return.`,
       body: `${issueErrorMessage(mutation.error)}${boxAssigned && mode === "issue" && !isStaleLendingConflict(mutation.error) ? ` ${t`The request still needs the issue step; retry with the assigned box.`}` : ""}`,
       // UI-EDIT-A: a request that already moved on can't be retried; close and pick it up from its new queue.
       action: isStaleLendingConflict(mutation.error) ? { label: t`Close`, onClick: onClose }
-        : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: () => mutation.mutate() } } : undefined}
+        : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: send } } : undefined}
     work={<><button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
-    <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="sr-only">{stepLabels[step]}</legend>
+    <fieldset className="grid gap-3" disabled={saving || lost}><legend className="sr-only">{stepLabels[step]}</legend>
       {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspace.id} /> : null}
       {mode === "return" && (compact || step === 0) ? <p className="text-sm text-muted">{t`Tool not coming back?`} <button type="button" className="desk-button-ghost" onClick={() => setDeclaring(true)}>{t`Declare it lost`}</button></p> : null}
       {(compact || step === 1) ? <><ListRow title={row.requester_display || row.requester_username} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }} meta={t`Borrower · Request #${ph({ id: row.id })}`} />{canScanCards ? <ScanCardBox makerspaceId={makerspace.id} /> : null}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={borrowerChecked} onChange={event => setBorrowerChecked(event.target.checked)} />{t`I checked the borrower against this request`}</label></> : null}

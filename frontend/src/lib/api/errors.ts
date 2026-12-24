@@ -190,6 +190,9 @@ export class StructuredApiError extends Error {
   }
 }
 
+/** The answer was lost: the server may or may not have recorded what was sent. */
+export const outcomeUnknown = (error: unknown) => error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500;
+
 // Keys of a DRF error body that describe the refusal rather than name a field.
 const NON_FIELD_KEYS = new Set(["detail", "code", "request_id", "limit", "module", "feature", "capability"]);
 

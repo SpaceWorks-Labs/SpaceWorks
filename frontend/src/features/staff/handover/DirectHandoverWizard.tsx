@@ -16,6 +16,7 @@ import { useResolveCard } from "../panels/memberCards/api";
 import { EvidenceUpload } from "../panels/EvidenceUpload";
 import type { Makerspace } from "../panels/shared";
 import { scannedToolName, type DirectLoanMemberResponse, type ProductOption, type QrResolveResponse } from "../DirectLoansTypes";
+import { answerLost, keyHeader, lostAnswerCallout, lostAnswerLeaveText, useHandoutKey } from "./lostAnswer";
 import { DirectLoanBorrowerExtras, DirectLoanContainerField } from "../DirectLoanIssueFields";
 import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./LoanPickers";
 import { useDirectLoanContainer } from "../useDirectLoanContainer";
@@ -57,15 +58,19 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const kits = useKitChecklist(`/admin/makerspace/${makerspace.id}/kit-checklist-preview`, { phase: "issue", qr_payloads: payloads, items, container_id: containerId }, featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist") && Boolean(items.length || payloads.length || containerId) && quantitiesValid);
   const itemsReady = Boolean(items.length || payloads.length || containerId) && quantitiesValid;
   const ready = Boolean(borrower && itemsReady && evidence && kits.ready);
+  const handoutKey = useHandoutKey();
   const issue = useMutation({
-    mutationFn: () => {
-      if (!ready) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
-      return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
+    mutationFn: ({ check }: { check?: boolean }) => {
+      if (!ready && !check) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
+      return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", headers: keyHeader(handoutKey.current()), body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
     },
-    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`), ...payloads.map(payload => scanned[payload] ?? payload)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
+    onError: error => { handoutKey.settle(error); if (answerLost(error)) void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
+    onSuccess: result => { handoutKey.settle(); setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`), ...payloads.map(payload => scanned[payload] ?? payload)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
       void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
     },
   });
+  // While the outcome is unknown the entry stays as it was sent; the only way on is to check it.
+  const lost = answerLost(issue.error);
   async function scanCard(payload: string) {
     setBorrower(""); setScanError("");
     try {
@@ -95,15 +100,16 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
     steps={[t`Borrower card`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={stepKeys[step]} compact={compact}
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
-    leaveGuard={evidence && !receipt ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
+    leaveGuard={lost ? lostAnswerLeaveText() : evidence && !receipt ? t`Leave handover? Your uploaded photo will stay unattached until you confirm a handover.` : undefined}
     footer={{ back: step > 0 && !compact ? { label: t`Back`, disabled: issue.isPending, onClick: () => setStep(step - 1) } : undefined,
-      next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: !ready || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate() } }}
+      next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: (!ready && !lost) || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate({ check: lost }) } }}
+    error={lost ? lostAnswerCallout(() => issue.mutate({ check: true })) : undefined}
     result={receipt ? { tone: "success", title: t`Handout #${ph({ receiptId: receipt.id })} recorded`, summary: `${receipt.borrower} · ${receipt.at}`,
       children: <><div>{receipt.labels.map((label, index) => <p key={index}>{label}</p>)}<p>{t`Evidence photo #${ph({ evidenceId: evidence ?? "" })}`}</p>{remark ? <p>{remark}</p> : null}</div><button className="desk-button" onClick={() => window.print()}>{t`Print receipt`}</button></>, next: { label: t`Close receipt`, onClick: onClose } } : undefined}
     work={<>
       {compactWork ? <button className="desk-button mb-4" onClick={() => { setCompact(!compact); storeCompact(!compact); }}>{compact ? t`Guided view` : t`Compact view`}</button> : null}
       {compact ? compactWork : <>
-    <fieldset className="grid gap-3" disabled={issue.isPending}><legend className="sr-only">{t`Handout details`}</legend>
+    <fieldset className="grid gap-3" disabled={issue.isPending || lost}><legend className="sr-only">{t`Handout details`}</legend>
       {step === 0 ? <>
         {canScanCard ? <><button className="desk-button" onClick={() => setScanning("card")}>{t`Scan member card`}</button><label className="grid gap-1">{t`Card payload`}<input className="desk-input w-full" autoComplete="off" value={cardPayload} onChange={event => setCardPayload(event.target.value)} /></label><button className="desk-button" disabled={!cardPayload.trim() || card.isPending} onClick={() => void scanCard(cardPayload)}>{t`Check card`}</button></> : null}
         <BorrowerPicker makerspaceId={makerspace.id} label={t`Borrower`} value={borrower} onChange={userId => setBorrower(userId)} />
@@ -122,7 +128,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /></> : null}
     </fieldset>
       </>}
-      {issue.error || scanError ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
+      {!lost && (issue.error || scanError) ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
     {container.scanning ? <QrScanner feedback={null} onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
     {scanning ? <QrScanner feedback={<><LiveStatus>{scanning === "items" ? plural(ph({ payloadsCount: payloads.length }), { one: "# tool scanned", other: "# tools scanned" }) : t`Check borrower card`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning === "card") { if (!card.isPending) void scanCard(payload); } else void scanItem(payload); }} onClose={() => setScanning(null)} /> : null}
     </>}

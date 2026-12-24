@@ -99,17 +99,26 @@ def return_operation(key, *, notes, qr_payload, capture_source, resolutions, all
     return sha256(key.encode()).hexdigest(), sha256(payload.encode()).hexdigest()
 
 
+def _prior_return(subject, actor, hashed_key):
+    request_id = subject.request_id if isinstance(subject, PublicToolLoan) else subject.pk
+    return ReturnEvent.objects.filter(
+        makerspace_id=subject.makerspace_id, request_id=request_id, actor=actor,
+        direct_operation_key=hashed_key,
+    ).first()
+
+
+def return_already_recorded(subject, actor, key):
+    """True when this person already recorded a return of this loan under `key`, whatever it contained."""
+    return bool(key) and _prior_return(subject, actor, sha256(key.encode()).hexdigest()) is not None
+
+
 def is_return_replay(subject, actor, operation):
     """True when this person already recorded this return, of a direct loan or a reviewed request. The photo is not
     part of the digest: the same return sent again with a new photo is still the same return (decision 2243)."""
     key, digest = operation
     if not key:
         return False
-    request_id = subject.request_id if isinstance(subject, PublicToolLoan) else subject.pk
-    prior = ReturnEvent.objects.filter(
-        makerspace_id=subject.makerspace_id, request_id=request_id, actor=actor,
-        direct_operation_key=key,
-    ).first()
+    prior = _prior_return(subject, actor, key)
     if prior is None:
         return False
     if prior.direct_operation_digest != digest:

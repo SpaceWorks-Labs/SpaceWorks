@@ -40,15 +40,15 @@ def test_a_replay_is_answered_before_the_photo_or_the_state_is_looked_at(monkeyp
         return_workflow.return_items(actor, request, 999, "ok", "BOX", [{"item_id": 5, "returned": 3}], [], operation_key="key-1")
 
 
-def test_the_kiosk_passes_the_key_to_returns_only_and_never_names_an_unused_photo(monkeypatch):
+def test_the_kiosk_passes_the_key_to_returns_and_handouts_and_never_names_an_unused_photo(monkeypatch):
     seen, rows = [], []
     monkeypatch.setattr(online, "dispatch_validated", lambda *, station, user, kind, payload: (seen.append(payload), ({}, {}))[1])
     monkeypatch.setattr(online.audit, "record", lambda *args, **kwargs: rows.append(kwargs["meta"]))
     monkeypatch.setattr(online, "channel_meta", lambda lease, kind, **refs: refs)
     station = SimpleNamespace(makerspace=object())
-    for kind in ("reviewed_return", "direct_return", "reviewed_issue"):
+    for kind in ("reviewed_return", "direct_return", "reviewed_issue", "direct_handout"):
         online.execute(station=station, lease=None, user=None, kind=kind, payload={"a": 1}, operation_key="k")
-    assert [row.get("operation_key") for row in seen] == ["k", "k", None]
+    assert [row.get("operation_key") for row in seen] == ["k", "k", None, "k"]
     assert online._return_refs(SimpleNamespace(return_replayed=True), {"evidence_id": 4}) == {"replayed": True}
     assert online._return_refs(SimpleNamespace(), {"evidence_id": 4}) == {"evidence_id": 4}
 
@@ -114,3 +114,71 @@ def test_the_kiosk_route_books_a_repeated_return_once(settings, monkeypatch):
     assert item.returned_quantity == 2
     replayed = [row.meta.get("replayed") for row in AuditLog.objects.filter(action="kiosk.online_command_executed").order_by("pk")]
     assert replayed == [None, True]
+
+
+# Decision 2282: the staff console's own route, as on the desk.
+
+@pytest.mark.parametrize("status, key, recorded, answered", [
+    ("returned", "key-1", True, True),    # the first try closed the loan and its answer was lost
+    ("returned", "key-2", False, False),  # a new return of a closed loan is still refused by its state
+    ("returned", "", False, False),
+    ("issued", "key-1", False, True),
+])
+def test_the_staff_route_answers_a_repeat_of_the_return_that_closed_the_loan(monkeypatch, status, key, recorded, answered):
+    from apps.hardware_requests import handover_views as views
+
+    row, sent = HardwareRequest(pk=9, makerspace_id=3, status=status), {}
+    monkeypatch.setattr(views, "_scoped_action_request", lambda *_: row)
+    monkeypatch.setattr(views, "return_already_recorded", lambda subject, actor, given: recorded and given == "key-1")
+    monkeypatch.setattr(views.workflow, "return_items", lambda *_, **kwargs: (sent.update(kwargs), row)[1])
+    monkeypatch.setattr(views, "AdminRequestSerializer", lambda *_, **__: SimpleNamespace(data={}))
+    request = SimpleNamespace(user=object(), headers={"Idempotency-Key": key} if key else {}, data={
+        "evidence_id": 4, "remark": "ok", "box_code": "BOX", "resolutions": [{"item_id": 5, "returned": 2}]})
+    post = views.ReturnRequestView().post
+    if answered:
+        assert post(request, 9).status_code == 200
+        assert sent["operation_key"] == key
+    else:
+        with pytest.raises(InvalidTransition):
+            post(request, 9)
+        assert sent == {}
+
+
+@pytest.mark.django_db
+def test_the_staff_route_books_a_repeated_return_once(monkeypatch):
+    from rest_framework.test import APIClient
+    from tests.return_helpers import make_issued_request, make_member, make_product, make_return_evidence, make_space
+
+    monkeypatch.setattr("apps.evidence.storage.finalize_upload",
+                        lambda *_: EvidenceValidationResult(size=77, content_type="image/png"))
+    space = make_space("staff-return-once")
+    staff = make_member("staff-return-once-sm", space)
+    request = make_issued_request(space, staff, [(make_product(space, total_quantity=10, available_quantity=10), 5)])
+    item = request.items.get()
+    client = APIClient()
+    client.force_authenticate(staff)
+
+    def send(quantity, key):
+        return client.post(f"/api/admin/requests/{request.pk}/return", {
+            "evidence_id": make_return_evidence(space, staff).pk, "remark": "ok", "box_code": request.assigned_box.code,
+            "resolutions": [{"item_id": item.pk, "returned": quantity}]}, format="json", HTTP_IDEMPOTENCY_KEY=key).status_code
+
+    assert [send(2, "a"), send(2, "a"), send(3, "a")] == [200, 200, 409]
+    item.refresh_from_db()
+    assert item.returned_quantity == 2
+    # The return that closes the loan is answered again too; anything new on the closed loan is refused.
+    assert [send(3, "b"), send(3, "b"), send(1, "c")] == [200, 200, 409]
+    item.refresh_from_db()
+    assert item.returned_quantity == 5
+    assert ReturnEvent.objects.filter(request=request).count() == 2
+
+
+def test_a_repeated_kiosk_handout_is_one_loan_and_names_the_photo_it_holds(monkeypatch):
+    loan = SimpleNamespace(pk=7, request_id=9, request=SimpleNamespace(issue_evidence_id=4))
+    seen = {}
+    monkeypatch.setattr(online.direct_loan_workflow, "issue_direct_loan", lambda *_, **kwargs: (seen.update(kwargs), loan)[1])
+    monkeypatch.setattr(online, "DirectLoanSerializer", lambda _: SimpleNamespace(data={}))
+    monkeypatch.setattr("apps.hardware_requests.direct_loan_views._borrower_for_makerspace", lambda *_: object())
+    _, refs = online._direct_handout(object(), object(), {"borrower_id": 1, "evidence_id": 8, "operation_key": "k"})
+    assert seen["idempotency_key"] == "k"
+    assert refs == {"loan_id": 7, "request_id": 9, "evidence_id": 4}

@@ -30,6 +30,8 @@ import {
   type QrResolveResponse,
   type ScannedPayload,
 } from "./DirectLoansTypes";
+import { answerLost, keyHeader, lostAnswerCallout, useHandoutKey } from "./handover/lostAnswer";
+import { Callout } from "../../components/ui";
 import { lendingRefusalText } from "./lendingRefusals";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { isRetryable } from "../../lib/api/errors";
@@ -98,10 +100,12 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
       items: validManualLines.map((line) => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
       container_id: container.containerId ? Number(container.containerId) : null },
     featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist") && Boolean(container.containerId || scanned.length || pastedQrPayloads.length || validManualLines.length));
+  const handoutKey = useHandoutKey();
   const issue = useMutation({
     mutationFn: () =>
       staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, {
         method: "POST",
+        headers: keyHeader(handoutKey.current()),
         body: JSON.stringify({
           kit_checklist: kits.counts,
           borrower_id: Number(borrowerId),
@@ -116,7 +120,12 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
             .map((line) => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
         }),
       }),
+    onError: (error) => {
+      handoutKey.settle(error);
+      if (answerLost(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
+    },
     onSuccess: (loan) => {
+      handoutKey.settle();
       setGuided(false);
       // screens-01a F9: the next person in the queue never inherits this borrower.
       setRecorded({ id: loan.id, name: borrower?.display_name || borrower?.username || t`account #${ph({ borrowerId })}` });
@@ -133,6 +142,8 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
       setIssueUploadKey((key) => key + 1);
     },
   });
+  // While the outcome is unknown the entry stays as it was sent; the only way on is to check it.
+  const lost = answerLost(issue.error);
   const hasIssueContent =
     validManualLines.length > 0 || scanned.length > 0 || pastedQrPayloads.length > 0 || Boolean(container.containerId);
   const canIssue =
@@ -180,7 +191,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     );
   };
 
-  const compactWork = <DirectLoanCompactWork
+  const compactWork = <>{lost ? <div role="alert" className="mb-4"><Callout {...lostAnswerCallout(() => issue.mutate())} /></div> : null}<fieldset className="contents" disabled={lost || issue.isPending}><DirectLoanCompactWork
     borrower={{ makerspaceId: makerspace.id, borrowerId, onBorrowerIdChange: setBorrowerId }}
     container={container.field}
     items={{ lineRows, makerspaceId: makerspace.id, productById, onAdd: addLine, onUpdate: updateLine, onPick: pickProduct, onRemove: removeLine }}
@@ -189,10 +200,10 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
         <KitChecklistCapture checklist={kits} />
         {issueEvidenceId === null ? <p className="mt-3 text-sm text-muted">{t`Upload an issue photo before issuing.`}</p> : null}
         {!hasIssueContent ? <p className="mt-3 text-sm text-muted">{t`Add at least one item, QR payload, or container before issuing.`}</p> : null}
-        {issue.error ? <p role="alert" className="mt-3 text-sm text-danger">{eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error)}</p> : null}
+        {issue.error && !lost ? <p role="alert" className="mt-3 text-sm text-danger">{eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error)}</p> : null}
         {showScanner ? <QrScanner feedback={<><LiveStatus>{plural(ph({ scannedCount: scanned.length }), { one: "# tool scanned", other: "# tools scanned" })}</LiveStatus>{scanError ? <p role="alert" className="text-sm text-danger">{scanError}</p> : null}</>} onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
         {container.scanning ? <QrScanner feedback={null} onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
-  </DirectLoanCompactWork>;
+  </DirectLoanCompactWork></fieldset></>;
   const shown = loans.results;
   const tabHref = (key: string) => { const next = new URLSearchParams(params); next.set("handout", key); next.delete("loan"); return `?${next}`; };
   const clearLoan = () => setParams(current => { current.delete("loan"); return current; });
@@ -210,11 +221,11 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
     body={{ kind: "rows", rows: tab === "claim-codes" ? <MemberClaimCodes makerspaceId={makerspace.id} /> : <DirectLoanList loans={shown} onReturn={returnFlow.openReturnModal} makerspaceId={makerspace.id} modules={makerspace.enabled_modules} unavailable={makerspace.unavailable_apps} /> }}
     pagination={tab === "claim-codes" ? undefined : { page: loans.page, pageSize: loans.pageSize, count: loans.count, onChange: loans.setPage }}
     detail={<>
-      {guided && canStart ? <DirectHandoverWizard key={makerspace.id} makerspace={makerspace} onClose={() => setGuided(false)} compactWork={compactWork} compactAction={{ label: t`Issue direct handout`, disabled: !canIssue, pending: issue.isPending, onClick: () => issue.mutate() }} /> : null}
+      {guided && canStart ? <DirectHandoverWizard key={makerspace.id} makerspace={makerspace} onClose={() => setGuided(false)} compactWork={compactWork} compactAction={{ label: t`Issue direct handout`, disabled: !canIssue && !lost, pending: issue.isPending, onClick: () => issue.mutate() }} /> : null}
       <DirectLoanReturnModal
         loan={returnFlow.returningLoan} makerspaceId={makerspace.id}
         evidenceId={returnFlow.returnEvidenceId} notes={returnFlow.returnNotes} qrPayload={returnFlow.returnQrPayload}
-        pending={returnFlow.pending} error={returnFlow.error} onEvidenceUploaded={returnFlow.setReturnEvidenceId}
+        pending={returnFlow.pending} error={returnFlow.error} onCheckLost={returnFlow.checkLostReturn} onEvidenceUploaded={returnFlow.setReturnEvidenceId}
         onNotesChange={returnFlow.setReturnNotes} onQrPayloadChange={returnFlow.setReturnQrPayload}
         onCancel={returnFlow.closeReturnModal} onSubmit={returnFlow.submitReturn}
       />

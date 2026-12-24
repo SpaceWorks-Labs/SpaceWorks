@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { FlowLayout } from "../../components/layouts";
 import QrScanner from "../../components/ui/QrScanner";
+import { lostAnswerCallout, lostAnswerLeaveText } from "./handover/lostAnswer";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
 import { QuantityStepper } from "./QuantityStepper";
 import type { DirectLoan, DirectLoanReturnItem } from "./DirectLoanList";
@@ -27,6 +28,8 @@ type DirectLoanReturnModalProps = {
   qrPayload: string;
   pending: boolean;
   error: string;
+  /** The answer to the last try was lost: checks what was recorded. */
+  onCheckLost?: () => void;
   onEvidenceUploaded: (evidenceId: number | null) => void;
   onNotesChange: (notes: string) => void;
   onQrPayloadChange: (payload: string, source: "manual" | "camera") => void;
@@ -47,6 +50,7 @@ export function DirectLoanReturnModal({
   qrPayload,
   pending,
   error,
+  onCheckLost,
   onEvidenceUploaded,
   onNotesChange,
   onQrPayloadChange,
@@ -149,9 +153,10 @@ export function DirectLoanReturnModal({
     onCancel={() => { if (!pending) onCancel(); }}
     footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, onClick: () => setStep(step - 1) } : undefined,
       next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), disabledReason: blocked, onClick: () => setStep(step + 1) }
-        : { label: t`Submit return`, disabled: !canSubmit, disabledReason: blocked, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
-    error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
-    work={<div className="@container grid gap-4">
+        : { label: t`Submit return`, disabled: !canSubmit && !onCheckLost, disabledReason: blocked, pending, pendingLabel: t`Returning…`, onClick: () => { if (onCheckLost) onCheckLost(); else if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
+    leaveGuard={onCheckLost ? lostAnswerLeaveText() : undefined}
+    error={onCheckLost ? lostAnswerCallout(onCheckLost) : error ? { size: "inline", tone: "danger", lead: error } : undefined}
+    work={<fieldset className="@container grid min-w-0 gap-4" disabled={Boolean(onCheckLost)}>
       <div hidden={step !== 1}>
         <div className="grid gap-1 text-sm">
 
@@ -265,6 +270,6 @@ export function DirectLoanReturnModal({
             onClose={() => setShowScanner(false)}
           />
         ) : null}
-    </div>}
+    </fieldset>}
   />;
 }

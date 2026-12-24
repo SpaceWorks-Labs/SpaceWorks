@@ -29,18 +29,17 @@ import {
   RejectRequestModal,
   ReturnDueModal,
   ReturnRequestModal,
-  type AssignIssueValues,
   type RejectRequestValues,
   type ReturnDueNotice,
   type ReturnDueValues,
-  type ReturnRequestValues,
 } from "./QueuesModals";
 import { AcceptRequestModal } from "./QueuesAcceptModal";
 import { DamageChargeDialog, needsDamageCharges } from "../loanCharges/DamageChargeStep";
+import { useQuickHandover } from "./useQuickHandover";
 import { RequestCancelDialog } from "./RequestCancelDialog";
 import { BulkDecisionBar } from "../bulk/BulkDecisionBar";
 import { BoxSpinner } from "../../../components/BoxSpinner";
-import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
+import { isRetryable, outcomeUnknown } from "../../../lib/api/errors";
 import { useSendLoanReminder } from "./useSendLoanReminder";
 export type RequestItem = {
   id: number;
@@ -83,7 +82,6 @@ export type HardwareRequest = {
   // AdminRequestSerializer serializes the assigned container as the flat `assigned_box_label`.
   assigned_box_label?: string | null;
   assigned_box_id?: number | null;
-  assigned_box?: { code: string; label: string };
   // Lane L12: the collection window; an accepted request expires after `pickup_until`.
   pickup_from?: string | null;
   pickup_until?: string | null;
@@ -137,10 +135,10 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   };
 
   const action = useMutation({
-    mutationFn: ({ path, body }: { path: string; body?: object }) => staffRequest<HardwareRequest>(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
+    mutationFn: ({ path, body, headers }: { path: string; body?: object; headers?: Record<string, string> }) => staffRequest<HardwareRequest>(path, { method: "POST", headers, body: JSON.stringify(body ?? {}) }),
     onSuccess: (data, { path }) => invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path), data),
     // UI-EDIT-A: a stale view (the request already moved on) refreshes the queues so the row shows its real state.
-    onError: (error, { path }) => { if (isStaleLendingConflict(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)); },
+    onError: (error, { path }) => { if (isStaleLendingConflict(error) || outcomeUnknown(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)); },
   });
   useEffect(() => {
     setDefaultLoanDays(String(makerspace.default_loan_days ?? 7));
@@ -182,30 +180,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const submitReject = (values: RejectRequestValues) => {
     if (rejectRow) void runAction(`/admin/requests/${rejectRow.id}/reject`, { reason: values.reason });
   };
-  const submitReturn = (values: ReturnRequestValues) => {
-    if (returnRow) void runAction(`/admin/requests/${returnRow.id}/return`, { evidence_id: values.evidenceId, box_code: values.boxCode, capture_source: values.captureSource, remark: values.remark, resolutions: values.resolutions, kit_checklist: values.kitChecklist ?? [] }, () => { closeModals(); if (needsDamageCharges(makerspace, values.resolutions)) setChargeRequestId(returnRow.id); });
-  };
-  const submitAssignIssue = async (values: AssignIssueValues) => {
-    if (!assignIssueRow) return;
-    setModalError("");
-    let boxAssigned = false;
-    try {
-      const assigned = await action.mutateAsync({ path: `/admin/requests/${assignIssueRow.id}/assign-box`, body: { box_code: values.boxCode } }) as HardwareRequest;
-      boxAssigned = true;
-      await action.mutateAsync({
-        path: `/admin/requests/${assignIssueRow.id}/issue`,
-        body: { evidence_id: values.evidenceId, remark: values.remark, rejects: values.rejects,
-          asset_qr_payloads: values.assetQrPayloads, kit_checklist: values.kitChecklist ?? [],
-          expected_box_id: assigned?.assigned_box_id ?? undefined,
-          issue_quantities: values.issueQuantities, short_reason: values.shortReason },
-      });
-      closeModals();
-    } catch (error) {
-      const message = (error instanceof StructuredApiError && error.code === "box_unavailable" && error.detail)
-        || issueErrorMessage(error);
-      setModalError(boxAssigned ? t`Box assigned, but issue failed: ${message} The request still needs the issue step; retry with the assigned box.` : message);
-    }
-  };
+  const quick = useQuickHandover({ makerspaceId: makerspace.id, send: action.mutateAsync, setError: setModalError, onIssued: closeModals,
+    onReturned: (row, values) => { closeModals(); if (needsDamageCharges(makerspace, values.resolutions)) setChargeRequestId(row.id); } });
 
   const primary = (row: HardwareRequest, queue: RequestView | undefined = tab): Action | undefined => {
     if (queue === "pending" && can("accept_request")) return { label: t`Accept`, onClick: () => openModal(setAcceptRow, row), disabled: action.isPending };
@@ -291,8 +267,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
       {guided ? <HandoverWizard key={`${makerspace.id}:${guided.row.id}:${guided.mode}`} row={guided.row} mode={guided.mode} makerspace={makerspace} canScanCards={Boolean(can("scan_member_cards"))} onClose={() => setGuided(null)} /> : null}
       <ReturnDueModal row={dueRow} defaultValue={dueRow?.return_due_at ? localDateTimeValue(dueRow.return_due_at) : localDateTimeValue(defaultDueDate(Number(defaultLoanDays) || 7).toISOString())} notice={dueRow?.return_due_notice} timeZone={makerspace.timezone} open={Boolean(dueRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={submitReturnDue} />
       <RejectRequestModal row={rejectRow} open={Boolean(rejectRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={submitReject} />
-      <AssignIssueModal row={assignIssueRow} open={Boolean(assignIssueRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={submitAssignIssue} makerspaceId={makerspace.id} kitEnabled={featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist")} />
-      <ReturnRequestModal row={returnRow} open={Boolean(returnRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={submitReturn} makerspaceId={makerspace.id} />
+      <AssignIssueModal row={assignIssueRow} open={Boolean(assignIssueRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={values => { if (assignIssueRow) void quick.submitAssignIssue(assignIssueRow, values); }} makerspaceId={makerspace.id} kitEnabled={featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist")} />
+      <ReturnRequestModal row={returnRow} open={Boolean(returnRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={values => { if (returnRow) void quick.submitReturn(returnRow, values); }} makerspaceId={makerspace.id} />
       {cancelRow ? <RequestCancelDialog key={cancelRow.id} row={cancelRow} makerspaceId={makerspace.id} onClose={() => setCancelRow(null)} /> : null}
       {chargeRequestId ? <DamageChargeDialog key={chargeRequestId} makerspaceId={makerspace.id} requestId={chargeRequestId} onClose={() => setChargeRequestId(null)} /> : null}
       </>} />

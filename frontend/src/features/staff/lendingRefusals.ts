@@ -15,6 +15,7 @@ export function lendingRefusalText(error: unknown, fallback = ""): string {
     case "box_validation_error": return t`That box code isn't recognised, or the box is inactive. Scan the box label again or choose another box.`;
     case "evidence_not_uploaded": return t`The photo hasn't finished uploading. Upload the photo again, then confirm.`;
     case "evidence_storage_unavailable": return t`Photo storage can't be reached right now, so nothing was saved. Try again in a moment.`;
+    case "idempotency_key_reused": return t`The handout you confirmed first was recorded although its answer was lost. Find it in the On loan list. To hand out what is on this form as well, confirm again.`;
     case "insufficient_stock": return t`There isn't enough stock on the shelf for this. Lower the quantity, or check the item's stock first.`;
     case "requester_blocked": return t`This borrower is blocked from borrowing here. Review their access before handing anything over.`;
     case "loan_limit": return t`This borrower already has as many loans as the space allows. Record a return first, or raise the limit in loan settings.`;

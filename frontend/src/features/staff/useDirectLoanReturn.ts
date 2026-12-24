@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -9,6 +9,7 @@ import type { Makerspace } from "./StaffPanels";
 import type { ReturnLoanPayload } from "./DirectLoansTypes";
 import type { KitCount } from "../inventory/KitChecklist";
 import { needsDamageCharges } from "./loanCharges/DamageChargeStep";
+import { answerLost, directReturnKey, keyHeader } from "./handover/lostAnswer";
 import { isStaleLendingConflict, lendingRefusalText } from "./lendingRefusals";
 
 // The return half of the direct-handout panel: its own modal state, mutation and the
@@ -21,7 +22,6 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
   const [returnNotes, setReturnNotes] = useState("");
   const [returnQrPayload, setReturnQrPayload] = useState("");
   const [captureSource, setCaptureSource] = useState<"manual" | "camera">("manual");
-  const operation = useRef<{ payload: string; key: string } | null>(null);
   // Set after a return that recorded damage or loss: the request whose charges staff decide next.
   const [chargeRequestId, setChargeRequestId] = useState<number | null>(null);
   useEffect(() => {
@@ -31,14 +31,12 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     setReturnQrPayload("");
   }, [makerspace.id]);
   const returnLoan = useMutation({
-    mutationFn: ({ loanId, evidenceId, notes, qrPayload, captureSource, allowPartial, resolutions, kitChecklist }: ReturnLoanPayload) => {
+    mutationFn: ({ loanId, evidenceId, notes, qrPayload, captureSource, allowPartial, resolutions, kitChecklist, key }: ReturnLoanPayload & { key: string }) => {
       const body = JSON.stringify({ evidence_id: evidenceId, notes, qr_payload: qrPayload.trim(), resolutions,
         kit_checklist: kitChecklist ?? [], ...(qrPayload.trim() ? { capture_source: captureSource } : {}),
         ...(allowPartial ? { allow_partial: true } : {}) });
-      const payload = JSON.stringify([loanId, body]);
-      if (operation.current?.payload !== payload) operation.current = { payload, key: crypto.randomUUID() };
       return staffRequest<DirectLoan>(`/admin/direct-loans/${loanId}/return`, {
-        method: "POST", body, headers: { "Idempotency-Key": operation.current.key },
+        method: "POST", body, headers: keyHeader(key),
       });
     },
     onSuccess: (returned, { resolutions }) => {
@@ -48,8 +46,8 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
       invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
       resetReturnState();
     },
-    // UI-EDIT-A: already returned at another desk: refresh the list; the modal keeps the photo and remark for review.
-    onError: error => { if (isStaleLendingConflict(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
+    // UI-EDIT-A: already returned at another desk, or the answer was lost: refresh the list; the modal keeps the photo and remark for review.
+    onError: error => { if (isStaleLendingConflict(error) || answerLost(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
   });
   const resetReturnState = () => {
     setReturningLoan(null);
@@ -60,7 +58,6 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
   const openReturnModal = (loan: DirectLoan) => {
     returnLoan.reset();
     setReturningLoan(loan);
-    operation.current = null;
     setCaptureSource("manual");
     setReturnEvidenceId(null);
     setReturnNotes("");
@@ -75,6 +72,7 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     if (!returningLoan || returnEvidenceId === null || !returnNotes.trim()) return;
     if (returningLoan.return_scan_required && !returnQrPayload.trim()) return;
     returnLoan.mutate({
+      key: directReturnKey(returningLoan),
       loanId: returningLoan.id,
       evidenceId: returnEvidenceId,
       notes: returnNotes.trim(),
@@ -85,7 +83,11 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
       kitChecklist,
     });
   };
+  // Sends the same return again under its key: the server answers with what it recorded, or records it now (decision 2282).
+  const sent = returnLoan.variables;
+  const checkLostReturn = answerLost(returnLoan.error) && sent ? () => returnLoan.mutate(sent) : undefined;
   return {
+    checkLostReturn,
     returningLoan,
     returnEvidenceId,
     returnNotes,

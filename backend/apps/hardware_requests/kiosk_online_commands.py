@@ -123,10 +123,12 @@ def _direct_handout(makerspace, user, data):
         evidence_id=data["evidence_id"], remark=data.get("remark", ""),
         qr_payloads=data.get("qr_payloads") or [], items=data.get("items") or [],
         container_id=container_id,
-        kit_checklist=data.get("kit_checklist", []),
+        kit_checklist=data.get("kit_checklist", []), idempotency_key=data.get("operation_key", ""),
     )
     return DirectLoanSerializer(loan).data, {
-        "loan_id": loan.pk, "request_id": loan.request_id, "evidence_id": data["evidence_id"],
+        "loan_id": loan.pk, "request_id": loan.request_id,
+        # The photo the loan holds: a handout sent again after a lost answer keeps its first one.
+        "evidence_id": loan.request.issue_evidence_id,
     }
 
 
@@ -159,7 +161,7 @@ def dispatch_validated(*, station, user, kind, payload):
 
 def execute(*, station, lease, user, kind, payload, operation_key=""):
     makerspace = station.makerspace
-    if operation_key and kind in ("reviewed_return", "direct_return"):
+    if operation_key and kind in ("reviewed_return", "direct_return", "direct_handout"):
         payload = {**payload, "operation_key": operation_key}
     result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
     audit.record(

@@ -4,7 +4,7 @@
 // transport never persists cookies, normal login credentials or responses.
 import { API_V1_URL, staffRequest } from "../../lib/api";
 import { ph, plural, t } from "@lingui/core/macro";
-import { apiError, guardNetwork, NetworkError, StructuredApiError } from "../../lib/api/errors";
+import { apiError, guardNetwork, outcomeUnknown, StructuredApiError } from "../../lib/api/errors";
 import type { UploadResponse } from "../staff/panels/EvidenceUpload";
 import type { KitExpectation } from "../inventory/KitChecklist";
 import { currentSessionContext } from "../../lib/api/sessionContext";
@@ -66,8 +66,7 @@ export async function startKioskSession(token: string, pin: string, makerspaceSl
   return (await response.json()) as KioskBootstrap;
 }
 
-/** The answer was lost: the server may or may not have recorded the command. */
-export const outcomeUnknown = (error: unknown) => error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500;
+export { outcomeUnknown };
 
 export function kioskConnectionError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 429) {
@@ -85,7 +84,7 @@ export function kioskOperationError(error: unknown, fallback: string) {
   const connection = kioskConnectionError(error);
   if (connection) return connection;
   if (!(error instanceof StructuredApiError)) return fallback;
-  if (error.code === "lease_expired" || error.code === "station_session_invalid") {
+  if (error.code === "lease_expired") {
     return t`Unlock the station again to continue.`;
   }
   // `reason` names what the workflow refused, beside its broader code (screens-09 F1).

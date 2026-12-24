@@ -49,6 +49,11 @@ def _minor_records(user, makerspace_id):
         "guardian_name": row.guardian_name if row.consents.exists() else "",
         "guardian_email": "", "guardian_phone": "",
     })
+    # As someone else's guardian only their own details go; the child's birth date and minor status stay.
+    _scrub(_rows("makerspaces.MinorProfile", guardian_user=user, makerspace_id=makerspace_id), lambda row: {
+        "guardian_name": row.guardian_name if row.consents.exists() else "",
+        "guardian_email": "", "guardian_phone": "",
+    })
 
 
 def _invitation_requests(user, makerspace_id, address):
@@ -143,7 +148,8 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
     if jobs is not None:
         owned = every_row(jobs).filter(Q(member=user) | Q(member__isnull=True, requester=user),
                                     makerspace_id=makerspace_id)
-        _scrub(owned, {"requester_name": "", "contact_email": "", "contact_phone": ""})
+        # `collected_by` is the staff member who handed the job over; the name belongs to the job's owner.
+        _scrub(owned, {"requester_name": "", "contact_email": "", "contact_phone": "", "collected_by_name": ""})
     requests = _rows("makerspaces.MembershipRequest", user=user, makerspace_id=makerspace_id)
     from apps.makerspaces import membership_answer_audit
     for row in requests:  # REVIEW-960 F8: an erasure of answers is an answers change; keys only, never values

@@ -33,8 +33,7 @@ SCRUBBED = {
     # Lending, rooms, machines, repairs
     "hardware_requests.HardwareRequest": (Blank(("requester",), {"requested_for": ""}),),
     "machines.MachineServiceRequest": (
-        Blank(("member",), {"description": "", "member_note": "", "urgent_reason": ""}),
-        Blank(("collected_by",), {"collected_by_name": ""})),
+        Blank(("member",), {"description": "", "member_note": "", "urgent_reason": ""}),),
     "machines.CertificationGrant": (Blank(("membership__user",), {"notes": ""}, "membership__makerspace"),),
     "machines.GuestCertificationGrant": (Blank(("user",), {"notes": ""}),),
     "machines.MachineAccessGrant": (Blank(("member",), {"note": ""}),),

@@ -70,7 +70,9 @@ The purge also blanks what you wrote or what identifies you on these records; th
   old member list that were matched to you (`ImportedMember`), and invitation requests sent from your address
   (`InvitationRequest`).
 - For a minor (`MinorProfile`): the birth date and the guardian's email and phone. The account stays marked as
-  a minor. The guardian's name stays only next to a consent they signed.
+  a minor. The guardian's name stays only next to a consent they signed. If you are a guardian with an account,
+  your own name, email and phone go from the child's record by the same rule; the child's record itself stays.
+- The name of the person who collected a machine job goes when the owner of the job deletes their account.
 - ID cards of every kind, their photos, files and wallet passes. Uploaded files of events and machine jobs
   follow their own file retention.
 

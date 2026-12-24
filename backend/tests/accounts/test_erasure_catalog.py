@@ -92,3 +92,37 @@ def test_the_privacy_note_tells_people_what_stays():
     assert [reason for reason in set(KEPT.values()) if reason not in " ".join(note.split())] == []
     missing = [label for label in (*SCRUBBED, *KEPT) if f"`{label.split('.')[1]}`" not in note]
     assert missing == []
+
+
+#: A step to the row that names the person -> the model it lands on, which discovery must search itself.
+THROUGH = {"membership": ("makerspaces.MakerspaceMembership", "user"),
+           "adopted_membership": ("makerspaces.MakerspaceMembership", "user"),
+           "registration": ("events.EventRegistration", "member"),
+           "assignment": ("events.EventRoleAssignment", "member")}
+
+
+def unreached(rules, searched):
+    """Rules whose rows can be a person's only record in a space the purge would then never visit."""
+    missed = []
+    for label, rule in rules:
+        for owner in rule.owners:
+            step, _, rest = owner.partition("__")
+            via = THROUGH.get(step)
+            if (label, owner) not in searched and not (via and via[1] == rest and via in searched):
+                missed.append((label, owner))
+    return missed
+
+
+def _searched():
+    from apps.accounts.account_deletion_discovery import EXTRA_OWNERS
+    paths = {(label, path) for label, names in SUBJECT_PATHS.items() if label not in RUNTIME_FIELDS for path in names}
+    return paths | {(label, owner) for label, owner, _tenant in EXTRA_OWNERS}
+
+
+def test_the_purge_visits_every_space_that_has_a_row_to_blank():
+    assert unreached(RULES, _searched()) == [], "add the owner to account_deletion_discovery.EXTRA_OWNERS"
+
+
+def test_the_visit_check_notices_an_owner_nobody_searches():
+    searched = _searched() - {("events.EventSpeaker", "user")}
+    assert unreached(RULES, searched) == [("events.EventSpeaker", "user")]

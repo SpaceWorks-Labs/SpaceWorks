@@ -25,6 +25,44 @@ def _model(label):
         return None
 
 
+# Global/personal tables that are intentionally not subject-export datasets: (model, owner, tenant).
+EXTRA_OWNERS = (
+    ("events.EventBookingDecision", "creator", "makerspace"),
+    ("inventory.EquipmentProposalReceipt", "creator", "makerspace"),
+    ("inventory.EquipmentConsumableUseReceipt", "creator", "makerspace"),
+    ("events.EventStaffGrant", "user", "makerspace"),
+    ("bookings.BookingSpaceStaffGrant", "user", "makerspace"),
+    ("integrations.MessagingConsent", "user", "makerspace"),
+    ("integrations.MessagingDelivery", "user", "makerspace"),
+    ("payments.Payment", "member", "via_makerspace"),
+    ("events.EventRegistration", "member", "registered_via_makerspace"),
+    ("events.EventRegistration", "member", "payment_via_makerspace"),
+    ("notifications.NotificationInboxRow", "user", "makerspace"),
+    ("notifications.BrowserFirebaseRegistration", "user", "makerspace"),
+    ("notifications.MemberNotificationPreference", "user", "makerspace"),
+    ("integrations.PushDevice", "user", "makerspace"),
+    ("integrations.NotificationEnvelope", "recipient", "makerspace"),
+    ("integrations.NotificationDelivery", "envelope__recipient", "makerspace"),
+    ("integrations.NotificationEndpoint", "user", "makerspace"),
+    ("integrations.NotificationEndpointChallenge", "user", "makerspace"),
+    ("integrations.EmailLog", "recipient", "makerspace"),
+    ("accounts.DeviceActivityDay", "grant__user", "makerspace"),
+    ("accounts.WebSessionActivityDay", "user", "makerspace"),
+    ("notifications.MemberPushDelivery", "inbox_row__user", "inbox_row__makerspace"),
+    ("notifications.MemberPushDelivery", "envelope_delivery__envelope__recipient", "envelope_delivery__makerspace"),
+    ("integrations.NotificationIngress", "signed_user", "makerspace_reference"),
+    # The canonical parent carries the tenant; the inbox row is optional (SET_NULL).
+    ("notifications.MemberPushDelivery", "push_device__user", "envelope_delivery__makerspace"),
+    ("integrations.PushDeliveryAttempt", "recipient", "delivery_log__makerspace"),
+    ("integrations.PushDeliveryAttempt", "push_device__user", "delivery_log__makerspace"),
+    # Decision 2066: the purge clears an erased account's import uploads and rows in each tenant.
+    ("admin_api.BulkImportJob", "actor", "makerspace"),
+    ("events.EventSpeaker", "user", "makerspace"),
+    # The child's record is not the guardian's to export, but their own contact details in it are theirs to erase.
+    ("makerspaces.MinorProfile", "guardian_user", "makerspace"),
+)
+
+
 def tenant_ids(user):
     result = set()
     for label, paths in SUBJECT_PATHS.items():
@@ -42,39 +80,7 @@ def tenant_ids(user):
         rows = every_row(model).filter(own)
         for path in (*predicate.any_paths, *predicate.local_or_global_paths):
             result.update(rows.values_list(path, flat=True))
-    # These global/personal tables are intentionally not subject-export datasets.
-    for label, owner, tenant in (
-        ("events.EventBookingDecision", "creator", "makerspace"),
-        ("inventory.EquipmentProposalReceipt", "creator", "makerspace"),
-        ("inventory.EquipmentConsumableUseReceipt", "creator", "makerspace"),
-        ("events.EventStaffGrant", "user", "makerspace"),
-        ("bookings.BookingSpaceStaffGrant", "user", "makerspace"),
-        ("integrations.MessagingConsent", "user", "makerspace"),
-        ("integrations.MessagingDelivery", "user", "makerspace"),
-        ("payments.Payment", "member", "via_makerspace"),
-        ("events.EventRegistration", "member", "registered_via_makerspace"),
-        ("events.EventRegistration", "member", "payment_via_makerspace"),
-        ("notifications.NotificationInboxRow", "user", "makerspace"),
-        ("notifications.BrowserFirebaseRegistration", "user", "makerspace"),
-        ("notifications.MemberNotificationPreference", "user", "makerspace"),
-        ("integrations.PushDevice", "user", "makerspace"),
-        ("integrations.NotificationEnvelope", "recipient", "makerspace"),
-        ("integrations.NotificationDelivery", "envelope__recipient", "makerspace"),
-        ("integrations.NotificationEndpoint", "user", "makerspace"),
-        ("integrations.NotificationEndpointChallenge", "user", "makerspace"),
-        ("integrations.EmailLog", "recipient", "makerspace"),
-        ("accounts.DeviceActivityDay", "grant__user", "makerspace"),
-        ("accounts.WebSessionActivityDay", "user", "makerspace"),
-        ("notifications.MemberPushDelivery", "inbox_row__user", "inbox_row__makerspace"),
-        ("notifications.MemberPushDelivery", "envelope_delivery__envelope__recipient", "envelope_delivery__makerspace"),
-        ("integrations.NotificationIngress", "signed_user", "makerspace_reference"),
-        # The canonical parent carries the tenant; the inbox row is optional (SET_NULL).
-        ("notifications.MemberPushDelivery", "push_device__user", "envelope_delivery__makerspace"),
-        ("integrations.PushDeliveryAttempt", "recipient", "delivery_log__makerspace"),
-        ("integrations.PushDeliveryAttempt", "push_device__user", "delivery_log__makerspace"),
-        # Decision 2066: the purge clears an erased account's import uploads and rows in each tenant.
-        ("admin_api.BulkImportJob", "actor", "makerspace"),
-    ):
+    for label, owner, tenant in EXTRA_OWNERS:
         model = _model(label)
         if model is not None:
             result.update(every_row(model).filter(**{owner: user}).values_list(tenant, flat=True))
@@ -82,7 +88,7 @@ def tenant_ids(user):
     if model is not None:
         result.update(every_row(model).filter(member__isnull=True, requester=user)
                       .values_list("makerspace_id", flat=True))
-    # Address-only delivery rows predate recipient FKs. Mapped PII must be read
+    # Address-only rows: e-mail logs that predate recipient FKs, and public "invite me" forms. Mapped PII must be read
     # through the model boundary; SQL equality would compare ciphertext.
     address = user.email.strip().lower()
     if getattr(user, "deletion_email_ciphertext", ""):
@@ -96,6 +102,11 @@ def tenant_ids(user):
             "makerspace_id", "to_email",
         ).iterator():
             if row.to_email.strip().lower() == address:
+                result.add(row.makerspace_id)
+    invitations = _model("makerspaces.InvitationRequest")
+    if invitations is not None and exclusive:
+        for row in every_row(invitations).only("makerspace_id", "email").iterator():
+            if row.email.strip().lower() == address:
                 result.add(row.makerspace_id)
     from apps.accounts.models_account_purge import AccountPurgeObject
     result.update(AccountPurgeObject.objects.filter(user=user).values_list("makerspace_id", flat=True))

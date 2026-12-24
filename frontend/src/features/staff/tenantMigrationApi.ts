@@ -69,6 +69,8 @@ export type SpaceMove = {
   target_deployment_id: string; target_fingerprint: string;
   state: "migrated_out" | "reopened"; migrated_out_at: string; reopened_at: string | null;
   receipt_id: string; can_recover: boolean;
+  /** Opened again without proof from the new server, whose copy may still come back. */
+  reopened_without_receipt?: boolean;
 };
 
 const sourceBase = (makerspaceId: number) =>

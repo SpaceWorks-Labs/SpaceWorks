@@ -13,7 +13,7 @@ const receipt = { payload: { operation: "source_cutover" }, signer_fingerprint: 
 const move = (id: number, name: string, over: object = {}) => ({ id, makerspace: { id: id + 100, name, slug: name.toLowerCase(), archived_at: "2026-12-01T00:00:00Z" },
   pairing_id: `p${id}`, migration_id: `m${id}`, archive_digest: digest, target_deployment_id: "t", target_fingerprint: "f", state: "migrated_out",
   migrated_out_at: "2026-12-01T00:00:00Z", reopened_at: null, receipt_id: `r${id}`, can_recover: true, ...over });
-const reopened = move(8, "Old move", { state: "reopened", reopened_at: "2026-12-05T00:00:00Z", can_recover: false });
+const reopened = move(8, "Old move", { state: "reopened", reopened_at: "2026-12-05T00:00:00Z", can_recover: false, reopened_without_receipt: true });
 const posts: Array<[string, unknown]> = [];
 
 beforeEach(() => {
@@ -47,6 +47,8 @@ it("keeps a reopened move as history, without a way to recover it", async () => 
   expect(old.getByText(/Opened again here/)).toBeVisible();
   expect(old.queryByLabelText(/Target ABORTED receipt/)).toBeNull();
   expect(old.queryByRole("button", { name: /Recover source/ })).toBeNull();
+  expect(old.queryByRole("button", { name: "Get the switch-over receipt" })).toBeNull();
+  expect(old.getByText(/If the lost server comes back, keep it offline/)).toBeVisible();
 });
 
 it("reaches a move that is older than the first page", async () => {

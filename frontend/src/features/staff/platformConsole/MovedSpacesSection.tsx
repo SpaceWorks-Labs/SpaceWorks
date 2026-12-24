@@ -1,12 +1,13 @@
+import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { DangerZone, EmptyState, ErrorBlock, RelativeTime } from "../../../components/ui";
+import { Callout, DangerZone, EmptyState, ErrorBlock, RelativeTime } from "../../../components/ui";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { PagePager } from "../../../components/ui/PagePager";
 import { usePaginatedQuery } from "../../../lib/usePaginatedQuery";
-import { ForceReopenSource } from "../ForceReopenSource";
+import { ForceReopenSource, ifServerComesBack } from "../ForceReopenSource";
 import { useMigrationConfirmation } from "../MigrationConfirmation";
 import { healthKey } from "../platformSpaces/spacesApi";
 import {
@@ -50,13 +51,14 @@ function MovedSpaceCard({ move }: { move: SpaceMove }) {
   return <article className="min-w-0 rounded-md border border-line bg-surface p-3">
     <h3 className="font-semibold text-ink">{name}</h3>
     <p className="mt-1 break-all text-xs text-muted">{t`Migration ${ph({ migrationId: move.migration_id })} · archive ${ph({ archiveDigest: move.archive_digest })}`}</p>
-    <p className="mt-1 text-sm text-muted">{t`Moved`} <RelativeTime date={move.migrated_out_at} />
-      {move.reopened_at ? <> · {t`Opened again here`} <RelativeTime date={move.reopened_at} /></> : null}</p>
+    <p className="mt-1 text-sm text-muted"><Trans>Moved <RelativeTime date={move.migrated_out_at} inline /></Trans>
+      {move.reopened_at ? <> · <Trans>Opened again here <RelativeTime date={move.reopened_at} inline /></Trans></> : null}</p>
     {recover.isSuccess ? <LiveStatus className="mt-3 text-sm text-success-ink">{t`${ph({ spaceName: name })} is open again on this server.`}</LiveStatus> : <>
-      <button className="desk-button mt-3" type="button" disabled={receipt.isPending} onClick={() => receipt.mutate()}>
+      {move.reopened_at ? null : <><button className="desk-button mt-3" type="button" disabled={receipt.isPending} onClick={() => receipt.mutate()}>
         {receipt.isPending ? t`Getting the receipt…` : t`Get the switch-over receipt`}</button>
       <ErrorText error={receipt.error} />
-      <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={receipt.data?.receipt} fileName={`switch-over-receipt-${id}.json`} />
+      <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={receipt.data?.receipt} fileName={`switch-over-receipt-${id}.json`} /></>}
+      {move.reopened_without_receipt ? <div className="mt-3"><Callout size="inline" tone="warn" lead={t`Opened again without a receipt.`} body={ifServerComesBack()} /></div> : null}
       {move.can_recover ? <><label className="mt-3 block text-sm text-ink">{t`Target ABORTED receipt (only for recovery after target abort)`}
         <textarea className="desk-input mt-1 min-h-24 w-full code-text text-base md:text-xs" value={abortText} onChange={event => setAbortText(event.target.value)} /></label>
       <DangerZone title={t`Recover source ${name}`} consequence={t`Recover only after the target is ABORTED and its signed receipt is available.`}

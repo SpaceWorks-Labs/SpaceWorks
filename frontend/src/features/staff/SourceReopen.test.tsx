@@ -74,7 +74,7 @@ it("names the risk before it reopens a space whose new server is gone", async ()
   const onReopened = vi.fn();
   mount(<ForceReopenSource makerspaceId={7} pairingId="p7" spaceName="Forge" onReopened={onReopened} />);
   fireEvent.click(screen.getByRole("button", { name: /^Reopen Forge without a receipt/ }));
-  expect(within(screen.getByRole("dialog")).getByText(/is open in two places/)).toBeVisible();
+  expect(within(screen.getByRole("dialog")).getByText(/is open in two places.*receipt is withdrawn.*keep it offline/)).toBeVisible();
   expect(posts).toEqual([]);
   fireEvent.change(screen.getByLabelText("Type Forge to confirm"), { target: { value: "Forge" } });
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reopen Forge without a receipt" }));

@@ -6,7 +6,8 @@ from django.test import SimpleTestCase
 
 from apps.events.hackathons import admission_stage_assign as assign
 
-STAGE = SimpleNamespace(pk=2, event_id=1, event=SimpleNamespace(makerspace_id=4), assignment_strategy="balanced")
+STAGE = SimpleNamespace(pk=2, event_id=1, event=SimpleNamespace(makerspace_id=4), assignment_strategy="balanced",
+                        version=1, reviews_per_application=2)
 ACTOR = SimpleNamespace(pk=7)
 
 

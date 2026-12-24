@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { RelativeTime, StatusPill } from "../../../../../components/ui";
 import { ProgressBar } from "../../../../../components/ui/ProgressBar";
 import { AdapterConfig } from "./AdapterConfig";
+import { useUnitLimited } from "../../../units/unitLimit";
 import { AdapterControls } from "./AdapterControls";
 import { AdapterJobs } from "./AdapterJobs";
 import { stateLabel, stateTone, targetTypeLabel } from "./adapterCopy";
@@ -32,8 +33,8 @@ export function openInterlocks(status: BindingStatus): string[] {
 
 type RecentEvent = { id: string; event_type: string; observed_at: string };
 
-function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, recent }: {
-  binding: Binding; name: string; makerspaceId: number; adapterId: string; disabled: boolean; recent: RecentEvent[];
+function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, limited, recent }: {
+  binding: Binding; name: string; makerspaceId: number; adapterId: string; disabled: boolean; limited: boolean; recent: RecentEvent[];
 }) {
   const status = binding.status;
   const temps = status ? temperatures(status) : [];
@@ -61,7 +62,7 @@ function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, r
     {recent.length ? <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Last events`}</summary>
       <ul className="mt-2 grid gap-1">{recent.map(event => <li key={event.id} className="flex flex-wrap gap-2 text-muted"><span>{event.event_type}</span><RelativeTime date={event.observed_at} /></li>)}</ul></details> : null}
     <AdapterControls makerspaceId={makerspaceId} adapterId={adapterId} binding={binding} name={name} disabled={disabled} />
-    {binding.capabilities.includes("control") ? <AdapterConfig makerspaceId={makerspaceId} binding={binding} name={name} disabled={disabled} /> : null}
+    {binding.capabilities.includes("control") ? <AdapterConfig makerspaceId={makerspaceId} binding={binding} name={name} disabled={disabled || limited} /> : null}
     {binding.capabilities.includes("job.dispatch") && binding.machine_id !== null ? <AdapterJobs makerspaceId={makerspaceId} binding={binding} disabled={disabled} /> : null}
   </article>;
 }
@@ -69,9 +70,11 @@ function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, r
 /** The normalised state of every bound target (polled every 10 s by the detail query; there is no push). */
 export function AdapterStatus({ makerspaceId, adapter, disabled }: { makerspaceId: number; adapter: AdapterSummary; disabled: boolean }) {
   const label = useTargetLabel(makerspaceId, adapter.bindings);
+  // Decision 2311: a binding's settings are whole-space work; the Bindings tab says why.
+  const limited = useUnitLimited(makerspaceId, !disabled);
   const events = useQuery({ queryKey: adapterKeys.events(makerspaceId, adapter.id), queryFn: () => adaptersApi.events(adapter.id), refetchInterval: 30_000 });
   if (!adapter.bindings.length) return <p className="text-sm text-muted">{t`Nothing is bound to this adapter yet. Use the Bindings tab to choose what it controls.`}</p>;
   return <div className="grid gap-4">{adapter.bindings.map(binding => <BindingStatusCard key={binding.id} binding={binding} makerspaceId={makerspaceId}
-    adapterId={adapter.id} disabled={disabled} name={label(binding.target_type, binding.machine_id, binding.target_id, binding.external_ref)}
+    adapterId={adapter.id} disabled={disabled} limited={limited} name={label(binding.target_type, binding.machine_id, binding.target_id, binding.external_ref)}
     recent={(events.data ?? []).filter(event => event.binding === binding.id).slice(0, 3)} />)}</div>;
 }

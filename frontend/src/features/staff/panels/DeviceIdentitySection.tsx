@@ -8,6 +8,7 @@ import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { deviceQueryKeys } from "../deviceQueryKeys";
 import { adapterErrorMessage } from "./machine/adapters/adapterCopy";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 import { NumberInput } from "../../../components/ui/NumberInput";
 
 export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
@@ -60,6 +61,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
       void client.invalidateQueries({ queryKey: deviceQueryKeys.root(device.makerspace) });
     },
   });
+  // Decision 2296: an adapter in use runs machines of every unit, so a new key for it, or revoking it, is whole-space work (2311).
+  const keyLocked = useUnitLimited(device.makerspace, device.kind === "adapter" && device.status !== "pending");
   const dirty = name !== device.name || threshold !== device.offline_threshold_seconds;
   const quotaRefusal = action.variables === "enrollment" && action.error instanceof StructuredApiError
     && action.error.status === 409 && (action.error.code === "devices_quota_reached" || action.error.code === "adapter_bridges_quota_reached");
@@ -75,7 +78,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
         {dirty || action.isPending ? <SettingsActions onDiscard={() => { setName(device.name); setThreshold(device.offline_threshold_seconds); }} pending={action.isPending} /> : null}
       </form>
       <SettingsRow label={t`Enrollment`} helper={device.status === "active" ? t`The device keeps working with its current key until it is enrolled again with the new one-time token.` : t`Creates a one-time token. The device works once it is enrolled with it.`}>
-        <button className="desk-button" disabled={action.isPending} onClick={() => action.mutate("enrollment")}>
+        {keyLocked ? <UnitLimitNote /> : null}
+        <button className="desk-button" disabled={action.isPending || keyLocked} onClick={() => action.mutate("enrollment")}>
           {device.status === "active" ? t`Rotate key` : device.status === "revoked" ? t`Reactivate device` : t`Issue enrollment`}
         </button>
       </SettingsRow>
@@ -84,7 +88,7 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
     {quotaRefusal ? <ErrorText message={adapterErrorMessage(action.error)} /> : !confirmRevoke ? <ErrorBlock error={action.error}
       onRetry={action.variables && isRetryable(action.error) ? () => action.mutate(action.variables!) : undefined} /> : null}
     <DangerZone title={t`Revoke device`} consequence={t`Stops signed requests immediately. Enroll the device again to reactivate it.`}
-      action={{ label: t`Revoke device`, disabled: action.isPending || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : t`Wait for the current change to finish.`, onClick: () => { action.reset(); setConfirmRevoke(true); } }} />
+      action={{ label: t`Revoke device`, disabled: action.isPending || keyLocked || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : keyLocked ? t`This adapter runs machines of the whole space, so only staff of the whole space can revoke it.` : t`Wait for the current change to finish.`, onClick: () => { action.reset(); setConfirmRevoke(true); } }} />
     <ConfirmDialog open={confirmRevoke} onCancel={() => { setConfirmRevoke(false); action.reset(); }} title={t`Revoke device`}
       onConfirm={() => action.mutate("revoke")} pending={action.isPending} tone="danger" error={action.error}
       message={t`This immediately stops signed requests from this device. Re-enrollment is required to activate it again.`} />

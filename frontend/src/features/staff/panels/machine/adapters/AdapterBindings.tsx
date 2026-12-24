@@ -8,6 +8,7 @@ import { adapterKeys, adaptersApi, type AdapterSummary, type Binding, type Bindi
 import { FREE_TEXT_TARGETS, TARGET_TYPES, useTargetLabel, useTargetOptions } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
+import { useUnitLimited } from "../../../units/unitLimit";
 
 /** A capability whose child switch is off cannot be bound (the server refuses it too). */
 const allowed = (name: string, switches: AdapterSwitches) => name === "checkout.kiosk" ? switches.kiosk : name === "access.authorize" ? switches.access : name.startsWith("media.") ? switches.video : true;
@@ -78,9 +79,13 @@ function BindingRow({ binding, name, makerspaceId, disabled }: { binding: Bindin
 /** Bind or unbind the things a bridge looks after: machines, machine types, storage locations, boxes, items, doors and spaces. */
 export function AdapterBindings({ makerspaceId, adapter, disabled, switches }: { makerspaceId: number; adapter: AdapterSummary; disabled: boolean; switches: AdapterSwitches }) {
   const label = useTargetLabel(makerspaceId, adapter.bindings);
+  // Decision 2311: a binding decides whose jobs the adapter runs, so changing one is whole-space work.
+  const limited = useUnitLimited(makerspaceId, !disabled);
   return <div className="grid gap-6">
+    {limited ? <p role="note" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
+      {t`Your role is limited to one unit. You can bind a machine that your unit added and that no working adapter serves, but not change or remove a binding.`}</p> : null}
     {adapter.bindings.length ? <ul className="grid gap-3" aria-label={t`Bound targets`}>{adapter.bindings.map(binding =>
-      <BindingRow key={binding.id} binding={binding} makerspaceId={makerspaceId} disabled={disabled}
+      <BindingRow key={binding.id} binding={binding} makerspaceId={makerspaceId} disabled={disabled || limited}
         name={label(binding.target_type, binding.machine_id, binding.target_id, binding.external_ref)} />)}</ul>
       : <p className="text-sm text-muted">{t`Nothing is bound yet.`}</p>}
     {disabled ? null : <BindForm makerspaceId={makerspaceId} adapter={adapter} switches={switches} />}

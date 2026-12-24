@@ -27,6 +27,7 @@ Every amount is grouped by currency; nothing is summed across currencies.
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.payments.payout_session import full_session as _full_session
+from apps.payments.unit_payer_scope import payer_user_ids
 from apps.payments.event_linked_finance_totals import (
     booking_chain_ids, booking_payments, charge_totals, event_charge_payments, minor_amount, venue_fee_payments,
 )
@@ -34,10 +35,12 @@ from apps.payments.event_linked_finance_totals import (
 
 
 
-def _registration(space, event):
+def _registration(space, event, members=None):
     from apps.payments.availability import charge_tracking_enabled
 
     payments = event_charge_payments(space, event)
+    if members is not None:
+        payments = payments.filter(member_id__in=members)
     tracking = charge_tracking_enabled(space, "events")
     if not tracking and not payments.exists():
         return None
@@ -63,11 +66,11 @@ def _booking_room_charge(space, decision):
             "currencies": charge_totals(booking_payments(space, ids))}
 
 
-def _reimbursements(event):
+def _reimbursements(event, members=None):
     from apps.event_reimbursements.finance_summary import event_totals
 
     rows = []
-    for currency, values in sorted(event_totals(event).items()):
+    for currency, values in sorted(event_totals(event, member_ids=members).items()):
         rows.append({"currency": currency, "submitted_count": values["submitted_count"],
                      "submitted": minor_amount(values["submitted_minor"], currency),
                      "approved_count": values["approved_count"],
@@ -77,13 +80,15 @@ def _reimbursements(event):
             "currencies": rows}
 
 
-def _payouts(space, event):
+def _payouts(space, event, members=None):
     from django.db.models import Count, Sum
 
     from apps.payments.event_payouts.obligation_models import EventPayoutObligation
     from apps.payments.event_payouts.payout_models import EventPayoutEntry
 
     obligations = EventPayoutObligation.objects.filter(makerspace=space, event_id_snapshot=event.pk)
+    if members is not None:
+        obligations = obligations.filter(owner_member_id__in=members)
     groups = {}
     for row in obligations.order_by().values("currency").annotate(n=Count("pk"), total=Sum("approved_minor")):
         currency = row["currency"].lower()
@@ -132,23 +137,27 @@ def linked_finance(request, space, event):
     view = finance_view(actor, space.pk)
     finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, space.pk)
     decision = EventBookingDecision.objects.filter(makerspace=space, event=event).first()
+    # Decisions 2204/2228: a unit-limited reader's sections hold their members' money only. The venue fee and
+    # the room charge are the whole event's, with no member to narrow by, so they are left out.
+    members = payer_user_ids(actor, space.pk, rbac.Action.VIEW_FINANCE if finance else rbac.Action.MANAGE_EVENTS)
+    whole = members is None
     sections = {}
     if view.sees("events"):
-        registration = _registration(space, event)
+        registration = _registration(space, event, members)
         if registration is not None:
             sections["registration_charges"] = registration
-        venue = _venue_fee(space, event, decision is not None)
+        venue = _venue_fee(space, event, decision is not None) if whole else None
         if venue is not None:
             sections["venue_fee"] = venue
         # The budget rows carry event payout totals (and net/budget_left derived from them):
         # payee money is session-only (#219d), so tokens and OAuth clients get no budget section.
         if feature_enabled(space, "finance.ledger") and _full_session(request):
             sections["budget"] = _budget(space, event, actor)
-    if decision is not None and module_enabled(space, "bookings") and view.sees("bookings"):
+    if whole and decision is not None and module_enabled(space, "bookings") and view.sees("bookings"):
         sections["booking_room_charge"] = _booking_room_charge(space, decision)
     if (_full_session(request) and module_enabled(space, "event_reimbursements")
             and (finance or event_authority.can(actor, event, event_permissions.REVIEW_REIMBURSEMENTS))):
-        sections["reimbursements"] = _reimbursements(event)
+        sections["reimbursements"] = _reimbursements(event, members)
     if _full_session(request) and finance:
-        sections["payouts"] = _payouts(space, event)
+        sections["payouts"] = _payouts(space, event, members)
     return sections

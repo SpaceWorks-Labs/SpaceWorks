@@ -12,7 +12,7 @@ SUBMITTED = ("submitted", "under_review", "returned_for_info")
 APPROVED = ("approved", "partially_approved")
 
 
-def event_totals(event):
+def event_totals(event, member_ids=None):
     """`{currency: {submitted_count, submitted_minor, approved_count, approved_minor, paid_minor}}`."""
     from apps.payments.event_payouts.payout_models import EventPayoutEntry
     from .claim_models import ReimbursementClaim
@@ -24,6 +24,8 @@ def event_totals(event):
             "submitted_count": 0, "submitted_minor": 0, "approved_count": 0, "approved_minor": 0, "paid_minor": 0})
 
     claims = ReimbursementClaim.objects.filter(event=event)
+    if member_ids is not None:  # a unit-limited reader's claimants only
+        claims = claims.filter(member_id__in=member_ids)
     submitted = claims.filter(state__in=SUBMITTED, current_revision__isnull=False).order_by().values(
         "current_revision__currency").annotate(n=Count("pk"), total=Sum("current_revision__total_minor"))
     for row in submitted:

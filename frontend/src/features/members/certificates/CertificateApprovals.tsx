@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Eye, PenLine } from "lucide-react";
-import { ErrorText } from "../../../components/ui";
+import { ActionControl, ErrorBlock, ErrorText } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import { memberRequestBlob } from "../../../lib/api";
 import { approvalPreviewPath, usePendingApprovals, type PendingApproval } from "../../staff/eventCredentials/signatoryApi";
@@ -14,6 +14,10 @@ export function CertificateApprovals({ makerspaceId }: { makerspaceId: number })
   const [preview, setPreview] = useState<{ row: PendingApproval; url: string } | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  // A refusal means there is nothing here for this member; an outage may be hiding designs that wait for them.
+  if (query.error && !query.data && isRetryable(query.error)) return <section className="grid gap-3 rounded-control border border-line p-4" aria-label={t`Certificate designs to approve`}>
+    <p className="text-sm text-ink">{t`Could not check for certificate designs that need your approval.`}</p>
+    <ErrorBlock error={query.error} onRetry={() => { void query.refetch(); }} /></section>;
   if (!query.data?.length) return null;
   const kindLabel = (kind: string) => kind ? CERTIFICATE_KINDS.find((row) => row.value === kind)?.label ?? kind : t`Default`;
   async function open(row: PendingApproval) {
@@ -32,10 +36,12 @@ export function CertificateApprovals({ makerspaceId }: { makerspaceId: number })
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={loading} onClick={() => { void open(row); }}><Eye size={16} aria-hidden="true" />{t`Review design`}</button>
         {row.approved ? <span className="inline-flex min-h-11 items-center gap-1 text-sm text-success-ink"><CheckCircle2 size={16} aria-hidden="true" />{t`Approved`}</span>
-          : <button type="button" className="desk-button-primary" disabled={approve.isPending} onClick={() => approve.mutate(row)}>{t`Approve`}</button>}
+          : <ActionControl primary action={{ label: t`Approve`, disabled: approve.isPending, onClick: () => approve.mutate(row),
+            confirm: { title: t`Print your signature on this design?`, message: t`Certificates for ${ph({ eventTitle: row.event_title })} will carry your signature as ${ph({ name: row.name })}. You cannot take this back here, so review the design first.`, confirmLabel: t`Approve the design` } }} />}
       </div></li>)}</ul>
     {preview ? <div className="grid gap-2"><iframe className="h-[28rem] w-full rounded-control border border-line" src={preview.url} title={t`Certificate design for ${ph({ eventTitle: preview.row.event_title })}`} />
-      <button type="button" className="desk-button justify-self-start" onClick={() => setPreview(null)}>{t`Close the design`}</button></div> : null}
+      <div className="flex flex-wrap gap-2"><a className="desk-button" href={preview.url} target="_blank" rel="noopener noreferrer">{t`Open PDF`}<span className="sr-only">{" "}{t`(opens in a new tab)`}</span></a>
+        <button type="button" className="desk-button" onClick={() => setPreview(null)}>{t`Close the design`}</button></div></div> : null}
     {failure ? <ErrorText message={t`Could not load the certificate design.`}
       onRetry={isRetryable(failure.error) ? () => { void open(failure.row); } : undefined} /> : null}
     {approve.error ? <p role="alert" className="text-sm text-danger">{approve.error.message}</p> : null}

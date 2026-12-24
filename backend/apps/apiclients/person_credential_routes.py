@@ -17,27 +17,42 @@ from apps.accounts.constants import STAFF_API_PATH_PREFIXES
 NAME_PARTS = ("api-client", "api-key", "api-settings", "access-token", "oauth", "security-settings",
               "pii-access", "mfa", "passkey", "reauth", "staff-invitation", "staff-role",
               "backup", "tenant-migration", "payment-settings", "integration-credential",
-              "account-session")
+              "account-session",
+              "contract-channel")  # its answers carry signed callback addresses
 # Staff routes, any method: the response or the request is itself a credential.
 STAFF_NAME_PARTS = ("credential", "rotate", "adapter-webhook", "reset-password", "staff-invite",
-                    "claim-code", "invite-link", "analytics-login")
+                    "claim-code", "invite-link", "analytics-login",
+                    "messaging-settings",
+                    # The offline roster copies every attendee's pass token.
+                    "check-in-offline")
 # Staff routes, writes only: reading them shows no secret, writing them makes or replaces one.
 STAFF_WRITE_NAME_PARTS = ("notification-destination", "device-enrollment", "device-list", "kiosk-station",
                           "check-in-station", "maintenance-feed", "presence-display", "opt-in-link",
                           "speaker-invite", "organization-invitation", "hosting-invitation",
                           "analytics-connection", "grafana", "payment-connect", "image-adapter", "telemetry")
+# The person's own bearer links, on member and public paths (decision 2224): a token never creates or
+# replaces one, so revoking the app ends everything it could reach. Reading their state stays open.
+WRITE_NAMES = frozenset({
+    "member-card-rotate-link", "member-booking-rotate-checkin", "member-booking-feed-settings",
+    "member-event-calendar-feed", "member-personal-calendar-feed",
+    # A team join link, and a kiosk operator lease.
+    "events-programme-member-teams-invite", "kiosk-station-operator-lease",
+})
 # Secrets that a general settings route accepts beside ordinary fields.
 SECRET_BODY_FIELDS = frozenset({
     "password", "secret", "signing_secret", "embed_secret", "api_key", "apple_p12_password",
     "smtp_password", "telegram_bot_token", "slack_webhook_url", "discord_webhook_url",
     "mattermost_webhook_url", "webhook_url", "sms_auth_token", "whatsapp_access_token",
     "whatsapp_app_secret", "whatsapp_webhook_verify_token",
+    "bot_token", "client_secret", "webhook_token", "bounce_secret",
 })
 
 
 def named(path, name, *, write):
     """Whether the route's name alone closes it to tokens."""
     lowered = (name or "").lower()
+    if write and lowered in WRITE_NAMES:
+        return True
     parts = NAME_PARTS
     if path.startswith(STAFF_API_PATH_PREFIXES):
         parts += STAFF_NAME_PARTS + (STAFF_WRITE_NAME_PARTS if write else ())

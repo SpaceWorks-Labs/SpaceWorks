@@ -1,41 +1,15 @@
 """A personal or OAuth token never reaches a route that mints or changes a credential (backend-B23 F1).
 
-The second test reads the whole API schema, so a new staff route that takes or returns a
-secret cannot be added without either closing it to tokens or saying here why it is safe.
+What the whole API schema must satisfy is in `test_token_secret_schema_b23.py`.
 """
-import json
-import re
-
 import pytest
-from django.urls import get_resolver
-from drf_spectacular.generators import SchemaGenerator
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from apps.accounts.constants import STAFF_API_PATH_PREFIXES
-from apps.accounts.surface_policy import PLATFORM_ROUTES
 from apps.apiclients import person_credential_routes as routes
 from apps.apiclients import person_scopes
-
-SECRET_SHAPED = re.compile(r"secret|password|api_key|private_key|(^|_)pin$|(^|_)token$|webhook_url$|claim_url|invite_url|feed_url")
-# Fields that match the shape above but make no lasting credential.
-NOT_A_CREDENTIAL = {
-    "token": "presented to be checked (a guest pass or ticket scan)",
-    "checkin_token": "an attendee's existing check-in code, read or presented at the door",
-    "lease_token": "the offline roster's own lease, bound to the staff session",
-    "preview_token": "names one import preview for its commit",
-    "publication_token": "names one page preview for publishing",
-    "colour_token": "a design colour name",
-    "public_token": "the public address of a page, not a secret",
-    "clear_token": "names one consumable clear-down",
-    "photo_token": "names one evidence upload",
-    "camera_feed_url": "where a space's camera is watched; staff type it in as an ordinary setting",
-    "current_password": "proves the person; sent only to routes closed by name",
-}
-REDEEM = {"token": NOT_A_CREDENTIAL["token"]}
-
 
 def _admit(path, name, method="post", body=None, fmt="json"):
     factory = APIRequestFactory()
@@ -57,6 +31,42 @@ def test_a_staff_token_is_refused_on_credential_routes(name):
         _admit("/api/v1/admin/makerspace/1/thing", name)
 
 
+MEMBER_LINKS = ["member-card-rotate-link", "member-booking-rotate-checkin", "member-booking-feed-settings",
+                "member-event-calendar-feed", "member-personal-calendar-feed",
+                "events-programme-member-teams-invite", "kiosk-station-operator-lease"]
+
+
+@pytest.mark.parametrize("name", ["contract-channels", "contract-channel", "admin-event-check-in-offline-roster"])
+def test_a_staff_token_cannot_read_signed_callbacks_or_every_pass_token(name):
+    with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
+        _admit("/api/v1/admin/makerspace/1/thing", name, "get")
+
+
+@pytest.mark.parametrize("field", ["bot_token", "client_secret", "webhook_token", "bounce_secret"])
+def test_a_staff_token_cannot_set_a_chat_or_bounce_secret(field):
+    with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
+        _admit("/api/v1/admin/makerspaces/1", "notification-install", "post", {field: "x"})
+
+
+@pytest.mark.parametrize("name", MEMBER_LINKS)
+def test_no_token_creates_or_replaces_a_members_own_link(name):
+    for path in ("/api/v1/member/thing", "/api/v1/public/space/thing"):
+        with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
+            _admit(path, name)
+    assert not routes.named("/api/v1/member/thing", name, write=False)
+
+
+def test_messaging_settings_are_closed_even_to_read():
+    with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
+        _admit("/api/v1/admin/makerspace/1/messaging-settings", "messaging-settings", "get")
+
+
+@pytest.mark.parametrize("name", ["public-booking-submit", "member-booking-cancel", "member-booking-reschedule",
+                                  "member-event-registration-cancel"])
+def test_booking_and_registering_with_a_token_stay_open(name):
+    assert not routes.named("/api/v1/public/space/thing", name, write=True)
+
+
 @pytest.mark.parametrize("fmt", ["json", "multipart"])
 def test_a_staff_token_cannot_set_a_secret_on_a_settings_route(fmt):
     with pytest.raises(PermissionDenied, match="sign-in, security or credential"):
@@ -68,58 +78,3 @@ def test_an_ordinary_body_is_still_readable_after_the_check(monkeypatch):
                         lambda request: ("", [1], False, True))
     request = _admit("/api/v1/admin/makerspaces/1", "admin-makerspace-detail", "patch", {"name": "New"})
     assert request.data == {"name": "New"}
-
-
-def _fields(node, components, seen, out):
-    if isinstance(node, dict):
-        if "$ref" in node:
-            key = node["$ref"].rsplit("/", 1)[1]
-            if key not in seen:
-                seen.add(key)
-                _fields(components[key], components, seen, out)
-        for key, value in node.items():
-            if key == "properties":
-                out.update(name for name, spec in value.items() if not spec.get("readOnly"))
-            _fields(value, components, seen, out)
-    elif isinstance(node, list):
-        for value in node:
-            _fields(value, components, seen, out)
-    return out
-
-
-def _route_names():
-    def visit(patterns, prefix=""):
-        for pattern in patterns:
-            route = prefix + str(pattern.pattern)
-            if hasattr(pattern, "url_patterns"):
-                yield from visit(pattern.url_patterns, route)
-            else:
-                yield "/" + re.sub(r"<[^>]+>", "{}", route).replace("^", "").replace("$", ""), pattern.name
-    return dict(visit(get_resolver().url_patterns))
-
-
-def test_no_staff_route_lets_a_token_take_or_receive_a_secret():
-    schema = SchemaGenerator().get_schema(request=None, public=True)
-    components, names = schema["components"]["schemas"], _route_names()
-    unnamed, open_routes = [], []
-    for path, operations in schema["paths"].items():
-        if not path.startswith(STAFF_API_PATH_PREFIXES) or path.startswith("/api/v1/admin/platform/"):
-            continue
-        name = names.get(re.sub(r"\{[^}]+\}", "{}", path))
-        if name is None:
-            unnamed.append(path)
-            continue
-        for method, operation in operations.items():
-            write = method not in ("get", "head", "options")
-            if name in PLATFORM_ROUTES or routes.named(path, name, write=write):
-                continue
-            sent = _fields(operation.get("requestBody", {}), components, set(), set()) if write else set()
-            got = _fields(operation.get("responses", {}), components, set(), set())
-            bad = {f for f in sent if SECRET_SHAPED.search(f)} - routes.SECRET_BODY_FIELDS - set(NOT_A_CREDENTIAL)
-            bad |= {f for f in got if SECRET_SHAPED.search(f) and f not in NOT_A_CREDENTIAL
-                    # a settings route echoes its write-only secrets blank
-                    and f not in routes.SECRET_BODY_FIELDS and not f.startswith("has_") and not f.endswith("_set")}
-            if bad:
-                open_routes.append(f"{method.upper()} {name} {sorted(bad)}")
-    assert not unnamed, json.dumps(unnamed, indent=1)
-    assert not open_routes, "Close these to tokens in person_credential_routes, or explain the field:\n" + "\n".join(open_routes)

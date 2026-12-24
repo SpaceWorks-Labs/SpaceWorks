@@ -4,6 +4,7 @@ import { t } from "@lingui/core/macro";
 
 import type { BadgeDesigns } from "./badgeApi";
 import { rove } from "../../../components/ui/useRovingFocus";
+import { CommitNumber } from "../../../components/ui/CommitNumber";
 import { NumberSlider, SwitchLine } from "./badgeControls";
 import { elementBoxHeight, ELEMENTS, isSquare, isText, layoutForPaper, minimumElementSize, type BadgeElement } from "./badgeGeometry";
 import { elementLabels } from "./badgeLabels";
@@ -48,10 +49,8 @@ export function BadgeInspector({ settings, branding, selected, onSelect, update 
       elementBold: { ...settings.elementBold, [selected]: layout.elementBold[selected] } });
   };
   const minimum = minimumElementSize(selected);
-  const coordinate = (label: string, value: number, apply: (value: number) => void) =>
-    <label className="grid gap-1 text-xs font-semibold text-muted"><span>{label}</span>
-      <input className="desk-input min-h-11 tabular-nums" type="number" step={settings.gridSizeMm} value={value}
-        onChange={(event) => { if (event.target.value.trim()) apply(Number(event.target.value)); }} /></label>;
+  const coordinate = (label: string, value: number, limit: number, apply: (value: number) => void) =>
+    <CommitNumber label={label} min={0} max={limit} step={0.1} value={value} onCommit={apply} />;
 
   return <div className="grid gap-5">
     <div className="grid gap-2">
@@ -75,8 +74,8 @@ export function BadgeInspector({ settings, branding, selected, onSelect, update 
       {text ? <SwitchLine label={t`Bold`} checked={settings.elementBold[selected]}
         onChange={(bold) => update({ elementBold: { ...settings.elementBold, [selected]: bold } })} /> : null}
       <div className="grid grid-cols-2 gap-2">
-        {coordinate(t`From left (mm)`, at.xMm, (x) => place(x, at.yMm))}
-        {coordinate(t`From top (mm)`, at.yMm, (y) => place(at.xMm, y))}
+        {coordinate(t`From left (mm)`, at.xMm, settings.widthMm, (x) => place(x, at.yMm))}
+        {coordinate(t`From top (mm)`, at.yMm, settings.heightMm, (y) => place(at.xMm, y))}
       </div>
       <div className="grid gap-1.5">
         <p className="text-xs text-muted">{t`Align on the badge`}</p>

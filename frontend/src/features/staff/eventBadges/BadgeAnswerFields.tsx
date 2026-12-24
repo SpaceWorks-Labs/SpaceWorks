@@ -2,7 +2,7 @@
 // remove. At most `max` print. Keys this event's form doesn't have (usually from an imported design) are
 // listed apart, with one action to remove them all. Adding an answer always writes its label, because the
 // server prints `printFieldLabels` (or a label made from the key), never the form's own wording.
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 
 import type { BadgeField } from "./badgeApi";
 import { Section } from "./badgeControls";
@@ -57,7 +57,7 @@ export function BadgeAnswerFields({ settings, fields, max, update }: { settings:
       })}
     </ol> : <p className="text-xs text-muted">{t`Print answers like company or role under the name.`}</p>}
     {unmatched.length ? <LiveStatus as="div" className="grid gap-2 rounded-control border border-line bg-surface p-2.5 text-sm text-ink">
-      <p>{t`${ph({ unmatchedCount: unmatched.length })} chosen answers aren't on this event's sign-up form, so they print empty.`}</p>
+      <p>{plural(ph({ unmatchedCount: unmatched.length }), { one: "# chosen answer isn't on this event's sign-up form, so it prints empty.", other: "# chosen answers aren't on this event's sign-up form, so they print empty." })}</p>
       <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => remove(unmatched)}>
         {t`Remove the unmatched answers`}</button>
     </LiveStatus> : null}

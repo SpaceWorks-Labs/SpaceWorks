@@ -28,8 +28,10 @@ it("sets a text watermark: text, strength, colour and angle, with image shown as
   fireEvent.click(screen.getByRole("radio", { name: "Text" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Watermark text" }), { target: { value: "crew only" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: "Strength (%)" }), { target: { value: "50" } });
+  fireEvent.blur(screen.getByRole("spinbutton", { name: "Strength (%)" }));
   fireEvent.click(screen.getByRole("radio", { name: "Text colour" }));
   fireEvent.change(screen.getByRole("spinbutton", { name: "Angle (°)" }), { target: { value: "15" } });
+  fireEvent.blur(screen.getByRole("spinbutton", { name: "Angle (°)" }));
   expect(latest.watermark).toEqual({ kind: "text", text: "crew only", opacityPct: 30, colour: "text", angleDeg: 15 });
   fireEvent.click(screen.getByRole("radio", { name: "None" }));
   expect(latest.watermark.kind).toBe("none");

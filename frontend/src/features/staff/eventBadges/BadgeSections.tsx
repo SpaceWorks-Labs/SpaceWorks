@@ -3,7 +3,8 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { rove } from "../../../components/ui/useRovingFocus";
-import { Section, CommitNumber, SwatchGroup, SwitchLine } from "./badgeControls";
+import { CommitNumber } from "../../../components/ui/CommitNumber";
+import { Section, SwatchGroup, SwitchLine } from "./badgeControls";
 import { layoutForPaper, type BadgeTemplate, type Flags } from "./badgeGeometry";
 import { presetLabels, templateOptions, colourLabels } from "./badgeLabels";
 import { ACCENT_KEYS, BACKGROUND_KEYS, TEXT_KEYS, TEXT_LIMITS, type BadgeSettings } from "./badgeNormalize";
@@ -110,13 +111,13 @@ export function PaperSection({ settings, presets, onPaper, update }: { settings:
         {t`Custom`}</button>
     </div>
     <p className="text-xs text-muted">{custom ? t`Enter your stock's size. Positions keep where they are.` : match ? labels[match.id]?.detail : null}
-      {" "}{t`${ph({ widthMm: settings.widthMm })} × ${ph({ heightMm: settings.heightMm })} mm, ${ph({ landscape: landscape ? t`landscape` : t`portrait` })}.`}</p>
+      {" "}{t`${ph({ widthMm: settings.widthMm })} × ${ph({ heightMm: settings.heightMm })} mm, ${ph({ orientation: landscape ? t`landscape` : t`portrait` })}.`}</p>
     {custom ? <div className="grid grid-cols-2 gap-2">
       <CommitNumber label={t`Width (mm)`} min={40} max={300} step={0.1} value={settings.widthMm} onCommit={(widthMm) => update({ widthMm })} />
       <CommitNumber label={t`Height (mm)`} min={40} max={300} step={0.1} value={settings.heightMm} onCommit={(heightMm) => update({ heightMm })} />
     </div> : null}
     <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => onPaper(settings.heightMm, settings.widthMm)}>
-      {t`Turn to ${ph({ landscape: landscape ? t`portrait` : t`landscape` })}`}</button>
+      {t`Turn to ${ph({ orientation: landscape ? t`portrait` : t`landscape` })}`}</button>
   </Section>;
 }
 

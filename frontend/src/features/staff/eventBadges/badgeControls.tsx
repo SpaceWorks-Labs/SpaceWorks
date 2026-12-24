@@ -3,6 +3,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 import { rove } from "../../../components/ui/useRovingFocus";
 import { colourLabels } from "./badgeLabels";
 
@@ -33,8 +34,8 @@ export function NumberSlider({ label, unit, min, max, step, value, onChange }: {
     <div className="flex items-center justify-between gap-2">
       <label htmlFor={id} className="text-xs text-muted">{label}</label>
       <span className="flex items-center gap-1">
-        <input aria-label={`${label} (${unit})`} type="number" min={min} max={max} step={step} value={value}
-          className="desk-input min-h-9 w-20 px-2 text-right tabular-nums" onChange={(event) => onChange(Number(event.target.value))} />
+        <CommitNumberBox live aria-label={`${label} (${unit})`} min={min} max={max} step={step} value={value}
+          className="desk-input min-h-9 w-20 px-2 text-right tabular-nums" onCommit={onChange} />
         <span className="text-xs text-muted">{unit}</span>
       </span>
     </div>
@@ -61,22 +62,6 @@ export function SwatchGroup<T extends string>({ label, value, options, colourOf,
       })}
     </div>
   </div>;
-}
-
-/** A millimetre value typed freely and applied on blur or Enter, so typing "1" on the way to "120" never clamps. */
-export function CommitNumber({ label, value, min, max, step, onCommit }: { label: string; value: number; min: number; max: number;
-  step: number; onCommit: (value: number) => void }) {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
-  const commit = () => {
-    const number = Number(draft);
-    if (Number.isFinite(number) && draft.trim() && number !== value) onCommit(Math.min(max, Math.max(min, number)));
-    else setDraft(String(value));
-  };
-  return <label className="grid gap-1 text-xs font-semibold text-muted"><span>{label}</span>
-    <input className="desk-input min-h-11 tabular-nums" type="number" inputMode="decimal" min={min} max={max} step={step} value={draft}
-      onChange={(event) => setDraft(event.target.value)} onBlur={commit}
-      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } }} /></label>;
 }
 
 /** Measures the space and hands the card the largest scale that fits (1.6–6 px per mm). */

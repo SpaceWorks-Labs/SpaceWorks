@@ -5,6 +5,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
+from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_makerspace_rows
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
@@ -56,6 +57,8 @@ def expire_due(*, event_id, limit=100):
         due = list(HackathonApplication.objects.filter(event=ctx.event, state="offered",
             rsvp_due_at__lte=timezone.now()).order_by("rsvp_due_at", "pk")[:limit])
         handled = set()
+        # A first sweep meets offers of events long over: they are closed without telling anyone.
+        over = ctx.event.status == "completed" or timezone.now() >= ctx.event.ends_at
         for app in due:
             if app.pk in handled:
                 continue
@@ -65,7 +68,7 @@ def expire_due(*, event_id, limit=100):
                 applications = [app]
             if any(a.state != "offered" for a in applications):
                 continue
-            end_group_locked(ctx, applications, "expired", reason_code="rsvp_deadline")
+            end_group_locked(ctx, applications, "expired", reason_code="rsvp_deadline", quiet=over)
             handled.update(a.pk for a in applications)
             expired += len(applications)
             if cohort:
@@ -81,12 +84,22 @@ MISSED_AFTER = timedelta(hours=1)
 FRESH_PERIOD = timedelta(hours=48)
 
 
+def _renewed_before(ctx, app):
+    rows = AuditLog.objects.filter(makerspace=ctx.event.makerspace, action="event.hackathon.rsvp_extended",
+        target_type=app._meta.label_lower, target_id=str(app.pk), meta__reason_code="sweep_missed")
+    return (rows.filter(created_at__gte=app.offered_at) if app.offered_at else rows).exists()
+
+
 def renew_missed_offers(*, event_id):
-    """Decision 2316: an offer that ran out while nothing swept gets a fresh short period and a notice."""
+    """Decision 2316: an offer that ran out while nothing swept gets a fresh short period and a notice.
+
+    Once per offer, and never past the event's start: after that the ordinary expiry closes it.
+    """
     from .admission_rsvp import subject_applications_locked
     with maintenance_boundary(event_id) as ctx:
         now = timezone.now()
-        if ctx.event.status != "published" or now >= ctx.event.ends_at:
+        deadline = min(now + FRESH_PERIOD, ctx.event.starts_at)
+        if ctx.event.status != "published" or deadline <= now:
             return 0
         # No limit: an offer left for a later run would be expired by this one.
         missed = list(HackathonApplication.objects.filter(event=ctx.event, state="offered",
@@ -98,10 +111,10 @@ def renew_missed_offers(*, event_id):
             cohort, applications = subject_applications_locked(app)
             if not cohort:
                 applications = [HackathonApplication.objects.select_for_update().get(pk=app.pk)]
-            if any(a.state != "offered" for a in applications):
+            if any(a.state != "offered" for a in applications) or any(_renewed_before(ctx, a) for a in applications):
                 continue
             for item in applications:
-                item.rsvp_due_at, item.version = now + FRESH_PERIOD, item.version + 1
+                item.rsvp_due_at, item.version = deadline, item.version + 1
                 item.save()
                 record(ctx, "rsvp_extended", item, reason_code="sweep_missed", version=item.version)
                 notice(ctx, item, "rsvp_extended")

@@ -17,7 +17,7 @@ def subject_applications_locked(app):
     return None, [app]
 
 
-def end_group_locked(ctx, applications, state, *, reason_code):
+def end_group_locked(ctx, applications, state, *, reason_code, quiet=False):
     for app in applications:
         if app.state not in ("submitted", "offered", "waitlisted", "confirmed"):
             fail("invalid_transition", gettext("This application can no longer change."))
@@ -31,7 +31,8 @@ def end_group_locked(ctx, applications, state, *, reason_code):
             app.queue_position_at = timezone.now()
         app.save()
         record(ctx, "application_" + state, app, old_state=old, new_state=state, reason_code=reason_code)
-        notice(ctx, app, "application_" + state)
+        if not quiet:
+            notice(ctx, app, "application_" + state)
         from .team_lifecycle import eligibility_changed_locked
         eligibility_changed_locked(ctx, app)
 

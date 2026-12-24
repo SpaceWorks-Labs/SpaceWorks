@@ -73,6 +73,8 @@ def summary_recipient(space_id, user_id):
 
 
 CAUSES = {
+    "offer_expiry_failed": gettext_noop("Event offers past their reply deadline could not be closed. "
+                                        "The server log says why."),
     "backup_busy": gettext_noop("The nightly backup did not start: another backup or restore was still running."),
     "run_not_opened": gettext_noop("The nightly backup did not start: its record could not be created. "
                                    "The server log says why."),

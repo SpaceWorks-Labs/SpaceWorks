@@ -11,6 +11,20 @@ from apps.operations.cloud_jobs import bounded
 logger = logging.getLogger(__name__)
 
 
+def _expire_and_report(expire_due, config):
+    """A repeated failure of the expiry reaches the operators; the alert has its own cooldown."""
+    from apps.integrations.operation_failure_policy import safely
+    alert = {"integration": "events.admission_sweep", "kind": f"offer_expiry:{config.event_id}",
+             "event": "event_offer_expiry_failed"}
+    try:
+        expire_due(event_id=config.event_id, limit=100)
+    except Exception:
+        logger.exception("programme offer expiry failed", extra={"event_id": config.event_id})
+        safely(**alert, about_space=config.event.makerspace_id, cause="offer_expiry_failed")
+    else:
+        safely(**alert, recovered=True)
+
+
 @shared_task
 def sweep_admission_deadlines_task():
     """Retries are safe: each service rechecks state/deadline under the event lock."""
@@ -36,7 +50,7 @@ def sweep_admission_deadlines_task():
             # or provider I/O runs while the domain transaction holds row locks.
             freeze_closed_applications(event_id=config.event_id, limit=100)
             renew_missed_offers(event_id=config.event_id)  # decision 2316, before anything expires
-            expire_due(event_id=config.event_id, limit=100)
+            _expire_and_report(expire_due, config)
             resume_waitlist(event_id=config.event_id)
             processed += 1
         except Exception:  # One frozen/unavailable tenant must not stop the sweep.

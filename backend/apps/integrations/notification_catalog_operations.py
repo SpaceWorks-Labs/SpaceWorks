@@ -2,7 +2,8 @@
 from django.utils.translation import gettext_noop
 
 EVENTS = ("delivery_attention_required", "fanout_dead", "evidence_cleanup_failed", "quota_warning")
-PLATFORM_EVENTS = ("backup_failed", "space_backup_failed", "tenant_import_failed", "failure_escalated")
+PLATFORM_EVENTS = ("backup_failed", "space_backup_failed", "tenant_import_failed", "failure_escalated",
+                   "event_offer_expiry_failed")
 LABELS = {
     "delivery_attention_required": gettext_noop("Notification delivery needs attention"),
     "fanout_dead": gettext_noop("Notification fan-out stopped"),
@@ -12,6 +13,7 @@ LABELS = {
     "space_backup_failed": gettext_noop("Backup of one space failed"),
     "tenant_import_failed": gettext_noop("Tenant import failed"),
     "failure_escalated": gettext_noop("Integration failure has continued for 24 hours"),
+    "event_offer_expiry_failed": gettext_noop("Event offers could not be closed"),
 }
 BODY = gettext_noop("An operation needs attention. Sign in to review its status and reconciliation options. No work has been resent automatically.")
 DESCRIPTORS = tuple({"key": ("platform." if event in PLATFORM_EVENTS else "operations.") + event,

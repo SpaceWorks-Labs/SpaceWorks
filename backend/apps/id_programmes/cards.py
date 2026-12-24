@@ -6,6 +6,7 @@ reason), reinstate (keeps number and old expiry, Q8), renew (expiry from now). A
 """
 from django.utils.translation import gettext, gettext_lazy
 import json
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
@@ -24,6 +25,9 @@ from .questions import validate_answers
 
 MAX_DECISION = 500
 ACTIONS = ("approve", "reject", "revoke", "reinstate", "renew")
+ALL_STATUS = {"approve": "pending", "renew": "approved"}
+# A renewed card stays approved, so "all" tells it from the ones still waiting by its fresh expiry.
+JUST_RENEWED = timedelta(hours=1)
 
 
 def email_digest(email):
@@ -199,6 +203,34 @@ def decide(actor, programme, action, ids, reason=""):
         for card in changed:
             transaction.on_commit(lambda pk=card.pk: programme_decided(pk), robust=True)
     return changed
+
+
+def _waiting(programme, action):
+    """The cards "all" still has to reach, first in line first."""
+    rows = programme.cards.filter(status=ALL_STATUS[action])
+    if action == "approve":
+        return rows.order_by("created_at", "pk")
+    expiry = expiry_for(programme, timezone.now())
+    if expiry is None:
+        rows = rows.filter(expires_at__isnull=False)
+    else:
+        rows = rows.exclude(expires_at__range=(expiry - JUST_RENEWED, expiry))
+    return rows.order_by("updated_at", "pk")
+
+
+@transaction.atomic
+def decide_all(actor, programme, action):
+    """Approve or renew the next cards in line; returns the changed cards and how many still wait.
+
+    The cards are chosen under the programme lock, so two people pressing at once get different ones.
+    """
+    if action not in ALL_STATUS:
+        raise ValidationError({"all": gettext("“All” works for approve and renew only.")})
+    lock_makerspaces((programme.makerspace_id,), role="write")
+    programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
+    ids = list(_waiting(programme, action).values_list("pk", flat=True)[:MAX_DECISION])
+    changed = decide(actor, programme, action, ids) if ids else []
+    return changed, _waiting(programme, action).count()
 
 
 def _show_name_default(makerspace_id):

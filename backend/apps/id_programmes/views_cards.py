@@ -112,22 +112,18 @@ class ProgrammeDecisionView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Approve, reject, revoke, reinstate or renew up to 500 cards",
+                   description="`all` takes the next 500 cards and answers how many still wait in `remaining`; "
+                               "send it again until that is 0.",
                    request=DecisionSerializer, responses={200: DecisionResultSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
         programme = programme_for(request.user, pk, MANAGE)
         data = DecisionSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        ids = values.get("ids") or []
         if values["all"]:
-            source = {"approve": "pending", "renew": "approved"}.get(values["action"])
-            if source is None:
-                raise ValidationError({"all": gettext("“All” works for approve and renew only.")})
-            # A renewed card stays approved, so take the least recently changed first: saving moves it to
-            # the back and the next press reaches the cards after the first 500.
-            order = ("updated_at", "pk") if values["action"] == "renew" else ("created_at", "pk")
-            ids = list(programme.cards.filter(status=source).order_by(*order).values_list("pk", flat=True)[:500])
-        changed = cards.decide(request.user, programme, values["action"], ids, values.get("reason", ""))
+            changed, remaining = cards.decide_all(request.user, programme, values["action"])
+            return Response({"changed": len(changed), "remaining": remaining})
+        changed = cards.decide(request.user, programme, values["action"], values.get("ids") or [], values.get("reason", ""))
         return Response({"changed": len(changed)})
 
 

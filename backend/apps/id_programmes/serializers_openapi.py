@@ -8,6 +8,7 @@ STATES = ("signed_out", "open", "closed", "waiting", "approved", "not_approved",
 
 class DecisionResultSerializer(serializers.Serializer):
     changed = serializers.IntegerField()
+    remaining = serializers.IntegerField(required=False, help_text="Only with `all`: cards that still wait.")
 
 
 class SkippedRowSerializer(serializers.Serializer):

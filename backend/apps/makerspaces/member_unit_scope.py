@@ -28,8 +28,8 @@ caller filters by grouping itself; `member_in_scope`, `allowed_member_ids`, `req
 * `require_member_in_scope(actor, membership, action=None)` -> raises Http404 (an out-of-scope member does not
   exist for this actor, exactly like a cross-tenant row).
 * `require_request_in_scope(actor, request_row, action=None)` -> Http404 unless the join request's unit is in scope.
-* `require_space_wide(actor, makerspace_id, action=None)` -> raises `unit_scope_forbids` (403) for space-wide
-  settings.
+* `require_space_wide(actor, makerspace_id, action)` -> raises `unit_scope_forbids` (403) for space-wide
+  settings. The action has no default: without one, any organization grant would lift the unit limit.
 * `unit_in_scope(actor, makerspace_id, unit, action=None)` -> bool: may this actor place a member in `unit`.
 """
 from django.db.models import Q
@@ -129,8 +129,11 @@ def unit_in_scope(actor, makerspace_id, unit, action=None):
     return prefixes is None or any(unit.path.startswith(prefix) for prefix in prefixes)
 
 
-def require_space_wide(actor, makerspace_id, action=None):
-    """Refuse a space-wide setting to a unit-scoped actor (typed `unit_scope_forbids`)."""
+def require_space_wide(actor, makerspace_id, action):
+    """Refuse a space-wide setting to a unit-scoped actor (typed `unit_scope_forbids`).
+
+    `action` is what the surface asks for: only an organization grant of that action lifts the limit.
+    """
     if _is_narrowed(actor, makerspace_id, action):
         error = PermissionDenied(gettext("A unit-scoped role cannot change space-wide settings."))
         error.detail = {"code": "unit_scope_forbids", "detail": str(error.detail)}
@@ -146,7 +149,7 @@ def holds_space_wide(actor, makerspace_id, actions):
 def require_space_wide_any(actor, makerspace_id, actions):
     """`require_space_wide` for a surface that any of `actions` opens: one of them held space-wide is enough."""
     if not holds_space_wide(actor, makerspace_id, actions):
-        held = next((action for action in actions if rbac.can(actor, action, makerspace_id)), None)
+        held = next((action for action in actions if rbac.can(actor, action, makerspace_id)), actions[0])
         require_space_wide(actor, makerspace_id, held)
 
 

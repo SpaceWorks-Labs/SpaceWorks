@@ -31,7 +31,8 @@ class AdminMembershipAdmissionView(APIView):
     def patch(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
         from apps.makerspaces.member_unit_scope import require_space_wide
-        require_space_wide(request.user, space.pk)  # parity O-B1: a unit-scoped role cannot change space-wide settings
+        # Parity O-B1: a unit-scoped role cannot change space-wide settings.
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
         serializer = AdmissionSettingsSerializer(data=request.data, partial=True, context={"makerspace": space})
         serializer.is_valid(raise_exception=True)
         row = update_settings(request.user, space, serializer.validated_data)

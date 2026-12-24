@@ -90,7 +90,7 @@ def set_plan_units(actor, plan, unit_ids):
     ids = sorted({int(value) for value in (unit_ids or [])})
     with transaction.atomic():
         space = _locked(plan.makerspace)
-        scope.require_space_wide(actor, space.pk)
+        scope.require_space_wide(actor, space.pk, rbac.Action.MANAGE_MEMBER_UNITS)
         plan = MembershipPlan.objects.select_for_update().get(pk=plan.pk, makerspace=space)
         units = {unit.pk: unit for unit in MemberUnit.objects.select_for_update().filter(makerspace=space, pk__in=ids)}
         if set(units) != set(ids) or any(unit.archived_at is not None for unit in units.values()):

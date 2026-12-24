@@ -72,7 +72,8 @@ class MembershipPlanListCreateView(APIView):
     def post(self, request, makerspace_id):
         makerspace = _gated_makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.member_unit_scope import require_space_wide
-        require_space_wide(request.user, makerspace.pk)  # parity O-B1: a unit-scoped role cannot change plans
+        # Parity O-B1: a unit-scoped role cannot change plans.
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         serializer = MembershipPlanSerializer(data=request.data, context={"makerspace": makerspace})
         serializer.is_valid(raise_exception=True)
         try:
@@ -111,7 +112,7 @@ class MembershipPlanDetailView(APIView):
         )
         makerspace = _gated_makerspace(request.user, row.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.member_unit_scope import require_space_wide
-        require_space_wide(request.user, makerspace.pk)  # parity O-B1
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # parity O-B1
         try:
             with transaction.atomic():
                 makerspace = require_module_locked(makerspace, "membership")

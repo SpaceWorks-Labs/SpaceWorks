@@ -4,6 +4,7 @@ from django.http import Http404
 from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts import rbac
 from apps.groupings import assign, services
 from apps.groupings.models import GroupingValue, StaffGroupingScope
 from apps.groupings.smart import smart_group_queryset
@@ -108,7 +109,7 @@ def test_scoped_actor_cannot_hand_out_values_outside_scope_or_clear_a_scoped_dim
 def test_scoped_actor_cannot_change_space_wide_settings_or_scopes(world):
     world.scope_lead(world.north)
     with pytest.raises(PermissionDenied):
-        scope.require_space_wide(world.lead, world.space.pk)
+        scope.require_space_wide(world.lead, world.space.pk, rbac.Action.MANAGE_MAKERSPACE)
     with pytest.raises(PermissionDenied):
         assign.set_staff_scope(world.lead, world.lead_row, [])
 

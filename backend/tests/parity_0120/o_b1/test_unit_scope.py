@@ -65,7 +65,7 @@ def test_scoped_actor_may_only_place_members_in_their_own_subtree():
 def test_space_wide_settings_are_refused_to_a_scoped_actor():
     space, _boss, actor, *_rest = _setup("ob1-wide")
     with pytest.raises(Exception) as error:
-        scope.require_space_wide(actor, space.pk)
+        scope.require_space_wide(actor, space.pk, rbac.Action.MANAGE_MAKERSPACE)
     assert error.value.detail["code"] == "unit_scope_forbids"
 
 

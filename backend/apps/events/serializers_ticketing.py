@@ -61,15 +61,18 @@ class TicketSerializer(TicketInputSerializer):
         read_only_fields = fields
 
     def get_registration_count(self, obj) -> int:
-        """Places taken, counted as capacity counts them: confirmed and not crew."""
-        from apps.events.capacity import CONFIRMED_STATUSES
+        """Places taken, counted as capacity counts them: confirmed and not crew, plus seats sold or
+        held for an order that nobody has claimed yet."""
+        from apps.events.capacity import CONFIRMED_STATUSES, held_seats
         from apps.events.models import EventRegistration
-        return EventRegistration.objects.filter(ticket_type=obj, status__in=CONFIRMED_STATUSES, is_crew=False).count()
+        confirmed = EventRegistration.objects.filter(ticket_type=obj, status__in=CONFIRMED_STATUSES, is_crew=False)
+        return confirmed.count() + held_seats(obj.event, obj)
 
     def get_has_registrations(self, obj) -> bool:
-        """Any row, cancelled included: it keeps the price and audience locked."""
-        from apps.events.models import EventRegistration
-        return EventRegistration.objects.filter(ticket_type=obj).exists()
+        """Any registration or order line, cancelled included: the same rule that locks price and audience."""
+        from apps.events.models import EventOrderLine, EventRegistration
+        return (EventRegistration.objects.filter(ticket_type=obj).exists()
+                or EventOrderLine.objects.filter(ticket_type=obj).exists())
 
 
 class CategoryInputSerializer(serializers.ModelSerializer):

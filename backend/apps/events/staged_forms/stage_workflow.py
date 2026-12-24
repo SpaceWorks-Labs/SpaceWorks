@@ -18,6 +18,10 @@ CONFIG_FIELDS = frozenset({"slug", "title", "stage", "activation_point", "openin
     "reminder_offsets", "required", "missed_action", "blocked_actions", "lock_on_next_stage", "audience"})
 
 
+def require_admissions_manager(actor, event):
+    require(event_authority.can_manage_grants(actor, event), "full_manager_required", status=403)
+
+
 def validate_definition(row, event, actor):
     from apps.events.hackathons.admission_models import HackathonConfig
     from .deadlines import reminder_times, resolve
@@ -33,7 +37,7 @@ def validate_definition(row, event, actor):
         missed_action=row.missed_action, blocked_actions=row.blocked_actions,
         hackathon=HackathonConfig.objects.filter(event=event, enabled=True).exists())
     if row.missed_action == "block":
-        require(event_authority.can_manage_grants(actor, event), "full_manager_required", status=403)
+        require_admissions_manager(actor, event)
     # Model nullability describes the mode union; a valid union deliberately has
     # empty inactive columns. Validate populated scalars plus the union policy,
     # rather than treating every null/empty JSON column as a required form field.
@@ -63,6 +67,8 @@ def configure(*, event_id, actor, data, stage_form_id=None):
         settings = data["settings"]
         require(not set(settings) - CONFIG_FIELDS, "invalid_stage_settings", status=400)
         view = staged(row)
+        if "block" in (row.missed_action, view.missed_action):  # also to switch the block off (B03 r3 F4)
+            require_admissions_manager(ctx.actor, ctx.event)
         original = {key: getattr(view, key) for key in settings}
         old_revision_id = row.current_revision_id
         for key, value in settings.items():
@@ -101,13 +107,13 @@ def transition(*, event_id, actor, data, stage_form_id, publish):
         row = EventStageForm.objects.select_for_update().get(pk=stage_form_id, event=ctx.event)
         ctx.cas(row)
         require(row.state != "retired" if publish else row.state == "published", "invalid_stage_transition")
+        if row.missed_action == "block":  # publishing or retiring can lift the block
+            require_admissions_manager(ctx.actor, ctx.event)
         if publish:
             view = staged(row)
             validate_definition(view, ctx.event, ctx.actor)
             require(row.current_revision_id is not None, "stage_form_revision_required")
             require_stage_schema(row.current_revision.schema)
-        elif row.missed_action == "block":
-            require(event_authority.can_manage_grants(ctx.actor, ctx.event), "full_manager_required", status=403)
         if publish:
             for key in row.draft_settings or {}:
                 setattr(row, key, getattr(view, key))

@@ -19,6 +19,11 @@ keywords: Mandantenmigration, Space verschieben, übertragen, Selbst-Hosting, Ex
 
 Es ist eine Einbahnstraße. Der Quell-Space wird archiviert, nicht gelöscht, und es ist immer nur ein Server beschreibbar. Die Anmeldungen des Teams reisen mit dem Space.
 
+### Wenn es nicht klappt
+
+- Der Import ist fehlgeschlagen oder nicht mehr gewünscht: Wähle auf dem neuen Server **Import von** *(Name des Space)* **endgültig beenden** und bringe die Abbruchbestätigung zum alten Server, **Daten & Wiederherstellung**, **Verschobene Spaces**.
+- Der neue Server ist endgültig weg: Wähle unter **Verschobene Spaces** die Schaltfläche *(Name des Space)* **ohne Bestätigung wieder öffnen**. Stelle sicher, dass die andere Kopie abgeschaltet ist, denn zwei aktive Kopien lassen sich nicht zusammenführen.
+
 ## Ein Space zieht auf seinen eigenen Server
 
 Eine Space-Leitung fragt es unter **Sicherung & Wiederherstellung**, **Auf deinen eigenen Server verschieben** an.

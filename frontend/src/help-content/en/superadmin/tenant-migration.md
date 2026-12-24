@@ -23,8 +23,8 @@ It's one-way. The source space is archived, not deleted, and only one server is 
 
 ### If it does not work out
 
-- The import failed or is not wanted any more: on the new server choose **Stop the import for good** and take the abort receipt to the old server, **Data & recovery**, **Moved spaces**.
-- The new server is gone for good: in **Moved spaces** choose **Reopen without a receipt**. Be sure the other copy is off, because two live copies cannot be merged.
+- The import failed or is not wanted any more: on the new server choose **Stop the import of** *(space name)* **for good** and take the abort receipt to the old server, **Data & recovery**, **Moved spaces**. If the import is no longer listed there, choose **Sign the abort receipt**. After that, the archive can never go live on the new server: to move the space later, export it again.
+- The new server is gone for good: in **Moved spaces** choose **Reopen** *(space name)* **without a receipt**. Be sure the other copy is off, because two live copies cannot be merged. If the lost server comes back, keep it offline until its copy is off: do not activate the import there, stop it for good. If the copy is already active, archive it there first.
 - The space is only paused: choose **Reopen** in the last step, once the pause has run out or its export has finished. Files exported before can no longer be used.
 
 ## A space moving to its own server

@@ -3,16 +3,31 @@ import { ph, t } from "@lingui/core/macro";
 import { Receipt } from "lucide-react";
 
 import { RouteLink } from "../../components/ui/RouteLink";
-import { shopMoney, type ShopBuyerOrder } from "./shopApi";
+import { isUnpaid, shopMoney, type ShopBuyerOrder } from "./shopApi";
 
 export type Placed = { order: ShopBuyerOrder; status_token: string; signedIn: boolean; paymentNotOpened?: boolean };
+
+const PAID_STATES = new Set(["paid", "ready", "collected"]);
+
+/**
+ * A retry's Idempotency-Key returns the earlier order in whatever state it is now (backend-B23 r3 F1). A cancelled,
+ * lapsed, refunded or out-of-stock one holds nothing, so the checkout keeps the basket and shows this instead of
+ * "Order placed" (line-web-04a-r3 F2). Empty for an order that is still open or paid.
+ */
+export function earlierOrderNotice(order: Pick<ShopBuyerOrder, "status" | "paid_at">): string {
+  if (isUnpaid(order.status) || PAID_STATES.has(order.status)) return "";
+  return order.paid_at ? t`Your earlier order was closed. Place it again to order now.`
+    : t`Your earlier order was cancelled or ran out of time, and nothing was charged. Place it again to order now.`;
+}
 
 /** No online payment: the order is held and paid at the desk; the pickup code is what staff ask for. */
 export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?: string) => string }) {
   const { order } = placed;
   const href = placed.signedIn ? path(`member/shop-orders/${order.id}`)
     : placed.status_token ? path(`shop/order/${encodeURIComponent(placed.status_token)}`) : "";
-  const due = Number(order.amount_due) > 0;
+  // Paid, ready or collected: an earlier order the retry found, shown in its real state, never asked to pay again.
+  const paid = PAID_STATES.has(order.status);
+  const due = !paid && Number(order.amount_due) > 0;
   const held = order.expires_at ? new Date(order.expires_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" }) : "";
   // A guest pays online from the order status page (Pay online); a member from their payments page, where a pending shop
   // charge offers a payment link while the rail is on (line-web-04a-r3 F1). A guest with no status link pays at the desk.
@@ -25,12 +40,13 @@ export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?
       : guestOnline ? t`We couldn't open the payment page. Your order is held until ${ph({ held })}. Pay online from your order page or at the desk before then.`
         : t`We couldn't open the payment page. Your order is held until ${ph({ held })}. Pay at the desk before then.`;
   return <div role="status" className="grid gap-3">
-    <p className="flex items-center gap-2 title-section"><Receipt aria-hidden="true" size={20} />{t`Order placed`}</p>
-    <p>{placed.paymentNotOpened && due ? notOpened : due ? t`Pay ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })} at the desk when you collect.` : t`Nothing to pay. Collect it at the desk.`}</p>
+    <p className="flex items-center gap-2 title-section"><Receipt aria-hidden="true" size={20} />{paid ? t`Your earlier order` : t`Order placed`}</p>
+    <p>{paid ? (order.status === "collected" ? t`This order is already paid and collected.` : t`This order is already paid. Collect it at the desk with this code.`)
+      : placed.paymentNotOpened && due ? notOpened : due ? t`Pay ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })} at the desk when you collect.` : t`Nothing to pay. Collect it at the desk.`}</p>
     <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-sm text-muted">{t`Your pickup code`}</p>
       <p className="code-text text-3xl font-semibold tracking-widest text-ink">{order.pickup_code}</p>
-      {held ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ expiresAt: held })}.`}</p> : null}
+      {held && !paid ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ expiresAt: held })}.`}</p> : null}
     </div>
     <p className="text-sm text-muted">{placed.signedIn ? t`Your orders are listed in your member area.` : t`We emailed you this code and a link to follow your order.`}</p>
     <div className="flex flex-wrap gap-2">

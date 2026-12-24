@@ -8,9 +8,9 @@ import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { forgetAttempt, nextAttempt, type Attempt } from "./checkoutAttempt";
 import { emptyGuest, GuestIdentityFields, guestReady, type GuestIdentity } from "./GuestIdentityFields";
 import {
-  changedQuote, placeShopOrder, quoteCart, shopErrorMessage, shopKeys, unavailableShopVariants, type OrderRequest, type ShopQuote, type ShopSummary,
+  changedQuote, isUnpaid, placeShopOrder, quoteCart, shopErrorMessage, shopKeys, unavailableShopVariants, type OrderRequest, type ShopQuote, type ShopSummary,
 } from "./shopApi";
-import { ShopOrderPlaced, type Placed } from "./ShopOrderPlaced";
+import { earlierOrderNotice, ShopOrderPlaced, type Placed } from "./ShopOrderPlaced";
 import { ShopPolicyNotes } from "./ShopPolicyNotes";
 import { forgetPickupEvent, initialPickup, pickupEventWhen, type PickupEvent } from "./pickupPreference";
 import { ShopQuoteSummary } from "./ShopQuoteSummary";
@@ -39,6 +39,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
   const changed = changedState?.signature === signature ? changedState.quote : null;
   const setChanged = (next: ShopQuote | null) => setChangedState(next ? { signature, quote: next } : null);
   const [placed, setPlaced] = useState<Placed | null>(null);
+  const [earlier, setEarlier] = useState(""); // a retry's key returned an earlier order that is closed (line-web-04a-r3 F2)
   const quoteQuery = useQuery({ queryKey: shopKeys.quote(slug, signedIn, request), enabled: request.length > 0 && session !== "restoring" && !placed,
     queryFn: () => quoteCart(slug, request, signedIn), retry: false });
   const quote = changed ?? quoteQuery.data;
@@ -62,13 +63,17 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
     onSuccess: result => {
       attempt.current = null;
       forgetAttempt(slug);
+      // The same key returns the same order in any state (backend-B23 r3 F1). A cancelled, lapsed or refunded one
+      // holds nothing: keep the basket and the pickup, say so, and let the next press order again with a new key.
+      const notice = earlierOrderNotice(result.order);
+      if (notice) { setEarlier(notice); return; }
       forgetPickupEvent(slug);
       onPlaced();
       const checkoutUrl = safeExternalUrl(result.checkout_url);
       if (checkoutUrl) window.location.assign(checkoutUrl);
       // Online payment was expected but no usable address came back: the order keeps the short online hold, so the
       // page must say the payment did not open, not "pay at the desk" as if settled (line-web-04a-r2 F10).
-      else setPlaced({ ...result, signedIn, paymentNotOpened: shop.pay_online && Number(result.order.amount_due) > 0 });
+      else setPlaced({ ...result, signedIn, paymentNotOpened: shop.pay_online && isUnpaid(result.order.status) && Number(result.order.amount_due) > 0 });
     },
     onSettled: () => { inFlight.current = false; },
     onError: error => {
@@ -114,9 +119,10 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       context={<p className="text-sm text-muted">{shop.guest_checkout ? t`Sign in to order with your account.` : t`Sign in to order from this shop.`}</p>}
       onAuthenticated={() => { setSignIn(false); setChanged(null); onSession("authenticated"); }} />
       : !signedIn ? <GuestIdentityFields slug={slug} value={guest} onChange={setGuest} onSignIn={() => setSignIn(true)} /> : null}
+    {earlier ? <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">{earlier}</p> : null}
     {place.error && !changed ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(place.error, labelFor)}</p> : null}
     {!needsAccount ? <button type="button" className="desk-button-brand min-h-11 w-full" disabled={!ready || place.isPending}
-      onClick={() => { if (inFlight.current) return; inFlight.current = true; place.mutate(); }}>
+      onClick={() => { if (inFlight.current) return; inFlight.current = true; setEarlier(""); place.mutate(); }}>
       {place.isPending ? <><BoxArt size={16} mono />{t`Placing your order…`}</> : changed ? t`Confirm the new total` : payOnline ? t`Continue to payment` : due ? t`Place order, pay at the desk` : t`Place order`}
     </button> : null}
   </div>;

@@ -61,7 +61,7 @@ def enable(user, row, secret, code, *, keep_grant=None):
     row.last_step = step
     row.recovery_digests = digests
     row.version = uuid.uuid4()
-    row.failed_attempts, row.held_until = 0, None
+    row.failed_attempts, row.held_until, row.setup_reminder = 0, None, False
     row.save()
     blacklist_outstanding_tokens(user, keep_grant=keep_grant)
     meta = {"delivery": "device", "grant_hash": audit_events.fingerprint(keep_grant.pk)} if keep_grant else None

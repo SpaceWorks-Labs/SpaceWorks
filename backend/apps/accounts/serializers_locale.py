@@ -5,6 +5,17 @@ from rest_framework import serializers
 from config.locale_registry import django_languages
 
 
+class MfaReminderDismissSerializer(serializers.Serializer):
+    """Exactly ``{"dismiss_mfa_reminder": true}``: hide the reminder after a recovery on the server."""
+
+    dismiss_mfa_reminder = serializers.BooleanField()
+
+    def validate(self, attrs):
+        if set(self.initial_data) != {"dismiss_mfa_reminder"} or not attrs["dismiss_mfa_reminder"]:
+            raise serializers.ValidationError("Send only dismiss_mfa_reminder, set to true.")
+        return attrs
+
+
 class PreferredLocaleUpdateSerializer(serializers.Serializer):
     """Exactly ``{"preferred_locale": "<code>"}`` or ``{"preferred_locale": null}``.
 

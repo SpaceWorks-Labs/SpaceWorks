@@ -106,7 +106,7 @@ EXEMPTIONS = {
         '0cec1401eddfc1f2a0fb233df6a40ca3a5c5a051067b9b7a45fcfed0a2baaefc',
         'StaffMfaGrace.create is guarded by the user-keyed unique row with an IntegrityError catch; the ends_at write is max(now, started_at+1us) from immutable started_at, idempotent under interleaving'),
     'apps/accounts/mfa_recovery.py::reset_superadmin_mfa::save#1': (
-        '056f1fbc8e119c002575a3fc591eb6ec3307b6ff542c78d8d33876ced245bc77',
+        'bf4dd529b663f98cfc5d6961972da4e7ad45e4dd7ae2b68e252867484fc267a7',
         'User fetched select_for_update inside @transaction.atomic; the UserMFA reset writes constants (empty secret, -1, new uuid version)'),
     'apps/accounts/superadmin_recovery.py::recover::create#1': (
         'b26a5878b10ca540efbb281b465516ce0ebf01562ffbd008a92e326044e94d1c',

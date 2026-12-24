@@ -1,20 +1,22 @@
 """Browser login, refresh, logout, and current-user endpoints."""
 
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from collections.abc import Mapping
+
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
-from apps.accounts import audit_events
+from apps.accounts import audit_events, mfa_setup_reminder
 from apps.accounts.auth_cookies import (
     assert_csrf,
     clear_refresh_cookies,
     csrf_surface,
 )
 from apps.accounts.schemas_auth import UserPayloadSerializer
-from apps.accounts.serializers_locale import PreferredLocaleUpdateSerializer
+from apps.accounts.serializers_locale import MfaReminderDismissSerializer, PreferredLocaleUpdateSerializer
 from apps.accounts.services_locale import set_preferred_locale
 from apps.accounts.serializers import user_payload
 from apps.accounts.services_browser_logout import revoke_browser_cookie
@@ -84,12 +86,14 @@ class MeView(APIView):
 
     @extend_schema(
         tags=["Auth"],
-        summary="Change your own language preference",
+        summary="Change your own language preference, or hide the two-step reminder",
         description="Self-only: sets the signed-in account's `preferred_locale` (a supported code, or "
                     "null to follow the makerspace default). A real change writes one "
                     "`account.locale_changed` audit row; repeating the current value writes nothing. "
-                    "Claim sessions are refused.",
-        request=PreferredLocaleUpdateSerializer,
+                    "Claim sessions are refused. `{\"dismiss_mfa_reminder\": true}`, sent on its own, hides the "
+                    "reminder a superadmin sees after a recovery on the server.",
+        request=PolymorphicProxySerializer(component_name="OwnAccountUpdate", resource_type_field_name=None,
+                                           serializers=[PreferredLocaleUpdateSerializer, MfaReminderDismissSerializer]),
         responses={
             200: UserPayloadSerializer,
             400: OpenApiResponse(description="Blank, unsupported or extra fields."),
@@ -99,6 +103,10 @@ class MeView(APIView):
         },
     )
     def patch(self, request, *args, **kwargs):
+        if isinstance(request.data, Mapping) and "dismiss_mfa_reminder" in request.data:
+            MfaReminderDismissSerializer(data=request.data).is_valid(raise_exception=True)
+            mfa_setup_reminder.dismiss(request.user)
+            return Response(user_payload(request.user, request=request))
         serializer = PreferredLocaleUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         code = serializer.validated_data["preferred_locale"]

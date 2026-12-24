@@ -108,6 +108,9 @@ class AuthUserPayload(serializers.Serializer):
     mfa_enrolment_due = serializers.BooleanField(
         help_text="The person holds elevated authority and has no second factor (authenticator or passkey) yet.",
     )
+    mfa_recovery_reminder = serializers.BooleanField(
+        help_text="A superadmin recovered on the server has no second step yet and has not dismissed the reminder.",
+    )
     email_undo_days = serializers.IntegerField(
         help_text="After the person changes their e-mail address, whoever reads the old mailbox can bring the old "
                   "address back for this many days (decision 2307). Screens say so before the change.",

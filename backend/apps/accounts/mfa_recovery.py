@@ -26,7 +26,7 @@ def reset_superadmin_mfa(user):
     row, _ = UserMFA.objects.get_or_create(user=user)
     row.secret, row.enabled_at, row.last_step = "", None, -1
     row.recovery_digests, row.version = [], uuid.uuid4()
-    row.failed_attempts, row.held_until = 0, None
+    row.failed_attempts, row.held_until, row.setup_reminder = 0, None, True
     row.save()
     passkeys = WebAuthnCredential.objects.filter(user=user).delete()[0]
     WebAuthnCeremony.objects.filter(user=user, consumed_at__isnull=True).update(consumed_at=timezone.now())

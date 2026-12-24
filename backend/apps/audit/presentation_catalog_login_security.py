@@ -16,6 +16,7 @@ ENTRIES = (
     P("auth.passkey_login_succeeded", gettext_noop("Signed in with a passkey")),
     P("auth.passkey_login_failed", gettext_noop("Passkey sign-in failed")),
     P("auth.staff_mfa_grace_started", gettext_noop("Staff two-step grace started")),
+    P("auth.mfa_reminder_dismissed", gettext_noop("Two-step reminder hidden")),
     P("auth.mfa_reset", gettext_noop("Two-step sign-in reset")),
     P("makerspace.capability_retired", gettext_noop("Retired setting removed"), ("key", "was_enabled", "lock_removed")),
 )

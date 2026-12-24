@@ -1,6 +1,6 @@
 {% load i18n %}{% autoescape off %}{% blocktranslate trimmed with display_name=user.display_name|default:user.username %}Hello {{ display_name }},{% endblocktranslate %}
 
-{% translate "The e-mail address of your Space Works account was just changed, so this address no longer signs you in. Every session was signed out." %}
+{% translate "The e-mail address of your Space Works account was just changed. Password resets and account e-mails now go to the new address. Every session was signed out." %}
 
 {% blocktranslate trimmed with sent_at=alert.sent_at|date:'j M Y, H:i e' %}When: {{ sent_at }}{% endblocktranslate %}
 

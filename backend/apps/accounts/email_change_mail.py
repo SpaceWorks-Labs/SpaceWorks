@@ -5,6 +5,9 @@ the same subject and are sent the same way, so neither the caller nor the time t
 out. That mail names nobody: the person who asked chose the address, and a name they also chose would let
 them write to strangers.
 
+Every mail is logged under the account that caused it (``recipient_id``), not under the mailbox's owner, so deleting
+that account clears the log rows too.
+
 ``notice`` tells an address that it was removed from an account or set for one (decision 2307). It never
 carries a link: whoever reads that mailbox gets no way into the account from it.
 """
@@ -44,7 +47,8 @@ def _dispatch(user, address, subject, template, context, event):
             title = gettext(subject)
         return accepted(dispatch_email(
             to_email=address, subject=title, text_body=text_body, html_body=html_body, makerspace=None,
-            stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True))
+            stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True,
+            recipient_id=user.pk))
     except Exception as exc:
         logger.warning("email_change_mail_failed", extra={"event": event, "error_type": type(exc).__name__})
         return False

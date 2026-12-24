@@ -46,6 +46,7 @@ def test_the_link_goes_to_the_new_address_only_and_names_nobody(asked):
     email_change.request_change(user, " NEW@example.test ")
     (mail,) = asked.mails
     assert mail["to_email"] == NEW and mail["persist_body"] is False and mail["makerspace"] is None
+    assert mail["recipient_id"] == user.pk  # deleting the asking account clears this log row too
     assert "https://app.example.test/security/email#token=" in mail["html_body"]
     assert "evil.example" not in mail["text_body"] + mail["html_body"]
     assert user.email == "old@example.test"
@@ -111,6 +112,7 @@ def test_the_old_address_gets_the_alert_and_can_undo_the_change():
     for suffix in ("txt", "html"):
         body = " ".join(render_to_string(f"email/security_email_changed.{suffix}", context).split())
         assert "brings this address back" in body and "https://x.test/l" in body
+        assert "no longer signs you in" not in body  # a linked provider still does
         assert "unlinks your phone number and sign-in providers" in body
 
 

@@ -60,7 +60,7 @@ function ReferenceBlock({ title, value, tall = false }: { title: string; value: 
   return (
     <div className="grid gap-2">
       <h4 className="title-section">{title}</h4>
-      <pre className={`${tall ? "max-h-64 whitespace-pre-wrap" : ""} font-sans tabular-nums overflow-auto rounded-md border border-line bg-surface p-3 text-xs text-muted`}>{value || "-"}</pre>
+      <pre tabIndex={0} className={`${tall ? "max-h-64 whitespace-pre-wrap" : ""} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus font-sans tabular-nums overflow-auto rounded-md border border-line bg-surface p-3 text-xs text-muted`}>{value || "-"}</pre>
     </div>
   );
 }

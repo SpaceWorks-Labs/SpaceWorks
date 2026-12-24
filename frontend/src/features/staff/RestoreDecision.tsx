@@ -19,7 +19,7 @@ export function RestoreDecision({ operation, onDecide, pending = false }: {
         <summary className="min-h-11 cursor-pointer rounded-control py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           <span className="tabular-nums">{table.table}</span> {t` · ${ph({ rowCount: table.live.row_count })} live / ${ph({ archiveRowCount: table.archive.row_count })} archived `}{table.security_relevant ? t`· security-relevant` : ""} {table.noisy ? t`· noisy` : ""}
         </summary>
-        {table.row_diff ? <pre className="mt-2 overflow-auto text-xs text-muted">{JSON.stringify(table.row_diff, null, 2)}</pre> : null}
+        {table.row_diff ? <pre tabIndex={0} className="mt-2 overflow-auto text-xs text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{JSON.stringify(table.row_diff, null, 2)}</pre> : null}
       </details>)}
     </div>
     {waiting ? <>

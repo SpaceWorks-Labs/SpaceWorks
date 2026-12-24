@@ -63,7 +63,7 @@ export function TextTablePreview({ bytes, table, load, download }: {
     {bytes > LIMIT ? <p className="text-sm text-muted">{t`This file is too large for an inline text preview. Download the original to inspect it.`}</p> :
       <ActionControl action={{ label: table ? t`Preview table` : t`Preview text`, pending, onClick: () => void preview() }} />}
     <p role="status" className={error ? undefined : "sr-only"}>{error ? t`Preview unavailable. The original remains available.` : ""}</p>
-    {text !== null ? <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-panel p-4 text-sm text-ink" style={{ fontFamily: "inherit" }}>{text}</pre> : null}
+    {text !== null ? <pre tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-panel p-4 text-sm text-ink" style={{ fontFamily: "inherit" }}>{text}</pre> : null}
     {rows ? <ScrollRegion label={t`First ${ph({ length: rows.length })} rows; values are displayed as text.`} className="max-h-96 overflow-auto"><table className="w-full text-left text-sm text-ink"><caption className="text-muted">{t`First ${ph({ length: rows.length })} rows; values are displayed as text.`}</caption>
       <thead><tr>{rows[0].map((cell, i) => <th key={i} scope="col" className="border-b border-line p-2">{cell || t`Column ${ph({ number: i + 1 })}`}</th>)}</tr></thead>
       <tbody>{rows.slice(1).map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border-b border-line p-2">{cell}</td>)}</tr>)}</tbody></table></ScrollRegion> : null}

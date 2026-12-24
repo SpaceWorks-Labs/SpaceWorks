@@ -17,7 +17,7 @@ export function ApiCopyBlock({ label, code }: { label: string; code: string }) {
         {state === "copied" ? t`Copied` : t`Copy`}
       </button>
     </figcaption>
-    <pre className="overflow-x-auto p-3 text-sm leading-6 text-ink sm:p-4"><code className="code-text whitespace-pre">{code}</code></pre>
+    <pre tabIndex={0} className="overflow-x-auto p-3 text-sm leading-6 text-ink sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><code className="code-text whitespace-pre">{code}</code></pre>
     <p role="status" className={state === "failed" ? "border-t border-line px-3 py-2 text-sm text-danger" : "sr-only"}>{state === "copied" ? t`Copied to the clipboard.` : state === "failed" ? t`Couldn't copy. Select the text to copy it.` : ""}</p>
   </figure>;
 }

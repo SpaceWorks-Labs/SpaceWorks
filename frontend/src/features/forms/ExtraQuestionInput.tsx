@@ -44,7 +44,8 @@ export function ExtraQuestionInput({ question: q, value, onChange, invalid, desc
     onChange(next === undefined || (Array.isArray(next) && !next.length) ? (Object.keys(rest).length ? rest : undefined) : { ...rest, [rowId]: next });
   };
   const each = Boolean(q.grid?.require_each_row);
-  return <div role="group" aria-label={q.label} {...common} className="overflow-x-auto">
+  // aud-a11y-r2 F8: focusable itself, so the grid still scrolls by keyboard when every input in it is disabled.
+  return <div role="group" aria-label={q.label} {...common} tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
     <table className="w-full min-w-max border-collapse text-sm"><thead><tr><th scope="col"><span className="sr-only">{t`Row`}</span></th>{q.grid?.columns.map(column => <th key={column.id} scope="col" className="px-3 py-2 font-semibold">{column.label}</th>)}</tr></thead>
       <tbody>{q.grid?.rows.map(row => {
         const picked = multi ? (Array.isArray(answers[row.id]) ? answers[row.id] as string[] : []) : answers[row.id];

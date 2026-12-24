@@ -3,6 +3,7 @@ import { Field, StatusPill } from "../../../components/ui";
 import type { ImportPreview } from "../membershipLifecycleApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const REASONS = (): Record<string, string> => ({
   email_invalid: t`Email missing or invalid`, starts_on_invalid: t`Start date not understood`, ends_on_invalid: t`End date not understood`,
@@ -52,8 +53,9 @@ export function ImportPreviewTable({ preview, recordOnly, skip, onRecordOnly, on
   if (!preview) return null;
   const toggle = (list: number[], row: number) => list.includes(row) ? list.filter((value) => value !== row) : [...list, row];
   return <section aria-label={t`Import preview`} className="grid gap-3">
-    <p role="status" className="text-sm text-ink">{t`Dry run: ${ph({ create: preview.counts.create })} new, ${ph({ update: preview.counts.update })} updated, ${ph({ skip: preview.counts.skip })} skipped (${ph({ totalRows: preview.total_rows })} rows`}{preview.total_rows > preview.rows.length ? t`; showing the first ${ph({ rowsCount: preview.rows.length })}` : ""}).</p>
-    <ScrollRegion label={t`Import preview`}><table className="w-full min-w-[36rem] text-left text-sm">
+    <LiveStatus className="text-sm text-ink">{t`Dry run: ${ph({ create: preview.counts.create })} new, ${ph({ update: preview.counts.update })} updated, ${ph({ skip: preview.counts.skip })} skipped (${ph({ totalRows: preview.total_rows })} rows`}{preview.total_rows > preview.rows.length ? t`; showing the first ${ph({ rowsCount: preview.rows.length })}` : ""}).</LiveStatus>
+    {/* Named apart from its section, so the page does not hold two regions called the same (aud-a11y-r2 F8). */}
+    <ScrollRegion label={t`Rows to import`}><table className="w-full min-w-[36rem] text-left text-sm">
       <thead><tr className="text-muted"><th scope="col" className="p-2">{t`Row`}</th><th scope="col" className="p-2">{t`Email`}</th>
         <th scope="col" className="p-2">{t`Outcome`}</th><th scope="col" className="p-2">{t`Record only`}</th><th scope="col" className="p-2">{t`Skip`}</th></tr></thead>
       <tbody>{preview.rows.map((item) => <tr key={item.row} className="border-t border-line">

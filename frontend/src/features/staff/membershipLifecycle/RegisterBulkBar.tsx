@@ -8,6 +8,8 @@ import { lifecycleApi, lifecycleKeys, type RegisterBulkAction, type RegisterRow,
 import { UnitPicker } from "../units/UnitPicker";
 import { rowResultLabel } from "./registerModel";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 export const MAX_BULK = 200;
 export type BulkAbilities = { titles: boolean; units: boolean; reminders: boolean; cards: boolean };
@@ -107,11 +109,11 @@ export function RegisterBulkResults({ results, rows, onDismiss }: { results: Row
   const ordered = [...failed, ...results.filter((item) => item.ok)];
   return <section aria-label={t`Bulk action results`} className="grid gap-2 rounded-xl border border-line bg-panel p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p role="status" className="text-sm font-semibold text-ink">
-        {failed.length ? t`Done for ${ph({ count: results.length - failed.length })} of ${ph({ resultsLength: results.length })}. ${ph({ failedCount: failed.length })} not changed.` : t`Done for all ${ph({ count: results.length })}.`}</p>
+      <LiveStatus className="text-sm font-semibold text-ink">
+        {failed.length ? t`Done for ${ph({ count: results.length - failed.length })} of ${ph({ resultsLength: results.length })}. ${ph({ failedCount: failed.length })} not changed.` : t`Done for all ${ph({ count: results.length })}.`}</LiveStatus>
       <button className="desk-button" type="button" onClick={onDismiss}>{t`Dismiss`}</button>
     </div>
-    <div className="max-h-64 overflow-y-auto">
+    <ScrollRegion label={t`Result for each member`} className="max-h-64 overflow-y-auto">
       <table className="w-full text-left text-sm"><caption className="sr-only">{t`Result for each member`}</caption>
         <thead className="text-xs text-muted"><tr><th scope="col" className="py-1 pr-3 font-semibold">{t`Member`}</th><th scope="col" className="py-1 font-semibold">{t`Result`}</th></tr></thead>
         <tbody>{ordered.map((item) => <tr key={item.id} className="border-t border-line">
@@ -119,6 +121,6 @@ export function RegisterBulkResults({ results, rows, onDismiss }: { results: Row
           <td className="py-1.5"><StatusPill tone={item.ok ? "success" : "warn"} label={rowResultLabel(item.ok ? "" : item.code)} /></td>
         </tr>)}</tbody>
       </table>
-    </div>
+    </ScrollRegion>
   </section>;
 }

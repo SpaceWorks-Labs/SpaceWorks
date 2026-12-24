@@ -25,7 +25,7 @@ export function GalleryCard({ entry, onDownload, href, renderMemberCard, action 
       {entry.members.map(member => renderMemberCard ? <div key={member.profile_url}>{renderMemberCard(member)}</div>
         : <a key={member.profile_url} href={member.profile_url} className="inline-flex min-h-11 items-center underline underline-offset-4">{member.display_name}</a>)}</div> : null}
     {entry.files_state === 'available' ? <>
-      {entry.assets.length ? <ScrollRegion label={t`Project files`}><table className="w-full text-left text-sm"><caption className="py-2 text-left font-semibold">{t`Project files`}</caption>
+      {entry.assets.length ? <ScrollRegion label={t`Project files of ${ph({ title: entry.title })}`}><table className="w-full text-left text-sm"><caption className="py-2 text-left font-semibold">{t`Project files`}</caption>
         <thead><tr><th scope="col" className="p-2">{t`Type`}</th><th scope="col" className="p-2">{t`Size`}</th><th scope="col" className="p-2">{t`Download`}</th></tr></thead>
         <tbody>{entry.assets.map(asset => <tr key={asset.public_id} className="border-t border-line"><th scope="row" className="p-2 font-medium">{assetKindLabel(asset.kind)} · {asset.mime}</th>
           <td className="p-2">{formatBytes(asset.bytes)}</td><td className="p-2"><button type="button" className="desk-button min-h-11" disabled={pending} onClick={async () => {

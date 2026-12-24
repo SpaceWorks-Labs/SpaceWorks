@@ -78,10 +78,12 @@ def _record_failure(job, exc):
 def advance_running(limit=JOBS_PER_TICK, budget=BATCH):
     """Advance a bounded number of running jobs, each inside its tenant's source-gate boundary
     (a frozen space is skipped and resumed on a later tick); return how many still have work."""
+    from apps.operations.cloud_jobs import rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     remaining, counts = 0, {}
-    for job in KeyRotationJob.objects.filter(status=KeyRotationJob.Status.RUNNING).order_by("started_at")[:limit]:
+    # In turn: jobs of a frozen space keep running and must not hold back the other spaces' jobs.
+    for job in rotation.batch(KeyRotationJob.objects.filter(status=KeyRotationJob.Status.RUNNING), "key-jobs", limit):
         if not _locked(job.pk):
             continue
         try:

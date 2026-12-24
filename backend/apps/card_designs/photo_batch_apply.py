@@ -211,10 +211,13 @@ def expire_stalled(limit=20):
     only a resume that fails closes it, so its temporary photos are deleted like every other batch's
     (`purge_expired_batches` skips applying batches): the remaining photos are skipped as `expired`. One tenant
     boundary per space (decision 337c)."""
+    from apps.operations.cloud_jobs import rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     counts, closed = {"skipped": 0}, 0
     stalled = CardPhotoBatch.objects.filter(state=CardPhotoBatch.State.APPLYING, expires_at__lte=timezone.now())
-    for batch_id, space_id in list(stalled.order_by("pk").values_list("pk", "makerspace_id")[:limit]):
+    # In turn: a batch of a closed space stays stalled and must not hold back the others.
+    taken = stalled.filter(pk__in=rotation.take(stalled, "card-photo-batch-stalled", limit))
+    for batch_id, space_id in list(taken.order_by("pk").values_list("pk", "makerspace_id")):
         with fanout_tenant_write(space_id, operation="card_photo_batch_expiry", counts=counts) as ok:
             if not ok:
                 continue

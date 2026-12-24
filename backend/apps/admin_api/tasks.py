@@ -20,6 +20,7 @@ def purge_expired_import_payloads():
     """Keep job counts and status after deleting the source and detailed results."""
     from apps.audit.services import record
     from apps.makerspaces.servability import servable_queryset
+    from apps.operations.cloud_jobs import rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     cutoff = timezone.now() - IMPORT_PAYLOAD_RETENTION
@@ -29,7 +30,9 @@ def purge_expired_import_payloads():
     ).exclude(result__contains={"payload_expired": True}).filter(
         ~Q(upload="") | ~Q(rows=[]) | ~Q(mapping={}) | ~Q(result={}) | ~Q(error=""),
     )
-    candidates = list(expired.order_by("completed_at", "pk").values_list("makerspace_id", "pk")[:100])
+    # In turn: a job whose file cannot be deleted stays expired and must not hold back the others.
+    ids = rotation.take(expired, "bulk-import-payload", 100)
+    candidates = list(expired.filter(pk__in=ids).order_by("completed_at", "pk").values_list("makerspace_id", "pk"))
     counts = {"purged": 0, "skipped": 0}
     for space_id, job_id in candidates:
         try:

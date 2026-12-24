@@ -113,10 +113,11 @@ def sweep(limit=100):
     rows = AuditLog.objects.filter(Q(pk__in=tenant_rows.values("pk")) | Q(makerspace__isnull=True)).filter(
         action="operations.failure_opened", created_at__lte=timezone.now() - escalation).order_by("pk")
     rows = rows.alias(recovered=Exists(settled), escalated=Exists(escalated)).filter(recovered=False, escalated=False)
-    from apps.operations.cloud_jobs import bounded
+    from apps.operations.cloud_jobs import bounded, rotation
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     counts = {"skipped": 0}
-    for incident in bounded.items(rows[:limit]):
+    # In turn: an incident whose alert keeps failing stays open and must not hold back the later ones.
+    for incident in bounded.items(rotation.batch(rows, "operation-escalation", limit)):
         try:
             if incident.makerspace_id is None:
                 _escalate(incident)

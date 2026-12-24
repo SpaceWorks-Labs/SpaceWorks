@@ -1,5 +1,5 @@
 """Celery and beat-less recovery for personal exports."""
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 
 from celery import shared_task
@@ -24,11 +24,12 @@ def run_subject_export_task(job_id):
 @shared_task(max_retries=0)
 def sweep_subject_exports_task():
     counts = {"processed": 0, "skipped": 0}
-    jobs = rbac.scope_for_scheduled_work(DataExportJob.objects.filter(
+    # In turn: exports that are still running stay in this list and must not hide the waiting ones.
+    jobs = rotation.turn(rbac.scope_for_scheduled_work(DataExportJob.objects.filter(
         fidelity=SUBJECT_FIDELITY,
         status__in=(DataExportJob.Status.PENDING, DataExportJob.Status.RUNNING),
         expires_at__gt=timezone.now(),
-    )).order_by("created_at")[:20]
+    )), "subject-exports", 20)
     for job in bounded.page(jobs, "subject-exports"):
         with fanout_tenant_write(job.makerspace_id, operation="subject_export_recovery",
                                 counts=counts) as process:

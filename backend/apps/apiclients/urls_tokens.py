@@ -16,17 +16,17 @@ def authorize_redirect(request):
 
 
 def _protocol_view(view_class):
-    """django-oauth-toolkit's own protocol view, behind a per-client-address rate limit."""
+    """django-oauth-toolkit's own protocol view, behind a per-client-network rate limit."""
     from .person_auth import _throttle
 
     view = view_class.as_view()
 
     def throttled(request, *args, **kwargs):
-        from config.client_ip import get_throttle_client_ip
+        from config.client_ip import client_network, get_throttle_client_ip
         from rest_framework.exceptions import Throttled
         from django.http import JsonResponse
         try:
-            _throttle(f"oauth-protocol:{get_throttle_client_ip(request)}")
+            _throttle(f"oauth-protocol:{client_network(get_throttle_client_ip(request))}")
         except Throttled:
             return JsonResponse({"error": "slow_down"}, status=429, headers={"Retry-After": "60"})
         return view(request, *args, **kwargs)

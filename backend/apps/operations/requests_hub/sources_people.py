@@ -103,12 +103,16 @@ def _card_designs(actor, space, now):
     from django.db.models import OuterRef, Prefetch, Subquery
     from django.db.models.functions import Coalesce
 
+    from apps.card_designs.approval import can_approve
     from apps.card_designs.models import CardDesign, CardDesignApproval
     from apps.card_designs.switches import domain_on
 
     domains = [value for value in CardDesign.Domain.values if domain_on(space, value)]
     rows = rbac.scope_by_action(actor, A.APPROVE_CARD_DESIGNS, CardDesign.objects.filter(
         makerspace=space, status=CardDesign.Status.PENDING_APPROVAL, domain__in=domains, archived_at__isnull=True))
+    # An organisation's default is decided by who approves in every space it owns; one per organisation at most.
+    rows = rows.exclude(pk__in=[design.pk for design in rows.filter(organization__isnull=False)
+                                if not can_approve(actor, design)])
     asks = CardDesignApproval.objects.filter(decision="pending").order_by("-created_at", "-pk")
     requested_at = Subquery(asks.filter(design_id=OuterRef("pk")).values("created_at")[:1])
     return rows.annotate(hub_created_at=Coalesce(requested_at, "updated_at")).prefetch_related(

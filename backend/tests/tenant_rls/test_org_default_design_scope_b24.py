@@ -85,11 +85,29 @@ def test_a_manager_of_one_owned_space_cannot_change_the_shared_design(shared, in
             read, saved, published = _answers(actor, design)
     else:
         read, saved, published = _answers(actor, design)
-    # The design sits in their space and they approve designs there, so they may look at it; nothing more.
-    assert (read.status_code, read.json()["can_edit"]) == (200, False)
-    assert (saved.status_code, published.status_code) == (403, 403)
+    # Managing or approving it takes every owned space, so there is nothing here for them, not even a look.
+    assert (read.status_code, saved.status_code, published.status_code) == (403, 403, 403)
     design.refresh_from_db()
     assert (design.name, design.published_document) == ("", None)
+
+
+def _waiting(actor, space):
+    """The shared designs the requests list of this space offers the actor."""
+    from django.utils import timezone
+
+    from apps.operations.requests_hub.sources_people import CARD_DESIGN
+    with tenant_context(space.pk), transaction.atomic():
+        return [row.pk for row in CARD_DESIGN.queryset(actor, space, timezone.now())]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_requests_list_leaves_out_a_design_the_reader_cannot_open(shared):
+    from tests.l3_local.helpers import manager
+    one, _two, design = shared
+    own = type(design).objects.create(makerspace=one, domain="member_cards", document=design.document,
+                                      status="pending_approval")
+    type(design).objects.filter(pk=design.pk).update(status="pending_approval")
+    assert _waiting(manager(one), one) == [own.pk]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -99,6 +117,11 @@ def test_a_manager_of_every_owned_space_changes_and_publishes_it(shared):
     one, two, design = shared
     actor = manager(one)
     assign_builtin_roles(actor, two, "space_manager")
+    design.status = "pending_approval"
+    design.save(update_fields=["status"])
+    assert _waiting(actor, one) == [design.pk]
+    type(design).objects.filter(pk=design.pk).update(status="draft")
+    design.refresh_from_db()
     read, saved, published = _answers(actor, design)
     assert (read.status_code, saved.status_code, published.status_code) == (200, 200, 200), saved.content
     assert read.json()["can_edit"] is True

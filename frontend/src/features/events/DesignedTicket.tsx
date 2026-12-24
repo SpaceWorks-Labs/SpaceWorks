@@ -12,8 +12,10 @@ const path = (registrationId: number, format: "png" | "pdf") => `/member/event-r
  * while the place is confirmed and not yet checked in; once checked in (or when no design exists, 404, or the
  * server refuses a used ticket, 410) the generic ticket card shows instead.
  */
-export function DesignedTicket({ registrationId, eventTitle, enabled, fallback }: {
+export function DesignedTicket({ registrationId, eventTitle, enabled, fallback, facts = [] }: {
   registrationId: number; eventTitle: string; enabled: boolean; fallback: ReactNode;
+  /** screens-05 F1: the ticket's facts as text (time, map, join link, status). The picture alone would hide them. */
+  facts?: { label: string; value: ReactNode }[];
 }) {
   const image = useQuery({
     queryKey: ["member", "designed-ticket", registrationId],
@@ -34,7 +36,7 @@ export function DesignedTicket({ registrationId, eventTitle, enabled, fallback }
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   } });
   if (!enabled || !url || image.isError) return <>{fallback}</>;
-  return <figure className="grid gap-3">
+  return <div className="grid gap-4"><figure className="grid gap-3">
     <img src={url} alt={t`Your ticket for ${eventTitle}, with your check-in code`}
       className="w-full rounded-xl border border-line bg-panel shadow-[0_6px_20px_-12px_rgb(0_0_0/0.35)]" />
     <figcaption className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
@@ -43,5 +45,9 @@ export function DesignedTicket({ registrationId, eventTitle, enabled, fallback }
         {pdf.isPending ? <><BoxArt size={16} mono />{t`Preparing PDF…`}</> : t`Download ticket PDF`}</button>
     </figcaption>
     {pdf.error ? <p role="alert" className="text-sm text-danger">{t`The ticket PDF could not be prepared. Try again.`}</p> : null}
-  </figure>;
+  </figure>
+  {facts.length ? <dl className="grid grid-cols-2 gap-4 rounded-xl border border-line bg-panel p-5">
+    {facts.map(fact => <div key={fact.label} className="min-w-0"><dt className="eyebrow">{fact.label}</dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-ink">{fact.value}</dd></div>)}
+  </dl> : null}</div>;
 }

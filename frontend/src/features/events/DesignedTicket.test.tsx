@@ -27,6 +27,15 @@ describe("designed ticket on the ticket page (parity D17)", () => {
     expect(screen.getByRole("button", { name: "Download ticket PDF" })).toBeVisible();
   });
 
+  it("keeps the join link, time and status as text below the picture (screens-05 F1)", async () => {
+    blob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    render(wrap(<DesignedTicket registrationId={41} eventTitle="Robot night" enabled fallback={fallback} facts={[
+      { label: "Join online", value: <a href="https://meet.example/robots">https://meet.example/robots</a> }, { label: "Status", value: "Registered" }]} />));
+    expect(await screen.findByRole("img")).toBeVisible();
+    expect(screen.getByRole("link", { name: "https://meet.example/robots" })).toHaveAttribute("href", "https://meet.example/robots");
+    expect(screen.getByText("Status").nextElementSibling).toHaveTextContent("Registered");
+  });
+
   it("is hidden once checked in: nothing is fetched and the generic card shows", () => {
     render(wrap(<DesignedTicket registrationId={41} eventTitle="Robot night" enabled={false} fallback={fallback} />));
     expect(screen.getByText("Generic ticket card")).toBeVisible();

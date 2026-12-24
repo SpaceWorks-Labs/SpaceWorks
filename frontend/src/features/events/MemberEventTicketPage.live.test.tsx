@@ -45,7 +45,12 @@ function show() {
 }
 async function advance(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
 
-beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => {
+  vi.clearAllMocks(); vi.useFakeTimers({ shouldAdvanceTime: true });
+  // The on-page check-in QR (persona-fx-public F4) is an SVG shown through an object URL.
+  mocks.blob.mockResolvedValue(new Blob(["<svg/>"], { type: "image/svg+xml" }));
+  URL.createObjectURL = vi.fn(() => "blob:qr"); URL.revokeObjectURL = vi.fn();
+});
 afterEach(() => { vi.useRealTimers(); });
 
 describe("live member ticket", () => {
@@ -54,7 +59,7 @@ describe("live member ticket", () => {
     show();
     expect(await screen.findByText("Ready for event check-in")).toBeInTheDocument();
     expect(ticketState()).toHaveAttribute("data-ticket-state", "intact");
-    expect(screen.getByText("Show this code at event check-in. The downloadable ticket carries the same code.")).toBeInTheDocument();
+    expect(await screen.findByText("Show this code at event check-in. The downloadable ticket carries the same code.")).toBeInTheDocument();
     const before = ticketReads();
     await advance(5100);
     expect(await screen.findByText("Checked in")).toBeInTheDocument();

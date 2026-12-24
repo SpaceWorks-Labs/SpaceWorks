@@ -24,6 +24,7 @@ REST_FRAMEWORK = {
         "config.throttles.DeploymentAnonRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
+        "mail_resend": "60/hour",  # staff "send again" mail buttons, per account
         "deployment_anon": env("THROTTLE_DEPLOYMENT_ANON", default="600/min"),
         "deployment_user": env("THROTTLE_DEPLOYMENT_USER", default="1200/min"),
         "deployment_device": env("THROTTLE_DEPLOYMENT_DEVICE", default="600/min"),

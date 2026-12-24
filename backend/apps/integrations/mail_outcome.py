@@ -1,12 +1,33 @@
 """Send one private mail now and say what really happened to it (decision 2224)."""
 
+import hashlib
 import logging
+
+from django.core.cache import cache
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .dispatch_outbox import DAILY_QUOTA_REASON, DISABLED_EMAIL_REASONS
 from .transient_mail import accepted
 
 logger = logging.getLogger(__name__)
 FAILED = {"sent": False, "reason": "failed"}
+PAUSE_SECONDS = 120
+
+
+def send_once(subject: str, address: str, send) -> dict:
+    """``send()`` unless the same mail just went to the same address, then ``already_sent`` with ``sent_at``.
+
+    The pause is claimed before sending with the cache's atomic add, so requests arriving together cannot
+    all get through. A mail that was not handed over gives the claim back."""
+    digest = hashlib.sha256(f"{subject}:{address.strip().casefold()}".encode()).hexdigest()
+    key, now = f"mail-pause:{digest}", timezone.now()
+    if not cache.add(key, now.isoformat(), PAUSE_SECONDS):
+        return {"sent": False, "reason": "already_sent", "sent_at": parse_datetime(cache.get(key) or "") or now}
+    result = send()
+    if not result["sent"]:
+        cache.delete(key)
+    return result
 
 
 def send_now(values) -> dict:

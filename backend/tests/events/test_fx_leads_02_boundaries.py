@@ -173,7 +173,7 @@ def test_pay_link_records_before_queuing_mail(monkeypatch):
     from apps.events import orders_pay_link
 
     steps = []
-    event = SimpleNamespace(title="Workshop", makerspace_id=4, makerspace=SimpleNamespace(name="Space"))
+    event = SimpleNamespace(title="Workshop", makerspace_id=4, makerspace=SimpleNamespace(name="Space", pk=4))
     member = SimpleNamespace(email="member@example.test", pk=2)
     registration = SimpleNamespace(event=event, member=member, member_id=2, pk=1)
     payment = SimpleNamespace(pk=5, makerspace=event.makerspace, currency="USD", amount=20)
@@ -188,7 +188,6 @@ def test_pay_link_records_before_queuing_mail(monkeypatch):
     monkeypatch.setattr(orders_pay_link, "member_payments_url", lambda space: "/member/payments")
     monkeypatch.setattr("apps.events.services_checkin.pending_ticket_charge", lambda row: payment)
     monkeypatch.setattr("apps.payments.availability.online_payments_enabled", lambda *args: False)
-    monkeypatch.setattr(orders_pay_link, "_recent_send", lambda space, payment: None)
     monkeypatch.setattr("apps.integrations.mail_outcome.send_now",
                         lambda values: steps.append("mail") or {"sent": True, "reason": ""})
     url, delivery = orders_pay_link.pay_link(registration, actor=object(), send=True)

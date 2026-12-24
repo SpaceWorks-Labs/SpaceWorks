@@ -13,6 +13,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.integrations.mail_throttles import MailResendThrottle
 from apps.admin_api.permissions import IsActiveStaff
 
 from . import event_authority, unit_scope
@@ -218,6 +219,9 @@ class PayLinkResultSerializer(serializers.Serializer):
 
 class EventRegistrationPayLinkView(APIView):
     permission_classes = [IsActiveStaff]
+
+    def get_throttles(self):
+        return [*super().get_throttles(), MailResendThrottle()]
 
     @extend_schema(tags=["Admin events"], summary="The link a guest pays their ticket through (Add guest)",
                    request=PayLinkInputSerializer, responses={200: PayLinkResultSerializer, **ERRORS})

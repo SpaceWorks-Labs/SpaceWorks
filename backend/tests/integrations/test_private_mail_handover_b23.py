@@ -93,7 +93,6 @@ def ticket_pay_link(patch):
     patch.setattr(orders_pay_link, "member_payments_url", lambda space: "https://x.test/me")
     patch.setattr(orders_pay_link, "makerspace_write_boundary", lambda *a, **k: nullcontext())
     patch.setattr(orders_pay_link, "record", lambda *a, **k: None)
-    patch.setattr(orders_pay_link, "_recent_send", lambda space, payment: None)
     event = Obj(makerspace=SPACE, makerspace_id=7, title="Workshop")
     orders_pay_link.pay_link(Obj(pk=6, member_id=3, member=MEMBER, event=event), actor=None, send=True)
 

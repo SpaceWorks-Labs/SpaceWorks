@@ -1,12 +1,13 @@
 """The desk says what really happened to the pay link mail (backend-B23 r3 F2)."""
-from datetime import timedelta
-
 import pytest
-from django.utils import timezone
+from django.core.cache import cache
+from django.urls import reverse
 
 from apps.events.orders_pay_link import pay_link
-from apps.integrations.models import EmailLog
 from apps.integrations.mail_outcome import send_now
+from apps.integrations.mail_throttles import MailResendThrottle
+from apps.integrations.models import EmailLog
+from tests.events.collab_helpers import client_for
 from tests.events.test_collect_at_desk import _pending
 
 pytestmark = pytest.mark.django_db
@@ -22,18 +23,25 @@ def test_a_second_request_later_sends_again_and_a_double_press_says_when_it_went
     assert pay_link(registration, actor=staff, send=True)[1] == {"sent": True, "reason": ""}
     again = pay_link(registration, actor=staff, send=True)[1]
     assert again["reason"] == "already_sent" and again["sent_at"] and _mails().count() == 1
-    _mails().update(created_at=timezone.now() - timedelta(minutes=3))
+    cache.clear()  # the pause is over
     assert pay_link(registration, actor=staff, send=True)[1]["sent"]
     assert _mails().count() == 2
 
 
-def test_a_failed_first_mail_does_not_block_the_next(settings):
-    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+def test_a_failed_first_mail_does_not_block_the_next(monkeypatch):
     _event, staff, registration = _pending()
-    pay_link(registration, actor=staff, send=True)
-    _mails().update(status="failed")
+    answers = iter([{"sent": False, "reason": "failed"}, {"sent": True, "reason": ""}])
+    monkeypatch.setattr("apps.integrations.mail_outcome.send_now", lambda values: next(answers))
+    assert not pay_link(registration, actor=staff, send=True)[1]["sent"]
     assert pay_link(registration, actor=staff, send=True)[1]["sent"]
-    assert _mails().count() == 2
+
+
+def test_the_pay_link_route_is_throttled(monkeypatch):
+    _event, staff, registration = _pending()
+    monkeypatch.setattr(MailResendThrottle, "rate", "1/hour", raising=False)
+    path = reverse("admin-event-registration-pay-link", kwargs={"pk": registration.pk})
+    assert client_for(staff).post(path, {"send": False}, format="json").status_code == 200
+    assert client_for(staff).post(path, {"send": False}, format="json").status_code == 429
 
 
 def test_email_off_is_said(monkeypatch):

@@ -3,9 +3,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../../lib/api/errors";
 import { expectNoA11yViolations } from "../../../../../test/axe";
 import type { StaffSession } from "../../../../machine-sessions/api";
-import { SessionsScreen } from "./SessionsScreen";
+import { SessionList, SessionsScreen } from "./SessionsScreen";
 import { SessionSettingsEditor } from "./SessionSettingsEditor";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -56,6 +57,28 @@ describe("staff machine sessions", () => {
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(screen.getByRole("button", { name: "Stop session" })).toBeVisible();
     expect(screen.getByText("Unattributed")).toBeVisible();
+  });
+
+  it("offers Try again when the list fails, and never calls a failed list empty (screens-02b F19)", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(503, { detail: "Try later." }));
+    show();
+    expect((await screen.findAllByRole("alert"))[0]).toBeVisible();
+    expect(screen.queryByText(/Nothing to check/)).toBeNull();
+    staffRequest.mockResolvedValue(page([]));
+    screen.getAllByRole("button", { name: /Try again|Retry/ }).forEach(button => fireEvent.click(button));
+    expect(await screen.findByText(/Nothing to check/)).toBeVisible();
+  });
+
+  it("goes back a page when the last row of the last page is gone (screens-02b F18)", async () => {
+    staffRequest.mockImplementation(async (path: string) => {
+      if (path.includes("page=2")) throw new StructuredApiError(404, { detail: "Invalid page.", code: "not_found" });
+      return { count: 25, next: "next", previous: null, results: [flagged] };
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SessionList makerspaceId={1} status="review" /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).includes("page=2"))).toBe(true));
+    expect(await screen.findByText(/Asha · Laser A/)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("saves the per-type maximum length", async () => {

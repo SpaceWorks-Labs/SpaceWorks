@@ -7,7 +7,10 @@ import { ListLayout } from "../../../../../components/layouts";
 import { useUrlListState } from "../../../../../lib/useUrlListState";
 import { SavedViewsMenu } from "../../../SavedViewsMenu";
 import { SessionFilters, SESSION_FILTERS, sessionFilterQuery } from "./SessionFilters";
-import { Modal, PagePager } from "../../../../../components/ui";
+import { LogoLoader } from "../../../../../components/LogoLoader";
+import { isRetryable } from "../../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../../lib/useStepBackPage";
+import { ErrorText, Modal, PagePager } from "../../../../../components/ui";
 import { fetchStaffSessions, sessionErrorMessage, sessionKeys, staffStartSession } from "../../../../machine-sessions/api";
 import type { Machine } from "../../../machinesApi";
 import { opsQueryState } from "../../../opsPresentation";
@@ -44,11 +47,13 @@ export function SessionList({ makerspaceId, machineId, status, extra = "" }: { m
   const filters = params.toString();
   const sessions = useQuery({ queryKey: sessionKeys.staff(makerspaceId, filters), queryFn: () => fetchStaffSessions(makerspaceId, filters),
     refetchInterval: status === "live" ? 60_000 : false });
+  const leaving = useStepBackPage(sessions, page, setPage);
   const rows = sessions.data?.results ?? [];
   return <div className="grid gap-3">
-    {sessions.isError ? <p role="alert" className="text-sm text-danger">{sessionErrorMessage(sessions.error)}</p> : null}
-    {sessions.isSuccess && !rows.length && extra ? <p className="text-sm text-muted">{t`No sessions match these filters. Clear filters to see them all.`}</p> : null}
-    {sessions.isSuccess && !rows.length && !extra ? <p className="text-sm text-muted">{status === "live" ? t`No one is using a machine right now.`
+    {sessions.isLoading || leaving ? <LogoLoader label={t`Loading sessions…`} size={48} className="min-h-16 py-3" /> : null}
+    {sessions.isError && !leaving ? <ErrorText message={sessionErrorMessage(sessions.error)} onRetry={isRetryable(sessions.error) ? () => { void sessions.refetch(); } : undefined} /> : null}
+    {sessions.isSuccess && !leaving && !rows.length && extra ? <p className="text-sm text-muted">{t`No sessions match these filters. Clear filters to see them all.`}</p> : null}
+    {sessions.isSuccess && !leaving && !rows.length && !extra ? <p className="text-sm text-muted">{status === "live" ? t`No one is using a machine right now.`
       : status === "review" ? t`Nothing to check. Auto-stopped and unattributed sessions show up here.` : t`No finished sessions yet.`}</p> : null}
     <ul className="grid gap-3">{rows.map(row => <StaffSessionCard key={row.id} session={row} makerspaceId={makerspaceId} />)}</ul>
     {sessions.data ? <PagePager page={page} setPage={setPage} count={sessions.data.count} next={sessions.data.next} /> : null}

@@ -40,6 +40,8 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
     onSuccess: async () => {
       invalidatePaymentViews(client, makerspaceId);
       setOrganizationId(0); setContactId(0); setNote("");
+      // The same times would now clash with this very booking (screens-01b-r2 F5).
+      setStart(""); setEnd("");
       await Promise.all([
         client.invalidateQueries({ queryKey: bookingKeys.bookings(space.id) }),
         client.invalidateQueries({ queryKey: bookingKeys.availability(space.id) }),

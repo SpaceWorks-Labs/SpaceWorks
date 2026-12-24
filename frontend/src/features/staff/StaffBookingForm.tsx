@@ -76,7 +76,9 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
       ...(single && !house && confirmation ? { price_confirmation: confirmation.price_confirmation } : {}),
       ...(space.custom_form?.length ? { custom_answers: answers } : {}),
     }, { onError: error => setConfirmation(changedConfirmation(error)), onSuccess: result => {
-      setCreated(value => value + 1); setMember(null); setHouse(false); setAnswers({}); setNote(""); setConfirmation(null); setEventId("");
+      setCreated(value => value + 1); setMember(null); setHouse(false); setAnswers({}); setNote(""); setConfirmation(null);
+      // The room now holds this booking: the same times would be reported as a clash with itself (screens-01b-r2 F5).
+      setStart(""); setEnd(""); setEventId("");
       if ("id" in result && Number.isSafeInteger(result.id) && result.id > 0 && result.space_id === space.id) {
         onSingleCreated?.(result.id);
       }

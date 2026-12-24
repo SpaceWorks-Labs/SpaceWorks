@@ -1,0 +1,105 @@
+"""One made-up row per exported model, built from its fields alone.
+
+A new model or column is covered without a new test. The source's own checks and insert guards stay on:
+a row they refuse could not exist, so the maker tries other values, and says which models it gave up on.
+"""
+import random
+from datetime import date, time, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+from django.apps import apps
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, models, transaction
+from django.utils import timezone
+
+ATTEMPTS = 40
+
+
+def _choices(field):
+    return [value for value, _label in field.flatchoices if value not in (None, "")]
+
+
+def _text(field, rng):
+    limit = field.max_length or 40
+    if isinstance(field, models.EmailField):
+        return f"{uuid4().hex[:8]}@example.test"
+    if isinstance(field, models.URLField):
+        return f"https://example.test/{uuid4().hex[:8]}"
+    if field.name.endswith("currency"):
+        return "INR"
+    if "sha256" in field.name or "digest" in field.name or "fingerprint" in field.name:
+        return (uuid4().hex * 2)[:limit]
+    return rng.choice([uuid4().hex, "0" + uuid4().hex])[:limit]
+
+
+def _scalar(field, rng):
+    if choices := _choices(field):
+        return rng.choice(choices)
+    if field.has_default() and rng.random() < 0.7:
+        return field.get_default()
+    if isinstance(field, models.BooleanField):
+        return rng.random() < 0.5
+    if isinstance(field, models.DateTimeField):
+        return timezone.now() + timedelta(hours=rng.randint(0, 48))
+    if isinstance(field, models.DateField):
+        return date(2026, 1, 1) + timedelta(days=rng.randint(0, 300))
+    if isinstance(field, models.TimeField):
+        return time(rng.randint(0, 23))
+    if isinstance(field, models.DurationField):
+        return timedelta(minutes=rng.randint(1, 90))
+    if isinstance(field, models.DecimalField):
+        return Decimal(rng.randint(0, 5))
+    if isinstance(field, models.IntegerField):
+        return rng.randint(0, 5)
+    if isinstance(field, models.UUIDField):
+        return uuid4()
+    if isinstance(field, models.JSONField):
+        return rng.choice([{}, []])
+    if isinstance(field, models.BinaryField):
+        return b"made up"
+    if isinstance(field, models.GenericIPAddressField):
+        return "192.0.2.1"
+    return _text(field, rng)
+
+
+def _values(model, made, rng):
+    values = {}
+    for field in model._meta.local_concrete_fields:
+        if field.auto_created or getattr(field, "generated", False) or isinstance(field, models.AutoField):
+            continue
+        if field.is_relation:
+            row = made.get(field.related_model._meta.label)
+            if row is None and not field.null:
+                raise LookupError(field.related_model._meta.label)
+            # A pointer is filled as often as possible: an empty one proves nothing about the import.
+            values[field.attname] = None if row is None or (field.null and rng.random() < 0.25) else row.pk
+        elif field.null and rng.random() < 0.4:
+            values[field.attname] = None
+        elif field.blank and not field.null and isinstance(field, (models.CharField, models.TextField)) \
+                and rng.random() < 0.5:
+            values[field.attname] = ""
+        else:
+            values[field.attname] = _scalar(field, rng)
+    return values
+
+
+def make_rows(labels, made):
+    """Add a row to `made` for each label in order; answer {label: last refusal} for the rest."""
+    refused = {}
+    for label in labels:
+        if label in made:
+            continue
+        model, rng = apps.get_model(label), random.Random(label)
+        for _attempt in range(ATTEMPTS):
+            try:
+                with transaction.atomic():
+                    row = model(**_values(model, made, rng))
+                    row.save(force_insert=True)
+            except (DatabaseError, ValidationError, LookupError, TypeError, ValueError, KeyError) as exc:
+                refused[label] = f"{type(exc).__name__}: {str(exc).splitlines()[0][:160]}"
+            else:
+                made[label] = row
+                refused.pop(label, None)
+                break
+    return refused

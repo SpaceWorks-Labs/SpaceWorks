@@ -41,6 +41,8 @@ MEMBERSHIP_ROUTES |= frozenset("""admin-grouping-dimensions admin-grouping-dimen
 admin-grouping-dimension-restore admin-grouping-value-create admin-grouping-value admin-grouping-value-archive
 admin-grouping-value-restore admin-membership-groupings admin-staff-grouping-scope admin-smart-groups admin-smart-group
 admin-smart-group-archive admin-smart-group-restore admin-smart-group-preview""".split())
+# screens-04-r2 F2: the "Done by" search of the activity feed, over the reader's own scoped rows; not delegable.
+MEMBERSHIP_ROUTES |= frozenset({"admin-activity-people"})
 # Decision 980 (COMP-4): the notice board staff routes re-check manage_members and the `notifications.notice_board`
 # switch; not delegable.
 MEMBERSHIP_ROUTES |= frozenset({"admin-space-notices", "admin-space-notice", "admin-space-notice-image", "admin-membership-pause",

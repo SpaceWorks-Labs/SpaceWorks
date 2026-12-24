@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.admin_api import views
-from apps.audit.views_activity import ActivityListView
+from apps.audit.views_activity import ActivityListView, ActivityPeopleView
 from apps.makerspaces.models import MakerspaceMembership
 
 
@@ -61,6 +61,7 @@ urlpatterns = [
     ),
     path("audit-logs", views.AuditLogListView.as_view(), name="admin-audit-logs"),
     path("makerspace/<int:makerspace_id>/activity", ActivityListView.as_view(), name="admin-activity"),
+    path("makerspace/<int:makerspace_id>/activity/people", ActivityPeopleView.as_view(), name="admin-activity-people"),
     path(
         "makerspace/<int:makerspace_id>/audit-verifications",
         views.AuditVerificationListCreateView.as_view(),

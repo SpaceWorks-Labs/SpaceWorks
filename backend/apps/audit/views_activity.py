@@ -14,11 +14,13 @@ Scope, all applied BEFORE the filters:
 Rows use the audit presentation catalogue (`action_label`, the projected `meta`, `target_link`); `member_id` is the
 member the entry is about so the page can link to their detail.
 """
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers
 
 from apps.accounts import rbac
+from apps.accounts.models import User
 from apps.admin_api.list_options import StableOrderingFilter
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_audit import (
@@ -101,3 +103,44 @@ class ActivityListView(generics.ListAPIView):
         if data.get("member"):
             queryset = queryset.filter(about_members([data["member"]]))
         return apply_audit_filters(queryset, {k: v for k, v in data.items() if k not in ("member", "area", "makerspace")})
+
+
+class ActivityPersonFilterSerializer(serializers.Serializer):
+    q = serializers.CharField(min_length=2, max_length=100, help_text="Part of a name or username.")
+
+
+class ActivityPersonSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "name"]
+
+    def get_name(self, user) -> str:
+        from apps.makerspaces.account_profile import display_name_for_user
+        return display_name_for_user(user)
+
+
+@extend_schema(
+    tags=["Admin activity"],
+    summary="Find who acted in the activity feed",
+    description=(
+        "People whose name or username contains `q` and who did something in this makerspace that the viewer's own feed "
+        "shows: staff who are not members included, each person once. Use the id as the feed's `actor` filter."),
+    parameters=[ActivityPersonFilterSerializer],
+    responses={200: ActivityPersonSerializer(many=True), **{code: ErrorSerializer for code in (400, 401, 403, 404)}},
+)
+class ActivityPeopleView(ActivityListView):
+    """The "Done by" search. It starts from the feed's own scoped rows, so it can never name somebody the feed hides."""
+    serializer_class = ActivityPersonSerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        rows = super().get_queryset()
+        search = ActivityPersonFilterSerializer(data=self.request.query_params)
+        search.is_valid(raise_exception=True)
+        term = search.validated_data["q"]
+        return User.objects.filter(
+            Q(username__icontains=term) | Q(display_name__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term),
+            Exists(rows.order_by().filter(actor=OuterRef("pk"))),
+        ).order_by("username", "pk")

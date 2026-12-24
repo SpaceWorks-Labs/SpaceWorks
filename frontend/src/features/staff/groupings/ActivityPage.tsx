@@ -16,18 +16,25 @@ const PAGE_SIZE = 24;
 const NO_FILTERS: ActivityFilters = { actor: "", area: "", member: "", start: "", end: "" };
 
 type MemberRow = { id: number; user: { id: number; username: string; display_name: string } };
+type Found = { id: number; username: string; name: string };
 
-/** Finds one person on this space's roster by name, so nobody needs to know an account or membership number. */
-function PersonFilter({ makerspaceId, label, by, value, onChange }: { makerspaceId: number; label: string; by: "account" | "membership";
+/** Who did something this reader's own feed shows: staff who are no members are found too, each person once. */
+const findActors = async (makerspaceId: number, q: string): Promise<Found[]> =>
+  (await staffRequest<{ results: Found[] }>(`/admin/makerspace/${makerspaceId}/activity/people?${new URLSearchParams({ q })}`)).results;
+const findMembers = async (makerspaceId: number, q: string): Promise<Found[]> =>
+  (await staffRequest<{ results: MemberRow[] }>(`/admin/memberships?${new URLSearchParams({ makerspace_id: String(makerspaceId), q })}`)).results
+    .map(row => ({ id: row.id, username: row.user.username, name: row.user.display_name || row.user.username }));
+
+/** Finds one person by name, so nobody needs to know an account or membership number. */
+function PersonFilter({ makerspaceId, label, by, value, onChange }: { makerspaceId: number; label: string; by: "actor" | "member";
   value: PickerOption | null; onChange: (next: PickerOption | null) => void }) {
   const [term, setTerm] = useState("");
-  const people = useQuery({ queryKey: ["activity-person-search", makerspaceId, term], enabled: term.length >= 2,
-    queryFn: () => staffRequest<{ results: MemberRow[] }>(`/admin/memberships?${new URLSearchParams({ makerspace_id: String(makerspaceId), q: term })}`) });
-  const options = (people.data?.results ?? []).map(row => ({ id: by === "account" ? row.user.id : row.id,
-    label: row.user.display_name || row.user.username, detail: `@${row.user.username}` }));
+  const people = useQuery({ queryKey: ["activity-person-search", makerspaceId, by, term], enabled: term.length >= 2,
+    queryFn: () => (by === "actor" ? findActors : findMembers)(makerspaceId, term) });
+  const options = (people.data ?? []).map(row => ({ id: row.id, label: row.name, detail: `@${row.username}` }));
   return <AsyncSearchPicker label={label} placeholder={t`Search by name`} selected={value ? [value] : []} options={term.length >= 2 ? options : []}
     loading={people.isFetching} onSearch={setTerm} error={people.error?.message}
-    emptyText={term.length < 2 ? t`Type at least two letters.` : t`No one on the roster matches.`}
+    emptyText={term.length < 2 ? t`Type at least two letters.` : by === "actor" ? t`No one in this activity matches.` : t`No one on the roster matches.`}
     onChange={next => onChange(next.length ? next[next.length - 1] : null)} />;
 }
 
@@ -58,9 +65,9 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
           <option value="machines">{t`Machines`}</option><option value="bookings">{t`Bookings`}</option>
           <option value="membership">{t`Membership`}</option><option value="payments">{t`Payments`}</option>
         </select></label>
-      <PersonFilter makerspaceId={makerspaceId} label={t`Done by`} by="account" value={actor}
+      <PersonFilter makerspaceId={makerspaceId} label={t`Done by`} by="actor" value={actor}
         onChange={next => { setActor(next); set("actor", next ? String(next.id) : ""); }} />
-      <PersonFilter makerspaceId={makerspaceId} label={t`About member`} by="membership" value={member}
+      <PersonFilter makerspaceId={makerspaceId} label={t`About member`} by="member" value={member}
         onChange={next => { setMember(next); set("member", next ? String(next.id) : ""); }} />
       {day("start", t`From`)}
       {day("end", t`Up to and including`)}

@@ -704,6 +704,7 @@ admin_api.views_machines_actions.MachineUsageView.get
 admin_api.views_space_email_test.MakerspaceEmailTestView.post
 admin_api.views_users.AuditLogListView
 audit.views_activity.ActivityListView
+audit.views_activity.ActivityPeopleView
 bookings.views_arrival.BookingArrivalConfirmView.post
 bookings.views_arrival.BookingArrivalResolveView.post
 bookings.views_arrival.BookingArrivalReverseView.post

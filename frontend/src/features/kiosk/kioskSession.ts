@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 
 export const KIOSK_IDLE_RESET_MS = 5 * 60 * 1000;
+// WCAG 2.2.1 asks for at least 20 seconds to extend a time limit; a slow reader or typist gets 30.
+export const IDLE_WARNING_MS = 30 * 1000;
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart"] as const;
 
 /** True once `expiresAt` (ISO) is within `skewMs` of now, or unparsable. */
@@ -45,7 +47,7 @@ export function useIdleReset(active: boolean, expiresAt: string | null | undefin
       warningTimer = window.setTimeout(() => {
         const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
         tick(); countdownTimer = window.setInterval(tick, 1000);
-      }, Math.max(0, delay - 10_000));
+      }, Math.max(0, delay - IDLE_WARNING_MS));
     };
     bumpRef.current = bump;
     bump();

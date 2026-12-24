@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ vi.mock("../inventory/PublicInventoryPage", () => ({ PublicInventoryPage: ({ emb
 vi.mock("../inventory/usePublicInventory", () => ({ useTenantBootstrap: () => ({ data: undefined }) }));
 vi.mock("./useStationConnection", () => ({ useStationConnection: () => true }));
 
+import { Modal } from "../../components/ui/Modal";
 import { KIOSK_IDLE_RESET_MS } from "./kioskSession";
 import { PublicDeskIdleReset } from "./PublicDeskIdleReset";
 import { PublicDeskKioskPage } from "./PublicDeskKioskPage";
@@ -57,6 +58,27 @@ it("keeps the person when they choose Keep working", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Keep working/ }));
   await wait(6_000);
   expect(api.logout).not.toHaveBeenCalled();
+});
+
+it("warns above an open dialog, takes the focus and gives it back (screens-09-r2 F3)", async () => {
+  sessionStorage.setItem("spaceworks.public-desk", "/kiosk/lab");
+  render(<MemoryRouter initialEntries={["/events"]}><PublicDeskIdleReset /><Modal open onClose={vi.fn()} title="Sign in"><input aria-label="Email" /></Modal></MemoryRouter>);
+  const field = screen.getByRole("textbox", { name: "Email" });
+  act(() => { field.focus(); });
+  await wait(KIOSK_IDLE_RESET_MS - 30_000);
+  const warning = screen.getByRole("alertdialog", { name: "Are you still there?" });
+  expect(within(warning).getByText("Signing out in 30 seconds.")).toBeVisible();
+  expect(warning).toHaveAccessibleDescription(/about to be signed out/);
+  const keep = within(warning).getByRole("button", { name: "Keep working" });
+  expect(keep).toHaveFocus();
+  expect(keep.closest("[inert]")).toBeNull();
+  expect(field.closest("[inert]")).not.toBeNull();
+  expect(screen.queryByText(/station is about to lock/i)).toBeNull();
+  fireEvent.click(keep);
+  await wait(31_000);
+  expect(api.logout).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(field).toHaveFocus();
 });
 
 it("still counts as used after coming back to the desk page", async () => {

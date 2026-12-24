@@ -15,6 +15,7 @@ import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { publicErrorState } from "../inventory/publicErrorState";
 import { useStationConnection } from "./useStationConnection";
 import { useIdleReset } from "./kioskSession";
+import { SharedScreenWarning } from "./SharedScreenWarning";
 import { markPublicDesk, markPublicDeskUsed, publicDeskUsed, resetPublicDesk } from "./publicDesk";
 
 // The catalogue owns its data and cart; the desk supplies the makerspace identity, programme links,
@@ -33,7 +34,7 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
   // Inventory is embedded here; Home and the other enabled destinations remain one tap away.
   const programme = publicPageChrome(makerspaceSlug, name, path, bootstrap).nav.filter(link => link.href !== path("inventory"));
   // UIUX-AUDIT-1.0.0 (UX-A, P1): this is a shared screen. Once someone has used it, a few idle minutes
-  // (with a 10-second warning) sign them out and clear their cart and contact details for the next person.
+  // (with a 30-second warning) sign them out and clear their cart and contact details for the next person.
   // Coming back from another page of this desk still counts as used (screens-09 F3).
   const [used, setUsed] = useState(publicDeskUsed);
   const { pathname } = useLocation();
@@ -48,10 +49,9 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
   // line-web-03-r3 F7: a central desk whose space did not load says so, with Retry, instead of generic chrome.
   const state = bootstrapQuery.error && !bootstrap
     ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : { status: "ready" as const };
-  return <PublicInventoryPage resolvedSlug={makerspaceSlug} embedded={({ body, request }) => <KioskLayout
+  return <>{idle.seconds !== null ? <SharedScreenWarning seconds={idle.seconds} onKeep={idle.onKeep} /> : null}<PublicInventoryPage resolvedSlug={makerspaceSlug} embedded={({ body, request }) => <KioskLayout
     context={{ identity: logo ? { kind: "image", src: logo } : undefined, title: name, subtitle: t`Public desk · Browse inventory and request what you need.` }}
     connection={{ online }} mode="work" state={state}
-    idleCountdown={idle.seconds !== null ? { seconds: idle.seconds, onKeep: idle.onKeep } : undefined}
     headerActions={[...programme, { label: t`Open inventory`, href: path("inventory") }]}
     work={{ capture: <div className="text-lg [&_button]:min-h-12 [&_a]:min-h-12">{body}</div>,
       panel: <div className="grid gap-6"><Card>{request}</Card>
@@ -64,5 +64,5 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
             <RouteLink className="text-sm text-muted underline hover:text-ink" href={path("admin")}>{t`Staff sign-in`}</RouteLink>
           </div>
         </Card>
-      </div> }} />} />;
+      </div> }} />} /></>;
 }

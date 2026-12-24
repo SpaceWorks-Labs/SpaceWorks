@@ -4,6 +4,8 @@ Read-only reuses #185's mode with ``source=trial_expired``; assigning a plan aga
 only that source. Reminders are platform mail to the space's Space Managers.
 """
 
+import logging
+
 from django.utils.translation import gettext, gettext_noop, ngettext
 import math
 from datetime import timedelta
@@ -16,8 +18,11 @@ from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.notifications import schedule_manager_mail
+from apps.operations.cloud_jobs import rotation
 
 from .models import SpacePlanAssignment
+
+logger = logging.getLogger(__name__)
 
 REMINDER_DAYS = (7, 1)
 EXPIRED_REASON = gettext_noop("The trial of this space has ended. Ask the platform operator to choose a plan.")
@@ -87,13 +92,17 @@ def sweep(now=None):
     rows = SpacePlanAssignment.objects.select_related("makerspace", "plan").filter(
         hosted_q(), due, trial_expired_at__isnull=True,
         makerspace__lifecycle_state__in=[Makerspace.LifecycleState.ACTIVE, Makerspace.LifecycleState.SUSPENDED],
-    ).order_by("trial_ends_at", "pk")
-    for row in rows[:200]:
-        if row.trial_ends_at <= now:
-            try:
+    )
+    # In turn, each row on its own: one that is refused or fails stays due and must not hold back the others.
+    for row in rotation.batch(rows, "hosting-trial", 200):
+        try:
+            if row.trial_ends_at <= now:
                 counts["expired"] += int(expire(row, now))
-            except SpaceControlConflict:
-                continue
-        else:
-            counts["reminded"] += int(remind(row, now))
+            else:
+                counts["reminded"] += int(remind(row, now))
+        except SpaceControlConflict:
+            continue
+        except Exception:
+            counts["failed"] = counts.get("failed", 0) + 1
+            logger.exception("managed_hosting_trial_failed", extra={"assignment_id": row.pk})
     return counts

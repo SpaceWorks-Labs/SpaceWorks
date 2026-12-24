@@ -24,6 +24,7 @@ from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
+from apps.operations.cloud_jobs import rotation
 
 from . import announcement_claims as claims
 from .errors import SpaceControlConflict
@@ -229,10 +230,22 @@ def send_due_emails(now=None):
         Q(email_sent_at__isnull=True, email_skipped_at__isnull=True, email_pending=False, email_failed_count=0)
         | Q(email_retry_requested=True))
     pending = A.objects.filter(email_pending=True, email_retry_requested=False)
-    sent = sum(_send_due_row(pk, now) for pk in list(due.order_by("starts_at", "pk").values_list("pk", flat=True)[:20]))
-    for pk in list(pending.order_by("pk").values_list("pk", flat=True)[:20]):
-        _send_due_row(pk, now)
-    return {"announcements": sent}
+    # In turn, each on its own: one that keeps failing stays due and must not hold back the others.
+    counts = {"announcements": 0}
+    for pk in rotation.take(due, "announcement-email", 20):
+        counts["announcements"] += _send_alone(pk, now, counts)
+    for pk in rotation.take(pending, "announcement-outcome", 20):
+        _send_alone(pk, now, counts)
+    return counts
+
+
+def _send_alone(pk, now, counts):
+    try:
+        return _send_due_row(pk, now)
+    except Exception:
+        counts["failed"] = counts.get("failed", 0) + 1  # the sweep reports itself as failed
+        logger.exception("space_control_announcement_email_failed", extra={"announcement_id": pk})
+        return False
 
 
 @transaction.atomic

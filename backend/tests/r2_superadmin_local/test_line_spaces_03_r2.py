@@ -48,8 +48,7 @@ def test_a_crash_after_sending_does_not_send_twice(monkeypatch):
     record = announcements._record_deliveries
     monkeypatch.setattr(announcements, "_record_deliveries", Mock(side_effect=RuntimeError("worker died")))
 
-    with pytest.raises(RuntimeError):
-        announcements.send_due_emails(now)
+    assert announcements.send_due_emails(now)["failed"]  # reported, and the other announcements still go out
     assert dispatch.call_count == 2
 
     monkeypatch.setattr(announcements, "_record_deliveries", record)

@@ -8,6 +8,8 @@
   it (`active_pass_for` checks the window), so a missed sweep cannot unlock anything.
 * `mark_converted` -- called when the holder becomes a member (decision 223(k) join funnel).
 """
+import logging
+
 from django.utils.translation import gettext
 from datetime import timedelta
 
@@ -20,6 +22,8 @@ from apps.audit import services as audit
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.models import GuestPass, MakerspaceWaiver
 from apps.payments.constants import PAID_PAYMENT_STATUSES
+
+logger = logging.getLogger(__name__)
 
 
 class WaiverChanged(GuestPassError):
@@ -110,6 +114,24 @@ def _void_unpaid_day_charge(row, now):
     return payment is not None and payment.status == Payment.Status.CANCELED
 
 
+@transaction.atomic
+def _expire_pass(row_id, now):
+    row = lock_related_makerspaces(
+        GuestPass.objects.select_related('makerspace')
+        .filter(pk=row_id), role="write",
+    ).select_for_update(of=('self',)).get()
+    if row.status not in GuestPass.LIVE_STATUSES:
+        return False
+    voided = _void_unpaid_day_charge(row, now)
+    if row.valid_until > now and not voided:
+        return False
+    row.status = GuestPass.Status.EXPIRED
+    row.save(update_fields=["status"])
+    audit.record(None, "membership.guest_pass_expired", makerspace=row.makerspace, target=row,
+                 meta={"charge_voided": voided})
+    return True
+
+
 def expire_due_passes(makerspace=None, now=None, *, pass_date=None):
     """Close ended passes and day-pass checkouts whose payment window elapsed."""
     now = now or timezone.now()
@@ -128,21 +150,13 @@ def expire_due_passes(makerspace=None, now=None, *, pass_date=None):
     due = due.order_by("pk").values_list("pk", flat=True)
     count = 0
     for row_id in list(due[:500] if pass_date is None else due):
-        with transaction.atomic():
-            row = lock_related_makerspaces(
-                GuestPass.objects.select_related('makerspace')
-                .filter(pk=row_id), role="write",
-            ).select_for_update(of=('self',)).get()
-            if row.status not in GuestPass.LIVE_STATUSES:
-                continue
-            voided = _void_unpaid_day_charge(row, now)
-            if row.valid_until > now and not voided:
-                continue
-            row.status = GuestPass.Status.EXPIRED
-            row.save(update_fields=["status"])
-            audit.record(None, "membership.guest_pass_expired", makerspace=row.makerspace, target=row,
-                         meta={"charge_voided": voided})
-            count += 1
+        try:
+            count += _expire_pass(row_id, now)
+        except Exception:
+            if pass_date is not None:
+                raise
+            # The scheduled sweep: a pass that keeps failing must not stop the later ones, nor the space's notices.
+            logger.exception("guest_pass_expiry_failed", extra={"guest_pass_id": row_id})
     return count
 
 

@@ -6,6 +6,7 @@ import { watchConsoleMail } from "../consoleMail";
 import { memberApi, memberArea, rowsOf, staffConsole, uiSignIn, unique } from "../r2";
 import { DESK, PHONE, auditRows, expectNoSideScroll, expectPlainWords, newMember, newPerson, newProduct, platformApi } from "./support-a";
 import { PLATFORM, codeIn, confirmIdentity, newVisitorAccount, ownSpace, platformConsole, requireLocalStack } from "./support-b";
+import { ownText } from "../helpers";
 
 // J35, the platform operator's bad day. Every step works on spaces this file makes itself and refuses to run against
 // anything but a local stack. A whole-platform restore replaces EVERY space's data, so this file goes only as far as its
@@ -117,7 +118,7 @@ test("somebody asks to host a space, is asked for a change, answers, and becomes
       await visitor.getByLabel("About your space").fill("Boats, wood and a small electronics bench for the harbour.");
       await expectNoSideScroll(visitor);
       await visitor.getByRole("button", { name: "Send request" }).click();
-      await expect(visitor.getByText("Check your email to confirm your request.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(visitor, "Check your email to confirm your request.")).toBeVisible({ timeout: 15_000 });
       link = await mail.link("/hosting/request");
       await visitor.goto(link);
       await expect(visitor.getByRole("heading", { name })).toBeVisible({ timeout: 15_000 });

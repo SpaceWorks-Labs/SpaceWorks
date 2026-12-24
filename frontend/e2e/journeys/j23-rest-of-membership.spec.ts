@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { ownText, SEED } from "../helpers";
 import { MANAGER, StaffApi, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import { seedOrganization } from "../ui-overlap/seedResources";
 import {
@@ -46,7 +46,7 @@ test("day pass: put on sale, bought by a visitor, checked at the desk, sold out,
     await expect(visitor.getByRole("link", { name: "Get a day pass" })).toBeVisible();
     await memberArea(visitor, "", guest.account);
     await visitor.getByRole("button", { name: `Buy ${name}` }).click();
-    await expect(visitor.getByText("Your day pass is ready. It appears under My passes.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, "Your day pass is ready. It appears under My passes.")).toBeVisible({ timeout: 15_000 });
     await expect(visitor.getByRole("heading", { name: "My passes" })).toBeVisible();
     await expectNoSideScroll(visitor);
   });
@@ -154,7 +154,7 @@ test("a member vouches for an applicant; a former member cannot", async ({ reque
     const vouch = friend.getByRole("main");
     await vouch.getByLabel("Application number").fill(number);
     await vouch.getByRole("button", { name: "Record my vouch" }).click();
-    await expect(vouch.getByText("Your vouch is recorded.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(vouch, "Your vouch is recorded.")).toBeVisible({ timeout: 15_000 });
     await vouch.getByRole("button", { name: "Record my vouch" }).click();
     await expect(vouch.getByText("You have already vouched for this application.").or(vouch.getByText("This application cannot receive a vouch."))).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => (await staff.membershipOf(applicant.account)).status, { timeout: 15_000 }).toBe("active");
@@ -185,7 +185,7 @@ test("a unit and a grouping are set on a member; a unit-limited staff member see
   const groups = page.getByRole("region", { name: "Groupings", exact: true });
   await groups.getByLabel(skill.name).selectOption({ label: "Turner" });
   await groups.getByRole("button", { name: "Save groupings" }).click();
-  await expect(groups.getByText("Groupings saved.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(groups, "Groupings saved.")).toBeVisible({ timeout: 15_000 });
 
   await staff.put(`${base}/staff/${lead.membershipId}/unit-scope`, { unit_id: unit.id });
   const limited = await StaffApi.openFor(request, lead.account, SEED.slug);

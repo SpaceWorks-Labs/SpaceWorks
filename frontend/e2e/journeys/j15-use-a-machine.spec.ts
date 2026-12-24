@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { ownText, SEED } from "../helpers";
 import { StaffApi, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectNoSideScroll, expectOff, makeReadyToBorrow, newMachine, newMember, newPerson, newStaff, space, withFeaturesOff,
@@ -187,7 +187,7 @@ test("a machine manager cannot give access, and each switch takes away only its 
       await expect(page.getByText("Free to use")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Start session" }).click();
       await page.getByRole("button", { name: "Stop session" }).click();
-      await expect(page.getByText(/^Session stopped after/)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, /^Session stopped after/)).toBeVisible({ timeout: 15_000 });
       const [session] = await sessionsOn(memberSide, machine);
       expect(session.payment, "nothing is owed").toBeNull();
     });

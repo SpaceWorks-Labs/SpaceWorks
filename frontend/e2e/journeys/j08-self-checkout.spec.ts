@@ -6,6 +6,7 @@ import {
   DESK, PHONE, attachPhoto, auditRows, expectAudit, expectNoSideScroll, expectPlainWords, expectStock, finishedRequest,
   makeReadyToBorrow, newContainer, newMember, newPerson, newProduct, newUnits, space, withFeaturesOff, withModuleOff, wrongCode,
 } from "./support-a";
+import { ownText } from "../helpers";
 
 // J08: a member takes a tool off the shelf and brings it back alone, with only a phone; then the same with a kit whose
 // part is missing. r3-ux-a-hardware.spec checks the order of the steps (photo first, notes first) and stops before the
@@ -211,7 +212,7 @@ test("with self-checkout off the page says so, and a tool already out can still 
       await expect(empty.getByLabel("Issue photo", { exact: true })).toHaveCount(0);
 
       await page.goto(checkoutPath);
-      await expect(page.getByText("Self-checkout is switched off. You can still return a tool.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(page, "Self-checkout is switched off. You can still return a tool.")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("radio", { name: "Borrow" })).toHaveCount(0);
       await addPhoto(page, "Return photo");
       await page.getByLabel("Return condition notes").fill("Back on the shelf.");

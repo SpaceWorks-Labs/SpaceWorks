@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { API_URL } from "../helpers";
+import { ownText, API_URL } from "../helpers";
 import { StaffApi, pendingEventCharge, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, finishedRequest, issuedRequest, makeReadyToBorrow,
@@ -136,7 +136,7 @@ test("the whole account: blocked while a tool is out, then deleted, and the pers
   const lastLoan = unique("Last loan");
   const loan = await issuedRequest(staff, api, lastLoan, item.id, 1, box);
   const phone = await memberPage(browser, person, "account?section=privacy", PHONE);
-  await expect(phone.getByText("Resolve these items before deleting your account.")).toBeVisible({ timeout: 20_000 });
+  await expect(ownText(phone, "Resolve these items before deleting your account.")).toBeVisible({ timeout: 20_000 });
   await expect(phone.getByRole("link", { name: "View borrowed hardware" })).toBeVisible();
   await expect(phone.getByRole("button", { name: "Delete account permanently" })).toHaveCount(0);
 
@@ -148,7 +148,7 @@ test("the whole account: blocked while a tool is out, then deleted, and the pers
   if (await password.isVisible()) {
     await password.fill(person.account.password);
     await phone.getByRole("button", { name: "Verify identity for deletion" }).click();
-    await expect(phone.getByText("Your recent sign-in is confirmed.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, "Your recent sign-in is confirmed.")).toBeVisible({ timeout: 15_000 });
   }
   const button = phone.getByRole("button", { name: "Delete account permanently" });
   await confirm.fill("delete");

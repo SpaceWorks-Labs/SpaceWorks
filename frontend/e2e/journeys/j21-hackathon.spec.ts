@@ -5,6 +5,7 @@ import {
 } from "../r2";
 import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newMember, withFeaturesOff, type Person } from "./support-a";
 import { memberPage, space } from "./support-b";
+import { ownText } from "../helpers";
 
 // J21, a hackathon on the day: a mentor helps a team, judges compare projects pair by pair, staff close and finalize, the
 // members vote, and the prize is recorded and taken back. Applying and accepting an offer in the browser is
@@ -100,7 +101,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     await ada.getByLabel("Help category").selectOption({ label: "Soldering" });
     await ada.getByLabel("What do you need help with?").fill("The lamp flickers.");
     await ada.getByRole("button", { name: "Request help" }).click();
-    await expect(ada.getByText("Request sent. A mentor will come to you.")).toBeVisible();
+    await expect(ownText(ada, "Request sent. A mentor will come to you.")).toBeVisible();
     await expectNoSideScroll(ada);
 
     await secondDesk.goto(programme(event, `mentor-desk/${mentorId}`));
@@ -223,7 +224,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     await choice.getByRole("button", { name: "Save People’s choice" }).click();
     await choice.getByRole("button", { name: "Publish People’s choice" }).click();
     await page.getByRole("dialog", { name: "Publish People’s choice?" }).getByRole("button", { name: "Publish award" }).click();
-    await expect(choice.getByText("Published. The settings and ballots are final.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(choice, "Published. The settings and ballots are final.")).toBeVisible({ timeout: 15_000 });
     await ada.reload();
     await expect(ada.getByRole("region", { name: "People's choice award" })).toContainText(teams[2].title, { timeout: 15_000 });
   });
@@ -266,7 +267,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
   await test.step("each switch off hides its part and keeps the rest", async () => {
     await withFeaturesOff(staff, ["events.pairwise_judging"], async () => {
       await staffConsole(page, `events?event=${event.id}&eventTab=judging`);
-      await expect(judging.getByText(/^Pairwise judging is switched off for this space\./)).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(judging, /^Pairwise judging is switched off for this space\./)).toBeVisible({ timeout: 15_000 });
     });
     await withFeaturesOff(staff, ["events.peoples_choice"], async () => {
       await page.reload();

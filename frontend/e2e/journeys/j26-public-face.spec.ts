@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { EVIDENCE_FIXTURE } from "../helpers";
+import { ownText, EVIDENCE_FIXTURE } from "../helpers";
 import { staffConsole, unique } from "../r2";
 import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newPerson, withFeaturesOff } from "./support-a";
 import { ownSpace } from "./support-b";
@@ -105,7 +105,7 @@ test("the space's own privacy text and its closed notice reach visitors, and can
   const text = page.getByRole("textbox", { name: /privacy/i });
   await text.fill(`# Our privacy text\n\n${policy}`);
   await page.getByRole("button", { name: "Save page" }).click();
-  await expect(page.getByText("Saved. Visitors see the new text now.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "Saved. Visitors see the new text now.")).toBeVisible({ timeout: 15_000 });
   await visitor.goto(`/m/${own.slug}/privacy`);
   await expect(visitor.getByText(policy)).toBeVisible({ timeout: 15_000 });
   await expectNoSideScroll(visitor);
@@ -130,7 +130,7 @@ test("the space's own privacy text and its closed notice reach visitors, and can
     await page.goto(`/m/${own.slug}/admin/settings/general`);
     await page.getByLabel("Notice", { exact: true }).fill(notice);
     await page.getByRole("button", { name: "Save banner" }).click();
-    await expect(page.getByText("Banner saved.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Banner saved.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(`/m/${own.slug}`);
     await expect(visitor.getByText(notice)).toBeVisible({ timeout: 15_000 });
     await withFeaturesOff(own.api, ["public_site.closed_notice"], async () => {
@@ -140,7 +140,7 @@ test("the space's own privacy text and its closed notice reach visitors, and can
     });
     await page.getByLabel("Notice", { exact: true }).fill("");
     await page.getByRole("button", { name: "Save banner" }).click();
-    await expect(page.getByText("Banner saved.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Banner saved.")).toBeVisible({ timeout: 15_000 });
     await visitor.reload();
     await expect(visitor.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
     await expect(visitor.getByText(notice)).toHaveCount(0);

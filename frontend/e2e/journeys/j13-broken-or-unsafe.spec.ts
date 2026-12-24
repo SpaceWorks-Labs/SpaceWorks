@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { EVIDENCE_FIXTURE, SEED } from "../helpers";
+import { ownText, EVIDENCE_FIXTURE, SEED } from "../helpers";
 import { StaffApi, isoIn, localInput, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, allRows, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, expectStock, fromMenu,
@@ -43,7 +43,7 @@ test("a member reports a broken machine and a technician repairs it, from triage
     await report.getByLabel("What's wrong").fill(title);
     await report.getByLabel("Photos (optional)").setInputFiles(EVIDENCE_FIXTURE);
     await report.getByRole("button", { name: "Send report" }).click();
-    await expect(report.getByText("Thanks. The space has your report and will email you when it is fixed.")).toBeVisible({ timeout: 20_000 });
+    await expect(ownText(report, "Thanks. The space has your report and will email you when it is fixed.")).toBeVisible({ timeout: 20_000 });
     await expectNoSideScroll(member);
     const issue = (await allRows<Issue>(staff, `/admin/makerspaces/${staff.makerspaceId}/issues?state=reported`)).find((row) => row.title === title);
     expect(issue, "the report is in the queue").toBeTruthy();
@@ -229,7 +229,7 @@ test("a tagged-out machine cannot be started or booked, and works again once it 
     await member.goto(space(`machines/${machine.id}/use`));
     await member.getByRole("button", { name: "Start session" }).click();
     await member.getByRole("button", { name: "Stop session" }).click();
-    await expect(member.getByText(/^Session stopped after/)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(member, /^Session stopped after/)).toBeVisible({ timeout: 15_000 });
     await book();
     await expect.poll(async () => rowsOf(await staff.get<{ results: { id: number }[] }>(`/admin/spaces/${bookable.id}/bookings/`)).length).toBe(1);
   } finally {

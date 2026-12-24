@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { API_URL, SEED } from "../helpers";
+import { ownText, API_URL, SEED } from "../helpers";
 import { StaffApi, isoIn, localInput, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, acceptedRequest, evidence, expectAudit, expectNoSideScroll, expectStock, findRequest,
@@ -148,7 +148,7 @@ test("asking to hear when an item is back, and changing one's mind", async ({ br
     await memberArea(page, "", person.account);
     await page.goto(itemPage(item.id));
     await page.getByRole("button", { name: "Notify me when back" }).click();
-    await expect(page.getByText("We’ll notify your member account when stock rises.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "We’ll notify your member account when stock rises.")).toBeVisible({ timeout: 15_000 });
     expect(await watching()).toBe(true);
     await page.getByRole("button", { name: "Cancel notification" }).click();
     await expect.poll(watching, { message: "the server forgets the request" }).toBe(false);
@@ -174,10 +174,10 @@ test("a manager limits pickups and loan size, and both limits hold", async ({ br
       const settings = desk.getByRole("dialog", { name: "Inventory settings" });
       await settings.getByLabel("Maximum outstanding items (0 = unlimited)").fill("2");
       await settings.getByRole("button", { name: "Save changes" }).click();
-      await expect(settings.getByText("Loan policy saved.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(settings, "Loan policy saved.")).toBeVisible({ timeout: 15_000 });
       await settings.getByLabel("How far ahead members may book a collection (days)").fill("3");
       await settings.getByRole("button", { name: "Save changes" }).click();
-      await expect(settings.getByText("Pickup and waitlist timing saved.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(settings, "Pickup and waitlist timing saved.")).toBeVisible({ timeout: 15_000 });
       expect(await staff.get<Policy>(policyPath(staff))).toMatchObject({ loan_max_items: 2 });
       expect(await staff.get<Policy>(timingPath(staff))).toMatchObject({ reservation_max_days_ahead: 3 });
 

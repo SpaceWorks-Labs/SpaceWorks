@@ -1,6 +1,6 @@
 import { expect, test as base } from "@playwright/test";
 
-import { EVIDENCE_FIXTURE, SEED } from "./helpers";
+import { ownText, EVIDENCE_FIXTURE, SEED } from "./helpers";
 import { StaffApi, blockThirdParty, memberApi, memberArea } from "./r2";
 import { VIEWPORTS, expectNoPublicLeak, expectNoSideScroll, space } from "./r3-ux-a";
 
@@ -109,7 +109,7 @@ test("the borrow panel's scan tab asks a signed-out visitor to sign in first", a
   const scanTab = page.getByRole("radio", { name: "Scan a tool" });
   if (await scanTab.count()) {
     await scanTab.click();
-    await expect(page.getByText(/Sign in to check out or return a tool/)).toBeVisible();
+    await expect(ownText(page, /Sign in to check out or return a tool/)).toBeVisible();
     await expect(page.getByLabel("Issue photo", { exact: true })).toHaveCount(0);
   }
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { StaffApi, blockThirdParty, memberApi, memberArea, rowsOf, staffConsole, unique } from "./r2";
+import { ownText } from "./helpers";
 
 // Incident reporting (safety.incidents). A member reports a near miss from Home; a Space Manager
 // finds it in the register, triages it, adds a follow-up action, does it and resolves the incident;
@@ -25,7 +26,7 @@ test("a member reports a near miss and staff triage it through to resolved", asy
     await page.getByLabel("What happened", { exact: true }).selectOption("near_miss");
     await page.getByLabel("Details (optional)", { exact: true }).fill("E2E: the bandsaw guard was left open and nobody was hurt.");
     await page.getByRole("button", { name: "Send report" }).click();
-    await expect(page.getByText("Thank you. Your report reached the staff.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(page, "Thank you. Your report reached the staff.")).toBeVisible({ timeout: 15_000 });
   });
 
   const find = async () => rowsOf(await staff.get<Page<Incident>>(`/admin/makerspaces/${staff.makerspaceId}/incidents?page=1`))

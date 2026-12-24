@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { ownText, SEED } from "../helpers";
 import { StaffApi, blockThirdParty, isoIn, localInput, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectPlainWords, expectStaffPageGone, fromMenu, makeReadyToBorrow, newMember,
@@ -239,7 +239,7 @@ test("a room gets its own page, and a helper with rights on it runs that room on
     await editor.getByLabel("Section visibility").selectOption("published");
     await expect(editor.getByRole("button", { name: "Release website" }), "unsaved content cannot be released").toBeDisabled();
     await editor.getByRole("button", { name: "Save content" }).click();
-    await expect(editor.getByText("Website updated.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(editor, "Website updated.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(space(`bookings/${room.public_token}`));
     await expect(visitor.getByRole("heading", { name: room.name }).first()).toBeVisible({ timeout: 15_000 });
     await expect(visitor.getByText("Two sofas and a")).toHaveCount(0);
@@ -274,7 +274,7 @@ test("a room gets its own page, and a helper with rights on it runs that room on
     await memberArea(helping, "", helper.account);
     await helping.goto(new URL(link).pathname + new URL(link).hash);
     await helping.getByRole("button", { name: "Accept staff invitation" }).click();
-    await expect(helping.getByText("Your resource staff access is active. Open your helper workspace to use it.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(helping, "Your resource staff access is active. Open your helper workspace to use it.")).toBeVisible({ timeout: 15_000 });
     await helping.getByRole("button", { name: "Open helper workspace" }).click();
     await expect(helping.getByRole("heading", { name: "Assigned booking resources" })).toBeVisible({ timeout: 20_000 });
     await expect(helping.getByText(closed.name)).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { SEED } from "../helpers";
+import { ownText, SEED } from "../helpers";
 import { StaffApi, isoIn, localInput, memberArea, publishedEvent, registerByApi, rowsOf, staffConsole, unique, type EventRow } from "../r2";
 import {
   DESK, PHONE, apiUrl, expectAudit, expectNoSideScroll, expectPlainWords, newPerson, withFeaturesOff,
@@ -161,8 +161,8 @@ test("a mail to registrants reaches each of them once and nobody who cancelled",
   await panel.getByRole("button", { name: "Preview audience and message" }).click();
   await expect(panel.getByText("2 eligible recipients at this revision")).toBeVisible({ timeout: 15_000 });
   await panel.getByRole("button", { name: "Send test to myself" }).click();
-  await expect(panel.getByText("Test queued for your own verified address.")
-    .or(panel.getByText("Test was skipped by your delivery preferences or address eligibility."))).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(panel, "Test queued for your own verified address.")
+    .or(ownText(panel, "Test was skipped by your delivery preferences or address eligibility."))).toBeVisible({ timeout: 15_000 });
   const send = panel.getByRole("button", { name: "Send now" });
   await expect(send).toBeDisabled();
   await panel.getByRole("checkbox", { name: "I confirm this message and 2 recipients" }).check();
@@ -278,7 +278,7 @@ test("after the event: feedback with and without a name, then certificates that 
     await expect(designer.getByTitle("Certificate PDF preview")).toBeVisible({ timeout: 45_000 });
     await designer.getByRole("button", { name: "Close the preview" }).click();
     await designer.getByRole("button", { name: "Save the default design" }).click();
-    await expect(designer.getByText("Design saved.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(designer, "Design saved.")).toBeVisible({ timeout: 15_000 });
     await designer.getByText("Issue certificates", { exact: true }).first().click();
     await designer.getByRole("checkbox", { name: /^Attendance\./ }).check();
     await designer.getByRole("button", { name: "Preview recipients" }).click();

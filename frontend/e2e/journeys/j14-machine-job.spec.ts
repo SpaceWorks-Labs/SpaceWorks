@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { EVIDENCE_FIXTURE, SEED } from "../helpers";
+import { ownText, EVIDENCE_FIXTURE, SEED } from "../helpers";
 import { StaffApi, memberApi, memberArea, rowsOf, staffConsole, unique } from "../r2";
 import {
   DESK, PHONE, expectAudit, expectNoSideScroll, expectOff, expectStaffPageGone, fromMenu, makeReadyToBorrow, newMember, newPerson, newStaff,
@@ -240,7 +240,7 @@ test("without job service the machines stay, and without machines both are gone"
       await expect(page.getByRole("button", { name: "Add machine", exact: true }).first()).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("Queue board", { exact: true })).toHaveCount(0);
       await visitor.goto(space("machine-jobs/new"));
-      await expect(visitor.getByText("Online machine requests aren't available here. Ask space staff for help.")).toBeVisible({ timeout: 15_000 });
+      await expect(ownText(visitor, "Online machine requests aren't available here. Ask space staff for help.")).toBeVisible({ timeout: 15_000 });
     });
     await withModuleOff(staff, "machines", async () => {
       await expectOff(staff, `/admin/makerspace/${staff.makerspaceId}/machines`);

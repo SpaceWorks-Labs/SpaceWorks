@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SEED } from "./helpers";
+import { ownText, SEED } from "./helpers";
 import { MEMBER, StaffApi, blockThirdParty, isoIn, localInput, memberApi, memberArea, rowsOf, staffConsole, unique } from "./r2";
 
 // #134 flow 1, book a room: a signed-in member requests a slot on the public bookings page, a
@@ -38,7 +38,7 @@ test("a member requests a slot and the Space Manager approves it", async ({ page
     await panel.getByLabel("Ends").fill(localInput(endsAt));
     await panel.getByRole("button", { name: "Submit booking request" }).click();
     await expect(page.getByRole("heading", { name: "Booking request received" })).toBeVisible();
-    await expect(page.getByText("Staff must approve this request before the slot is confirmed.")).toBeVisible();
+    await expect(ownText(page, "Staff must approve this request before the slot is confirmed.")).toBeVisible();
   });
 
   const pending = rowsOf(await staff.get<BookingRow[] | { results: BookingRow[] }>(

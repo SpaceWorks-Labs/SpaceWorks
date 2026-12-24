@@ -124,7 +124,16 @@ export async function compactWizard(dialog: Locator) {
 export async function scanBox(dialog: Locator, code: string) {
   await dialog.getByLabel("Box QR payload").fill(code);
   await dialog.getByRole("button", { name: "Check box QR" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: `Verified box: ${code}` })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("status").filter({ hasText: `Verified box: ${code}` }).and(dialog.locator(OWN))).toBeVisible({ timeout: 15_000 });
+}
+
+// The announcer repeats each status for screen readers in an sr-only region (decision 2178), so a status text is on the
+// page twice. Read the screen's own copy; `.first()` would hide a real duplicate (aud-a11y-r2 F6).
+const OWN = ":not([data-live-announcer], [data-live-announcer] *)";
+
+/** A status text as the screen shows it, without the announcer's copy. */
+export function ownText(scope: Page | Locator, text: string | RegExp) {
+  return scope.getByText(text).and(scope.locator(OWN));
 }
 
 export async function uploadPhoto(dialog: Locator) {

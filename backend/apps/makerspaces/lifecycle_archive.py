@@ -51,6 +51,9 @@ def _archive_locked(makerspace, actor, *, archived_at):
     # This is an advisory snapshot: payment creation does not universally take
     # this lock, so a concurrent insert can change the count before commit.
     impact = archive_impact(makerspace)
+    from apps.space_controls.held_mail import cancel_held_mail
+    from apps.space_controls.held_notices import cancel_held_notices
+    cancel_held_notices(makerspace, actor)  # while the space is still live, see its module
     makerspace.archived_at = archived_at
     makerspace.archived_by = actor
     makerspace.public_inventory_enabled = False
@@ -64,7 +67,6 @@ def _archive_locked(makerspace, actor, *, archived_at):
         target=makerspace,
         meta=impact,
     )
-    from apps.space_controls.held_mail import cancel_held_mail
     cancel_held_mail(makerspace, actor)
     return makerspace
 
@@ -86,6 +88,9 @@ def unarchive(makerspace, actor):
         locked.archived_by = None
         locked.save(update_fields=["archived_at", "archived_by"])
         audit.record(actor, "makerspace.unarchived", makerspace=locked, target=locked)
-        from apps.space_controls.held_mail import cancel_held_mail
+        from apps.space_controls.held_mail import cancel_held_mail, close_unknown_mail
+        from apps.space_controls.held_notices import cancel_held_notices
+        cancel_held_notices(locked, actor)
         cancel_held_mail(locked, actor)
+        close_unknown_mail(locked, actor)
         return locked

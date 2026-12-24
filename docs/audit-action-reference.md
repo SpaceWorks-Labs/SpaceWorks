@@ -1710,6 +1710,7 @@ wrapper actions that show a label built from the key. 728 of them show their met
 | `space_control.announcement_emailed` | Platform announcement emailed | Reviewed fields only |
 | `space_control.archive_schedule_converted` | Space archive schedule converted | None declared |
 | `space_control.held_mail_cancelled` | Unsent mail cancelled because the space was archived | Reviewed fields only |
+| `space_control.held_notices_cancelled` | Unsent notices cancelled because the space was archived | Reviewed fields only |
 | `space_control.limits_changed` | Space limits changed | Reviewed fields only |
 | `space_control.ownership_invited` | New Space Manager invited (ownership transfer) | Reviewed fields only |
 | `space_control.ownership_transferred` | Space ownership transferred | Reviewed fields only |
@@ -1725,6 +1726,7 @@ wrapper actions that show a label built from the key. 728 of them show their met
 | `space_control.space_onboarded` | Space created from a hosting request | Reviewed fields only |
 | `space_control.superadmin_bypass` | Superadmin acted in a paused or read-only space | Reviewed fields only |
 | `space_control.suspended` | Space paused by the platform operator | Reviewed fields only |
+| `space_control.unknown_mail_closed` | Mail with an unknown result closed when the space returned | Reviewed fields only |
 | `space_control.unsuspended` | Space unblocked by the platform operator | Reviewed fields only |
 | `sponsor.archived` | Sponsor archived | Reviewed fields only |
 | `sponsor.charge_paid` | Sponsorship payment received | Reviewed fields only |

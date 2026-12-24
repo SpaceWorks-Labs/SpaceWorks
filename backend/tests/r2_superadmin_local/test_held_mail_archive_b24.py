@@ -1,6 +1,9 @@
 """backend-B24 F5 (decision 2209): archiving cancels a space's unsent mail; unarchiving sends nothing old."""
+from datetime import timedelta
+
 import pytest
 from django.db.models.query import QuerySet
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.integrations.models import EmailLog
@@ -52,3 +55,57 @@ def test_archive_cancels_held_mail_and_unarchive_sends_nothing(monkeypatch, djan
     stranded.refresh_from_db()
     assert (stranded.status, stranded.error) == ("skipped", "space_archived")
     assert not (ids | {stranded.pk}) & set(queued)
+
+
+@pytest.mark.parametrize("profile", ["free", "full"])
+def test_only_a_retry_that_would_still_run_is_cancelled(monkeypatch, settings, profile):
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = profile
+    updates = []
+    monkeypatch.setattr(QuerySet, "update", lambda rows, **values: updates.append(str(rows.query)) or 0)
+    held_mail.cancel_held_mail(Makerspace(pk=7, name="Lab", slug="lab"), None)
+    sql, = updates
+    # The full profile has no drain: only its own task retries, and only inside the window.
+    assert ('"updated_at" >=' in sql) is (profile == "full")
+    assert "canonical_acceptance" in sql and "quota_refusal" in sql
+
+
+def test_unarchive_closes_a_stuck_send_as_unknown(monkeypatch):
+    updates, audited = [], []
+    monkeypatch.setattr(QuerySet, "update", lambda rows, **values: updates.append((str(rows.query), values)) or 1)
+    monkeypatch.setattr(held_mail.audit, "record", lambda *args, **kwargs: audited.append(args[1]))
+    assert held_mail.close_unknown_mail(Makerspace(pk=7, name="Lab", slug="lab"), None) == 1
+    (sql, values), = updates
+    assert '"makerspace_id" = 7' in sql and "sending" in sql and '"updated_at" <=' in sql
+    assert (values["status"], values["error"], values["email_retryable"]) == ("failed", "email_result_unknown", False)
+    assert audited == ["space_control.unknown_mail_closed"]
+
+
+@pytest.mark.django_db
+def test_retries_and_stuck_sends_do_not_go_out_after_unarchive(monkeypatch, settings, django_capture_on_commit_callbacks):
+    from time import monotonic
+
+    from apps.integrations.mail_providers import outbox
+
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "free"
+    lab, root = space(), superadmin()
+    manager(lab)
+    retry, stuck, finished, unknown = _log(lab), _log(lab), _log(lab), _log(
+        lab, source_metadata={"canonical_acceptance": "unknown"})
+    long_ago, soon = timezone.now() - timedelta(days=2), timezone.now() + timedelta(minutes=5)
+    EmailLog.objects.filter(pk=retry.pk).update(status="failed", error="smtp", email_retry_at=soon)
+    EmailLog.objects.filter(pk=stuck.pk).update(status="sending", updated_at=long_ago)
+    EmailLog.objects.filter(pk=finished.pk).update(status="failed", error="refused", email_retryable=False)
+    EmailLog.objects.filter(pk=unknown.pk).update(status="failed", error="timeout", updated_at=long_ago)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert control(root, lab, "archive", {}).status_code == 200
+        assert control(root, lab, "unarchive", {}).status_code == 200
+    seen = {row.pk: (row.status, row.error, row.email_retryable) for row in EmailLog.objects.filter(makerspace=lab)}
+    assert seen[retry.pk][:2] == ("skipped", "space_archived")
+    assert seen[stuck.pk] == ("failed", "email_result_unknown", False)
+    assert seen[finished.pk] == ("failed", "refused", False)
+    assert seen[unknown.pk][:2] == ("failed", "timeout")
+    sent = []
+    monkeypatch.setattr("apps.integrations.dispatch_delivery._deliver", sent.append)
+    EmailLog.objects.filter(pk=retry.pk).update(email_retry_at=None)
+    outbox.drain(monotonic_deadline=monotonic() + 30)
+    assert not {row.pk for row in sent} & {retry.pk, stuck.pk, finished.pk, unknown.pk}

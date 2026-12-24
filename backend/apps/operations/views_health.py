@@ -1,3 +1,4 @@
+import logging
 from ipaddress import ip_address
 from time import monotonic
 
@@ -13,13 +14,17 @@ from rest_framework.views import APIView
 from apps.openapi_errors import errors
 from apps.operations.serializers import GenericObjectSerializer, HealthSerializer, ReadinessSerializer
 from apps.operations.serializers_health import ReadinessFailureSerializer
-from config.client_ip import get_throttle_client_ip
+from config.client_ip import client_network, get_throttle_client_ip
 
 
 # A full readiness scan reads every encrypted row when PII encryption is on, and probes come every few
 # seconds. Only a success is remembered, per process.
 ENCRYPTION_READY_SECONDS = 60
 _encryption_ready_until = 0.0
+
+logger = logging.getLogger(__name__)
+# The failure last logged by this process: probes come every few seconds, so only a change is written.
+_unavailable = None
 
 
 def _assert_encryption_ready():
@@ -31,6 +36,15 @@ def _assert_encryption_ready():
         return
     assert_ready()
     _encryption_ready_until = now + ENCRYPTION_READY_SECONDS
+
+
+def _log_unavailable(exc):
+    """One record per change of state. These three types carry fixed or marker messages, never personal data."""
+    global _unavailable
+    current = None if exc is None else (type(exc).__name__, str(exc))
+    if current is not None and current != _unavailable:
+        logger.error("readiness_unavailable", extra={"error_class": current[0], "reason": current[1]})
+    _unavailable = current
 
 
 class ReadinessThrottle(SimpleRateThrottle):
@@ -49,7 +63,7 @@ class ReadinessThrottle(SimpleRateThrottle):
             loopback = False
         if loopback and not forwarded:
             return None
-        return self.cache_format % {"scope": self.scope, "ident": get_throttle_client_ip(request)}
+        return self.cache_format % {"scope": self.scope, "ident": client_network(get_throttle_client_ip(request))}
 
 
 class HealthView(APIView):
@@ -98,6 +112,7 @@ class ReadinessView(APIView):
                 assert_scheduler_adapters_ready()
             _assert_encryption_ready()
         except (HostReadinessError, ManagedAdmissionError, PiiUnavailable) as exc:
+            _log_unavailable(exc)
             payload = {"status": "unavailable", "code": "readiness_unavailable"}
             if _may_read_readiness_detail(request):
                 payload["detail"] = str(exc)
@@ -105,6 +120,7 @@ class ReadinessView(APIView):
                 payload, headers={"Cache-Control": "no-store"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        _log_unavailable(None)
         return Response({"status": "ready", "database": "ok"})
 
 

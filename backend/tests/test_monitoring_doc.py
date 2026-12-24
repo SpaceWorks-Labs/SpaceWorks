@@ -14,4 +14,5 @@ def test_every_log_event_in_the_runbook_exists():
              if not name.startswith("spaceworks_")} - NOT_EVENTS
     source = "".join(path.read_text(encoding="utf-8") for path in (BACKEND / "apps").rglob("*.py"))
     assert {"transient_email_gave_up", "fanout_job_dead"} <= named
-    assert sorted(name for name in named if f'"{name}"' not in source) == []
+    logged = set(re.findall(r'\.(?:debug|info|warning|error|exception|critical)\(\s*"([a-z0-9_]+)', source))
+    assert sorted(named - logged) == []

@@ -92,12 +92,13 @@ The Platform dashboard runs the problem checks named in the last column. With Pr
 | `time() - spaceworks_scheduled_task_last_run_timestamp_seconds` above three times `spaceworks_scheduled_task_interval_seconds` for 15 minutes (a task never run reads 0) | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
 | `spaceworks_backup_failed` is 1 | The latest deployment backup failed. | Read the error on the Platform dashboard, then [verify a backup](backups.md#verify-a-backup). | `backup` |
 | `spaceworks_backup_automatic_enabled` is 1 and `spaceworks_backup_last_success_timestamp_seconds` is older than 36 hours on a daily schedule (0 when there has never been one) | The backup is overdue. Managed hosting exports no backup series: the provider takes them. | Check the scheduler and storage, then run a backup. | `backup` |
-| Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Sign in as staff and read the `detail` field, then the backend logs. | none |
+| Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Search the backend logs for `readiness_unavailable` (`error_class` and `reason`); signed-in staff also see the `detail` field. | none |
 
 Alert on these log events:
 
 | Log event | What it means | What to do |
 | --- | --- | --- |
+| `readiness_unavailable` | The app stopped being ready to serve. Written once, when the state or its reason changes. | `reason` names what is not usable: the database, migrations, the restore marker or the encryption keys. |
 | `scheduled_task_failed` | A task under `run_scheduled_tasks` raised. `error_type` and `trace` say where. | Fix the cause; the next pass runs it again. |
 | `transient_email_gave_up` | A one-time message by email will not be sent. | Check the mail settings; the person has to ask for a new code. |
 | `transient_sms_gave_up` | A one-time message by text will not be sent. | Check the SMS provider settings. |

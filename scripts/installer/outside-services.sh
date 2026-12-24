@@ -7,7 +7,7 @@
 #   REDIS_CHOICE (1 local, 2 outside, 3 none = cron mode) EXTERNAL_REDIS_URL
 #   STORAGE (1 local, 2 S3-compatible) S3_ENDPOINT S3_PUBLIC_ENDPOINT S3_REGION PRIVATE_BUCKET
 #   IMAGE_BUCKET S3_ACCESS_KEY S3_SECRET_KEY IMAGE_BASE_URL STORAGE_PROFILE (limited|full) PRESIGN_METHOD
-#   EMAIL_CHOICE (1 later in the control panel, 2 SMTP now) SMTP_HOST SMTP_PORT SMTP_USER
+#   EMAIL_CHOICE (1 later in the staff console, 2 SMTP now) SMTP_HOST SMTP_PORT SMTP_USER
 #   SMTP_PASSWORD SMTP_TLS SMTP_FROM SMTP_TEST. The website is the RUN_FRONTEND/SITE_ORIGINS answers.
 #   Sign-in (SIGNIN_CHOICE and its keys) lives in outside-signin.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/outside-signin.sh"
@@ -185,7 +185,7 @@ check_outside_email_tls() {
 }
 ask_outside_email() {
   echo 'Email:'
-  echo '  1) Set it up later in the control panel (Resend, Postmark, Brevo, SES, Mailgun, SendGrid or SMTP).'
+  echo '  1) Set it up later in the staff console, Platform settings > Email (Resend, Postmark, Brevo, SES, Mailgun, SendGrid or SMTP).'
   echo '  2) Use an SMTP server now.'
   question EMAIL_CHOICE 'Email' 1 choices:1,2 || return 1
   [[ "$EMAIL_CHOICE" == 2 ]] || return 0
@@ -209,7 +209,7 @@ ask_outside_services() {
       [[ -z "${INPUT_ANSWERS[$key]+present}" ]] || more=Y
     done
   else
-    echo 'Database, Redis and email also run on this server by default (bundled PostgreSQL and Redis; email set up in the control panel),'
+    echo 'Database, Redis and email also run on this server by default (bundled PostgreSQL and Redis; email set up in the staff console, Platform settings > Email),'
     echo 'and members sign in with SpaceWorks accounts (Supabase Auth or Firebase Auth can be added).'
     question more 'Use an outside database, Redis, email server or sign-in service instead of any of those?' N choices:Y,y,yes,YES,N,n,no,NO || return 1
   fi
@@ -224,7 +224,7 @@ ask_outside_services() {
 
 outside_summary() {
   outside_defaults
-  local db=local redis=local email='set up later in the control panel'
+  local db=local redis=local email='set up later in the staff console, Platform settings > Email'
   [[ "$DATABASE_CHOICE" != 2 ]] || { db='outside PostgreSQL'; [[ -z "$EXTERNAL_DB_DIRECT_URL" ]] || db+=' (pooler + direct URL for migrations)'; }
   [[ "$REDIS_CHOICE" != 2 ]] || redis='outside Redis'
   [[ "$REDIS_CHOICE" != 3 ]] || redis='none (cron mode)'

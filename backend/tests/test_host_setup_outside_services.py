@@ -48,6 +48,12 @@ def test_each_overlay_parks_its_service_and_drops_every_dependency_on_it(overlay
         assert dependency in (document["services"][service]["depends_on"]), service
 
 
+def test_email_is_set_up_in_the_staff_console_not_in_the_control_panel_that_is_off():
+    for name in ("installer/outside-services.sh", "switch-services.sh"):
+        text = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "control panel" not in text and "the staff console, Platform settings > Email" in text, name
+
+
 def test_external_database_overlay_gives_one_shot_jobs_the_owner_login():
     text = (ROOT / "docker/compose.external-db.yml").read_text(encoding="utf-8")
     for service in ("orchestration-init", "migrate", "orchestration-ready"):

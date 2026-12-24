@@ -56,7 +56,7 @@ show_status() {
     "$([[ "$db" == external ]] && echo 'outside PostgreSQL' || echo 'on this server')" \
     "$(case "$redis" in external) echo 'outside Redis' ;; none) echo 'none (cron mode: no Redis or worker)' ;; *) echo 'on this server' ;; esac)" \
     "$([[ "$storage" == external ]] && echo 'outside S3-compatible storage' || echo 'on this server')" \
-    "$([[ -n "$(deployment_value EMAIL_HOST)" ]] && echo "SMTP $(deployment_value EMAIL_HOST)" || echo 'set in the control panel')" \
+    "$([[ -n "$(deployment_value EMAIL_HOST)" ]] && echo "SMTP $(deployment_value EMAIL_HOST)" || echo 'set in the staff console, Platform settings > Email')" \
     "$([[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" == no ]] && echo 'not on this server (API-only)' || echo 'on this server')"
 }
 

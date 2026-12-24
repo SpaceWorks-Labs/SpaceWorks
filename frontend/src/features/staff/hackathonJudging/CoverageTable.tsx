@@ -9,13 +9,13 @@ const judgingWarningLabel = (code: string) => ({ low_judge_n: t`Few judges`, zer
 
 /** Pairwise rounds show valid comparisons, the CrowdBT mean as the score and its uncertainty. */
 export function CoverageTable({ rows, pairwise = false }: { rows: ResultRow[]; pairwise?: boolean }) {
-  const headers = pairwise ? [t`Project snapshot`, t`Comparisons`, t`Score (mean)`, t`Uncertainty`, t`Rank`, t`Coverage`]
-    : [t`Project snapshot`, t`Views`, t`Score`, t`Rank`, t`Coverage`];
+  const headers = pairwise ? [t`Project`, t`Comparisons`, t`Score (mean)`, t`Uncertainty`, t`Rank`, t`Coverage`]
+    : [t`Project`, t`Views`, t`Score`, t`Rank`, t`Coverage`];
   return <ScrollRegion label={pairwise ? t`Valid comparisons and live standings (organisers only)` : t`Submitted nonconflicted views and results`} className="rounded-xl border border-line"><table className="w-full text-left text-sm">
     <caption className="p-3 text-left font-semibold">{pairwise ? t`Valid comparisons and live standings (organisers only)` : t`Submitted nonconflicted views and results`}</caption>
     <thead><tr className="border-b border-line">{headers.map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
     <tbody>{rows.map(row => <tr key={row.snapshot_id} className="border-b border-line last:border-0">
-      <th scope="row" className="p-3 font-medium">{t`Project ${ph({ snapshotId: row.snapshot_id })}`}</th><td className="p-3">{row.n}</td>
+      <th scope="row" className="p-3 font-medium">{row.title || t`Project ${ph({ snapshotId: row.snapshot_id })}`}</th><td className="p-3">{row.n}</td>
       <td className="p-3 tabular-nums">{row.score ?? (pairwise ? t`Not compared yet` : t`No submitted score`)}</td>
       {pairwise ? <td className="p-3 tabular-nums">± {row.sigma ?? '—'}</td> : null}<td className="p-3">{row.n ? row.rank : '—'}</td>
       <td className="p-3"><StatusPill label={row.coverage_complete ? t`Complete` : t`Needs review`} tone={row.coverage_complete ? 'success' : 'warn'} />

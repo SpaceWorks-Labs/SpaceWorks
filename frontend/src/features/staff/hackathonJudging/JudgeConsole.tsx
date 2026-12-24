@@ -1,8 +1,9 @@
-import { ph, t } from "@lingui/core/macro";
-import { useCallback, useState, type ReactNode } from 'react';
+import { ph, plural, t } from "@lingui/core/macro";
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { DetailLayout } from '../../../components/layouts';
-import { EmptyState, ErrorBlock, Field, Pagination, StatusPill } from '../../../components/ui';
-import { useAssignments } from './api';
+import { ConfirmDialog, EmptyState, ErrorBlock, Field, Pagination, StatusPill } from '../../../components/ui';
+import { useAssignments, useSubmitAssignment } from './api';
+import { useUnsavedChanges } from '../../events/stagedForms/UnsavedChanges';
 import { PairwiseDesk } from './PairwiseDesk';
 import { ScoreNextBar } from './ScoreNextBar';
 import { JudgeListFilters, type JudgeFilters, STATE_LABELS } from './JudgeListFilters';
@@ -13,27 +14,38 @@ import { isRetryable } from "../../../lib/api/errors";
 
 function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: { scope: Scope; renderAssets: (assetIds: number[]) => ReactNode; pairwiseEnabled?: boolean }) {
   const [page, setPage] = useState(1); const [filters, setFilters] = useState<JudgeFilters>({ state: '', q: '' });
-  const { query, submit } = useAssignments(scope, page, filters);
+  const { query } = useAssignments(scope, page, filters);
   const [resets, setResets] = useState<Record<number, number>>({});
   const [scoring, setScoring] = useState<number | null>(null);
-  const filter = useCallback((next: JudgeFilters) => { setFilters(next); setPage(1); }, []);
+  const [dirty, setDirty] = useState<ReadonlySet<number>>(new Set()); const [lost, setLost] = useState<unknown>(null);
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null); const [filterKey, setFilterKey] = useState(0);
+  const mark = useCallback((id: number, on: boolean) => setDirty(current => {
+    if (current.has(id) === on) return current;
+    const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; }), []);
+  const unsent = dirty.size > 0;
+  useUnsavedChanges(unsent);
+  /** Another page or filter takes the cards away with their unsent scores, so ask first. */
+  const guarded = useCallback((go: () => void) => { if (unsent) setLeaving({ go }); else go(); }, [unsent]);
+  const filter = useCallback((next: JudgeFilters) => guarded(() => { setFilters(next); setPage(1); }), [guarded]);
   const filtered = !!(filters.state || filters.q.trim());
-  if (submit.error instanceof StructuredApiError && [401, 403, 404].includes(submit.error.status)) return <ErrorBlock error={submit.error} />;
+  if (lost) return <ErrorBlock error={lost} />;
   return <DetailLayout title={t`Your judging desk`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-6">
       {pairwiseEnabled ? <PairwiseDesk scope={scope} renderAssets={renderAssets} /> : null}
       <ScoreNextBar scope={scope} assignments={query.data?.results ?? []} onOpen={setScoring}
-        renderEditor={(row, afterSubmit) => <JudgeAssignmentEditor key={`next:${row.id}:${row.version}`} assignment={row}
-          pending={submit.isPending} error={submit.error} renderAssets={renderAssets}
-          onSubmit={(action, fields) => submit.mutate({ assignment: row, action, fields }, { onSuccess: () => afterSubmit(action, fields) })} />} />
-      <JudgeListFilters value={filters} counts={query.data?.state_counts} onChange={filter} />
+        renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}:${row.version}`} scope={scope} assignment={row} renderAssets={renderAssets}
+          onLost={setLost} afterSubmit={afterSubmit} />} />
+      <JudgeListFilters key={filterKey} value={filters} counts={query.data?.state_counts} onChange={filter} />
       {!query.data?.count ? filtered ? <EmptyState title={t`No projects match`} description={t`Clear the search or choose another filter.`} />
         : <EmptyState title={t`No assigned projects`} description={t`Your projects will appear here when the organizer assigns this round.`} /> : null}
-      {query.data?.results.filter(row => row.id !== scoring).map(row => <JudgeAssignmentEditor key={`${scope.context}:${scope.actorId}:${row.id}:${resets[row.id] ?? 0}`} assignment={row}
-        pending={submit.isPending} error={submit.error} renderAssets={renderAssets}
-        onReload={async () => { await query.refetch(); setResets(value => ({ ...value, [row.id]: (value[row.id] ?? 0) + 1 })); }}
-        onSubmit={(action, fields) => submit.mutate({ assignment: row, action, fields })} />)}
-      <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={setPage} disabled={submit.isPending} />
+      {/* A card with unsent scores stays even while "Score next" has the same project open. */}
+      {query.data?.results.filter(row => row.id !== scoring || dirty.has(row.id)).map(row => <JudgeCard key={`${scope.context}:${scope.actorId}:${row.id}:${resets[row.id] ?? 0}`}
+        scope={scope} assignment={row} renderAssets={renderAssets} onLost={setLost} onDirty={mark}
+        onReload={async () => { await query.refetch(); setResets(value => ({ ...value, [row.id]: (value[row.id] ?? 0) + 1 })); }} />)}
+      <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={next => guarded(() => setPage(next))} />
+      <ConfirmDialog open={leaving !== null} tone="danger" title={t`Leave these scores unsent?`} confirmLabel={t`Leave without saving`} cancelLabel={t`Keep scoring`}
+        message={plural(ph({ unsentCount: dirty.size }), { one: '# project on this page has scores or notes you have not saved or submitted. They will be lost.', other: '# projects on this page have scores or notes you have not saved or submitted. They will be lost.' })}
+        onCancel={() => { setLeaving(null); setFilterKey(key => key + 1); }} onConfirm={() => { leaving?.go(); setLeaving(null); }} />
     </div>} />;
 }
 
@@ -41,14 +53,33 @@ export function JudgeConsole(props: Parameters<typeof JudgeConsoleContent>[0]) {
   return <PrivateProgrammeBoundary identity={`${props.scope.context}:${props.scope.actorId}:${props.scope.makerspaceId}:${props.scope.eventId}`}><JudgeConsoleContent {...props} /></PrivateProgrammeBoundary>;
 }
 
-export function JudgeAssignmentEditor({ assignment: row, onSubmit, pending, error, renderAssets, onReload }: {
+type Submitted = (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => void;
+/** One project with its own sending state; losing access to judging still closes the whole desk. */
+function JudgeCard({ scope, assignment, onLost, afterSubmit, ...rest }: { scope: Scope; assignment: Assignment; onLost: (error: unknown) => void; afterSubmit?: Submitted;
+  renderAssets: (assetIds: number[]) => ReactNode; onReload?: () => Promise<void>; onDirty?: (id: number, dirty: boolean) => void }) {
+  const submit = useSubmitAssignment(scope);
+  return <JudgeAssignmentEditor {...rest} assignment={assignment} pending={submit.isPending} error={submit.error}
+    onSubmit={(action, fields) => submit.mutate({ assignment, action, fields }, { onSuccess: () => afterSubmit?.(action, fields),
+      onError: error => { if (error instanceof StructuredApiError && [401, 403, 404].includes(error.status)) onLost(error); } })} />;
+}
+
+export function JudgeAssignmentEditor({ assignment: row, onSubmit, pending, error, renderAssets, onReload, onDirty }: {
   assignment: Assignment; onSubmit: (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => void;
   pending: boolean; error: unknown; renderAssets: (assetIds: number[]) => ReactNode;
   onReload?: () => Promise<void>;
+  /** Whether this card holds input the server has not got. */
+  onDirty?: (id: number, dirty: boolean) => void;
 }) {
   const [scores, setScores] = useState(row.scores); const [notes, setNotes] = useState(row.notes);
   const [feedback, setFeedback] = useState((row as Assignment & { team_feedback?: string }).team_feedback ?? ''); // S4
   const [ranked, setRanked] = useState<string[]>(['', '', '']); const [reason, setReason] = useState('');
+  const savedFeedback = (row as Assignment & { team_feedback?: string }).team_feedback ?? '';
+  const dirty = (row.allowed_actions.includes('score') && (JSON.stringify(Object.entries(scores).sort()) !== JSON.stringify(Object.entries(row.scores).sort())
+      || notes !== row.notes || feedback !== savedFeedback))
+    || (row.allowed_actions.includes('rank') && ranked.some(Boolean))
+    || (row.allowed_actions.some(action => action === 'recuse' || action === 'skip') && !!reason.trim());
+  const { id } = row;
+  useEffect(() => { onDirty?.(id, dirty); return () => onDirty?.(id, false); }, [id, dirty, onDirty]);
   const rankCount = Math.min(3, row.batch_projects.length);
   const ranks = ranked.slice(0, rankCount).map(Number);
   const rankValid = ranks.length > 0 && ranks.every(value => value > 0) && new Set(ranks).size === ranks.length;

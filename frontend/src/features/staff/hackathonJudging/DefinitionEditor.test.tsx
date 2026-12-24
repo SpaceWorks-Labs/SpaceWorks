@@ -19,6 +19,7 @@ const round = { id: 31, version: 5, key: "round-1", mode: "weighted_1_5", min_re
   minutes_per_view: 4, judging_minutes: 45, visibility: "all", fresh_eyes: true, panel: [7, 8], state: "draft", criteria: [criterion], share_feedback: true, judge_reminders: false, submission_stage_id: null };
 const pairwise = { ...round, id: 32, key: "pw", mode: "pairwise", guidance: "Which is stronger?", exploration: 0.2, criteria: [], state: "open" };
 
+const judges = [[4, "Chitra"], [7, "Asha Rao"], [8, "Binu"], [9, "Dev"]].map(([id, name]) => ({ judge_role_assignment_id: id, name, active: true, track_ids: [] }));
 type Data = { tracks: unknown[]; prizes: unknown[]; rounds: unknown[]; stages: unknown[] };
 let data: Data;
 let failWith: Error | undefined;
@@ -42,7 +43,8 @@ beforeEach(() => {
     }
     if (path.includes("/tracks/")) return page(data.tracks);
     if (path.includes("/prizes/")) return page(data.prizes);
-    if (path.includes("/judging-rounds/")) return page(data.rounds);
+    if (path.includes("/judging-rounds/")) return { ...page(data.rounds), judges };
+    if (path.includes("/sponsors/")) return page([{ id: 6, label: "Acme Boards", active: true }]);
     if (path.includes("submission-stages")) return { stages: data.stages };
     return {};
   });
@@ -81,6 +83,50 @@ describe("DefinitionEditor tracks", () => {
     pick("Create or edit", "11");
     pick("Create or edit", "0");
     expect(screen.getByLabelText("Name")).toHaveValue("");
+  });
+});
+
+describe("DefinitionEditor starting a new record (F23)", () => {
+  it("starts blank instead of with the last prize's money, track and slots", async () => {
+    mount();
+    fireEvent.change(kindSelect(), { target: { value: "prizes" } });
+    await screen.findByRole("option", { name: "Best build" });
+    pick("Create or edit", "21");
+    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue("100.00");
+    pick("Create or edit", "0");
+    expect(screen.getByLabelText("Prize amount per winner (optional)")).toHaveValue("");
+    expect(screen.getByLabelText("Track")).toHaveValue("");
+    expect(screen.getByLabelText("Award slots")).toHaveValue(1);
+  });
+  it("asks before another record replaces what was typed", async () => {
+    mount();
+    await screen.findByRole("option", { name: "Hardware" });
+    pick("Create or edit", "11");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Mine" } });
+    pick("Create or edit", "0");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Mine");
+    pick("Create or edit", "0");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+  });
+  it("reads round times on the event's clock (F17)", async () => {
+    mount({ timezone: "Asia/Kolkata" });
+    fireEvent.change(kindSelect(), { target: { value: "judging-rounds" } });
+    fireEvent.change(screen.getByLabelText("Round key"), { target: { value: "r" } });
+    fireEvent.change(screen.getByLabelText("Criterion label"), { target: { value: "Craft" } });
+    fireEvent.change(screen.getByLabelText("Closes at (optional)"), { target: { value: "2026-12-02T18:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save definition" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({ closes_at: "2026-12-02T12:30:00Z" });
+  });
+  it("gives a criterion added after a removal its own key (F35)", async () => {
+    mount();
+    fireEvent.change(kindSelect(), { target: { value: "judging-rounds" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add criterion/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Remove criterion 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add criterion/ }));
+    expect(screen.getAllByLabelText("Criterion key").map(input => (input as HTMLInputElement).value)).toEqual(["criterion_2", "criterion_1"]);
   });
 });
 
@@ -135,7 +181,7 @@ describe("DefinitionEditor prizes", () => {
     pick("Create or edit", "0");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Judges pick" } });
     fireEvent.change(screen.getByLabelText("Award slots"), { target: { value: "3" } });
-    fireEvent.change(screen.getByLabelText("Sponsor ID (optional)"), { target: { value: "6" } });
+    fireEvent.change(await screen.findByLabelText("Sponsor (optional)"), { target: { value: "6" } });
     fireEvent.click(screen.getByLabelText("Allow the assigned sponsor to propose a winner"));
     fireEvent.change(screen.getByLabelText("Prize amount per winner (optional)"), { target: { value: " 50 " } });
     fireEvent.click(screen.getByRole("button", { name: "Save definition" }));
@@ -176,12 +222,14 @@ describe("DefinitionEditor judging rounds", () => {
     pick("Create or edit", "31");
     expect(screen.getByLabelText("Round key")).toHaveValue("round-1");
     expect(screen.getByLabelText("What judges see")).toHaveValue("all");
-    expect(screen.getByLabelText("Judge panel (optional)")).toHaveValue("7, 8");
-    expect(screen.getByLabelText("Opens at (UTC, optional)")).toHaveValue("2026-12-01T09:00");
-    expect(screen.getByLabelText("Closes at (UTC, optional)")).toHaveValue("");
+    expect(screen.getByLabelText("Asha Rao")).toBeChecked();
+    expect(screen.getByLabelText("Binu")).toBeChecked();
+    expect(screen.getByLabelText("Chitra")).not.toBeChecked();
+    expect(screen.getByLabelText("Opens at (optional)")).toHaveValue("2026-12-01T09:00");
+    expect(screen.getByLabelText("Closes at (optional)")).toHaveValue("");
     expect(screen.getByLabelText("Final ranking normalization")).toHaveValue("zscore");
     expect(screen.queryByLabelText("Public description")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Closes at (UTC, optional)"), { target: { value: "2026-12-02T10:30" } });
+    fireEvent.change(screen.getByLabelText("Closes at (optional)"), { target: { value: "2026-12-02T10:30" } });
     fireEvent.change(screen.getByLabelText("Required nonconflicted reviews per project"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save definition" }));
     await waitFor(() => expect(writes).toHaveLength(1));
@@ -247,7 +295,8 @@ describe("DefinitionEditor judging rounds", () => {
     fireEvent.click(screen.getByLabelText(/Fresh eyes/));
     fireEvent.click(screen.getByLabelText(/Share judges' team feedback/));
     fireEvent.click(screen.getByLabelText(/Remind judges with unfinished/));
-    fireEvent.change(screen.getByLabelText("Judge panel (optional)"), { target: { value: "4, x, 9, -2" } });
+    fireEvent.click(await screen.findByLabelText("Chitra"));
+    fireEvent.click(screen.getByLabelText("Dev"));
     fireEvent.change(screen.getByLabelText("Criterion label"), { target: { value: "Craft" } });
     fireEvent.click(screen.getByRole("button", { name: "Save definition" }));
     await waitFor(() => expect(writes).toHaveLength(1));

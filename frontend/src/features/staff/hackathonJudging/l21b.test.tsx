@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { previewQuery } from './l21bApi';
-import { panelIds, RoundSettingsFields } from './RoundSettingsFields';
+import { RoundSettingsFields } from './RoundSettingsFields';
 import { ScoreNextBar } from './ScoreNextBar';
 import type { Assignment } from './types';
 
@@ -13,16 +13,14 @@ describe('L21b judging helpers', () => {
     expect(previewQuery({ source_round_id: 1, target_round_id: 2, selection: 'manual', snapshot_ids: [7, 9] }))
       .toBe('source_round_id=1&target_round_id=2&selection=manual&snapshot_ids=7%2C9');
   });
-  it('keeps only positive whole panel IDs', () => {
-    expect(panelIds('3, 4, x, -1, 5.5, 9')).toEqual([3, 4, 9]);
-    expect(panelIds('')).toEqual([]);
-  });
   it('labels every round setting for assistive technology', () => {
     const change = vi.fn();
-    render(<RoundSettingsFields value={{ visibility: 'assigned', fresh_eyes: false, panel: '' }} onChange={change} />);
+    render(<RoundSettingsFields value={{ visibility: 'assigned', fresh_eyes: false, panel: [] }} onChange={change} judges={[{ judge_role_assignment_id: 7, name: 'Asha Rao', active: true, track_ids: [] }]} />);
     expect(screen.getByLabelText('What judges see')).toBeTruthy();
     expect(screen.getByLabelText(/Fresh eyes/)).toBeTruthy();
-    expect(screen.getByLabelText(/Judge panel/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: /Judge panel/ })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Asha Rao'));
+    expect(change).toHaveBeenCalledWith(expect.objectContaining({ panel: [7] }));
   });
   it('offers Score next only for weighted rounds', () => {
     const client = new QueryClient();

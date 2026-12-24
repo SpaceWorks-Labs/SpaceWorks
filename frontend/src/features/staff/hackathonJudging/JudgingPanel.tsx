@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { ConfirmDialog, EmptyState, ErrorBlock, Field, Pagination, ProgressBar, SegmentedControl, StatusPill } from '../../../components/ui';
@@ -12,6 +12,8 @@ import { ResultsPanel } from './ResultsPanel';
 import { MentorShortlistBoard } from './MentorShortlistBoard';
 import { ScoresExportButton } from './ScoresExportButton';
 import { ManagerExtras } from './ManagerExtras';
+import { JudgePicker, judgeNames } from './judges';
+import { projectNames } from './projectNames';
 import type { Round, Scope } from './types';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { LogoLoader } from '../../../components/LogoLoader';
@@ -21,6 +23,8 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
 /** Round lifecycle in words; the raw state stays the server's. */
 const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
   : state === 'finalized' ? t`Finalized` : t`Draft`;
+
+const awayText = (round: Round) => t`${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`;
 
 function methodText(round: Round) {
   const min = round.min_reviews;
@@ -33,7 +37,8 @@ function methodText(round: Round) {
 function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, galleryEnabled = false, pairwiseEnabled = false, features = [] }: {
   scope: Scope; timezone?: string; fullManager?: boolean; galleryEnabled?: boolean; pairwiseEnabled?: boolean; features?: readonly string[] }) {
   const [page, setPage] = useState(1); const { query, mutate, denied } = useJudging(scope, true, false, page);
-  const [judges, setJudges] = useState(''); const [reason, setReason] = useState('');
+  const [judges, setJudges] = useState<number[]>([]);
+  const [reasons, setReasons] = useState<Record<number, string>>({});
   const [strategy, setStrategy] = useState('balanced'); const [maxLoad, setMaxLoad] = useState(100);
   const [confirm, setConfirm] = useState<{ round: Round; action: string } | null>(null);
   const [plan, setPlan] = useState(''); const [seed, setSeed] = useState('0');
@@ -41,15 +46,19 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
   const [preview, setPreview] = useState<{ roundId: number; plan: AssignPlan; stale: boolean } | null>(null);
   useEffect(() => setPreview(null), [judges, strategy, maxLoad, seed, existing]); // D10: a changed input is a different plan.
   const planChanged = mutate.error instanceof StructuredApiError && mutate.error.code === 'plan_changed';
+  const judgeRows = query.data?.judges ?? []; const judgesByName = judgeNames(judgeRows); const projects = projectNames(query.data?.results ?? []);
+  // One reason per round: an exception written for one round must never be recorded for another.
+  const reasonFor = (round: Round) => (reasons[round.id] ?? '').trim();
+  const ask = (round: Round, action: string) => { mutate.reset(); setConfirm({ round, action }); };
   const run = (round: Round, action: string, dry = false) => {
     const fields = action === 'assign' ? { strategy, max_load: maxLoad, dry_run: dry, seed, existing,
       ...(dry ? {} : { plan_fingerprint: preview?.plan.plan_fingerprint }),
-      judge_role_assignment_ids: judges.split(',').map(value => Number(value.trim())).filter(value => Number.isSafeInteger(value) && value > 0) }
-      : action === 'finalize' && reason.trim() ? { coverage_exception_reason: reason.trim() } : {};
+      judge_role_assignment_ids: judges }
+      : action === 'finalize' && reasonFor(round) ? { coverage_exception_reason: reasonFor(round) } : {};
     mutate.mutate({ suffix: `judging-rounds/${round.id}/${action}/`, version: round.version, fields }, {
       onSuccess: result => { setConfirm(null); if (action !== 'assign') return;
         if (dry) { setPreview({ roundId: round.id, plan: result as unknown as AssignPlan, stale: false }); setPlan(''); return; }
-        setPreview(null); setPlan(result.coverage_complete ? t`Assignments applied. Every project has its judges.` : deficitText(result.deficits)); },
+        setPreview(null); setPlan(result.coverage_complete ? t`Assignments applied. Every project has its judges.` : deficitText(result.deficits, projects)); },
       onError: error => { if (action === 'assign' && !dry && error instanceof StructuredApiError && error.code === 'plan_changed')
         setPreview(current => current && { ...current, stale: true }); },
     });
@@ -60,16 +69,16 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
       <h2 className="title-panel">{t`Judging`}</h2><p className="text-sm text-muted">{t`Frozen submissions, fair coverage and a clear record of every result.`}</p></div></div>
       {fullManager && features.includes('events.scores_export') ? <ScoresExportButton scope={scope} rounds={query.data?.results ?? []} /> : null}</div>
     {query.isLoading ? <LogoLoader label={t`Loading judging rounds…`} size={48} className="min-h-16 py-3" /> : null}
-    <ErrorBlock error={query.error || (planChanged ? null : mutate.error)} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />
-    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Manage tracks, prizes and rubrics`}</summary><div className="mt-3"><DefinitionEditor scope={scope} pairwiseEnabled={pairwiseEnabled} /></div></details>
+    <ErrorBlock error={query.error || (planChanged || confirm ? null : mutate.error)} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />
+    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Manage tracks, prizes and rubrics`}</summary><div className="mt-3"><DefinitionEditor scope={scope} pairwiseEnabled={pairwiseEnabled} timezone={timezone} /></div></details>
     <fieldset className="grid gap-3 rounded-xl border border-line p-4" disabled={mutate.isPending}>
       <legend className="px-1 font-semibold">{t`Assignment planning`}</legend>
-      <Field label={t`Judge role assignment IDs`} hint={t`Choose approved judges from the event Team tab; separate their IDs with commas.`}><input className="desk-input min-h-11" value={judges} onChange={e => setJudges(e.target.value)} /></Field>
+      <JudgePicker legend={t`Judges to plan for`} hint={t`Judges are approved in the event's Team tab.`} judges={judgeRows} value={judges} onChange={setJudges} />
       <Field label={t`Partition`}><select className="desk-input min-h-11" value={strategy} onChange={e => setStrategy(e.target.value)}>
         <option value="balanced">{t`Balanced within judge scope`}</option><option value="track">{t`By track`}</option><option value="room">{t`By room`}</option>
         <option value="random">{t`Random (seeded, reproducible)`}</option></select></Field>
-      {strategy === 'random' ? <p className="text-sm text-muted">{t`Seed ${seed}. `}<button type="button" className="desk-button min-h-11"
-        onClick={() => { setSeed(crypto.randomUUID().slice(0, 8)); setPlan(''); }}>{t`Re-roll`}</button> {t` Then preview again; assigning uses the same seed.`}</p> : null}
+      {strategy === 'random' ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Seed ${seed}. Preview again after a re-roll; assigning uses the same seed.`}</p>
+        <button type="button" className="desk-button min-h-11" onClick={() => { setSeed(crypto.randomUUID().slice(0, 8)); setPlan(''); }}>{t`Re-roll`}</button></div> : null}
       <Field label={t`Maximum projects per judge`}><input className="desk-input min-h-11" type="number" min={1} max={2000} value={maxLoad} onChange={e => setMaxLoad(Number(e.target.value))} /></Field>
       <div className="grid gap-1"><span className="text-sm font-semibold text-ink">{t`Current assignments`}</span>
         <SegmentedControl label={t`Current assignments`} value={existing} onChange={value => setExisting(value as 'keep' | 'replace')}
@@ -84,29 +93,29 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
       <p className="text-sm text-muted">{methodText(round)}</p>
       {round.mode === 'pairwise' && !pairwiseEnabled ? <LiveStatus className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</LiveStatus> : null}
       {round.closes_at ? <p className="text-sm">{t`Closes ${ph({ closesAt: new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(round.closes_at)) })} (${timezone})`}</p> : null}
-      {round.mode === 'pairwise' ? <p className="text-sm">{t`${ph({ submitted: round.submitted / 2 })} valid comparisons · ${ph({ assigned: round.assigned })} projects shown · ${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`}</p> : <>
+      {round.mode === 'pairwise' ? <p className="text-sm">{[plural(ph({ comparisons: round.submitted / 2 }), { one: '# valid comparison', other: '# valid comparisons' }), plural(ph({ assigned: round.assigned }), { one: '# project shown', other: '# projects shown' }), awayText(round)].join(' · ')}</p> : <>
       <ProgressBar label={t`Submitted assignments for ${ph({ roundKey: round.key })}`} value={round.assigned ? round.submitted / round.assigned : 0} />
-      <p className="text-sm">{t`${ph({ submitted: round.submitted })} of ${ph({ assigned: round.assigned })} assignments submitted · ${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`}</p></>}
+      <p className="text-sm">{[t`Submitted assignments: ${ph({ submitted: round.submitted })} of ${ph({ assigned: round.assigned })}`, awayText(round)].join(' · ')}</p></>}
       <p className="text-sm text-muted">{t`Estimated judges: ${ph({ estimatedJudges: round.estimated_judges })} at ${ph({ minutesPerView: round.minutes_per_view })} minutes per project in a ${ph({ judgingMinutes: round.judging_minutes })}-minute judging window.`}</p>
       {round.rows.length ? <CoverageTable rows={round.rows} pairwise={round.mode === 'pairwise'} /> : null}
       <div className="flex flex-wrap gap-2">
-        {round.state === 'draft' ? <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (round.mode === 'pairwise' && !pairwiseEnabled)} onClick={() => setConfirm({ round, action: 'open' })}>{t`Open and freeze rubric`}</button> : null}
+        {round.state === 'draft' ? <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (round.mode === 'pairwise' && !pairwiseEnabled)} onClick={() => ask(round, 'open')}>{t`Open and freeze rubric`}</button> : null}
         {round.state === 'open' && round.mode === 'pairwise' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !pairwiseEnabled}
-          onClick={() => setConfirm({ round, action: 'close' })}>{t`Close comparisons`}</button> : null}
-        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.trim()} onClick={() => run(round, 'assign', true)}>{t`Preview assignments`}</button>
-          <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => setConfirm({ round, action: 'close' })}>{t`Close scoring`}</button></> : null}
-        {round.state === 'closed' && fullManager ? <><Field label={t`Coverage exception reason (only if needed)`}><textarea className="desk-input min-h-24" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></Field>
-          <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (!round.coverage_complete && !reason.trim())} onClick={() => setConfirm({ round, action: 'finalize' })}>{t`Finalize round`}</button></> : null}
+          onClick={() => ask(round, 'close')}>{t`Close comparisons`}</button> : null}
+        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.length} onClick={() => run(round, 'assign', true)}>{t`Preview assignments`}</button>
+          <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => ask(round, 'close')}>{t`Close scoring`}</button></> : null}
+        {round.state === 'closed' && fullManager ? <><Field label={t`Coverage exception reason (only if needed)`}><textarea className="desk-input min-h-24" maxLength={2000} value={reasons[round.id] ?? ''} onChange={e => setReasons({ ...reasons, [round.id]: e.target.value })} /></Field>
+          <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (!round.coverage_complete && !reasonFor(round))} onClick={() => ask(round, 'finalize')}>{t`Finalize round`}</button></> : null}
       </div>
-      {preview?.roundId === round.id && round.state === 'open' ? <AssignmentPreview round={round} plan={preview.plan} stale={preview.stale || planChanged}
+      {preview?.roundId === round.id && round.state === 'open' ? <AssignmentPreview round={round} plan={preview.plan} projects={projects} judges={judgesByName} stale={preview.stale || planChanged}
         pending={mutate.isPending} onApply={() => run(round, 'assign')} onPreviewAgain={() => run(round, 'assign', true)} onDiscard={() => setPreview(null)} /> : null}
     </article>)}
     <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={setPage} disabled={mutate.isPending} />
     {fullManager ? <><MentorShortlistBoard scope={scope} /><ResultsPanel scope={scope} rounds={query.data?.results ?? []} galleryEnabled={galleryEnabled} /></> : null}
-    <ManagerExtras scope={scope} rounds={query.data?.results ?? []} features={features} fullManager={fullManager} />
+    <ManagerExtras scope={scope} rounds={query.data?.results ?? []} features={features} fullManager={fullManager} timezone={timezone} />
     <ConfirmDialog open={!!confirm} title={confirm?.action === 'open' ? t`Freeze this judging rubric?` : confirm?.action === 'close' ? t`Close scoring?` : t`Finalize this round?`}
       message={confirm?.action === 'open' ? t`Opening freezes the method, criteria and eligible submission set.` : t`This action is recorded in the event history. Review coverage before continuing.`}
-      pending={mutate.isPending} onCancel={() => setConfirm(null)} onConfirm={() => confirm && run(confirm.round, confirm.action)} />
+      pending={mutate.isPending} error={mutate.error} onCancel={() => { setConfirm(null); mutate.reset(); }} onConfirm={() => confirm && run(confirm.round, confirm.action)} />
   </section>;
 }
 

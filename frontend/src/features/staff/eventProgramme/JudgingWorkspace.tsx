@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { staffRequest } from '../../../lib/api'
 import { sessionScope } from './sessionScope'
-import { Tabs, Field } from '../../../components/ui'
+import { ErrorBlock, Tabs, Field } from '../../../components/ui'
 import { JudgingPanel } from '../hackathonJudging/JudgingPanel'
 import { JudgeConsole } from '../hackathonJudging/JudgeConsole'
 import { SponsorConsole } from '../hackathonJudging/SponsorConsole'
@@ -26,8 +26,8 @@ export function JudgingWorkspace({ scope, manager, judge, sponsor, timezone, gal
     {tab === 'judge' && judge ? <JudgeConsole scope={scope} pairwiseEnabled={pairwiseEnabled} renderAssets={ids => <StaffProjectFiles scope={scope} assetIds={ids} purpose="judge" />} /> : null}
     {tab === 'sponsor' && sponsor ? <div className="grid gap-5"><Field label={t`Assigned sponsor`}><select className="desk-input" value={sponsorId} onChange={event => setSponsorId(Number(event.target.value))}>
       <option value={0}>{t`Choose an assigned sponsor`}</option>{options.map(row => <option value={row.id} key={row.id}>{row.label}</option>)}</select></Field>
-      {assignedSponsors.error ? <p role="alert" className="text-danger">{assignedSponsors.error.message}</p> : null}
-      {sponsorId && options.some(row => row.id === sponsorId) ? <SponsorConsole scope={scope} sponsorId={sponsorId} sponsorName="Your sponsor track"
+      <ErrorBlock error={assignedSponsors.error} onRetry={() => void assignedSponsors.refetch()} />
+      {sponsorId && options.some(row => row.id === sponsorId) ? <SponsorConsole scope={scope} sponsorId={sponsorId} sponsorName={options.find(row => row.id === sponsorId)!.label}
         renderProjectFiles={(snapshotId, ids) => <StaffProjectFiles scope={scope} assetIds={ids} purpose="sponsor" snapshotId={snapshotId} />}
         downloadResume={id => downloadProgrammeFile(`/admin/events/${scope.eventId}/sponsors/${sponsorId}/resumes/${id}/`, 'consented-resume.pdf')} />
         : <p className="text-sm text-muted">{t`Your assigned sponsor references appear here when the organizer shares your event role.`}</p>}

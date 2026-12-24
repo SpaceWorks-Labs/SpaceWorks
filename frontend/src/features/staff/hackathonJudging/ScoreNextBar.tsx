@@ -27,6 +27,7 @@ export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { sco
   const opened = useAssignment(scope, current?.id ?? null);
   const heading = useRef<HTMLHeadingElement>(null);
   const roundIds = [...new Set(assignments.filter(row => row.mode === 'weighted_1_5').map(row => row.round_id))];
+  const roundKey = (id: number) => (assignments.find(row => row.round_id === id && row.round_key) ?? opened.data)?.round_key ?? t`Round ${id}`;
   const known = current ? [...new Set([...roundIds, current.roundId])] : roundIds;
   const advance = (roundId: number) => next.mutate({ roundId, version: 0 }, { onSuccess: result => {
     if (result.assignment_id) { setCaughtUp(null); setCurrent({ roundId, id: result.assignment_id }); }
@@ -42,7 +43,7 @@ export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { sco
         {t`Work through your projects one at a time. The next one opens when you submit.`}</p>
       <div className="flex flex-wrap gap-2">{known.map(roundId => <button key={roundId} type="button" className="desk-button-primary min-h-11"
         disabled={next.isPending || current?.roundId === roundId} onClick={() => advance(roundId)}>
-        {known.length > 1 ? t`Score next in round ${roundId}` : t`Score next project`}</button>)}
+        {known.length > 1 ? t`Score next in ${ph({ roundKey: roundKey(roundId) })}` : t`Score next project`}</button>)}
         {current ? <button type="button" className="desk-button min-h-11" onClick={() => setCurrent(null)}>{t`Stop scoring`}</button> : null}</div>
     </div>
     <div role="status" className="text-sm">

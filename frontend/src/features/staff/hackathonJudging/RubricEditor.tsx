@@ -1,11 +1,13 @@
 import { ph, t } from "@lingui/core/macro";
 import { Plus, Trash2 } from 'lucide-react';
 import { Field } from '../../../components/ui';
+import { firstFreeKey } from '../../../lib/firstFreeKey';
 import type { Criterion } from './types';
 
-export function newCriterion(index: number): Criterion {
-  return { key: `criterion_${index}`, label: '', weight: '1.0000',
-    anchors: { '1': 'Needs development', '2': 'Early progress', '3': 'Meets the criterion', '4': 'Strong work', '5': 'Exceptional work' } };
+/** `taken` are the keys already in the rubric: a criterion added after a removal must not repeat one. */
+export function newCriterion(taken: string[]): Criterion {
+  return { key: firstFreeKey('criterion', taken), label: '', weight: '1.0000',
+    anchors: { '1': t`Needs development`, '2': t`Early progress`, '3': t`Meets the criterion`, '4': t`Strong work`, '5': t`Exceptional work` } };
 }
 export function RubricEditor({ value, onChange, disabled }: { value: Criterion[]; onChange: (value: Criterion[]) => void; disabled: boolean }) {
   const update = (index: number, change: Partial<Criterion>) => onChange(value.map((row, i) => i === index ? { ...row, ...change } : row));
@@ -24,7 +26,7 @@ export function RubricEditor({ value, onChange, disabled }: { value: Criterion[]
       {value.length > 1 ? <button type="button" className="desk-button min-h-11" onClick={() => onChange(value.filter((_, i) => i !== index))}>
         <Trash2 size={18} aria-hidden="true" /> {t` Remove criterion ${ph({ number: index + 1 })}`}</button> : null}
     </fieldset>)}
-    <button type="button" className="desk-button min-h-11" disabled={value.length >= 30} onClick={() => onChange([...value, newCriterion(value.length + 1)])}>
+    <button type="button" className="desk-button min-h-11" disabled={value.length >= 30} onClick={() => onChange([...value, newCriterion(value.map(row => row.key))])}>
       <Plus size={18} aria-hidden="true" /> {t` Add criterion`}</button>
   </fieldset>;
 }

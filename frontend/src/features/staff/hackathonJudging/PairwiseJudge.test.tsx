@@ -16,6 +16,8 @@ function setup(state: PairwiseState = comparing, extra: Partial<Parameters<typeo
   return { onCommand, ...view };
 }
 
+const desk = () => screen.getByRole('region', { name: 'Pairwise round finals' });
+
 describe('pairwise judge desk', () => {
   it('shows both projects side by side with progress announced politely', async () => {
     const { container } = setup();
@@ -30,26 +32,26 @@ describe('pairwise judge desk', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Private notes/ }), { target: { value: 'tidy wiring' } });
     fireEvent.click(screen.getByRole('button', { name: /Now is better/ }));
     expect(onCommand).toHaveBeenLastCalledWith('compare', { outcome: 'current', notes: 'tidy wiring' });
-    fireEvent.keyDown(window, { key: '1' });
+    fireEvent.keyDown(desk(), { key: '1' });
     expect(onCommand).toHaveBeenLastCalledWith('compare', { outcome: 'previous', notes: 'tidy wiring' });
-    fireEvent.keyDown(window, { key: 's' });
+    fireEvent.keyDown(desk(), { key: 's' });
     expect(onCommand).toHaveBeenLastCalledWith('skip', { notes: 'tidy wiring' });
     expect(onCommand).toHaveBeenCalledTimes(3);
   });
   it('ignores shortcuts while typing, with modifiers, when pending or when another desk owns them', () => {
     const { onCommand, rerender } = setup();
     fireEvent.keyDown(screen.getByRole('textbox', { name: /Private notes/ }), { key: '2' });
-    fireEvent.keyDown(window, { key: '2', ctrlKey: true });
+    fireEvent.keyDown(desk(), { key: '2', ctrlKey: true });
     rerender(<PairwiseJudge state={comparing} onCommand={onCommand} pending error={null} renderAssets={() => null} onReload={() => {}} />);
-    fireEvent.keyDown(window, { key: '2' });
+    fireEvent.keyDown(desk(), { key: '2' });
     rerender(<PairwiseJudge state={comparing} onCommand={onCommand} pending={false} error={null} renderAssets={() => null} onReload={() => {}} shortcuts={false} />);
-    fireEvent.keyDown(window, { key: '2' });
+    fireEvent.keyDown(desk(), { key: '2' });
     expect(onCommand).not.toHaveBeenCalled();
   });
   it('the first project is only viewed, then N loads the next one', () => {
     const { onCommand } = setup({ ...comparing, previous: null, allowed_actions: ['next', 'skip', 'recuse'] });
     expect(screen.queryByRole('button', { name: /better/ })).toBeNull();
-    fireEvent.keyDown(window, { key: 'n' });
+    fireEvent.keyDown(desk(), { key: 'n' });
     expect(onCommand).toHaveBeenCalledWith('next', {});
   });
   it('recusal needs a reason and a stale cursor offers a reload', () => {
@@ -62,6 +64,14 @@ describe('pairwise judge desk', () => {
     expect(onCommand).toHaveBeenCalledWith('recuse', { reason: 'My cousin' });
     fireEvent.click(screen.getByRole('button', { name: 'Reload my place in this round' }));
     expect(onReload).toHaveBeenCalledOnce();
+  });
+  it('never records a choice for a key pressed elsewhere on the page (WCAG 2.1.4)', () => {
+    const { onCommand } = setup();
+    fireEvent.keyDown(document.body, { key: '1' });
+    fireEvent.keyDown(document.body, { key: 's' });
+    expect(onCommand).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Now is better/ }));
+    expect(desk()).toHaveFocus();
   });
   it('says when the judge has compared everything', () => {
     setup({ ...comparing, previous: null, current: null, remaining: 0, finished: true, allowed_actions: [] });

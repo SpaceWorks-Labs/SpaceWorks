@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Scale } from 'lucide-react';
 import { EmptyState, ErrorBlock, Field } from '../../../components/ui';
 import type { PairwiseAction, PairwiseState } from './types';
@@ -24,29 +24,25 @@ function Project({ label, card, renderAssets }: { label: string; card: Card; ren
 export function PairwiseJudge({ state, onCommand, pending, error, renderAssets, onReload, shortcuts = true }: {
   state: PairwiseState; onCommand: Send; pending: boolean; error: unknown;
   renderAssets: (ids: number[]) => ReactNode; onReload: () => void;
-  /** Only one desk on a page listens to the 1 / 2 / S / N keys. */
+  /** The 1 / 2 / S / N keys work only while this desk has the focus (WCAG 2.1.4), and only on the active round. */
   shortcuts?: boolean;
 }) {
   const [notes, setNotes] = useState(''); const [reason, setReason] = useState('');
   const allowed = (action: PairwiseAction) => !pending && state.allowed_actions.includes(action);
   useEffect(() => { setNotes(''); }, [state.current?.assignment_id]);
-  const choose = (action: PairwiseAction, fields: Record<string, unknown> = {}) => { if (allowed(action)) onCommand(action, fields); };
-  // Re-bound each render so the shortcut always sends the notes and actions now on screen.
-  useEffect(() => {
-    if (!shortcuts) return;
-    const keys = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || editable(event.target)) return;
-      const key = event.key.toLowerCase();
-      if (key === '1' && allowed('compare')) { event.preventDefault(); onCommand('compare', { outcome: 'previous', notes }); }
-      else if (key === '2' && allowed('compare')) { event.preventDefault(); onCommand('compare', { outcome: 'current', notes }); }
-      else if (key === 's' && allowed('skip')) { event.preventDefault(); onCommand('skip', { notes }); }
-      else if (key === 'n' && allowed('next')) { event.preventDefault(); onCommand('next', {}); }
-    };
-    window.addEventListener('keydown', keys);
-    return () => window.removeEventListener('keydown', keys);
-  });
-  const progress = `${state.compared} compared · ${state.remaining} still to see`;
-  return <section className="grid gap-4" aria-label={t`Pairwise round ${ph({ roundKey: state.round_key })}`}>
+  const desk = useRef<HTMLElement>(null);
+  // The pressed button is disabled while the choice is sent, so the desk keeps the focus and the next key still works.
+  const choose = (action: PairwiseAction, fields: Record<string, unknown> = {}) => { if (allowed(action)) { desk.current?.focus(); onCommand(action, fields); } };
+  const keys = (event: KeyboardEvent) => {
+    if (!shortcuts || event.altKey || event.ctrlKey || event.metaKey || editable(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === '1' && allowed('compare')) { event.preventDefault(); choose('compare', { outcome: 'previous', notes }); }
+    else if (key === '2' && allowed('compare')) { event.preventDefault(); choose('compare', { outcome: 'current', notes }); }
+    else if (key === 's' && allowed('skip')) { event.preventDefault(); choose('skip', { notes }); }
+    else if (key === 'n' && allowed('next')) { event.preventDefault(); choose('next'); }
+  };
+  const progress = t`${ph({ compared: state.compared })} compared · ${ph({ remaining: state.remaining })} still to see`;
+  return <section ref={desk} tabIndex={-1} onKeyDown={keys} className="grid gap-4 outline-none" aria-label={t`Pairwise round ${ph({ roundKey: state.round_key })}`}>
     <div className="flex flex-wrap items-start gap-3"><Scale className="mt-1 text-accent-ink" aria-hidden="true" />
       <div className="min-w-0 flex-1"><h2 className="title-panel">{t`Compare projects · ${ph({ roundKey: state.round_key })}`}</h2>
         <p className="text-sm text-muted">{state.guidance}</p></div>
@@ -72,6 +68,7 @@ export function PairwiseJudge({ state, onCommand, pending, error, renderAssets, 
         {state.allowed_actions.includes('skip') ? <button type="button" className="desk-button min-h-11 gap-2" disabled={!allowed('skip')}
           onClick={() => choose('skip', { notes })}>{t`Can't judge this one `}<kbd className="text-xs">{t`S`}</kbd></button> : null}
       </div>
+      {shortcuts ? <p className="text-xs text-muted">{t`The keys 1, 2, S and N work while you are in this desk, not while you type.`}</p> : null}
       {state.allowed_actions.includes('recuse') ? <details className="rounded-xl border border-line p-3">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">{t`More: declare a conflict`}</summary>
         <div className="mt-3 grid gap-3"><Field label={t`Private reason`}><textarea className="desk-input min-h-20" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></Field>

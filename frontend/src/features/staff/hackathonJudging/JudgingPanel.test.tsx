@@ -25,6 +25,8 @@ const closedRound = { ...base, id: 3, key: "closed-round", mode: "weighted_1_5",
 const pairRound = { ...base, id: 4, key: "pair-round", mode: "pairwise", state: "open", submitted: 8 };
 const pairDraft = { ...pairRound, id: 5, key: "pair-draft", state: "draft" };
 
+const judges = [{ judge_role_assignment_id: 7, name: "Asha Rao", active: true, track_ids: [] }, { judge_role_assignment_id: 8, name: "Binu", active: true, track_ids: [] }];
+const named = { snapshot_id: 101, title: "Solar Kettle", n: 0, score: null, rank: 1, coverage_complete: false, warnings: [] };
 let rounds: unknown[];
 let listError: Error | undefined;
 let writes: Array<{ path: string; method: string; body: Record<string, unknown> }>;
@@ -45,7 +47,7 @@ beforeEach(() => {
       return writeResult;
     }
     if (listError) throw listError;
-    return { count: rounds.length, next: null, previous: null, results: rounds };
+    return { count: rounds.length, next: null, previous: null, results: rounds, judges };
   });
 });
 
@@ -85,7 +87,7 @@ describe("round cards by state and mode", () => {
     expect(screen.getByText("Top-three ranking · fixed six points per ballot · At least 3 reviews per project.")).toBeInTheDocument();
     expect(screen.getByText("Weighted 1–5 · z-score ranking · At least 3 reviews per project.")).toBeInTheDocument();
     expect(screen.getByText(/Closes .*\(Asia\/Kolkata\)/)).toBeInTheDocument();
-    expect(screen.getAllByText("4 of 10 assignments submitted · 1 recused · 2 skipped")).toHaveLength(3);
+    expect(screen.getAllByText("Submitted assignments: 4 of 10 · 1 recused · 2 skipped")).toHaveLength(3);
     expect(screen.getAllByText("Estimated judges: 5 at 4 minutes per project in a 45-minute judging window.")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Open and freeze rubric" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Preview assignments" })).toBeDisabled();
@@ -167,6 +169,24 @@ describe("confirm dialogs and actions", () => {
     expect(writes[0].path).toBe("/admin/events/2/judging-rounds/1/open/");
     expect(writes[0].body).toMatchObject({ expected_version: 7 });
   });
+  it("shows a refusal inside the open dialog, where the person is (F14)", async () => {
+    writeError = new StructuredApiError(409, { detail: "Scores are still coming in", code: "round_busy" });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Close scoring" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm" }));
+    expect(await within(screen.getByRole("dialog")).findByText(/Scores are still coming in/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Scores are still coming in/)).toHaveLength(1);
+  });
+  it("keeps one coverage exception reason per round (F35)", async () => {
+    rounds = [closedRound, { ...closedRound, id: 9, key: "second-closed" }];
+    mount({ fullManager: true });
+    const [first, second] = await screen.findAllByLabelText("Coverage exception reason (only if needed)");
+    fireEvent.change(first, { target: { value: "Two judges were ill" } });
+    expect(second).toHaveValue("");
+    const buttons = screen.getAllByRole("button", { name: "Finalize round" });
+    expect(buttons[0]).toBeEnabled();
+    expect(buttons[1]).toBeDisabled();
+  });
   it("cancelling the close-scoring confirmation sends nothing", async () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Close scoring" }));
@@ -213,17 +233,18 @@ describe("confirm dialogs and actions", () => {
 
 describe("assignment preview and apply", () => {
   const plan = { pairs: [{ snapshot_id: 101, judge_role_assignment_id: 7 }], deficits: {}, coverage_complete: true, before_loads: { 7: 0 }, after_loads: { 7: 1 }, plan_fingerprint: "fp1", existing: "keep" };
-  const openOnly = () => { rounds = [openRound]; };
+  const openOnly = () => { rounds = [{ ...openRound, rows: [named] }]; };
   async function preview() {
     openOnly();
     mount();
-    fireEvent.change(await screen.findByLabelText("Judge role assignment IDs"), { target: { value: "7, x, 8, 0, -3" } });
+    fireEvent.click(await screen.findByLabelText("Asha Rao"));
+    fireEvent.click(screen.getByLabelText("Binu"));
     fireEvent.change(screen.getByLabelText("Maximum projects per judge"), { target: { value: "20" } });
     writeResult = plan;
     fireEvent.click(screen.getByRole("button", { name: "Preview assignments" }));
     return screen.findByRole("region", { name: "Assignment preview for open-round" });
   }
-  it("dry-runs with the parsed judge ids and load, then applies the fingerprinted plan and reports coverage", async () => {
+  it("dry-runs with the judges chosen by name and the load, then applies the fingerprinted plan and reports coverage", async () => {
     await preview();
     expect(writes[0].path).toBe("/admin/events/2/judging-rounds/2/assign/");
     expect(writes[0].body).toMatchObject({ strategy: "balanced", max_load: 20, dry_run: true, existing: "keep", judge_role_assignment_ids: [7, 8], seed: "0" });
@@ -239,7 +260,7 @@ describe("assignment preview and apply", () => {
     await preview();
     writeResult = { coverage_complete: false, deficits: { 101: 2 } };
     fireEvent.click(screen.getByRole("button", { name: "Apply this plan" }));
-    expect(await screen.findByText("More judges are needed: project #101 needs 2 more.")).toBeInTheDocument();
+    expect(await screen.findByText("More judges are needed: Solar Kettle needs 2 more.")).toBeInTheDocument();
   });
   it("marks the preview stale on plan_changed and offers a fresh preview instead of Apply", async () => {
     await preview();

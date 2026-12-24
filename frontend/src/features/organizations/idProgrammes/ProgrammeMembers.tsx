@@ -11,7 +11,7 @@ import { useJobSubmissionKey } from "../../machine-jobs/useJobSubmissionKey";
 import { useStartCardJob } from "../../cards/cardJobs";
 import { SheetPreviewDialog } from "../../cards/SheetPreviewDialog";
 import { StaffPhotoDialog } from "../../cards/StaffPhotoDialog";
-import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecide, useDeleteProgrammeCard, useProgrammeCards,
+import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecide, useDeleteProgrammeCard, useEraseProgrammeCard, useProgrammeCards,
   type Programme, type ProgrammeCard, type ProgrammeCardStatus } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
@@ -49,6 +49,8 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
   const decide = useDecide(programme.id);
   const remove = useDeleteProgrammeCard(programme.id);
   const [deleting, setDeleting] = useState<ProgrammeCard | null>(null);
+  const erase = useEraseProgrammeCard(programme.id);
+  const [erasing, setErasing] = useState<ProgrammeCard | null>(null);
   const jobKey = useJobSubmissionKey();
   const starting = useRef(false);
   const startJob = useStartCardJob(programmeJobsPath(programme.id), jobKey.keyFor);
@@ -98,7 +100,7 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       <button type="button" className="desk-button-ghost min-h-11" onClick={clearSelection}>{t`Clear`}</button>
     </div> : null}
     {startJob.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Card job queued.`}</LiveStatus> : null}
-    {(!deciding && decide.error) || startJob.error || remove.error ? <ErrorBlock error={(deciding ? null : decide.error) ?? startJob.error ?? remove.error} /> : null}
+    {(!deciding && decide.error) || startJob.error || remove.error || erase.error ? <ErrorBlock error={(deciding ? null : decide.error) ?? startJob.error ?? remove.error ?? erase.error} /> : null}
     {cards.isError ? <ErrorBlock error={cards.error} resource={t`programme cards`} onRetry={isRetryable(cards.error) ? () => void cards.refetch() : undefined} /> : null}
     <ScrollRegion label={t`Programme cards`} className="rounded-card border border-line">
       <table className="w-full text-left text-sm">
@@ -115,7 +117,7 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
           {rows.map((card) => <MemberRow key={card.id} card={card} manage={manage} selected={selected.includes(card.id)}
             onToggle={(on) => setSelected((current) => on ? [...current, card.id] : current.filter((id) => id !== card.id))}
             onPhoto={() => setPhotoFor(card)}
-            onAction={(action) => (action === "delete" ? setDeleting(card) : needsReason(action)
+            onAction={(action) => (action === "delete" ? setDeleting(card) : action === "erase" ? setErasing(card) : needsReason(action)
               ? ask({ action, ids: [card.id], name: card.name }) : run(action, [card.id]))} />)}
         </tbody>
       </table>
@@ -134,6 +136,11 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       message={t`This card was never issued, so the request and its photo are deleted for good. Issued cards are revoked instead.`}
       confirmLabel={t`Delete`} onCancel={() => setDeleting(null)}
       onConfirm={() => { if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) }); }} />
+    <ConfirmDialog open={erasing !== null} tone="danger" pending={erase.isPending}
+      title={t({ id: "idProgrammes.erase.title", message: `Erase ${ph({ erasingName: erasing?.name ?? "" })}'s details?` })}
+      message={t({ id: "idProgrammes.erase.message", message: "Name, email, answers, photo and card files are deleted for good and the card is revoked. This cannot be undone." })}
+      confirmLabel={t({ id: "idProgrammes.erase.confirm", message: "Erase details" })} onCancel={() => setErasing(null)}
+      onConfirm={() => { if (erasing) erase.mutate(erasing.id, { onSettled: () => setErasing(null) }); }} />
     <StaffPhotoDialog holderName={photoFor?.name ?? null} photoPath={`/admin/id-programme-cards/${photoFor?.id}/photo`} photoSet={photoFor?.photo_set}
       onClose={() => setPhotoFor(null)} onSaved={() => { setPhotoFor(null); void client.invalidateQueries({ queryKey: ["id-programme-cards", programme.id] }); }} />
     {cards.data ? <PagePager page={page} setPage={next => { setPage(next); clearSelection(); }} count={cards.data.count} /> : null}
@@ -161,6 +168,9 @@ function MemberRow({ card, manage, selected, onToggle, onAction, onPhoto }: { ca
     // Decision 219(h): only a card that was never issued is deleted; an issued one is revoked.
     ...(manage && !card.id_number && !card.issued_at
       ? [{ label: t`Delete request`, confirms: true, tone: "danger" as const, onClick: () => onAction("delete") }] : []),
+    // Decision 2231: a card with no account is erased here; a linked one goes with its account.
+    ...(manage && !card.linked && card.name ? [{ label: t({ id: "idProgrammes.erase.action", message: "Erase personal details" }),
+      confirms: true, tone: "danger" as const, onClick: () => onAction("erase") }] : []),
   ];
   return <tr className="border-t border-line">
     {manage ? <td className="p-2"><input type="checkbox" className="h-5 w-5" aria-label={t`Select ${ph({ cardName: card.name })}`} checked={selected}

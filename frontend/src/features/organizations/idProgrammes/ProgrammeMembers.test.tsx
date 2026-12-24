@@ -339,3 +339,18 @@ it("shows a row error when a card download fails", async () => {
   fireEvent.click(screen.getByRole("menuitem", { name: "Download PDF" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not download this card.");
 });
+
+describe("erasing a card that has no account (backend-B17 r2 F6)", () => {
+  it("asks first, then posts to the erase route; a linked card has no such action", async () => {
+    rows = [card({ id: 4, name: "Imran K", linked: false }), card({ id: 5, name: "Mei Tan", linked: true })];
+    mount();
+    await openMenu("Mei Tan");
+    expect(menuLabels().join(" ")).not.toContain("Erase personal details");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await openMenu("Imran K");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Erase personal details/ }));
+    expect(writes).toEqual([]);
+    fireEvent.click(await screen.findByRole("button", { name: "Erase details" }));
+    await waitFor(() => expect(writes).toEqual([{ path: "/admin/id-programme-cards/4/erase", method: "POST", body: undefined }]));
+  });
+});

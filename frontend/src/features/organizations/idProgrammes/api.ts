@@ -113,6 +113,13 @@ export function useDeleteProgrammeCard(id: number) {
     staffRequest<void>(`/admin/id-programme-cards/${cardId}`, { method: "DELETE" }), onSuccess: refresh });
 }
 
+/** A card with no account: erases the person and revokes the card. Cannot be undone. */
+export function useEraseProgrammeCard(id: number) {
+  const refresh = useInvalidateCards(id);
+  return useMutation({ mutationFn: (cardId: number) =>
+    staffRequest<ProgrammeCard>(`/admin/id-programme-cards/${cardId}/erase`, { method: "POST" }), onSuccess: refresh });
+}
+
 export function useDecide(id: number) {
   const refresh = useInvalidateCards(id);
   return useMutation({ mutationFn: (input: { action: string; ids: number[]; reason?: string }) =>

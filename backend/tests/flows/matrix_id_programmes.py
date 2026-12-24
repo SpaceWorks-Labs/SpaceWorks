@@ -45,6 +45,12 @@ EDIT_FLOW_MATRIX = {
         roles=['tests/id_programmes/test_flow_ip_routes.py::test_programme_card_routes_role_families_and_tenancy'],
         tenancy=['tests/id_programmes/test_flow_ip_routes.py::test_programme_card_routes_role_families_and_tenancy'],
     ),
+    ('admin-id-programme-card-erase', 'POST'): E(
+        'ProgrammeCard',
+        states={state: ['tests/card_designs/test_programme_card_staff_erase.py::test_an_imported_card_is_blanked_and_revoked'] for state in ('pending', 'approved', 'rejected', 'revoked')},
+        roles=['tests/card_designs/test_programme_card_staff_erase.py::test_a_linked_card_another_space_and_a_superadmin_without_a_window_are_refused'],
+        tenancy=['tests/card_designs/test_programme_card_staff_erase.py::test_a_linked_card_another_space_and_a_superadmin_without_a_window_are_refused'],
+    ),
     ('admin-id-programme-card-job-preview', 'POST'): E(
         'generic',
         states={'live': ['tests/idcards_best/test_cards_best.py::test_programme_sheet_preview_route_needs_the_capability', 'tests/id_programmes/test_flow_ip_routes.py::test_staff_can_add_import_and_decide_cards_in_a_live_and_in_an_archived_programme'], 'closed_or_archived': ['tests/id_programmes/test_flow_ip_routes.py::test_staff_can_add_import_and_decide_cards_in_a_live_and_in_an_archived_programme']},

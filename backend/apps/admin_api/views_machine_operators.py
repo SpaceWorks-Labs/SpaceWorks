@@ -16,7 +16,7 @@ from apps.machines.serializers import (
     MachineOperatorSerializer,
 )
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_user_in_scope
 from apps.openapi_errors import errors
 
 def _resolved_machine(user, pk):
@@ -55,7 +55,8 @@ class MachineOperatorsView(RecentReauthenticationMixin, APIView):
         machine = _resolved_machine(request.user, pk)
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied()
-        rows = machine.operators.select_related('user', 'assigned_by').all()
+        rows = narrow_user_queryset(machine.operators.select_related('user', 'assigned_by'), request.user,
+                                    machine.makerspace_id, 'user_id', 'manage_machines')
         return Response(MachineOperatorSerializer(rows, many=True).data)
 
     @extend_schema(

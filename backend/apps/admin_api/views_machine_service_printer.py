@@ -18,6 +18,7 @@ from apps.admin_api.serializers_machine_service_printer import (
     TypedManualUsageSerializer,
 )
 from apps.admin_api.views_machine_service import _query_int
+from apps.admin_api.views_machines_actions import narrow_usage
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, role_scope
 from apps.machines.models import (
@@ -224,6 +225,7 @@ class MachineServiceTypedManualUsageView(APIView):
         else:
             machine_type = request.query_params.get("machine_type", PRINTER_SLUG)
             rows = rows.filter(machine__machine_type__slug=machine_type)
+        rows = narrow_usage(rows, request.user, space.pk)
         return paginated_response(request, self, rows.order_by("-created_at", "-pk"),
                                   lambda page: TypedManualUsageResponseSerializer(page, many=True).data)
 

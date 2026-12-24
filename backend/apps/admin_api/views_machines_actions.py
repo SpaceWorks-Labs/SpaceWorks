@@ -19,13 +19,19 @@ from apps.machines.serializers import (
     SetStatusSerializer,
 )
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import require_user_in_scope
+from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_user_in_scope
 
 
 def _resolved_machine(user, pk):
     machine = resolve_machine(user, pk)
     require_module(machine.makerspace_id, 'machines')
     return machine
+
+
+def narrow_usage(rows, actor, space_id):
+    """Usage rows a unit-limited actor may read: those of their own members, and those that name nobody."""
+    named = narrow_user_queryset(rows, actor, space_id, 'member_id', 'manage_machines')
+    return rows if named is rows else named | rows.filter(member__isnull=True)
 
 
 class MachineSetStatusView(APIView):
@@ -104,7 +110,8 @@ class MachineUsageView(APIView):
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
-        entries = machine.usage_entries.select_related('logged_by').order_by('-created_at', '-pk')
+        entries = narrow_usage(machine.usage_entries.select_related('logged_by'), request.user,
+                               machine.makerspace_id).order_by('-created_at', '-pk')
         return paginated_response(request, self, entries,
                                   lambda page: MachineUsageEntrySerializer(page, many=True).data)
 

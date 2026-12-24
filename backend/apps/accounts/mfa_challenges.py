@@ -47,6 +47,9 @@ def start(user, *, context, purpose=PURPOSE_LOGIN):
         assert_available(user)  # S-A: staff MFA is never paused by the platform switch
     user = lock_session_user(user)
     active(user)
+    if risk:
+        from apps.accounts.login_code_flow import assert_mail_budget
+        assert_mail_budget(user)
     from apps.accounts.surface_policy import assert_surface, token_kind
     assert_surface(user, context.get("surface"), request=None)
     context = {**context, "purpose": purpose, "kind": token_kind(user),
@@ -220,6 +223,9 @@ def _finish(raw, code, request, *, enrolling, factor=None, webauthn=None):
             challenge.attempts += 1
             challenge.save(update_fields=["attempts"])
             audit_events.record_auth_event(user, "auth.login_code_failed" if risk else "auth.mfa_failed", target=user)
+            if risk:
+                from apps.accounts.login_code_flow import note_wrong_code
+                note_wrong_code(user)
             refusal = (not risk and not enrolling and mfa_hold.refusal(row, factor, code)
                        or _refusal(challenge, factor))
         else:

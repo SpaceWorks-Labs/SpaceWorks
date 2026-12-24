@@ -31667,3 +31667,19 @@ msgstr ""
 
 msgid "This allow rule is what lets the address you are using now past a deny rule. Removing it, or letting it end, would lock you out."
 msgstr ""
+
+msgid "Your one-time Space Works sign-in link"
+msgstr ""
+
+msgid "Your one-time sign-in link"
+msgstr ""
+
+msgid "You secured your account. Password sign-in is switched off here, so use this link to sign in, then link your phone or a sign-in provider again:"
+msgstr ""
+
+#, python-format
+msgid "It works once and expires in %(hours)s hours. Never share it."
+msgstr ""
+
+msgid "Too many sign-in codes were sent for this account. Wait an hour, or reset your password."
+msgstr ""

@@ -8,11 +8,13 @@ mail is platform mail (``stream=account``, never persisted) sent after commit.
 """
 
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
 
 from apps.accounts import audit_events, login_codes
@@ -20,11 +22,44 @@ from apps.accounts.login_security_contract import LOGIN_CODE_INVALID, PURPOSE_RI
 
 logger = logging.getLogger(__name__)
 MAX_RESENDS = 2
+# Codes mailed for NEW sign-ins, per account and hour (resends are capped per challenge).
+CODES_PER_HOUR = 10
+# Consecutive wrong codes across sign-ins at which the owner is told (and again every so many).
+# Kept apart from the authenticator count (``UserMFA.failed_attempts``).
+ALERT_AFTER = 20
 
 
 class LoginCodeRefused(ValidationError):
     def __init__(self, detail="This code can no longer be sent. Start signing in again."):
         super().__init__({"detail": detail, "code": LOGIN_CODE_INVALID})
+
+
+def assert_mail_budget(user):
+    """Past the hourly limit the sign-in is refused; the check itself is never skipped.
+    The caller holds the ``User`` row lock, so parallel sign-ins cannot pass together."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    recent = MFAChallenge.objects.filter(user=user, context__purpose=PURPOSE_RISK,
+                                         created_at__gte=timezone.now() - timedelta(hours=1))
+    if recent.count() >= CODES_PER_HOUR:
+        logger.warning("login_code_limit_reached", extra={"user_id": user.pk})
+        raise AuthenticationFailed({
+            "detail": gettext("Too many sign-in codes were sent for this account. Wait an hour, "
+                              "or reset your password."),
+            "code": "login_code_limit"})
+
+
+def note_wrong_code(user):
+    """Tell the owner when wrong codes keep coming; counted since the last completed sign-in."""
+    from apps.accounts import security_alerts
+    from apps.audit.models import AuditLog
+
+    ours = AuditLog.objects.filter(actor=user)
+    since = ours.filter(action="auth.mfa_verified").order_by("-created_at").values_list("created_at", flat=True).first()
+    wrong = ours.filter(action="auth.login_code_failed")
+    count = (wrong.filter(created_at__gt=since) if since else wrong).count()
+    if count and count % ALERT_AFTER == 0:
+        security_alerts.account_locked(user)
 
 
 def _subject(challenge):

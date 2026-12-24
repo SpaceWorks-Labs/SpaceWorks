@@ -2,11 +2,13 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework.response import Response
+from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.contributions.api_common import ProgrammeView, page_schema, paginated
 from apps.events.contributions.serializers import CommandSerializer, ReasonCommandSerializer, ERRORS
 from apps.events.contributions.ports import ports
 from .models_queue import EventHelpRequest
+from .help_facts import HelpFacts
 from . import help_workflow, policy, projections
 from .serializers import (HelpCreateSerializer, HelpSerializer, CommentInputSerializer, CommentSerializer,
                           ResolveInputSerializer, ReopenInputSerializer, AssignHelpSerializer)
@@ -33,19 +35,24 @@ class HelpCollectionView(ProgrammeView):
     def get(self, request, pk, makerspace_id=None):
         event = self.event(request, pk, makerspace_id,
             standing=lambda event: collection_standing(event, request.user))
-        rows = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True).select_related("type").order_by("-priority", "created_at", "pk")
+        rows = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True).select_related("type", "raised_by").order_by("-priority", "created_at", "pk")
         if not self.admin:
             ids = ports().teams.own_ids(actor_id=request.user.pk, event_id=pk)
             # A drop-in asker (no team) sees only the requests they raised themself.
             rows = rows.filter(Q(team_id__in=ids) | Q(team__isnull=True, raised_by=request.user))
-        elif not policy.queue_manager(request.user, event):
-            mentor, profile = policy.mentor_for(request.user, event)
-            ids = [row.pk for row in rows if row.claimed_by_id == mentor.pk or (
-                row.state == "open" and policy.request_eligible(assignment=mentor, profile=profile,
-                    row=row, skill_tags=row.type.skill_tags, priority_until=row.exclusive_until))]
+        else:  # teamless askers are named, so a unit-limited organiser sees only their unit's
+            allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+            if allowed is not None:
+                rows = rows.filter(Q(team__isnull=False) | Q(raised_by_id__in=allowed))
+        facts = HelpFacts(actor=request.user, event=event,
+            team_ids={row.team_id for row in rows if row.team_id is not None})
+        if self.admin and not facts.queue_manager:
+            mentor = facts.mentor[0]
+            ids = [row.pk for row in rows if row.claimed_by_id == mentor.pk
+                   or (row.state == "open" and facts.eligible(row))]
             rows = rows.filter(pk__in=ids)
         return paginated(request, rows, lambda row: projections.help_request(row, actor=request.user,
-            event=event, member=not self.admin))
+            event=event, member=not self.admin, facts=facts))
 
     @extend_schema(summary="Ask a mentor for help", request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS, 409: OpenApiResponse(
         ERRORS[409], description="Command conflict, including event_help_unavailable for a closed event.")})

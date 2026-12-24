@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.apps import apps
 
 from apps.encryption.crypto import is_envelope
+from apps.encryption.look_alikes import KeyHistory
 from apps.encryption.registry import fields_for
 
 from .tenant_dump_errors import TenantDumpVerificationError
@@ -37,8 +38,12 @@ def source_pii_mode(enabled):
     return ENCRYPTED if enabled else PLAINTEXT
 
 
-def scan_mapped_pii(rows_by_label, mode):
-    """Classify raw mapped values without parsing or decrypting an envelope."""
+def scan_mapped_pii(rows_by_label, mode, history=KeyHistory()):
+    """Classify raw mapped values without decrypting an envelope.
+
+    Typed text that only looks like one (``history``) counts as the plain text it is: a plaintext
+    source carries it, an encrypted source needs its backfill first, like for any other plain text.
+    """
     _require_mode(mode)
     mapped_rows = mapped_values = empty_values = envelope_values = 0
     for label, rows in sorted(rows_by_label.items()):
@@ -54,7 +59,7 @@ def scan_mapped_pii(rows_by_label, mode):
                 mapped_values += 1
                 if value in (None, "", b""):
                     empty_values += 1
-                elif is_envelope(value):
+                elif is_envelope(value) and not history.never_sealed(item, value):
                     envelope_values += 1
 
     plaintext_values = mapped_values - empty_values - envelope_values

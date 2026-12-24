@@ -8,8 +8,9 @@ from django.db.models import Q
 
 from apps.backup import storage
 from apps.encryption import services
-from apps.encryption.crypto import parse_envelope
+from apps.encryption.crypto import is_envelope, parse_envelope
 from apps.encryption.key_references import reference_to
+from apps.encryption.look_alikes import can_be_typed, key_history
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.registry import all_fields
 from apps.payments.models import Payment, Refund
@@ -78,6 +79,7 @@ def _keys_for(makerspace):
 
 
 def _check_live_envelopes(makerspace, keys):
+    history = key_history(makerspace.pk)
     for field in all_fields():
         model = apps.get_model(field.model_label)
         tenant_lookup = field.makerspace_path.replace(".", "__")
@@ -88,6 +90,12 @@ def _check_live_envelopes(makerspace, keys):
             raw = row.__dict__.get(field.field_name)
             if not raw:
                 continue
+            if can_be_typed(field) and (not is_envelope(raw) or history.never_sealed(field, raw)):
+                _fail(
+                    "live_envelope_versions",
+                    f"{field.model_label}.{field.field_name} still holds text that is not encrypted. "
+                    f"Run backfill_scoped_pii --makerspace {makerspace.pk} --model {field.model_label}, then try again.",
+                )
             try:
                 parse_envelope(raw)
             except Exception as exc:

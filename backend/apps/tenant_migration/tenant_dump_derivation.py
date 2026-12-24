@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.backup.digests import sha256_file
 from apps.core.lock_order import lock_audited_rows
+from apps.encryption.look_alikes import key_history
 
 from .models import TenantDumpCapture
 from .tenant_dump_builder import build_tenant_dump
@@ -77,7 +78,8 @@ def derive_tenant_dump(capture_id, *, database=None):
                 capture_id=capture.pk,
             )
             pii_mode = source_pii_mode(capture.source_encryption_mode)
-            pii_findings = scan_mapped_pii(projection.rows, pii_mode)
+            pii_findings = scan_mapped_pii(projection.rows, pii_mode, key_history(
+                capture.source_makerspace_id, using=using, enabled=capture.source_encryption_mode))
             source_key_rows = enumerate_immutable_source_keys(
                 capture.source_makerspace_id,
                 using=using,

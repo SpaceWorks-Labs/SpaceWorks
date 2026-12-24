@@ -69,7 +69,9 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
       </Field>
       {members.isFetching || guests.isFetching ? <BoxSpinner label={t`Searching…`} /> : null}
       {members.isError || guests.isError ? <p role="alert" className="text-sm text-danger">{presenceErrorText(members.error ?? guests.error).text}</p> : null}
-      {search.length >= 2 && members.isSuccess && guests.isSuccess && !options.length ? <p className="text-sm text-muted">{t`No active members or guest-pass holders match.`}</p> : null}
+      {/* With guest passes off the guest query never runs, so it never succeeds: wait on members alone (line-web-04a-r2 F7). */}
+      {search.length >= 2 && members.isSuccess && (guestPassesOff || guests.isSuccess) && !options.length ? <p className="text-sm text-muted">
+        {guestPassesOff ? t`No active members match.` : t`No active members or guest-pass holders match.`}</p> : null}
       {options.length ? <fieldset className="grid gap-2"><legend className="text-sm font-semibold text-ink">{t`Person`}</legend>
         {options.map((option) => <label key={option.id} className="flex min-h-11 items-center gap-3 text-sm">
           <input type="radio" name="presence-member" className="h-5 w-5 accent-accent" checked={accountId === option.id} onChange={() => { setAccountId(option.id); setDeskWaiver(false); }} />

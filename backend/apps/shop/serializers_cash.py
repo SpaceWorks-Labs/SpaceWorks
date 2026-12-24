@@ -1,0 +1,46 @@
+"""The cash drawer's request and response shapes (re-exported by `serializers_staff`)."""
+
+from rest_framework import serializers
+
+from apps.payments.money import MONEY
+from apps.payments.money_fields import MoneyField
+
+from .models import ShopCashSession
+
+
+class ShopCashOpenSerializer(serializers.Serializer):
+    opening_float = MoneyField(**MONEY, min_value=0, help_text="Uses the space currency. Excess precision returns 400 "
+                                                           "`invalid_amount_precision`.")
+
+
+class ShopCashCloseSerializer(serializers.Serializer):
+    counted_cash = MoneyField(**MONEY, min_value=0, help_text="Uses the drawer currency. Excess precision returns 400 "
+                                                           "`invalid_amount_precision`.")
+    note = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
+
+
+class ShopCashSessionSerializer(serializers.ModelSerializer):
+    expected_now = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ShopCashSession
+        fields = ("id", "status", "currency", "opening_float", "opened_by", "opened_at", "counted_cash",
+                  "expected_cash", "variance", "note", "closed_by", "closing_at", "confirmed_by", "closed_at",
+                  "expected_now")
+
+    def get_expected_now(self, session) -> str | None:
+        from .services_cash import expected_cash
+        return str(expected_cash(session)[0]) if session.status == ShopCashSession.Status.OPEN else None
+
+    def to_representation(self, session):
+        """A blind count (decision 2146): while the drawer is open, only shop or finance staff see what it should hold."""
+        from apps.accounts import rbac
+
+        data = super().to_representation(session)
+        user = getattr(self.context.get("request"), "user", None)
+        if session.status == ShopCashSession.Status.OPEN and not (user and any(
+                rbac.can(user, action, session.makerspace_id)
+                for action in (rbac.Action.MANAGE_SHOP, rbac.Action.VIEW_FINANCE))):
+            for name in ("expected_now", "expected_cash", "variance"):
+                data.pop(name, None)
+        return data

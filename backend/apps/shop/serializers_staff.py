@@ -11,12 +11,13 @@ from apps.payments.money_fields import MoneyField
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 
-from .models import ShopCashSession, ShopOrder, ShopProduct, ShopSettings, ShopStockMovement, ShopVariant
+from .models import ShopOrder, ShopProduct, ShopSettings, ShopStockMovement, ShopVariant
 from .serializers_public import ShopLineInputSerializer, ShopOrderLineSerializer
 
 from .pickup_status import pickup_event_title, pickup_requires_staff_confirmation
 
 from apps.payments.money import MONEY  # noqa: E402
+from .serializers_cash import ShopCashCloseSerializer, ShopCashOpenSerializer, ShopCashSessionSerializer  # noqa: E402,F401
 
 
 class ShopStaffVariantSerializer(serializers.ModelSerializer):
@@ -194,31 +195,6 @@ class ShopCancelSerializer(serializers.Serializer):
 class ShopMemberHitSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
-
-
-class ShopCashOpenSerializer(serializers.Serializer):
-    opening_float = MoneyField(**MONEY, min_value=0, help_text="Uses the space currency. Excess precision returns 400 "
-                                                           "`invalid_amount_precision`.")
-
-
-class ShopCashCloseSerializer(serializers.Serializer):
-    counted_cash = MoneyField(**MONEY, min_value=0, help_text="Uses the drawer currency. Excess precision returns 400 "
-                                                           "`invalid_amount_precision`.")
-    note = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
-
-
-class ShopCashSessionSerializer(serializers.ModelSerializer):
-    expected_now = serializers.SerializerMethodField()
-
-    class Meta:
-        model = ShopCashSession
-        fields = ("id", "status", "currency", "opening_float", "opened_by", "opened_at", "counted_cash",
-                  "expected_cash", "variance", "note", "closed_by", "closing_at", "confirmed_by", "closed_at",
-                  "expected_now")
-
-    def get_expected_now(self, session) -> str | None:
-        from .services_cash import expected_cash
-        return str(expected_cash(session)[0]) if session.status == ShopCashSession.Status.OPEN else None
 
 
 class ShopSettingsSerializer(serializers.ModelSerializer):

@@ -1,13 +1,13 @@
 """The front desk (`SELL_SHOP`): quote, sell, look up a member, and the cash drawer.
 
-Cash sessions need `shop.cash_up`. A seller sees the sessions they opened; a shop manager
-sees every session of the space (Q-S10 (c)). Product images are public-bucket images with
+Cash sessions need `shop.cash_up`. Every seller sees and may close the space's open or closing
+drawer, without its expected totals until the count is in (decision 2146); otherwise a seller
+sees the sessions they opened and a shop manager sees every session of the space (Q-S10 (c)). Product images are public-bucket images with
 the usual presign -> attach flow (`MANAGE_SHOP`).
 """
 
 from django.utils.translation import gettext
 from django.db.models import Q
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
@@ -116,7 +116,8 @@ class ShopCashSessionListView(APIView):
         space = require_feature(staff_space(request.user, makerspace_id, SELL), "shop.cash_up")
         rows = ShopCashSession.objects.filter(makerspace=space)
         if not rbac.can(request.user, MANAGE, space.pk):
-            rows = rows.filter(opened_by=request.user)
+            unfinished = Q(status__in=(ShopCashSession.Status.OPEN, ShopCashSession.Status.CLOSING))
+            rows = rows.filter(Q(opened_by=request.user) | unfinished)
         return page(request, rows, ShopCashSessionSerializer)
 
     @extend_schema(tags=TAGS, request=ShopCashOpenSerializer, responses={201: ShopCashSessionSerializer, **ERRORS},
@@ -127,7 +128,7 @@ class ShopCashSessionListView(APIView):
         body = ShopCashOpenSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         session = open_cash(space, actor=request.user, opening_float=body.validated_data["opening_float"])
-        return Response(ShopCashSessionSerializer(session).data, status=201)
+        return Response(ShopCashSessionSerializer(session, context={"request": request}).data, status=201)
 
 
 def _session(request, pk, action=SELL):
@@ -145,12 +146,8 @@ class ShopCashSessionCloseView(APIView):
         from .services_cash import close_cash
         body = ShopCashCloseSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        session = _session(request, pk)
-        # Q-S10(c): a seller's drawer is their own, as in the list; a shop manager takes over a shift.
-        if session.opened_by_id != request.user.pk and not rbac.can(request.user, MANAGE, session.makerspace_id):
-            raise Http404
-        return Response(ShopCashSessionSerializer(close_cash(session, actor=request.user,
-                                                         **body.validated_data)).data)
+        closed = close_cash(_session(request, pk), actor=request.user, **body.validated_data)
+        return Response(ShopCashSessionSerializer(closed, context={"request": request}).data)
 
 
 class ShopCashSessionConfirmView(APIView):
@@ -160,7 +157,8 @@ class ShopCashSessionConfirmView(APIView):
                    summary="Second-person check of a cash-up")
     def post(self, request, pk):
         from .services_cash import confirm_cash
-        return Response(ShopCashSessionSerializer(confirm_cash(_session(request, pk), actor=request.user)).data)
+        confirmed = confirm_cash(_session(request, pk), actor=request.user)
+        return Response(ShopCashSessionSerializer(confirmed, context={"request": request}).data)
 
 
 class ShopReportView(APIView):

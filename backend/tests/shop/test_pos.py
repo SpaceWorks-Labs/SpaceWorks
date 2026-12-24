@@ -8,6 +8,7 @@ from apps.makerspaces.models import MakerspaceRole
 from apps.payments.models import ManualSettlement, PaymentDocument
 from apps.shop.models import ShopCashSession, ShopOrder
 
+from apps.audit.models import AuditLog
 from tests.accounts.account_factories import make_staff
 
 from .helpers import client, line, manager, member, payment_for, product, shop_manager, shop_space, switch
@@ -145,12 +146,26 @@ def _cashier(space, name):
     return make_staff(space, username=f"{space.slug}-{name}", role_slug="cashier")
 
 
-def test_another_seller_cannot_close_a_drawer_but_a_manager_can():
+def test_any_seller_cashes_up_the_open_drawer_without_seeing_what_it_should_hold():
     space = shop_space("pos-drawer-owner", "shop.cash_up")
     MakerspaceRole.objects.create(makerspace=space, name="Cashier", slug="cashier", granted_actions=["sell_shop", "view_shop"])
+    MakerspaceRole.objects.create(makerspace=space, name="Looker", slug="looker", granted_actions=["view_shop"])
     opener, other = (_cashier(space, name) for name in ("one", "two"))
-    session = client(opener).post(f"/api/v1/admin/makerspaces/{space.pk}/shop/cash-sessions/",
-                                  {"opening_float": "0"}, format="json").json()
+    looker = make_staff(space, username=f"{space.slug}-looker", role_slug="looker")
+    listing = f"/api/v1/admin/makerspaces/{space.pk}/shop/cash-sessions/"
+    session = client(opener).post(listing, {"opening_float": "0"}, format="json").json()
     url = f"/api/v1/admin/shop/cash-sessions/{session['id']}/close/"
-    assert client(other).post(url, {"counted_cash": "0"}, format="json").status_code == 404
-    assert client(shop_manager(space)).post(url, {"counted_cash": "0"}, format="json").status_code == 200
+    (seen,) = client(other).get(listing).json()["results"]
+    assert seen["id"] == session["id"]
+    assert not {"expected_now", "expected_cash", "variance"} & set(seen)
+    (full,) = client(shop_manager(space)).get(listing).json()["results"]
+    assert full["expected_now"] is not None
+    assert client(looker).post(url, {"counted_cash": "0"}, format="json").status_code == 403
+    foreign = shop_space("pos-drawer-foreign", "shop.cash_up")
+    assert client(shop_manager(foreign)).post(url, {"counted_cash": "0"}, format="json").status_code == 404
+    closed = client(other).post(url, {"counted_cash": "0"}, format="json")
+    assert closed.status_code == 200, closed.content
+    assert closed.json()["expected_cash"] is not None  # the count is in
+    assert AuditLog.objects.get(makerspace=space, action="shop.cash_session_closed").actor == other
+    assert client(opener).get(listing).json()["count"] == 1
+    assert client(other).get(listing).json()["count"] == 0  # another seller's finished drawer stays hidden

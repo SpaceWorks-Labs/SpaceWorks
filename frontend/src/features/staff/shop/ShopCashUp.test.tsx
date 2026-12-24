@@ -54,4 +54,11 @@ describe("cash-up", () => {
     expect(await screen.findByText("Drawer closed")).toBeVisible();
     expect(posted("/shop/cash-sessions/5/confirm/")).toHaveLength(1);
   });
+
+  it("lets a seller count blind: no expected total is shown when the server leaves it out", async () => {
+    mocks.staff.mockImplementation(() => Promise.resolve(page([session({ expected_now: undefined })])));
+    show();
+    expect(await screen.findByLabelText("Counted cash")).toBeVisible();
+    expect(screen.queryByText("Expected in the drawer now")).not.toBeInTheDocument();
+  });
 });

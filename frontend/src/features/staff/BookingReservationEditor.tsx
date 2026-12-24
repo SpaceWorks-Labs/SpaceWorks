@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { BookableSpace, Booking } from "./bookingsApi";
 import { useEditBooking } from "./bookingToolsApi";
 import { CustomFormFields } from "../forms/CustomFormFields";
-import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
+import { customAnswerErrors, formQuestions, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { StructuredApiError } from "../../lib/api";
 import { placeFieldErrors } from "../../lib/api/errors";
 import { bookingEditBlockedReason, bookingEditRefusalText } from "./bookingEditCopy";
@@ -23,7 +23,7 @@ function canEditBooking(booking: Booking) {
 export function BookingReservationEditor({ space, booking }: { space: BookableSpace; booking: Booking }) {
   const [open, setOpen] = useState<"details" | "time" | null>(null);
   const [note, setNote] = useState(booking.note);
-  const questionIds = new Set(space.custom_form?.map((question) => question.id));
+  const questionIds = new Set(formQuestions(space.custom_form).map((question) => question.id));
   const initialAnswers: CustomAnswers = Object.fromEntries(
     (booking.custom_answers?.answers ?? []).filter((answer) => questionIds.has(answer.id)).map((answer) => [answer.id, answer.value]),
   );

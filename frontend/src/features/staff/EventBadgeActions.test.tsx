@@ -3,6 +3,9 @@ import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+// What the server stores (`backend/tests/answer_contracts/test_event_forms.py`).
+import stored from "../../../../backend/tests/answer_contracts/fixtures/event-form-v2.json";
+import type { FormSchemaV2 } from "../forms";
 import { EventBadgeActions } from "./EventBadgeActions";
 import type { StaffEvent } from "./eventsApi";
 import type { BadgeTemplate } from "./eventsBadgeApi";
@@ -41,4 +44,18 @@ it.each(["draft", "cancelled"])("withholds desk badge printing and disables lega
   render(<EventBadgeActions event={event} makerspaceId={7} selectedIds={[42]} includeAttended={false} onIncludeAttended={vi.fn()} />);
   expect(screen.queryByRole("button", { name: "Desk badge print" })).toBeNull();
   expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+});
+
+it("offers only the marked answers of a version 2 form for printing (api-contract F3)", () => {
+  const event = { id: 5, status: "published", title: "Showcase", badge_sensitive_fields_allowed: true,
+    custom_form: stored.form as FormSchemaV2 } as StaffEvent;
+  const view = render(<EventBadgeActions event={event} makerspaceId={7} selectedIds={[]} includeAttended={false} onIncludeAttended={vi.fn()} canPrint={false} />);
+  screen.getByText("Badge template").closest("details")!.open = true;
+  expect(screen.getByRole("checkbox", { name: "Team name" })).toBeVisible();
+  expect(screen.getByRole("checkbox", { name: "Track" })).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: "Allergies" })).toBeNull();
+  view.unmount();
+  const unmarked = { ...stored.form, questions: stored.form.questions.map(({ printable: _printable, ...question }) => question) };
+  render(<EventBadgeActions event={{ ...event, custom_form: unmarked as FormSchemaV2 }} makerspaceId={7} selectedIds={[]} includeAttended={false} onIncludeAttended={vi.fn()} canPrint={false} />);
+  expect(screen.getByText(/mark its question/)).toBeInTheDocument();
 });

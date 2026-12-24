@@ -11,21 +11,17 @@ import { StructuredApiError, tenantMemberRequest } from "../../lib/api";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { useChargesOn } from "../../lib/charges";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
-import { CustomFormFields } from "../forms/CustomFormFields";
+import { useEventForm } from "../forms/useEventForm";
 import { PayNextStep } from "../payments/PayNextStep";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { PricePreview } from "../payments/PricePreview";
 import { isPriceChanged, PriceChangedNotice } from "../payments/PriceChangedNotice";
-import {
-  customAnswerErrors,
-  validateCustomAnswers,
-  type CustomAnswers,
-  type CustomFormSchema,
-} from "../forms/customFormTypes";
+import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useMemberSession } from "../shop/useShopSpace";
 import { AccountNotice, AccountPanelSection } from "../members/AccountNotice";
+import { registrationRefusal } from "./registrationRefusal";
 
 /** DEFECTS-UXA B5: `registration_id` names the new place, so success can open its ticket (absent on a decoy or older server). */
 type RegistrationResult = { status: "pending_approval" | "registered" | "waitlisted"; registration_id?: number };
@@ -46,13 +42,13 @@ function failureMessage(error: StructuredApiError | null) {
   if (error.status === 429) return t`Too many registration attempts. Please wait and try again.`;
   if (error.status === 409 && error.code === "registration_closed") return t`Registration for this event is closed.`;
   if (error.status === 409 && error.code === "registration_rejected") return t`Your application was not approved and cannot be resubmitted.`;
-  // persona-fx-public r2 F8: an unknown refusal gets the generic sentence, never the server's own text.
-  return t`The registration could not be submitted.`;
+  // persona-fx-public r2 F8 / r3 F2: typed copy by code; an unknown refusal gets the generic sentence.
+  return registrationRefusal(error);
 }
 
 export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, approvalRequired, customForm, audience = "members", tickets = [], promoEnabled = false, ticketRequired = false, currency = "", hostWaiver = null, organisation = "", paymentsHref = "" }: {
   makerspaceSlug: string; publicToken: string; waitlist: boolean; approvalRequired: boolean;
-  customForm: CustomFormSchema; audience?: "members" | "accounts" | "invite" | "participating_organizations";
+  customForm: VersionedCustomFormSchema; audience?: "members" | "accounts" | "invite" | "participating_organizations";
   hostWaiver?: { id: number; version: string; body: string } | null;
   tickets?: EventTicket[]; promoEnabled?: boolean; ticketRequired?: boolean; currency?: string;
   /** The hosting makerspace's name, printed on the confirmation ticket. */
@@ -76,7 +72,6 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
   // What the last quote said is owed; unknown (no quote) falls back to "the event is paid".
   const [owes, setOwes] = useState<boolean | undefined>(undefined);
   const [website, setWebsite] = useState("");
-  const [answers, setAnswers] = useState<CustomAnswers>({});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const successRef = useRef<HTMLDivElement>(null);
   // persona-fx-public F1/F2: a signed-out visitor learns about the account before pressing Register, and
@@ -88,9 +83,9 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
   const tenantMode = useOptionalTenant()?.mode ?? "central";
   const registration = useMutation({
     mutationFn: async () => {
-      const rawTransportBody = { ...(hostWaiver ? { host_waiver_id: hostWaiver.id, host_waiver_version: hostWaiver.version, host_waiver_accepted: waiverAccepted } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}), website, custom_answers: answers, ...(inviteCode ? { invite_code: inviteCode } : {}), ...(promoCode ? { promo_code: promoCode } : {}), ...(ticketId !== null ? { ticket_type_id: ticketId } : {}), ...(quoteDigest ? { quote_digest: quoteDigest } : {}) };
+      const rawTransportBody = { ...(hostWaiver ? { host_waiver_id: hostWaiver.id, host_waiver_version: hostWaiver.version, host_waiver_accepted: waiverAccepted } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}), website, ...(inviteCode ? { invite_code: inviteCode } : {}), ...(promoCode ? { promo_code: promoCode } : {}), ...(ticketId !== null ? { ticket_type_id: ticketId } : {}), ...(quoteDigest ? { quote_digest: quoteDigest } : {}) };
       return tenantMemberRequest<RegistrationResult>(makerspaceSlug, registerPath(makerspaceSlug, publicToken), {
-        method: "POST", body: JSON.stringify(rawTransportBody),
+        method: "POST", body: JSON.stringify(form.body(rawTransportBody)),
       });
     },
     onError: async (error) => {
@@ -109,6 +104,7 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
       queryClient.invalidateQueries({ queryKey: ["member", makerspaceSlug, "activity"] }),
     ]); },
   });
+  const form = useEventForm(customForm, { error: registration.error });
   useEffect(() => { if (registration.data) successRef.current?.focus(); }, [registration.data]);
   useEffect(() => { if (signedInHere) submitRef.current?.focus(); }, [signedInHere]);
 
@@ -117,7 +113,8 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
     const waitlisted = registration.data.status === "waitlisted";
     // persona-fx-public F5: a confirmed place that is still owed says so instead of "See you there".
     const payDue = Boolean(paymentsHref && showPrice && owes !== false && registration.data.status === "registered");
-    return <LiveStatus as="div" ref={successRef} tabIndex={-1} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+    // Focus moves to the card, which reads its name; an announcer copy would read it twice (aud-a11y-r2 F5).
+    return <div role="group" aria-label={pending ? t`Application awaiting approval` : waitlisted ? t`Youâ€™re on the waitlist` : t`Registration received`} ref={successRef} tabIndex={-1} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <TicketCard organisation={organisation} title={pending ? t`Application awaiting approval` : waitlisted ? t`You’re on the waitlist` : t`Registration received`}
         fields={[{ label: t`Status`, value: pending ? t`Pending review` : waitlisted ? t`Waitlisted` : t`Registered` }, { label: t`Next step`, value: pending ? t`Wait for confirmation` : waitlisted ? t`Wait for a place` : payDue ? t`Pay for your place` : t`See you there` }]}
         qr={<div className="grid h-full place-items-center rounded-xl bg-success-soft text-success-ink"><Icon name="CheckCircle" className="h-16 w-16" /></div>}
@@ -126,22 +123,21 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
       {registration.data.registration_id ? <a className="desk-button mt-3 inline-flex min-h-11 items-center"
         href={tenantPath(tenantMode, makerspaceSlug, `member/events/${registration.data.registration_id}/ticket`)}>
         {registration.data.status === "registered" ? t`Open ticket` : t`See your registration`}</a> : null}
-    </LiveStatus>;
+    </div>;
   }
 
   if (ticketRequired && !tickets.length) return <LiveStatus>{t`No tickets are available for this account. Sign in or contact the organizers.`}</LiveStatus>;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const errors = validateCustomAnswers(customForm, answers);
-    setClientErrors(errors);
+    const answered = form.check();
+    setClientErrors({});
     if (hostWaiver && !waiverAccepted) { setClientErrors({ waiver: t`Accept the current host waiver.` }); return; }
     if (tickets.length && ticketId === null) { setClientErrors({ ticket: t`Choose a ticket type.` }); return; }
-    if (Object.keys(errors).length) return;
+    if (!answered) return;
     if (!registration.isPending) registration.mutate();
   };
   const apiError = registration.error instanceof StructuredApiError ? registration.error : null;
-  const serverErrors = customAnswerErrors(apiError?.body.custom_answers);
   // UIUX-AUDIT-1.0.0 (UX-A): a signed-out visitor gets the sign-in panel right here, outside the form so the
   // answers stay put; after signing in they press Register again. It used to be a dead-end sentence.
   const signIn = apiError?.status === 401 || authMode ? <AccountPanelSection focus={Boolean(authMode)}><MemberAuthPanel embedded makerspaceSlug={makerspaceSlug} key={authMode ?? "login"} initialMode={authMode ?? "login"}
@@ -159,7 +155,7 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
     {hostWaiver ? <fieldset className="grid gap-2 rounded-xl border border-line bg-panel p-3"><legend className="px-1 text-sm font-semibold">{t`Host waiver`}</legend><p className="whitespace-pre-wrap text-sm leading-6">{hostWaiver.body}</p><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={waiverAccepted} onChange={(e) => setWaiverAccepted(e.target.checked)} />{t`I accept this host waiver (version ${ph({ hostWaiverVersion: hostWaiver.version })}).`}</label>{clientErrors.waiver ? <p className="text-sm text-danger" role="alert">{clientErrors.waiver}</p> : null}</fieldset> : null}
     {promoEnabled ? <label className="grid gap-1 text-sm">{t`Promo code (optional)`}<input className="desk-input" maxLength={128} autoComplete="off" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} /></label> : null}
     {clientErrors.ticket || clientErrors.invite ? <p className="text-sm text-danger" role="alert">{clientErrors.ticket || clientErrors.invite}</p> : null}
-    <CustomFormFields schema={customForm} answers={answers} onChange={setAnswers} errors={{ ...serverErrors, ...clientErrors }} />
+    {form.fields()}
     {!tickets.length || ticketId !== null ? <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "events", event_token: publicToken, ticket_type_id: ticketId ?? undefined }} onDigest={setQuoteDigest} onOwes={setOwes} /> : null}
     {isPriceChanged(registration.error) ? <PriceChangedNotice makerspaceSlug={makerspaceSlug} error={registration.error} />
       : registration.error && !signIn ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError)}</p> : null}

@@ -1,5 +1,5 @@
 import type { PublicEvent } from "../../generated/api";
-import type { CustomFormSchema } from "../forms/customFormTypes";
+import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 
 // These inline JSON schemas are coarse in OpenAPI; the form/ticket components need validated domain fields.
 export type EventTicket = {
@@ -15,5 +15,5 @@ export type PublicEventDetail = Pick<PublicEvent, CoreFields> & Partial<Pick<Pub
   capacity: number | null;
   ticket_types?: EventTicket[];
   category?: { id: number; name: string; slug: string } | null;
-  custom_form: CustomFormSchema;
+  custom_form: VersionedCustomFormSchema;
 };

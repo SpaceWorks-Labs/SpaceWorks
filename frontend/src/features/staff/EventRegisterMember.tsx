@@ -2,12 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { EventStaffTicketPicker } from "./EventStaffTicketPicker";
 import { useState } from "react";
 
-import { CustomFormFields } from "../forms/CustomFormFields";
-import {
-  customAnswerErrors,
-  validateCustomAnswers,
-  type CustomAnswers,
-} from "../forms/customFormTypes";
+import { hasQuestions } from "../forms/customFormTypes";
+import { useEventForm } from "../forms/useEventForm";
 import { StructuredApiError } from "../../lib/api";
 import { useEventEligibleMembers, useRegisterMemberForEvent, type EventEligibleMember, type StaffEvent } from "./eventsApi";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -56,16 +52,15 @@ export function EventRegisterMember({
   const [needsPhone, setNeedsPhone] = useState(false);
   const [email, setEmail] = useState("");
   const [needsEmail, setNeedsEmail] = useState(false);
-  // Without this the console could never register anyone for an event whose form has a
-  // required question: the backend validates answers on this path exactly as it does for
-  // public self-registration, so a form with no way to answer it is a permanent 400.
-  const [answers, setAnswers] = useState<CustomAnswers>({});
-  const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
   const [term, setTerm] = useState("");
   const [picked, setPicked] = useState<EventEligibleMember | null>(null);
   const members = useEventEligibleMembers(eventId, term, !disabled && audience === "members");
   const rows = members.data?.results ?? [];
   const register = useRegisterMemberForEvent(makerspaceId, eventId);
+  // Without this the console could never register anyone for an event whose form has a
+  // required question: the backend validates answers on this path exactly as it does for
+  // public self-registration, so a form with no way to answer it is a permanent 400.
+  const form = useEventForm(customForm, { error: register.error, onBehalf: true });
   const [registered, setRegistered] = useState("");
   const selectAccount = (value: string) => {
     setMemberId(value);
@@ -73,33 +68,26 @@ export function EventRegisterMember({
     setEmail(""); setNeedsEmail(false);
     setTicketId(""); setInviteCode(""); setPromoCode("");
     // screens-01a F8: answers can be about someone's health or access needs, so they never pass to another person.
-    setAnswers({}); setAnswerErrors({});
+    form.reset();
     setRegistered(""); register.reset();
   };
 
   if (disabled || !visible) return null;
 
-  const serverAnswerErrors = customAnswerErrors(
-    register.error instanceof StructuredApiError
-      ? register.error.body.custom_answers
-      : undefined,
-  );
   const submit = () => {
     // Validated here as well as on the server, so a missing required answer is shown
     // beside the question rather than returned as a whole-form 400.
-    const nextErrors = validateCustomAnswers(customForm ?? [], answers);
-    setAnswerErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
-    register.mutate(
-      {
+    if (!form.check()) return;
+    const request = {
         member_id: Number(memberId),
         ...(inviteCode ? { invite_code: inviteCode } : {}),
         ...(promoCode ? { promo_code: promoCode } : {}),
         ...(ticketId ? { ticket_type_id: Number(ticketId) } : {}),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(email.trim() ? { email: email.trim() } : {}),
-        ...(customForm?.length ? { custom_answers: answers } : {}),
-      },
+    };
+    register.mutate(
+      hasQuestions(customForm) ? { ...form.body(request), member_id: request.member_id } : request,
       {
         onSuccess: () => {
           setRegistered(picked?.display_name || t`Account #${ph({ memberId })}`);
@@ -108,8 +96,7 @@ export function EventRegisterMember({
           setNeedsPhone(false);
           setEmail("");
           setNeedsEmail(false);
-          setAnswers({});
-          setAnswerErrors({});
+          form.reset();
         },
         onError: (error) => {
           // Read the FIELD-KEYED body, never the message. `StructuredApiError` builds
@@ -158,7 +145,7 @@ export function EventRegisterMember({
         <button
           className="desk-button-primary shrink-0 justify-self-start"
           type="button"
-          disabled={!memberId || register.isPending}
+          disabled={!memberId || register.isPending || form.memberOnly}
           onClick={submit}
         >
           {register.isPending ? <><BoxArt size={16} mono />{t`Registering…`}</> : t`Register`}
@@ -167,17 +154,7 @@ export function EventRegisterMember({
       {audience === "invite" ? <label className="grid gap-1 text-sm">{t`Invitation code`}<input className="desk-input" maxLength={128} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} /></label> : null}
       {promosEnabled ? <label className="grid gap-1 text-sm">{t`Promo code (optional)`}<input className="desk-input" maxLength={128} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} /></label> : null}
       {ticketsEnabled ? <EventStaffTicketPicker eventId={eventId} value={ticketId} onChange={setTicketId} currency={currency} /> : null}
-      {customForm?.length ? (
-        <div className="mt-3">
-          <CustomFormFields
-            schema={customForm}
-            answers={answers}
-            onChange={setAnswers}
-            errors={{ ...answerErrors, ...serverAnswerErrors }}
-            disabled={register.isPending}
-          />
-        </div>
-      ) : null}
+      {hasQuestions(customForm) ? <div className="mt-3">{form.fields(register.isPending)}</div> : null}
       {needsPhone ? (
         <div className="mt-2">
           <label className="block text-sm font-semibold text-ink" htmlFor="event-register-phone">

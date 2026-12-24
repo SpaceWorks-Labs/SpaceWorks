@@ -4,6 +4,7 @@ import { expectNoA11yViolations } from "../../test/axe";
 import { BookingReservationEditor, canMoveBooking } from "./BookingReservationEditor";
 import { BookingCloneControl } from "./BookingCloneControl";
 import type { BookableSpace, Booking } from "./bookingsApi";
+import type { CustomFormQuestion } from "../forms/customFormTypes";
 
 const { edit, clone } = vi.hoisted(() => ({ edit: vi.fn(), clone: vi.fn() }));
 let pending = false;
@@ -45,9 +46,10 @@ describe("reservation staff editor", () => {
     expect(screen.getByRole("button", { name: "Edit booking time" })).toBeInTheDocument();
   });
   it.each(["removed", "new_required", "changed_type"])("saves only the note when the form has %s questions", (change) => {
+    const questions = resource.custom_form as CustomFormQuestion[];
     const custom_form: BookableSpace["custom_form"] = change === "removed" ? [] : change === "new_required"
-      ? [...resource.custom_form!, { id: "new", label: "New required question", type: "short_text", options: [], required: true }]
-      : [{ ...resource.custom_form![0], type: "number" }];
+      ? [...questions, { id: "new", label: "New required question", type: "short_text", options: [], required: true }]
+      : [{ ...questions[0], type: "number" }];
     render(<BookingReservationEditor space={{ ...resource, custom_form }} booking={booking} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit note and answers" }));
     // Native required/type validation must also allow an unrelated note edit.
@@ -80,7 +82,7 @@ describe("reservation staff editor", () => {
     expect(edit).toHaveBeenCalledWith({ kind: "details", note: "New note" }, expect.any(Object));
   });
   it("validates newly required answers when staff change answers", () => {
-    render(<BookingReservationEditor space={{ ...resource, custom_form: [...resource.custom_form!,
+    render(<BookingReservationEditor space={{ ...resource, custom_form: [...resource.custom_form as CustomFormQuestion[],
       { id: "new", label: "New required question", type: "short_text", options: [], required: true },
     ] }} booking={booking} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit note and answers" }));

@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 
-import type { CustomAnswers, CustomFormQuestion, CustomFormSchema } from "./customFormTypes";
+import type { CustomAnswers, CustomFormQuestion, CustomFormSchema, VersionedCustomFormSchema } from "./customFormTypes";
 import { FormV2Fields } from "./FormV2Fields";
 import type { Answers, FormSchemaV2, FormState, FieldErrors } from "./types";
 
@@ -14,9 +14,11 @@ type V2FieldsProps = Omit<LegacyFieldsProps, "schema" | "answers" | "onChange" |
   uploadFiles?: React.ComponentProps<typeof FormV2Fields>["uploadFiles"];
   openFile?: React.ComponentProps<typeof FormV2Fields>["openFile"];
 };
+type AnyFieldsProps = Omit<LegacyFieldsProps, "schema"> & { schema: VersionedCustomFormSchema };
 export function CustomFormFields(props: LegacyFieldsProps): React.JSX.Element | null;
 export function CustomFormFields(props: V2FieldsProps): React.JSX.Element;
-export function CustomFormFields(props: LegacyFieldsProps | V2FieldsProps) {
+export function CustomFormFields(props: AnyFieldsProps): React.JSX.Element | null;
+export function CustomFormFields(props: LegacyFieldsProps | V2FieldsProps | AnyFieldsProps) {
   if (props.schema && !Array.isArray(props.schema)) return <V2Bridge {...props as V2FieldsProps} />;
   return <LegacyCustomFormFields {...props as LegacyFieldsProps} />;
 }

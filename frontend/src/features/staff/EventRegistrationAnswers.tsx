@@ -5,20 +5,21 @@ import { createPortal } from "react-dom";
 import { Modal } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { CustomFormFields } from "../forms/CustomFormFields";
-import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type CustomFormSchema } from "../forms/customFormTypes";
+import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { EventRegistration } from "./eventsApi";
 import { useEditRegistrationAnswers } from "./eventToolsApi";
 import { eventErrorText } from "./eventUi";
 
 export function EventRegistrationAnswers({ row, schema, makerspaceId, eventId }: {
-  row: EventRegistration; schema: CustomFormSchema; makerspaceId: number; eventId: number;
+  row: EventRegistration; schema: VersionedCustomFormSchema; makerspaceId: number; eventId: number;
 }) {
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const edit = useEditRegistrationAnswers(makerspaceId, eventId);
   const serverErrors = customAnswerErrors(edit.error instanceof StructuredApiError ? edit.error.body.custom_answers : null);
-  if (!schema?.length) return null;
+  // Version 2 answers can hold details staff may not see, so only the member changes them.
+  if (!Array.isArray(schema) || !schema.length) return null;
   return <>
     <button className="desk-button" type="button" onClick={() => {
       edit.reset(); setErrors({});

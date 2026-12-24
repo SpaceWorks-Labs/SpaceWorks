@@ -22,8 +22,9 @@ function starter(type: QuestionType): Partial<Question> {
   }
 }
 
-/** `memberCard`: a membership join form, whose plain answers may print on the member card (parity O-B4). */
-export function FormBuilderV2({ value, onChange, errors = {}, context, currency, memberCard = false, quiz = false }: { value: FormSchemaV2; onChange: (value: FormSchemaV2) => void; errors?: Record<string, string>; context?: FormContext; currency?: string; memberCard?: boolean; quiz?: boolean }) {
+/** `memberCard`: a membership join form, whose plain answers may print on the member card (parity O-B4).
+ * `badge`: an event's registration form, whose plain answers may print on attendee badges. */
+export function FormBuilderV2({ value, onChange, errors = {}, context, currency, memberCard = false, badge = false, quiz = false }: { value: FormSchemaV2; onChange: (value: FormSchemaV2) => void; errors?: Record<string, string>; context?: FormContext; currency?: string; memberCard?: boolean; badge?: boolean; quiz?: boolean }) {
   const [type, setType] = useState<QuestionType>("short_text");
   const [announcement, setAnnouncement] = useState("");
   const available = QUESTION_TYPES.filter(item => (!quiz || (QUIZ_TYPES as readonly string[]).includes(item)) && (context !== "stage" || !["date_of_birth", "age_at_event"].includes(item)) && (item !== "file" || context));
@@ -64,7 +65,7 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, currency,
           setAnnouncement(t`Question removed.`);
         }}><Trash2 size={20} aria-hidden="true" /></button>
       </div></div>
-      <QuestionEditor context={context} memberCard={memberCard} quiz={quiz} question={question} earlier={value.questions.slice(0, index)} onChange={q => onChange({ ...value, questions: value.questions.map(item => item.id === q.id ? q : item) })} />
+      <QuestionEditor context={context} memberCard={memberCard} badge={badge} quiz={quiz} question={question} earlier={value.questions.slice(0, index)} onChange={q => onChange({ ...value, questions: value.questions.map(item => item.id === q.id ? q : item) })} />
       {errors[question.id] ? <p role="alert" className="mt-2 text-sm text-danger">{errors[question.id]}</p> : null}
     </Card></div>)}
     <div className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm">{t`Question type`}<select className="desk-input" data-new-question-type value={selectedType} onChange={e => setType(e.target.value as QuestionType)}>{available.map(item => <option key={item} value={item}>{questionTypeLabel(item)}</option>)}</select></label>

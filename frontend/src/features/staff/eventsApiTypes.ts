@@ -1,5 +1,5 @@
 import type { ApiPath } from "../../generated/api";
-import type { CustomFormSchema } from "../forms/customFormTypes";
+import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 
 export type EventStatus = "draft" | "published" | "cancelled" | "completed";
@@ -64,7 +64,8 @@ export type StaffEvent = {
   show_registration_count?: boolean;
   image_url: string | null;
   status: EventStatus;
-  custom_form: CustomFormSchema | null;
+  /** A list of questions, or the version 2 document after staff upgrade the form. */
+  custom_form: VersionedCustomFormSchema;
   created_by_id: number | null;
   created_at: string;
   updated_at: string;
@@ -124,7 +125,7 @@ export type EventPayload = {
   cancellation_cutoff_hours?: number | null;
   is_public: boolean;
   show_registration_count?: boolean;
-  custom_form: CustomFormSchema;
+  custom_form: VersionedCustomFormSchema;
   // L1: who can find it, the public page state and online delivery (join link write-only).
   listing?: "listed" | "unlisted";
   page_state?: "live" | "offline";

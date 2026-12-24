@@ -123,7 +123,8 @@ export function useRegisterMemberForEvent(makerspaceId: number, eventId: number)
       invite_code?: string; ticket_type_id?: number; promo_code?: string;
       phone?: string;
       email?: string;
-      custom_answers?: Record<string, unknown>;
+      /** The answers: `custom_answers`, or the version 2 form fields and `operation_id` (`useEventForm`). */
+      [answer: string]: unknown;
     }) => staffRequest<EventRegistration>(
       staffPath(EVENT_REGISTRATIONS_PATH, { id: eventId }),
       { method: "POST", body: JSON.stringify(payload) },

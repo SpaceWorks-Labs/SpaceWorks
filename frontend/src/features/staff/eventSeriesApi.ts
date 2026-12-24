@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
-import type { CustomFormSchema } from "../forms/customFormTypes";
+import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import { eventKeys, type Paginated, type StaffEvent } from "./eventsApi";
 import { organizedEventKeys } from "./organizedEventsApi";
 
@@ -16,7 +16,7 @@ export type EventSeriesPayload = {
   /** Parity E-B7: an outside venue, inherited by every occurrence. */
   venue_address?: string;
   venue_map_url?: string;
-  custom_form: CustomFormSchema;
+  custom_form: VersionedCustomFormSchema;
   capacity: number;
   payment_amount: string;
   registration_requires_approval: boolean;

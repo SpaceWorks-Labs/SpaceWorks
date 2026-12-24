@@ -3,11 +3,11 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../../lib/api";
+import { hasQuestions } from "../../forms/customFormTypes";
 import { claimOwnSeat, seatRequirements, type SeatRequirements } from "./ticketingApi";
 import { useTransferRequirements } from "./useTransferRequirements";
 
-const asksSomething = (need: SeatRequirements) => Boolean(need.host_waiver)
-  || (Array.isArray(need.custom_form) ? need.custom_form.length > 0 : Boolean(need.custom_form));
+const asksSomething = (need: SeatRequirements) => Boolean(need.host_waiver) || hasQuestions(need.custom_form);
 
 /** The buyer takes their own seat (decision 2246): straight away when nothing is asked, else after
  * the host waiver and the event's questions. */

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
-import type { CustomAnswerSnapshot, CustomFormSchema } from "../forms/customFormTypes";
+import type { CustomAnswerSnapshot, VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 import type { BookingDeparture } from "../bookings/DepartureForm";
 
@@ -37,7 +37,7 @@ export type BookableSpace = {
   show_public_booker_names: boolean;
   approval_mode: "instant" | "approve";
   payment_amount: string;
-  custom_form: CustomFormSchema;
+  custom_form: VersionedCustomFormSchema;
   requester_notifications_enabled: boolean | null;
   machine_type?: number | null;
   /** Machine time booking (`machines.time_booking`): this resource is one machine's time. */
@@ -134,11 +134,13 @@ export function useBookableSpaces(makerspaceId: number, page = 1, query = "") {
   });
 }
 
+export const bookableSpaceQuery = (spaceId: number) => ({
+  queryKey: bookingKeys.detail(spaceId),
+  queryFn: () => staffRequest<BookableSpace>(staffPath(SPACE_DETAIL_PATH, { id: spaceId })),
+});
+
 export function useBookableSpace(spaceId: number) {
-  return useQuery({
-    queryKey: bookingKeys.detail(spaceId),
-    queryFn: () => staffRequest<BookableSpace>(staffPath(SPACE_DETAIL_PATH, { id: spaceId })),
-  });
+  return useQuery(bookableSpaceQuery(spaceId));
 }
 
 export function useSpaceBookings(spaceId: number, filters: BookingFilters, page = 1, ordering = "starts_at", enabled = true) {

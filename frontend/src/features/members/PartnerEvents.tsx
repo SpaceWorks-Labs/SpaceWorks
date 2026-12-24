@@ -12,9 +12,8 @@ import { EventTicketPicker } from "../events/EventTicketPicker";
 import { EventPrice } from "../events/EventPrice";
 import type { EventTicket } from "../events/eventTicketTypes";
 import type { CollaborativeEvent } from "../../generated/api";
-import { customAnswerErrors } from "../forms/customFormTypes";
-import { CustomFormFields } from "../forms/CustomFormFields";
-import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
+import { hasQuestions, type VersionedCustomFormSchema } from "../forms/customFormTypes";
+import { useEventForm } from "../forms/useEventForm";
 import { staffRequest } from "../../lib/api";
 import { registrationStatusLabel } from "./registrationLabels";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -65,29 +64,18 @@ export function PartnerEvents({
   const [ticketId, setTicketId] = useState<number | null>(null);
   const [inviteCode, setInviteCode] = useState("");
   const [promoCode, setPromoCode] = useState("");
-  const [answers, setAnswers] = useState<CustomAnswers>({});
   // The accepted waiver's identity, not a bare boolean. A refetch can replace
   // `event.host_waiver` while this form is open, and a lingering `true` would submit
   // acceptance of terms the member never read.
   const [acceptedWaiver, setAcceptedWaiver] = useState<{ id: number; version: string } | null>(null);
   const register = useMutation({
-    mutationFn: ({
-      eventId, custom_answers, host_waiver_id, host_waiver_version, host_waiver_accepted, ticket_type_id, invite_code, promo_code, phone, email,
-    }: {
-      phone?: string; email?: string;
-      eventId: number; ticket_type_id?: number; invite_code?: string; promo_code?: string;
-      custom_answers: CustomAnswers;
-      host_waiver_id?: number;
-      host_waiver_version?: string;
-      host_waiver_accepted?: boolean;
-    }) =>
+    // `body` is built once per press, so Try again resends the same request under the same operation id.
+    mutationFn: ({ eventId, body }: { eventId: number; body: Record<string, unknown> }) =>
       staffRequest<{ status: string }>(
         `/member/makerspaces/${makerspaceId}/collaborative-events/${eventId}/register/`,
         {
           method: "POST",
-          body: JSON.stringify({
-            custom_answers, host_waiver_id, host_waiver_version, host_waiver_accepted, ticket_type_id, invite_code, promo_code, phone, email,
-          }),
+          body: JSON.stringify(body),
         },
       ),
     onSuccess: async () => { await Promise.all([
@@ -96,7 +84,7 @@ export function PartnerEvents({
       queryClient.invalidateQueries({ queryKey: ["member", slug, "activity"] }),
       queryClient.invalidateQueries({ queryKey: ["member", slug, "partner-events"] }),
       queryClient.invalidateQueries({ queryKey: ["member", slug, "payments"] }),
-    ]); setOpenId(null); setAnswers({}); setAcceptedWaiver(null); },
+    ]); setOpenId(null); form.reset(); setAcceptedWaiver(null); },
     onError: (error, variables) => {
       if (error instanceof StructuredApiError) {
         if (error.body.phone) setNeedsPhone(true);
@@ -112,9 +100,12 @@ export function PartnerEvents({
   });
 
   const registrationBody = register.error instanceof StructuredApiError ? register.error.body : null;
-  const answerErrors = customAnswerErrors(registrationBody?.custom_answers);
+  // An open sheet's questions, in whichever form version the host uses.
+  const openForm = (events.data?.find(event => event.id === openId)?.custom_form ?? null) as VersionedCustomFormSchema;
+  const form = useEventForm(openForm, { error: register.error });
+  const answersRefused = Boolean(registrationBody?.custom_answers || (form.versioned && registrationBody?.fields));
   const registrationFields = placeFieldErrors(register.error, [
-    "phone", "email", "invite_code", "promo_code", "ticket_type_id", ...(Object.keys(answerErrors).length ? ["custom_answers"] : []),
+    "phone", "email", "invite_code", "promo_code", "ticket_type_id", ...(answersRefused ? ["custom_answers", "fields"] : []),
   ], eligibilityMessage(register.error) ?? "");
   const retryRegistration = register.error && isRetryable(register.error)
     && !(register.error instanceof StructuredApiError && register.error.status === 429);
@@ -146,8 +137,7 @@ export function PartnerEvents({
           // A host may attach a custom form, and the backend validates required answers.
           // Without rendering those fields the button would post `{}` and such an event
           // would simply be unregisterable through this surface.
-          const schema = (event.custom_form ?? null) as CustomFormSchema | null;
-          const needsAnswers = Boolean(schema?.length);
+          const needsAnswers = hasQuestions(event.custom_form as VersionedCustomFormSchema);
           // The HOST's waiver, not this member's own space's. They are walking into
           // somebody else's premises, and there is no membership at the host to carry the
           // acceptance, so it is recorded on the registration instead.
@@ -175,22 +165,21 @@ export function PartnerEvents({
                     if (mustExpand && !open) {
                       setPhone(""); setEmail(""); setNeedsPhone(false); setNeedsEmail(false);
                       setTicketId(null); setInviteCode(""); setPromoCode("");
-                      setAnswers({});
+                      form.reset();
                       setAcceptedWaiver(null);
                       setOpenId(event.id);
                       return;
                     }
-                    register.mutate({
-                      eventId: event.id,
-                      phone: phone.trim() || undefined, email: email.trim() || undefined,
-                      ticket_type_id: open && ticketId !== null ? ticketId : undefined,
-                      invite_code: open && inviteCode ? inviteCode : undefined,
-                      promo_code: open && promoCode ? promoCode : undefined,
-                      custom_answers: open ? answers : {},
+                    if (open && !form.check()) return;
+                    register.mutate({ eventId: event.id, body: form.body({
                       host_waiver_id: waiver?.id,
                       host_waiver_version: waiver?.version,
                       host_waiver_accepted: Boolean(waiver) && !blocked,
-                    });
+                      ticket_type_id: open && ticketId !== null ? ticketId : undefined,
+                      invite_code: open && inviteCode ? inviteCode : undefined,
+                      promo_code: open && promoCode ? promoCode : undefined,
+                      phone: phone.trim() || undefined, email: email.trim() || undefined,
+                    }) });
                   }}
                 >
                   {!event.registration_open ? t`Registration closed` : mustExpand && !open ? (event.registration_requires_approval ? t`Apply…` : t`Register…`) : event.registration_requires_approval ? t`Apply` : t`Register`}
@@ -244,12 +233,7 @@ export function PartnerEvents({
                     {t`I accept ${ph({ hostName: event.host_name })}'s waiver`}</label>
                 </div>
               ) : null}
-              {schema ? (
-                <div className="mt-3">
-                  <CustomFormFields schema={schema} answers={answers} onChange={setAnswers} disabled={register.isPending}
-                    errors={answerErrors} />
-                </div>
-              ) : null}
+              {needsAnswers ? <div className="mt-3">{form.fields(register.isPending)}</div> : null}
               <ErrorText message={registrationFields.general} onRetry={retryRegistration && event.registration_open && !blocked
                 && register.variables?.eventId === event.id ? () => { if (register.variables) register.mutate(register.variables); } : undefined} />
               </Modal> : <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />}

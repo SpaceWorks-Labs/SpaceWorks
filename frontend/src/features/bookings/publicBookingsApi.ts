@@ -4,7 +4,7 @@ import type { ApiPath } from "../../generated/api";
 import { StructuredApiError, tenantMemberRequest, tenantPublicRequest } from "../../lib/api";
 import { collectPublicPages } from "../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../types/inventory";
-import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
+import type { CustomAnswers, VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { GalleryPhoto } from "../../components/ui/Gallery";
 import { useOperationId } from "../staff/eventProgramme/useOperationId";
 
@@ -19,7 +19,7 @@ export type PublicBookableSpace = {
   /** Ordered place photos (Phase 2 gallery); absent on older servers. */
   photos?: GalleryPhoto[];
   approval_mode: "instant" | "approve";
-  custom_form: CustomFormSchema;
+  custom_form: VersionedCustomFormSchema;
   show_public_availability: boolean;
   show_public_booker_names: boolean;
   /** DEFECTS-UXA B4: the space's IANA zone, from its makerspace; absent on older servers. */

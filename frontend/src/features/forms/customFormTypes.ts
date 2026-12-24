@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { FormSchemaV2, QuestionType } from "./types";
 import { visibleQuestions } from "./conditions";
+import { printableAllowed } from "./sections";
 
 export const CUSTOM_QUESTION_TYPES = [
   "short_text",
@@ -25,6 +26,22 @@ export type CustomFormQuestion = {
 
 export type CustomFormSchema = CustomFormQuestion[] | null;
 export type VersionedCustomFormSchema = CustomFormSchema | FormSchemaV2;
+
+export function isVersionedForm(schema: VersionedCustomFormSchema): schema is FormSchemaV2 {
+  return schema !== null && !Array.isArray(schema);
+}
+/** The question list of either form version: the one way to read a form's ids and labels (api-contract F3). */
+export function formQuestions(schema: VersionedCustomFormSchema | undefined): readonly { id: string; label: string }[] {
+  return schema ? isVersionedForm(schema) ? schema.questions : schema : [];
+}
+export function hasQuestions(schema: VersionedCustomFormSchema | undefined): boolean {
+  return formQuestions(schema).length > 0;
+}
+/** The questions a printed badge may show; the server applies the same rule (`forms_schema/questions.py`). */
+export function badgeQuestions(schema: VersionedCustomFormSchema | undefined): readonly { id: string; label: string }[] {
+  if (!schema || !isVersionedForm(schema)) return formQuestions(schema);
+  return schema.questions.filter(question => question.printable && printableAllowed(question) && question.visibility !== "server");
+}
 export type CustomAnswerValue = string | number | boolean | string[];
 export type CustomAnswers = Partial<Record<string, CustomAnswerValue>>;
 

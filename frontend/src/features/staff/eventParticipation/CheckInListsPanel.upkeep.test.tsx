@@ -53,3 +53,30 @@ it("offers undo after a collection and an override for a waitlisted guest", asyn
   await options.undo();
   expect(request).toHaveBeenCalledWith("/admin/events/9/checkin-lists/1/scan/55/undo/", { method: "POST", body: "{}" });
 });
+
+it("starts the next new list empty instead of keeping the last one's add-on (screens-03 F35)", async () => {
+  request.mockImplementation(async (_path: string, init?: RequestInit) => init ? {} : []);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <CheckInListsPanel eventId={9} canManage addons={[{ id: 6, name: "T-shirt" }]} /></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Shirts" } });
+  fireEvent.change(screen.getByLabelText("Only for buyers of an add-on"), { target: { value: "6" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Only after entry check-in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create list" }));
+  await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+  expect(screen.getByLabelText("Only for buyers of an add-on")).toHaveValue("");
+  expect(screen.getByRole("checkbox", { name: "Only after entry check-in" })).not.toBeChecked();
+});
+
+it("staff who manage registrations find the guest by name (screens-03 F4)", async () => {
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.includes("/registrations/?")) return { count: 1, next: null, previous: null, results: [{ id: 77, name: "Grace Hopper" }] };
+    if (path.endsWith("/scan/")) return { registration_id: 77, name: "Grace Hopper", allowed: 1, used: 1, reason: null, sent: init?.body };
+    return [row(1, 0)];
+  });
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Collect" }));
+  fireEvent.change(screen.getByLabelText("Guest"), { target: { value: "Grace" } });
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /Grace Hopper/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Record collection" }));
+  await waitFor(() => expect(request.mock.calls.some(([path, init]) => String(path).endsWith("/scan/") && JSON.parse(String(init?.body)).registration_id === 77)).toBe(true));
+});

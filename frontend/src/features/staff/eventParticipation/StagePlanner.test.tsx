@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { StagePlanner } from "./StagePlanner";
@@ -24,16 +24,17 @@ beforeEach(() => { request.mockReset(); });
 it("handles panel 404 not_found without identifying an unavailable account", async () => {
   request.mockImplementation(async path => {
     if (path === `${base}/panel/`) throw new StructuredApiError(404, { code: "not_found", detail: "Not found." });
+    if (String(path).includes("eligible-members")) return { results: [{ member_id: 42, display_name: "Asha Rao" }] };
     return [];
   });
   show();
-  fireEvent.change(screen.getByLabelText("Add by account number"), { target: { value: "42" } });
-  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.change(screen.getByLabelText("Add a reviewer"), { target: { value: "Asha" } });
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /Asha Rao/ }));
   fireEvent.click(screen.getByRole("button", { name: "Save panel" }));
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("The panel could not be saved. Check that each reviewer has an active account with access to this makerspace.");
   expect(alert).not.toHaveTextContent("42");
-  expect(screen.getByRole("checkbox", { name: "Account #42" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Asha Rao" })).toBeChecked();
 });
 
 it("clears the displayed assignment plan on 409 plan_changed and allows a fresh preview", async () => {
@@ -46,7 +47,36 @@ it("clears the displayed assignment plan on 409 plan_changed and allows a fresh 
   show();
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
   fireEvent.click(await screen.findByRole("button", { name: "Apply this plan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Apply plan" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The assignment plan changed since the preview. Preview it again.");
   expect(screen.queryByRole("button", { name: "Apply this plan" })).toBeNull();
   expect(screen.getByRole("button", { name: "Preview" })).toBeEnabled();
+});
+
+it("asks before moving applications, and a failed release repeats only the release (screens-03 F16, S2)", async () => {
+  let refuse = true;
+  request.mockImplementation(async path => {
+    if (path === `${base}/progress/`) return [{ application_id: 4, version: 7, alias: "Applicant 4A", reviews: 2, needed: 2, average: null }];
+    if (String(path).endsWith("/application-decisions/stage/")) return { id: 31, version: 1 };
+    if (String(path).endsWith("/application-decisions/release/") && refuse) { refuse = false; throw new StructuredApiError(503, { detail: "Busy." }); }
+    return [];
+  });
+  show();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Applicant 4A" }));
+  expect(screen.getByText("2 of 2 reviews")).toBeVisible();
+  const sent = (suffix: string) => request.mock.calls.filter(([path]) => String(path).endsWith(suffix));
+  fireEvent.click(screen.getByRole("button", { name: "Advance selected to the next stage" }));
+  expect(sent("/stage/")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Move to the next stage" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish moving them" }));
+  fireEvent.click(screen.getByRole("button", { name: "Move to the next stage" }));
+  await waitFor(() => expect(sent("/release/")).toHaveLength(2));
+  expect(sent("/application-decisions/stage/")).toHaveLength(1);
+});
+
+it("a failed progress list says so instead of staying empty (screens-03 F27)", async () => {
+  request.mockImplementation(async path => { if (path === `${base}/progress/`) throw new StructuredApiError(500, { detail: "Progress could not be read." }); return []; });
+  show();
+  expect(await screen.findByText("Progress could not be read.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 });

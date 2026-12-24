@@ -8,10 +8,10 @@ export const CREW_KINDS: CrewKind[] = ["organiser", "volunteer", "mentor", "judg
 export const crewKindLabel = (kind: CrewKind) =>
   ({ organiser: t`Organiser`, volunteer: t`Volunteer`, mentor: t`Mentor`, judge: t`Judge` })[kind];
 
-type Edit = { crew_role: string; kind: CrewKind | ""; staff_hidden: boolean };
+type Edit = { version: number; crew_role: string; kind: CrewKind | ""; staff_hidden: boolean };
 export type CrewRowProps = {
   row: CrewRow; kinds: boolean; pending: boolean;
-  onDecide: (approve: boolean) => void; onRemove: () => void; onSave: (changes: Record<string, unknown>) => void;
+  onDecide: (approve: boolean) => void; onRemove: () => void; onSave: (changes: Record<string, unknown>, onSaved: () => void) => void;
   /** Reordering is offered for approved crew only (the server orders by state first). */
   reorder?: { index: number; count: number; move: (to: number) => void; drag: { onDragStart: (e: DragEvent) => void; onDragOver: (e: DragEvent) => void; onDrop: (e: DragEvent) => void; onDragEnd: () => void }; dragging: boolean };
 };
@@ -19,11 +19,11 @@ export type CrewRowProps = {
 /** One crew member: kind chip, hidden flag, review buttons, the staff edit form and the reorder handles (C8). */
 export function CrewRowCard({ row, kinds, pending, onDecide, onRemove, onSave, reorder }: CrewRowProps) {
   const [edit, setEdit] = useState<Edit | null>(null);
-  const start = () => setEdit({ crew_role: row.crew_role ?? "", kind: row.kind ?? "", staff_hidden: !!row.staff_hidden });
+  const start = () => setEdit({ version: row.version, crew_role: row.crew_role ?? "", kind: row.kind ?? "", staff_hidden: !!row.staff_hidden });
   const save = () => {
     if (!edit) return;
-    onSave({ crew_role: edit.crew_role.trim(), staff_hidden: edit.staff_hidden, ...(kinds ? { kind: edit.kind || null } : {}) });
-    setEdit(null);
+    // The version seen when editing began; the form stays open, with the text, until the server has taken it.
+    onSave({ expected_version: edit.version, crew_role: edit.crew_role.trim(), staff_hidden: edit.staff_hidden, ...(kinds ? { kind: edit.kind || null } : {}) }, () => setEdit(null));
   };
   return <li draggable={!!reorder && !edit} {...(reorder && !edit ? reorder.drag : {})}
     className={`rounded-xl border bg-panel p-4 transition-opacity ${reorder?.dragging ? "border-outline opacity-60" : "border-line"}`}>

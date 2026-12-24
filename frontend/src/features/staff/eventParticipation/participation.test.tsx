@@ -8,7 +8,8 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"),
   memberRequest: request, staffRequest: request }));
 import { criteriaFrom } from "./ReviewStagesPanel";
-import { ParticipationChips } from "./RosterParticipation";
+import { clearToasts, toastStore } from "../../../components/ui/toastStore";
+import { ParticipationChips, ReacceptButton } from "./RosterParticipation";
 import { CheckInListsPanel } from "./CheckInListsPanel";
 import { eventDrawerSurfaces } from "../eventDrawerTabs";
 import { AttendanceReplyPage } from "../../events/participation/AttendanceReplyPage";
@@ -76,5 +77,15 @@ describe("the private attendance reply page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Yes, give up my place" }));
     await waitFor(() => expect(screen.getByText(/released for someone on the waitlist/)).toBeTruthy());
     expect(request).toHaveBeenLastCalledWith("/member/events/3/attendance/", expect.objectContaining({ method: "POST" }));
+  });
+});
+
+describe("ReacceptButton", () => {
+  it("says the person was accepted again, and that a payment is due (screens-03 F32)", async () => {
+    clearToasts();
+    request.mockResolvedValue({ status: "registered", payment_due: true });
+    render(<ReacceptButton eventId={3} row={{ id: 8, status: "rejected" } as Parameters<typeof ReacceptButton>[0]["row"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Re-accept" }));
+    await waitFor(() => expect(toastStore.snapshot().map(row => row.message)).toEqual(["Accepted again. Their payment is due."]));
   });
 });

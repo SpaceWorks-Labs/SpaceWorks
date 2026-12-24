@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -6,6 +6,8 @@ import { staffRequest } from "../../../lib/api";
 import { Card, StatusBadge } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { eventErrorText } from "../eventUi";
+import { RegistrationPicker } from "../eventPickers";
+import type { PickerOption } from "../AsyncSearchPicker";
 import { adminBase, useStaffCommand, type CheckInList, type ListEligibility } from "./api";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -17,7 +19,8 @@ export const LIST_REASONS = (): Record<string, string> => ({
 
 /** "12 collected by 9 of 40 guests": the counts the server keeps per list (undone collections never count). */
 export function listCounts(list: CheckInList) {
-  return t`${ph({ collected: list.collected })} collected by ${ph({ collectedPeople: list.collected_people ?? list.collected })} of ${ph({ eligible: list.eligible ?? 0 })} guests`;
+  return plural(ph({ eligible: list.eligible ?? 0 }), { one: `${ph({ collected: list.collected })} collected by ${ph({ collectedPeople: list.collected_people ?? list.collected })} of # guest`,
+    other: `${ph({ collected: list.collected })} collected by ${ph({ collectedPeople: list.collected_people ?? list.collected })} of # guests` });
 }
 
 type Props = { eventId: number; list: CheckInList; canManage: boolean; first: boolean; last: boolean; onMove: (direction: -1 | 1) => void; moving: boolean };
@@ -30,6 +33,7 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
   const client = useQueryClient();
   const command = useStaffCommand<CheckInList>(eventId), scan = useStaffCommand<ListEligibility>(eventId);
   const [open, setOpen] = useState(false), [registration, setRegistration] = useState("");
+  const [person, setPerson] = useState<PickerOption | null>(null);
   const [result, setResult] = useState<ListEligibility | null>(null), [checked, setChecked] = useState(false);
   // Read-only eligibility check: answers "may they collect, and how often so far" without recording anything.
   const lookup = useMutation({ mutationFn: () => staffRequest<ListEligibility>(
@@ -70,8 +74,11 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
     </div>
     {command.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(command.error)}</p> : null}
     {open && !list.archived ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); collect(); }}>
-      <label className="grid gap-1 text-sm text-ink">{t`Registration number`}<input className="desk-input" inputMode="numeric" required value={registration}
-        onChange={e => { setRegistration(e.target.value.replace(/\D/g, "")); setResult(null); scan.reset(); }} /></label>
+      {/* The guest list is open only to staff who manage registrations; desk staff type the number on the badge. */}
+      {canManage ? <RegistrationPicker eventId={eventId} label={t`Guest`} value={person} onChange={next => {
+        setPerson(next); setRegistration(next ? String(next.id) : ""); setResult(null); scan.reset(); }} />
+      : <label className="grid gap-1 text-sm text-ink">{t`Registration number`}<input className="desk-input" inputMode="numeric" required value={registration}
+        onChange={e => { setRegistration(e.target.value.replace(/\D/g, "")); setResult(null); scan.reset(); }} /></label>}
       <button type="button" className="desk-button" disabled={!registration || lookup.isPending} onClick={check}>{t`Check first`}</button>
       <button type="submit" className="desk-button" disabled={!registration || scan.isPending}>{t`Record collection`}</button>
       {scanCode === "waitlisted" ? <button type="button" className="desk-button-primary" disabled={scan.isPending} onClick={() => collect(true)}>{t`Let them collect anyway`}</button> : null}

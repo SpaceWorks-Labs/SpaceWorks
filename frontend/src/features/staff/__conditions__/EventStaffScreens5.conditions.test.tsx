@@ -138,7 +138,7 @@ describe("check-in list row", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff-event-participation", 5] }));
   });
   it("Check first reads without recording, then Record collection posts the registration", async () => {
-    row();
+    row({}, undefined, false);
     fireEvent.click(screen.getByRole("button", { name: "Collect" }));
     fireEvent.change(screen.getByLabelText("Registration number"), { target: { value: "31" } });
     fireEvent.click(screen.getByRole("button", { name: "Check first" }));
@@ -149,7 +149,7 @@ describe("check-in list row", () => {
     expect(JSON.parse(writes()[0][1].body)).toMatchObject({ registration_id: 31 });
   });
   it("a waitlisted guest is refused in words and offered an explicit override", async () => {
-    row({}, () => Promise.reject(new StructuredApiError(409, { detail: "x", code: "waitlisted" })));
+    row({}, () => Promise.reject(new StructuredApiError(409, { detail: "x", code: "waitlisted" })), false);
     fireEvent.click(screen.getByRole("button", { name: "Collect" }));
     fireEvent.change(screen.getByLabelText("Registration number"), { target: { value: "31" } });
     fireEvent.click(screen.getByRole("button", { name: "Record collection" }));
@@ -162,7 +162,7 @@ describe("check-in list row", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A collection is in progress on this list.");
   });
   it("Record collection is sent once while the first is in flight", async () => {
-    row({}, () => new Promise(() => undefined));
+    row({}, () => new Promise(() => undefined), false);
     fireEvent.click(screen.getByRole("button", { name: "Collect" }));
     fireEvent.change(screen.getByLabelText("Registration number"), { target: { value: "31" } });
     fireEvent.click(screen.getByRole("button", { name: "Record collection" }));

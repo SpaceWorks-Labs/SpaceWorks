@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CrewRowCard } from './CrewRowCard';
 import type { CrewRow } from './api';
 
@@ -24,7 +24,7 @@ describe('crew row (C8/C13)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Kind' }), { target: { value: 'judge' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Hide from the public crew section/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(save).toHaveBeenCalledWith({ crew_role: 'AV desk', staff_hidden: true, kind: 'judge' });
+    expect(save).toHaveBeenCalledWith({ expected_version: 2, crew_role: 'AV desk', staff_hidden: true, kind: 'judge' }, expect.any(Function));
   });
 
   it('never sends a kind while crew kinds are off, and marks hidden crew', () => {
@@ -34,7 +34,21 @@ describe('crew row (C8/C13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.queryByRole('combobox', { name: 'Kind' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(save).toHaveBeenCalledWith({ crew_role: 'Door', staff_hidden: true });
+    expect(save).toHaveBeenCalledWith({ expected_version: 2, crew_role: 'Door', staff_hidden: true }, expect.any(Function));
+  });
+
+  it('keeps the form and the version it was opened with until the server has saved (screens-03 F33)', () => {
+    const save = vi.fn();
+    const { rerender } = render(<ul><CrewRowCard row={row} kinds onSave={save} {...props} /></ul>);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Role' }), { target: { value: 'AV desk' } });
+    // A colleague's newer copy arrives while this form is open.
+    rerender(<ul><CrewRowCard row={{ ...row, version: 5, crew_role: 'Stage' }} kinds onSave={save} {...props} /></ul>);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(save.mock.calls[0][0]).toMatchObject({ expected_version: 2, crew_role: 'AV desk' });
+    expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('AV desk');
+    act(() => save.mock.calls[0][1]());
+    expect(screen.queryByRole('textbox', { name: 'Role' })).toBeNull();
   });
 
   it('moves with the keyboard arrows and disables the edge moves', () => {

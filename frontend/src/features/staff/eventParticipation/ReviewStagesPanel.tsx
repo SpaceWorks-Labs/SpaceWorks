@@ -1,6 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Card, ErrorText, StatusBadge } from "../../../components/ui";
+import { Card, ErrorBlock, ErrorText, StatusBadge } from "../../../components/ui";
 import { StagePlanner } from "./StagePlanner";
 import { useStaffCommand, useStaffQuery, type Stage } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -36,7 +36,7 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
   } }, { onSuccess: () => setName("") });
   const move = (stage: Stage, state: Stage["state"]) => command.mutate({ suffix: `/application-stages/${stage.id}/`,
     method: "PATCH", idempotent: true, body: { expected_version: stage.version, state } });
-  if (stages.error) return <ErrorText message={stages.error.message} />;
+  if (stages.error) return <ErrorBlock error={stages.error} resource={t`Review stages`} onRetry={() => void stages.refetch()} />;
   return <section className="grid gap-4" aria-labelledby="review-stages-heading">
     <header className="grid gap-1">
       <h3 id="review-stages-heading" className="text-lg font-semibold text-ink">{t`Review stages`}</h3>
@@ -49,7 +49,9 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-0.5">
           <p className="font-semibold text-ink">{stage.position}. {stage.name}</p>
-          <p className="text-sm text-muted">{plural(ph({ reviewsPerApplication: stage.reviews_per_application }), { one: `# review each · ${ph({ criteriaCount: stage.criteria.length })} criteria`, other: `# reviews each · ${ph({ criteriaCount: stage.criteria.length })} criteria` })}{stage.blind ? t` · blind` : ""} {t` · ${ph({ standing: stage.standing })} waiting · panel of ${ph({ panelCount: stage.panel.length })}`}</p>
+          <p className="text-sm text-muted">{[plural(ph({ reviewCount: stage.reviews_per_application }), { one: "# review each", other: "# reviews each" }),
+            plural(ph({ criterionCount: stage.criteria.length }), { one: "# criterion", other: "# criteria" }), stage.blind ? t`Blind` : "",
+            t`${ph({ standing: stage.standing })} waiting`, plural(ph({ reviewerCount: stage.panel.length }), { one: "# reviewer", other: "# reviewers" })].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {stage.frozen ? <StatusBadge status="locked" label={t`Criteria fixed`} /> : null}

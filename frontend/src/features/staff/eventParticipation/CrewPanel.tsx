@@ -1,8 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Card, ErrorText } from "../../../components/ui";
+import { Card, ErrorBlock, ErrorText } from "../../../components/ui";
 import { useStaffCommand, useStaffQuery, type Catering, type CrewKind, type CrewRow, type Switches } from "./api";
 import { CREW_KINDS, CrewRowCard, crewKindLabel } from "./CrewRowCard";
+import type { PickerOption } from "../AsyncSearchPicker";
+import { SpaceMemberPicker } from "../eventPickers";
 import { useCrewOrder } from "./useCrewOrder";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -20,10 +22,10 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
   const catering = useStaffQuery<Catering>(eventId, "/crew/catering/");
   const switches = useStaffQuery<Switches>(eventId, "/participation-settings/");
   const command = useStaffCommand<CrewRow>(eventId), save = useStaffCommand<Switches>(eventId), reorder = useStaffCommand<CrewRow[]>(eventId);
-  const [member, setMember] = useState(""), [role, setRole] = useState(""), [newKind, setNewKind] = useState<CrewKind | "">("");
+  const [member, setMember] = useState<PickerOption | null>(null), [role, setRole] = useState(""), [newKind, setNewKind] = useState<CrewKind | "">("");
   const toggle = (key: keyof Switches, value: boolean) =>
     save.mutate({ suffix: "/participation-settings/", method: "PATCH", body: { [key]: value } });
-  const error = roster.error ?? command.error ?? save.error ?? reorder.error;
+  const error = command.error ?? save.error ?? reorder.error;
   const rows = roster.data ?? [];
   const waiting = rows.filter(row => row.state === "applied");
   const order = useCrewOrder(rows.filter(row => row.state === "approved"),
@@ -31,7 +33,7 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
   const card = (row: CrewRow, index?: number) => <CrewRowCard key={row.id} row={row} kinds={kinds} pending={command.isPending || reorder.isPending}
     onDecide={approve => command.mutate({ suffix: `/crew/${row.id}/decide/`, body: { approve, expected_version: row.version } })}
     onRemove={() => command.mutate({ suffix: `/crew/${row.id}/remove/` })}
-    onSave={changes => command.mutate({ suffix: `/crew/${row.id}/`, method: "PATCH", body: { expected_version: row.version, ...changes } })}
+    onSave={(changes, onSaved) => command.mutate({ suffix: `/crew/${row.id}/`, method: "PATCH", body: changes }, { onSuccess: onSaved })}
     reorder={index === undefined || filtered ? undefined : order.handles(row, index)} />;
   return <section className="grid gap-4" aria-labelledby="crew-heading">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -43,6 +45,7 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
         <select className="desk-input min-h-11" value={kind} onChange={e => setKind(e.target.value as CrewKind | "")}>
           <option value="">{t`Every kind`}</option>{CREW_KINDS.map(value => <option key={value} value={value}>{crewKindLabel(value)}</option>)}</select></label> : null}
     </header>
+    <ErrorBlock error={roster.error} resource={t`Crew`} onRetry={() => void roster.refetch()} />
     {error ? <ErrorText message={error.message} /> : null}
     {switches.data ? <Card><fieldset className="grid gap-1">
       <legend className="text-sm font-semibold text-ink">{t`Sign-up link`}</legend>
@@ -61,9 +64,9 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
       <LiveStatus className="sr-only">{order.announcement}</LiveStatus>
     </div> : null}
     <Card><form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault();
-      command.mutate({ suffix: "/crew/", body: { member_id: Number(member), crew_role: role, ...(kinds && newKind ? { kind: newKind } : {}) } },
-        { onSuccess: () => { setMember(""); setRole(""); setNewKind(""); } }); }}>
-      <label className="grid gap-1 text-sm text-ink">{t`Account number`}<input className="desk-input" inputMode="numeric" required value={member} onChange={e => setMember(e.target.value.replace(/\D/g, ""))} /></label>
+      command.mutate({ suffix: "/crew/", body: { member_id: member?.id, crew_role: role, ...(kinds && newKind ? { kind: newKind } : {}) } },
+        { onSuccess: () => { setMember(null); setRole(""); setNewKind(""); } }); }}>
+      <SpaceMemberPicker eventId={eventId} label={t`Person`} value={member} onChange={setMember} />
       <label className="grid gap-1 text-sm text-ink">{t`Role (optional)`}<input className="desk-input" maxLength={60} value={role} onChange={e => setRole(e.target.value)} placeholder={t`Door, AV, mentor`} /></label>
       {kinds ? <label className="grid gap-1 text-sm text-ink">{t`Kind (optional)`}<select className="desk-input" value={newKind} onChange={e => setNewKind(e.target.value as CrewKind | "")}>
         <option value="">{t`No kind`}</option>{CREW_KINDS.map(value => <option key={value} value={value}>{crewKindLabel(value)}</option>)}</select></label> : null}

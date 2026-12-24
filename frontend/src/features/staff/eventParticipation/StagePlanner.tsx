@@ -1,9 +1,11 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { ErrorText } from "../../../components/ui";
+import { ActionControl, ErrorBlock, ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { commandErrorText } from "../../events/programmeCommandErrors";
 import { useEventStaffGrants } from "../eventStaffGrantsApi";
+import { SpaceMemberPicker } from "../eventPickers";
+import { toast } from "../../../components/ui/toastStore";
 import { useStaffCommand, useStaffQuery, type Plan, type ProgressRow, type Stage } from "./api";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -18,18 +20,25 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
   const planner = useStaffCommand<Plan>(eventId);
   const progress = useStaffQuery<ProgressRow[]>(eventId, `/application-stages/${stage.id}/progress/`);
   const [chosen, setChosen] = useState<number[]>(stage.panel.map(row => row.reviewer_id));
-  const [manual, setManual] = useState(""), [seed, setSeed] = useState(stage.assignment_seed);
+  const [added, setAdded] = useState<ReadonlyMap<number, string>>(new Map()), [seed, setSeed] = useState(stage.assignment_seed);
   const [strategy, setStrategy] = useState(stage.assignment_strategy), [plan, setPlan] = useState<Plan | null>(null);
   const [advancing, setAdvancing] = useState<number[]>([]);
   const decisions = useStaffCommand<{ id: number; version: number }>(eventId);
-  const advance = () => decisions.mutate({ suffix: "/application-decisions/stage/", idempotent: true, body: {
+  // A batch that was staged but not released still holds these applications, so staging them again is refused: only the release is repeated.
+  const [staged, setStaged] = useState<{ id: number; version: number; count: number } | null>(null);
+  const release = (batch: { id: number; version: number; count: number }) => decisions.mutate({ suffix: "/application-decisions/release/", idempotent: true,
+    body: { expected_version: batch.version, batch_id: batch.id } }, { onSuccess: () => { setStaged(null); setAdvancing([]);
+    toast(plural(ph({ count: batch.count }), { one: "# application moved to the next stage.", other: "# applications moved to the next stage." })); } });
+  const advance = () => staged ? release(staged) : decisions.mutate({ suffix: "/application-decisions/stage/", idempotent: true, body: {
     expected_version: 0, decisions: (progress.data ?? []).filter(row => advancing.includes(row.application_id)).map(row => ({
       application_id: row.application_id, expected_version: row.version, outcome: "advance", reason_code: "stage_review",
-      stage_id: stage.id })) } }, { onSuccess: batch => decisions.mutate({ suffix: "/application-decisions/release/",
-    idempotent: true, body: { expected_version: batch.version, batch_id: batch.id } }, { onSuccess: () => setAdvancing([]) }) });
+      stage_id: stage.id })) } }, { onSuccess: batch => {
+      const next = { id: batch.id, version: batch.version, count: advancing.length };
+      setStaged(next); release(next); } });
+  const moving = staged?.count ?? advancing.length;
   const people = new Map<number, string>(stage.panel.map(row => [row.reviewer_id, row.label]));
-  (grants.data?.results ?? []).forEach(row => { if (!people.has(row.user)) people.set(row.user, `Event team member #${row.user}`); });
-  chosen.forEach(id => { if (!people.has(id)) people.set(id, `Account #${id}`); });
+  (grants.data?.results ?? []).forEach(row => { if (!people.has(row.user)) people.set(row.user, row.user_name || t`Event team member ${ph({ user: row.user })}`); });
+  chosen.forEach(id => { if (!people.has(id)) people.set(id, added.get(id) ?? t`Reviewer ${id}`); });
   const toggle = (id: number, on: boolean) => setChosen(on ? [...chosen, id] : chosen.filter(value => value !== id));
   const panelPath = `/application-stages/${stage.id}/panel/`;
   const savePanel = () => command.mutate({ suffix: panelPath, method: "PUT", idempotent: true,
@@ -54,9 +63,8 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
       {[...people].map(([id, label]) => <label key={id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="checkbox" checked={chosen.includes(id)} onChange={e => toggle(id, e.target.checked)} />{label}</label>)}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm text-ink">{t`Add by account number`}<input className="desk-input" inputMode="numeric" value={manual} onChange={e => setManual(e.target.value.replace(/\D/g, ""))} /></label>
-        <button type="button" className="desk-button" disabled={!manual} onClick={() => {
-          const id = Number(manual); if (id && !chosen.includes(id)) setChosen([...chosen, id]); setManual(""); }}>{t`Add`}</button>
+        <SpaceMemberPicker eventId={eventId} label={t`Add a reviewer`} value={null} onChange={person => { if (!person) return;
+          setAdded(new Map([...added, [person.id, person.label]])); if (!chosen.includes(person.id)) setChosen([...chosen, person.id]); }} />
         <button type="button" className="desk-button" disabled={command.isPending} onClick={savePanel}>{t`Save panel`}</button>
       </div>
     </fieldset>
@@ -69,22 +77,26 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
         <button type="button" className="desk-button" disabled={planner.isPending} onClick={preview}>{t`Preview`}</button>
       </div>
       {plan ? <LiveStatus as="div" className="grid gap-2">
-        <p className="text-sm text-ink">{t`${ph({ pairsCount: plan.pairs.length })} new assignments for ${ph({ applications: plan.applications })} applications`}{plan.deficits.length ? t`; ${ph({ deficitsCount: plan.deficits.length })} still short of reviewers` : ""}.</p>
-        <button type="button" className="desk-button justify-self-start" disabled={command.isPending || !plan.pairs.length}
-          onClick={apply}>{t`Apply this plan`}</button>
+        <p className="text-sm text-ink">{t`New assignments: ${ph({ pairsCount: plan.pairs.length })}. Applications: ${ph({ applications: plan.applications })}.`}{plan.deficits.length ? ` ${plural(ph({ deficitsCount: plan.deficits.length }), {
+          one: "# application is still short of reviewers.", other: "# applications are still short of reviewers." })}` : ""}</p>
+        <ActionControl className="justify-self-start" action={{ label: t`Apply this plan`, disabled: command.isPending || !plan.pairs.length, onClick: () => { apply(); },
+          confirm: { title: t`Apply this plan?`, message: t`The reviewers get these applications to review.`, confirmLabel: t`Apply plan` } }} />
       </LiveStatus> : null}
     </div>
     <div className="grid gap-1">
       <p className="text-sm font-semibold text-ink">{t`Progress`}</p>
+      <ErrorBlock error={progress.error} onRetry={() => void progress.refetch()} />
       {progress.data?.length === 0 ? <p className="text-sm text-muted">{t`No applications are waiting in this stage.`}</p> : null}
       <ul className="grid gap-1">{progress.data?.map(row => <li key={row.application_id} className="flex flex-wrap justify-between gap-2 text-sm text-ink">
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={advancing.includes(row.application_id)}
           onChange={e => setAdvancing(e.target.checked ? [...advancing, row.application_id]
             : advancing.filter(id => id !== row.application_id))} />{row.alias}</label>
-        <span className="text-muted">{row.reviews} of {row.needed} reviews
-          {row.average !== null ? t` · average ${ph({ average: row.average })}` : ""}</span></li>)}</ul>
-      <button type="button" className="desk-button justify-self-start" disabled={!advancing.length || decisions.isPending}
-        onClick={advance}>{t`Advance selected to the next stage`}</button>
+        <span className="text-muted">{row.average !== null ? t`${ph({ reviews: row.reviews })} of ${ph({ needed: row.needed })} reviews · average ${ph({ average: row.average })}`
+          : t`${ph({ reviews: row.reviews })} of ${ph({ needed: row.needed })} reviews`}</span></li>)}</ul>
+      {staged && decisions.error ? <p className="text-sm text-warn-ink">{t`These applications are ready to move, but the last step failed. Try it again.`}</p> : null}
+      <ActionControl className="justify-self-start" action={{ label: staged ? t`Finish moving them` : t`Advance selected to the next stage`, disabled: !moving || decisions.isPending, onClick: advance,
+        confirm: { title: plural(ph({ moving }), { one: "Move # application to the next stage?", other: "Move # applications to the next stage?" }),
+          message: t`This happens at once and applicants can see it. It cannot be taken back here.`, confirmLabel: t`Move to the next stage` } }} />
     </div>
   </div>;
 }

@@ -4,6 +4,7 @@ from apps.accounts.reauthentication_permissions import RecentReauthenticationMix
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, OpenApiParameter, PolymorphicProxySerializer
 from apps.admin_api.member_request_filters import request_search as _request_search
+from apps.admin_api.member_roster_filters import _more_roster_filters  # noqa: F401  (imported from here by member_register_filters)
 from apps.admin_api.list_options import LIST_PARAMETERS, ORDER_PAGE_PARAMETERS, choice_filter, identity_filter, order_list
 from apps.admin_api.serializers_member_list import MembershipListResponseSerializer, MembershipRequestListResponseSerializer
 from rest_framework import status
@@ -76,27 +77,6 @@ def _admission_context(actor, rows):
         actor, rbac.Action.VIEW_FINANCE, Payment.SubjectType.MEMBERSHIP_REQUEST,
         [row.pk for row in rows],
     )}
-
-
-def _more_roster_filters(queryset, params):
-    """Decision 242 (PE4): name/email search, role, account standing and join-date filters."""
-    from django.db.models import Q
-    if term := (params.get("q") or "").strip():
-        queryset = queryset.filter(
-            Q(user__username__icontains=term) | Q(user__first_name__icontains=term)
-            | Q(user__last_name__icontains=term) | Q(user__email__icontains=term))
-    if (role_id := ascii_int(params.get("role"))) is not None:
-        queryset = queryset.filter(Q(assigned_role_id=role_id) | Q(additional_roles__role_id=role_id)).distinct()
-    if params.get("standing") in ("active", "restricted", "suspended"):
-        queryset = queryset.filter(user__access_status=params["standing"])
-    for key, lookup in (("joined_after", "created_at__date__gte"), ("joined_before", "created_at__date__lte")):
-        if params.get(key):
-            try:
-                from datetime import date
-                queryset = queryset.filter(**{lookup: date.fromisoformat(params[key])})
-            except ValueError as exc:
-                raise ValidationError({key: gettext("Use an ISO 8601 date.")}) from exc
-    return queryset
 
 
 class AdminMembershipRosterView(APIView):

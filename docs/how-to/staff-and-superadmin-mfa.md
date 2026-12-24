@@ -25,10 +25,10 @@ Two-step sign-in (MFA) uses an authenticator app (TOTP) or a passkey. It is **ma
 
 ## See who is not enrolled yet
 
-On the server:
+On the server, from the install folder:
 
 ```bash
-python manage.py staff_mfa_readiness
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py staff_mfa_readiness
 ```
 
 It lists elevated accounts with no second factor, per space, and their reset path.
@@ -38,29 +38,44 @@ It lists elevated accounts with no second factor, per space, and their reset pat
 A Space Manager or platform admin can start a reset from **Staff & roles**. From the server, a superadmin can run:
 
 ```bash
-python manage.py reset_mfa <username> --reason "Lost phone, identity checked in person"
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reset_mfa <username> --reason "Lost phone, identity checked in person"
 ```
 
-The reason (3 to 300 characters) is audited.
+The reason (3 to 300 characters) is audited. It works for people, not for the platform administrator account.
 
 ## A superadmin is locked out
 
-If the only superadmin loses their authenticator, run on the server:
+Run these on the server, from the install folder. They are for the platform administrator account.
 
-```bash
-python manage.py recover_superadmin <username> --reset-mfa
-```
+1. **Lost authenticator?** Sign in with one of the recovery codes you saved. Each works once. No codes left? Remove the
+   authenticator from the account. Put your username in place of `admin`:
 
-It discards the lost authenticator; the account then signs in with its password until it enrols again. Add `--password` to set one explicitly; without it the command generates one.
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -c 'from apps.accounts.models import User; from apps.accounts.mfa_recovery import reset_superadmin_mfa; reset_superadmin_mfa(User.objects.get(username="admin"))'
+   ```
+
+   **You should see** no error. Sign in with your password, then set up the authenticator again. The change is audited.
+2. **Forgot the password?** Set a new one. The command asks for it twice and shows nothing while you type:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py changepassword <username>
+   ```
+3. **Too many wrong tries?** Clear the lock:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py axes_reset_username <username>
+   ```
+
+> **Note** `recover_superadmin` works only right after a disaster restore. At any other time it stops with `The deployment is not quarantined.` and changes nothing. See [Sign in after a restore](../runbooks/restore.md#sign-in-after-a-restore).
 
 ## Sign-in blocks and IP rules
 
 The same host tooling can list or lift automatic sign-in blocks:
 
 ```bash
-python manage.py login_security --list
-python manage.py login_security --unblock <ip>
-python manage.py login_security --allow <cidr> --note "Office"
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --list
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --unblock <ip>
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --allow <cidr> --note "Office"
 ```
 
 > **Warning** Do not turn platform MFA off to fix one person's lockout. Reset that person instead; the audit log records who did it and why.

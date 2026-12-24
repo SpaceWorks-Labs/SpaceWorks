@@ -12,30 +12,157 @@ Decide how much is damaged. Restoring more than you need loses the work done sin
 | An update went wrong | [A failed upgrade](failed-upgrade.md) |
 | The whole server or database | The disaster restore below |
 
-Before a disaster restore, make sure you have the archive, its platform age identity and the same `.env` keys. Without
-the keys, encrypted fields stay unreadable.
+Do not delete anything on the damaged server yet. If it still starts, leave it as it is.
 
 ## What to do
 
-1. Install the same release, or a newer one, with the same `.env` keys.
-2. Put the platform age identity on the server for this run only (`BACKUP_AGE_IDENTITY_FILE`).
-3. Start the restore. Use the full path of the install directory.
+These are the steps for a **disaster restore**: the whole server, or its whole database. Take them one at a time. Each
+one says what you should see. If you see something else, stop there and read
+[Get help when](#get-help-when).
+
+### What you need
+
+| You need | Where it is |
+| --- | --- |
+| The backup file, ending in `.tar.age` | Downloaded earlier, or in your offsite bucket. To fetch it, see [Bring a copy back](../how-to/offsite-backups.md#bring-a-copy-back-to-a-new-server). |
+| `spaceworks-age-identity.txt` | Your own copy of the platform key. See [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server). |
+| `spaceworks-env.txt` | Your own copy of the old server's `.env`. |
+| `spaceworks-restore-key.txt` | Your own copy of the restore key. Without it the whole server still comes back, but older backups of a single space cannot be opened. |
+| The release the backup was made with | Your own copy of `.spaceworks-version`, such as `1.0.0-main.7.abcdef012345`. |
+
+Without the platform key the backup cannot be opened, by you or by anyone else.
+
+**Still on the same server, and it runs?** Put `spaceworks-age-identity.txt` and the backup file in your home folder,
+then start at step 4.
+
+### Prepare a new server
+
+1. **Install the exact release the backup was made with**, on an empty Linux server. A newer one is refused. Put your
+   release in place of the example:
 
    ```bash
-   sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username>
+   curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh -s -- --version 1.0.0-main.7.abcdef012345
    ```
 
-   For a restore already requested in the console, use its ID:
+   Give the same web address as before, and point your domain at this server first. The makerspace name and the areas
+   do not matter: the restore replaces them.
+
+   **You should see** `SpaceWorks <release> is installed and running.` Write down the admin username it shows.
+
+2. **Copy your four files to the new server.** Run this on your own computer:
 
    ```bash
-   sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
+   scp spaceworks-age-identity.txt spaceworks-restore-key.txt spaceworks-env.txt archive.tar.age you@your-server:
    ```
-4. The server opens in quarantine. A superadmin reviews the restore and accepts it before normal work resumes. See
-   [The recovery gate is closed](recovery-gate.md).
-5. Remove the age identity from the server.
 
-The restore takes its own snapshot first and puts it back if a step fails. If it is interrupted, run the same command
-again. The full procedure, including an outside database, is in [Backup and restore](../backup-and-restore.md#restore).
+3. **Give the new server the old server's signing pair and restore key.** Run this on the new server:
+
+   ```bash
+   cd /opt/spaceworks
+   cp -p .env .env.before-restore
+   sed -i '/^BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY=/d; /^BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=/d; /^TENANT_MIGRATION_AGE_RECIPIENT=/d' .env
+   { echo; grep -E '^(BACKUP_ARCHIVE_(SIGNING_PRIVATE|VERIFY_PUBLIC)_KEY|TENANT_MIGRATION_AGE_RECIPIENT)=' ~/spaceworks-env.txt; } >> .env
+   sudo install -m 440 -o root -g 10001 ~/spaceworks-restore-key.txt /var/lib/spaceworks/ops/restore-key/identity.txt
+   grep -cE '^(BACKUP_ARCHIVE_|TENANT_MIGRATION_AGE_RECIPIENT=)' .env
+   bash scripts/apply-settings.sh
+   ```
+
+   **You should see** `3`, and at the end a line that starts with `[Space Works settings] Control plane:`. You do not
+   copy the other keys: they are inside the backup and the next step puts them back.
+
+### Restore
+
+4. **Start the restore.** Use the full path of the install folder. The username is the admin of **this** server, from
+   step 1:
+
+   ```bash
+   sudo env BACKUP_AGE_IDENTITY_FILE="$HOME/spaceworks-age-identity.txt" python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup /opt/spaceworks "$HOME/archive.tar.age" admin
+   ```
+
+   It can take from a few minutes to more than an hour. Do not close the window.
+
+   **You should see**, near the end, `Restore completed in quarantine` and then `Restore supervisor completed.` The
+   website now lets nobody in. That is expected; go on with the next part.
+
+   If you started a restore in the console instead, run it with its ID:
+
+   ```bash
+   sudo env BACKUP_AGE_IDENTITY_FILE="$HOME/spaceworks-age-identity.txt" python3 -I /usr/local/lib/spaceworks/recovery/run.py restore /opt/spaceworks <restore-uuid>
+   ```
+
+   | If it stops with | Do this |
+   | --- | --- |
+   | `archive and target source builds differ` | This server has another release than the backup. Install the exact release from step 1. |
+   | `Restore-blocking setting preflight failed:` and some names | Copy the lines with those names from `spaceworks-env.txt` into `.env`, run `bash scripts/apply-settings.sh`, and start step 4 again. |
+   | `The age identity is missing or not canonical.` | The path to `spaceworks-age-identity.txt` is wrong. |
+   | `Another backup, restore, verification, or update is running.` | Wait for it to end, then start step 4 again. |
+   | `Recover the interrupted environment first` | Run step 4 with `import-backup /opt/spaceworks --recover-environment` in place of the file and username, then run step 4 again. |
+
+### Sign in after a restore
+
+After a disaster restore every old password, session, API client and device key has stopped working, on purpose. Nobody
+can sign in until you do this:
+
+5. **Make a new password for the superadmin.** The username is the one from the **old** server now:
+
+   ```bash
+   cd /opt/spaceworks
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_superadmin <username> --reset-mfa
+   ```
+
+   **You should see** `Recovered superadmin: <username>` and `One-time displayed password:` with a password. Copy it
+   now; it is not shown again. `--reset-mfa` clears the old authenticator, because a second step cannot be checked until
+   the quarantine is lifted.
+
+   Forgot the username? This lists the superadmins:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select username from accounts_user where is_superuser"'
+   ```
+
+6. **Sign in** at `https://<your-address>/admin` with that username and password.
+
+   **You should see** a page headed **Recovery quarantine**, with the title **Staff access is paused**. The control panel
+   (`/control/`) stays closed until the next step is done.
+
+7. Read the risk text, tick **I reviewed the restore report where one exists and accept this exact residual risk.** and
+   press **Lift quarantine**.
+
+   **You should see** the normal console.
+
+8. **Start the background services.** The restore leaves them stopped, so no email, reminder or backup goes out yet:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled up -d --no-deps worker beat live
+   bash scripts/spaceworks-compose.sh bundled ps
+   ```
+
+   **You should see** `worker`, `beat` and `live` as `Up`. If you chose to run without Redis, leave out `worker`. The end
+   of step 4 names the services your server has, after `before starting:`.
+
+### Finish
+
+9. Set up two-step sign-in again for this account, and choose a password of your own.
+10. Tell everyone to press **Forgot password?** once. Their old passwords do not work.
+11. Connect again what holds its own key: API clients, displays, devices and kiosk stations.
+12. **Only on a new server,** let it make backups again, then copy its keys off the server, because it has a new platform
+    key:
+
+    ```bash
+    MAKERSPACE_IMAGE_TAG="$(cat .spaceworks-version)" bash scripts/init-host-orchestration.sh
+    ```
+
+    Then open **Platform > Data & recovery > Backup & restore**, choose **Whole platform** and press
+    **Create full deployment archive**. After that, follow [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server).
+13. Remove the files you no longer need from this server:
+
+    ```bash
+    rm ~/spaceworks-age-identity.txt ~/spaceworks-restore-key.txt ~/spaceworks-env.txt ~/archive.tar.age
+    ```
+
+The restore takes its own snapshot first and puts it back if a step fails. An outside database needs the
+[owner login and a confirmation](../backup-and-restore.md#disaster-restore-outside-database-supabase-neon-rds-and-similar)
+as well.
 
 ### A moved space failed to import
 
@@ -46,7 +173,7 @@ has the space. Fix the cause and start the import again. See
 ## Confirm it worked
 
 `GET /api/v1/health/readiness/` answers 200. Sign in, open a loan, an event and a payment receipt, and check that an
-uploaded file opens.
+uploaded file opens. Send yourself a **Forgot password?** email: when it arrives, the background services work too.
 
 ## Get help when
 

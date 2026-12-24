@@ -10,6 +10,7 @@ Every guide in this repository, grouped by what you are trying to do. New here? 
 | **New to Space Works** | [What Space Works is](guide/overview.md) | [Getting started](guide/getting-started.md), [Glossary](guide/glossary.md), [FAQ and troubleshooting](guide/faq.md) |
 | **Installing it** | [Choose a hosting method](hosting/index.md) | [Quick install](hosting/quick-install.md), then [Set up your first makerspace](tutorials/first-makerspace.md) |
 | **Running the server** | [Upgrade safely](how-to/upgrade-safely.md) | [Backups](hosting/backups.md), [Security hardening](hosting/security.md), [Reference](reference/index.md), [Capacity](systems-capacity.md) |
+| **My site is broken** | [My site is broken](my-site-is-broken.md) | [Runbooks](runbooks/README.md), [A superadmin is locked out](how-to/staff-and-superadmin-mfa.md#a-superadmin-is-locked-out) |
 | **Running a space** | [Space Manager guide](user-guides/space-manager.md) | [Tutorials](tutorials/overview.md), [How-to guides](how-to/index.md), [In-app settings map](reference/configuration.md) |
 | **Staff with a role** | [User guides, one per role](user-guides/overview.md) | [Roles and permissions](reference/permissions.md) |
 | **A member or visitor** | [Member guide](user-guides/member.md) | The **Help** link in the app, in English and German |

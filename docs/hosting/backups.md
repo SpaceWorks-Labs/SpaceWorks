@@ -34,9 +34,87 @@ flowchart LR
 
 - Your **`.env` and keys.** The archive holds ciphertext. Keep an independent copy of `.env` off the server:
   without `API_CLIENT_ENC_KEY`, `PII_MASTER_KEY` and the other keys, encrypted fields cannot be read.
-- The **platform key**, which opens whole-deployment archives and must stay off the server.
+- The **platform key**, a file named `age-identity.txt` that setup makes on the server. Nothing else opens a
+  whole-deployment archive, offsite copies included. If the server dies and you have no copy of this file, those
+  backups are lost. [Copy it off the server](#copy-the-keys-off-the-server) on the first day.
 - Files you mounted yourself, such as wallet certificates and the web-push key.
 - Expired evidence photo bytes. The record, scans, remarks and audit trail stay.
+
+## Copy the keys off the server
+
+Do this once, right after setup, and again after you change a key. It takes five minutes. You need three files:
+
+| File on the server | What it is for |
+| --- | --- |
+| `/var/lib/spaceworks/ops/work/age-identity.txt` | The platform key. It opens your whole-deployment backups. |
+| `/var/lib/spaceworks/ops/restore-key/identity.txt` | The restore key. It opens the backups of a single space, and a space that is moved to this server. |
+| `.env` in the install folder (`/opt/spaceworks` unless you chose another) | Your settings and every other key. |
+
+Also write down the release you run. A backup can only be restored on the exact release that made it, so do this again
+after every update:
+
+```bash
+cat /opt/spaceworks/.spaceworks-version
+```
+
+1. On the server, go to the install folder:
+
+   ```bash
+   cd /opt/spaceworks
+   ```
+
+2. Check whether your server keeps its working files somewhere else:
+
+   ```bash
+   grep '^SPACEWORKS_OPS_HOST_DIR=' .env
+   ```
+
+   **You should see** nothing, or `/var/lib/spaceworks/ops`. If it shows another folder, use that folder in place of
+   `/var/lib/spaceworks/ops` in step 3 and step 7.
+
+3. Put a readable copy of all three files in your home folder. The first command asks for your password:
+
+   ```bash
+   sudo install -m 600 -o "$(id -un)" /var/lib/spaceworks/ops/work/age-identity.txt ~/spaceworks-age-identity.txt
+   sudo install -m 600 -o "$(id -un)" /var/lib/spaceworks/ops/restore-key/identity.txt ~/spaceworks-restore-key.txt
+   sudo install -m 600 -o "$(id -un)" .env ~/spaceworks-env.txt
+   sha256sum ~/spaceworks-*.txt
+   ```
+
+   **You should see** three lines, each with a long code and a file name. Keep this window open.
+
+4. On **your own computer**, open a new terminal and fetch them. Use the name and address you sign in to the server with:
+
+   ```bash
+   scp 'you@your-server:spaceworks-*.txt' .
+   sha256sum spaceworks-*.txt
+   ```
+
+   **You should see** the same three codes as in step 3. On a Mac the second command is `shasum -a 256`; in Windows
+   PowerShell it is `Get-FileHash`. If a code differs, copy again.
+
+5. Open `spaceworks-age-identity.txt`. It has a line that starts with `# public key: age1` and a line that starts with
+   `AGE-SECRET-KEY-`. The public key must be the same as `BACKUP_AGE_RECIPIENT` in `spaceworks-env.txt`.
+
+6. Store all three files where you keep other important secrets, such as a password manager, **and** in a second place. Do
+   not send them by email or chat. Anyone who has them and one of your backups can read everything.
+
+7. Remove the three copies from your home folder on the server:
+
+   ```bash
+   rm ~/spaceworks-age-identity.txt ~/spaceworks-restore-key.txt ~/spaceworks-env.txt
+   ```
+
+**What about the original on the server?** Backups only need the public half, which is in `.env`, so they keep working
+without the file. Once two checked copies are stored, you can remove it, so that someone who breaks into the server
+cannot open your offsite backups:
+
+```bash
+sudo rm /var/lib/spaceworks/ops/work/age-identity.txt
+```
+
+You then bring it back only for a [disaster restore](../runbooks/restore.md). Not sure your copies are good? Leave the
+original where it is. Never remove `.env` or the restore key: the server needs both.
 
 ## Offsite copies
 
@@ -62,30 +140,26 @@ flowchart TD
   q -- "Server or database lost" --> where{"Where is the database?"}
   where -- Bundled --> b["Run the protected recovery launcher"]
   where -- Outside --> o["Run the protected recovery launcher with the database owner login"]
-  b --> quar["Quarantine: a superadmin reviews, then writes resume"]
+  b --> quar["Quarantine: nobody can sign in"]
   o --> quar
+  quar --> rec["recover_superadmin on the server, sign in, Lift quarantine"]
+  rec --> work["Start the background services"]
   q -- "An update went wrong" --> u["Images roll back by themselves, or restore the pre-update dump"]
   q -- "Moving one space" --> mv["Tenant export and import"]
 ```
 
-For a disaster restore, install the same release (or newer) with the same keys and put the platform age
-identity on the host for the run only. Run the root-owned launcher with the full, resolved path to the install
-directory. To import a downloaded archive and start its restore, use:
-
-```bash
-sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
-```
-
-To run a restore already requested in the console, use its restore ID:
-
-```bash
-sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
-```
+**Server lost, or the database is unusable?** Follow [Restore](../runbooks/restore.md). It has every step in order, with
+the command and what you should see: the new server, your saved keys, the restore, and the first sign-in.
 
 The supervisor verifies the archive, drains writers, takes its own pre-restore snapshot, restores the database
-and objects, re-grants the runtime login and checks readiness. If anything fails it puts the snapshot back. A
-disaster restore enters **quarantine**: a superadmin reviews it in `/control/` and acknowledges before normal
-writes resume. For an outside database use the owner login. If the database already has accounts, confirm
+and objects, re-grants the runtime login and checks readiness. If anything fails it puts the snapshot back.
+
+A disaster restore ends in **quarantine**. Every old password and session stops working, and nobody can sign in yet.
+[Sign in after a restore](../runbooks/restore.md#sign-in-after-a-restore) has the steps: run `recover_superadmin` on the
+server, sign in at `/admin`, press **Lift quarantine**, then start the background services
+(`up -d --no-deps worker beat live`). Until then no email, reminder or backup goes out.
+
+For an outside database use the owner login. If the database already has accounts, confirm
 replacement by adding `--replace` to the `restore` command or typing the database name when asked.
 
 ## Verify a backup

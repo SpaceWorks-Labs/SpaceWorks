@@ -32,11 +32,11 @@ summary: Short answers to common questions and first checks when something does 
 
 ## Install and updates
 
-**The installer stops on a dependency.** It prints a dependency plan first. It can install Docker Engine and Compose V2 after you agree. For Windows and Mac, see [Quick install](../hosting/quick-install.md). Messages and their fixes are in [install and update](../install-and-update.md#troubleshooting).
+**The installer stops on a dependency.** It prints a dependency plan first. It can install Docker Engine and Compose V2 after you agree. A Mac cannot be the server. For Windows, see [Quick install](../hosting/quick-install.md). Messages and their fixes are in [install and update](../install-and-update.md#troubleshooting).
 
 **Can I go back after an update?** Yes, if nothing has been recorded since. Run the installer command again and choose **8**. See [rolling back](../install-and-update.md#rolling-back).
 
-**The site does not load after install.** Check that Docker is running and that all containers are healthy. The stack includes the database, Redis, object storage, the backend, workers, the scheduler and the frontend. Then read [self-hosting](../self-hosting.md).
+**The site does not load, or shows an error.** Follow [My site is broken](../my-site-is-broken.md). It starts from what you see.
 
 **An update went wrong.** Updates take a pre-update database dump into the `backups` folder. See [database recovery after an update](../update-recovery.md) and [backup and restore](../backup-and-restore.md).
 

@@ -1,37 +1,54 @@
 # The recovery gate is closed
 
-**You see:** every page and `GET /api/v1/health/` answer 503. The answer has a `code` that starts with `deployment_`.
+**You see:** pages do not load, sign-in is refused, and the API answers 503 with a `code` that starts with
+`deployment_`. Right after a restore the health address still answers 200, although nobody can use the site.
 
 The gate stops people from writing to a database that is being restored or that cannot be reached.
 
 ## First safe check
 
 ```bash
-curl -s http://localhost/api/v1/health/
+curl -s http://localhost/api/v1/
+curl -s http://localhost/api/v1/health/readiness/
 bash scripts/spaceworks-compose.sh bundled ps
 bash scripts/spaceworks-compose.sh bundled logs --tail 100 backend db
 ```
 
-Use your own address if the server does not answer on `localhost`.
+Use your own address if the server does not answer on `localhost`. The first answer holds the `code`. An answer without
+one means the gate is open: go to [My site is broken](../my-site-is-broken.md).
 
 ## What to do
 
 | Code | Meaning | Do this |
 | --- | --- | --- |
 | `deployment_unavailable` | The database cannot be reached, or its recovery record is missing | Start the database. If it runs and the code stays, do not add the record by hand; get help. |
-| `deployment_quarantined` | A restore finished and waits for review | A superadmin signs in, reviews the restore and accepts it. |
+| `deployment_quarantined` | A restore finished and waits for review | Follow [Sign in after a restore](restore.md#sign-in-after-a-restore), summarised below. |
 | `deployment_target_import` | The server is being prepared to receive a move | Let the move finish, or cancel it where you started it. |
 | Any other `deployment_` code | A restore is running | Wait. If it was interrupted, run the same restore command again. |
 
-No superadmin can sign in after a restore? Reset one from the server:
+### Quarantine: nobody can sign in after a restore
 
-```bash
-bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_superadmin <username>
-```
+A restore stops every old password, so there is always one command to run first. Do these in order:
 
-Add `--reset-mfa` if the authenticator is lost too.
+1. On the server, make a new password for a superadmin. It prints the password once:
 
-One space answers 423 while the others work? That space is frozen for a move. If the move was abandoned, reopen it:
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_superadmin <username> --reset-mfa
+   ```
+2. Sign in at `/admin` with it, tick the box and press **Lift quarantine**. The control panel (`/control/`) is closed until
+   then.
+3. Start the background services, which the restore left stopped:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled up -d --no-deps worker beat live
+   ```
+
+`The deployment is not quarantined.` means step 1 is not what you need: see
+[Cannot sign in](../my-site-is-broken.md#you-cannot-sign-in).
+
+### One space answers 423
+
+One space answers 423 while the others work: that space is frozen for a move. If the move was abandoned, reopen it:
 
 ```bash
 bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <superadmin-username>
@@ -39,7 +56,7 @@ bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role man
 
 ## Confirm it worked
 
-`GET /api/v1/health/` and `GET /api/v1/health/readiness/` both answer 200, and a member can sign in.
+`GET /api/v1/health/readiness/` answers 200, a member can sign in, and a test email arrives.
 
 ## Get help when
 

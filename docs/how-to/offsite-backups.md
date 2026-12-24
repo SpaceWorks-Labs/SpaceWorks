@@ -35,24 +35,68 @@ SpaceWorks reads each upload back and checks its size and SHA-256 before it coun
 
 ## Keep your keys safe
 
-The archive carries ciphertext. The platform backup key (`BACKUP_AGE_RECIPIENT`'s identity) must **stay off the server**, and you should keep an independent copy of `.env` somewhere else. Without the keys in `.env`, encrypted fields in a restored backup are unreadable. See [Rotate encryption and secret keys](rotate-keys.md).
+An offsite copy is worth nothing without its key. Setup makes the platform key on the server, in a file named `age-identity.txt`. **Copy it off the server**, with `.env` and the restore key: if the server dies and that file with it, nobody can open your copies. The steps take five minutes: [Copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server).
 
 ## Pick a restore
 
 | Situation | Do this |
 | --- | --- |
 | One space was damaged | **Backup & restore**, choose the space, preview, restore. A safety backup is taken first |
-| The server or database is lost | Install the same release or newer with the same `.env` keys, then follow the [disaster restore steps](../backup-and-restore.md#disaster-restore-bundled-database) |
+| The server or database is lost | Follow [Restore](../runbooks/restore.md) step by step. You need the exact release that made the backup, the platform key and your copy of `.env` |
 | An update went wrong | Failed updates roll the images back by themselves; going back on purpose means restoring the pre-update dump |
 | Moving a space | [Move a space](move-a-space.md) |
 
-A disaster restore enters **quarantine**: a superadmin reviews the result before normal writes resume.
+A disaster restore ends in **quarantine**: nobody can sign in until you run `recover_superadmin` on the server, sign in, press **Lift quarantine** and start the background services (`up -d --no-deps worker beat live`). See [Sign in after a restore](../runbooks/restore.md#sign-in-after-a-restore).
 
-To pull a verified copy back from a destination onto a rebuilt host:
+## Bring a copy back to a new server
 
-```bash
-python manage.py fetch_offsite_archive --destination r2-offsite --archive-id <uuid> --output ./archive.tar.age
-```
+A new server does not know your bucket yet, so you give it the bucket's address and key in a file. Run everything on the new server, from the install folder.
+
+1. Make the file. Fill in your own values. Leave `endpoint_url` as `""` for Amazon S3, and `prefix` as `""` if you did not set a folder:
+
+   ```bash
+   cd /opt/spaceworks
+   install -m 600 /dev/null ~/offsite.json
+   cat > ~/offsite.json <<'JSON'
+   {
+     "endpoint_url": "https://<account>.r2.cloudflarestorage.com",
+     "bucket": "<bucket>",
+     "region": "auto",
+     "prefix": "",
+     "access_key_id": "<key id>",
+     "secret_access_key": "<secret>"
+   }
+   JSON
+   sudo install -m 600 -o 10001 -g 10001 ~/offsite.json /var/lib/spaceworks/ops/work/offsite.json
+   rm ~/offsite.json
+   ```
+
+2. See which backups are in the bucket:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py fetch_offsite_archive --credentials-file /var/lib/spaceworks/ops/work/offsite.json --list
+   ```
+
+   **You should see** one line for each backup: its date, size and path. Whole-server backups have `deployment` in the path. The archive ID is the long code in the last part.
+
+3. Fetch the one you want:
+
+   ```bash
+   bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py fetch_offsite_archive --credentials-file /var/lib/spaceworks/ops/work/offsite.json --archive-id <uuid> --output /var/lib/spaceworks/ops/work/offsite.tar.age
+   ```
+
+   **You should see** a line with a 64-character code and `Verified.` Nothing was restored yet.
+
+4. Move it to your home folder and remove the file with the bucket key:
+
+   ```bash
+   sudo install -m 600 -o "$(id -un)" /var/lib/spaceworks/ops/work/offsite.tar.age ~/archive.tar.age
+   sudo rm /var/lib/spaceworks/ops/work/offsite.tar.age /var/lib/spaceworks/ops/work/offsite.tar.age.index.json /var/lib/spaceworks/ops/work/offsite.json
+   ```
+
+5. Restore it: go on with [step 3 of Restore](../runbooks/restore.md#prepare-a-new-server). Its `import-backup` command takes `~/archive.tar.age`.
+
+If your server keeps its working files in another folder (`SPACEWORKS_OPS_HOST_DIR` in `.env`), use that folder in the `sudo` lines. The paths after `manage.py` stay as they are.
 
 ## Prove it works
 

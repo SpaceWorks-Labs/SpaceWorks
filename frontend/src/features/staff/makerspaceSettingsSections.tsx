@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { toast, invalidateToastUndo } from "../../components/ui/toastStore";
 import type { SettingsLayoutSection } from "../../components/layouts";
@@ -146,7 +147,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       {updatePrintStatusLookupPolicy.error ? <p role="alert" className="text-sm text-danger">{updatePrintStatusLookupPolicy.error.message}</p> : null}
     </div>
   </SettingsRow>;
-  const sections: SettingsLayoutSection[] = [
+  const sections: (SettingsLayoutSection & { rows: ReactNode })[] = [
     // This makerspace's local Space Manager or the platform superadmin (#115) edits the page.
     ...(canManageMakerspace ? [{ id: "public-page", title: t`Public page`, rows: <PublicPageBuilder owner={{ kind: "makerspace", id: makerspace.id }} /> }] : []),
     { id: "general", title: t`Profile & location`, rows: <>

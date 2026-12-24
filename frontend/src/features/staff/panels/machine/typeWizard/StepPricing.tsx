@@ -7,6 +7,7 @@ import { RouteLink } from "../../../../../components/ui/RouteLink";
 import { LoadedForm } from "../../../LoadedForm";
 import { getMachineTypePricing, machineKeys, setMachineTypePricing } from "../../../machinesApi";
 import { usePriceDropCheck } from "../../../priceDrop/usePriceDropCheck";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { useStaffChargesOn } from "../../../useStaffChargesOn";
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
@@ -23,8 +24,12 @@ function PricingForm({ ctx, pricing }: StepProps & { pricing: Pricing }) {
   const row = pricing.results.find(item => item.machine_type_id === type.id);
   const [draft, setDraft] = useState<Draft>({});
   const body = () => ({ rate_per_unit: draft.rate ?? row?.rate_per_unit ?? "0.00", flat_fee: draft.flat ?? row?.flat_fee ?? "0.00", payment_enabled: draft.enabled ?? row?.payment_enabled ?? false });
-  const save = useMutation({ mutationFn: (_sent: Draft) => setMachineTypePricing(ctx.makerspaceId, type.id, body()), onSuccess: async (_result, sent) => {
-    await client.invalidateQueries({ queryKey: machineKeys.pricing(ctx.makerspaceId) });
+  const save = useMutation({ mutationFn: (_sent: Draft) => setMachineTypePricing(ctx.makerspaceId, type.id, body()), onSuccess: async (result, sent) => {
+    // The answer goes into the cache: a slow or failed reload must not bring the old price back (screens-02b-r2 F2).
+    const key = machineKeys.pricing(ctx.makerspaceId);
+    await client.cancelQueries({ queryKey: key });
+    client.setQueryData<Pricing>(key, now => now && { ...now, results: [...now.results.filter(item => item.machine_type_id !== type.id), result] });
+    void client.invalidateQueries({ queryKey: key });
     setDraft(current => current === sent ? {} : current);
   } });
   const drop = usePriceDropCheck(ctx.makerspaceId);
@@ -54,6 +59,6 @@ export function StepPricing({ ctx }: StepProps) {
   return <div className="grid gap-3">
     {hint ? <p className="text-sm text-muted">{t`The template suggests charging ${hint}.`}</p> : null}
     <p className="text-sm text-muted">{t`Member and non-member prices are set with automatic discounts, not separate rate cards.`} <RouteLink className="underline" href={ctx.hrefFor("settings")}>{t`Open pricing settings`}</RouteLink></p>
-    <LoadedForm query={pricing} label={t`Loading pricing…`}>{saved => <PricingForm ctx={ctx} pricing={saved} />}</LoadedForm>
+    <LoadedForm query={pricing} label={t`Loading pricing…`}>{saved => <WholeSpaceFieldset makerspaceId={ctx.makerspaceId}><PricingForm ctx={ctx} pricing={saved} /></WholeSpaceFieldset>}</LoadedForm>
   </div>;
 }

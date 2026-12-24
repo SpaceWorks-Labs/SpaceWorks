@@ -26,7 +26,7 @@ export function AutoApprovalTargetConditions({ makerspaceId, features, condition
   const hidden = selectedId != null && !groups.some((item) => item.id === selectedId)
     ? (smart.data ?? []).find((item) => item.id === selectedId) ?? null : undefined;
   const hiddenLabel = hidden ? t`${ph({ name: hidden.name })} (archived)`
-    : smart.isPending && !smart.isError ? t`Smart group #${ph({ id: selectedId })} (loading…)` : t`Smart group #${ph({ id: selectedId })} (archived or removed)`;
+    : smart.isPending && !smart.isError ? t`Smart group #${ph({ id: selectedId ?? "" })} (loading…)` : t`Smart group #${ph({ id: selectedId ?? "" })} (archived or removed)`;
   return <div className="grid gap-3 @md:grid-cols-2">
     {groupingsOn ? <div className="grid gap-1"><label className="grid gap-1 text-sm text-ink">{t`Already a member of the smart group`}
       <select className="desk-input max-w-full" value={group?.smart_group_id ?? ""}

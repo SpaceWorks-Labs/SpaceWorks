@@ -99,7 +99,7 @@ class EffectiveKeySerializer(serializers.Serializer):
     editable = serializers.BooleanField()
     via = serializers.ChoiceField(choices=["space_manager", "module_grant", "fixed_exception"], allow_null=True)
     locked = serializers.BooleanField()
-    code = serializers.ChoiceField(choices=["setting_not_delegated", "setting_locked"], allow_null=True)
+    code = serializers.ChoiceField(choices=["setting_not_delegated", "setting_locked", "unit_scope_forbids"], allow_null=True)
     lock_note = serializers.CharField(allow_blank=True)
 
 

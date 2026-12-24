@@ -19,11 +19,14 @@ key)`, never a bare `MANAGE_MAKERSPACE` check (LANE-RULES §13). The rules, in o
    only while their machine types cover every machine here, because machine settings are
    tenant-wide. `via=module_grant` with the grant id. Otherwise `setting_not_delegated`:
    the manager sees the settings read-only.
+7. **A unit limit** (decisions 2188, 2242) refuses money and card-check settings to anyone
+   confined to one unit, the Space Manager included: `unit_scope_forbids`.
 """
 
 from dataclasses import dataclass
 from functools import partial
 
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -34,10 +37,12 @@ from .settings_authority_registry import (
     FIXED_EXCEPTIONS,
     MODULE_MANAGER_ACTIONS,
     is_finance_setting,
+    is_whole_space_setting,
 )
 
 SPACE_MANAGER, MODULE_GRANT, FIXED_EXCEPTION = "space_manager", "module_grant", "fixed_exception"
 NOT_DELEGATED, LOCKED = "setting_not_delegated", "setting_locked"
+UNIT_LIMITED = "unit_scope_forbids"
 
 
 class SettingWriteRefused(APIException):
@@ -92,6 +97,13 @@ def machine_scope_covers_all(actor, makerspace):
         machine_type_id__in=type_ids).exclude(pk__in=machine_ids).exists()
 
 
+def unit_limited(actor, makerspace, action):
+    """The actor's authority for `action` here is confined to one unit (or grouping)."""
+    from .member_unit_scope import is_narrowed
+
+    return is_narrowed(actor, makerspace.pk, action)
+
+
 def _refuse(code, detail, *, locked=False):
     return Decision(False, code=code, detail=detail, locked=locked)
 
@@ -100,8 +112,24 @@ _LOOKUP = object()
 
 
 def decide(actor, makerspace, module, key, *, lock=_LOOKUP, grant=_LOOKUP,
-           permission_check=None, machine_scope_check=None):
+           permission_check=None, machine_scope_check=None, unit_check=None):
     """The authority an actor holds for one setting, without raising.
+
+    `unit_check(action)` lets a caller deciding many keys cache the unit lookup.
+    """
+    decision, action = _decide(actor, makerspace, module, key, lock=lock, grant=grant,
+                               permission_check=permission_check, machine_scope_check=machine_scope_check)
+    if decision.allowed and is_whole_space_setting(module, key):
+        if unit_check is None:
+            unit_check = partial(unit_limited, actor, makerspace)
+        if unit_check(action):
+            return _refuse(UNIT_LIMITED, gettext("A unit-scoped role cannot change space-wide settings."),
+                           locked=decision.locked)
+    return decision
+
+
+def _decide(actor, makerspace, module, key, *, lock, grant, permission_check, machine_scope_check):
+    """(decision, the action it rests on) before the unit limit is applied.
 
     `lock`/`grant` let a caller deciding many keys pass rows it already loaded (None is
     "there is none"). The read projection can also supply cached predicates for this
@@ -115,34 +143,42 @@ def decide(actor, makerspace, module, key, *, lock=_LOOKUP, grant=_LOOKUP,
         machine_scope_check = partial(machine_scope_covers_all, actor, makerspace)
     locked_row = live_lock(makerspace, key) if lock is _LOOKUP else lock
     if permission_check(Action.MANAGE_MAKERSPACE):
-        return Decision(True, SPACE_MANAGER, locked=locked_row is not None)
+        return Decision(True, SPACE_MANAGER, locked=locked_row is not None), Action.MANAGE_MAKERSPACE
     if is_security_feature(key):
-        return _refuse(NOT_DELEGATED, "Only this space's Space Manager changes security settings.")
+        return _refuse(NOT_DELEGATED, "Only this space's Space Manager changes security settings."), None
     if is_finance_setting(module, key):
-        return _refuse(NOT_DELEGATED, "Finance settings are changed by the Space Manager only.")
+        return _refuse(NOT_DELEGATED, "Finance settings are changed by the Space Manager only."), None
     action = MODULE_MANAGER_ACTIONS.get(module)
     if action is None or not permission_check(action):
-        return _refuse(NOT_DELEGATED, "Only the Space Manager changes this setting.")
+        return _refuse(NOT_DELEGATED, "Only the Space Manager changes this setting."), None
     if locked_row is not None:
-        return _refuse(LOCKED, "The Space Manager has locked this setting.", locked=True)
+        return _refuse(LOCKED, "The Space Manager has locked this setting.", locked=True), None
     for exception in FIXED_EXCEPTIONS:
         if exception.module == module and key in exception.keys and permission_check(exception.action):
-            return Decision(True, FIXED_EXCEPTION)
+            return Decision(True, FIXED_EXCEPTION), exception.action
     row = live_grant(makerspace, module, actor) if grant is _LOOKUP else grant
     if row is None:
-        return _refuse(NOT_DELEGATED, "The Space Manager has not given you control of these settings.")
+        return _refuse(NOT_DELEGATED, "The Space Manager has not given you control of these settings."), None
     if module == "machines" and not machine_scope_check():
         return _refuse(NOT_DELEGATED, "Machine settings apply to every machine here; your machine types "
-                                      "do not cover them all.")
-    return Decision(True, MODULE_GRANT, grant_id=row.pk)
+                                      "do not cover them all."), None
+    return Decision(True, MODULE_GRANT, grant_id=row.pk), action
 
 
 def assert_setting_write(actor, makerspace, module, key):
-    """Raise a typed 403 (`setting_not_delegated` / `setting_locked`) unless allowed."""
+    """Raise a typed 403 (`setting_not_delegated` / `setting_locked` / `unit_scope_forbids`) unless allowed."""
     decision = decide(actor, makerspace, module, key)
     if not decision.allowed:
         raise SettingWriteRefused(decision.code, decision.detail, key)
     return decision
+
+
+def require_money_switches(actor, makerspace, before, after):
+    """The general settings route may not flip a money switch the settings authority would refuse (decision 2242)."""
+    from .member_unit_scope import require_space_wide
+
+    if any(is_finance_setting("", key) for key in set(before or ()) ^ set(after or ())):
+        require_space_wide(actor, makerspace.pk, Action.MANAGE_MAKERSPACE)
 
 
 def record_change(actor, makerspace, module, key, before, after, decision):

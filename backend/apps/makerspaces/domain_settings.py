@@ -93,13 +93,17 @@ def can_edit(actor, makerspace, domain):
 def key_permissions(actor, makerspace, domain):
     """`{key: {"editable": bool, "locked": bool}}` for every switch and setting of a domain."""
     from .models_settings_authority import ModuleSettingLock
-    from .settings_authority import decide, live_grant
+    from functools import cache, partial
+
+    from .settings_authority import decide, live_grant, unit_limited
 
     locks = {row.setting_key: row for row in ModuleSettingLock.objects.filter(
         makerspace=makerspace, released_at__isnull=True)}
     grant = live_grant(makerspace, domain, actor)
     keys = (*feature_keys(domain), *DOMAINS[domain].settings)
-    return {key: {"editable": decide(actor, makerspace, domain, key, lock=locks.get(key), grant=grant).allowed,
+    unit_check = cache(partial(unit_limited, actor, makerspace))
+    return {key: {"editable": decide(actor, makerspace, domain, key, lock=locks.get(key), grant=grant,
+                                     unit_check=unit_check).allowed,
                   "locked": key in locks} for key in keys}
 
 

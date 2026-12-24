@@ -12,7 +12,7 @@ from apps.accounts import rbac
 from apps.accounts.rbac_actions import Action
 
 from .models_settings_authority import ModuleSettingLock
-from .settings_authority import decide, live_grant, machine_scope_covers_all
+from .settings_authority import decide, live_grant, machine_scope_covers_all, unit_limited
 from .settings_authority_registry import MODULE_MANAGER_ACTIONS, setting_keys
 
 
@@ -31,6 +31,7 @@ def effective(actor, makerspace):
         makerspace=makerspace, released_at__isnull=True)}
     permission_check = cache(partial(rbac.can, actor, makerspace_id=makerspace.pk))
     machine_scope_check = cache(partial(machine_scope_covers_all, actor, makerspace))
+    unit_check = cache(partial(unit_limited, actor, makerspace))
     manager = permission_check(Action.MANAGE_MAKERSPACE)
     modules = []
     for module in _visible_modules(permission_check):
@@ -39,7 +40,7 @@ def effective(actor, makerspace):
         for key in setting_keys(module):
             decision = decide(
                 actor, makerspace, module, key, lock=locks.get(key), grant=grant,
-                permission_check=permission_check, machine_scope_check=machine_scope_check,
+                permission_check=permission_check, machine_scope_check=machine_scope_check, unit_check=unit_check,
             )
             keys.append({
                 "key": key, "editable": decision.allowed, "via": decision.via,

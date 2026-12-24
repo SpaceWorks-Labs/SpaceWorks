@@ -133,6 +133,17 @@ def is_finance_setting(module, key):
     return module in FINANCE_MODULES or key.startswith(FINANCE_PREFIXES)
 
 
+# Decision 2242: these reach every member's price, or what a stranger's card check shows, and belong to no unit.
+SPACE_MONEY_PREFIXES = ("pricing.", "member_cards.public_verify", "member_cards.verify_")
+
+
+def is_whole_space_setting(module, key):
+    """Only whole-space staff change it: a role limited to one unit is refused (`unit_scope_forbids`)."""
+    if key.startswith("notifications.template."):  # wording, not a money rule (2188: general settings stay open)
+        return False
+    return is_finance_setting(module, key) or key == "rental_timing" or key.startswith(SPACE_MONEY_PREFIXES)
+
+
 def setting_keys(module):
     """Every known setting key of one module, switches first, in a stable order."""
     from .domain_settings import DOMAINS, feature_keys

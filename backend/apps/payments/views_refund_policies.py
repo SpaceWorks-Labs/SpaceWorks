@@ -13,6 +13,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.models import MakerspacePaymentSettings, RefundPolicy
 from apps.payments.serializers_refund_policies import RefundPolicySerializer
@@ -39,6 +40,13 @@ def _space(actor, makerspace_id, actions=(rbac.Action.MANAGE_MAKERSPACE,)):
     if hidden is not None:
         deny_local(actor, hidden.pk)  # standing without the action is 403, 593(1)
     raise NotFound(gettext("Makerspace not found."))
+
+
+def _write_space(request, makerspace_id):
+    """A refund rule reaches every member, so a role limited to one unit cannot write it (decision 2242)."""
+    space = _space(request.user, makerspace_id)
+    require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
+    return space
 
 
 def _context(space, area):
@@ -105,7 +113,7 @@ class RefundPolicyDetailView(APIView):
                    request=RefundPolicySerializer, responses={200: RefundPolicySerializer, **ERRORS})
     @transaction.atomic
     def put(self, request, makerspace_id, area):
-        return _save(request, _space(request.user, makerspace_id), _area(area))
+        return _save(request, _write_space(request, makerspace_id), _area(area))
 
     @extend_schema(tags=["Payments"], summary="Remove the default refund policy for one area",
                    description="Requires manage_makerspace. Afterwards a cancellation owes nothing automatically "
@@ -113,7 +121,7 @@ class RefundPolicyDetailView(APIView):
                    request=None, responses={204: None, **ERRORS})
     @transaction.atomic
     def delete(self, request, makerspace_id, area):
-        return _remove(request, _space(request.user, makerspace_id), _area(area))
+        return _remove(request, _write_space(request, makerspace_id), _area(area))
 
 
 class RefundPlanPolicyView(APIView):
@@ -125,7 +133,7 @@ class RefundPlanPolicyView(APIView):
                    request=RefundPolicySerializer, responses={200: RefundPolicySerializer, **ERRORS})
     @transaction.atomic
     def put(self, request, makerspace_id, plan_id):
-        space = _space(request.user, makerspace_id)
+        space = _write_space(request, makerspace_id)
         return _save(request, space, RefundPolicy.Area.MEMBERSHIP, _plan(space, plan_id))
 
     @extend_schema(tags=["Payments"], summary="Remove one membership plan's refund policy",
@@ -133,5 +141,5 @@ class RefundPlanPolicyView(APIView):
                    request=None, responses={204: None, **ERRORS})
     @transaction.atomic
     def delete(self, request, makerspace_id, plan_id):
-        space = _space(request.user, makerspace_id)
+        space = _write_space(request, makerspace_id)
         return _remove(request, space, RefundPolicy.Area.MEMBERSHIP, _plan(space, plan_id))

@@ -17,6 +17,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.models import MakerspaceTaxSettings
@@ -130,7 +131,8 @@ class Gstr1JsonView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Payments"], summary="Download GSTR-1 for one month as GSTN offline-tool JSON",
-                   description="Requires view_finance, `billing.tax` and India GST mode. Built from the frozen "
+                   description="Requires view_finance for the whole space (403 `unit_scope_forbids` for a role "
+                               "limited to one unit), `billing.tax` and India GST mode. Built from the frozen "
                                "breakdown of each tax document issued in the month; review it in the offline "
                                "tool before filing. `month` is YYYY-MM (default: last month).",
                    parameters=[OpenApiParameter("month", OpenApiTypes.STR)],
@@ -144,6 +146,8 @@ class Gstr1JsonView(APIView):
         from apps.operations.reports_tax_gst_json import gstr1_json
 
         space = _space(request, makerspace_id)
+        # Every member's invoices, like the refused `gstr1` report (decisions 2204, 2242).
+        require_space_wide(request.user, space.pk, rbac.Action.VIEW_FINANCE)
         policy = _policy(space)
         if not feature_enabled(space, "billing.tax") or policy.mode != MakerspaceTaxSettings.Mode.GST_INDIA:
             return Response({"detail": gettext("India GST is not switched on for this space."), "code": "tax_not_enabled"},

@@ -5,7 +5,7 @@ import { useLayoutMedia } from "./useLayoutMedia";
 
 export type FlowStep = { key: string; label: string; state: "done" | "current" | "todo";
   summary?: string; required?: boolean; missing?: boolean };
-export function FlowSteps({ steps, current, onStepSelect }: { steps: FlowStep[]; current: string; onStepSelect?: (key: string) => void }) {
+export function FlowSteps({ steps, current, onStepSelect, headingLevel }: { steps: FlowStep[]; current: string; onStepSelect?: (key: string) => void; headingLevel?: 2 | 3 }) {
   const [open, setOpen] = useState(false);
   // The full rail only beside the work panel (xl two-column flow); a collapsed summary below that.
   const tablet = useLayoutMedia("(min-width: 1280px)");
@@ -40,5 +40,5 @@ export function FlowSteps({ steps, current, onStepSelect }: { steps: FlowStep[];
     </li>)}</ol>
   </nav>;
   if (steps.length <= 1) return null;
-  return tablet ? rail : <CollapsibleSection title={summary} open={open} onToggle={() => setOpen(!open)}>{rail}</CollapsibleSection>;
+  return tablet ? rail : <CollapsibleSection headingLevel={headingLevel} title={summary} open={open} onToggle={() => setOpen(!open)}>{rail}</CollapsibleSection>;
 }

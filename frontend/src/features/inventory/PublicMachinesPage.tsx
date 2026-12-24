@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { ph, t } from "@lingui/core/macro";
 import { PublicLayout } from "../../components/layouts";
@@ -23,6 +24,7 @@ import type { MachineQueueSummary } from "../machine-service/types";
 import { fetchJobTypes, jobKeys } from "../machine-jobs/api";
 import { Pagination } from "../../components/ui/Pagination";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type PublicMachine = {
   id?: number;
@@ -89,6 +91,7 @@ export function PublicMachinesPage() {
     ),
     retry: (count, error) => !(error instanceof StructuredApiError && error.status < 500) && count < 2,
   });
+  useStepBackPage(machines, page, setPage);
 
   // The public payload carries no type id, so the type name is the grouping key.
   const groups = useMemo(() => {
@@ -134,11 +137,11 @@ export function PublicMachinesPage() {
         {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setFilters({ training: !trainingOnly })}>{t`Training required`}</button> : null}
       </div>
       {!visibleGroups.length ? <EmptyState message={t`No machines match these filters.`} action={{ label: t`Clear filters`, onClick: () => setFilters({ kind: "", training: false }) }} /> : null}
-      <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection key={group.name} title={group.name} icon={group.icon || null}
+      <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection headingLevel={2} key={group.name} title={group.name} icon={group.icon || null}
         count={group.machines.length} open={!collapsed.has(group.name)} onToggle={() => toggleGroup(group.name)}>
         <div className="grid gap-3 p-3">{group.machines.map((machine, index) => <div key={machine.id ?? `${index}-${machine.name}`}>
           <ListRow title={machine.name} identity={machine.image_url ? { kind: "image", src: machine.image_url } : { kind: "icon", icon: "Wrench", tone: "neutral" }}
-            meta={<>{t`${ph({ usageHours: machine.usage_hours })} h logged`}{machine.status_since ? <> {t` · Status since `}<RelativeTime date={machine.status_since} /></> : null}
+            meta={<>{t`${ph({ usageHours: machine.usage_hours })} h logged`}{machine.status_since ? <>{" · "}<Trans>Status since <RelativeTime date={machine.status_since} inline /></Trans></> : null}
               {machine.training_required != null ? <span className="mt-1 block">{machine.training_required ? t`Training required` : t`No service training required`}</span> : null}
               {machine.queue ? <span className="mt-1 block"><QueueSummary summary={machine.queue} /></span> : null}</>}
             right={<StatusPill label={MACHINE_STATUS[machine.status] ?? machine.status} tone={machine.status === "idle" ? "success" : machine.status === "maintenance" || machine.status === "offline" ? "warn" : "info"} />} />

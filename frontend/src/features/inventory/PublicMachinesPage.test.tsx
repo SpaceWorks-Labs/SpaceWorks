@@ -104,3 +104,12 @@ it("titles the public machines page with the makerspace name", async () => {
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
   await waitFor(() => expect(document.title).toBe("Machines · Lab"));
 });
+
+it("goes from the page title to the machine groups without skipping a heading level (screens-06-r2 F10)", async () => {
+  vi.mocked(tenantPublicRequest).mockResolvedValue({ count: 1, next: null, previous: null, results: [
+    { id: 1, name: "Laser cutter", machine_type: { id: 4, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "0" }] });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
+  await screen.findByText("Laser cutter");
+  const levels = screen.getAllByRole("heading").map(heading => Number(heading.tagName.slice(1)));
+  levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 0), `heading ${index + 1} of ${levels}`).toBeLessThanOrEqual(1));
+});

@@ -8,6 +8,7 @@ import { useKioskReplays, useReplayDetail } from "./useKioskReplays";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { prefersReducedMotion } from "../../lib/motion";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 /** `revealKey` changing (a callout's "Review failures") opens the section and scrolls it into view. */
 export function KioskReplayRecoveryPanel({ makerspaceId, revealKey = 0 }: { makerspaceId: number; revealKey?: number }) {
@@ -21,6 +22,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const list = useKioskReplays(makerspaceId, resolution, page);
+  useStepBackPage(list, page, setPage);
   const detail = useReplayDetail(selected);
   useEffect(() => {
     if (!revealKey) return;
@@ -28,7 +30,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
     anchor.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   }, [revealKey]);
   const open = expanded ?? (list.isPending || list.isError || (list.data?.count ?? 0) > 0);
-  return <div ref={anchor} className="scroll-mt-4"><CollapsibleSection title={t`Failed kiosk handovers · ${ph({ count: list.data?.count ?? "…" })}`}
+  return <div ref={anchor} className="scroll-mt-4"><CollapsibleSection headingLevel={2} title={t`Failed kiosk handovers · ${ph({ count: list.data?.count ?? "…" })}`}
     open={open} onToggle={() => setExpanded(!open)}>
     <div className="grid gap-3 p-4">
       <p className="text-sm text-muted">{t`Review retained failed attempts for operations you may currently perform.`}</p>
@@ -55,7 +57,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
       </ul>}
       {list.data ? <>
         <p className="text-sm text-muted">{plural(ph({ count: list.data.count }), { one: "# failure", other: "# failures" })}</p>
-        <PagePager page={page} setPage={next => { setPage(next); setSelected(null); }} next={list.data.next} disabled={list.isFetching} />
+        <PagePager page={page} setPage={next => { setPage(next); setSelected(null); }} count={list.data.count} next={list.data.next} disabled={list.isFetching} />
       </> : null}
     </div>
   </CollapsibleSection></div>;

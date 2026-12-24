@@ -40,7 +40,7 @@ export function FormPageLayout({ back, header, form, preview, submit, cancel, wi
         </form>
         {preview ? tablet ? <aside aria-label={preview.label} className="min-w-0 self-start xl:sticky xl:top-6">
           <h2 className="eyebrow mb-3">{preview.label}</h2>{preview.content}
-        </aside> : <CollapsibleSection title={preview.label} open={previewOpen} onToggle={() => setPreviewOpen(!previewOpen)}>
+        </aside> : <CollapsibleSection headingLevel={2} title={preview.label} open={previewOpen} onToggle={() => setPreviewOpen(!previewOpen)}>
           <div className="p-4">{preview.content}</div>
         </CollapsibleSection> : null}
       </div>

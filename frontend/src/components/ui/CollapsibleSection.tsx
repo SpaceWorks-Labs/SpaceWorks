@@ -8,6 +8,8 @@ type CollapsibleSectionProps = {
   count?: number;
   /** Optional icon or emoji rendered before the title. */
   icon?: ReactNode;
+  /** 2 when it sits straight under the page title, so no heading level is skipped (screens-06-r2 F10). */
+  headingLevel?: 2 | 3;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -26,16 +28,18 @@ export function CollapsibleSection({
   title,
   count,
   icon,
+  headingLevel = 3,
   open,
   onToggle,
   children,
 }: CollapsibleSectionProps) {
   const regionId = useId();
   const headingId = useId();
+  const Heading = headingLevel === 2 ? "h2" : "h3";
 
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-panel" aria-labelledby={headingId}>
-      <h3 id={headingId} className="m-0">
+      <Heading id={headingId} className="m-0">
         <button
           type="button"
           onClick={onToggle}
@@ -64,7 +68,7 @@ export function CollapsibleSection({
             </span>
           ) : null}
         </button>
-      </h3>
+      </Heading>
       {/* Unmounted rather than hidden: a collapsed section's contents must not be
           reachable by Tab, and hidden-but-present rows are a classic focus trap. */}
       {/* The empty div is NOT dead weight: the toggle carries `aria-controls={regionId}`,

@@ -117,7 +117,7 @@ def test_a_deleted_space_keeps_no_archive():
 
 
 def _opened():
-    return AuditLog.objects.filter(action="operations.failure_opened", meta__event="backup_failed").count()
+    return AuditLog.objects.filter(action="operations.failure_opened", meta__event__in=("backup_failed", "space_backup_failed")).count()
 
 
 def _recovered():
@@ -172,6 +172,21 @@ def test_a_nightly_that_never_started_is_picked_up_by_the_next_tick(monkeypatch)
     assert run_due_space_backups() == 1
     assert ran == [waiting.pk] and due_spaces() == []
     assert BackupArchive.objects.filter(makerspace=space).count() == 1
+
+
+def test_a_nightly_built_a_night_late_counts_from_when_it_was_built():
+    space = _space("nightly-late")
+    late = _archive(space, days=2)
+    BackupArchive.objects.filter(pk=late.pk).update(completed_at=timezone.now())
+    assert due_spaces() == []
+
+
+def test_the_failed_backup_of_one_space_is_named():
+    from apps.integrations.operational_notice_settings import render
+    hooks.backup(_archive(_space("alert-named"), days=0, status="failed"))
+    receipt = AuditLog.objects.get(action="operations.failure_alerted")
+    assert receipt.meta["event"] == "space_backup_failed" and receipt.makerspace_id is None
+    assert render(receipt, "space_backup_failed")["subject"] == "Backup of Alert-Named failed"
 
 
 def test_an_expired_last_good_platform_backup_can_still_be_restored(monkeypatch):

@@ -1,6 +1,6 @@
 # A backup failed
 
-**You see:** a "Deployment backup failed" email (`backup_failed`), or the Platform dashboard shows the backup check
+**You see:** a "Deployment backup failed" email (`backup_failed`), a "Backup of (space) failed" email (`space_backup_failed`), or the Platform dashboard shows the backup check
 as a warning or an error. It warns when the last good backup is older than one and a half times the schedule,
 and errors after three times.
 

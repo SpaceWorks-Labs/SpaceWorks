@@ -18,6 +18,7 @@ The platform sends three alerts to superadmins, by email:
 | Alert | Meaning | Runbook |
 | --- | --- | --- |
 | `backup_failed` | The whole-deployment backup failed | [A backup failed](backup-failure.md) |
+| `space_backup_failed` | The backup of one space failed, or its stored file is damaged | [A backup failed](backup-failure.md) |
 | `tenant_import_failed` | Importing a moved space failed | [Restore](restore.md#a-moved-space-failed-to-import) |
 | `failure_escalated` | An integration has kept failing for 24 hours | [Stuck jobs](stuck-jobs.md) |
 

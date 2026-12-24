@@ -72,9 +72,19 @@ def summary_recipient(space_id, user_id):
     return ids is None or user_id in ids
 
 
+def _about(receipt):
+    """The space a platform alert is about, read now so that a renamed or deleted one is never misnamed."""
+    from apps.makerspaces.models import Makerspace
+    space_id = receipt.meta.get("about_space_id")
+    return (Makerspace.objects.filter(pk=space_id).values_list("name", flat=True).first() or "") if space_id else ""
+
+
 def render(receipt, event, *, subject=None, body=None):
     override = current().get("templates", {}).get(event, {})
-    values = {"makerspace_name": receipt.makerspace.name if receipt.makerspace_id else "",
+    name = receipt.makerspace.name if receipt.makerspace_id else _about(receipt)
+    if event == "space_backup_failed" and name and subject is None:
+        subject = gettext("Backup of {makerspace_name} failed")
+    values = {"makerspace_name": name,
         "threshold": receipt.meta.get("threshold", ""), "quota_key": receipt.meta.get("quota_key", ""),
         "period": receipt.meta.get("period", "")}
     result = {"subject": override.get("subject", subject or gettext(LABELS[event])).format(**values),

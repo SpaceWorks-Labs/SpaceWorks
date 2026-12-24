@@ -5,7 +5,7 @@ import type { OperationalNotices } from "../deployment/emailSettings";
 import { notificationEventLabel } from "../notifications/notificationEventLabels";
 import { OperationalSummaryRecipients } from "./OperationalSummaryRecipients";
 
-const EVENTS = ["delivery_attention_required", "fanout_dead", "backup_failed", "tenant_import_failed",
+const EVENTS = ["delivery_attention_required", "fanout_dead", "backup_failed", "space_backup_failed", "tenant_import_failed",
   "evidence_cleanup_failed", "failure_escalated", "quota_warning", "platform_limit.warning", "platform_limit.reached",
   "space_control_suspended", "space_control_unsuspended", "space_control_read_only", "space_control_read_only_lifted",
   "organization_review_submitted", "organization_review_approved", "organization_review_declined",

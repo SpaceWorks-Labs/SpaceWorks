@@ -2,13 +2,14 @@
 from django.utils.translation import gettext_noop
 
 EVENTS = ("delivery_attention_required", "fanout_dead", "evidence_cleanup_failed", "quota_warning")
-PLATFORM_EVENTS = ("backup_failed", "tenant_import_failed", "failure_escalated")
+PLATFORM_EVENTS = ("backup_failed", "space_backup_failed", "tenant_import_failed", "failure_escalated")
 LABELS = {
     "delivery_attention_required": gettext_noop("Notification delivery needs attention"),
     "fanout_dead": gettext_noop("Notification fan-out stopped"),
     "evidence_cleanup_failed": gettext_noop("Evidence cleanup needs attention"),
     "quota_warning": gettext_noop("Notification quota warning"),
     "backup_failed": gettext_noop("Deployment backup failed"),
+    "space_backup_failed": gettext_noop("Backup of one space failed"),
     "tenant_import_failed": gettext_noop("Tenant import failed"),
     "failure_escalated": gettext_noop("Integration failure has continued for 24 hours"),
 }

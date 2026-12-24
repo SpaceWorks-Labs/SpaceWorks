@@ -57,8 +57,11 @@ def backup(run):
     # platform's failed backup, nor for another space whose backups still fail.
     if one_space and recovered and _space_backups_still_failing():
         return
-    safely(integration="space_backups" if one_space else "deployment_backup", kind="backup",
-        event="backup_failed", source=run, recovered=recovered)
+    if one_space:
+        safely(integration="space_backups", kind="backup", event="space_backup_failed", source=run,
+            recovered=recovered, about_space=run.makerspace_id)
+    else:
+        safely(integration="deployment_backup", kind="backup", event="backup_failed", source=run, recovered=recovered)
 
 
 def _space_backups_still_failing():

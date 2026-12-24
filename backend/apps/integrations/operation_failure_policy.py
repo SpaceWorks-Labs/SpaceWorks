@@ -44,7 +44,9 @@ def _queue(incident, *, escalation=False):
 
 
 @transaction.atomic
-def observe(*, space=None, integration, kind, event="delivery_attention_required", source=None, recovered=False):
+def observe(*, space=None, integration, kind, event="delivery_attention_required", source=None, recovered=False,
+            about_space=None):
+    """``about_space`` names the space a platform alert is about; the space itself is not told."""
     from .notification_catalog_operations import EVENTS, PLATFORM_EVENTS
     if event not in EVENTS + PLATFORM_EVENTS or event == "quota_warning":
         raise ValueError("Unknown operational failure event")
@@ -67,7 +69,8 @@ def observe(*, space=None, integration, kind, event="delivery_attention_required
         if identity and rows.filter(action="operations.failure_opened", meta__source_identity=identity).exists():
             return None
         opened = audit.record(None, "operations.failure_opened", makerspace=space,
-            meta={"incident_key": key, "event": event, "source_identity": identity})
+            meta={"incident_key": key, "event": event, "source_identity": identity,
+                  **({"about_space_id": about_space} if about_space else {})})
     if identity:
         audit.record(None, "operations.failure_observed", makerspace=space,
             meta={"incident_key": key, "incident_id": opened.pk, "source_identity": identity})

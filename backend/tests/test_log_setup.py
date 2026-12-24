@@ -35,11 +35,11 @@ def test_json_formatter_serialises_non_json_extras_and_exceptions():
         raise ValueError("bad")
     except ValueError:
         import sys
-        record = _record(weird=object())
+        record = _record(reason=object(), weird="person")
         record.exc_info = sys.exc_info()
     payload = json.loads(JsonFormatter().format(record))
-    assert payload["weird"].startswith("<object object")
-    assert "ValueError: bad" in payload["exception"]
+    assert payload["reason"].startswith("<object object") and "weird" not in payload
+    assert payload["exception"].endswith("ValueError")  # the class, never the message
 
 
 def test_build_logging_selects_formatter_and_levels():

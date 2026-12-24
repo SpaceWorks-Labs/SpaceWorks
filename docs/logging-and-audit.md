@@ -24,4 +24,6 @@ On a full VPS installation, the production Compose file rotates application cont
 
 ## Keep sensitive data out of logs
 
+The log formatter enforces this with an allowlist (`backend/config/log_redaction.py`): an extra field is written only when it is a number, a flag, a timestamp or a listed name; an exception is written as its class and stack frames, without its message; Celery's lines lose task arguments, return values and error text; and addresses, tokens, query strings and capability links are removed from the text that remains. A new field with a text value has to be added to the list before it appears.
+
 Use record IDs, action keys, allowed field names and outcomes to diagnose a problem. Keep passwords, API keys, bearer tokens, provider credentials, contact details, payment routing data, and free-text member remarks out of application log messages and extra fields. The request logger redacts calendar capabilities, confirmation credentials and notification-media links. Audit projections apply their action-specific metadata rules before staff can view or export an entry.

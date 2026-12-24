@@ -28,3 +28,14 @@ def on_starting(server):
         for child in path.iterdir():
             if re.fullmatch(r"(?:counter|histogram|summary|gauge_[a-z]+)_[0-9]+\.db", child.name):
                 child.unlink()
+
+
+def post_worker_init(worker):
+    # Gunicorn's error log has its own handlers ("Error handling request <address>" with a traceback).
+    import logging
+
+    from config.log_setup import RedactingFormatter
+
+    for handler in logging.getLogger("gunicorn.error").handlers:
+        current = handler.formatter
+        handler.setFormatter(RedactingFormatter(current._fmt if current else None, current.datefmt if current else None))

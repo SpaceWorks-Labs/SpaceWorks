@@ -8,12 +8,14 @@ single-line format because a human is reading it. Both carry the request id from
 Named ``log_setup`` rather than ``logging`` on purpose: a module called ``config.logging``
 is one careless ``sys.path`` entry away from shadowing the standard library.
 """
+import copy
 import json
 import logging
 from datetime import UTC, datetime
 
 from celery._state import get_current_task
 
+from config.log_redaction import extra_fields, redact, safe_exception, safe_message, scrub
 from config.request_id import get_request_id
 
 # Attributes every LogRecord carries. Anything else on the record came from ``extra=`` and
@@ -26,15 +28,6 @@ _STANDARD_RECORD_ATTRS = frozenset(
         "threadName", "taskName", "request_id",
     }
 )
-
-
-def redact(text: str) -> str:
-    """Strip calendar, display-screen, confirmation and media capabilities out of any logged text."""
-    from apps.events.middleware import redact_bearer_uri
-    from apps.makerspaces.confirmation_secrets import redact_confirmation_credentials
-    from apps.integrations.notification_media_secrets import redact_media_uri
-
-    return redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(text)))
 
 
 class RequestIdFilter(logging.Filter):
@@ -65,13 +58,19 @@ class RequestIdFilter(logging.Filter):
 
 
 class RedactingFormatter(logging.Formatter):
-    """Tracebacks are formatted after the filter ran, so they are redacted here."""
+    """Writes only what ``config.log_redaction`` allows, whichever logger the record came from."""
+
+    def format(self, record):
+        clean = copy.copy(record)
+        # exc_text is a cache shared between handlers: never reuse one, never leave ours behind.
+        clean.msg, clean.args, clean.exc_text = safe_message(record), None, None
+        return super().format(clean)
 
     def formatException(self, ei):
-        return redact(super().formatException(ei))
+        return safe_exception(ei)
 
     def formatStack(self, stack_info):
-        return redact(super().formatStack(stack_info))
+        return scrub(super().formatStack(stack_info))
 
 
 class JsonFormatter(RedactingFormatter):
@@ -80,17 +79,15 @@ class JsonFormatter(RedactingFormatter):
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": safe_message(record),
             "request_id": getattr(record, "request_id", None) or "-",
         }
-        for key, value in record.__dict__.items():
-            if key not in _STANDARD_RECORD_ATTRS and not key.startswith("_"):
-                payload[key] = redact(value) if isinstance(value, str) else value
+        payload.update(extra_fields(record, _STANDARD_RECORD_ATTRS))
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         if record.stack_info:
             payload["stack"] = self.formatStack(record.stack_info)
-        return json.dumps(payload, default=lambda value: redact(str(value)), ensure_ascii=False)
+        return json.dumps(payload, ensure_ascii=False, default=lambda value: type(value).__name__)
 
 
 def build_logging(level: str, *, json_output: bool) -> dict:

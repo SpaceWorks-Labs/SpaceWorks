@@ -41,7 +41,8 @@ def test_bad_log_format_stays_inside_the_logging_handler(monkeypatch):
         logger.warning("next %s", "record")
     finally:
         logger.removeHandler(handler)
-    assert json.loads(output.getvalue())["message"] == "next record"
+    # A bad format string is written without its arguments, rather than left to the handler to print them.
+    assert [json.loads(line)["message"] for line in output.getvalue().splitlines()] == ["a %s %s", "next record"]
 
 
 def test_too_slow_free_tick_names_the_setting(monkeypatch):

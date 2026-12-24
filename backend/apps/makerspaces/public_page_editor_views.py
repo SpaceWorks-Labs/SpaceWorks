@@ -4,9 +4,11 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_sche
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.apiclients.throttling import ClientTierRateThrottle
 from . import public_page_services as services
+from .colleague_names import namer
 from .public_page_serializers import (
     EditorState, SaveInput, PublishInput, VersionInput, HandleInput, HandleAvailability, RevisionList,
     PreviewProjection,
@@ -15,7 +17,7 @@ from .public_profile_handles import normalize_handle, name_available
 from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: OpenApiResponse(description=message) for code, message in (
-    (400, "Invalid document or field."), (401, "Sign in required."), (403, "Owner authority/origin refused."),
+    (400, "Invalid document or field."), (401, "Sign in required."), (403, "Owner authority/origin refused, or `unit_scope_forbids`: staff limited to one unit only read and preview."),
     (404, "Unknown or out-of-scope owner."), (409, "stale_version, handle_unavailable, handle_cooldown or asset_referenced."),
     (413, "Document or upload too large."), (429, "Rate limit exceeded."), (503, "Storage unavailable."))}
 
@@ -30,6 +32,7 @@ class PageEditorBase(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
+    writes_page = True
 
     def initial(self, request, *args, **kwargs):
         """Authorize a write BEFORE its body is parsed or validated (GAP-MEMBER2, decision 1168).
@@ -41,7 +44,10 @@ class PageEditorBase(APIView):
         """
         super().initial(request, *args, **kwargs)
         if request.method not in SAFE_METHODS:
-            services.read_state(kwargs.get("kind", "makerspace"), kwargs["pk"], request.user)
+            kind = kwargs.get("kind", "makerspace")
+            services.read_state(kind, kwargs["pk"], request.user)
+            if self.writes_page:
+                services.require_whole_space(kind, kwargs["pk"], request.user)
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -95,6 +101,8 @@ class PageHandleAvailabilityView(PageEditorBase):
 
 
 class PagePreviewView(PageEditorBase):
+    writes_page = False  # shows a draft, saves nothing
+
     @extend_schema(tags=["Page editor"], request=SaveInput, responses={200: PreviewProjection, **ERRORS})
     def post(self, request, pk, kind="makerspace"):
         return Response(PreviewProjection(services.preview(kind, pk, actor=request.user, request=request,
@@ -108,8 +116,10 @@ class PageRevisionsView(PageEditorBase):
         _, _, _, page = services.read_state(kind, pk, request.user)
         paginator = PagePagination()
         rows = page.revisions.select_related("created_by").order_by("-created_at", "-id") if page else []
+        name_for = (namer(request.user, pk, rbac.Action.MANAGE_MAKERSPACE) if kind == "makerspace"
+                    else lambda _user, name: name)
         selected = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response([{"id": row.pk, "created_at": row.created_at,
-            "created_by_display": row.created_by.display_name if row.created_by else None,
+            "created_by_display": name_for(row.created_by, row.created_by.display_name) if row.created_by else None,
             "summary": {"section_types": [section["type"] for section in row.document["sections"]]}}
             for row in selected])

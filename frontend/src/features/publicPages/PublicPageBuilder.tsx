@@ -18,6 +18,7 @@ import type { EditorState, PageDocument, PageOwner, PreviewProjection } from "./
 import { isRetryable } from "../../lib/api/errors";
 import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { UnitLimitNote, useUnitLimited } from "../staff/units/unitLimit";
 
 export function PublicPageBuilder({ owner }: { owner: PageOwner }) {
   return <Builder key={`${owner.kind}-${owner.id}`} owner={owner} />;
@@ -25,6 +26,8 @@ export function PublicPageBuilder({ owner }: { owner: PageOwner }) {
 function Builder({ owner }: { owner: PageOwner }) {
   const query = usePageEditor(owner);
   const operation = usePageOperation(owner);
+  // The space's page is changed by whole-space staff only; a limited role reads and previews it (decision 2304).
+  const unitLimited = useUnitLimited(owner.id, owner.kind === "makerspace");
   const [local, setLocal] = useState<{ base: EditorState; document: PageDocument } | null>(null);
   const [preview, setPreview] = useState<PreviewProjection | null>(null);
   const [message, setMessage] = useState("");
@@ -52,7 +55,7 @@ function Builder({ owner }: { owner: PageOwner }) {
     next?.focus();
   }, [conflict]);
   const pending = operation.isPending;
-  const disabled = pending || !state?.capabilities.can_edit_details;
+  const disabled = pending || unitLimited || !state?.capabilities.can_edit_details;
   const change = (document: PageDocument) => { setLocal(current => current ? { ...current, document } : current); setPreview(null); setMessage(""); };
   const run = (input: PageOperation) => operation.mutate(input, {
     onSuccess: result => {
@@ -74,7 +77,7 @@ function Builder({ owner }: { owner: PageOwner }) {
   const caps = state.capabilities;
   const saved = Boolean(state.draft_revision_id);
   const currentPublished = saved && state.draft_revision_id === state.published_revision_id;
-  const canUnpublish = caps.can_publish && Boolean(state.published_revision_id) && !pending && !dirty && !conflict;
+  const canUnpublish = !unitLimited && caps.can_publish && Boolean(state.published_revision_id) && !pending && !dirty && !conflict;
   const settle = (kept: PageDocument, how: "reapplied" | "discarded") => {
     settled.current = how;
     setLocal({ base: state, document: kept }); setStale(false); setPreview(null); operation.reset();
@@ -92,6 +95,7 @@ function Builder({ owner }: { owner: PageOwner }) {
     <PageMetadata title={t`Public page builder · Space Works`} description={t`Private draft editor`} path={window.location.pathname} noindex />
     <div className="flex flex-wrap items-center gap-3"><h2 ref={heading} tabIndex={-1} className="title-panel">{t`Public page builder`}</h2><StatusPill label={state.published_revision_id ? currentPublished ? t`Published` : t`Draft changes pending` : t`Unpublished`} tone={currentPublished ? "success" : "neutral"} /></div>
     <p className="text-sm text-muted">{t`Save creates a private draft. Publish selects the latest saved draft. Public collections and member links are checked live by the server.`}</p>
+    {unitLimited ? <UnitLimitNote /> : null}
     <PageHandleForm key={state.handle ?? "unclaimed"} state={state} owner={owner} disabled={disabled || dirty || conflict} run={run} />
     <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
       <PagePresentationForm document={document} assets={state.assets} choices={caps.palette_choices} disabled={disabled} onChange={change} />
@@ -107,7 +111,7 @@ function Builder({ owner }: { owner: PageOwner }) {
         run({ action: "unpublish", version: unpublishVersion });
       }} />
     {preview ? <PagePreview page={preview} /> : null}
-    <PageEditorAssets state={state} pending={pending || conflict} dirty={dirty} run={run} />
+    <PageEditorAssets state={state} pending={pending || conflict || unitLimited} dirty={dirty} run={run} />
     <PageRevisionHistory owner={owner} />
     {narrow && !conflict ? <div className="grid gap-2">{more}{notes}</div> : null}
     </div>
@@ -124,7 +128,7 @@ function Builder({ owner }: { owner: PageOwner }) {
           <button className="desk-button" type="button" disabled={pending || query.isFetching || local.base.version === state.version} onClick={() => settle(document, "reapplied")}>{t`Reapply local edits for review`}</button></div>
       </div> : <div className="flex flex-wrap gap-2">
         <button ref={saveButton} type="submit" form={formId} className="desk-button-primary" disabled={disabled}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
-        <button type="button" className="desk-button" disabled={pending || dirty || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
+        <button type="button" className="desk-button" disabled={pending || unitLimited || dirty || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
         {narrow ? null : more}
       </div>}
       {narrow || conflict ? null : notes}

@@ -3,7 +3,9 @@
 from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
+from apps.accounts import rbac
 from apps.audit.services import record
+from .member_unit_scope import require_space_wide
 from .public_page_adapters import adapter
 from .public_page_contract import empty_document, normalize_document
 from .public_page_errors import PageConflict
@@ -12,9 +14,17 @@ from .public_page_revisions import append_revision, editor_document, validated_r
 from .models_profiles import PublicHandle
 
 
-def lock_state(kind, owner_id, actor, version=None):
+def require_whole_space(kind, owner_id, actor):
+    """The page speaks for the whole space: staff limited to one unit only read and preview it (decision 2304)."""
+    if kind == "makerspace":
+        require_space_wide(actor, owner_id, rbac.Action.MANAGE_MAKERSPACE)
+
+
+def lock_state(kind, owner_id, actor, version=None, *, write=True):
     typed = adapter(kind)
     owner, actor = typed.lock_owner(owner_id, actor)
+    if write:
+        require_whole_space(kind, owner.pk, actor)
     page = typed.page.objects.select_for_update().filter(**typed.lookup(owner)).first()
     if version is not None and (isinstance(version, bool) or not isinstance(version, int) or version < 0):
         raise ValidationError({"version": gettext("Use a nonnegative integer.")})
@@ -161,7 +171,7 @@ def preview(kind, owner_id, *, actor, version, document, request=None):
     from .public_page_projection import page_description, project_sections, presentation
     from .public_page_access import canonical_url
     from .public_profile_access import profile_is_public
-    typed, owner, actor, page = lock_state(kind, owner_id, actor, version)
+    typed, owner, actor, page = lock_state(kind, owner_id, actor, version, write=False)
     previous = editor_document(page.draft_revision, kind) if page and page.draft_revision_id else None
     document = normalize_document(document, kind=kind, previous=previous)
     assets, members = reference_slots(document)

@@ -98,6 +98,13 @@ describe("status pill and publish gates", () => {
     expect(await screen.findByText("Draft changes pending")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish saved draft" })).toBeEnabled();
   });
+  it("lets a manager limited to one unit read and preview, and says why nothing can be saved (decision 2304)", async () => {
+    request.mockImplementation(async (path: string) => path.includes("member-units") ? { scoped: true, units: [] } : remote);
+    mount();
+    expect(await screen.findByText("Your role is limited to one unit, so you can't change this.")).toBeInTheDocument();
+    for (const name of ["Save draft", "Publish saved draft", "claim handle"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Validate and preview draft" })).toBeEnabled();
+  });
   it("disables publish when the current draft is already published", async () => {
     remote = editorFixture({ draft_revision_id: "same", published_revision_id: "same" });
     mount();

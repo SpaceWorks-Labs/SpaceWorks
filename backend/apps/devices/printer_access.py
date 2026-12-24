@@ -5,6 +5,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts import rbac
 from apps.core.lock_order import lock_domain_parent
+from apps.devices.member_scope import narrow_jobs
 from apps.devices.models import AdapterBinding, Device, DeviceCommand, PrinterDeviceBinding, PrinterJob
 from apps.devices.report_replay import require_job_generation
 from apps.devices.services_locks import lock_tenant
@@ -32,7 +33,9 @@ def scope_printers(actor, queryset):
     scoped = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, queryset)
     machines = scope_manageable_machines_for_actor(actor, Machine.objects.all())
     historical = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE, queryset).filter(machine__isnull=True)
-    return scoped.filter(Q(machine_id__in=machines.values("pk")) | Q(pk__in=historical.values("pk")))
+    rows = scoped.filter(Q(machine_id__in=machines.values("pk")) | Q(pk__in=historical.values("pk")))
+    # Decision 2240: a binding is the machine's, a job is a person's and follows that person's unit.
+    return narrow_jobs(rows, actor) if queryset.model is PrinterJob else rows
 
 
 def lock_printer_tenant(makerspace_id):

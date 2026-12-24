@@ -14,6 +14,7 @@ from apps.devices.adapter_access import adapter_device, authorize_staff, require
 from apps.devices.adapters.caps.job_dispatch import ACK, PROGRESS, REPORT
 from apps.devices.errors_printers import LeaseExpired, PrinterConflict, PrinterReportReplayConflict
 from apps.devices.models import AdapterBinding, Device, DeviceCommand, PrinterJob
+from apps.devices.member_scope import request_in_scope
 from apps.devices.printer_access import live_target, lock_printer_tenant, owned_job
 from apps.devices.report_replay import binding_generation, intent_sha256, legacy_result, target_audits, validation_before_lookup
 from apps.devices.services_adapter_core import AdapterError, check, check_storable
@@ -43,7 +44,8 @@ def create_job(actor, binding_id, service_request_id):
                 role="lock_only", pii_tenants=(),
             ).first()
             if (request is None or request.status != MachineServiceRequest.Status.IN_PROGRESS
-                    or request.assigned_machine_id != binding.machine_id):
+                    or request.assigned_machine_id != binding.machine_id
+                    or not request_in_scope(actor, request)):  # decision 2240: another unit's job reads as none
                 raise ValidationError(gettext("An in-progress request assigned to this machine is required."))
             machine = lock_domain_parent(
                 (makerspace.pk,), Machine.objects.filter(pk=binding.machine_id, is_active=True),

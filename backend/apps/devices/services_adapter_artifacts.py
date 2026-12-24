@@ -15,6 +15,7 @@ from apps.devices.adapter_access import (ARTIFACTS_SWITCH, AUDIO_RECORDING_SWITC
                                          admit_keyed_report_binding, locked_report_binding, require_adapters)
 from apps.devices.adapters.caps.artifact_upload import KINDS, LIMITS, REQUEST
 from apps.devices.input_safety import decimal_query_value
+from apps.devices.member_scope import narrow_artifacts
 from apps.devices.models import AdapterArtifact
 from apps.devices.report_replay import validation_before_lookup
 from apps.devices.services_adapter_artifact_admission import (
@@ -194,6 +195,7 @@ def staff_list(actor, binding, params):
     binding = scoped_binding(actor, binding, child=ARTIFACTS_SWITCH)
     queryset = _hide_unswitched(AdapterArtifact.objects.filter(binding=binding).exclude(
         status=AdapterArtifact.Status.PENDING), binding.makerspace_id)
+    queryset = narrow_artifacts(queryset, actor, binding.makerspace_id)
     if params.get("kind") in KINDS:
         queryset = queryset.filter(kind=params["kind"])
     request_id = decimal_query_value(params.get("service_request_id"))
@@ -217,7 +219,8 @@ def staff_url(actor, artifact_id):
     if row is None:
         raise NotFound()
     scoped_binding(actor, row.binding_id, child=ARTIFACTS_SWITCH)
-    visible = _hide_unswitched(AdapterArtifact.objects.filter(pk=row.pk), row.makerspace_id).exists()
+    visible = _hide_unswitched(narrow_artifacts(
+        AdapterArtifact.objects.filter(pk=row.pk), actor, row.makerspace_id), row.makerspace_id).exists()
     if not visible or row.status != AdapterArtifact.Status.READY:
         raise NotFound()
     if row.kind in ("audio_recording", "log_bundle"):

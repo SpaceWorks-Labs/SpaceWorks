@@ -5,6 +5,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.lock_order import lock_domain_parent
 from apps.devices.errors_printers import PrinterConflict
+from apps.devices.member_scope import request_in_scope
 from apps.devices.models import Device, DeviceCommand, PrinterDeviceBinding, PrinterJob
 from apps.devices.printer_access import authorize_staff, lock_printer_tenant, scope_printers
 from apps.devices.report_replay import binding_generation
@@ -32,7 +33,8 @@ def create_job(actor, makerspace_id, *, binding_id, service_request_id, external
                 role="lock_only", pii_tenants=(),
             ).first()
             if (request is None or request.status != MachineServiceRequest.Status.IN_PROGRESS or
-                request.assigned_machine_id is None or request.assigned_machine_id != binding.machine_id):
+                request.assigned_machine_id is None or request.assigned_machine_id != binding.machine_id or
+                not request_in_scope(actor, request)):  # decision 2240: another unit's job reads as none
                 raise ValidationError(gettext("An in-progress request assigned to this printer is required."))
             machine = lock_domain_parent(
                 (makerspace.pk,), Machine.objects.filter(pk=request.assigned_machine_id),

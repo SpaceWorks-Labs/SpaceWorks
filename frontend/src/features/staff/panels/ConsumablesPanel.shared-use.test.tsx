@@ -120,3 +120,11 @@ it("does not open product-source use for machine or pool rows sharing an item ID
   expect(screen.getAllByRole("button", { name: "Log use" })).toHaveLength(1);
   expect(mock.request.mock.calls.some(call => String(call[0]).includes("equipment-sources") || call[1]?.method === "POST")).toBe(false);
 });
+
+it.each([401, 403, 404])("treats a %s refusal as a clear answer, not an unknown result (screens-02a F16)", async status => {
+  prepare(() => Promise.reject(Object.assign(new Error("Refused"), { status })));
+  setup(1, [], 800 + status); const dialog = await open(); fireEvent.click(within(dialog).getByRole("button", { name: "Log use" }));
+  expect(await within(dialog).findByText("Refused")).toBeInTheDocument();
+  expect(within(dialog).queryByText(/result may be unknown/i)).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Log use" })).toBeEnabled();
+});

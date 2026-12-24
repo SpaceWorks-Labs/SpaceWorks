@@ -22,6 +22,7 @@ import {
   CONSUMABLES_PAGE_SIZE, SOURCE_LABELS, SOURCE_TONES, consumableKeys, consumablesPath, logConsumableUse, unitLabel,
   type ConsumablePage, type ConsumableRow, type ConsumableStatus,
 } from "./consumablesApi";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -41,6 +42,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
   const canReviewAudit = () => Boolean(latestAccess.current.isSuperadmin || latestAccess.current.actions?.includes("view_audit"));
   const linked = useLinkedUseOwners(makerspace.id);
   const query = useStaffGet<ConsumablePage>([...consumableKeys.list(makerspace.id, status, page)], consumablesPath(makerspace.id, status, page));
+  const leaving = useStepBackPage(query, page, next => setParams(current => { const search = new URLSearchParams(current); search.set("page", String(next)); return search; }, { replace: true }));
   const rows = query.data?.results ?? [];
   const href = (next: ConsumableStatus) => { const search = new URLSearchParams(params); search.set("status", next); search.delete("page"); return `?${search}`; };
   const allowedTabs = useContext(AllowedTabsContext);
@@ -58,7 +60,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
   return <ListLayout header={{ title: t`Consumables`, subtitle: t`What the space uses up, and what is running low.`,
     overflow: [{ label: t`Group by area and machine`, onClick: () => showView("groups") }] }}
     tabs={STATUSES.map(option => ({ key: option.key, label: option.label, href: href(option.key) }))} activeTab={status}
-    state={inventoryQueryState(query, "consumables")} isEmpty={!rows.length} filtered={status !== "all"}
+    state={leaving ? { status: "loading" } : inventoryQueryState(query, "consumables")} isEmpty={!rows.length} filtered={status !== "all"}
     empty={{ message: t`No consumables yet. Mark a quantity-tracked item as a consumable in its details.` }}
     filteredEmpty={{ message: status === "low" ? t`Nothing is running low.` : t`Nothing is fully stocked right now.`, action: { label: t`View all`, href: href("all") } }}
     body={{ kind: "rows", rows: rows.map(row => <ConsumableListRow key={`${row.source}-${row.id}`} row={row} toBuyHref={toBuyHref}
@@ -66,7 +68,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
     pagination={query.data && query.data.count > CONSUMABLES_PAGE_SIZE ? { page, pageSize: CONSUMABLES_PAGE_SIZE, count: query.data.count,
       onChange: next => setParams(current => { const search = new URLSearchParams(current); search.set("page", String(next)); return search; }) } : undefined}
     rail={planned}
-    detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} auditHref={staffTabPath("audit", false, makerspace.slug)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
+    detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} auditHref={staffTabPath("audit", false, makerspace.slug, staffPlace?.singleTenant)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
 }
 
 function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref?: string; onUse?: () => void }) {
@@ -94,7 +96,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
     mutationFn: async (finish: (definite: boolean) => void) => {
       let definite = false;
       try { if (!linked.admitted()) { definite = true; throw new Error(t`Session changed.`); } const result = await logConsumableUse(makerspaceId, row.id, amount, note.trim()); definite = true; return result; }
-      catch (error) { if ((error as { status?: number })?.status === 400) definite = true; throw error; }
+      catch (error) { if ([400, 401, 403, 404].includes((error as { status?: number })?.status ?? 0)) definite = true; throw error; }
       finally { finish(definite); if (definite) setOrdinaryUnknown(false); }
     },
     onSuccess: () => {

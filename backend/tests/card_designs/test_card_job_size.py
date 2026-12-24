@@ -70,3 +70,51 @@ def test_the_job_finishes_with_its_first_part_and_queues_the_rest(monkeypatch):
     follow = CardJob.objects.exclude(pk=job.pk).get(makerspace=w.space)
     assert (follow.targets, follow.total, follow.state, follow.params) == ([2, 3], 2, "queued", {})
     assert CardJob.objects.get(pk=job.pk).total == 1
+
+
+def test_the_split_point_is_saved_and_nothing_after_it_is_batched_again(monkeypatch):
+    from apps.card_designs import job_runner
+
+    saved = {}
+    monkeypatch.setattr(job_runner, "_update_owned", lambda job, lease, **changes: saved.update(changes) or True)
+
+    def split(job, kind, batch):
+        job.params["split_at"] = job.total = job.done + job.failed
+        return 0, 0
+
+    monkeypatch.setattr(job_runner, "_do_chunk", split)
+    job = _job(params={})
+    job_runner._process_chunk(job, "member_card", [51], None)
+    assert (saved["total"], saved["params"]["split_at"]) == (50, 50)
+    assert job_runner._batch(job, "member_card") == []
+
+
+@pytest.mark.django_db
+def test_a_split_job_that_cannot_finish_fails_after_the_bounded_attempts(monkeypatch):
+    from apps.card_designs import job_runner
+    from tests.card_designs.flow_cd_world import rich_world
+
+    w = rich_world("b17-split-fail")
+    job = CardJob.objects.create(makerspace=w.space, kind="zip", idempotency_key="f", targets=[1, 2, 3], total=3,
+                                 done=1, parts=["p0"], params={"part_bytes": 60})
+    rendered = []
+
+    def chunk(job, kind, cards):
+        rendered.append(1)
+        return b"x" * 50, "application/zip", []
+
+    def broken(_job):
+        raise OSError("storage")
+
+    monkeypatch.setattr(job_split, "LIMIT", 100)
+    monkeypatch.setattr(job_runner, "_switched_on", lambda *_: True)
+    monkeypatch.setattr(job_runner, "needs_staff_authority", lambda _job: False)
+    monkeypatch.setattr(job_runner, "_cards", lambda *a, **k: [])
+    monkeypatch.setattr(job_outputs, "render_chunk", chunk)
+    monkeypatch.setattr(job_outputs, "assemble", broken)
+    monkeypatch.setattr(job_outputs, "discard_parts", lambda _pk: None)
+    for _run in range(job_runner.MAX_ATTEMPTS + 2):
+        job_runner.run_chunk(job.pk)
+    job.refresh_from_db()
+    assert (job.state, job.total, len(rendered)) == ("failed", 1, 1)
+

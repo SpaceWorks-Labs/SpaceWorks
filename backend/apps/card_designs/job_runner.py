@@ -208,7 +208,8 @@ def _process_chunk(job, kind, batch, claimed_lease):
     updated = False
     try:
         updated = _update_owned(job, claimed_lease,
-            done=job.done, failed=job.failed, attempts=job.attempts, parts=job.parts, params=job.params)
+            done=job.done, failed=job.failed, total=job.total, attempts=job.attempts, parts=job.parts,
+            params=job.params)  # total with split_at: a retry after a failed finish must not render past it
     finally:
         if not updated and job.parts and job.parts[-1] not in previous_parts:
             from .job_outputs import discard_part
@@ -233,6 +234,8 @@ def _process_direct_chunk(job, kind, batch, claimed_lease):
 
 def _batch(job, kind):
     from .job_outputs import CHUNK, chunk_size
+    if job.params.get("split_at") is not None:
+        return []  # the rest belongs to the next job; only finishing is left
     size = 25 if job.kind == CardJob.Kind.PROGRAMME_INVITES else CHUNK
     if job.kind == "bulk_sheet" and job.done + job.failed < job.total:
         head = _cards(job, kind, job.targets[:1])

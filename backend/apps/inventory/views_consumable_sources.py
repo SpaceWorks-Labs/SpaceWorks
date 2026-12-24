@@ -16,6 +16,7 @@ from apps.inventory.models import InventoryProduct
 from apps.inventory.models_equipment_proposals import EquipmentConsumablePlan, EquipmentKitAllocation
 from apps.inventory.views_consumables import _space
 from apps.makerspaces.guards import SurfaceOff
+from apps.separability.equipment_context_bridge import plan_subjects
 
 
 class ConsumableSourceSerializer(serializers.Serializer):
@@ -23,6 +24,12 @@ class ConsumableSourceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     planned_quantity = serializers.IntegerField()
     used_quantity = serializers.IntegerField()
+    label = serializers.CharField(
+        allow_blank=True,
+        help_text="The event title, the booked space or the request number. Empty when you may not see that event or booking.",
+    )
+    starts_at = serializers.DateTimeField(
+        allow_null=True, help_text="When the event or booking starts. Null whenever `label` does not name one.")
 
 
 class ConsumableSourcePage(serializers.Serializer):
@@ -72,6 +79,20 @@ def _live_plans(maker):
     return plans
 
 
+def _named(actor, maker, rows):
+    """Say what each source on this page is for, so two plans with the same amounts can be told apart."""
+    requests = dict(EquipmentKitAllocation.objects.filter(
+        makerspace=maker, pk__in=[row["id"] for row in rows if row["kind"] == "allocation"],
+    ).values_list("pk", "request_id"))
+    subjects = plan_subjects(actor, maker, [row["id"] for row in rows if row["kind"] == "plan"])
+    for row in rows:
+        if row["kind"] == "allocation":
+            row["label"], row["starts_at"] = f"#{requests[row['id']]}" if row["id"] in requests else "", None
+        else:
+            row["label"], row["starts_at"] = subjects.get(row["id"], ("", None))
+    return rows
+
+
 class ConsumableSourceListView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
@@ -99,5 +120,5 @@ class ConsumableSourceListView(APIView):
         ).order_by("kind", "id")
         paginator = _Page()
         return paginator.get_paginated_response(ConsumableSourceSerializer(
-            paginator.paginate_queryset(rows, request), many=True,
+            _named(request.user, maker, paginator.paginate_queryset(rows, request)), many=True,
         ).data)

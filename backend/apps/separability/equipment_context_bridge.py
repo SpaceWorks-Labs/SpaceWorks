@@ -207,6 +207,35 @@ def context_exists(domain, *, maker, result, target, participant=None, plan=Fals
     raise ValueError("Unknown contextual domain")
 
 
+def plan_subjects(actor, maker, plan_ids):
+    """`{plan_id: (name, starts_at)}` for the plans whose event or booking this actor may see.
+
+    A plan of anything else is left out, so its name is never told. The bookable space, never the booker's name.
+    """
+    from apps.makerspaces.platform import module_enabled
+
+    found = {}
+    if apps.is_installed("apps.events") and runtime_active("events") and module_enabled(maker, "events"):
+        from apps.events.event_authority import VIEW, events_for
+        from apps.events.models import Event
+        from apps.events.models_consumable_plan_context import EventConsumablePlanContext
+        rows = EventConsumablePlanContext.objects.filter(
+            makerspace=maker, plan_id__in=plan_ids, active=True,
+            event__in=events_for(actor, VIEW, Event.objects.filter(makerspace=maker)))
+        found.update((plan, (title, starts)) for plan, title, starts in rows.values_list(
+            "plan_id", "event__title", "event__starts_at"))
+    if apps.is_installed("apps.bookings") and runtime_active("bookings") and module_enabled(maker, "bookings"):
+        from apps.bookings.booking_authority import VIEW, spaces_for
+        from apps.bookings.models import BookableSpace
+        from apps.bookings.models_consumable_plan_context import BookingConsumablePlanContext
+        rows = BookingConsumablePlanContext.objects.filter(
+            makerspace=maker, plan_id__in=plan_ids, active=True,
+            booking__space__in=spaces_for(actor, VIEW, BookableSpace.objects.filter(makerspace=maker)))
+        found.update((plan, (name, starts)) for plan, name, starts in rows.values_list(
+            "plan_id", "booking__space__name", "booking__starts_at"))
+    return found
+
+
 def attach_context(domain, *, maker, result, target, actor, participant=None, plan=False):
     _available(domain)
     from apps.audit import services as audit

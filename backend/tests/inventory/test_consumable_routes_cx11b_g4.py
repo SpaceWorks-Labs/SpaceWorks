@@ -55,7 +55,8 @@ def test_inventory_supply_route_effect_and_retention(native, name, method, key):
                     draft.status) == (product.pk, 12, "hardware", "Retained supplier", "requested")
             assert ToBuyItem.objects.filter(makerspace=space).count() == 1
         elif name == "admin-consumable-equipment-sources":
-            assert response.data["results"] == [{"kind": "plan", "id": plan.pk, "planned_quantity": 2, "used_quantity": 0}]
+            assert response.data["results"] == [{"kind": "plan", "id": plan.pk, "planned_quantity": 2, "used_quantity": 0,
+                                                 "label": "", "starts_at": None}]
         else:
             contains(response, product.pk)
             assert response.data["results"][0]["name"] == "Retained glue"

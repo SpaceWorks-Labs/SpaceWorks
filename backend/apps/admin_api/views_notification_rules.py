@@ -20,6 +20,7 @@ from apps.integrations.models import (
     NotificationFeature,
     NotificationPreference,
 )
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from config.locale_resolution import display
@@ -149,6 +150,7 @@ class NotificationRulesView(APIView):
     )
     def patch(self, request, makerspace_id, *args, **kwargs):
         makerspace = self._makerspace(request, makerspace_id)
+        require_space_wide(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         payload = NotificationRulesPatchSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         changes = payload.validated_data.get("changes", [])

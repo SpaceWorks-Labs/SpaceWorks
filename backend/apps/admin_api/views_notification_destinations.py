@@ -32,16 +32,20 @@ from apps.admin_api.notification_scope import ScopeTargetError, apply_scope, res
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.webhook_secrets import clear_previous, rotate_signing_secret
 from apps.integrations.notification_enums import ChatNotificationChannel
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
 
-def _makerspace(request, makerspace_id):
+def _makerspace(request, makerspace_id, *, write=False):
     makerspace = get_object_or_404(
         rbac.scope_by_visibility_or_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                           servable_queryset(), field="id"), pk=makerspace_id,
     )
     require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
+    if write:
+        # Decision 2252: a destination receives the alerts of every unit, so staff limited to one change none.
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
     return makerspace
 
 
@@ -100,7 +104,7 @@ class NotificationDestinationListView(APIView):
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace(request, makerspace_id)
+        makerspace = _makerspace(request, makerspace_id, write=True)
         payload = NotificationDestinationWriteSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
@@ -162,7 +166,7 @@ class NotificationDestinationDetailView(APIView):
     http_method_names = ["put", "delete", "head", "options"]
 
     def _destination(self, request, makerspace_id, destination_id):
-        makerspace = _makerspace(request, makerspace_id)
+        makerspace = _makerspace(request, makerspace_id, write=True)
         return makerspace, get_object_or_404(_queryset(makerspace), pk=destination_id)
 
     @extend_schema(

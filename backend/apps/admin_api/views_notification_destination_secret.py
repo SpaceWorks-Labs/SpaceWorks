@@ -21,6 +21,7 @@ from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.notification_enums import ChatNotificationChannel
 from apps.integrations.webhook_secrets import DEFAULT_GRACE_HOURS, MAX_GRACE_HOURS, rotate_signing_secret
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -48,6 +49,7 @@ class NotificationDestinationRotateSecretView(APIView):
     def post(self, request, makerspace_id, destination_id):
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
         makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         body = RotateSecretRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         grace = body.validated_data["grace_hours"]

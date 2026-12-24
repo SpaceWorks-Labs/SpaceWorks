@@ -205,6 +205,11 @@ def decide_automatically(row, policy, stage):
 
 def approve_automatically(row, policy, passed):
     from apps.makerspaces.membership_admission import advance
+    from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_join_allowed
+    try:
+        ensure_join_allowed(row.makerspace, plan=row.selected_plan)
+    except AdmissionError:
+        return None  # closed since they applied: staff decide, and nothing is charged
     row.approved_at = timezone.now()
     row.approved_by = None
     row.save(update_fields=["approved_at", "approved_by", "updated_at"])

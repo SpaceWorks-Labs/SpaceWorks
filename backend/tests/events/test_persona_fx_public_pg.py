@@ -78,3 +78,22 @@ def test_pay_link_names_the_space_and_gives_a_reference_only_once_settled():
     settled = APIClient().get(f"/api/v1/public/pay/{token}")
     assert settled.status_code == 200, settled.data
     assert settled.data["reference"] == f"#{payment.pk}"
+
+
+def test_settled_pay_link_returns_no_payment_instructions():
+    """persona-fx-public r2 F4: instructions are for paying; once the charge is settled they are not returned."""
+    from apps.payments.models import MakerspaceBillingSettings, Payment
+    from apps.payments.pay_links import create_link
+    from apps.payments.reconciliation import mark_offline
+    from tests.l5_local.helpers import accountless, setup
+    from tests.return_helpers import settlement_details
+
+    space, manager, _ = setup("fx-public-paylink-instr", "billing.pay_links")
+    MakerspaceBillingSettings.objects.update_or_create(makerspace=space, defaults={"payment_instructions": "Bank transfer to IBAN X"})
+    payment = accountless(space, manager)
+    _link, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
+    assert APIClient().get(f"/api/v1/public/pay/{token}").data["instructions"] == "Bank transfer to IBAN X"
+    mark_offline(Payment.objects.get(pk=payment.pk), manager, settlement_details())
+    settled = APIClient().get(f"/api/v1/public/pay/{token}")
+    assert settled.status_code == 200, settled.data
+    assert settled.data["instructions"] == "" and settled.data["upi"] is None

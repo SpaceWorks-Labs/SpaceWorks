@@ -47,8 +47,8 @@ class PublicPayLinkSerializer(serializers.Serializer):
     status = serializers.CharField()
     expires_at = serializers.DateTimeField()
     online_available = serializers.BooleanField()
-    upi = UpiDetailsSerializer(allow_null=True)
-    instructions = serializers.CharField(allow_blank=True)
+    upi = UpiDetailsSerializer(allow_null=True, help_text="Only while the charge is pending; null once settled.")
+    instructions = serializers.CharField(allow_blank=True, help_text="How to pay the space offline; empty once the charge is no longer pending.")
     claimable = serializers.BooleanField()
     # persona-fx-public F10: where to go afterwards, and the number staff find the charge by once it is settled.
     makerspace_slug = serializers.CharField()
@@ -109,7 +109,10 @@ class PublicPayLinkView(APIView):
             "amount": f"{payment.amount:.2f}", "currency": payment.currency, "status": payment.status,
             "expires_at": link.expires_at,
             "online_available": payment.status == "pending" and online_payments_enabled_for(payment),
-            "upi": offline["upi"], "instructions": offline["instructions"], "claimable": offline["claimable"],
+            # persona-fx-public r2 F4: a settled link no longer tells anyone how to pay the space.
+            "upi": offline["upi"] if payment.status == "pending" else None,
+            "instructions": offline["instructions"] if payment.status == "pending" else "",
+            "claimable": offline["claimable"],
             "makerspace_slug": payment.makerspace.slug,
             "reference": f"#{payment.pk}" if payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES else None})
 

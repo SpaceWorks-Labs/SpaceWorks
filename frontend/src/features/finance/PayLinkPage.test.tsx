@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +21,7 @@ function mount(path: string) {
   </QueryClientProvider>);
 }
 
-beforeEach(() => { vi.resetAllMocks(); });
+beforeEach(() => { vi.resetAllMocks(); window.sessionStorage.clear(); });
 
 describe("PayLinkPage", () => {
   it("does not thank a payer whose checkout was cancelled", () => {
@@ -74,5 +74,46 @@ describe("persona-fx-public F10", () => {
     expect(screen.getByText("Reference #42")).toBeVisible();
     expect(screen.queryByText(/^Pay by /)).toBeNull();
     expect(screen.getByRole("link", { name: "Go to Lab" })).toHaveAttribute("href", "/m/lab");
+  });
+});
+
+describe("persona-fx-public r2 F4", () => {
+  it("a settled link is headed Paid, never Pay", async () => {
+    finance.payLinkRequest.mockResolvedValue({ ...link, status: "paid_offline", makerspace_slug: "lab", reference: "#42" });
+    mount("/pay/tok");
+    expect(await screen.findByRole("heading", { level: 1, name: /^Paid / })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: /^Pay / })).toBeNull();
+  });
+
+  it("after paying online, the return page shows the amount, the reference and the way back to the space", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    finance.payLinkRequest.mockImplementation(async (path: string) => path.endsWith("/checkout") ? { checkout_url: "https://checkout.example.test/s" } : link);
+    mount("/pay/tok");
+    fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.example.test/s"));
+    vi.unstubAllGlobals();
+    cleanup();
+    finance.payLinkRequest.mockResolvedValue({ ...link, status: "paid_online", makerspace_slug: "lab", reference: "#42" });
+    mount("/pay/complete?checkout=success");
+    expect(await screen.findByText("Reference #42")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to Lab" })).toHaveAttribute("href", "/m/lab");
+    expect(finance.payLinkRequest).toHaveBeenLastCalledWith("tok");
+  });
+
+  it("while the provider is still confirming, offers Refresh and the way back", async () => {
+    window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
+    finance.payLinkRequest.mockResolvedValue({ ...link, makerspace_slug: "lab" });
+    mount("/pay/complete?checkout=success");
+    expect(await screen.findByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.getByText("Your payment is being confirmed by the provider. You can close this page.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to Lab" })).toBeInTheDocument();
+  });
+
+  it("after a cancelled checkout, offers the way back to the payment", () => {
+    window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
+    mount("/pay/complete?checkout=cancelled");
+    expect(screen.getByRole("link", { name: "Back to the payment" })).toHaveAttribute("href", "/pay/tok");
+    expect(finance.payLinkRequest).not.toHaveBeenCalled();
   });
 });

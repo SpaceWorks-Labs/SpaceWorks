@@ -20,7 +20,7 @@ function mount(path: string) {
   </QueryClientProvider>);
 }
 
-beforeEach(() => { vi.resetAllMocks(); });
+beforeEach(() => { vi.resetAllMocks(); window.sessionStorage.clear(); });
 
 // UIUX-AUDIT-1.0.0 (UX-A): the checkout return page offered only "Close", which browsers ignore on a tab
 // the script did not open, and Pay online re-enabled while the browser was leaving for checkout.

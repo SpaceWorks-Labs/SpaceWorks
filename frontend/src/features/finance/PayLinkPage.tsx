@@ -8,13 +8,14 @@ import { StructuredApiError } from "../../lib/api";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { formatMoney } from "../../lib/money";
 import { formatDateTime } from "../../lib/format";
-import { tenantPath, useOptionalTenant } from "../../lib/tenant";
+import { useOptionalTenant } from "../../lib/tenant";
 import { memberPaymentErrorText } from "../members/memberPaymentErrors";
 import { OfflinePayment, type OfflineCollection } from "../members/MemberPaymentOffline";
 import { payLinkRequest } from "./financeApi";
 import { isRetryable } from "../../lib/api/errors";
+import { PayLinkComplete, payLinkHome, rememberCheckoutToken, settledPayment } from "./PayLinkComplete";
 
-type PayLink = OfflineCollection & {
+export type PayLink = OfflineCollection & {
   makerspace: string; label: string; amount: string; currency: string; status: string; expires_at: string;
   online_available: boolean;
   /** persona-fx-public F10: the space's home, and the number staff find a settled charge by. */
@@ -37,7 +38,7 @@ export function PayLinkPage() {
       if (!url) throw new Error(t`The checkout address is invalid.`);
       return url;
     },
-    onSuccess: url => { setLeaving(true); window.location.assign(url); },
+    onSuccess: url => { rememberCheckoutToken(token); setLeaving(true); window.location.assign(url); },
   });
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -51,16 +52,7 @@ export function PayLinkPage() {
     onSuccess: () => { void link.refetch(); },
   });
   // The provider returns BOTH outcomes to /pay/complete; a cancelled checkout must not read as paid.
-  if (token === "complete" && search.get("checkout") === "cancelled") {
-    return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`Payment cancelled`}
-      body={t`Nothing was charged. Use the link in your email to pay online again, or pay the space another way.`}
-      primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
-  }
-  if (token === "complete") {
-    return <CenteredCardLayout media={{ icon: "CheckCircle", tone: "success" }} title={t`Thank you`}
-      body={t`Your payment is being confirmed by the provider. You can close this page.`}
-      primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
-  }
+  if (token === "complete") return <PayLinkComplete cancelled={search.get("checkout") === "cancelled"} />;
   const gone = link.error instanceof StructuredApiError && link.error.status === 404;
   if (gone) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`This payment link has expired`}
@@ -68,10 +60,12 @@ export function PayLinkPage() {
   }
   const data = link.data;
   const paid = data && data.status !== "pending";
-  const settled = data?.status === "paid_online" || data?.status === "paid_offline";
+  const settled = settledPayment(data?.status);
   const amount = data ? formatMoney(data.amount, data.currency) : "";
-  const home = data?.makerspace_slug ? { label: t`Go to ${ph({ makerspace: data.makerspace })}`, href: tenantPath(mode, data.makerspace_slug) } : { label: t`Done`, href: "/" };
-  return <CenteredCardLayout eyebrow={data?.makerspace} title={data ? t`Pay ${ph({ amount: formatMoney(data.amount, data.currency) })}` : t`Payment`}
+  const home = data ? payLinkHome(data, mode) : { label: t`Done`, href: "/" };
+  // r2 F4: only an open charge is headed "Pay"; a settled one says it is paid, one that no longer needs paying is neutral.
+  const title = !data ? t`Payment` : settled ? t`Paid ${ph({ amount })}` : paid ? t`Payment` : t`Pay ${ph({ amount })}`;
+  return <CenteredCardLayout eyebrow={data?.makerspace} title={title}
     state={link.isLoading ? { status: "loading" } : link.error ? { status: "error", error: t`Couldn't open this link.`,
       onRetry: isRetryable(link.error) ? () => { void link.refetch(); } : undefined } : { status: "ready" }}
     body={data ? <div className="grid gap-1">

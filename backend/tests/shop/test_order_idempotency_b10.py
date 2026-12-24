@@ -110,3 +110,14 @@ def test_the_same_key_with_a_new_code_returns_the_first_order():
     assert first.status_code == 201 and second.status_code == 201, second.content
     assert first.json()["order"]["id"] == second.json()["order"]["id"]
     assert ShopOrder.objects.filter(makerspace=space).count() == 1
+
+
+def test_a_key_kept_after_a_refusal_places_the_changed_basket():
+    """The page keeps its key after a refusal; a refused order stores nothing, so the same key with changed contents
+    places a new order: no old answer, no mismatch (line-web-04a r2, settling GuestShopEdits)."""
+    space, variant = _guest_shop("idem-guest-kept")
+    _send_code(space, "g@example.test")
+    assert _guest(space, variant, key="kept-key", quantity=9).status_code == 409  # only 5 in stock: refused
+    placed = _guest(space, variant, key="kept-key", quantity=1)
+    assert placed.status_code == 201, placed.content
+    assert ShopOrder.objects.get(makerspace=space).lines.get().quantity == 1

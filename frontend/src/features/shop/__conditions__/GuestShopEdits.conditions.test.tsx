@@ -74,7 +74,9 @@ describe("placing an order (ShopCheckout)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Place order, pay at the desk" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Place order, pay at the desk" }));
   }
-  it("a refused order says what happened in plain words, nothing is cleared, and a retry uses a fresh key", async () => {
+  // The server stores nothing for a refused order, so the retry keeps its key (backend-B23 r2 F3): an earlier try whose
+  // answer was lost may have placed the order, and only the same key finds it. A changed basket gets a new key.
+  it("a refused order says what happened in plain words, nothing is cleared, and a retry keeps its key", async () => {
     mocks.tenant.mockImplementation((_slug: string, path: string) => {
       if (path.endsWith("/quote/")) return Promise.resolve(quote);
       if (path.endsWith("/email-code/")) return Promise.resolve(undefined);
@@ -85,6 +87,6 @@ describe("placing an order (ShopCheckout)", () => {
     expect(screen.getByLabelText("Your name")).toHaveValue("Asha");
     fireEvent.click(screen.getByRole("button", { name: "Place order, pay at the desk" }));
     await waitFor(() => expect(keys()).toHaveLength(2));
-    expect(keys()[0]).not.toBe(keys()[1]);
+    expect(keys()[1]).toBe(keys()[0]);
   });
 });

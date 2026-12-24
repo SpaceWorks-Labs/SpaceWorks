@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../../components/ui";
-import { formatDateTime } from "../../../lib/format";
+import { useEventDateTime } from "../../events/EventTimeInput";
 import type { PlanResponse, PlanResult, WindowAvailability, WindowRow } from "./eventEquipmentApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -20,8 +20,9 @@ export function windowCounts(row: WindowRow) {
 
 /** The event window the figures cover: event start to the time its loans fall due. */
 export function WindowSummary({ data }: { data: WindowAvailability }) {
-  const starts = formatDateTime(data.window.starts_at);
-  const due = formatDateTime(data.window.return_due_at);
+  const dateTime = useEventDateTime();
+  const starts = dateTime(data.window.starts_at);
+  const due = dateTime(data.window.return_due_at);
   const hours = data.equipment_return_hours;
   return <p className="text-sm text-muted">
     {t`Availability from ${starts} until items are due back ${due}.`}{" "}

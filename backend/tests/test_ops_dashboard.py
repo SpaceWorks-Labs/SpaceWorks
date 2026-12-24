@@ -44,6 +44,7 @@ def test_space_manager_gets_dashboard_with_all_count_keys():
     )
     assert isinstance(response.data["outstanding_by_currency"], dict)
     assert isinstance(response.data["next_up_events"], list)
+    assert "timezone_name" in views_dashboard.DashboardSerializer().fields["next_up_events"].child.fields
 
 
 def test_pending_payments_are_manager_only_and_ignore_dates_or_modules():

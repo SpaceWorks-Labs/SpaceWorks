@@ -7,6 +7,12 @@ import { formatEventDateTime } from "./formatEventDateTime";
 /** The time zone of the event whose screens are inside; every time input below reads it. */
 export const EventTimeZone = createContext<string | undefined>(undefined);
 
+/** One instant on the event's own clock, with its zone named, for every list and sentence on an event's screens. */
+export function useEventDateTime() {
+  const timeZone = useContext(EventTimeZone);
+  return (value: string) => formatEventDateTime(value, timeZone);
+}
+
 /** "20 Nov 2026, 10:00 GMT+5:30 – …" on the event's own clock, for a booking or room window shown on an event's screens. */
 export function useEventWindow() {
   const timeZone = useContext(EventTimeZone);

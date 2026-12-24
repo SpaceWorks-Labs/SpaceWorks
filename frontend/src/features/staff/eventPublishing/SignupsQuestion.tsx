@@ -1,7 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { CommitNumberBox } from "../../../components/ui/CommitNumber";
-import { formatDateTime } from "../../../lib/format";
+import { formatEventDateTime } from "../../events/formatEventDateTime";
 import { EventTimeInput } from "../../events/EventTimeInput";
 import type { StaffEvent } from "../eventsApiTypes";
 
@@ -39,10 +39,10 @@ export function leadText(minutes: number) {
 }
 
 /** "40 spots · closes 2 hours before · you approve each sign-up": the sign-up half of the summary line. */
-export function signupSummary(answers: SignupAnswers) {
+export function signupSummary(answers: SignupAnswers, timeZone?: string) {
   const spots = answers.capacity ? plural(ph({ capacity: answers.capacity }), { one: "# spot", other: "# spots" }) : t`unlimited spots`;
   const closing = answers.close === "before" ? (answers.lead_minutes ? t`closes ${ph({ leadText: leadText(answers.lead_minutes) })} before the start` : t`closes when it starts`)
-    : answers.close === "at" && answers.closes_at ? t`closes ${ph({ closesAt: formatDateTime(answers.closes_at) })}` : t`no closing time`;
+    : answers.close === "at" && answers.closes_at ? t`closes ${ph({ closesAt: formatEventDateTime(answers.closes_at, timeZone) })}` : t`no closing time`;
   const approval = answers.registration_requires_approval ? t`you approve each sign-up` : t`places are confirmed straight away`;
   return [spots, closing, approval].join(" · ");
 }

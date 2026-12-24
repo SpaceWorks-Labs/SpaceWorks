@@ -6,7 +6,7 @@ import { useContext, useState, type ContextType } from "react";
 import { ErrorText, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { capabilityOn } from "../../lib/features";
-import { formatDateTime } from "../../lib/format";
+import { useEventDateTime } from "../events/EventTimeInput";
 import { HandoverWizard } from "./handover/HandoverWizard";
 import { LoanRepairsPanel } from "./loanRepairs/LoanRepairsPanel";
 import type { HardwareRequest } from "./panels/Queues";
@@ -27,7 +27,6 @@ function warningText({ product_name: name, code, count }: EquipmentWarning) {
   return t`${name}: requests awaiting review ask for ${count}, more than is available now.`;
 }
 
-const when = (value: string | null) => value ? formatDateTime(value) : t`No due time`;
 const holder = (row: Row) => row.requester_display || row.requester_username;
 const outstanding = (row: Row) => row.items.reduce((sum, item) => sum + Math.max(0, item.issued_quantity - item.returned_quantity - item.damaged_quantity - item.missing_quantity), 0);
 const items = (row: Row, key: "accepted_quantity" | "issued_quantity") => row.items.map(item => `${item.product_name} × ${item[key]}`).join(", ");
@@ -44,6 +43,7 @@ export function EventEquipmentDesk({ makerspaceId, eventId, canEditWindow = fals
 }
 
 function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makerspace: NonNullable<ContextType<typeof StaffListContext>["makerspace"]>; eventId: number; canScanCards: boolean; canEditWindow: boolean }) {
+  const dateTime = useEventDateTime();
   const [guided, setGuided] = useState<{ row: Row; mode: "issue" | "return" } | null>(null);
   const desk = useQuery({
     queryKey: ["event-equipment-desk", makerspace.id, eventId], retry: false,
@@ -84,7 +84,7 @@ function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makers
         return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
           <span className="grid [overflow-wrap:anywhere]"><strong>{holder(row)}</strong>
             <span className="text-sm">{items(row, "issued_quantity")} · {t`${ph({ outstanding: outstanding(row) })} outstanding`}</span>
-            <span className="text-sm">{t`Due back ${ph({ when: when(row.return_due_at) })}`} {late ? <StatusPill tone="danger" label={t`Overdue`} /> : null}</span></span>
+            <span className="text-sm">{t`Due back ${ph({ when: row.return_due_at ? dateTime(row.return_due_at) : t`No due time` })}`} {late ? <StatusPill tone="danger" label={t`Overdue`} /> : null}</span></span>
           <button className="desk-button" type="button" onClick={() => setGuided({ row, mode: "return" })}>{t`Return`}<span className="sr-only"> {t`request #${ph({ id: row.id })}`}</span></button>
         </li>; })}</ul></div> : null}
     {damaged.length ? <div className="grid gap-2"><h4 className="font-semibold">{t`Returned damaged or missing`}</h4>

@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { formatDateTime } from "../../../lib/format";
+import { useEventDateTime } from '../../events/EventTimeInput';
 import { ph, t } from "@lingui/core/macro";
 import { ConfirmDialog, ErrorBlock, StatusPill } from '../../../components/ui';
 import { useState } from 'react';
@@ -21,6 +21,7 @@ const OUTCOMES = (): Record<DepositRow['outcome'], [string, 'success' | 'warn' |
 export function DepositsPanel({ scope }: { scope: Scope }) {
   const { summary, settle } = useDeposits(scope, true);
   // Approving settles the whole batch once; it is confirmed first (brief E: an irreversible step says so).
+  const dateTime = useEventDateTime();
   const [confirming, setConfirming] = useState(false);
   const options = useProgrammeOptions(scope).query.data;
   if (summary.isLoading) return <LogoLoader label={t`Loading deposits…`} />;
@@ -35,7 +36,7 @@ export function DepositsPanel({ scope }: { scope: Scope }) {
     <h3 className="title-section">{t`Refundable deposits`}</h3>
     <ErrorBlock error={confirming ? null : settle.error} />
     <p className="text-sm text-muted">{data.settled_at
-      ? t`Settled on ${ph({ settledAt: formatDateTime(data.settled_at) })}. Returned deposits are refund cases in the refunds queue, where staff approve each one.`
+      ? t`Settled on ${ph({ settledAt: dateTime(data.settled_at) })}. Returned deposits are refund cases in the refunds queue, where staff approve each one.`
       : data.requires_submission ? t`People who checked in and submitted a project get a refund case; no-shows keep the charge. Approving opens the refund cases only — each refund is still approved in the refunds queue.` : t`People who checked in get a refund case; no-shows keep the charge. Approving opens the refund cases only — each refund is still approved in the refunds queue.`}</p>
     <p className="text-sm">{t`${ph({ count: count('return') })} to return · ${ph({ voidCount: count('void') })} not owed · ${ph({ keepCount: count('keep') })} kept · ${ph({ noneCount: count('none') })} already decided`}</p>
     {data.rows.length ? <ul className="grid gap-2" aria-label={t`Deposits to settle`}>{data.rows.map(row =>

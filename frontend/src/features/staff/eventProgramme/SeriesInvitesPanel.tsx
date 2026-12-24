@@ -3,13 +3,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionControl, Card, EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
-import { formatDateTime } from "../../../lib/format";
+import { useEventDateTime } from "../../events/EventTimeInput";
 import type { Paginated } from "../eventsApiTypes";
 import { eventErrorText } from "../eventUi";
 import { EventTimeInput } from "../../events/EventTimeInput";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type SeriesInvite = { id: number; expires_at: string | null; revoked_at: string | null; created_at: string };
 const MAX_BATCH = 200;
@@ -27,6 +28,7 @@ export function parseEmails(text: string) {
  * series. Entries keep a digest of the address only, so the list shows when each was added, never the email.
  */
 export function SeriesInvitesPanel({ seriesId, disabled = false, timeZone }: { seriesId: number; disabled?: boolean; timeZone?: string }) {
+  const dateTime = useEventDateTime();
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [text, setText] = useState("");
@@ -35,6 +37,7 @@ export function SeriesInvitesPanel({ seriesId, disabled = false, timeZone }: { s
   const key = ["event-series-invites", seriesId];
   const rows = useQuery({ queryKey: [...key, page], retry: false,
     queryFn: () => staffRequest<Paginated<SeriesInvite>>(`/admin/event-series/${seriesId}/invites/?page=${page}`) });
+  useStepBackPage(rows, page, setPage);
   const add = useMutation({
     mutationFn: (emails: string[]) => staffRequest<{ created: SeriesInvite[]; skipped: number }>(`/admin/event-series/${seriesId}/invites/`,
       { method: "POST", body: JSON.stringify({ emails, ...(expires ? { expires_at: expires } : {}) }) }),
@@ -70,13 +73,13 @@ export function SeriesInvitesPanel({ seriesId, disabled = false, timeZone }: { s
     {rows.data && !rows.data.results.length ? <EmptyState message={t`Nobody is on the list yet.`} /> : null}
     {rows.data?.results.length ? <ul className="grid gap-2" aria-label={t`Allowlist entries`}>{rows.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-3">
       <div className="min-w-0 text-sm"><p className="font-semibold text-ink">{t`Entry ${ph({ id: row.id })}`}</p>
-        <p className="tabular-nums text-muted">{t`Added ${ph({ createdAt: formatDateTime(row.created_at) })}`}{row.expires_at ? ` · ${t`ends ${ph({ expiresAt: formatDateTime(row.expires_at) })}`}` : ""}</p></div>
+        <p className="tabular-nums text-muted">{t`Added ${ph({ createdAt: dateTime(row.created_at) })}`}{row.expires_at ? ` · ${t`ends ${ph({ expiresAt: dateTime(row.expires_at) })}`}` : ""}</p></div>
       {row.revoked_at ? <StatusPill label={t`Removed`} /> : <ActionControl action={{ label: t`Remove entry ${ph({ id: row.id })}`, tone: "danger",
         disabled: disabled || revoke.isPending, pending: revoke.isPending && revoke.variables === row.id,
         confirm: { title: t`Remove this entry?`, message: t`This person can no longer register through the series list. Add them again if you change your mind.`, confirmLabel: t`Remove entry` },
         onClick: () => revoke.mutate(row.id) }} />}
     </li>)}</ul> : null}
     {revoke.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(revoke.error)}</p> : null}
-    <PagePager page={page} setPage={setPage} next={rows.data?.next} />
+    <PagePager page={page} setPage={setPage} count={rows.data?.count} next={rows.data?.next} />
   </section>;
 }

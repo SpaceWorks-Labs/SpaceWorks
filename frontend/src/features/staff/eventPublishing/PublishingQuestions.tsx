@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { EyeOff, Globe, Lock, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { EventTimeZone } from "../../events/EventTimeInput";
 import { signupSummary, SignupsQuestion, type SignupAnswers } from "./SignupsQuestion";
 
 export type Listing = "listed" | "unlisted";
@@ -39,7 +40,7 @@ function RadioCards<T extends string>({ name, legend, options, value, onChange, 
 }
 
 /** One sentence that says who sees what, in the same words the questions use. */
-export function publishingSummary(answers: PublishingAnswers, published: boolean, signups?: SignupAnswers) {
+export function publishingSummary(answers: PublishingAnswers, published: boolean, signups?: SignupAnswers, timeZone?: string) {
   if (!answers.is_public) return t`Only your team can open this event. It is not on any public page.`;
   if (published && answers.page_state === "offline") return t`The public page is taken down: the link shows 'not found' until you put it back.`;
   const find = answers.listing === "listed"
@@ -47,7 +48,7 @@ export function publishingSummary(answers: PublishingAnswers, published: boolean
     : t`It is hidden from every listing and from search engines; only people with the link can open it.`;
   const audience = AUDIENCES().find(row => row.value === answers.registration_audience)?.label ?? answers.registration_audience;
   const sentence = t`Anyone with the link can open it. ${find} Who can sign up: ${ph({ audience: audience.toLowerCase() })}.`;
-  return signups ? `${sentence} ${signupSummary(signups)}.` : sentence;
+  return signups ? `${sentence} ${signupSummary(signups, timeZone)}.` : sentence;
 }
 
 /** The three publishing questions ("who can see / find / sign up") plus the page state. */
@@ -56,6 +57,7 @@ export function PublishingQuestions({ answers, onChange, published, idPrefix = "
   /** The sign-ups question (B2); omitted where the editor cannot change spots, closing or approval. */
   signups?: SignupAnswers; onSignupsChange?: (patch: Partial<SignupAnswers>) => void; approvalLocked?: boolean;
 }) {
+  const timeZone = useContext(EventTimeZone);
   return <div className="grid gap-5">
     <RadioCards<"private" | "public"> name={`${idPrefix}-see`} legend={t`1. Who can see it?`} value={answers.is_public ? "public" : "private"}
       onChange={value => onChange({ is_public: value === "public" })} options={[
@@ -77,6 +79,6 @@ export function PublishingQuestions({ answers, onChange, published, idPrefix = "
         { value: "live", label: t`Up`, detail: t`The page and its links work.` },
         { value: "offline", label: t`Taken down`, detail: t`Hide the page without cancelling or unpublishing the event.` },
       ]} /> : null}
-    <p className="rounded-control bg-surface p-3 text-sm" aria-live="polite">{publishingSummary(answers, published, signups)}</p>
+    <p className="rounded-control bg-surface p-3 text-sm" aria-live="polite">{publishingSummary(answers, published, signups, timeZone)}</p>
   </div>;
 }

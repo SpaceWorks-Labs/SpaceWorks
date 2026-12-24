@@ -32,6 +32,15 @@ beforeEach(() => {
 });
 
 describe("event speakers", () => {
+  it("keeps the credit of a speaker outside the unit without Remove (unit-scope-wider-1 F9)", async () => {
+    request.mockImplementation((path: string) => Promise.resolve(path.includes("/speakers/")
+      ? { count: 2, next: null, previous: null, results: [{ ...linked, user: null }, invited] } : {}));
+    setup();
+    expect(await screen.findByText(/Not in your unit/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Remove Grace Hopper" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove Ada Lovelace" })).toBeVisible();
+  });
+
   it("lists speakers with their status", async () => {
     setup();
     const list = await screen.findByRole("list", { name: "Speakers" });

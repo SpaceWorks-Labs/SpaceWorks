@@ -49,6 +49,7 @@ def _event_counts(makerspace, actor):
         "upcoming_events": event_rows.count(),
         "next_up_events": [{"id": row.pk, "title": row.title,
                             "starts_at": row.starts_at, "ends_at": row.ends_at,
+                            "timezone_name": row.timezone_name,
                             "href": f"/admin/events?event={row.pk}"}
                            for row in event_rows.order_by("starts_at", "pk")[:3]],
         "pending_event_registrations": registration_rows.count(),

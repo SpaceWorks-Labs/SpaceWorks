@@ -72,6 +72,19 @@ override on a plain install is unrestricted. Out of the box there are no limits.
   removes the override. Every change is audited.
 - **Overdue invoices** restrict a space (read-only after a grace period) only while **Make a space read-only when an invoice is overdue past its grace period** is ticked.
 
+## Online payment of hosting invoices
+
+Online payment uses the platform's own Stripe or Razorpay account. Add a webhook in the provider's dashboard and save
+its signing secret with the keys. No payment page opens while that secret is missing.
+
+| Provider | Webhook address | Events |
+|---|---|---|
+| Stripe | `https://<your API address>/api/v1/managed-hosting/webhooks/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` |
+| Razorpay | `https://<your API address>/api/v1/managed-hosting/webhooks/razorpay` | `payment_link.paid` |
+
+The hourly hosting job also asks the provider about every open payment page, so a payment is recorded even when its
+webhook never arrives. A space is not made read-only while the provider cannot say what happened to a page.
+
 ## Usage limits on platform credentials
 
 New in 1.0.0. When a space has no credentials of its own for a channel, it can fall back to the platform's shared ones (the platform mail account, SMS, WhatsApp, push, wallet certificates and the platform payment rail). The superadmin can cap how much a space uses that shared path each month.

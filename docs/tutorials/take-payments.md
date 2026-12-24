@@ -86,6 +86,8 @@ flowchart LR
 
 18. Copy the **Stripe webhook URL** or **Razorpay webhook URL** shown under the fields and add it as a webhook in your provider's dashboard, then paste the signing secret into the webhook field here.
 
+    In the provider's dashboard, subscribe to exactly the events listed under [Webhook events](../payment-billing.md#webhook-events). For Stripe, do not leave out `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`: bank debits and other delayed methods are reported only by these two.
+
     > **Warning** Settle or close any pending online collections before switching provider.
 
 19. Press save. The status pill shows **Own credentials**.

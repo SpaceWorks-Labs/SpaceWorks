@@ -158,6 +158,18 @@ dashboard; the original charge and its refund balance remain unchanged.
   and the gateway poll or the provider's webhook settles it. It is never treated as a refusal,
   so a retry cannot refund the same money twice.
 
+## Webhook events
+
+Subscribe each endpoint to these events and no others are needed.
+
+| Endpoint | Events |
+|---|---|
+| A space's Stripe webhook, and the Stripe Connect webhook | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.succeeded`, `charge.refunded`, `charge.refund.updated`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated` |
+| The Stripe Connect webhook also | `account.updated`, `account.application.deauthorized` |
+| A space's Razorpay webhook | `payment_link.paid`, `order.paid`, `payment.captured`, `payment.failed`, `refund.created`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.under_review`, `payment.dispute.action_required`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed` |
+| Hosting invoices, Stripe: `https://<your API address>/api/v1/managed-hosting/webhooks/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` |
+| Hosting invoices, Razorpay: `https://<your API address>/api/v1/managed-hosting/webhooks/razorpay` | `payment_link.paid` |
+
 ## Tax and GST
 
 `billing.tax` (off by default, a Space Manager-only finance setting, never delegable) turns on the

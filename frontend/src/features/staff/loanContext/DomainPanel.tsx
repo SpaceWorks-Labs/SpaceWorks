@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Choices, Participants } from "./Choices";
+import { Choices, choiceName, Participants } from "./Choices";
 import { deleteContext, getContext, putContext, type Context, type Domain } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -20,7 +20,7 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   const [target, setTarget] = useState<number | undefined>();
   const [participant, setParticipant] = useState<number | null | undefined>(undefined);
   const [base, setBase] = useState<Context | null>(null);
-  // What the person picked, in words. The server names a link by number only.
+  // What the person picked, in words; a saved link comes with its own.
   const [names, setNames] = useState<Record<number, string>>({});
   const [choosing, setChoosing] = useState(false);
   const [needsReview, setNeedsReview] = useState(false);
@@ -71,15 +71,19 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
       } else if (failure?.status === 400) {
         setMessage(failure.message || t`Check what you chose and try again.`);
       } else {
-        // Conflict, busy lock and unknown transport outcome require a fresh comparison.
-        setNeedsReview(true); setMessage(t`Someone may have changed this link. Check the latest state before trying again.`);
+        // Conflict, busy lock and unknown transport outcome require a fresh comparison; only a refusal points at a colleague.
+        const refusal = failure?.status !== undefined && failure.status >= 400 && failure.status < 500;
+        setNeedsReview(true); setMessage(refusal ? t`Someone may have changed this link. Check the latest state before trying again.`
+          : t`We could not tell whether the link was saved. Check the latest state.`);
         await query.refetch();
       }
     } finally { setPending(false); }
   };
   const heading = domain === "event" ? t`Linked event` : t`Linked booking`;
   const refused = domain === "event" ? t`Your role can't see which event this loan is linked to.` : t`Your role can't see which booking this loan is linked to.`;
-  const nameOf = (id: number) => names[id] ?? (domain === "event" ? t`Event #${id}` : t`Booking #${id}`);
+  const saved = current?.active && (domain === "event" ? current.event_title : current.room_name)
+    ? choiceName({ id: selected!, title: current.event_title, starts_at: current.starts_at }, domain, current.room_name) : undefined;
+  const nameOf = (id: number) => (id === selected ? saved : undefined) ?? names[id] ?? (domain === "event" ? t`Event #${id}` : t`Booking #${id}`);
   if (denied) return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={heading}>
     <h3 className="title-section">{heading}</h3>
     <LiveStatus>{refused}</LiveStatus>
@@ -91,7 +95,8 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
       {selected !== undefined ? <p>{nameOf(selected)}</p> : null}
       {domain === "event" && current.may_view_participant === false ? <p>{t`Participant details are unavailable for this access.`}</p> : null}
       {domain === "event" && !current.can_write ? <p>{t`Changes require the appropriate request and event registration permissions and an editable request.`}</p> : null}
-      {domain === "event" && current.may_view_participant && current.participant_registration_id ? <p>{t`Participant #${ph({ participantRegistrationId: current.participant_registration_id })}`}</p> : null}
+      {domain === "event" && current.may_view_participant && current.participant_registration_id ? <p>{current.participant_name ? t`Participant: ${ph({ participantName: current.participant_name })}`
+        : t`Participant #${ph({ participantRegistrationId: current.participant_registration_id })}`}</p> : null}
     </> : <p>{domain === "event" ? t`This loan is not linked to an event.` : t`This loan is not linked to a booking.`}</p>}
     {target && current && (base || !current.active) ? <p>{t`You chose: ${ph({ choice: nameOf(target) })}`}</p> : null}
     {message ? <LiveStatus>{message}</LiveStatus> : null}

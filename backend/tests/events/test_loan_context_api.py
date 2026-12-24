@@ -155,3 +155,24 @@ def test_verified_merged_shell_registration_attaches_to_survivor_borrower():
         "expected_generation": empty.data["generation"], "expected_revision": 0}, format="json")
     assert result.status_code == 200
     assert EventLoanContext.objects.get(request=req).participant_registration_id == registration.pk
+
+
+def test_an_active_link_is_named_and_the_participant_only_for_those_who_may_see_one(monkeypatch):
+    """screens-04-r2 F4: the saved link says its event, not only a number."""
+    from apps.events import event_authority, event_permissions
+    from apps.events.models import EventRegistration
+    space, req, product, event, api, url = setup_context()
+    registration = EventRegistration.objects.create(event=event, member=req.requester, name="Asha",
+                                                    email="asha-link@example.test", phone="", status="registered")
+    linked = api.put(url, {"event_id": event.pk, "participant_registration_id": registration.pk,
+        "expected_generation": api.get(url).data["generation"], "expected_revision": 0}, format="json")
+    for answer in (linked, api.get(url)):
+        assert answer.status_code == 200
+        assert (answer.data["event_title"], answer.data["starts_at"], answer.data["participant_name"]) == (
+            "Context event", event.starts_at, "Asha")
+    original = event_authority.can
+    monkeypatch.setattr(event_authority, "can", lambda actor, event, permission, **kw:
+        False if permission == event_permissions.MANAGE_REGISTRATIONS else original(actor, event, permission, **kw))
+    seen = api.get(url).data
+    assert seen["event_title"] == "Context event" and seen["may_view_participant"] is False
+    assert "participant_name" not in seen and "participant_registration_id" not in seen

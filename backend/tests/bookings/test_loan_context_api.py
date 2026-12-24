@@ -28,6 +28,8 @@ def test_booking_context_link_and_stale_generation_refusal():
     body = {"booking_id": booking.pk, "expected_generation": empty.data["generation"], "expected_revision": 0}
     linked = api.put(url, body, format="json")
     assert linked.status_code == 200 and linked.data["revision"] == 1
+    for answer in (linked, api.get(url)):  # screens-04-r2 F4: the saved link says its room and time
+        assert (answer.data["room_name"], answer.data["starts_at"]) == ("Workshop", booking.starts_at)
     assert BookingLoanContext.objects.get(request=req).booking_id == booking.pk
     bad = dict(body, expected_generation="1e7a1922-8240-4f70-80f5-f16e9b995201", expected_revision=1)
     assert api.put(url, bad, format="json").status_code == 409

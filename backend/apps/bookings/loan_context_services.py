@@ -61,6 +61,7 @@ def _view(actor, req, row, intended):
             raise NotFound()
         old = _booking(actor, req.makerspace_id, row.booking_id, booking_permissions.VIEW)
         return {"active": True, "revision": row.revision, "booking_id": safe_id(old.pk),
+            "room_name": old.space.name, "starts_at": old.starts_at,
             "can_write": booking_authority.can(actor, old.space, booking_permissions.MANAGE_RESERVATIONS)}
     if intended is not None:
         target = _booking(actor, req.makerspace_id, intended, booking_permissions.VIEW)

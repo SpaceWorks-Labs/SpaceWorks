@@ -67,16 +67,21 @@ def _view(actor, req, row, intended):
         if intended is not None and intended != row.event_id:
             raise NotFound()
         old = _event(actor, req.makerspace_id, row.event_id, event_permissions.VIEW)
-        if row.participant_registration_id and not EventRegistration.objects.filter(
-            pk=row.participant_registration_id, event_id=row.event_id, member_id__in=_borrower_aliases(req.requester)
-        ).exists():
-            raise NotFound()
+        participant = None
+        if row.participant_registration_id:
+            participant = EventRegistration.objects.filter(
+                pk=row.participant_registration_id, event_id=row.event_id, member_id__in=_borrower_aliases(req.requester)
+            ).first()
+            if participant is None:
+                raise NotFound()
         may_participant = event_authority.can(actor, old, event_permissions.MANAGE_REGISTRATIONS)
         # Uniform permission avoids disclosing whether a hidden participant exists.
         result = {"active": True, "revision": row.revision, "event_id": safe_id(old.pk),
+                  "event_title": old.title, "starts_at": old.starts_at,
                   "may_view_participant": may_participant, "can_write": may_participant}
         if may_participant:
             result["participant_registration_id"] = safe_id(row.participant_registration_id) if row.participant_registration_id else None
+            result["participant_name"] = participant.name if participant else None
         return result
     if intended is not None:
         target = _event(actor, req.makerspace_id, intended, event_permissions.VIEW)

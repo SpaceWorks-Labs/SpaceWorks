@@ -12,7 +12,7 @@ import { ErrorBlock } from "../../../components/ui/ErrorBlock";
 type Choice = { id: number; title?: string; name?: string; space_name?: string; starts_at?: string };
 type Page = { count?: number; results: Choice[]; next: string | null; previous: string | null };
 /** A choice as the desk knows it: the event's title or the booked space, with the time it starts. */
-function choiceName(row: Choice, domain: Domain, spaceName?: string) {
+export function choiceName(row: Choice, domain: Domain, spaceName?: string) {
   const name = domain === "event" ? row.title || t`Event #${ph({ id: row.id })}` : spaceName || row.space_name || t`Booking #${ph({ id: row.id })}`;
   return row.starts_at ? `${name} · ${formatDateTime(row.starts_at)}` : name;
 }

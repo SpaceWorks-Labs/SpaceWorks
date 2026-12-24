@@ -3,7 +3,9 @@ import { staffRequest } from "../../../lib/api";
 
 export type Domain = "event" | "booking";
 export type Context = { active: boolean; generation: string; revision: number; can_write: boolean;
-  event_id?: number; booking_id?: number; may_view_participant?: boolean; participant_registration_id?: number | null };
+  event_id?: number; booking_id?: number; may_view_participant?: boolean; participant_registration_id?: number | null;
+  /** The active link in words; the participant's name only with `may_view_participant`. */
+  event_title?: string; room_name?: string; starts_at?: string; participant_name?: string | null };
 const safe = (v: unknown, min: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= min;
 export function parseContext(value: unknown, domain: Domain): Context {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(t`Invalid context response`);
@@ -18,7 +20,7 @@ export function parseContext(value: unknown, domain: Domain): Context {
     // First-slice event writes always require participant-management authority.
     if (r.can_write && !r.may_view_participant) throw new Error(t`Invalid event write authority`);
     if (r.may_view_participant && !(r.participant_registration_id === null || safe(r.participant_registration_id, 1))) throw new Error(t`Invalid participant`);
-    if (!r.may_view_participant && "participant_registration_id" in r) throw new Error(t`Unexpected participant disclosure`);
+    if (!r.may_view_participant && ("participant_registration_id" in r || "participant_name" in r)) throw new Error(t`Unexpected participant disclosure`);
   }
   return r as Context;
 }

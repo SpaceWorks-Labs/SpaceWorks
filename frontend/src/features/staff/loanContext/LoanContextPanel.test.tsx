@@ -164,3 +164,27 @@ it("starts participant pagination at page one when the selected event changes", 
   expect(mocks.request).toHaveBeenCalledWith("/admin/events/32/registrations/?page=1");
   expect(mocks.request).not.toHaveBeenCalledWith("/admin/events/32/registrations/?page=2");
 });
+
+it("names a saved link and its participant instead of their numbers (screens-04-r2 F4)", async () => {
+  mocks.request.mockImplementation(async (path: string) => path.includes("/event-context")
+    ? { active: true, generation, revision: 1, event_id: 12, event_title: "Laser night", starts_at: "2027-01-05T18:00:00Z",
+      may_view_participant: true, participant_registration_id: 31, participant_name: "Asha", can_write: false }
+    : { ...booking(7), room_name: "Workshop", starts_at: "2027-01-06T09:00:00Z" });
+  render(view(new QueryClient({ defaultOptions: { queries: { retry: false } } }), 1, 1, ["events", "bookings"], ["accept_request", "manage_events", "manage_bookings"]));
+  expect(await screen.findByText(/^Laser night · /)).toBeVisible();
+  expect(screen.getByText("Participant: Asha")).toBeVisible();
+  expect(await screen.findByText(/^Workshop · /)).toBeVisible();
+  expect(screen.queryByText(/#(7|12|31)/)).toBeNull();
+});
+
+it.each([
+  [503, "We could not tell whether the link was saved. Check the latest state."],
+  [undefined, "We could not tell whether the link was saved. Check the latest state."],
+  [409, "Someone may have changed this link. Check the latest state before trying again."],
+])("a save answered with %s says what is known (screens-04-r2 F4)", async (status, text) => {
+  mocks.request.mockResolvedValueOnce(booking(7)).mockRejectedValueOnce(Object.assign(new Error("x"), { status })).mockResolvedValue(booking(7));
+  render(view(new QueryClient({ defaultOptions: { queries: { retry: false } } }), 1));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit or remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+  expect(await screen.findByText(text)).toBeVisible();
+});

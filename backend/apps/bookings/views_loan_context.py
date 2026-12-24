@@ -18,6 +18,8 @@ class BookingContextResponse(serializers.Serializer):
     revision = SafeInteger()
     can_write = serializers.BooleanField()
     booking_id = SafeInteger(minimum=1, required=False)
+    room_name = serializers.CharField(required=False, help_text="With an active link: the booked space's name.")
+    starts_at = serializers.DateTimeField(required=False, help_text="With an active link: when the booking starts.")
 
 
 def _intended(request):

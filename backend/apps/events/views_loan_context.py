@@ -20,6 +20,10 @@ class EventContextResponse(serializers.Serializer):
     event_id = SafeInteger(minimum=1, required=False)
     may_view_participant = serializers.BooleanField(required=False)
     participant_registration_id = SafeInteger(minimum=1, allow_null=True, required=False)
+    event_title = serializers.CharField(required=False, help_text="With an active link: the linked event's title.")
+    starts_at = serializers.DateTimeField(required=False, help_text="With an active link: when the event starts.")
+    participant_name = serializers.CharField(
+        required=False, allow_null=True, help_text="Only with `may_view_participant`: the linked participant's name.")
 
 
 def _intended(request):

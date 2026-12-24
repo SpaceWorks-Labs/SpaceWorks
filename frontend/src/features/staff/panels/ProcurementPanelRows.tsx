@@ -106,6 +106,7 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
   const nextLabel = ({ requested: t`Approve`, approved: t`Mark ordered`, ordered: t`Mark received` } as Partial<Record<ToBuyStatus, string>>)[item.status];
   const receiptCount = item.receipts?.length ?? 0;
   // Receiving is when the actual cost and receipt are known, so it opens the drawer pre-set to Received instead of saving blind.
+  const notOurs = item.outside_own_unit === true;
   const advance = () => {
     if (next === "received") { setEdits({ status: "received" }); setOpen(true); }
     else if (next) onSave({ status: next });
@@ -124,9 +125,9 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
     <ListRow title={`${item.name} ×${item.quantity}`} onClick={() => setOpen(true)} identity={{ kind: "icon", icon: "Circle", tone: "accent" }}
       meta={<>{item.vendor_name || t`No vendor yet`} · {item.actual_unit_cost != null ? t`Actual cost ${actual} each` : t`Est. ${estimate} each`} · {item.purchaser_username || t`Unassigned purchaser`} · {plural(ph({ receiptCount }), { one: "# receipt", other: "# receipts" })}{item.source_pool ? <Badge tone="warn">{t`Auto · low stock`}</Badge> : null}</>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={labelStatus(item.status)} tone={item.status === "received" ? "success" : "neutral"} />
-        {next ? <button className="desk-button-ghost" disabled={updatePending} onClick={advance}>{updatePending ? <><BoxArt size={16} mono />{t`Saving…`}</> : nextLabel}</button> : item.status === "received" && !moved && !item.source_shop_variant ? <button className="desk-button-ghost" onClick={onMove}>{item.source_consumable ? t`Refill consumable` : t`Move to inventory`}</button> : null}
+        {next ? <button className="desk-button-ghost" disabled={updatePending || (next === "received" && notOurs)} title={next === "received" && notOurs ? t`Your role is limited to one unit, and this item was not added by it.` : undefined} onClick={advance}>{updatePending ? <><BoxArt size={16} mono />{t`Saving…`}</> : nextLabel}</button> : item.status === "received" && !moved && !item.source_shop_variant ? <button className="desk-button-ghost" onClick={onMove}>{item.source_consumable ? t`Refill consumable` : t`Move to inventory`}</button> : null}
         <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Edit`, onClick: () => setOpen(true) },
-          ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought, disabled: item.outside_own_unit === true,
+          ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought, disabled: notOurs,
             disabledReason: t`Your role is limited to one unit, and this item was not added by it.` }] : []),
           ...(cancellable ? [{ label: t`Cancel request`, disabled: updatePending, onClick: () => onSave({ status: "cancelled" as const }),
             confirm: { title: t`Cancel ${ph({ name: item.name })}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),

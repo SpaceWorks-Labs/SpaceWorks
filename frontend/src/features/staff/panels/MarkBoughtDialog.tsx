@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
+import { isUnitLimited } from "../../../lib/api/errors";
 import { METHODS, uploadReceipt, words } from "../../finance/financeApi";
 import type { ToBuyItem } from "./ProcurementPanelRows";
 import { vendorKeys, vendorsApi } from "./vendorsApi";
@@ -13,6 +14,7 @@ import { localDateIn } from "../../../lib/format";
 /** Says what went wrong in words a buyer can act on; a 409 carries a machine code from the ledger. */
 export function markBoughtError(error: unknown) {
   if (error instanceof StructuredApiError) {
+    if (isUnitLimited(error)) return t`Your role is limited to one unit, and this item was not added by it.`;
     if (error.status === 403) return t`You can't record spending for this item. Ask a manager who looks after this area's money.`;
     if (error.code === "ledger_source_conflict") {
       const message = t`This purchase is already in the finance ledger with a different amount or currency.`;

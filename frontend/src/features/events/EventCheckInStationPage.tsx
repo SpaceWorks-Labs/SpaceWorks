@@ -1,10 +1,10 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { KioskLayout } from "../../components/layouts";
-import { StructuredApiError } from "../../lib/api/errors";
 import { useStationConnection } from "../kiosk/useStationConnection";
+import { isSignedOut, signedOutText, stationRefusal } from "./stationRefusals";
 import {
   downloadStationRoster,
   fetchStationBadge,
@@ -13,16 +13,31 @@ import {
   startStationSession,
   syncStationRoster,
 } from "../staff/eventCheckInOfflineApi";
+import { hasLeftovers, type OfflineCheckInState } from "../staff/eventCheckInOfflineRecords";
 import { loadOfflineState, wipeOfflineState } from "../staff/eventCheckInOfflineStore";
 import { OfflineCheckInOperator } from "../staff/OfflineCheckInOperator";
-
-/** A refusal that names no reason of its own: the server hides on purpose whether PIN, link or time was wrong. */
-const plainRefusal = (failure: StructuredApiError) => [401, 403, 404].includes(failure.status)
-  && [undefined, "permission_denied", "not_authenticated", "authentication_failed", "not_found"].includes(failure.code);
 
 export function EventCheckInStationPage() {
   const { stationToken = "" } = useParams();
   return <Station key={stationToken} stationToken={stationToken} />;
+}
+
+/** Each kind of record that locking removes, as its own sentence. */
+function lostByLocking({ operations, badgeReceipts = [], conflicts = [] }: OfflineCheckInState) {
+  return [
+    operations.length ? plural(ph({ pendingCount: operations.length }), {
+      one: "# unsynced check-in will be permanently removed from this device before it reaches the server.",
+      other: "# unsynced check-ins will be permanently removed from this device before they reach the server.",
+    }) : "",
+    badgeReceipts.length ? plural(ph({ badgePrints: badgeReceipts.length }), {
+      one: "# badge print will be removed before the server knows that the badge was printed.",
+      other: "# badge prints will be removed before the server knows that the badges were printed.",
+    }) : "",
+    conflicts.length ? plural(ph({ refusedCheckIns: conflicts.length }), {
+      one: "# check-in that the server refused has not been noted yet.",
+      other: "# check-ins that the server refused have not been noted yet.",
+    }) : "",
+  ].filter(Boolean).join(" ");
 }
 
 function Station({ stationToken }: { stationToken: string }) {
@@ -30,7 +45,7 @@ function Station({ stationToken }: { stationToken: string }) {
   const lockKey = `${scope}:lock-pending`;
   const online = useStationConnection();
   const [active, setActive] = useState(false);
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [leftover, setLeftover] = useState<OfflineCheckInState | null>(null);
   const [pending, setPending] = useState(false);
   const [revocationPending, setRevocationPending] = useState(() => {
     try { return sessionStorage.getItem(lockKey) === "1"; } catch { return false; }
@@ -45,7 +60,7 @@ function Station({ stationToken }: { stationToken: string }) {
     void resumeStationSession(stationToken).then(() => {
       if (live) setActive(true);
     }).catch((failure: unknown) => {
-      if (live && !(failure instanceof StructuredApiError && [401, 403, 404].includes(failure.status))) {
+      if (live && !isSignedOut(failure)) {
         setRestoreFailed(true);
         setError(t`Couldn’t check the existing station session. Retry or enter the station PIN.`);
       }
@@ -64,14 +79,21 @@ function Station({ stationToken }: { stationToken: string }) {
       setActive(true);
     }
     catch (failure) {
-      if (failure instanceof TypeError) setError(t`Can't reach the server. Check the connection and try again.`);
-      else if (failure instanceof StructuredApiError && failure.status === 429) setError(t`Too many attempts. Wait a minute and try again.`);
-      else if (failure instanceof StructuredApiError && failure.status >= 500) setError(t`The station is temporarily unavailable. Try again in a moment.`);
-      else if (failure instanceof StructuredApiError && plainRefusal(failure)) setError(t`That PIN did not unlock this station. Check it with an organiser. A station also opens only around its event's check-in times.`);
-      else if (failure instanceof StructuredApiError && failure.code) setError(failure.detail ?? failure.message);
-      else setError(t`Couldn’t unlock the station. Try again.`);
+      setError(stationRefusal(failure, "unlock"));
     }
     finally { setPending(false); }
+  }
+
+  /** A refused request may mean that this station was signed out: then the PIN is asked for again, with the reason. */
+  async function whileSignedIn<T>(work: Promise<T>) {
+    try { return await work; } catch (failure) {
+      if (isSignedOut(failure) && await resumeStationSession(stationToken).then(() => false, isSignedOut)) {
+        const kept = await loadOfflineState(scope).catch(() => null);
+        setError(signedOutText(kept?.operations.length ?? 0));
+        setActive(false);
+      }
+      throw failure;
+    }
   }
 
   async function revoke() {
@@ -93,11 +115,11 @@ function Station({ stationToken }: { stationToken: string }) {
     try {
       await wipeOfflineState(scope);
     } catch {
-      setPendingCount(null);
+      setLeftover(null);
       setError(t`Couldn't wipe local check-ins. Keep this station open and try again.`);
       return;
     }
-    setPendingCount(null);
+    setLeftover(null);
     // Only the pending lock intent survives reload here. Authority stays in the HttpOnly cookie.
     try { sessionStorage.setItem(lockKey, "1"); } catch { /* browser storage unavailable */ }
     setRevocationPending(true);
@@ -107,7 +129,7 @@ function Station({ stationToken }: { stationToken: string }) {
   async function requestExit() {
     try {
       const stored = await loadOfflineState(scope);
-      if (stored?.operations.length) setPendingCount(stored.operations.length);
+      if (hasLeftovers(stored)) setLeftover(stored);
       else await exit();
     } catch { setError(t`Couldn't read local check-ins. Keep this station open and try again.`); }
   }
@@ -122,11 +144,7 @@ function Station({ stationToken }: { stationToken: string }) {
       : restoreFailed && online ? [{ label: t`Retry station session`, disabled: pending, onClick: () => {
         setError(null); setRestoreFailed(false); setRestoring(true);
       } }] : []}
-    confirmLock={pendingCount !== null ? { pendingCount, title: t`Discard check-ins and lock?`,
-      consequence: plural(pendingCount, {
-        one: "# unsynced check-in will be permanently removed from this device before it reaches the server.",
-        other: "# unsynced check-ins will be permanently removed from this device before they reach the server.",
-      }), onDiscard: () => { void exit(); }, onKeep: () => setPendingCount(null) } : undefined}
-    work={{ capture: <OfflineCheckInOperator scope={scope} autoDownload fetchBadge={(registrationId) => fetchStationBadge(stationToken, registrationId)} download={() => downloadStationRoster(stationToken)} synchronize={(roster, operations, receipts) => syncStationRoster(stationToken, roster, operations, receipts)} />,
+    confirmLock={leftover ? { title: t`Discard check-ins and lock?`, consequence: lostByLocking(leftover), onDiscard: () => { void exit(); }, onKeep: () => setLeftover(null) } : undefined}
+    work={{ capture: <OfflineCheckInOperator scope={scope} autoDownload fetchBadge={(registrationId) => fetchStationBadge(stationToken, registrationId)} explain={stationRefusal} download={() => whileSignedIn(downloadStationRoster(stationToken))} synchronize={(roster, operations, receipts) => whileSignedIn(syncStationRoster(stationToken, roster, operations, receipts))} />,
       panel: <div className="rounded-xl border border-line bg-panel p-6"><h2 className="title-panel">{t`Welcome them in`}</h2>{active && !revocationPending && error ? <p role="alert" className="mt-3 text-danger">{error}</p> : null}<p className="mt-3 text-muted">{t`Scan a guest's ticket or type its code. Check-ins saved on this device sync when you reconnect.`}</p></div> }} />;
 }

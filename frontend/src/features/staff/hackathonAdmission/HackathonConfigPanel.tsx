@@ -14,6 +14,7 @@ import { useStagePlan } from '../submissionStages/api'
 import type { Config } from './types'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 export type ProgrammeFormEditor = ComponentType<{ value: unknown; onChange: (value: unknown) => void }>
 const defaults: Partial<Config> = { enabled: false, review_mode: 'rolling', review_count: 2, rsvp_days: 4,
@@ -45,18 +46,19 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
   return <FormPageLayout header={{ title: t`Hackathon admission`, subtitle: t`Applications, review and teams stay inside this event.` }}
     state={query.isLoading ? { status: 'loading' } : query.error ? { status: 'error', error: query.error.message, onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     submit={{ label: t`Save admission settings`, disabled: !dirty, pending: save.isPending, onClick: () => save.mutate() }}
-    form={<div className="grid gap-6">
+    // The draft carries the version it started from, so nothing is typed into it while a save moves that version on.
+    form={<fieldset className="grid min-w-0 gap-6" disabled={save.isPending}>
       {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
       {dirty ? <LiveStatus className="rounded-xl border border-line p-3 text-sm text-ink">{t`You have unsaved changes.`}</LiveStatus> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.enabled ?? false} onChange={e => set('enabled', e.target.checked)} />{t`Enable hackathon applications`}</label>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Review and RSVP`}</legend>
         <label className="grid gap-1 text-sm text-ink">{t`Review mode`}<select className="desk-input" value={draft.review_mode} onChange={e => set('review_mode', e.target.value as Config['review_mode'])}>
           <option value="auto">{t`Automatic offers`}</option><option value="rolling">{t`Rolling reviewed decisions`}</option><option value="batch">{t`Batch review and release`}</option></select></label>
-        <label className="grid gap-1 text-sm text-ink">{t`Distinct reviewers per subject`}<input className="desk-input" type="number" min={1} max={20} value={draft.review_count} onChange={e => set('review_count', Number(e.target.value))} /></label>
+        <label className="grid gap-1 text-sm text-ink">{t`Distinct reviewers per subject`}<NumberInput className="desk-input" min={1} max={20} value={draft.review_count ?? Number.NaN} onChange={next => set('review_count', next)} /></label>
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.blind_review} onChange={e => set('blind_review', e.target.checked)} />{t`Use blind-safe review projections`}</label>
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.review_round_closed ?? false} onChange={e => set('review_round_closed', e.target.checked)} />{t`Close the review round and reveal completed scores to its reviewers`}</label>
         <p className="text-sm text-muted">{t`Identity fields are withheld. Free text can still identify its author.`}</p>
-        <label className="grid gap-1 text-sm text-ink">{t`Days to RSVP after release`}<input type="number" className="desk-input" min={1} max={30} value={draft.rsvp_days} onChange={e => set('rsvp_days', Number(e.target.value))} /></label>
+        <label className="grid gap-1 text-sm text-ink">{t`Days to RSVP after release`}<NumberInput className="desk-input" min={1} max={30} value={draft.rsvp_days ?? Number.NaN} onChange={next => set('rsvp_days', next)} /></label>
         <label className="grid gap-1 text-sm text-ink">{t`Offer ceiling (blank uses event capacity)`}<input type="number" className="desk-input" min={0} value={draft.offer_capacity ?? ''}
           onChange={e => set('offer_capacity', e.target.value === '' ? null : Number(e.target.value))} /></label>
         <p className="text-sm text-muted">{t`Overbooking changes offers only. RSVP still respects the event's hard capacity and each ticket's capacity.`}</p>
@@ -67,7 +69,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
         <label className="grid gap-1 text-sm text-ink">{t`Team mode`}<select className="desk-input" value={draft.team_mode} onChange={e => set('team_mode', e.target.value as Config['team_mode'])}>
           <option value="solo">{t`Solo`}</option><option value="individual_then_team">{t`Apply individually, then form teams`}</option><option value="team_together">{t`Apply together as a team`}</option></select></label>
         {(['team_min', 'team_max'] as const).map(key => <label className="grid gap-1 text-sm text-ink" key={key}>{key === 'team_min' ? t`Minimum team size` : t`Maximum team size`}
-          <input type="number" className="desk-input" min={1} max={100} value={draft[key]} onChange={e => set(key, Number(e.target.value))} /></label>)}
+          <NumberInput className="desk-input" min={1} max={100} value={draft[key] ?? Number.NaN} onChange={next => set(key, next)} /></label>)}
         <label className="grid gap-1 text-sm text-ink">{t`When members can form teams`}<select className="desk-input" value={draft.team_eligibility} onChange={e => set('team_eligibility', e.target.value as Config['team_eligibility'])}><option value="confirmed">{t`After confirming their place`}</option><option value="offered">{t`After receiving an offer`}</option></select></label>
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.finder_enabled} onChange={e => set('finder_enabled', e.target.checked)} />{t`Enable team finder for individual applications`}</label>
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.attendance_required} onChange={e => set('attendance_required', e.target.checked)} />{t`Require every member to check in before project submission`}</label>
@@ -77,7 +79,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
         {dateFields.filter(key => !multiStage || !WINDOW_KEYS.includes(key)).map(key => <EventTimeInput key={key} label={dateFieldLabel(key)} value={draft[key] ?? null} onChange={value => set(key, value)} />)}
         {multiStage ? null : <><label className="grid gap-1 text-sm text-ink">{t`Late submission policy`}<select className="desk-input" value={draft.late_policy} onChange={e => set('late_policy', e.target.value as Config['late_policy'])}>
           <option value="reject">{t`Reject late submissions`}</option><option value="accept_flagged">{t`Accept and flag late submissions`}</option></select></label>
-        <label className="grid gap-1 text-sm text-ink">{t`Submission grace minutes`}<input type="number" className="desk-input" min={0} max={1440} value={draft.submission_grace_minutes} onChange={e => set('submission_grace_minutes', Number(e.target.value))} /></label></>}
+        <label className="grid gap-1 text-sm text-ink">{t`Submission grace minutes`}<NumberInput className="desk-input" min={0} max={1440} value={draft.submission_grace_minutes ?? Number.NaN} onChange={next => set('submission_grace_minutes', next)} /></label></>}
       </fieldset>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Project file limits`}</legend>
         <label className="grid gap-1 text-sm text-ink">{t`Storage budget in MB (blank uses the deployment limit)`}<input type="number" min={0.1} step="any" className="desk-input" value={draft.storage_budget_bytes ? Math.round(draft.storage_budget_bytes / MEGABYTE * 100) / 100 : ''} onChange={e => set('storage_budget_bytes', e.target.value ? Math.max(1, Math.round(Number(e.target.value) * MEGABYTE)) : null)} /></label>
@@ -88,5 +90,5 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
       <FormEditor value={draft.application_form} onChange={value => set('application_form', value)} />
       <label className="grid gap-1 text-sm text-ink">{t`Code of conduct`}<textarea className="desk-input min-h-40" required maxLength={50000} value={body} onChange={e => { setBody(e.target.value); setDirty(true) }} /></label>
       <p className="text-sm text-muted">{t`Publishing new conduct text creates an immutable revision. Applicants must review and accept that revision themselves.`}</p>
-    </div>} />
+    </fieldset>} />
 }

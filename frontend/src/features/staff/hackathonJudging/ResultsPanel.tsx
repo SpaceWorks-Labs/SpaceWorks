@@ -9,6 +9,7 @@ import { IntegrityFlag } from './IntegrityFlag';
 import { projectName, projectNames } from './projectNames';
 import type { Prize, ResultRow, Round, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
+import { NumberInput, hasBlankNumber } from "../../../components/ui/NumberInput";
 
 type PreviewRound = { id: number; rows: ResultRow[] };
 
@@ -71,7 +72,7 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
         <option value={0}>{t`Choose a prize`}</option>{prizes.data?.map(prize => <option key={prize.id} value={prize.id}>{prize.name}</option>)}</select></Field>
       <Field label={t`Winning frozen project`}><select className="desk-input min-h-11" value={row.snapshot_id} onChange={e => update(index, { snapshot_id: Number(e.target.value) })}>
         <option value={0}>{t`Choose a project`}</option>{choices.map(id => <option key={id} value={id}>{projectName(names, id)}</option>)}</select></Field>
-      <Field label={t`Prize rank`}><input className="desk-input min-h-11" type="number" min={1} max={100} value={row.rank} onChange={e => update(index, { rank: Number(e.target.value) })} /></Field>
+      <Field label={t`Prize rank`}><NumberInput className="desk-input min-h-11" min={1} max={100} value={row.rank} onChange={next => update(index, { rank: next })} /></Field>
       <Field label={t`Tie selection reason (when tied)`}><textarea className="desk-input min-h-24" maxLength={2000} value={row.tie_reason} onChange={e => update(index, { tie_reason: e.target.value })} /></Field>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={row.public_requested} onChange={e => update(index, { public_requested: e.target.checked })} />{t`Include in the public award list when the team has opted in`}</label>
       <button className="desk-button min-h-11" type="button" onClick={() => change(awards.filter((_, i) => i !== index))}>{t`Remove award ${ph({ number: index + 1 })}`}</button>
@@ -81,8 +82,8 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={integrity} onChange={e => setIntegrity(e.target.checked)} />{t`I reviewed integrity flags and coverage exceptions`}</label>
     {version > 0 ? <Field label={t`Correction reason`}><textarea className="desk-input min-h-24" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></Field> : null}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !selected.length} onClick={() => submit('preview')}>{t`Preview calculations`}</button>
-      <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !selected.length || !integrity || (version > 0 && !reason.trim())} onClick={() => { mutate.reset(); setConfirm('finalize'); }}>{version ? t`Create result correction` : t`Finalize results`}</button>
+      <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !selected.length || hasBlankNumber(awards)} onClick={() => submit('preview')}>{t`Preview calculations`}</button>
+      <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !selected.length || hasBlankNumber(awards) || !integrity || (version > 0 && !reason.trim())} onClick={() => { mutate.reset(); setConfirm('finalize'); }}>{version ? t`Create result correction` : t`Finalize results`}</button>
       <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !version || current?.state === 'published'} onClick={() => { mutate.reset(); setConfirm('publish'); }}>{t`Announce results`}</button>
       {current?.state === 'published' ? <button type="button" className="desk-button-danger-outline min-h-11" disabled={mutate.isPending}
         onClick={() => { mutate.reset(); setConfirm('unpublish'); }}>{t`Withdraw announcement`}</button> : null}

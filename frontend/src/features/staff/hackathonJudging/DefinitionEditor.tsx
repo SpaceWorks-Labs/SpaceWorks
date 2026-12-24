@@ -9,6 +9,8 @@ import { blankDraft, changedFields, draftFields, draftOf, editableDefinition, ty
 import { RoundSettingsFields } from './RoundSettingsFields';
 import { RoundStageField } from './RoundStageField';
 import { BoxArt } from '../../../components/BoxSpinner';
+import { useUnsavedWork } from '../../../lib/unsavedWork';
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'UTC' }: { scope: Scope; pairwiseEnabled?: boolean; timezone?: string }) {
   const [kind, setKind] = useState<DefinitionKind>('tracks');
@@ -24,6 +26,7 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
   const rows = kind === 'tracks' ? tracks.data?.results : kind === 'prizes' ? prizes.data?.results : rounds.data?.results;
   const fields = draftFields(kind, draft);
   const dirty = Object.keys(changedFields(id ? original : draftFields(kind, blankDraft()), fields)).length > 0;
+  useUnsavedWork(dirty);
   /** Another record or type replaces what is typed, so ask first when something would be lost. */
   const guarded = (go: () => void) => { if (dirty) setLeaving(() => go); else go(); };
   const loadRecord = (row: Track | Prize | Round | undefined) => {
@@ -58,13 +61,13 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
     <Field label={kind === 'judging-rounds' ? t`Round key` : t`Name`}><input className="desk-input min-h-11" required maxLength={kind === 'judging-rounds' ? 64 : 160}
       value={draft.name} onChange={e => set({ name: e.target.value })} /></Field>
     {kind !== 'judging-rounds' ? <Field label={t`Public description`}><textarea className="desk-input min-h-24" maxLength={4000} value={draft.description} onChange={e => set({ description: e.target.value })} /></Field> : null}
-    {kind === 'tracks' ? <Field label={t`Track capacity (0 means unlimited)`}><input className="desk-input min-h-11" type="number" min={0} max={100000} value={draft.capacity} onChange={e => set({ capacity: Number(e.target.value) })} /></Field> : null}
+    {kind === 'tracks' ? <Field label={t`Track capacity (0 means unlimited)`}><NumberInput className="desk-input min-h-11" min={0} max={100000} value={draft.capacity} onChange={next => set({ capacity: next })} /></Field> : null}
     {kind === 'prizes' ? <>
       <Field label={t`Track`}><select className="desk-input min-h-11" value={draft.track} onChange={e => set({ track: e.target.value })}><option value="">{t`All event tracks`}</option>
         {allTracks.data?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
       <Field label={t`Sponsor (optional)`}><select className="desk-input min-h-11" value={draft.sponsor} onChange={e => set({ sponsor: e.target.value })}><option value="">{t`No sponsor`}</option>
         {sponsors.data?.filter(row => row.active || String(row.id) === draft.sponsor).map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></Field>
-      <Field label={t`Award slots`}><input className="desk-input min-h-11" type="number" min={1} max={100} value={draft.count} onChange={e => set({ count: Number(e.target.value) })} /></Field>
+      <Field label={t`Award slots`}><NumberInput className="desk-input min-h-11" min={1} max={100} value={draft.count} onChange={next => set({ count: next })} /></Field>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={draft.sponsorProposal} onChange={e => set({ sponsorProposal: e.target.checked })} />{t`Allow the assigned sponsor to propose a winner`}</label>
       <Field label={t`Prize amount per winner (optional)`} hint={t`Paid by hand and recorded as a payout; never paid automatically.`}><input className="desk-input min-h-11" inputMode="decimal" value={draft.amount} onChange={e => set({ amount: e.target.value })} /></Field>
     </> : null}
@@ -73,13 +76,13 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false, timezone = 'U
         <option value="weighted_1_5">{t`Weighted 1–5 rubric`}</option><option value="top3">{t`Top-three stack ranking`}</option>
         {pairwiseEnabled || mode === 'pairwise' ? <option value="pairwise" disabled={!pairwiseEnabled}>{t`Pairwise comparison`}</option> : null}</select></Field>
       {mode === 'pairwise' ? <p className="text-sm text-muted">{t`Judges see one project at a time and say whether it beat the one before. The ranking is calculated from every valid comparison; no rubric is used.`}</p> : null}
-      <Field label={t`Required nonconflicted reviews per project`}><input className="desk-input min-h-11" type="number" min={3} max={20} value={draft.views} onChange={e => set({ views: Number(e.target.value) })} /></Field>
+      <Field label={t`Required nonconflicted reviews per project`}><NumberInput className="desk-input min-h-11" min={3} max={20} value={draft.views} onChange={next => set({ views: next })} /></Field>
       <RoundSettingsFields value={draft.settings} onChange={settings => set({ settings })} judges={rounds.data?.judges ?? []} />
       <RoundStageField eventId={scope.eventId} value={draft.stageId} onChange={stageId => set({ stageId })} locked={Boolean(id) && draft.roundState !== 'draft'} />
       <EventTimeInput key={`opens-${kind}-${id}`} label={t`Opens at (optional)`} value={draft.opensAt} timeZone={timezone} onChange={opensAt => set({ opensAt })} />
       <EventTimeInput key={`closes-${kind}-${id}`} label={t`Closes at (optional)`} value={draft.closesAt} timeZone={timezone} onChange={closesAt => set({ closesAt })} />
-      <Field label={t`Minutes per project view`}><input className="desk-input min-h-11" type="number" min={1} max={120} value={draft.minutesPerView} onChange={e => set({ minutesPerView: Number(e.target.value) })} /></Field>
-      <Field label={t`Judging window in minutes`}><input className="desk-input min-h-11" type="number" min={1} max={1440} value={draft.judgingMinutes} onChange={e => set({ judgingMinutes: Number(e.target.value) })} /></Field>
+      <Field label={t`Minutes per project view`}><NumberInput className="desk-input min-h-11" min={1} max={120} value={draft.minutesPerView} onChange={next => set({ minutesPerView: next })} /></Field>
+      <Field label={t`Judging window in minutes`}><NumberInput className="desk-input min-h-11" min={1} max={1440} value={draft.judgingMinutes} onChange={next => set({ judgingMinutes: next })} /></Field>
       {mode === 'weighted_1_5' ? <><Field label={t`Final ranking normalization`}><select className="desk-input min-h-11" value={draft.normalization} onChange={e => set({ normalization: e.target.value })}>
         <option value="none">{t`Weighted average`}</option><option value="zscore">{t`Judge z-score (includes low-sample warnings)`}</option></select></Field>
         <RubricEditor value={draft.criteria} onChange={criteria => set({ criteria })} disabled={mutate.isPending} /></> : null}

@@ -5,6 +5,7 @@ import { EventTimeInput } from "../../events/EventTimeInput";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 import { cleanForMode, modeAllows } from "./stageDraft";
 import type { ContentMode, StageDraft, StagePlan } from "./types";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 const MODES = (): Record<ContentMode, string> => ({ files_and_links: t`Files and links`, files_only: t`Files only`,
   links_only: t`Links only`, presentation: t`Presentation (nothing to upload; a deck is optional)` });
@@ -29,7 +30,7 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
     <fieldset className="grid gap-3 md:grid-cols-2"><legend className="font-semibold text-ink">{t`Window`}</legend>
       {(["opens_at", "deadline"] as const).map(key => <EventTimeInput key={key} label={key === "opens_at" ? t`Opens` : last ? t`Deadline (empty = event end)` : t`Deadline`}
         hint={stage[key] ? deadlineText(stage[key]!, plan.timezone) : undefined} timeZone={plan.timezone} value={stage[key]} onChange={iso => set({ [key]: iso })} />)}
-      <Field label={t`Grace minutes`}><input className="desk-input min-h-11" type="number" min={0} max={1440} value={stage.grace_minutes} onChange={e => set({ grace_minutes: Number(e.target.value) })} /></Field>
+      <Field label={t`Grace minutes`}><NumberInput className="desk-input min-h-11" min={0} max={1440} value={stage.grace_minutes} onChange={next => set({ grace_minutes: next })} /></Field>
       <Field label={t`Late work`}><select className="desk-input min-h-11" value={stage.late_policy} onChange={e => set({ late_policy: e.target.value as StageDraft["late_policy"] })}>
         <option value="reject">{t`Refuse late submissions`}</option><option value="accept_flagged">{t`Accept and flag late submissions`}</option></select></Field>
       <Field label={t`Resubmitting`}><select className="desk-input min-h-11" value={stage.resubmission} onChange={e => set({ resubmission: e.target.value as StageDraft["resubmission"] })}>
@@ -37,7 +38,7 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
       {index > 0 ? <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={stage.requires_previous} onChange={e => set({ requires_previous: e.target.checked })} />{t`Only teams that submitted the previous stage`}</label> : null}
     </fieldset>
     <fieldset className="grid gap-3 md:grid-cols-2"><legend className="font-semibold text-ink">{t`Requirements`}</legend>
-      {allow.minFiles ? <Field label={t`Fewest files`}><input className="desk-input min-h-11" type="number" min={0} max={100} value={stage.min_files} onChange={e => set({ min_files: Number(e.target.value) })} /></Field> : null}
+      {allow.minFiles ? <Field label={t`Fewest files`}><NumberInput className="desk-input min-h-11" min={0} max={100} value={stage.min_files} onChange={next => set({ min_files: next })} /></Field> : null}
       {allow.files ? <Field label={t`Most files (empty = up to 100)`}><input className="desk-input min-h-11" type="number" min={1} max={100} value={stage.max_files ?? ""} onChange={e => set({ max_files: number(e.target.value) })} /></Field> : null}
       {allow.files ? <Field label={t`Largest file in MB (empty = the type's limit)`}><input className="desk-input min-h-11" type="number" min={1}
         value={stage.max_bytes_per_file ? Math.round(stage.max_bytes_per_file / MB) : ""} onChange={e => set({ max_bytes_per_file: e.target.value ? Number(e.target.value) * MB : null })} /></Field> : null}

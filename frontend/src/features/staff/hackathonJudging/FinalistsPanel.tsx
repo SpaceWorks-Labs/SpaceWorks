@@ -6,6 +6,7 @@ import { useFinalists, type FinalistAdvance, type FinalistPreview, type Finalist
 import { projectName, projectNames } from './projectNames';
 import type { Round, Scope } from './types';
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 /** Advance finalists from a finalized round into a draft round, then publish them separately. */
 export function FinalistsPanel({ scope, rounds }: { scope: Scope; rounds: Round[] }) {
@@ -41,14 +42,14 @@ export function FinalistsPanel({ scope, rounds }: { scope: Scope; rounds: Round[
         <option value={0}>{t`Choose a round`}</option>{drafts.filter(round => round.id !== source).map(round => <option key={round.id} value={round.id}>{round.key}</option>)}</select></Field>
       <Field label={t`How to choose`}><select className="desk-input min-h-11" value={mode} onChange={e => { setMode(e.target.value as 'top_n' | 'manual'); setPlan(null); }}>
         <option value="top_n">{t`Top projects by rank`}</option><option value="manual">{t`Hand-picked projects`}</option></select></Field>
-      {mode === 'top_n' ? <Field label={t`How many advance`} hint={t`Projects tied at the cutoff all advance.`}><input className="desk-input min-h-11" type="number" min={1} max={500} value={topN} onChange={e => { setTopN(Number(e.target.value)); setPlan(null); }} /></Field>
+      {mode === 'top_n' ? <Field label={t`How many advance`} hint={t`Projects tied at the cutoff all advance.`}><NumberInput className="desk-input min-h-11" min={1} max={500} value={topN} onChange={next => { setTopN(next); setPlan(null); }} /></Field>
         : <fieldset className="grid gap-1"><legend className="text-sm font-semibold">{t`Projects to advance`}</legend>
           {!candidates.length ? <p className="text-sm text-muted">{t`Choose the finalized round first.`}</p> : null}
           {candidates.map(row => <label key={row.snapshot_id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={picked.includes(row.snapshot_id)}
             onChange={e => { setPicked(e.target.checked ? [...picked, row.snapshot_id] : picked.filter(id => id !== row.snapshot_id)); setPlan(null); }} />
             <span className="break-words">{row.n ? `#${row.rank} · ` : ''}{projectName(names, row.snapshot_id)}</span></label>)}</fieldset>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button min-h-11" disabled={!source || !target || (mode === 'manual' && !picked.length)} onClick={() => preview.mutate(selection(), { onSuccess: setPlan })}>{t`Preview finalists`}</button>
+        <button type="button" className="desk-button min-h-11" disabled={!source || !target || (mode === 'manual' && !picked.length) || (mode === 'top_n' && Number.isNaN(topN))} onClick={() => preview.mutate(selection(), { onSuccess: setPlan })}>{t`Preview finalists`}</button>
         <button type="button" className="desk-button-primary min-h-11" disabled={!plan || !targetRound || !plan.finalists.length}
           onClick={() => { apply.reset(); setConfirm('advance'); }}>{t`Advance these finalists`}</button>
       </div>

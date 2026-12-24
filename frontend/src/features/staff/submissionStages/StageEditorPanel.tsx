@@ -3,6 +3,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
+import { hasBlankNumber } from "../../../components/ui/NumberInput";
 import { useSaveStagePlan, useStagePlan } from "./api";
 import { blankStage, fromPreset, fromSaved, move, saveBody, stageErrorMessage } from "./stageDraft";
 import { StageFields } from "./StageFields";
@@ -28,7 +29,8 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
   const change = (next: StageDraft[]) => { setRows(next); setDirty(true); };
   const saved = (id: number | null) => data.stages.find(stage => stage.id !== null && stage.id === id);
   const chosen = data.presets.find(item => item.key === preset);
-  return <section className="grid gap-5" aria-labelledby="submission-stages-title">
+  // A saved plan has a new fingerprint and new stage ids, so nothing is typed into it while the save runs.
+  return <section aria-labelledby="submission-stages-title"><fieldset className="grid min-w-0 gap-5" disabled={save.isPending}>
     <div className="grid gap-1"><h3 id="submission-stages-title" className="title-section">{t`Submission stages`}</h3>
       <p className="text-sm text-muted">{t`Each stage has its own window and requirements. Times are entered in the event's time zone (${ph({ timezone: data.timezone })}) and shown in yours as well.`}</p></div>
     <Field label={t`Start from a preset`} hint={t`Replaces the stages below after you confirm. Nothing is saved until you press Save stages.`}>
@@ -63,10 +65,10 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
     {save.error ? <ErrorText message={stageErrorMessage(save.error)} /> : null}
     {dirty ? <LiveStatus className="text-sm font-semibold text-ink">{t`You have unsaved stage changes.`}</LiveStatus> : null}
     <div className="flex flex-wrap gap-3">
-      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || save.isPending}
+      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || save.isPending || hasBlankNumber(rows)}
         onClick={() => save.mutate(saveBody(rows, fingerprint, preset), { onSuccess: () => { setDirty(false); setPreset(""); } })}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save stages`}</button>
       {dirty ? <button type="button" className="desk-button min-h-11" onClick={() => { setDirty(false); setPreset(""); void plan.refetch(); }}>{t`Discard changes`}</button> : null}
     </div>
-  </section>;
+  </fieldset></section>;
 }

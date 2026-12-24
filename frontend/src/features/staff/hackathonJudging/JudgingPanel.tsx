@@ -18,7 +18,7 @@ import type { Round, Scope } from './types';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 /** Round lifecycle in words; the raw state stays the server's. */
 const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
@@ -79,7 +79,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
         <option value="random">{t`Random (seeded, reproducible)`}</option></select></Field>
       {strategy === 'random' ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Seed ${seed}. Preview again after a re-roll; assigning uses the same seed.`}</p>
         <button type="button" className="desk-button min-h-11" onClick={() => { setSeed(crypto.randomUUID().slice(0, 8)); setPlan(''); }}>{t`Re-roll`}</button></div> : null}
-      <Field label={t`Maximum projects per judge`}><input className="desk-input min-h-11" type="number" min={1} max={2000} value={maxLoad} onChange={e => setMaxLoad(Number(e.target.value))} /></Field>
+      <Field label={t`Maximum projects per judge`}><NumberInput className="desk-input min-h-11" min={1} max={2000} value={maxLoad} onChange={next => setMaxLoad(next)} /></Field>
       <div className="grid gap-1"><span className="text-sm font-semibold text-ink">{t`Current assignments`}</span>
         <SegmentedControl label={t`Current assignments`} value={existing} onChange={value => setExisting(value as 'keep' | 'replace')}
           options={[{ value: 'keep', label: t`Keep them` }, { value: 'replace', label: t`Re-plan unscored` }]} />
@@ -91,7 +91,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
     {query.data?.results.map(round => <article key={round.id} className="grid gap-4 rounded-xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="title-section">{round.key}</h3><StatusPill label={roundStateLabel(round.state)} tone={round.state === 'open' ? 'info' : round.state === 'finalized' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{methodText(round)}</p>
-      {round.mode === 'pairwise' && !pairwiseEnabled ? <LiveStatus className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</LiveStatus> : null}
+      {round.mode === 'pairwise' && !pairwiseEnabled ? <p className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</p> : null}
       {round.closes_at ? <p className="text-sm">{t`Closes ${ph({ closesAt: new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(round.closes_at)) })} (${timezone})`}</p> : null}
       {round.mode === 'pairwise' ? <p className="text-sm">{[plural(ph({ comparisons: round.submitted / 2 }), { one: '# valid comparison', other: '# valid comparisons' }), plural(ph({ assigned: round.assigned }), { one: '# project shown', other: '# projects shown' }), awayText(round)].join(' · ')}</p> : <>
       <ProgressBar label={t`Submitted assignments for ${ph({ roundKey: round.key })}`} value={round.assigned ? round.submitted / round.assigned : 0} />
@@ -102,7 +102,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
         {round.state === 'draft' ? <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (round.mode === 'pairwise' && !pairwiseEnabled)} onClick={() => ask(round, 'open')}>{t`Open and freeze rubric`}</button> : null}
         {round.state === 'open' && round.mode === 'pairwise' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || !pairwiseEnabled}
           onClick={() => ask(round, 'close')}>{t`Close comparisons`}</button> : null}
-        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.length} onClick={() => run(round, 'assign', true)}>{t`Preview assignments`}</button>
+        {round.state === 'open' && round.mode !== 'pairwise' ? <><button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || !judges.length || Number.isNaN(maxLoad)} onClick={() => run(round, 'assign', true)}>{t`Preview assignments`}</button>
           <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => ask(round, 'close')}>{t`Close scoring`}</button></> : null}
         {round.state === 'closed' && fullManager ? <><Field label={t`Coverage exception reason (only if needed)`}><textarea className="desk-input min-h-24" maxLength={2000} value={reasons[round.id] ?? ''} onChange={e => setReasons({ ...reasons, [round.id]: e.target.value })} /></Field>
           <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (!round.coverage_complete && !reasonFor(round))} onClick={() => ask(round, 'finalize')}>{t`Finalize round`}</button></> : null}

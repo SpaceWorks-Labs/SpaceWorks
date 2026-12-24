@@ -54,8 +54,8 @@ def staff_rows(space, actor):
     for event_id, variant_id in ShopEventOffer.objects.filter(makerspace=space, event__in=events).values_list(
             "event_id", "variant_id"):
         offered.setdefault(event_id, []).append(variant_id)
-    return [{"id": event.pk, "title": event.title, "starts_at": event.starts_at, "status": event.status,
-             "variant_ids": offered.get(event.pk, [])} for event in events]
+    return [{"id": event.pk, "title": event.title, "starts_at": event.starts_at, "timezone_name": event.timezone_name,
+             "status": event.status, "variant_ids": offered.get(event.pk, [])} for event in events]
 
 
 def _variants(space, variant_ids):

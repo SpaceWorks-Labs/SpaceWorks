@@ -1,4 +1,6 @@
-import { formatDateTime } from "../../../lib/format";
+import { useContext } from "react";
+import { formatZonedDateTime } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { SearchField } from "../../../components/ui/SearchField";
 import { ph, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
@@ -27,6 +29,7 @@ const digits = (value: string) => (/^\d+$/.test(value) ? value : "");
 export function ShopOrders({ makerspaceId, access }: { makerspaceId: number; access: ShopAccess }) {
   const list = useUrlListState(NO_FILTERS);
   const values = list.values;
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone; // the desk's clock (decision 2306)
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get("order")) || null;
   const buyer = digits(values.buyer);
@@ -83,7 +86,7 @@ export function ShopOrders({ makerspaceId, access }: { makerspaceId: number; acc
       const label = orderStatus(order.status ?? "");
       const who = order.buyer_name || order.guest_name || (order.channel === "pos" ? t`Walk-in` : t`Guest`);
       return <ListRow key={order.id} title={`#${order.id} · ${who}`} identity={{ kind: "code", code: order.pickup_code || "—" }}
-        meta={<span className="text-sm text-muted">{CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel} · {shopMoney(order.amount_due ?? order.total, order.currency)} · {formatDateTime(order.created_at)}</span>}
+        meta={<span className="text-sm text-muted">{CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel} · {shopMoney(order.amount_due ?? order.total, order.currency)} · {formatZonedDateTime(order.created_at, spaceZone)}</span>}
         right={<StatusPill label={label.label} tone={label.tone} />} onClick={() => setOrder(order.id)} />;
     }) }} />;
 }

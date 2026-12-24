@@ -1,7 +1,8 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import { ListLayout } from "../../../components/layouts";
 import { staffRequest } from "../../../lib/api";
@@ -11,7 +12,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Hand-typed until the client is regenerated (#135 Q-S18 follow-up). */
-export type ShopEventOfferRow = { id: number; title: string; starts_at: string; status: string; variant_ids: number[] };
+export type ShopEventOfferRow = { id: number; title: string; starts_at: string; timezone_name?: string; status: string; variant_ids: number[] };
 
 const base = (ms: number) => `/admin/makerspaces/${ms}/shop/event-offers/`;
 const offersKey = (ms: number) => ["staff-shop", ms, "event-offers"] as const;
@@ -22,6 +23,8 @@ const offersKey = (ms: number) => ["staff-shop", ms, "event-offers"] as const;
  */
 export function ShopEventOffers({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
+  // An event starts on its own clock, else the space's (decision 2306), named when it is not the reader's.
+  const spaceZone = useContext(StaffListContext).makerspace?.timezone;
   const events = useQuery({ queryKey: offersKey(makerspaceId), queryFn: () => staffRequest<ShopEventOfferRow[]>(base(makerspaceId)) });
   const products = useQuery({ queryKey: staffShopKeys.allProducts(makerspaceId), queryFn: () => listAllProducts(makerspaceId) });
   const [chosenEvent, setChosenEvent] = useState<number | null>(null);
@@ -53,7 +56,7 @@ export function ShopEventOffers({ makerspaceId }: { makerspaceId: number }) {
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event`}
         <select className="desk-input min-h-11 font-normal" value={eventId ?? ""} onChange={event => { save.reset(); setChosenEvent(Number(event.target.value)); }}>
           {(events.data ?? []).map(row => <option key={row.id} value={row.id}>
-            {`${row.title} (${formatDateTime(row.starts_at)})`}</option>)}
+            {`${row.title} (${formatZonedDateTime(row.starts_at, knownZone(row.timezone_name) ?? spaceZone)})`}</option>)}
         </select></label>
       <fieldset className="grid gap-2" disabled={save.isPending}>
         <legend className="text-sm font-semibold text-ink">{t`Items offered at this event`}</legend>

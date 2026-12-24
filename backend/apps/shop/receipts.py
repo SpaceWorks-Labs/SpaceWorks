@@ -54,6 +54,8 @@ def receipt_payload(order):
               "hsn_code": line.hsn_code if shop_tax else "", "tax_rate_bps": line.tax_rate_bps if shop_tax else None,
               "tax_amount": line.tax_amount if shop_tax else None} for line in order.lines.all()]
     return {
+        # The date prints on the space's clock, as the PDF's does (line-web-04a-r4 F2).
+        "space_timezone": getattr(space, "timezone", "") or "",
         "order_id": order.pk, "space_name": space.name, "supplier_gstin": breakdown.get("supplier_gstin", "") or "",
         "document_number": getattr(document, "number", "") or "", "document_title": breakdown.get("title") or
         ("Receipt" if document else ""), "issued_at": getattr(document, "issued_at", None) or order.paid_at,

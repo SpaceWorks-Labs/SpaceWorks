@@ -1,4 +1,4 @@
-import { formatDateTime, formatZonedDateTime } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import { isUnpaid, orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
@@ -6,10 +6,10 @@ import { ShopOrderHistory } from "./ShopOrderHistory";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../components/ui/ScrollRegion";
 
-const when = (value: string | null) => value ? formatDateTime(value) : "";
-// A hold ends at the desk, so it reads on the space's clock, named when it is not the reader's (line-web-04a-r3 F4).
-const heldUntil = (order: ShopBuyerOrder) => order.expires_at
-  ? formatZonedDateTime(order.expires_at, (order as ShopBuyerOrder & { space_timezone?: string }).space_timezone) : "";
+// An order's times read on the space's clock, named when it is not the reader's (line-web-04a-r3 F4, r4 F2).
+const zoneOf = (order: ShopBuyerOrder) => (order as ShopBuyerOrder & { space_timezone?: string }).space_timezone;
+const when = (value: string | null, order: ShopBuyerOrder) => value ? formatZonedDateTime(value, zoneOf(order)) : "";
+const heldUntil = (order: ShopBuyerOrder) => when(order.expires_at ?? null, order);
 
 function pickupSentence(order: ShopBuyerOrder) {
   const place = order.pickup_at === "event" && order.pickup_event_title ? order.pickup_event_title : order.space_name;
@@ -29,7 +29,7 @@ export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: 
   const interrupted = live && order.pickup_requires_staff_confirmation;
   return <div className="grid gap-5">
     <div className="flex flex-wrap items-center gap-3"><StatusPill label={status.label} tone={status.tone} />
-      <span className="text-sm text-muted">{t`Order #${ph({ orderId: order.id })} · ${ph({ when: when(order.created_at) })}`}</span></div>
+      <span className="text-sm text-muted">{t`Order #${ph({ orderId: order.id })} · ${ph({ when: when(order.created_at, order) })}`}</span></div>
     {interrupted ? <LiveStatus as="div" className="rounded-xl border border-line bg-surface p-4">
       <p>{staff ? t`Confirm an in-person pickup arrangement before handing over this order.`
         : t`Your event pickup is unavailable. Contact the makerspace to confirm where to collect this order.`}</p>

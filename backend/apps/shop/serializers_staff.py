@@ -125,6 +125,8 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
     payment_status = serializers.SerializerMethodField()
     pickup_event_title = serializers.SerializerMethodField()
     pickup_requires_staff_confirmation = serializers.SerializerMethodField()
+    space_timezone = serializers.CharField(source="makerspace.timezone", read_only=True,
+                                           help_text="The space's IANA zone: the order's times read on its clock.")
     pii_account_fields = ("buyer_name", "buyer_email")
 
     class Meta:
@@ -134,7 +136,7 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
                   "pickup_requires_staff_confirmation",
                   "subtotal", "discount_total", "total", "tax_total", "amount_due", "created_at", "expires_at",
                   "paid_at", "ready_at", "collected_at", "closed_at", "close_reason", "cash_session", "lines",
-                  "returns", "payment_status")
+                  "returns", "payment_status", "space_timezone")
 
     def get_buyer_name(self, order) -> str:
         if order.buyer_id:
@@ -231,6 +233,7 @@ class ShopReceiptSerializer(serializers.Serializer):
     document_number = serializers.CharField(allow_blank=True)
     document_title = serializers.CharField(allow_blank=True)
     issued_at = serializers.DateTimeField(allow_null=True)
+    space_timezone = serializers.CharField(required=False, allow_blank=True, help_text="Dates print on this clock.")
     buyer_name = serializers.CharField(allow_blank=True)
     pickup_code = serializers.CharField()
     channel = serializers.CharField()

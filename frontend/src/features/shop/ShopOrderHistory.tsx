@@ -1,12 +1,13 @@
 import { ph, t } from "@lingui/core/macro";
 
-import { formatLocale } from "../../lib/format";
+import { formatZonedDateTime } from "../../lib/format";
 import { orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
-
-const when = (value: string) => new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 /** Fulfilment facts belong to the order; actual refunds belong to the payment ledger. */
 export function ShopOrderHistory({ order }: { order: ShopBuyerOrder }) {
+  // On the space's clock, like the hold above it, named when it is not the reader's (line-web-04a-r4 F2).
+  const zone = (order as ShopBuyerOrder & { space_timezone?: string }).space_timezone;
+  const when = (value: string) => formatZonedDateTime(value, zone);
   const stages = [
     { label: t`Order placed`, at: order.created_at },
     // A waived order was settled without any money taken (line-web-04a-r4 F3).

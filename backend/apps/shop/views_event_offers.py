@@ -22,6 +22,8 @@ class ShopEventOfferRowSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
+    #: The event's own IANA zone, so its start reads on its clock (decision 2306).
+    timezone_name = serializers.CharField(required=False, allow_blank=True)
     status = serializers.CharField()
     variant_ids = serializers.ListField(child=serializers.IntegerField())
 

@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatZonedDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { shopMoney } from "../../shop/shopApi";
 import type { ShopReceipt } from "./staffShopOrdersApi";
@@ -23,7 +23,7 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
         {receipt.supplier_gstin ? <p>{t`GSTIN ${ph({ supplierGstin: receipt.supplier_gstin })}`}</p> : null}</div>
       <div className={slip ? "" : "text-right"}><p className="font-semibold">{receipt.document_title || t`Receipt`}</p>
         {receipt.document_number ? <p>{t`No. ${ph({ documentNumber: receipt.document_number })}`}</p> : null}
-        {receipt.issued_at ? <p>{formatDateTime(receipt.issued_at)}</p> : null}
+        {receipt.issued_at ? <p>{formatZonedDateTime(receipt.issued_at, (receipt as ShopReceipt & { space_timezone?: string }).space_timezone)}</p> : null}
         <p>{t`Order #${ph({ orderId: receipt.order_id })}`}{receipt.pickup_code ? ` · ${receipt.pickup_code}` : ""}</p></div>
     </header>
     {receipt.buyer_name ? <p>{t`Buyer: ${ph({ buyerName: receipt.buyer_name })}`}</p> : null}

@@ -6,6 +6,7 @@ from django.db import connection, transaction
 from apps.audit.keys import advance_attestation_cutover
 from apps.encryption.write_fence import fence_operation
 
+from . import soft_references
 from .archive_stream import PortableArchive
 from .blind_indexes import rebuild_blind_indexes
 from .dependency_order import exported_models_in_dependency_order
@@ -180,6 +181,7 @@ def materialize_tenant(
             locked_job.materialization_report = _report_for(result)
             locked_job.materialization_report["public_page_pointer_fixups"] = page_fixups
             locked_job.materialization_report["unresolved_audit_meta_ids"] = references.unresolved_audit_meta_ids
+            locked_job.materialization_report["deleted_record_references"] = soft_references.report(references)
             locked_job.materialization_report["accounts"] = {
                 "shells_created": identities.shells_created, "shells_remapped": identities.shells_remapped,
                 "credentials_installed": identities.credentials_installed,

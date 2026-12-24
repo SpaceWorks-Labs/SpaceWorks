@@ -26,7 +26,7 @@ def marker(pk, **detail):
 
 def _references(*orphans):
     known = {(str(row["source_object_id"]), row["field_name"]): row for row in orphans}
-    return SimpleNamespace(purged_payment_subjects={}, get=lambda _label, pk, field: known.get((str(pk), field)))
+    return SimpleNamespace(inert_ids={}, get=lambda _label, pk, field: known.get((str(pk), field)))
 
 
 def _payment(pk, subject_type="booking", subject_id=70):

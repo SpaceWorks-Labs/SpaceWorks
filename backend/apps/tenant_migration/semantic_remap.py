@@ -17,22 +17,25 @@ from .references import (
     PAYMENT_SUBJECT_REFERENCES,
     normalize_audit_target_type,
 )
+from .soft_references import map_reference, mapper, optional_reference, remap_plain
 
 
 def remap_semantic_references(label, source, row, pk_map, references):
+    map_id = mapper(label, pk_map, references)
+    remap_plain(label, row, map_id)
     from .semantic_events_programme import remap_programme
-    remap_programme(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    remap_programme(label, source, row, map_id)
     from .semantic_reimbursements import remap as remap_reimbursement
-    remap_reimbursement(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    remap_reimbursement(label, source, row, map_id)
     from .semantic_equipment_proposals import remap as remap_equipment
-    remap_equipment(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    remap_equipment(label, source, row, map_id)
     if label == "makerspaces.GuestPass":
         from apps.data_export.classification_guest_passes import INTENT_REFERENCE_MODELS, intent_user_edges
         intent_user_edges(row)  # Validate typed IDs before resolving any target identity.
         intent = dict(row.get("issuing_intent", {}))
         for field, target in INTENT_REFERENCE_MODELS.items():
             if intent.get(field) is not None:
-                intent[field] = pk_map.lookup(apps.get_model(target), intent[field])
+                intent[field] = map_id(target, intent[field])
         row["issuing_intent"] = intent
     if label in {edge[0] for edge in DISCRIMINATOR_REFERENCES}:
         _remap_discriminator(label, source, row, pk_map, references)
@@ -44,12 +47,10 @@ def remap_semantic_references(label, source, row, pk_map, references):
         if is_purged(source, references):
             row["subject_id"] = inert_subject_id(source, pk_map, references)
         else:
-            target = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
-            row["subject_id"] = pk_map.lookup(target, row["subject_id"])
+            row["subject_id"] = map_id(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]], row["subject_id"])
     elif label == "machines.ConsumableCostRecord":
         from .tracking_references import COST_SOURCE_MODELS
-        target = apps.get_model(COST_SOURCE_MODELS[row["source_kind"]])
-        row["source_id"] = pk_map.lookup(target, row["source_id"])
+        row["source_id"] = map_id(COST_SOURCE_MODELS[row["source_kind"]], row["source_id"])
     elif label == "payments.LedgerEntry":
         from .semantic_finance import remap_ledger_source
         remap_ledger_source(row, pk_map)
@@ -63,14 +64,12 @@ def remap_semantic_references(label, source, row, pk_map, references):
     elif label == "forms_quiz.FormVersion":
         row["form_key"] = remap_quiz_form_key(row["form_key"], pk_map)
     elif label == "notifications.Notification":
-        row["url_path"] = _remap_notification_url(row["url_path"], pk_map)
+        row["url_path"] = _remap_notification_url(row["url_path"], pk_map, references)
     elif label == "hardware_requests.PublicToolLoan":
-        row["asset_ids"] = _remap_list("inventory.InventoryAsset", row["asset_ids"], pk_map)
-        row["qr_ids"] = _remap_list("boxes.QrCode", row["qr_ids"], pk_map)
+        row["asset_ids"] = _remap_list("inventory.InventoryAsset", row["asset_ids"], map_id)
+        row["qr_ids"] = _remap_list("boxes.QrCode", row["qr_ids"], map_id)
     elif label == "machines.ServiceRequestFile" and row["owner_user_id"] is not None:
-        row["owner_user_id"] = pk_map.lookup(
-            apps.get_model("accounts.User"), row["owner_user_id"]
-        )
+        row["owner_user_id"] = map_id("accounts.User", row["owner_user_id"])
     elif label == "tenant_migration.ExternalTenantReference" and row["target_object_id"]:
         target = apps.get_model(row["target_model_label"])
         row["target_object_id"] = str(pk_map.lookup(target, row["target_object_id"]))
@@ -82,12 +81,11 @@ def _remap_discriminator(label, source, row, pk_map, references):
         return
     declarations = DISCRIMINATOR_REFERENCES[(label, "target_type", "target_id")]
     target_label = declarations[row["target_type"]]
-    row["target_id"] = pk_map.lookup(apps.get_model(target_label), row["target_id"])
+    row["target_id"] = map_reference(label, target_label, row["target_id"], pk_map, references)
 
 
-def _remap_list(label, values, pk_map):
-    model = apps.get_model(label)
-    return [pk_map.lookup(model, value) for value in (values or [])]
+def _remap_list(label, values, map_id):
+    return [map_id(label, value) for value in (values or [])]
 
 
 def _remap_audit(row, pk_map):
@@ -200,12 +198,13 @@ def remap_quiz_form_key(value, pk_map):
     return f"quiz:{quiz_id}"
 
 
-def _remap_notification_url(value, pk_map):
+def _remap_notification_url(value, pk_map, references):
     for route in NOTIFICATION_URL_ROUTES:
         match = re.fullmatch(route.pattern, value or "")
         if match:
-            target = pk_map.lookup(
-                apps.get_model(route.target_model_label), match.group("object_id")
-            )
+            target = optional_reference("notifications.Notification", route.target_model_label,
+                                        match.group("object_id"), pk_map, references)
+            if target is None:
+                return ""
             return value[: match.start("object_id")] + str(target) + value[match.end("object_id") :]
     return ""

@@ -11,6 +11,7 @@ from .object_fields import rewrite_object_fields
 from .pii_reencryption import reencrypt_mapped_value_with_plaintext
 from .row_dispositions import row_disposition, _seeded_target_pk
 from .semantic_remap import remap_semantic_references
+from .soft_references import mapper
 from .row_conditions import condition_matches
 from .row_references import (
     _clear_walk_in_waiver_evidence,
@@ -96,7 +97,7 @@ def final_row(
         from .booking_decision_import import finish
         finish(row, decision_sticky)
     from .public_page_document_remap import remap_documents
-    remap_documents(label, row, pk_map)
+    remap_documents(label, row, pk_map, references)
 
     for mapped in fields_for(model):
         column = model._meta.get_field(mapped.field_name).column
@@ -114,12 +115,12 @@ def final_row(
         from .pii_events_programme import rebind_programme_document
         transformed = rebind_programme_document(model, mapped.field_name, row[column], source=source, row=row,
             source_id=int(job.source_makerspace_id), target_id=target.pk, deks=deks,
-            map_id=lambda label, value: pk_map.lookup(apps.get_model(label), value))
+            map_id=mapper(label, pk_map, references))
         if transformed is None:
             from .pii_reimbursements import rebind_reimbursement_document
             transformed = rebind_reimbursement_document(model, mapped.field_name, row[column], source=source,
                 row=row, source_id=int(job.source_makerspace_id), target_id=target.pk, deks=deks,
-                map_id=lambda label, value: pk_map.lookup(apps.get_model(label), value))
+                map_id=mapper(label, pk_map, references))
         row[column], raw_plaintext = transformed if transformed is not None else reencrypt_mapped_value_with_plaintext(
             row[column],
             source_aad=source_aad,

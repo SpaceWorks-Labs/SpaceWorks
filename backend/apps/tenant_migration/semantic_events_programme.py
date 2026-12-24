@@ -29,6 +29,7 @@ SLOTS = {
         "decisions.*.mentor_assignment_id": "EventRoleAssignment",
         "decisions.*.team_id": "HackathonTeam", "unsatisfied_team_ids.*": "HackathonTeam",
     },
+    "events.EventRoleAssignment": {"track_ids.*": "HackathonTrack"},
     "events.CertificateIssueBatchItem": {
         "award_id": "HackathonPrize", "result_revision_id": "EventResultRevision",
     },

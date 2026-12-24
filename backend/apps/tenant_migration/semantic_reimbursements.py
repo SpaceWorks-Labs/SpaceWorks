@@ -11,7 +11,6 @@ valid. References to UUID *primary keys* follow the importer's PK map.
 from contextvars import ContextVar
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from .insertion_errors import ArchiveFormatError
 
 # Value labels the package transforms use for UUID primary keys.
 UUID_PRIMARY_KEYS = {
@@ -45,11 +44,10 @@ def reset_project_refs(token):
 
 
 def _map_project(value):
-    refs = _project_refs.get() or {}
-    try:
-        return refs[str(value)]
-    except KeyError as exc:
-        raise ArchiveFormatError("Reimbursement project evidence names a snapshot the archive lacks.") from exc
+    # Evidence outlives a deleted event and its snapshots. The source's own value is built from two row
+    # numbers, so it could equal a live project's here; a value of its own names nothing (B08-r2 F2).
+    return (_project_refs.get() or {}).get(str(value)) or str(
+        uuid5(NAMESPACE_URL, f"spaceworks:absent-submission-snapshot:{value}"))
 
 
 def uuid_mapper(map_id):
@@ -75,6 +73,8 @@ def remap(label, source, row, map_id):
         from apps.events.staged_forms.portable import remap_json
         field = "audience" if label == "events.EventStageForm" else "policy_snapshot"
         row[field] = remap_json(f"{label}.{field}", row[field], map_id=map_id)
+        if label == "events.EventStageForm" and row.get("draft_settings"):
+            row["draft_settings"] = remap_json(f"{label}.draft_settings", row["draft_settings"], map_id=map_id)
     elif label == "event_reimbursements.ReimbursementProgramme":
         row["eligible_cohorts"] = [str(map_id("events.HackathonApplicationCohort", int(item)))
                                    for item in row["eligible_cohorts"] or []]

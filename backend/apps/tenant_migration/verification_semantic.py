@@ -1,13 +1,13 @@
 """Pre-commit verification of portable non-FK domain references."""
 import json
 from django.apps import apps
-from apps.accounts.models import User
 from .insertion_errors import ImportVerificationError
 from .purged_payment_subjects import is_purged, verify_inert
 from .references import (AUDIT_TARGET_DISPOSITIONS, SOURCE_LOCAL_SNAPSHOT_FIELDS,
                          DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, normalize_audit_target_type)
 from .audit_references import AuditReferenceDisposition
 from .semantic_remap import _remap_notification_url, remap_quiz_form_key
+from .soft_references import mapper
 
 
 def _semantic_field_names(label):
@@ -33,6 +33,7 @@ def _semantic_field_names(label):
 
 
 def _verify_semantic_row(label, source, actual, pk_map, references):
+    map_id = mapper(label, pk_map, references)
     for model_label, name in SOURCE_LOCAL_SNAPSHOT_FIELDS:
         # Source-local history must arrive byte-for-byte, never rebound to a target id.
         if model_label == label and _snapshot_text(actual[name]) != _snapshot_text(source[name]):
@@ -49,26 +50,25 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
                 )
         else:
             target_label = DISCRIMINATOR_REFERENCES[edge][source["target_type"]]
-            expected = pk_map.lookup(apps.get_model(target_label), source["target_id"])
+            expected = map_id(target_label, source["target_id"])
             if str(actual["target_id"]) != str(expected):
                 raise ImportVerificationError(
                     f"Discriminator reference is invalid for {label}."
                 )
     if label == "machines.ConsumableCostRecord":
         from .tracking_references import COST_SOURCE_MODELS
-        target = apps.get_model(COST_SOURCE_MODELS[source["source_kind"]])
-        if actual["source_id"] != pk_map.lookup(target, source["source_id"]):
+        if actual["source_id"] != map_id(COST_SOURCE_MODELS[source["source_kind"]], source["source_id"]):
             raise ImportVerificationError("A consumable cost source reference is invalid.")
     if label == "payments.Payment":
         if is_purged(source, references):
             verify_inert(source, actual, pk_map, references)
         else:
             target_label = PAYMENT_SUBJECT_REFERENCES[source["subject_type"]]
-            expected = pk_map.lookup(apps.get_model(target_label), source["subject_id"])
+            expected = map_id(target_label, source["subject_id"])
             if actual["subject_id"] != expected:
                 raise ImportVerificationError("A payment subject reference is invalid.")
     elif label == "machines.ServiceRequestFile" and source["owner_user_id"]:
-        expected = pk_map.lookup(User, source["owner_user_id"])
+        expected = map_id("accounts.User", source["owner_user_id"])
         if actual["owner_user_id"] != expected:
             raise ImportVerificationError("A raw user reference is unresolved.")
     elif label == "audit.AuditLog" and source["target_id"]:
@@ -85,7 +85,7 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
         if actual["form_key"] != remap_quiz_form_key(source["form_key"], pk_map):
             raise ImportVerificationError("A quiz version key was not remapped.")
     elif label == "notifications.Notification":
-        expected = _remap_notification_url(source["url_path"], pk_map)
+        expected = _remap_notification_url(source["url_path"], pk_map, references)
         if actual["url_path"] != expected:
             raise ImportVerificationError("A notification URL reference is invalid.")
     if label == "hardware_requests.PublicToolLoan":
@@ -105,8 +105,9 @@ def _verify_loan_reference_list(source, actual, pk_map, references, field_name, 
         int(item["source_id"])
         for item in (snapshot or {}).get("references", [])
     }
+    map_id = mapper("hardware_requests.PublicToolLoan", pk_map, references)
     expected = [
-        pk_map.lookup(apps.get_model(label), value)
+        map_id(label, value)
         for value in json.loads(source[field_name] or "[]")
         if int(value) not in missing
     ]

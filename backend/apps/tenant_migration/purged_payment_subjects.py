@@ -11,6 +11,7 @@ from django.apps import apps
 from .insertion_errors import ImportVerificationError
 from .references import PAYMENT_SUBJECT_REFERENCES
 from .schemas import PURGED_SUBJECT_STATE
+from .soft_references import inert_id
 
 PAYMENT = "payments.Payment"
 FIELD = "subject_id"
@@ -22,11 +23,7 @@ def is_purged(source, references):
 
 def inert_subject_id(source, pk_map, references):
     """The same purged subject keeps one id, so its charge generations stay together."""
-    target_label = PAYMENT_SUBJECT_REFERENCES[source["subject_type"]]
-    key = (target_label, str(source["subject_id"]))
-    if key not in references.purged_payment_subjects:
-        references.purged_payment_subjects[key] = pk_map.reserve_inert(apps.get_model(target_label))
-    return references.purged_payment_subjects[key]
+    return inert_id(PAYMENT_SUBJECT_REFERENCES[source["subject_type"]], source["subject_id"], pk_map, references)
 
 
 def verify_inert(source, actual, pk_map, references):

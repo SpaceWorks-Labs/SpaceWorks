@@ -2,6 +2,9 @@
 
 import json
 
+from django.apps import apps
+
+from .archive_stream import PORTABLE_DATASETS
 from .transaction_state import require_import_transaction
 
 TABLE_NAME = "tenant_import_reference_state"
@@ -14,7 +17,9 @@ class ReferenceState:
         self.archive = archive
         self.member_role_pk = None
         self.unresolved_audit_meta_ids = 0
-        self.purged_payment_subjects = {}
+        self.inert_ids = {}  # the number standing for each deleted record a row still names
+        self.absent_references = set()  # (naming model, deleted record's model, source id)
+        self._archived = {}
         self.connection = require_import_transaction(using)
         with self.connection.cursor() as cursor:
             cursor.execute(
@@ -30,6 +35,14 @@ class ReferenceState:
                 """
             )
         self._load(archive)
+
+    def archived(self, label, source_pk):
+        """Whether the archive holds this record; read only once a reference has no mapping."""
+        if label not in self._archived:
+            pk = apps.get_model(label)._meta.pk.attname
+            rows = self.archive.raw_rows(label) if label in PORTABLE_DATASETS else ()  # never travels
+            self._archived[label] = frozenset(row[pk] for row in rows)
+        return str(source_pk) in self._archived[label]
 
     def _load(self, archive):
         batch = []

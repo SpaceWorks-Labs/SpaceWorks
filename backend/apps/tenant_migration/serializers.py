@@ -234,10 +234,19 @@ class ImportRunSerializer(serializers.Serializer):
             raise serializers.ValidationError(exc.messages, code=exc.code) from exc
 
 
+class DeletedRecordReferenceSerializer(serializers.Serializer):
+    """How many deleted records of one kind the rows of another kind still named."""
+
+    record = serializers.CharField()
+    deleted_record = serializers.CharField()
+    count = serializers.IntegerField(min_value=1)
+
+
 class VerificationReportSerializer(serializers.Serializer):
     format_version = serializers.IntegerField()
     target_makerspace_id = serializers.IntegerField()
     unresolved_audit_meta_ids = serializers.IntegerField(required=False, min_value=0)
+    deleted_record_references = DeletedRecordReferenceSerializer(many=True, required=False)
     imported = serializers.DictField()
     resolved = serializers.DictField()
     dropped = serializers.DictField()

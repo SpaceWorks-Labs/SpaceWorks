@@ -1,4 +1,7 @@
 """Separate manual authority from role/shift sources and their display union."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from django.utils import timezone
 from apps.audit.services import record
 from apps.events.models_staff_grants import EventStaffGrant
@@ -14,12 +17,49 @@ def write_union(grant):
     grant.save(update_fields=["permissions"])
 
 
+# Decision 2254: set by the Team-tab edit. True gives check-in by hand, False takes the hand grant
+# away, None leaves it as it was. Only meaningful while the speaker role also gives it.
+_separate_check_in = ContextVar("separate_check_in", default=None)
+
+
+@contextmanager
+def separate_check_in(value):
+    token = _separate_check_in.set(value)
+    try:
+        yield
+    finally:
+        _separate_check_in.reset(token)
+
+
+def speaker_check_in(grant):
+    return EventGrantEntitlement.objects.filter(
+        grant=grant, source_kind="speaker", revoked_at__isnull=True).exists()
+
+
+def manual_check_in(grant):
+    return EventGrantEntitlement.objects.filter(
+        grant=grant, source_kind="manual", revoked_at__isnull=True, permissions__contains=["check_in"]).exists()
+
+
+def _without_speaker_check_in(grant, desired, existing):
+    """An edit saves every ticked box; the box the speaker role ticked is not a hand grant."""
+    wanted = _separate_check_in.get()
+    held_by_hand = bool(existing and "check_in" in existing.permissions)
+    if wanted is None:
+        wanted = held_by_hand
+    if "check_in" not in desired or wanted or not speaker_check_in(grant):
+        return desired
+    return [permission for permission in desired if permission != "check_in"]
+
+
 def manual_changed(*, grant, permissions, actor, operation):
     from apps.events.programme_locks import current_locks
     assert_lock_context(current_locks(grant.event_id or 0))
     existing = EventGrantEntitlement.objects.select_for_update().filter(
         grant=grant, source_kind="manual", revoked_at__isnull=True).first()
     desired = [] if operation == "revoke_grant" else sorted(permissions)
+    if operation == "update_permissions":
+        desired = _without_speaker_check_in(grant, desired, existing)
     from apps.events import staff_grant_limits as limits
     limit = limits.current_limit() if operation == "redeem_invite" else None
     tracks, starts, ends = (limit if limit and limits.is_limited(limit) else ([], None, None))

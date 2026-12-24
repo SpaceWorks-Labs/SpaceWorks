@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.events import event_authority
 from apps.events.event_permissions import CHECK_IN, EDIT_DETAILS
 from apps.events.models import Event, EventGrantEntitlement, EventStaffGrant
-from apps.events.services_staff_grants import revoke_grant
+from apps.events.services_staff_grants import revoke_grant, update_permissions
 from apps.events.speaker_identity import assign_speaker, claim_speaker, invite_speaker, remove_speaker
 from tests.p2_events.helpers import account, event, make_member, make_staff, space
 
@@ -79,3 +79,14 @@ def test_access_granted_by_hand_survives_the_speaker_removal():
                                          source_kind="manual", permissions=[CHECK_IN], created_by=staff)
     remove_speaker(speaker, actor=staff)
     assert event_authority.can(member, row, CHECK_IN)
+
+
+@pytest.mark.parametrize("separately", [None, True])
+def test_a_team_tab_edit_keeps_speaker_check_in_tied_to_the_role(separately):
+    row, staff, member = _setup(f"spk-door-edit-{separately}")
+    speaker = assign_speaker(row, actor=staff, user=member, grant_check_in=True)
+    update_permissions(_grant(row, member), actor=staff, permissions=[CHECK_IN, EDIT_DETAILS],
+                       check_in_separately=separately)
+    remove_speaker(speaker, actor=staff)
+    assert event_authority.can(member, row, CHECK_IN) is bool(separately)
+    assert event_authority.can(member, row, EDIT_DETAILS)

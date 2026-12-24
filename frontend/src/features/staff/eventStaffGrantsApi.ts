@@ -9,6 +9,8 @@ export type EventStaffGrant = {
   /** `user_name` is the person's display name, sent to people who may manage the grant (screens-01a F7). */
   user: number; user_name?: string; permissions: EventPermission[]; role_label?: string; granted_by: number | null;
   created_at: string; revoked_at: string | null; revoked_by: number | null;
+  /** Decision 2254: check-in from the speaker role ends with it, unless also given separately. */
+  speaker_check_in?: boolean; check_in_separately?: boolean;
 };
 export type EventStaffInvite = {
   id: number; permissions: EventPermission[]; role_label?: string; expires_at: string;
@@ -46,9 +48,9 @@ export function useEventStaffGrantActions(target: StaffGrantTarget) {
     staffRequest<EventStaffInvite & { token: string }>(`${base(target)}/staff-invites/`, {
       method: "POST", body: JSON.stringify(payload),
     }), onSuccess: invalidate });
-  const update = useMutation({ mutationFn: ({ id, permissions, role_label }: { id: number; permissions: EventPermission[]; role_label?: string }) =>
+  const update = useMutation({ mutationFn: ({ id, ...body }: { id: number; permissions: EventPermission[]; role_label?: string; check_in_separately?: boolean }) =>
     staffRequest<EventStaffGrant>(`/admin/event-staff-grants/${id}/`, {
-      method: "PATCH", body: JSON.stringify(role_label === undefined ? { permissions } : { permissions, role_label }),
+      method: "PATCH", body: JSON.stringify(body),
     }), onSuccess: invalidate });
   const revoke = useMutation({ mutationFn: (id: number) => staffRequest<EventStaffGrant>(`/admin/event-staff-grants/${id}/revoke/`, {
     method: "POST", body: JSON.stringify({}),

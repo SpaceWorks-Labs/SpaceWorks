@@ -1,6 +1,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from .contributions.grant_sources import manual_check_in, speaker_check_in
 from .event_permissions import PERMISSIONS
 from .models import EventStaffGrant, EventStaffGrantInvite
 from .models_staff_grants import RoleLabel
@@ -30,6 +31,8 @@ class StaffGrantPermissionsSerializer(serializers.Serializer):
 class StaffGrantUpdateSerializer(StaffGrantPermissionsSerializer):
     # Omitted leaves the label alone; "" clears it. Display only, never authority.
     role_label = serializers.ChoiceField(choices=RoleLabel.choices, allow_blank=True, required=False)
+    check_in_separately = serializers.BooleanField(required=False, help_text=(
+        "For a speaker: true keeps check-in after the speaker role ends; false leaves it to the role."))
 
 
 class StaffGrantInviteInputSerializer(StaffGrantPermissionsSerializer):
@@ -47,11 +50,20 @@ class StaffGrantSerializer(serializers.ModelSerializer):
     # screens-01a F7: only people who may manage this row read it, and a bare id makes them revoke by guesswork.
     user_name = serializers.SerializerMethodField(help_text="The person's display name, for the grant's managers.")
 
+    speaker_check_in = serializers.SerializerMethodField(help_text="Check-in comes from a speaker role.")
+    check_in_separately = serializers.SerializerMethodField(help_text="Check-in was also given by hand.")
+
     class Meta:
         model = EventStaffGrant
-        fields = ("id", "makerspace", "event", "series", "user", "user_name", "permissions", "role_label",
+        fields = ("speaker_check_in", "check_in_separately", "id", "makerspace", "event", "series", "user", "user_name", "permissions", "role_label",
                   "granted_by", "created_at", "revoked_at", "revoked_by")
         read_only_fields = fields
+
+    def get_speaker_check_in(self, obj) -> bool:
+        return speaker_check_in(obj)
+
+    def get_check_in_separately(self, obj) -> bool:
+        return manual_check_in(obj)
 
     def get_user_name(self, obj) -> str:
         return obj.user.display_name or obj.user.get_full_name() or obj.user.username

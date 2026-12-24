@@ -16,7 +16,7 @@ from .event_permissions import PERMISSIONS
 from .models import EventStaffGrant, EventStaffGrantInvite
 from .staff_grant_locks import lock_authority
 from .contributions.authority import subset_validator
-from .contributions.grant_sources import manual_changed, revoke_speaker_sources
+from .contributions.grant_sources import manual_changed, revoke_speaker_sources, separate_check_in
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +134,7 @@ def _clear_manual_permissions(grant, *, actor, role_label=None):
     return row
 
 
-def update_permissions(grant, *, actor, permissions, role_label=None):
+def update_permissions(grant, *, actor, permissions, role_label=None, check_in_separately=None):
     from .services_write_boundary import write_boundary
     _preflight(_target(grant), actor, permissions, "update_permissions", grant)
     with write_boundary(_target(grant), lock_only_tenants=(),
@@ -143,8 +143,9 @@ def update_permissions(grant, *, actor, permissions, role_label=None):
         revalidate=lambda fresh: _preflight(fresh, actor, permissions, "update_permissions", grant)):
         held = bool(EventStaffGrant.objects.filter(pk=grant.pk).values_list("permissions", flat=True).first())
         if permissions:
-            row = lifecycle.update_permissions(
-                ADAPTER, grant, actor=actor, permissions=permissions, label=role_label)
+            with separate_check_in(check_in_separately):
+                row = lifecycle.update_permissions(
+                    ADAPTER, grant, actor=actor, permissions=permissions, label=role_label)
         else:
             row = _clear_manual_permissions(grant, actor=actor, role_label=role_label)
         if held and not row.permissions:

@@ -77,11 +77,17 @@ export function EventStaffAccess({ target }: { target: StaffGrantTarget }) {
           {grant.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} /> : null}
         </div>
         {editing?.id === grant.id ? <form className="grid gap-3" onSubmit={(event) => {
-          event.preventDefault(); update.mutate({ id: grant.id, permissions: editing.permissions, role_label: editing.role_label ?? "" }, { onSuccess: () => setEditing(null) });
+          event.preventDefault(); update.mutate({ id: grant.id, permissions: editing.permissions, role_label: editing.role_label ?? "",
+            ...(grant.speaker_check_in ? { check_in_separately: Boolean(editing.check_in_separately) && editing.permissions.includes("check_in") } : {}) }, { onSuccess: () => setEditing(null) });
         }}><EventPermissionFields legend={t`Permissions for ${ph({ name: staffGrantName(grant) })}`} value={editing.permissions} disabled={pending} onChange={(next) => setEditing({ ...editing, permissions: next })} />
+          {grant.speaker_check_in ? <div className="grid gap-1">
+            <p className="text-sm text-muted">{t({ id: "events.team.speakerCheckIn", message: "Check-in comes from the speaker role and ends when they stop being a speaker. Unticking it here does not remove it while they speak." })}</p>
+            <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={Boolean(editing.check_in_separately)} disabled={pending || !editing.permissions.includes("check_in")} onChange={(event) => setEditing({ ...editing, check_in_separately: event.target.checked })} />{t({ id: "events.team.checkInSeparately", message: "Also give check-in separately, so it stays after the speaker role ends" })}</label>
+          </div> : null}
           <RoleLabelField label={t`Role label for ${ph({ name: staffGrantName(grant) })}`} value={editing.role_label ?? ""} disabled={pending} onChange={(next) => setEditing({ ...editing, role_label: next })} />
           <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={pending || !editing.permissions.length}>{t`Save permissions`}</button><button className="desk-button" type="button" onClick={() => setEditing(null)}>{t`Cancel`}</button></div>
-        </form> : <p className="text-sm text-muted">{permissionList(grant.permissions)}</p>}
+        </form> : <p className="text-sm text-muted">{permissionList(grant.permissions)}{grant.speaker_check_in && !grant.check_in_separately
+          ? <span className="block">{t({ id: "events.team.fromSpeakerRole", message: "Check-in comes from the speaker role." })}</span> : null}</p>}
         {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit ${ph({ name: staffGrantName(grant) })}`}</button><ActionControl action={revokeGrantAction(grant, pending, () => revoke.mutate(grant.id))} /></div> : null}
       </article>)}
       <EventPanelPager page={grantPage} setPage={setGrantPage} count={grants.data?.count} next={grants.data?.next} />

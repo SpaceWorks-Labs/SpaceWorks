@@ -42,7 +42,9 @@ class Command(BaseCommand):
     def _list(self):
         for rule in IPAccessRule.objects.order_by("action", "cidr"):
             expiry = rule.expires_at.isoformat() if rule.expires_at else "never"
-            self.stdout.write(f"rule  {rule.action:<5} {rule.cidr:<43} expires {expiry}  {rule.note}")
+            meant = ip_rules.stored_cidr(rule.cidr)
+            reads = f"  (matches {meant})" if meant != rule.cidr else ""
+            self.stdout.write(f"rule  {rule.action:<5} {rule.cidr:<43} expires {expiry}{reads}  {rule.note}")
         for row in IPAutoBlock.objects.filter(blocked_until__gt=timezone.now()).order_by("blocked_until"):
             self.stdout.write(f"block {row.network:<49} until {row.blocked_until.isoformat()}")
 

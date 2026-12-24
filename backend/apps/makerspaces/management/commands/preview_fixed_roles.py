@@ -34,6 +34,7 @@ class Command(BaseCommand):
         if options["makerspace"] is not None and not snapshot["makerspaces.Makerspace"]:
             raise CommandError(f"Unknown makerspace {options['makerspace']}.")
         projection = build_projection(snapshot)
+        starting = self._starting_denials()
         if options["as_json"]:
             # Refusals are the first field, not buried behind membership changes.
             result = {
@@ -41,6 +42,9 @@ class Command(BaseCommand):
                 **{key: value for key, value in projection.items()
                    if key not in {"refused_recipient_rules", "obsolete_role_ids"}},
             }
+            if starting:
+                result["ip rules that start to block"] = [
+                    {"id": pk, "saved_as": saved, "blocks": network} for pk, saved, network in starting]
             self.stdout.write(json.dumps(result, cls=DjangoJSONEncoder, indent=2))
             return
         refused = projection["refused_recipient_rules"]
@@ -48,11 +52,25 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(refusal_message(refused)))
         else:
             self.stdout.write("must fix before upgrading: no obsolete/custom role notification rules.")
+        for pk, saved, network in starting:
+            self.stdout.write(self.style.WARNING(
+                f"check before upgrading: IP rule #{pk} (deny {saved}) never worked and blocks {network} after the update."))
         self.stdout.write("Exceptions: E1 = narrowed Space Manager restored; E2 = handover-shaped role becomes Handover.")
         for space in projection["makerspaces"]:
             self.stdout.write(f"\nMakerspace {space['id']}: {space['name']} ({space['slug']})")
             self._memberships(projection, space["id"])
             self._references(projection, space["id"])
+
+    @staticmethod
+    def _starting_denials():
+        """Deny rules that never worked and will after the update (aud-security r3 R4). 0.9.x has no such table."""
+        from apps.accounts import ip_rules
+
+        model = apps.get_model("accounts.IPAccessRule")
+        if model._meta.db_table not in connection.introspection.table_names():
+            return []
+        rows = model.objects.order_by("pk").values_list("pk", "cidr", "action", "expires_at")
+        return ip_rules.denials_that_start(rows)
 
     def _memberships(self, projection, space_id):
         for row in projection["memberships"]:

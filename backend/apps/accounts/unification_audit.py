@@ -16,3 +16,9 @@ def record_password_ended(user_id, *, reason, models, alias):
     """The same writer for accounts 0076: the upgrade ended a password a manager had set (decision 2292)."""
     return record(None, "account.credentials_revoked", "accounts.user", user_id, models=models, alias=alias,
                   meta={"reason": reason, "scope": "all"})
+
+
+def record_ip_rule_upgraded(rule_id, *, rule_action, changed, models, alias):
+    """The same writer for accounts 0075: an IP rule saved in IPv4-mapped form starts to work, or is kept off."""
+    return record(None, "platform.ip_rule_saved", "accounts.ipaccessrule", rule_id, models=models, alias=alias,
+                  meta={"via": "upgrade", "action": rule_action, "created": False, "changed_fields": list(changed)})

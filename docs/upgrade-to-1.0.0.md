@@ -61,6 +61,35 @@ documentation describe 1.0.0; a 0.9.x server does not have those screens and com
    update and names every notification rule that would stop it. Its last step is the update itself.
 7. A site with a very large audit log needs more time for one new index (see [new migrations](#new-migrations)).
 
+8. **A server that ran a test version of 1.0.0 before, with IP rules: look at them now.** 0.9.x has no IP rules, so skip
+   this on a 0.9.x server. See [IP rules that start to work](#ip-rules-that-start-to-work).
+
+### IP rules that start to work
+
+An IP rule could be saved in the long form `::ffff:203.0.113.0/120`. Such a rule looked active and never matched anyone.
+From 1.0.0 it works like the rule `203.0.113.0/24`, as it was meant to: a **deny** rule starts to block sign-ins from
+that network, and an **allow** rule starts to lift the limits for it. Other rules do not change.
+
+- **See them before the update.** In the install folder, list the rules and look for `::ffff:`:
+
+  ```bash
+  bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --list
+  ```
+
+  The [fixed-role preview](update-recovery.md#fixed-role-upgrade-2026-10-16) names the deny rules among them too, as
+  `check before upgrading: IP rule`. Delete a rule that you do not want under **IP rules** in `/control/`.
+- **During the update** the migration prints one line for each rule that starts to work, and the audit log gets the entry
+  "Platform IP rule saved". A deny rule that covers the address a superadmin last signed in to `/control/` from (sign-ins
+  of the last 30 days) stays switched off: its end date is set to the time of the update, and the line starts with
+  `WARNING IP rule`. An address from longer ago is not known, so check the list yourself.
+- **You cannot sign in after the update?** On the server, list the rules, then allow your own address. An allow rule is
+  stronger than every deny rule:
+
+  ```bash
+  bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --list
+  bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py login_security --allow 203.0.113.7
+  ```
+
 ## Apply the published release
 
 **From 0.9.x, use only the one-line installer.** Run it on the server and choose **1) Update to this release**:
@@ -158,6 +187,9 @@ Before 1.0.0 a space manager could set or see the password of a member. Now only
 A candidate build was never a published tag, so the updater cannot select it as the installed release. Treat it as a source build: back up, then update to the published 1.0.0 tag. Only the migrations listed below are new relative to the candidate tree.
 
 ## Review changed behavior and settings
+
+**Prices quoted before a currency change** are not charged as the same number in the new currency: the event
+roster shows them and staff enter the price again, and nothing is charged until then.
 
 - Loans can carry an event and/or booking context, and staff can manage published equipment kits. Existing loans stay ordinary (no context) until staff add one. See [equipment loan context](equipment-contexts.md) and [equipment kits](equipment-kits.md).
 - An event linked to a room booking has no event venue fee: the booking owns the single room charge. Linking is refused while an event venue fee is configured or has payment history, so review such events before linking.

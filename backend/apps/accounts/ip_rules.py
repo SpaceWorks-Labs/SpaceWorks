@@ -57,6 +57,16 @@ def stored_cidr(value):
         return value
 
 
+def denials_that_start(rows, now=None):
+    """``[(pk, saved text, IPv4 network)]`` of the unended DENY rules saved in IPv4-mapped form.
+
+    They never blocked anyone in the version that saved them and do from 1.0.0 on; the update's preview names them.
+    ``rows``: ``(pk, cidr, action, expires_at)``."""
+    now = now or timezone.now()
+    return [(pk, cidr, stored_cidr(cidr)) for pk, cidr, action, expires in rows
+            if action == IP_DENY and (expires is None or expires > now) and stored_cidr(cidr) != cidr]
+
+
 def _load_from_database():
     from apps.accounts.models import IPAccessRule
 

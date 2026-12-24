@@ -1,6 +1,6 @@
 """Decisions 2199, 2226, 2233: every page open without sign-in is listed here with what it shows of people.
 
-A new anonymous route fails this test until somebody decides which line it belongs to. One that names,
+A new anonymous GET or POST route fails this test until somebody decides which line it belongs to. One that names,
 pictures or credits an account holder goes under CHECKED, naming the module that withholds a minor
 without a guardian's consent (`account_is_open_web`, or the consent test it is built on).
 """
@@ -19,20 +19,20 @@ def _views(patterns, prefix=""):
             yield prefix + str(pattern.pattern), pattern.callback
 
 
-def anonymous_places():
-    """`module.View` for every route that can answer a GET to a signed-out caller."""
+def anonymous_places(verbs=("get", "list")):
+    """`module.View` for every route that can answer one of these methods to a signed-out caller."""
     found = set()
     for path, callback in _views(get_resolver().url_patterns):
         if path.startswith("control/"):
             continue  # the superadmin control plane: every view there is behind the admin sign-in
         view = getattr(callback, "view_class", None) or getattr(callback, "cls", None)
         if view is None:
-            if not callback.__module__.startswith(("django.", "debug_toolbar", "unfold")):
+            if "get" in verbs and not callback.__module__.startswith(("django.", "debug_toolbar", "unfold")):
                 found.add(f"{callback.__module__}.{callback.__name__}")
             continue
         permissions = getattr(view, "permission_classes", [])
         open_ = not permissions or all(p is AllowAny for p in permissions) or "get_permissions" in vars(view)
-        if open_ and (hasattr(view, "get") or hasattr(view, "list")) and not view.__module__.startswith("django."):
+        if open_ and any(hasattr(view, verb) for verb in verbs) and not view.__module__.startswith("django."):
             found.add(f"{view.__module__}.{view.__name__}")
     return found
 
@@ -162,6 +162,72 @@ space_controls.views_announcements.PublicAvailabilityView
 """
 
 
+# Anonymous POST routes. Answers only about the caller, or about what a password, code, secret link,
+# signature, device or station PIN session already gives them (or signed-in only, by get_permissions).
+POST_OWN = """
+accounts.passkeys.views.PasskeyAuthenticateVerifyView accounts.views_account_restore.AccountRestoreSocialCompleteView
+accounts.views_claim.ClaimRedemptionView accounts.views_device.DeviceLoginView
+accounts.views_device.DeviceRefreshView accounts.views_device_passkey.DevicePasskeyLoginView
+accounts.views_github.GithubBrowserCallbackView accounts.views_github_native.GithubNativeLoginView
+accounts.views_hosted_idp.HostedIdpExchangeView accounts.views_login.LoginView
+accounts.views_mfa.MFAConfirmView accounts.views_mfa.MFAEnrollmentView accounts.views_mfa.MFAVerifyView
+accounts.views_oidc_browser.OidcBrowserCallbackView accounts.views_password.ResetPasswordConfirmView
+accounts.views_phone.PhoneLoginConfirmView accounts.views_pii_access.PiiAccessView
+accounts.views_profile.LogoutView accounts.views_refresh.RefreshView
+accounts.views_registration.MemberSignUpView accounts.views_security_alerts.SecurityAlertNotMeView
+accounts.views_security_alerts.SecurityAlertSignInView accounts.views_social_login.AppleSocialLoginView
+accounts.views_social_login.GoogleSocialLoginView accounts.views_social_login.OidcSocialLoginView
+admin_api.views_makerspaces.MakerspaceListCreateView
+events.views_checkin_station.EventStationSessionView events.views_checkin_station.EventStationSyncView
+events.views_feedback_public.PublicEventFeedbackView events.views_station_badges.EventStationBadgeReceiptsView
+events.views_ticketing_shop.PublicEventTicketShopView
+hardware_requests.kit_views.MemberKitPreviewView hardware_requests.public_request_views.RequestSubmitView
+hardware_requests.replay_views.KioskReplayExecuteView hardware_requests.replay_views.KioskReplayPrepareView
+hardware_requests.self_checkout_views.PublicToolCheckoutView
+hardware_requests.self_checkout_views.PublicToolEvidenceUploadUrlView
+hardware_requests.self_checkout_views.PublicToolReturnView
+hosting_requests.views_public.HostingInvitationResolveView hosting_requests.views_public.HostingInvitationSubmitView
+hosting_requests.views_public.HostingRequestOpenView hosting_requests.views_public.HostingRequestResubmitView
+hosting_requests.views_public.HostingRequestSubmitView
+integrations.notification_slack_views.ChatInboundView
+maintenance.repairs.views_public.PublicIssuePhotoUploadView
+maintenance.repairs.views_public.PublicIssueReportView maintenance.repairs.views_public.TechnicianOptInView
+makerspaces.station_views_public.KioskStationSessionView
+notifications.views_preferences.OneClickUnsubscribeView
+payments.donations.views_guest.GuestGiftCheckoutView payments.donations.views_guest.GuestGiftClaimView
+payments.donations.views_guest.GuestPledgeView payments.donations.views_public.DonationCreateView
+payments.donations.views_public.PledgeCreateView payments.views_pay_links.PublicPayLinkClaimView
+payments_rail.views_pay_link_checkout.PublicPayLinkCheckoutView
+presence.views_display.DisplayRegisterView
+shop.views_public.PublicShopOrderCheckoutView shop.views_public.PublicShopOrderView
+"""
+# Answers with no account holder: a challenge, a redirect, "check your mail", a price or an acknowledgement.
+POST_NO_PERSON = """
+accounts.passkeys.views.PasskeyAuthenticateOptionsView accounts.passkeys.views.PasskeyMfaOptionsView
+accounts.views_account_restore.AccountRestoreEmailView accounts.views_account_restore.AccountRestorePhoneView
+accounts.views_account_restore.AccountRestoreSocialStartView
+accounts.views_device.DeviceAttestationChallengeView accounts.views_device_passkey.DevicePasskeyOptionsView
+accounts.views_github.GithubBrowserStartView accounts.views_github_native.GithubNativeStartView
+accounts.views_login_codes.LoginCodeResendView accounts.views_oidc_browser.OidcBrowserStartView
+accounts.views_password.ForgotPasswordView accounts.views_phone.PhoneLoginStartView
+accounts.views_social_login.SocialNonceView
+card_designs.wallet.views_apple.ApplePassLogView card_designs.wallet.views_apple.ApplePassRegistrationView
+hardware_requests.cron_views.ReturnReminderCronView hardware_requests.public_contact_views.RequestContactCodeView
+hosting_requests.views_public.HostingRequestResendConfirmationView
+integrations.notification_slack_views.ChatOAuthCallbackView integrations.notification_wa_meta_views.MetaWebhookView
+integrations.notification_wa_twilio_views.TwilioWhatsAppWebhookView integrations.views.TelegramWebhookView
+integrations.views_bounce.BounceWebhookView
+integrations.views_messaging_webhooks.MetaMessagingWebhookView
+integrations.views_messaging_webhooks.TwilioMessagingWebhookView
+makerspaces.views_invitation_requests.PublicInvitationRequestView
+managed_hosting.views_space.RazorpayHostingCallbackView managed_hosting.views_space.StripeHostingCallbackView
+payments.donations.views_public.DonationEmailCodeView payments.views.RazorpayWebhookView
+payments.views.StripeWebhookView payments.views_pricing_quote.PricingQuoteView
+payments_rail.views_connect.StripeConnectWebhookView
+shop.views_public.PublicShopEmailCodeView shop.views_public.PublicShopQuoteView
+"""
+
+
 def _listed(text):
     return {f"apps.{name}" for name in text.split()}
 
@@ -183,3 +249,11 @@ def test_every_checked_place_still_calls_the_rule():
     missing = [(view, module) for view, (module, rule) in CHECKED.items()
                if f"{rule}(" not in inspect.getsource(importlib.import_module(module))]
     assert missing == []
+
+
+def test_every_anonymous_post_route_says_what_it_answers_about_people():
+    places = _others(anonymous_places(("post", "create")))
+    listed = _listed(POST_OWN) | _listed(POST_NO_PERSON)
+    assert places - listed == set(), "say whose details these answer with, and check minors if another person's"
+    assert listed - places == set(), "these routes no longer exist"
+    assert len(listed) == len(_listed(POST_OWN)) + len(_listed(POST_NO_PERSON)), "listed twice"

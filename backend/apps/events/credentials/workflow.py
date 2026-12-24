@@ -1,5 +1,6 @@
 """Only writer of event credential generations; cancellation adapters call revoke_locked."""
 
+from apps.events import unit_scope
 from apps.events.services_preflight import fresh_actor
 from django.utils.translation import gettext
 import hashlib
@@ -117,6 +118,8 @@ def command(event_id, registration_id, *, actor, operation_id, expected_version,
     prepared = prepare_issue(event_id, registration_id) if action == "rotate" else None
     with event_command(event_id, actor=actor, permission=CHECK_IN, account_ids=scope.account_ids,
                        revalidate=scope.revalidate, command="credentials.workflow.command") as (event, actor):
+        unit_scope.require(actor, event.makerspace_id, EventRegistration.objects.filter(  # decision 2237
+            pk=registration_id, event=event).values_list("member_id", flat=True).first())
         receipt = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if receipt:
             if receipt.request_sha256 != digest or receipt.actor_id != actor.pk:

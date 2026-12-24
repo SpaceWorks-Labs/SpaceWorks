@@ -2,6 +2,8 @@ from django.utils.translation import gettext
 import hashlib
 import json
 
+from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.events import unit_scope
 from apps.audit.services import record
 from apps.events.credentials.boundary import event_command, advance, require_version
 from apps.events.credentials.errors import ProgrammeConflict
@@ -26,6 +28,10 @@ def set_policy(event_id, *, actor, operation_id, expected_version, enabled, cert
 
     with event_command(event_id, actor=actor, account_ids=[pk for _, pk in subjects if pk],
                        revalidate=revalidate, command="certificates.publication.set_policy") as (event, actor):
+        for _, recipient in subjects:  # decision 2237: another unit's certificate is as absent as a missing one
+            unit_scope.require(actor, event.makerspace_id, recipient)
+        if EventCertificatePublicationPolicy.objects.filter(event=event, enabled=True).exists() != enabled:
+            require_space_wide(actor, event.makerspace_id, unit_scope.ACTION)  # the event-wide switch
         receipt = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if receipt:
             if receipt.actor_id != actor.pk or receipt.request_sha256 != digest:

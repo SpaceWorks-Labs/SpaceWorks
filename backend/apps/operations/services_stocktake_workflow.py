@@ -19,7 +19,7 @@ from apps.boxes.models import Box
 from apps.operations.services_stocktake_helpers import (
     StocktakeLineSkipped,
     _apply_ledger_entries,
-    _asset_bucket,
+    _asset_count,
     _ledger_entries_for_line,
     _product_expected,
     _record_adjustment,
@@ -125,7 +125,7 @@ def add_stocktake_line(actor, stocktake, data):
             if data.get("scanned"):
                 _refuse_scanned_unit_as_lost(StocktakeLine(counted_quantity=counted, condition=condition))
             _validate_item_container(locked, container, asset=asset)
-            expected = 1 if _asset_bucket(asset.status) == condition else 0
+            condition, expected = _asset_count(asset, counted, condition)
         else:
             product = _count_target(InventoryProduct, actor, data["product_id"], locked.makerspace)
             _refuse_product_count_on_individual(product)

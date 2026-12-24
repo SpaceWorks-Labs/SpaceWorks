@@ -36,6 +36,20 @@ def _asset_bucket(status):
     }.get(status)
 
 
+def _asset_count(asset, counted_quantity, condition):
+    """The condition and the expected quantity of a unit's count line.
+
+    screens-02a-r2 F5: a missing unit is written off whatever condition was picked, so its line speaks about the
+    status in the records, and any unit that was not already lost was expected. Otherwise a missing damaged unit
+    showed no variance and asked for no approval. Keeping the recorded status also lets the check before applying
+    see that the unit changed after it was counted.
+    """
+    bucket = _asset_bucket(asset.status)
+    if counted_quantity == 0:
+        return bucket, 0 if bucket == StocktakeLedgerEntry.Bucket.LOST else 1
+    return condition, 1 if bucket == condition else 0
+
+
 def _asset_new_status(line):
     if line.counted_quantity == 0:
         return InventoryAsset.Status.LOST
@@ -115,13 +129,14 @@ def _validate_line_fresh(line):
     if line.condition == StocktakeLine.Condition.UNKNOWN:
         return
     if line.asset_id:
-        current_bucket = _asset_bucket(line.asset.status)
-        if current_bucket is None:
+        if _asset_bucket(line.asset.status) is None:
             raise StocktakeLineSkipped(
                 "asset_not_stocktakeable",
                 gettext("Stocktake line asset is no longer stocktakeable; recount before applying."),
             )
-        current = 1 if current_bucket == line.condition else 0
+        condition, current = _asset_count(line.asset, line.counted_quantity, line.condition)
+        if condition != line.condition:
+            raise StocktakeLineSkipped("stale_count", gettext("Stocktake line is stale; recount before applying."))
     else:
         current = _product_expected(line.product, line.condition)
     if current != line.expected_quantity:

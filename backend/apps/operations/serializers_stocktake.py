@@ -54,6 +54,9 @@ class StocktakeLineSerializer(serializers.ModelSerializer):
         if instance.stocktake.blind and instance.stocktake.status in ('draft', 'counting'):
             result['expected_quantity'] = None
             result['variance_quantity'] = None
+            if instance.asset_id and instance.counted_quantity == 0:
+                # A missing unit's line keeps the status in the records, which a blind count may not tell.
+                result['condition'] = StocktakeLine.Condition.UNKNOWN
         return result
 
     class Meta:

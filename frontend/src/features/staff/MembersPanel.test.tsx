@@ -197,8 +197,8 @@ describe("MembersPanel request queue", () => {
 
   it("fetches both second pages without reusing page-one rows", async () => {
     staffRequest.mockImplementation((url: string) => {
-      if (url.startsWith("/admin/memberships?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...roster.results[0], id: 70, user: { ...roster.results[0].user, id: 90, display_name: "Second Page" } }] } : { ...roster, next: "next" });
-      if (url.startsWith("/admin/membership-requests?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...pendingRequests.results[0], id: 410, user: { id: 50, username: "second-joiner" } }] } : { ...pendingRequests, next: "next" });
+      if (url.startsWith("/admin/memberships?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...roster.results[0], id: 70, user: { ...roster.results[0].user, id: 90, display_name: "Second Page" } }] } : { ...roster, count: 25, next: "next" });
+      if (url.startsWith("/admin/membership-requests?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...pendingRequests.results[0], id: 410, user: { id: 50, username: "second-joiner" } }] } : { ...pendingRequests, count: 25, next: "next" });
       if (url.endsWith("/roles")) return Promise.resolve([{ id: 1, name: "Member", slug: "member", granted_actions: [] }]);
       return Promise.resolve([]);
     });

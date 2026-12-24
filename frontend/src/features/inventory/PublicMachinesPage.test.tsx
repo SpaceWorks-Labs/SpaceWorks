@@ -11,6 +11,7 @@ vi.mock("../../lib/tenant", () => ({
   useTenant: () => ({ mode: "single", slug: "lab", bootstrap: {
     ...flags, makerspace: { name: "Lab", slug: "lab" }, branding: {},
   } }),
+  useOptionalTenant: () => null,
   useTenantPath: () => (part = "") => part ? `/m/lab/${part}` : "/m/lab",
 }));
 vi.mock("../../lib/useTenantBranding", () => ({ useTenantBranding: () => ({}) }));

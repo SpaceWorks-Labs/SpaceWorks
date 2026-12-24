@@ -70,7 +70,7 @@ describe("member register (parity O-B2)", () => {
   });
 
   it("keeps the bulk bar on screen: the sticky box is a direct child of the whole list (screens-06-r2 F5)", async () => {
-    show({ features: ["membership.register_bulk"] });
+    show({ features: ["membership.register_bulk", "membership.renewal_desk"] });
     await screen.findByText("Asha Rao");
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows" }));
     const list = screen.getByRole("table").closest("section")!;

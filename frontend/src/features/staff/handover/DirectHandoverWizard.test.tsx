@@ -89,7 +89,7 @@ it("offers the complete compact handout without losing the guided steps", () => 
     onClose={vi.fn()} compactWork={<p>Container and manual item fields</p>}
     compactAction={{ label: "Issue direct handout", onClick: submit }} /></QueryClientProvider>);
   expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
-  expect(document.querySelectorAll("h2.title-page")).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { name: "Guided direct handout" })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Compact view" }));
   expect(screen.getByText("Container and manual item fields")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Issue direct handout" }));

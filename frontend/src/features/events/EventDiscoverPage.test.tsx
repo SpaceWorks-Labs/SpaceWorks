@@ -24,8 +24,8 @@ it("translates availability and uses the singular and plural registration messag
   i18n.loadAndActivate({ locale: "fr", messages: {
     [generateMessageId("Full")]: "Complet",
     [generateMessageId("Available")]: "Disponible",
-    [generateMessageId("{0, plural, one {# registered} other {# registered}}")]:
-      "{0, plural, one {# personne inscrite} other {# personnes inscrites}}",
+    [generateMessageId("{registrationCount, plural, one {# registered} other {# registered}}")]:
+      "{registrationCount, plural, one {# personne inscrite} other {# personnes inscrites}}",
   } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><MemoryRouter><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);

@@ -144,13 +144,19 @@ env_file_update() {
   fi
 }
 
+# Put FILE on the disk. An old sync that takes no file name flushes everything instead; where it does
+# take one, a failure is a real one and must stop the rename.
+env_file_flush() {
+  if sync -- "${BASH_SOURCE[0]}" 2>/dev/null; then sync -- "$1"; else sync; fi
+}
+
 # Give TEMPORARY the owner and mode of FILE, flush it, then rename it over FILE.
 env_file_publish() {
   local owner current
   owner="$(stat -c %u:%g -- "$2")" && current="$(stat -c %u:%g -- "$1")" || return
   [[ "$owner" == "$current" ]] || chown -- "$owner" "$1" || return
   chmod --reference="$2" -- "$1" || return
-  sync -- "$1" 2>/dev/null || sync || return
+  env_file_flush "$1" || return
   mv -fT -- "$1" "$2"
 }
 
@@ -182,6 +188,6 @@ build_settings_file() {
     [[ "$line" != "${SETTINGS_LINES[at]:-}" ]] || at=$((at + 1))
   done < "$SETTINGS_FILE"
   ((at > 0 && at == ${#SETTINGS_LINES[@]})) || die 'The settings file is incomplete; check the free disk space and run setup again.'
-  { sync -- "$SETTINGS_FILE" 2>/dev/null || sync; } && mv -T -- "$SETTINGS_FILE" .env || die 'The settings file could not be saved.'
+  env_file_flush "$SETTINGS_FILE" && mv -T -- "$SETTINGS_FILE" .env || die 'The settings file could not be saved.'
   trap -- "${3:--}" EXIT
 }

@@ -153,6 +153,19 @@ def test_a_failed_update_leaves_the_previous_file_whole(tmp_path, fault):
     assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
 
 
+def test_a_failed_flush_is_not_hidden_by_a_flush_of_everything(tmp_path):
+    target = write(tmp_path / "saved.conf", "SECRET=keep\nA=1\n")
+    refuses_this_file = 'sync() { [[ "${2:-}" != *saved.conf.new.* && "${2:-}" != *.env.building.* ]]; }'
+    result = bash(f"{refuses_this_file}; env_file_update saved.conf A=2", tmp_path)
+    assert result.returncode != 0 and b"The previous file is unchanged." in result.stderr
+    assert target.read_bytes() == b"SECRET=keep\nA=1\n"
+    first = bash(f"{refuses_this_file}; die() {{ exit 9; }}; builder() {{ env_setting A one; }}; build_settings_file builder", tmp_path)
+    assert first.returncode == 9 and [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
+    # A sync that knows no file names still works.
+    assert bash("sync() { (($# == 0)); }; env_file_update saved.conf A=2", tmp_path).returncode == 0
+    assert target.read_bytes() == b"SECRET=keep\nA=2\n"
+
+
 HARD = ["a\\b", "end\\", "\\", "it\\'s", "\\'", "'\\", "a\\\\b\\\\", 'q"\\"', "two  words \\", "$HOME \\'${X} #x", " lead\\'",
         "x\\ #not-a-comment\\", "\\n\\t\\$5\\'", "#\\", '"\\', "p$$w\\", "it's $5 \"#1\" 100%", "tab\there\\"]
 

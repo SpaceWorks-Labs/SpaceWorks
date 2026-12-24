@@ -141,7 +141,7 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
       {values.ends === "until" ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Last date`}<input className="desk-input w-full min-w-0 sm:max-w-56" type="date" required min={values.dtstart_local_date || undefined} value={values.until} onChange={(e) => set("until", e.target.value)} /></label> : null}
       {(values.ends ?? "never") === "never" ? <span className="text-xs text-muted">{t`Dates keep being added up to a year ahead. Passes cover every upcoming public date.`}</span> : null}
     </fieldset>
-    {!customCadence ? <p className="rounded-lg border border-line bg-surface p-3 text-sm text-muted sm:col-span-2">{cadence}</p> : null}
+    {!customCadence && !Number.isNaN(values.interval) ? <p className="rounded-lg border border-line bg-surface p-3 text-sm text-muted sm:col-span-2">{cadence}</p> : null}
     {errors.recurrence_rule ? <p id={`${ids}-recurrence_rule`} className="text-sm text-danger sm:col-span-2">{errors.recurrence_rule}</p> : null}
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Location`}<input className="desk-input" maxLength={255} disabled={disabled || !canEditDetails} value={values.location} onChange={(e) => set("location", e.target.value)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Venue address`}<textarea className="desk-input min-h-11" maxLength={500} disabled={disabled || !canEditDetails} value={values.venue_address ?? ""} onChange={(e) => set("venue_address", e.target.value)} /><span className="text-xs font-normal text-muted">{t`For a venue outside your space.`}</span></label>

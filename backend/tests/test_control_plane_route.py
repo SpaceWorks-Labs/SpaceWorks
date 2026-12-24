@@ -90,17 +90,17 @@ def test_caddy_opt_in_wiring_and_socket_peer_allowlist():
     assert main.index("handle /api/v1/live/*") < main.index(public_import) < main.index("@backend path")
     # #189/#191: with the route off the website answers 404 itself, never the SPA.
     closed = caddy_code("control-plane-false.caddy")
-    assert "@control_plane path /control /control/* /mfa/control/* /mfa/reauth /mfa/reauth/*" in closed
+    assert "@control_plane path /control /control/* /mfa/control /mfa/control/* /mfa/reauth /mfa/reauth/*" in closed
     assert "respond 404" in closed and "reverse_proxy" not in closed
     assert caddy_code("control-tunnel-off.caddy") == ""
     public = caddy_code("control-plane-true.caddy")
-    assert "@control_plane path /control /control/* /mfa/control/* /mfa/reauth /mfa/reauth/*" in public
+    assert "@control_plane path /control /control/* /mfa/control /mfa/control/* /mfa/reauth /mfa/reauth/*" in public
     assert "header_up -X-SpaceWorks-Control-Tunnel" in public
     assert "@control_plane_denied not remote_ip {$CONTROL_PLANE_ALLOW_CIDRS}" in public
     assert public.index("respond @control_plane_denied 403") < public.index("reverse_proxy backend:8000")
     tunnel = caddy_code("control-tunnel-on.caddy")
     assert "https://localhost:9443 {" in tunnel and "tls internal" in tunnel
-    assert "@control_plane path /control /control/* /mfa/control/* /mfa/reauth /mfa/reauth/* /static/*" in tunnel
+    assert "@control_plane path /control /control/* /mfa/control /mfa/control/* /mfa/reauth /mfa/reauth/* /static/*" in tunnel
     assert "header_up X-SpaceWorks-Control-Tunnel 1" in tunnel
     assert "respond 404" in tunnel
     assert "header_down -Strict-Transport-Security" in tunnel

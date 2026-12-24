@@ -3,7 +3,7 @@
 # tunnel request from anything else while CONTROL_PLANE_PROXY is off (#189/#191).
 https://localhost:9443 {
     tls internal
-    @control_plane path /control /control/* /mfa/control/* /mfa/reauth /mfa/reauth/* /static/*
+    @control_plane path /control /control/* /mfa/control /mfa/control/* /mfa/reauth /mfa/reauth/* /static/*
     handle @control_plane {
         reverse_proxy backend:8000 {
             header_up X-Forwarded-Proto https

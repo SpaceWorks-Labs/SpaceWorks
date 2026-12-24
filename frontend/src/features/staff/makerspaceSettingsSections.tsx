@@ -147,7 +147,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       {updatePrintStatusLookupPolicy.error ? <p role="alert" className="text-sm text-danger">{updatePrintStatusLookupPolicy.error.message}</p> : null}
     </div>
   </SettingsRow>;
-  const sections: (SettingsLayoutSection & { rows: ReactNode })[] = [
+  const sections: SettingsLayoutSection[] = [
     // This makerspace's local Space Manager or the platform superadmin (#115) edits the page.
     ...(canManageMakerspace ? [{ id: "public-page", title: t`Public page`, rows: <PublicPageBuilder owner={{ kind: "makerspace", id: makerspace.id }} /> }] : []),
     { id: "general", title: t`Profile & location`, rows: <>
@@ -240,8 +240,9 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
         {capabilityOn(settings ?? makerspace, "legal.space_pages") ? <LegalPagesEditor scope={{ kind: "space", makerspaceId: makerspace.id }} /> : null}</> }] : []),
   ];
   // Decision 2252: a role limited to one unit reads the space's settings and changes none.
+  // Every section here passes elements, never the layout's row objects, hence the cast.
   return sections.map(section => ASKS_ITSELF.has(section.id) ? section
-    : { ...section, rows: <WholeSpaceFieldset makerspaceId={makerspace.id}>{section.rows}</WholeSpaceFieldset> });
+    : { ...section, rows: <WholeSpaceFieldset makerspaceId={makerspace.id}>{section.rows as ReactNode}</WholeSpaceFieldset> });
 }
 
 function statusLookupLabel(policy: Makerspace["public_print_status_lookup_policy"]) {

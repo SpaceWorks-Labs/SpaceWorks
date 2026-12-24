@@ -72,6 +72,14 @@ def run_due_space_backups(limit=SPACES_PER_TICK):
     return completed
 
 
+def upload_pause_minutes():
+    """How long a backup or a move may keep changes waiting before it copies, in minutes, rounded up."""
+    from django.conf import settings
+
+    seconds = max(settings.BACKUP_PRESIGN_DRAIN_SECONDS, settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS)
+    return -(-seconds // 60)
+
+
 def schedule_overview():
     """One schedule view: the whole-platform nightly backup and the per-space nightlies."""
     from django.conf import settings
@@ -95,6 +103,7 @@ def schedule_overview():
         "server_restore_key_configured": bool(settings.TENANT_MIGRATION_AGE_RECIPIENT
                                               and settings.TENANT_MIGRATION_AGE_IDENTITY_FILE),
         "last_platform_success_at": row.last_success_at,
+        "upload_pause_minutes": upload_pause_minutes(),
         "spaces": [{"makerspace_id": space.pk, "slug": space.slug, "name": space.name,
                     "last_nightly_at": space.last_nightly_at, "last_backup_at": space.last_backup_at}
                    for space in spaces],

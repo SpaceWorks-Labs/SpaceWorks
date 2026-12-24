@@ -29,6 +29,12 @@ class SelfHostMoveRequestSerializer(serializers.ModelSerializer):
 
 class SelfHostMoveStatusSerializer(serializers.Serializer):
     request = SelfHostMoveRequestSerializer(allow_null=True, help_text="The latest request, or null.")
+    upload_pause_minutes = serializers.SerializerMethodField(
+        help_text="How long changes wait for uploads already under way when the export starts, in minutes.")
+
+    def get_upload_pause_minutes(self, _status) -> int:
+        from apps.backup.space_backup_schedule import upload_pause_minutes
+        return upload_pause_minutes()
 
 
 class SelfHostMoveCreateSerializer(serializers.Serializer):

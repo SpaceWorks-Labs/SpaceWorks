@@ -1468,7 +1468,9 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `THROTTLE_LOGIN_CODE_IP` | `default='30/hour'` | operator env | `backend/config/settings_drf.py:199` |
 | `THROTTLE_PASSKEY_OPTIONS` | `default='30/min'` | operator env | `backend/config/settings_drf.py:200` |
 | `THROTTLE_PASSKEY_VERIFY` | `default='10/min'` | operator env | `backend/config/settings_drf.py:201` |
-| `THROTTLE_SECURITY_ALERT_ACTION` | `default='10/hour'` | operator env | `backend/config/settings_drf.py:202` |
+| `THROTTLE_SECURITY_ALERT_ACTION` | `default='10/hour'` | operator env | `backend/config/settings_drf.py:212` |
+| `THROTTLE_SECURITY_ALERT_PREVIEW` | `default='60/hour'` | operator env | `backend/config/settings_drf.py:213` |
+| `THROTTLE_SECURITY_SIGN_IN_LINK` | `default='20/hour'` | operator env | `backend/config/settings_drf.py:214` |
 | `THROTTLE_ACCOUNT_MERGE_START` | `default='10/hour'` | operator env | `backend/config/settings_drf.py:204` |
 | `THROTTLE_ACCOUNT_MERGE_PROVE` | `default='30/hour'` | operator env | `backend/config/settings_drf.py:205` |
 | `SECURE_HSTS_SECONDS` | `default=31536000 if ENABLE_HTTPS else 0` | operator env | `backend/config/settings_http.py:29` |
@@ -1501,11 +1503,11 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `DATA_EXPORT_RETENTION_SECONDS` | `default=7 * 24 * 60 * 60` | operator env | `backend/config/settings_recovery.py:10` |
 | `DATA_EXPORT_DOWNLOAD_TTL_SECONDS` | `default=5 * 60` | operator env | `backend/config/settings_recovery.py:13` |
 | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | `default=2 * 60 * 60` | operator env | `backend/config/settings_recovery.py:16` |
-| `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `default=max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECONDS)` | operator env | `backend/config/settings_recovery.py:19` |
+| `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `default=LONGEST_UPLOAD_URL_SECONDS` (900); a shorter value is raised to it | operator env | `backend/config/settings_recovery.py:19` |
 | `BACKUP_DOWNLOAD_TTL_SECONDS` | `default=5 * 60` | operator env | `backend/config/settings_recovery.py:39` |
 | `BACKUP_LEASE_SECONDS` | `default=2 * 60 * 60` | operator env | `backend/config/settings_recovery.py:40` |
 | `BACKUP_DECISION_SECONDS` | `default=5 * 60` | operator env | `backend/config/settings_recovery.py:41` |
-| `BACKUP_PRESIGN_DRAIN_SECONDS` | `default=max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECONDS)` | operator env | `backend/config/settings_recovery.py:42` |
+| `BACKUP_PRESIGN_DRAIN_SECONDS` | `default=LONGEST_UPLOAD_URL_SECONDS` (900); a shorter value is raised to it | operator env | `backend/config/settings_recovery.py:42` |
 | `TENANT_DUMP_STAGING_MAX_AGE_SECONDS` | `default=7 * 24 * 60 * 60` | operator env | `backend/config/settings_recovery.py:48` |
 | `TENANT_DUMP_STAGING_MAX_AGE_SECONDS` | `env.int('TENANT_DUMP_STAGING_MAX_AGE_SECONDS', default=7 * 24 * 60 * 60)` | fixed / see setting | `backend/config/settings_recovery.py:48` |
 | `REMINDER_SWEEP_BATCH_SIZE` | `default=200` | operator env | `backend/config/settings_recovery.py:52` |

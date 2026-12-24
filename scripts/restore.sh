@@ -234,7 +234,7 @@ drain_seconds="$(control quiesce "$RESTORE_ID" | tail -n 1)"
 [[ "$drain_seconds" =~ ^[0-9]+$ ]] || die "The app returned an invalid presign drain window."
 "${COMPOSE[@]}" stop "${WORKER_SERVICES[@]}" >/dev/null
 workers_stopped=1
-say "Writers are excluded; draining presigned uploads for ${drain_seconds}s."
+say "Nobody can save changes now. Waiting up to $(( (drain_seconds + 59) / 60 )) minutes for uploads already under way; do not stop the restore."
 sleep "$drain_seconds"
 
 say "Taking the mandatory pre-restore database snapshot."

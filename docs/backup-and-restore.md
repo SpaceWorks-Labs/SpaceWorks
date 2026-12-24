@@ -49,6 +49,10 @@ flowchart LR
 ## How often, and where the copies go
 
 - Whole deployment: nightly. One space: nightly. Pre-update: on every update. Run one any time before risky changes.
+- **Changes wait while a backup starts.** An upload address that a browser already holds cannot be taken back, so the
+  backup first waits until the longest one has ended: about 15 minutes with the standard settings. During that time
+  nobody can save changes (a one-space backup pauses only that space). The Backup and restore page
+  shows the number that applies to your server.
 - Keep at least one copy **off this server**. Add a destination under Backup and restore, **Offsite copies**
   (any S3-compatible bucket: R2, B2, S3, Supabase Storage, MinIO elsewhere). Space Works uploads the encrypted archive,
   reads it back and checks its size and SHA-256 before it counts as a copy; verified copies are re-checked every

@@ -24,7 +24,7 @@ class StageStorage:
 
     def initialize(self, request):
         now = datetime.now(UTC)
-        seconds = min(900, int((request.not_after - now).total_seconds()))
+        seconds = min(settings.LARGE_UPLOAD_URL_TTL_SECONDS, int((request.not_after - now).total_seconds()))
         if seconds <= 0:
             raise PrivateTransportError("asset_expired", 410)
         try:

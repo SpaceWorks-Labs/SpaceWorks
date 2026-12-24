@@ -9,6 +9,8 @@ from datetime import timedelta, datetime, UTC
 import hashlib
 import math
 
+from django.conf import settings
+
 from apps.maker_formats.range_reader import S3RangeReader
 from apps.storage_capabilities.direct_uploads import direct_upload
 from .errors import SubmissionError
@@ -160,7 +162,7 @@ class EventAssetStorage:
     @staticmethod
     def write_ttl(asset, *, now):
         deadline = getattr(asset, "upload_not_after", None)
-        seconds = min(900, int((deadline - now).total_seconds())) if deadline else 0
+        seconds = min(settings.LARGE_UPLOAD_URL_TTL_SECONDS, int((deadline - now).total_seconds())) if deadline else 0
         if seconds <= 0:
             raise SubmissionError("uploads_closed", 409)
         return seconds

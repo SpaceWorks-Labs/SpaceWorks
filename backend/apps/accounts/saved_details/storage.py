@@ -37,14 +37,15 @@ def initialize(asset):
     try:
         signer = client(public=True)
         with direct_upload(signer, backend_client=client(), bucket=bucket(), key=asset.staging_key,
-                           max_bytes=asset.size_bytes, ttl=600):
+                           max_bytes=asset.size_bytes, ttl=settings.DIRECT_UPLOAD_URL_TTL_SECONDS):
             result = signer.generate_presigned_post(
                 Bucket=bucket(), Key=asset.staging_key, Fields={"Content-Type": "application/pdf"},
                 Conditions=[{"Content-Type": "application/pdf"},
-                            ["content-length-range", asset.size_bytes, asset.size_bytes]], ExpiresIn=600,
+                            ["content-length-range", asset.size_bytes, asset.size_bytes]],
+                ExpiresIn=settings.DIRECT_UPLOAD_URL_TTL_SECONDS,
             )
         return UploadDescriptor(method="POST", url=result["url"], fields=result["fields"],
-                                expires_at=timezone.now() + timedelta(minutes=10), generation=asset.generation)
+                                expires_at=timezone.now() + timedelta(seconds=settings.DIRECT_UPLOAD_URL_TTL_SECONDS), generation=asset.generation)
     except Exception as exc:
         raise unavailable("storage_unavailable") from exc
 

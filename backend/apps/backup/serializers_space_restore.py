@@ -50,4 +50,6 @@ class BackupScheduleSerializer(serializers.Serializer):
     on_demand_keep_days = serializers.IntegerField()
     server_restore_key_configured = serializers.BooleanField()
     last_platform_success_at = serializers.DateTimeField(allow_null=True)
+    upload_pause_minutes = serializers.IntegerField(
+        help_text="How long a backup or a move keeps changes waiting for uploads already under way, in minutes.")
     spaces = BackupScheduleSpaceSerializer(many=True)

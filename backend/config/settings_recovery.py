@@ -1,7 +1,14 @@
 """Export, backup and source-gate limits."""
 
-from config.settings_runtime import ImproperlyConfigured, env
-from config.settings_storage import EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECONDS
+from config.settings_runtime import DEBUG, ImproperlyConfigured, env
+from config.settings_storage import LONGEST_UPLOAD_URL_SECONDS
+
+
+def _drain_seconds(seconds):
+    """An upload address cannot be taken back, so a drain never ends before the longest one does. The variable may
+    make it longer; only a development server may make it shorter (the round-trip script passes 0)."""
+    return max(seconds, 0 if DEBUG else LONGEST_UPLOAD_URL_SECONDS)
+
 
 # A bounded repeatable-read snapshot is part of the export's correctness contract.
 # Operators may tune the bound, but disabling it would pin PostgreSQL vacuum forever.
@@ -21,13 +28,9 @@ DATA_EXPORT_DOWNLOAD_TTL_SECONDS = env.int(
 TENANT_MIGRATION_GATE_LEASE_SECONDS = env.int(
     "TENANT_MIGRATION_GATE_LEASE_SECONDS", default=2 * 60 * 60
 )
-TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = env.int(
-    "TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS",
-    default=max(
-        EVIDENCE_URL_TTL_SECONDS,
-        PUBLIC_IMAGE_URL_TTL_SECONDS,
-    ),
-)
+TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = _drain_seconds(env.int(
+    "TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS", default=LONGEST_UPLOAD_URL_SECONDS
+))
 BACKUP_AGE_RECIPIENT = env("BACKUP_AGE_RECIPIENT", default="")
 BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY = env(
     "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY", default=""
@@ -44,10 +47,9 @@ TENANT_MIGRATION_AGE_IDENTITY_FILE = env(
 BACKUP_DOWNLOAD_TTL_SECONDS = env.int("BACKUP_DOWNLOAD_TTL_SECONDS", default=5 * 60)
 BACKUP_LEASE_SECONDS = env.int("BACKUP_LEASE_SECONDS", default=2 * 60 * 60)
 BACKUP_DECISION_SECONDS = env.int("BACKUP_DECISION_SECONDS", default=5 * 60)
-BACKUP_PRESIGN_DRAIN_SECONDS = env.int(
-    "BACKUP_PRESIGN_DRAIN_SECONDS",
-    default=max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECONDS),
-)
+BACKUP_PRESIGN_DRAIN_SECONDS = _drain_seconds(env.int(
+    "BACKUP_PRESIGN_DRAIN_SECONDS", default=LONGEST_UPLOAD_URL_SECONDS
+))
 BACKUP_OPS_DIR = env("BACKUP_OPS_DIR", default="/var/lib/spaceworks/ops")
 TENANT_DUMP_STAGING_DIR = env("TENANT_DUMP_STAGING_DIR", default="")
 TENANT_DUMP_STAGING_MAX_AGE_SECONDS = env.int(

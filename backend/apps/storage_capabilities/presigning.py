@@ -5,6 +5,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from django.conf import settings
+
 from .contracts import CapabilityError
 from .runtime import assert_capability, capabilities_and_state, capabilities_for
 from .verification import verified_state
@@ -59,11 +61,18 @@ def _upload_method(contract, state, requested):
     return requested
 
 
+def require_drained_ttl(ttl):
+    """An upload address may live no longer than a backup or a move waits for it (decision 2262)."""
+    longest = max(settings.EVIDENCE_URL_TTL_SECONDS, settings.PUBLIC_IMAGE_URL_TTL_SECONDS,
+                  settings.DIRECT_UPLOAD_URL_TTL_SECONDS, settings.LARGE_UPLOAD_URL_TTL_SECONDS)
+    if type(ttl) is not int or not 1 <= ttl <= min(longest, 604800):
+        raise CapabilityError("storage_presign_ttl_invalid")
+
+
 def presign_upload(signing_client, *, backend_client, bucket, key, content_type,
                    max_bytes, ttl, requested, exact_bytes=None):
     """Sign the reachable API host directly, without rewriting the signed URL."""
-    if type(ttl) is not int or not 1 <= ttl <= 604800:
-        raise CapabilityError("storage_presign_ttl_invalid")
+    require_drained_ttl(ttl)
     if type(max_bytes) is not int or max_bytes < 1:
         raise CapabilityError("storage_upload_limit_invalid")
     admission_maximum = max_bytes

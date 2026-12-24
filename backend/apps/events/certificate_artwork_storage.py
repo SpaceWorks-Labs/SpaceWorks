@@ -30,11 +30,12 @@ def upload_url(row, *, content_type, content_length):
     try:
         signer, bucket = _client(settings.AWS_S3_PUBLIC_ENDPOINT_URL), settings.AWS_STORAGE_BUCKET_NAME
         with direct_upload(signer, backend_client=_client(settings.AWS_S3_ENDPOINT_URL), bucket=bucket,
-                           key=staging_key(row.object_key), max_bytes=content_length, ttl=600, method="put"):
+                           key=staging_key(row.object_key), max_bytes=content_length,
+                           ttl=settings.DIRECT_UPLOAD_URL_TTL_SECONDS, method="put"):
             return signer.generate_presigned_url(
                 "put_object", Params={"Bucket": bucket,
                                       "Key": staging_key(row.object_key), "ContentType": content_type,
-                                      "ContentLength": content_length}, ExpiresIn=600,
+                                      "ContentLength": content_length}, ExpiresIn=settings.DIRECT_UPLOAD_URL_TTL_SECONDS,
             )
     except (BotoCoreError, ClientError, CapabilityError) as exc:
         raise ArtworkUnavailable from exc

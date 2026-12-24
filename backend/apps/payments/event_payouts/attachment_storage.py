@@ -37,7 +37,7 @@ class FinanceStorage:
 
     def initialize(self, request: UploadRequest) -> UploadDescriptor:
         from django.utils import timezone
-        seconds = min(900, int((request.not_after - timezone.now()).total_seconds()))
+        seconds = min(settings.LARGE_UPLOAD_URL_TTL_SECONDS, int((request.not_after - timezone.now()).total_seconds()))
         if seconds <= 0:
             raise PrivateTransportError("asset_expired", 410)
         try:

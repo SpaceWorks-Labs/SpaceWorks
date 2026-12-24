@@ -77,6 +77,10 @@ the import stopped before it created the space, the command says so: run it agai
 
 > **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
 
+## How long the space is paused
+
+The export first pauses changes in the space and waits until every upload address that a browser already holds has ended: about 15 minutes with the standard settings. After that it copies the data. Tell your staff beforehand.
+
 ## Between hosted servers
 
 Superadmins can also run and track moves from **Platform > Data & recovery** (the tenant migration pages) and import a space archive under **Import a space**.

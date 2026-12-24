@@ -109,6 +109,12 @@ PUBLIC_INVENTORY_SORT_VISIBLE_ONLY = env.bool("PUBLIC_INVENTORY_SORT_VISIBLE_ONL
 PUBLIC_IMAGE_BASE_URL = env("PUBLIC_IMAGE_BASE_URL", default="")
 PUBLIC_IMAGE_MAX_BYTES = env.int("PUBLIC_IMAGE_MAX_BYTES", default=10485760)
 PUBLIC_IMAGE_URL_TTL_SECONDS = env.int("PUBLIC_IMAGE_URL_TTL_SECONDS", default=300)
+# Small private files (resumes, certificate artwork) and large ones (submissions, stage forms, payout attachments).
+DIRECT_UPLOAD_URL_TTL_SECONDS = 600
+LARGE_UPLOAD_URL_TTL_SECONDS = 900
+# A backup or a move waits at least this long, so no browser can still write (decision 2262).
+LONGEST_UPLOAD_URL_SECONDS = max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECONDS,
+                                 DIRECT_UPLOAD_URL_TTL_SECONDS, LARGE_UPLOAD_URL_TTL_SECONDS)
 PUBLIC_IMAGE_ALLOWED_MIME = {
     "image/jpeg": [".jpg", ".jpeg"],
     "image/png": [".png"],

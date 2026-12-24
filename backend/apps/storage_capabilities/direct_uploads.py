@@ -12,13 +12,14 @@ from django.conf import settings
 from django.db import transaction
 
 from .contracts import CapabilityError
-from .presigning import _upload_method
+from .presigning import _upload_method, require_drained_ttl
 from .runtime import assert_capability, capabilities_and_state
 
 
 @contextmanager
 def direct_upload(signing_client, *, backend_client, bucket, key, max_bytes, ttl, method="post"):
     """Admit one browser-writable URL; sign it inside the block so a failed signer keeps no reservation."""
+    require_drained_ttl(ttl)
     endpoint = str(getattr(getattr(signing_client, "meta", None), "endpoint_url", "") or "")
     host = urlsplit(endpoint).hostname or ""
     if host == "r2.dev" or host.endswith(".r2.dev"):

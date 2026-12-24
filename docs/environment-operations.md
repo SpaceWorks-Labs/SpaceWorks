@@ -61,7 +61,7 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `BACKUP_DOWNLOAD_TTL_SECONDS` | `5 * 60` |  |
 | `BACKUP_LEASE_SECONDS` | `2 * 60 * 60` |  |
 | `BACKUP_OPS_DIR` | `'/var/lib/spaceworks/ops'` |  |
-| `BACKUP_PRESIGN_DRAIN_SECONDS` | `max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECOND...` |  |
+| `BACKUP_PRESIGN_DRAIN_SECONDS` | `LONGEST_UPLOAD_URL_SECONDS` | A shorter value is raised to the longest upload address lifetime (900). |
 | `BACKUP_PRODUCER_CAPABILITY_MARKER_PATH` | `'/run/spaceworks-host/producer-capability.json'` |  |
 | `BACKUP_PRODUCER_ENTRYPOINT_PATH` | `'/app/scripts/spaceworks_entrypoint.py'` |  |
 | `BACKUP_PRODUCER_MIGRATIONS_DIR` | `str(BASE_DIR / 'apps')` |  |
@@ -82,7 +82,7 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `TENANT_MIGRATION_AGE_RECIPIENT` | `''` | The public half of the restore key. Setup makes the pair; an update adds it when both settings are absent and never replaces one. Restoring one space, restore drills and receiving a moved space need the pair. |
 | `SPACEWORKS_RESTORE_KEY_DIR` | `./restore-key` | Only for `docker-compose.managed*.yml` and `docker-compose.free.yml`: the folder on the server that holds `identity.txt`. Other installs use `restore-key` inside `SPACEWORKS_OPS_HOST_DIR`. |
 | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | `2 * 60 * 60` |  |
-| `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `max(EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_TTL_SECOND...` |  |
+| `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `LONGEST_UPLOAD_URL_SECONDS` | A shorter value is raised to the longest upload address lifetime (900). |
 
 ## Connected devices
 

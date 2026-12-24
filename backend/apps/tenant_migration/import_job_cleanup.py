@@ -117,13 +117,10 @@ def cleanup_abandoned_import_objects(*, now=None, batch_size=DEFAULT_CLEANUP_BAT
         .values_list("pk", flat=True)
         .distinct()[:batch_size]
     )
-    from .object_import import rollback_import_objects
+    from .import_rollback import rollback_dead_import
 
-    for job in bounded.page(TenantImportJob.objects.filter(pk__in=job_ids).select_related(
-        "target_makerspace", "actor"
-    ), "import-abandoned-objects"):
-        rollback_import_objects(job)
-    return len(job_ids)
+    # A retry may have revived a job since it was selected; that is checked per job, under its lock.
+    return sum(rollback_dead_import(job_id, now=cleanup_at) for job_id in bounded.items(job_ids))
 
 
 def resume_expired_finalizing_import_jobs(

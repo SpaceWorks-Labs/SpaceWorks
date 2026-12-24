@@ -1,12 +1,14 @@
 """Target activation and abort transitions for tenant migration."""
 
 from django.db import transaction
+from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.audit import services as audit
 
 from . import target_state
+from .import_run_lock import import_run_lock
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
 from .object_import import delete_staging_objects, rollback_import_objects
 from .object_verification import (
@@ -27,16 +29,20 @@ from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 def activate_target(*, pairing, import_job, receipt_envelope, actor):
     """Verify objects, then atomically consume authority and activate."""
     _require_superuser(actor)
-    job = _validated_target_job_unlocked(pairing, import_job)
-    if not _already_activated(pairing, job):
-        verify_import_objects(job)
-        _require_activation_ready(job)
-    result = _activate_target_transaction(
-        pairing=pairing,
-        import_job=import_job,
-        receipt_envelope=receipt_envelope,
-        actor=actor,
-    )
+    # The cleanup of an expired import deletes its files under this lock (import_rollback).
+    with import_run_lock(import_job.pk) as lock:
+        if not lock.acquired:
+            raise TransitionConflictError(gettext("This import is running now. Try again in a few minutes."))
+        job = _validated_target_job_unlocked(pairing, import_job)
+        if not _already_activated(pairing, job):
+            verify_import_objects(job)
+            _require_activation_ready(job)
+        result = _activate_target_transaction(
+            pairing=pairing,
+            import_job=import_job,
+            receipt_envelope=receipt_envelope,
+            actor=actor,
+        )
     delete_staging_objects(job)
     return result
 

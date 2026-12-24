@@ -165,8 +165,13 @@ def _record_failure(job, error, *, attempt):
     if failed_active:
         from apps.integrations.operation_failure_hooks import tenant_import
         tenant_import(TenantImportJob.objects.get(pk=job.pk))
+        from .import_rollback import rollback_dead_import
         from .object_import import rollback_import_objects
 
+        if attempt is None:
+            # A finalizing run holds no run lock, so a retry may already own the import again.
+            rollback_dead_import(job.pk)
+            return
         rollback_job = TenantImportJob.objects.select_related(
             "target_makerspace", "actor"
         ).get(pk=job.pk)

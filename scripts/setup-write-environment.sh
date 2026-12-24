@@ -1,17 +1,9 @@
 #!/usr/bin/env bash
-# Compose dotenv single quotes suppress interpolation of operator-provided secrets.
+# env_setting() (installer/env-file.sh) single-quotes every value, which suppresses Compose
+# interpolation of operator-provided secrets. It refuses a backslash, as merge-continuity.py does:
+# an older Compose parser ends a quoted value differently after one. No generated value carries one.
+source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
-# A backslash is refused, as installer/merge-continuity.py does: Compose keeps "\\" as two
-# characters while the host readers strip one, so host and containers would read different
-# values. No generated value carries one (rand_key is alphanumeric, fernet_key and base64 are
-# base64, the free-profile template has none), so only an operator-typed value can be refused.
-env_setting() {
-  local value="$2"
-  [[ "$value" != *\\* ]] \
-    || die "$1 contains a backslash, which cannot be written safely to .env; choose a value without one."
-  value="${value//\'/\\\'}"
-  printf "%s='%s'\n" "$1" "$value" >> "${3:-.env}"
-}
 
 write_setup_environment() {
   [[ "${ANSWERS_CONFIRMED:-}" == yes ]] || die 'Confirm the deployment questions first.'
@@ -44,7 +36,7 @@ write_setup_environment() {
   export SPACEWORKS_COMPOSE_LAYER="$layer"
   # The database-pointer reader accepts literal assignments; generated alphanumerics
   # need no dotenv quotes and must match the passwords Compose gives PostgreSQL.
-  printf 'POSTGRES_PASSWORD=%s\nPOSTGRES_APP_PASSWORD=%s\n' "$(rand_key 32)" "$(rand_key 32)" >> .env
+  env_file_update .env "POSTGRES_PASSWORD=$(rand_key 32)" "POSTGRES_APP_PASSWORD=$(rand_key 32)"
   env_setting MINIO_ROOT_USER "$(rand_key 24)"
   env_setting MINIO_ROOT_PASSWORD "$(rand_key 40)"
   env_setting SECRET_KEY "$(rand_key 50)"
@@ -69,7 +61,7 @@ write_setup_environment() {
   env_setting SPACEWORKS_STORAGE "$([[ "$STORAGE" == 1 ]] && echo bundled || echo external)"
   env_setting SPACEWORKS_EDITION "$SPACEWORKS_EDITION"
   # Scheduler mode is unquoted: the topology authority reads this key literally.
-  echo 'SPACEWORKS_SCHEDULER_MODE=image' >> .env
+  env_file_update .env SPACEWORKS_SCHEDULER_MODE=image
   env_setting ALLOWED_HOSTS "$WEBHOST,localhost,127.0.0.1,backend"
   env_setting CORS_ALLOWED_ORIGINS "$origins"
   env_setting CSRF_TRUSTED_ORIGINS "$origins"
@@ -198,11 +190,9 @@ write_continuity_keys() {
 backfill_absent_continuity_keys() {
   local name broker value
   broker="$(deployment_value ACCOUNT_PII_KEY_BROKER)"
-  # Appended assignments must start on their own line.
-  [[ ! -s "$ROOT/.env" || -z "$(tail -c 1 "$ROOT/.env")" ]] || printf '\n' >> "$ROOT/.env"
   for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY \
       EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS; do
-    grep -q "^$name=" "$ROOT/.env" && continue
+    env_file_has "$name" "$ROOT/.env" && continue
     [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "${broker:-local}" == local ]] || continue
     # MESSAGING_RECIPIENT_HASH_KEY is its own random secret, never a copy of SECRET_KEY: suppressions
     # stored under SECRET_KEY (or SECRET_KEY_FALLBACKS) still match through protections._keys().
@@ -210,7 +200,7 @@ backfill_absent_continuity_keys() {
     refuse_malformed_recipient_hash_key "$name" "$value" || return
     env_setting "$name" "$value" "$ROOT/.env" || return
     if [[ "$name" == EVENT_REGISTRATION_CREDENTIAL_KEYS ]] \
-        && ! grep -q '^EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=' "$ROOT/.env"; then
+        && ! env_file_has EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "$ROOT/.env"; then
       env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$ROOT/.env" || return
     fi
   done
@@ -222,11 +212,10 @@ backfill_absent_continuity_keys() {
 # update: add the site's own origin once. A hosted platform (model 3) already has its own.
 backfill_platform_staff_origin() {
   local origin
-  grep -q '^PLATFORM_STAFF_ORIGINS=' "$ROOT/.env" && return 0
+  env_file_has PLATFORM_STAFF_ORIGINS "$ROOT/.env" && return 0
   [[ "$(deployment_value SPACEWORKS_HOSTING_MODEL)" != 3 ]] || return 0
   origin="$(deployment_value PUBLIC_APP_BASE_URL)"
   [[ "$origin" =~ ^https?://[^/[:space:],]+$ ]] || return 0
-  [[ ! -s "$ROOT/.env" || -z "$(tail -c 1 "$ROOT/.env")" ]] || printf '\n' >> "$ROOT/.env"
   env_setting PLATFORM_STAFF_ORIGINS "$origin" "$ROOT/.env"
   chmod 600 "$ROOT/.env"
 }
@@ -256,12 +245,35 @@ write_free_profile_environment() {
   env_setting SPACEWORKS_REPOSITORY "${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
 }
 
+# The last page of setup (decision 2248). $1 is the operations folder; the free profile has none.
 print_key_backup_notice() {
-  echo '  Back up the private .env now and keep the copy off this server: SECRET_KEY,'
-  echo '  API_CLIENT_ENC_KEY, AUDIT_MAC_MASTER_KEY, PII_MASTER_KEY, PII_SEARCH_HASH_KEY,'
-  echo '  ACCOUNT_PII_MASTER_KEY, EVENT_REGISTRATION_CREDENTIAL_*, PUSH_TOKEN_HMAC_KEY and'
-  echo '  MESSAGING_RECIPIENT_HASH_KEY cannot'
-  echo '  be regenerated: losing or changing one makes the data it protects unreadable.'
+  local ops="${1:-}" settings="$ROOT/.env"
+  if [[ -z "$ops" ]]; then
+    echo '  Back up the private .env now and keep the copy off this server. It holds SECRET_KEY and the'
+    echo '  other keys that cannot be made again: without them the data they protect is unreadable.'
+    return
+  fi
+  cat <<NOTICE
+
+  IMPORTANT: copy these 3 files off this server today. If the server is lost and you have no copy,
+  nobody can open your backups.
+
+    $ops/work/age-identity.txt
+        the platform key: opens the backups of the whole server
+    $ops/restore-key/identity.txt
+        the restore key: opens the backups of one space, and a space that is moved here
+    $settings
+        your settings and the keys that cannot be made again (SECRET_KEY, API_CLIENT_ENC_KEY,
+        PII_MASTER_KEY and the others): without them private fields stay unreadable
+
+  Check every copy. The long codes on both sides must be the same:
+    on this server:    sudo sha256sum "$ops/work/age-identity.txt" "$ops/restore-key/identity.txt" "$settings"
+    on your computer:  sha256sum <the copied file>   (Mac: shasum -a 256, Windows PowerShell: Get-FileHash)
+
+  Keep the copies in two safe places, such as a password manager, and never send them by email or chat.
+  Step by step: docs/hosting/backups.md, "Copy the keys off the server".
+  Then open Platform overview in the staff console and choose "Confirm the copy". It reminds you until you do.
+NOTICE
 }
 
 prepare_setup_proxy() {

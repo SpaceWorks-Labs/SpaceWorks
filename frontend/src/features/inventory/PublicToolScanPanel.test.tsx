@@ -99,6 +99,8 @@ it("names a finished checkout in words rather than a raw status", async () => {
   await waitFor(() => { expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Check out" })).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
   expect(await screen.findByRole("heading", { name: "Drill" })).toBeVisible();
+  expect(screen.getByText("On loan")).toBeVisible();
+  expect(screen.queryByText(/checked_out/)).toBeNull();
 });
 
 it.each(["checkout", "return"] as const)("requires new %s evidence after an email change", async mode => {

@@ -23,6 +23,7 @@ export const SUBJECT_ACTION: Record<PaymentRow["subject_type"], string> = {
   team_registration: "manage_events",
   event_deposit: "manage_events",
   shop_order: "manage_shop",
+  guest_pass: "manage_members", // decision 223(b): day passes are the people area's money
 };
 
 /** Gifts and sponsor money are never an area manager's (decision 242(m), `area_queue.FINANCE_ONLY`). */

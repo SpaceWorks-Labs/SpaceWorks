@@ -28,6 +28,7 @@ export const PAYMENT_SUBJECTS = [
   ["team_registration", t`Team registration`],
   ["event_deposit", t`Event deposit`],
   ["shop_order", t`Shop order`],
+  ["guest_pass", t`Day pass`],
 ] as const;
 
 export const PAYMENT_STATUSES = [

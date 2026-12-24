@@ -1,4 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ActionControl, EmptyState, ListRow, OverflowMenu, RelativeTime, StatusBadge, StatusPill, type Action } from "../../../components/ui";
@@ -38,7 +39,7 @@ function itemQuantityText(item: RequestItem, status: string) {
 function itemFlags(row: HardwareRequest) {
   const sum = (key: "damaged_quantity" | "missing_quantity" | "needs_fix_quantity") => row.items.reduce((total, item) => total + (item[key] ?? 0), 0);
   const [damaged, missing, fix] = [sum("damaged_quantity"), sum("missing_quantity"), sum("needs_fix_quantity")];
-  return [damaged ? `${damaged} damaged` : "", missing ? `${missing} missing` : "", fix ? `${fix} to fix` : ""].filter(Boolean).join(" · ");
+  return [damaged ? t`${ph({ damaged })} damaged` : "", missing ? t`${ph({ missing })} missing` : "", fix ? t`${ph({ fix })} to fix` : ""].filter(Boolean).join(" · ");
 }
 /** Ready rows list where to fetch each item before the handover. */
 function shelves(row: HardwareRequest) {
@@ -90,10 +91,11 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
           {row.requested_for ? <span className="mt-1 block break-words">{row.requested_for}</span> : null}
           {shelf.length ? <span className="mt-1 block break-words">{t`Shelf: ${ph({ shelf: shelf.join(", ") })}`}</span> : null}
           {row.rejection_reason ? <span className="mt-1 block break-words">{t`Rejected: ${ph({ rejectionReason: row.rejection_reason })}`}</span> : null}
-          {row.status === "accepted" && row.pickup_until ? <span className="mt-1 block">{t`Collect by `}<RelativeTime inline date={row.pickup_until} /></span> : null}
+          {row.status === "accepted" && row.pickup_until ? <span className="mt-1 block"><Trans>Collect by <RelativeTime inline date={row.pickup_until} /></Trans></span> : null}
           {row.return_due_at && OPEN_LOAN.has(row.status) ? <span className="mt-1 block">{overdueDays(row.return_due_at) > 0
             ? plural(ph({ overdueDays: overdueDays(row.return_due_at) }), { one: "# day overdue", other: "# days overdue" })
-            : <>{new Date(row.return_due_at).getTime() < Date.now() ? t`Overdue · ` : t`Due `}<RelativeTime inline date={row.return_due_at} /></>}
+            : (new Date(row.return_due_at).getTime() < Date.now() ? <Trans>Overdue · <RelativeTime inline date={row.return_due_at} /></Trans>
+              : <Trans>Due <RelativeTime inline date={row.return_due_at} /></Trans>)}
             {row.requester_contact_phone && !row.requester_contact_phone.includes("•") && overdueDays(row.return_due_at) > 0 ? <> · <a className="underline" href={`tel:${row.requester_contact_phone}`}>{row.requester_contact_phone}</a></> : null}</span> : null}</>}
         right={<div className="flex flex-wrap items-center gap-2"><StatusBadge status={row.status} label={requestStatusLabel(row.status)} />
           {flags ? <StatusPill tone="danger" label={flags} /> : null}
@@ -102,7 +104,7 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
           {extra?.(row)}{actions?.(row)}<OverflowMenu label={t`More actions for request #${ph({ id: row.id })}`} actions={overflow} /></div>} />
     </article>;
   })}
-    {detail ? <RequestDetail row={detail} canViewAudit={canViewAudit} primary={primary?.(detail)} secondary={reject?.(detail)}
+    {detail ? <RequestDetail row={detail} timeZone={makerspace?.timezone} canViewAudit={canViewAudit} primary={primary?.(detail)} secondary={reject?.(detail)}
       menu={menu?.(detail)} extra={<>{extra?.(detail)}{makerspace ? <LoanContextPanel tenant={makerspace.id} request={detail.id} modules={makerspace.enabled_modules} unavailable={makerspace.unavailable_apps} /> : null}</>} view={params.get("requestView") ?? "overview"}
       onView={view => update({ requestView: view })} onClose={() => update({ request: "", id: "", requestView: "", queue: params.get("queue") || (detail.status === "pending_approval" ? "pending" : detail.status === "accepted" ? "accepted" : ["issued", "partially_returned"].includes(detail.status) ? "active" : "history") })} /> : null}
   </div>;

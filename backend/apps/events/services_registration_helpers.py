@@ -32,7 +32,8 @@ def _quote(event, member, ticket, invite_code, promo_code, *, actor, admission_l
             raise ValidationError({"detail": gettext("Verify your email to use your invitation."), "code": "email_verification_required"})
         invite = resolve_for_account(event, member, actor=actor)
         if invite is None:
-            raise NotFound(gettext("Invitation not found."))
+            # persona-fx-public r3 F2: the same code for every cause, as in invites.py.
+            raise NotFound({"detail": gettext("Invitation not found."), "code": "invitation_invalid"})
     if event.registration_audience == AUDIENCE and not invite_code and feature_enabled(event.makerspace, "events.invites"):
         from .invites import resolve_for_account
         if admission_locked:

@@ -76,3 +76,15 @@ def test_failed_form_validation_does_not_consume_an_invite():
     assert signup(event, account(), invite_code=code).status_code == 400
     invite.refresh_from_db()
     assert invite.uses == 0
+
+
+def test_an_uninvited_verified_account_without_a_code_gets_the_same_code():
+    """persona-fx-public r3 F2: registering for an invite-only event with no invitation reads like any bad code."""
+    space = event_space()
+    event = open_event(space, "invite")
+    user = account()
+    user.email_verified_at = timezone.now(); user.save(update_fields=["email_verified_at"])
+    response = signup(event, user)
+    assert response.status_code == 404
+    assert (response.data["code"], response.data["detail"]) == ("invitation_invalid", "Invitation not found.")
+    assert not event.registrations.filter(member=user).exists()

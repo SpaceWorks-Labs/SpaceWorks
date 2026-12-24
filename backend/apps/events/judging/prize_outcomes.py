@@ -220,6 +220,16 @@ def projection(row):
             "allowed_actions": ["resolve"] if row.kind == "recovery_opened" and not resolved else []}
 
 
+def _team_in(event, outcome, allowed):
+    from .payout_split import lineage_shares
+    from .ports import runtime
+    if outcome.award is None:
+        return False
+    people = list(lineage_shares(outcome.award).values_list("member_id", flat=True)) or list(
+        runtime().snapshot(outcome.award.submission_snapshot_id).member_ids)
+    return bool(people) and all(person in allowed for person in people)
+
+
 def listing(event, *, actor):
     """Each outcome with the prize it is about and whose share or payout it was."""
     from .people_names import with_people
@@ -228,4 +238,9 @@ def listing(event, *, actor):
     people = [{**projection(row), "prize_name": _prize_name(row),
                "member_id": row.share.member_id if row.share_id else row.payout.recipient_id if row.payout_id else None}
               for row in rows]
+    from .prize_access import allowed_payees
+    allowed = allowed_payees(actor, event.makerspace_id)
+    if allowed is not None:  # decision 2237: a row with no one person follows the whole winning prize
+        people = [value for value, row in zip(people, rows)
+                  if (value["member_id"] in allowed if value["member_id"] else _team_in(event, row, allowed))]
     return with_people(people, actor=actor, event=event, fields={"member_id": "member_name"})

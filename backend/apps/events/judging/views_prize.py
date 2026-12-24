@@ -5,11 +5,12 @@ from drf_spectacular.utils import extend_schema_view
 from rest_framework.response import Response
 
 from apps.accounts.reauthentication import require_recent_reauth
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.payments.payout_session import require_full_session
 
 from . import prize_claims, prize_outcomes, prize_reads, prize_shares
 from .api_common import MONEY, MemberView, PrivateView, paginated, schema
-from .prize_access import admit_finance_read, finance_event, read_key
+from .prize_access import admit_finance_read, finance_event, payee_action, read_key
 from .serializers import CommandInput
 from .serializers_prize import (
     AwardSplitRead, PrizeClaimInput, ClaimRead, ForfeitInput, FulfilInput, MyPrizeRead, OutcomeRead, PrizePoolRead,
@@ -105,7 +106,9 @@ class PrizePool(PrivateView):
     @schema(summary="Read the event prize pool", response=PrizePoolRead, description="G8: announced cash, sponsorship earmarked to the pool, paid, "
                                                 "tax recorded, owed and recovered.")
     def get(self, request, pk):
-        return Response(PrizePoolRead(prize_reads.prize_pool(finance_event(request.user, pk))).data)
+        event = finance_event(request.user, pk)  # decision 2237: the pool is money of every unit
+        require_space_wide(request.user, event.makerspace_id, payee_action(request.user, event.makerspace_id))
+        return Response(PrizePoolRead(prize_reads.prize_pool(event)).data)
 
 
 class MemberPrizeSplit(MemberView):

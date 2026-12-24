@@ -129,6 +129,10 @@ def staff_claims(event, *, actor):
             "country": "", "method": "", "masked_details": "", "pan_masked": "", "verified": False}
         rows.append({**value, "share_id": share.pk, "award_id": share.award_id, "member_id": share.member_id,
                      "amount": share.amount, "share_state": share.state, "prize_name": share.award.prize_name})
+    from .prize_access import allowed_payees
+    allowed = allowed_payees(actor, event.makerspace_id)
+    if allowed is not None:  # decision 2237
+        rows = [row for row in rows if row["member_id"] in allowed]
     return with_people(rows, actor=actor, event=event, fields={"member_id": "member_name"})
 
 

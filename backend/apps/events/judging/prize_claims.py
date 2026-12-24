@@ -48,7 +48,7 @@ def _finance_mutation(event_id, share_id, actor):
     from apps.events.credentials.preparation import prepare_event_credentials
     from apps.events.programme_locks import event_scopes
     from .boundary import active_member
-    from .prize_access import event_for_money
+    from .prize_access import event_for_money, require_payees
     from .payouts import require_recorder
 
     def gate(event):
@@ -57,6 +57,7 @@ def _finance_mutation(event_id, share_id, actor):
         if not HackathonPrizeClaim.objects.filter(event=event, share_id=share_id,
                 share__event=event, submitted_at__isnull=False, cleared_at__isnull=True).exists():
             raise Http404
+        require_payees(event, actor, share_id=share_id)  # decision 2237: another unit's payee details are absent
         runtime().require_programme(event)
         require_claims(event)
 

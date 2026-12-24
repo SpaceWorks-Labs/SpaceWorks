@@ -34,6 +34,52 @@ def event_for_money(actor, event_id):
     return event
 
 
+def payee_action(actor, makerspace_id):
+    """The permission the actor holds for prize money, so an organisation grant of it lifts the unit limit."""
+    from apps.accounts import rbac
+    return (rbac.Action.RECORD_PAYMENT if rbac.can(actor, rbac.Action.RECORD_PAYMENT, makerspace_id)
+            else rbac.Action.MANAGE_EVENTS)
+
+
+def allowed_payees(actor, makerspace_id):
+    """None = everyone; otherwise the accounts whose prize money a unit-limited actor may see (2237)."""
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
+    return allowed_user_ids(actor, makerspace_id, payee_action(actor, makerspace_id))
+
+
+def require_payees(event, actor, *, award=None, share_id=None, payout_id=None, outcome_id=None, standing_id=None):
+    """The same 404 as a missing row when any payee addressed is outside the actor's unit."""
+    allowed = allowed_payees(actor, event.makerspace_id)
+    if allowed is None:
+        return
+    from .models_prize_money import HackathonPrizeOutcome, HackathonPrizeShare
+    from .models_payouts import HackathonPrizePayout
+    from .ports import runtime
+    people, snapshot_id = [], None
+    if outcome_id is not None:
+        row = HackathonPrizeOutcome.objects.filter(event=event, pk=outcome_id).values(
+            "share__member_id", "payout__recipient_id").first()
+        people = [(row or {}).get("share__member_id") or (row or {}).get("payout__recipient_id")]
+    elif payout_id is not None:
+        people = [HackathonPrizePayout.objects.filter(event=event, pk=payout_id).values_list(
+            "recipient_id", flat=True).first()]
+    elif share_id is not None:
+        people = [HackathonPrizeShare.objects.filter(event=event, pk=share_id).values_list(
+            "member_id", flat=True).first()]
+    elif standing_id is not None:
+        from .models_peoples_choice import PeoplesChoiceStanding
+        snapshot_id = PeoplesChoiceStanding.objects.filter(pk=standing_id).values_list(
+            "submission_snapshot_id", flat=True).first()
+    elif award is not None:
+        from .payout_split import lineage_shares
+        people = list(lineage_shares(award).values_list("member_id", flat=True))
+        snapshot_id = None if people else award.submission_snapshot_id
+    if snapshot_id is not None:
+        people = list(runtime().snapshot(snapshot_id).member_ids)
+    if not people or any(person not in allowed for person in people):
+        raise Http404
+
+
 def recorder_owner(event, actor, *, award_id=None, payout_id=None, outcome_id=None,
                    standing_id=None, deposit=False, share_id=None):
     """Finance standing and addressed metadata precede custody and receipt replay."""
@@ -64,6 +110,8 @@ def recorder_owner(event, actor, *, award_id=None, payout_id=None, outcome_id=No
         from .models_peoples_choice import PeoplesChoiceStanding
         if not PeoplesChoiceStanding.objects.filter(result__event=event, pk=standing_id, winner=True).exists():
             raise Http404
+    require_payees(event, actor, award=None if award_id is None else award, share_id=share_id, payout_id=payout_id,
+                   outcome_id=outcome_id, standing_id=standing_id)  # decision 2237: prize money stays in the unit
 
 
 def admit_finance_read(event, actor, standing):

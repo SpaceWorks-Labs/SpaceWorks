@@ -4,7 +4,7 @@ from django.utils.translation import gettext
 from apps.audit import services as audit
 from apps.accounts import rbac
 from rest_framework.exceptions import PermissionDenied
-from apps.makerspaces.membership_admission_settings import AdmissionError, application_schema_for, settings_for, vouching_on
+from apps.makerspaces.membership_admission_settings import AdmissionError, application_schema_for, ensure_join_allowed, settings_for, vouching_on
 from apps.makerspaces.membership_plan_policy import plan_policy
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.makerspaces.platform import module_enabled
@@ -14,6 +14,7 @@ def prepare_direct_admission(actor, makerspace, user, role):
     policy = settings_for(makerspace)
     if not module_enabled(makerspace, "membership") or not policy.configured:
         return None
+    ensure_join_allowed(makerspace)  # a member manager is refused too (decision 2280)
     rule = plan_policy(makerspace, policy.default_plan, policy)  # the plan's joining rule, else the space's
     if rule.join_mode != "open" and not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
         raise PermissionDenied(gettext("A membership manager must decide this admission."))
@@ -48,7 +49,6 @@ def admit_walk_in(actor, makerspace, user, raw_answers=None):
     from django.utils import timezone
     from apps.makerspaces.membership_admission import _prepare, advance, approve_request, transition
     from apps.makerspaces.membership_helpers import _member_role
-    from apps.makerspaces.membership_admission_settings import ensure_join_allowed
 
     policy = ensure_join_allowed(makerspace)
     rule = plan_policy(makerspace, policy.default_plan, policy)  # the plan's joining rule, else the space's

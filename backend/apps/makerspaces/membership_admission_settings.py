@@ -42,11 +42,24 @@ def settings_for(makerspace):
     return row
 
 
-def ensure_join_allowed(makerspace):
+def ensure_join_allowed(makerspace, *, plan=None, check_plan=True):
+    """Refuse a closed space, and a closed plan the same way (decision 2280).
+
+    `plan` is the plan the person would join on; None means the default plan. Only a caller
+    that has not read the applicant's choice yet passes `check_plan=False`.
+    """
     row = settings_for(makerspace)
     if module_enabled(makerspace, "membership") and row.join_mode == "closed":
         raise AdmissionError("membership_closed", gettext("This makerspace is closed to new memberships."))
+    if check_plan:
+        ensure_plan_open(makerspace, plan or row.default_plan)
     return row
+
+
+def ensure_plan_open(makerspace, plan):
+    if plan is not None and plan.join_mode == "closed" and module_enabled(makerspace, "membership"):
+        raise AdmissionError("membership_plan_closed", gettext(
+            "This plan is closed to new members. Someone who manages this makerspace's settings can open it."))
 
 
 def application_schema_for(makerspace, policy):

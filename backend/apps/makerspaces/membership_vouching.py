@@ -40,8 +40,9 @@ def vouch_for_request(actor, row):
         from apps.core.lock_order import lock_makerspace
         lock_makerspace(row.makerspace_id, role="write")
         makerspace = require_module_locked(row.makerspace_id, "membership")
-        policy = ensure_join_allowed(makerspace)
+        policy = ensure_join_allowed(makerspace, check_plan=False)
         row = MembershipRequest.objects.select_for_update().get(pk=row.pk, makerspace=makerspace)
+        ensure_join_allowed(makerspace, plan=row.selected_plan)
         if not feature_enabled(makerspace, "membership.vouching"):
             # #183B: the switch off leaves no vouch surface (404); a space that is simply
             # not in vouch mode keeps its typed 400 below.

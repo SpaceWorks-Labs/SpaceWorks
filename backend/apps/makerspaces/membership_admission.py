@@ -68,7 +68,7 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
         assert_write_allowed(makerspace.pk)
         makerspace = lock_makerspace(makerspace.pk, role="write")
         user = lock_obligation_owner(user)
-        policy = ensure_join_allowed(makerspace)
+        policy = ensure_join_allowed(makerspace, check_plan=False)  # the chosen plan is read below
         if not policy.configured:
             from apps.makerspaces.membership_legacy import legacy_request_membership
             return legacy_request_membership(user, makerspace)
@@ -137,7 +137,7 @@ def claim_invitation(user, request_id, application_answers=None):
         row = MembershipRequest.objects.select_for_update().get(pk=request_id, makerspace=makerspace)
         user = lock_obligation_owner(user)
         require_module_for_request(makerspace, row)
-        policy = ensure_join_allowed(makerspace)
+        policy = ensure_join_allowed(makerspace, plan=row.selected_plan)
         from apps.makerspaces.membership_import_accept import accept_import, pending_import_for
         imported = pending_import_for(row)
         if imported is not None:
@@ -199,7 +199,7 @@ def approve_request(actor, request, assigned_role, plan=None):
         if is_staff_invitation(row) or (not policy.configured and not row.admission_managed):
             from apps.makerspaces.membership_legacy import legacy_approve_request
             return legacy_approve_request(actor, row, assigned_role, plan)
-        ensure_join_allowed(makerspace)
+        ensure_join_allowed(makerspace, plan=row.selected_plan)
         if row.kind == "invite" and not row.admission_managed:
             raise AdmissionError("membership_invitation_unclaimed", gettext("The applicant must claim this invitation first."))
         if not row.admission_managed:

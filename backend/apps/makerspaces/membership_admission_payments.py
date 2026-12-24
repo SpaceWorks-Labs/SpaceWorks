@@ -143,7 +143,7 @@ def _complete_paid_admission(row, payment, *, now):
     try:
         with transaction.atomic():
             require_module(row.makerspace, "membership")
-            return advance(None, row, ensure_join_allowed(row.makerspace))
+            return advance(None, row, ensure_join_allowed(row.makerspace, plan=row.selected_plan))
     except (AdmissionError, AccountDeletionPending) as exc:
         if payment.status not in PAID_PAYMENT_STATUSES:
             raise

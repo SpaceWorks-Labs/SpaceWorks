@@ -7,7 +7,7 @@ join mode then decides: closed refuses, invite-only needs a link, open auto-appr
 approval waits for staff, vouch collects vouches -- exactly the space modes, per plan.
 """
 from django.utils.translation import gettext
-from apps.makerspaces.membership_admission_settings import AdmissionError
+from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_plan_open
 from apps.makerspaces.membership_plan_policy import choose_plan, plan_policy
 
 
@@ -26,8 +26,7 @@ def resolve_join(makerspace, user, policy, plan_id, invite_code):
     else:
         plan = choose_plan(makerspace, policy, plan_id)
     effective = plan_policy(makerspace, plan, policy)
-    if effective.join_mode == "closed":
-        raise AdmissionError("membership_plan_closed", gettext("This plan is not taking new members."))
+    ensure_plan_open(makerspace, plan)
     if effective.join_mode == "invite_only" and link is None:
         raise AdmissionError("membership_invite_required", gettext("This makerspace is invite-only."))
     return plan, effective

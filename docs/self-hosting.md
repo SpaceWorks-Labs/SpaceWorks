@@ -335,7 +335,7 @@ non-prerelease release in that repository; unavailable or invalid versions refus
 
 An existing deployment that upgrades into the notification cutover stays in receipt-only mode, with sending
 disabled, until you finish the [reconciliation rollout](notification-reconciliation-rollout.md) and run
-`python manage.py notification_cutover activate`. `notification_cutover status` shows the current state.
+`bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py notification_cutover activate`. `notification_cutover status` shows the current state.
 
 ### Install the runner and enable deploys
 
@@ -580,7 +580,7 @@ only from a private Compose-network peer; the public sites never forward it. **I
 proxy in front of the backend, strip `X-SpaceWorks-Control-Tunnel` from client requests there.**
 
 `setup.sh` asks about these settings on a fresh install. On an existing install, rerun the one-line installer
-and choose **6) Turn web access to the control plane on or off**, or run `bash scripts/control-plane-settings.sh`
+and choose **6) Turn web access to the control panel (/control/) on or off**, or run `bash scripts/control-plane-settings.sh`
 in the install directory. It shows the current values, asks the same questions, then runs:
 
 ```bash
@@ -762,7 +762,7 @@ flowchart TD
 * **Plans.** Create, edit and archive plans in **Platform → Spaces → Plans**; assign one from a space's
   Manage menu. A plan may set any numeric limit, monthly allowances (email, SMS, WhatsApp, events) and
   the modules it allows. Overdue invoices restrict a space (read-only after the grace period) only while
-  **Auto-enforce** is on; trials end read-only.
+  **Make a space read-only when an invoice is overdue past its grace period** is ticked; trials end read-only.
 * **Per-space overrides.** Open a space in **Platform → Spaces → Health → Details → Limits**. Each row shows
   the effective value, where it comes from (override, plan, default, unlimited) and current usage.
   Limits cover products, assets, machines, events, bookings, staff, members, storage, monthly print
@@ -800,7 +800,8 @@ flowchart TD
 
 Each space brings its own Stripe or Razorpay account, SMTP/email, Slack/Discord/Telegram and
 other integration credentials; these are stored encrypted per space and are never visible to
-another space. The platform's own SMS, push, WhatsApp, app-attestation and Stripe Connect credentials
+another space. A space's own Slack app needs **PKCE** turned on (**OAuth & Permissions**) before it is
+installed; Slack does not let it be turned off again. The platform's own SMS, push, WhatsApp, app-attestation and Stripe Connect credentials
 (the platform provider settings in the console) are used only where a space has none, on every install, whatever the Hosting other makerspaces switch says
 (a space's own credentials always win). The one hosting-only piece is Stripe Connect: new Connect
 onboarding and new Connect charges need the switch, but a configured Connect platform keeps settling, refunding and
@@ -869,7 +870,7 @@ box; it stays dormant here.) End-to-end:
    [single-tenant-frontend.md](single-tenant-frontend.md).
 
 If an instance flips from managed → self-host after deploy, run
-`python manage.py reconcile_selfhost_domains` once to promote any existing custom domains to trusted
+`bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py reconcile_selfhost_domains` once to promote any existing custom domains to trusted
 (the migration does this automatically on a fresh self-host deploy). Running it is the operator
 vouching for every domain it promotes, including any a Space Manager has set but not yet proven, so
 check the list in `/control/` first. Saving a makerspace no longer trusts its domain on its own.
@@ -1000,14 +1001,16 @@ Restore order is database first, then object files. Stop the stack, restore the 
 Each live space also gets a nightly one-space backup, and the superadmin can "Back up now" any space.
 Those restore points are restored in the app (Backup and restore, choose the space): preview, confirm with
 your password and the space's slug, then watch progress. A safety backup of the space is taken first. This
-needs the server's restore key: set `TENANT_MIGRATION_AGE_RECIPIENT` and `TENANT_MIGRATION_AGE_IDENTITY_FILE`.
+needs the server's restore key: setup makes it, and an update adds it where it is missing
+(`TENANT_MIGRATION_AGE_RECIPIENT`, and the private file `/var/lib/spaceworks/ops/restore-key/identity.txt`).
+Keep a copy off the server: see [Copy the keys off the server](hosting/backups.md#copy-the-keys-off-the-server).
 
 To restore one space from a **whole-platform** backup instead, extract it on the host first. The platform
-key opens whole-platform archives and must stay off the server, so decrypt on a trusted machine and copy
+key opens whole-platform archives. Setup makes it on the server and you keep it elsewhere, so decrypt on a trusted machine and copy
 only the decrypted directory to the host:
 
 ```bash
-# On a trusted machine holding the platform key (never copy the key to the server):
+# On a trusted machine holding the platform key (do not leave the key on the server):
 mkdir decrypted && age --decrypt -i platform.key spaceworks-deployment-<id>.tar.age | tar -x -C decrypted
 # On the host, with the decrypted directory mounted into the backend container:
 scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/decrypted:/extract:ro" backend --role management   python manage.py extract_space_restore_point --username <superadmin> --source /extract --makerspace <slug>
@@ -1024,8 +1027,9 @@ or one made by a newer release. Then restore it in the app as above.
 
 To replace the platform key (for example after a suspected compromise), generate a new age key pair on a
 trusted machine, put its public key in `BACKUP_AGE_RECIPIENT` and restart the stack. To replace this server's
-restore key, set a new `TENANT_MIGRATION_AGE_RECIPIENT` and `TENANT_MIGRATION_AGE_IDENTITY_FILE` (keep the old
-identity file until re-encryption is done). Then record the rotation, in `/control/` (Backup keys, drills and
+restore key, put the new private file beside the old one in `/var/lib/spaceworks/ops/restore-key/` (owner root,
+group 10001, mode 0440), set the new `TENANT_MIGRATION_AGE_RECIPIENT`, and set `TENANT_MIGRATION_AGE_IDENTITY_FILE`
+to `/run/spaceworks-restore-key/<new file name>`. Keep the old file until re-encryption is done. Then record the rotation, in `/control/` (Backup keys, drills and
 notices) or on the host:
 
 ```bash

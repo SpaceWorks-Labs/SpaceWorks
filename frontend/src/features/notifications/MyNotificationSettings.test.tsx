@@ -151,6 +151,7 @@ describe("MyNotificationSettings states", () => {
       "Couldn't finish connecting: code rejected",
       "Couldn't install Slack: slack refused",
     ]);
+    expect(screen.getByText(/turn on PKCE in your Slack app/)).toBeInTheDocument();
   });
 
   it("verify and install success show a status line", () => {

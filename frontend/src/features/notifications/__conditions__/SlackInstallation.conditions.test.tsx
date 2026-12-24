@@ -66,3 +66,10 @@ it.each([
   else expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(staffRequest).toHaveBeenCalledExactlyOnceWith(start, { method: "POST" });
 });
+
+it("says to turn PKCE on in the Slack app before the install button", () => {
+  mount(<SlackInstallation makerspaceId={5} configured />);
+  const hint = screen.getByText(/turn on PKCE in your Slack app under OAuth & Permissions/);
+  const button = screen.getByRole("button", { name: "Install Slack app" });
+  expect(hint.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

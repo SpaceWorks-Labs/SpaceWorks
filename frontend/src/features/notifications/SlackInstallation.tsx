@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import { ErrorBlock } from "../../components/ui";
+import { slackPkceHint } from "./slackPkceHint";
 
 export const slackInstallKey = (id: number) => `notification-slack-install:${currentSessionContext()}:${id}`;
 
@@ -35,6 +36,7 @@ export function SlackInstallation({ makerspaceId, configured }: { makerspaceId: 
   });
   return <div className="grid gap-2">
     <p className="text-sm text-muted">{t`Save the app credentials, then install it in Slack to verify its workspace and receive its bot token.`}</p>
+    <p className="text-sm text-muted">{slackPkceHint()}</p>
     <button className="desk-button" type="button" disabled={!configured || start.isPending} onClick={() => { setConnectUrl(null); start.mutate(); }}>{t`Install Slack app`}</button>
     {connectUrl ? <a className="desk-button" href={connectUrl}>{t`Continue to Slack`}</a> : start.isSuccess
       ? <p role="alert" className="text-sm text-danger">{t`Could not prepare the Slack sign-in in this browser.`}</p> : null}

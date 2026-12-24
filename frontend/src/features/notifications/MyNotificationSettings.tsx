@@ -11,6 +11,7 @@ import { ChannelPreferences } from "./ChannelPreferences";
 import { PlatformNoticeChoices } from "./PlatformNoticeChoices";
 import { connectedChannels, PersonalChannels } from "./PersonalChannels";
 import { slackInstallKey, useCompleteSlackInstall } from "./SlackInstallation";
+import { slackPkceHint } from "./slackPkceHint";
 import { SmsConsent } from "./SmsConsent";
 import { useSmsConsent } from "./smsConsentApi";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -63,7 +64,7 @@ export function MyNotificationSettings({ makerspaceId, member = false }: { maker
     {returned.error ? <p role="alert">{t`Couldn't validate the connection return: ${ph({ errorMessage: returned.error.message })}`}</p> : null}
     {verify.isError ? <p role="alert" className="text-sm text-danger">{t`Couldn't finish connecting: ${ph({ errorMessage: verify.error.message })}`}</p> : null}
     {verify.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Connected.`}</LiveStatus> : null}
-    {install.isError ? <p role="alert">{t`Couldn't install Slack: ${ph({ errorMessage: install.error.message })}`}</p> : null}
+    {install.isError ? <><p role="alert">{t`Couldn't install Slack: ${ph({ errorMessage: install.error.message })}`}</p><p className="text-sm text-muted">{slackPkceHint()}</p></> : null}
     {install.isSuccess ? <LiveStatus>{t`Slack app installed. You can now enable personal messages in channel settings.`}</LiveStatus> : null}
     {preferences.data.platform_events?.length ? <PlatformNoticeChoices makerspaceId={makerspaceId} member={member}
       events={preferences.data.platform_events} /> : null}

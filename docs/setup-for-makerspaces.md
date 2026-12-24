@@ -112,10 +112,10 @@ installs never build Django or Vite locally.
 
 ## Step 4 — Open it
 
-When the script finishes it prints two web addresses. Open them in a browser:
+When the script finishes it prints `Website:`, `API:` and `Control panel` lines, and then the address to open next. Open
+that one in a browser:
 
-- **Public catalog** — what your community sees (browse + request).
-- **Staff console** (`…/admin`) — the React console where Space Managers, Inventory Managers,
+- **Staff console** (it ends in `/admin`) — where Space Managers, Inventory Managers,
   Handover staff, and the Super Admin do day-to-day work. The other staff roles use their own areas.
   There are ten built-in roles in all; see [Meet the roles](guide/getting-started.md#5-meet-the-roles).
 
@@ -132,25 +132,33 @@ change these choices later with installer option 6 or `scripts/apply-settings.sh
 password: `/opt/spaceworks/.spaceworks-bootstrap-credential.json`. Keep the password somewhere safe. You choose your
 own password the first time you sign in.
 
+**See what visitors see.** In the staff console, choose **View public page ↗**. It opens your space's public page.
+
+**Copy your keys off the server today.** Setup made keys that exist nowhere else. Without `age-identity.txt` and `.env`
+nobody can open your backups if this server dies. Follow
+[Copy the keys off the server](hosting/backups.md#copy-the-keys-off-the-server).
+
 ## Step 5 — Make it useful
 
 Log into the **staff console** address (`/admin`) and:
 
 1. **Add your inventory** — the tools and equipment people can borrow.
-2. **Turn on public visibility** — open your makerspace and enable **"public inventory"** so it
-   shows on the public catalog.
+2. **Turn on public visibility** — open **Settings > Space > Profile & location** and tick **Show public inventory**, so
+   that your items show on the public page.
 3. **Add your team** — create accounts for staff and assign a set of fixed built-in roles.
    Space Manager and Member each stand alone; use built-in Handover for front-desk work.
    After assigning Machine Manager, choose that person's machine types (none means no machines).
-4. **Check enabled modules** - in makerspace settings, enable the workflows your space actually
-   uses. Public self-checkout/direct handout, 3D printing, stocktake, containers, QR tools, reports,
-   transfers, and procurement are shown or hidden from the public/staff screens based on these module
-   switches.
+4. **Check your areas** — open **Settings > Areas > Areas & add-ons** and turn on what your space uses, such as Machines,
+   Events, Bookings, Stocktake or Reports. What is off disappears from the staff and public screens. Its data stays.
 5. **(Optional) Email & Telegram alerts** - set your makerspace's email (SMTP) and Telegram bot in
    the staff console's **Integration settings**. These are stored encrypted and never shown again.
 6. **(Optional) Decide who hears what** - in **Settings → Notification channels** you can tick which
    kinds of alert go out by email, Telegram, Slack, Mattermost or Discord, choose who receives each
    one, and reword the messages.
+
+   For Slack, turn on **PKCE** in your Slack app (**OAuth & Permissions**, or `pkce_enabled: true` in the
+   app manifest) before you press **Install Slack app**, or the install fails at the last step. Slack does
+   not let you turn PKCE off again without contacting Slack support.
 
 ### Who gets told, and where
 

@@ -14,7 +14,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
@@ -49,8 +49,12 @@ def sweep_paid_donations(space, *, limit=100):
         resume_settlement(payment)
 
 
-def _local_candidates(source, finder, limit):
-    """Keep discovery and execution on the same tenant day, with one batch budget."""
+def _local_candidates(source, finder, limit, turn=""):
+    """Keep discovery and execution on the same tenant day, with one batch budget.
+
+    `turn` names the sweep whose runs begin with a different local day each time, so one day's
+    rows that keep failing never use up the budget of the others.
+    """
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.makerspaces.servability import servable_queryset
@@ -63,8 +67,9 @@ def _local_candidates(source, finder, limit):
         bounded.check()
         today = to_local(space, now).date()
         days.setdefault(today, []).append(space.pk)
-    candidates = []
-    for today, space_ids in sorted(days.items()):
+    candidates, groups = [], sorted(days.items())
+    first = rotation.shift(turn, len(groups)) if turn else 0
+    for today, space_ids in groups[first:] + groups[:first]:
         bounded.check()
         remaining = limit - len(candidates)
         if remaining <= 0:
@@ -78,7 +83,8 @@ def raise_pledges_task(limit=100):
     from .pledges import due_pledge_ids, raise_one
 
     done = 0
-    candidates = _local_candidates("finance.recurring_donations", due_pledge_ids, bounded.rows(limit))
+    candidates = _local_candidates("finance.recurring_donations", due_pledge_ids, bounded.rows(limit),
+                                   turn="donation-pledge-day")
     for pledge_id, today in bounded.items(candidates):
         try:
             done += bool(raise_one(pledge_id, today))
@@ -98,11 +104,11 @@ def _due_perks(today):
 
 def due_perk_ids(limit, today, *, makerspace_ids=None):
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from .pledges import day_label
 
     live = live_space_ids("finance.sponsors")
     scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
-    return list(_due_perks(today).filter(makerspace_id__in=scope)
-                .order_by("due_on", "pk").values_list("pk", flat=True)[:limit])
+    return rotation.take(_due_perks(today).filter(makerspace_id__in=scope), day_label("sponsor-perk", today), limit)
 
 
 def remind_perk(perk_id, today):
@@ -130,7 +136,7 @@ def remind_perk(perk_id, today):
 @shared_task
 def remind_perks_task(limit=100):
     done = 0
-    candidates = _local_candidates("finance.sponsors", due_perk_ids, bounded.rows(limit))
+    candidates = _local_candidates("finance.sponsors", due_perk_ids, bounded.rows(limit), turn="sponsor-perk-day")
     for perk_id, today in bounded.items(candidates):
         try:
             done += remind_perk(perk_id, today)

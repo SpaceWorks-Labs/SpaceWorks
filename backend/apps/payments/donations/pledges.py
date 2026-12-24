@@ -151,15 +151,21 @@ def raise_period(pledge, today):
     return gift
 
 
+def day_label(name, today):
+    """One run asks once per local date; neighbouring dates must not move each other's place."""
+    return f"{name}:{today.toordinal() % 3}"
+
+
 def due_pledge_ids(limit, today, *, makerspace_ids=None):
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.cloud_jobs import rotation
     # Off-switch spaces are left out of the page itself (#183B), so they never starve it.
     live = live_space_ids("finance.recurring_donations")
     scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
-    return list(DonationPledge.objects.filter(status=DonationPledge.Status.ACTIVE, next_due_on__lte=today,
-                                              makerspace_id__in=scope)
-                .exclude(donor__deletion_requested_at__isnull=False)
-                .order_by("next_due_on", "pk").values_list("pk", flat=True)[:limit])
+    # A pledge that cannot be raised (donation money is not tracked, or it fails) stays due: take turns.
+    return rotation.take(DonationPledge.objects.filter(
+        status=DonationPledge.Status.ACTIVE, next_due_on__lte=today, makerspace_id__in=scope,
+    ).exclude(donor__deletion_requested_at__isnull=False), day_label("donation-pledge", today), limit)
 
 
 def raise_one(pledge_id, today):

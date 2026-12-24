@@ -25,9 +25,12 @@ export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?
   const { order } = placed;
   const href = placed.signedIn ? path(`member/shop-orders/${order.id}`)
     : placed.status_token ? path(`shop/order/${encodeURIComponent(placed.status_token)}`) : "";
-  // Paid, ready or collected: an earlier order the retry found, shown in its real state, never asked to pay again.
-  const paid = PAID_STATES.has(order.status);
-  const due = !paid && Number(order.amount_due) > 0;
+  // Paid, ready or collected with money due: an earlier order the retry found, shown in its real state, never asked
+  // to pay again. A priced order is never paid in its first answer, but a free one is settled at once, so a new free
+  // order stays "Order placed" (line-web-04a-r4 F1).
+  const settled = PAID_STATES.has(order.status);
+  const paid = settled && Number(order.amount_due) > 0;
+  const due = !settled && Number(order.amount_due) > 0;
   // The hold ends at the desk: the space's clock, named when it is not the reader's (line-web-04a-r3 F4).
   const held = order.expires_at ? formatZonedDateTime(order.expires_at, (order as ShopBuyerOrder & { space_timezone?: string }).space_timezone) : "";
   // A guest pays online from the order status page (Pay online); a member from their payments page, where a pending shop
@@ -43,11 +46,12 @@ export function ShopOrderPlaced({ placed, path }: { placed: Placed; path: (part?
   return <div role="status" className="grid gap-3">
     <p className="flex items-center gap-2 title-section"><Receipt aria-hidden="true" size={20} />{paid ? t`Your earlier order` : t`Order placed`}</p>
     <p>{paid ? (order.status === "collected" ? t`This order is already paid and collected.` : t`This order is already paid. Collect it at the desk with this code.`)
+      : settled && order.status === "collected" ? t`Nothing to pay. This order has been collected.`
       : placed.paymentNotOpened && due ? notOpened : due ? t`Pay ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })} at the desk when you collect.` : t`Nothing to pay. Collect it at the desk.`}</p>
     <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-sm text-muted">{t`Your pickup code`}</p>
       <p className="code-text text-3xl font-semibold tracking-widest text-ink">{order.pickup_code}</p>
-      {held && !paid ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ expiresAt: held })}.`}</p> : null}
+      {held && !settled ? <p className="mt-1 text-sm text-muted">{t`Held until ${ph({ expiresAt: held })}.`}</p> : null}
     </div>
     <p className="text-sm text-muted">{placed.signedIn ? t`Your orders are listed in your member area.` : t`We emailed you this code and a link to follow your order.`}</p>
     <div className="flex flex-wrap gap-2">

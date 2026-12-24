@@ -63,3 +63,14 @@ it("shows a refused save inside the open dialog", async () => {
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm" }));
   expect(await within(screen.getByRole("dialog")).findByText(/not eligible for this prize/)).toBeInTheDocument();
 });
+
+it("marks a winner that can no longer win until another project is chosen (screens-03-r2 F3)", async () => {
+  result = finalized([award({ eligible: false }), award({ prize_id: 2, prize_name: "Best hack", snapshot_id: 421, title: "Rain Map", eligible: true })]);
+  mount();
+  const first = await screen.findByRole("group", { name: "Award 1" });
+  const sentence = "This project can no longer win. Choose another or remove this award.";
+  expect(within(first).getByText(sentence)).toBeInTheDocument();
+  expect(screen.getAllByText(sentence)).toHaveLength(1);
+  fireEvent.change(within(first).getByLabelText("Winning frozen project"), { target: { value: "421" } });
+  expect(screen.queryByText(sentence)).toBeNull();
+});

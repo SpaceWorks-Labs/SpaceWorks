@@ -94,6 +94,22 @@ def test_a_correction_starts_from_named_awards_that_say_what_was_paid(paid):
     assert entry["title"] and entry["prize_name"] == award.prize_name
 
 
+def test_a_correction_says_which_winner_can_no_longer_win(paid):
+    """screens-03-r2 F3."""
+    from apps.events.judging.prize_lineage import result_awards
+    from apps.events.submissions.models_stages import SubmissionStageEntry
+    world, award, members, row = paid
+    submission = award.submission_snapshot.submission
+
+    def eligible():
+        return next(item for item in result_awards(award.result) if item["prize_id"] == award.prize_id)["eligible"]
+
+    assert eligible() is True
+    SubmissionStageEntry.objects.filter(submission=submission).update(triage="ineligible")
+    type(submission).objects.filter(pk=submission.pk).update(triage="ineligible")
+    assert eligible() is False
+
+
 def test_the_money_lists_name_the_person_and_the_prize(paid):
     world, award, members, row = paid
     winner = user(members[0])

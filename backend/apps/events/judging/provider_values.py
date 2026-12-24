@@ -24,6 +24,21 @@ def snapshot_is_eligible(event_id, snapshot_id, *, require_current=False):
     return triage == "eligible" and (current or not require_current)
 
 
+def eligible_snapshot_ids(rows):
+    """Which of these snapshots (with `submission` loaded) can still win: `_stage_state` for many, in two queries."""
+    from apps.events.submissions.models_stages import SnapshotStage, SubmissionStageEntry
+    stages = dict(SnapshotStage.objects.filter(snapshot_id__in=[row.pk for row in rows]).values_list("snapshot_id", "stage_id"))
+    entries = {(entry.submission_id, entry.stage_id): entry for entry in SubmissionStageEntry.objects.filter(
+        submission_id__in=[row.submission_id for row in rows], stage_id__in=stages.values())}
+    answer = set()
+    for row in rows:
+        holder = entries.get((row.submission_id, stages[row.pk])) if row.pk in stages else row.submission
+        if (holder and holder.current_snapshot_id == row.pk and holder.triage == "eligible"
+                and row.submission.state in PROJECT_STATES):
+            answer.add(row.pk)
+    return answer
+
+
 def frozen_answers(document):
     """S7: the stage's custom-field answers exactly as they were frozen into the snapshot."""
     stage = document.get("stage") or {}

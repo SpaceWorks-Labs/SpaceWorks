@@ -13,6 +13,7 @@ the amount. Nothing here moves money.
 from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeOutcome
 from .models_results import EventAward
+from .provider_values import eligible_snapshot_ids
 
 
 def _team(award):
@@ -36,10 +37,12 @@ def result_awards(result):
     paid = set(HackathonPrizePayout.objects.filter(
         event_id=result.event_id, kind="payout", reversal__isnull=True, award__isnull=False,
     ).values_list("prize_id", "award__submission_snapshot__submission__team_id"))
+    winners = eligible_snapshot_ids([row.submission_snapshot for row in awards])
     return [{"prize_id": row.prize_id, "prize_name": row.prize_name, "snapshot_id": row.submission_snapshot_id,
              "title": row.submission_snapshot.project.get("title", ""), "rank": row.rank,
              "public_requested": row.public_requested, "tie_reason": row.reason.body if row.reason_id else "",
-             "paid": (row.prize_id, row.submission_snapshot.submission.team_id) in paid} for row in awards]
+             "paid": (row.prize_id, row.submission_snapshot.submission.team_id) in paid,
+             "eligible": row.submission_snapshot_id in winners} for row in awards]
 
 
 def standing_payouts(award):

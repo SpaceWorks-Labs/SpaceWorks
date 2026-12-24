@@ -109,9 +109,15 @@ def _awards(event, selections, calculations, rounds=()):
     for selection in selections:
         prize = prizes.get(selection["prize_id"])
         snapshot = runtime().snapshot(selection["snapshot_id"])
-        if (not prize or snapshot.event_id != event.pk or snapshot.id not in projects
-                or not snapshot.current or not snapshot.eligible):
+        if not prize or snapshot.event_id != event.pk:
             raise Http404
+        named = {"prize": prize.name, "rank": selection["rank"]}
+        if not snapshot.current or not snapshot.eligible:
+            raise ValidationError({"awards": gettext("The project chosen for %(prize)s, rank %(rank)s can no longer win. "
+                                                     "Choose another project or remove this award.") % named})
+        if snapshot.id not in projects:
+            raise ValidationError({"awards": gettext("The project chosen for %(prize)s, rank %(rank)s has no scores in the "
+                                                     "chosen rounds. Choose another project or remove this award.") % named})
         from apps.events.submissions.stage_judging import require_award_stage
         require_award_stage(rounds, snapshot)  # S17: awards point at the stage their round judges.
         if prize.pk not in snapshot.prize_ids or (prize.track_id and prize.track_id not in snapshot.track_ids):

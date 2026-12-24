@@ -4,7 +4,9 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from django.http import Http404
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.events.judging import results_workflow as workflow
 from apps.events.judging.models_results import EventResultRevision
@@ -124,3 +126,27 @@ def test_titles_are_for_the_screen_and_never_enter_the_frozen_calculation(monkey
     monkeypatch.setattr(projections, "_calculate", lambda round: (calculation, {418: SimpleNamespace(title="Solar Kettle")}))
     assert projections.titled_calculation(object())["rows"] == [{"snapshot_id": 418, "n": 3, "title": "Solar Kettle"}]
     assert "title" not in projections.round_calculation(object())["rows"][0]
+
+
+def _choose(monkeypatch, *, event_id=42, current=True, eligible=True, scored=True):
+    prize = SimpleNamespace(pk=3, name="Best hack", track_id=None, award_count=2)
+    monkeypatch.setattr(workflow, "HackathonPrize", SimpleNamespace(objects=SimpleNamespace(filter=lambda **_kw: [prize])))
+    snapshot = SimpleNamespace(id=9, event_id=event_id, current=current, eligible=eligible, prize_ids=(3,), track_ids=())
+    monkeypatch.setattr(workflow, "runtime", lambda: SimpleNamespace(snapshot=lambda _pk: snapshot))
+    calculations = [{"rows": [{"snapshot_id": 9, "n": 1 if scored else 0, "rank": 1}]}]
+    return workflow._awards(SimpleNamespace(pk=42), [{"prize_id": 3, "snapshot_id": 9, "rank": 2, "public_requested": True}], calculations)
+
+
+@pytest.mark.parametrize("state,words", [({"eligible": False}, "can no longer win"), ({"current": False}, "can no longer win"),
+                                         ({"scored": False}, "has no scores")])
+def test_a_winner_that_dropped_out_is_named_with_what_to_do(monkeypatch, state, words):
+    """screens-03-r2 F3: a correction after a disqualification used to answer a bare 404."""
+    with pytest.raises(ValidationError) as refused:
+        _choose(monkeypatch, **state)
+    message = str(refused.value.detail["awards"])
+    assert "Best hack, rank 2" in message and words in message and "remove this award" in message
+
+
+def test_a_project_of_another_event_stays_unknown(monkeypatch):
+    with pytest.raises(Http404):
+        _choose(monkeypatch, event_id=7, eligible=False)

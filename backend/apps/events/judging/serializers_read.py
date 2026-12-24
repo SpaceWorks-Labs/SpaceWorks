@@ -134,8 +134,11 @@ class CurrentAwardRead(ClosedSerializer):
     rank = serializers.IntegerField()
     public_requested = serializers.BooleanField()
     tie_reason = serializers.CharField(allow_blank=True)
-    paid = serializers.BooleanField(help_text="A payout to this team for this prize stands. A correction without "
-                                              "the award opens a recovery when it is announced.")
+    paid = serializers.BooleanField(allow_null=True, help_text=(
+        "A payout to this team for this prize stands. A correction without the award opens a recovery when it is "
+        "announced. Null when the team is outside a unit-limited reader's unit."))
+    eligible = serializers.BooleanField(help_text="False when the project can no longer win, for example after a "
+                                                  "disqualification. A correction that keeps the award is refused.")
 
 
 class ResultRead(ResultEnvelope):

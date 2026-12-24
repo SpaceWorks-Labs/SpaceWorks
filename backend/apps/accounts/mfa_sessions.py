@@ -79,6 +79,9 @@ def issue_session(user, data, request):
 def record_completed_sign_in(user, data, request, result):
     """S-B: a sign-in completed through a challenge remembers its device and network. Not
     the ``/control/`` step-up and not a settings enrolment (neither is a sign-in)."""
+    if data.get("sign_in_link"):
+        from apps.accounts.security_sign_in_link import completed
+        completed(data["sign_in_link"])
     device = data.get("device") or {}
     if data.get("surface") == "control" or device.get("purpose") == "settings_enroll":
         return

@@ -106,15 +106,38 @@ def _unchanged(link, user):
 
 
 def renewable(user, alert_id):
-    """Whether another link may go out: the last one unused (run out or not) and under the cap."""
-    links = _links(user, alert_id)
-    latest = links.first()
-    return (latest is not None and latest.consumed_at is None and _unchanged(latest, user)
-            and links.count() < MAX_LINKS)
+    """Whether another link may go out: the last one has signed nobody in yet and the cap is not reached.
+
+    A link counts as used only when its sign-in completed: one that ended in a second-factor challenge
+    that was never passed (closed, expired, wrong codes, a hold) can be followed by another."""
+    links = list(_links(user, alert_id))
+    latest = links[0] if links else None
+    return (latest is not None and _unfinished(latest) and _unchanged(latest, user)
+            and len(links) < MAX_LINKS)
+
+
+def _unfinished(link):
+    return link.consumed_at is None or bool(link.context.get("challenged") and not link.context.get("completed"))
+
+
+def completed(link_id):
+    """The sign-in this link started has completed: nothing further goes out for it."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    link = MFAChallenge.objects.select_for_update().filter(pk=link_id).first()
+    if link is not None:
+        link.context = {**link.context, "completed": True}
+        link.save(update_fields=["context"])
 
 
 def replace(user, alert_id):
-    """End the earlier links of this alert and make a new one; the caller holds the ``User`` row."""
+    """End the earlier links of this alert, and any challenge still open from one, and make a new one;
+    the caller holds the ``User`` row."""
+    from apps.accounts.models_mfa import MFAChallenge
+
+    ids = [link.pk for link in _links(user, alert_id)]
+    MFAChallenge.objects.filter(user=user, context__sign_in_link__in=ids, consumed_at__isnull=True).update(
+        consumed_at=timezone.now())
     _links(user, alert_id).filter(consumed_at__isnull=True).update(consumed_at=timezone.now())
     return create(user, alert_id)
 
@@ -143,13 +166,16 @@ def redeem(raw, request):
     if platform != bool(link.context.get("host")):
         raise SecurityAlertUsed()
     active(user)
+    challenged = mfa_policy.needs_challenge(user)
     link.consumed_at = timezone.now()
-    link.save(update_fields=["consumed_at"])
+    link.context = {**link.context, "challenged": challenged}
+    link.save(update_fields=["consumed_at", "context"])
     audit_events.record_auth_event(user, "auth.sign_in_link_used", target=user)
     context = {**mfa_sessions.context(request, surface="platform" if platform else "member",
                                       login_method="email_link"),
-               "kind": token_kind(user), "credential_generation": user.credential_generation}
-    if mfa_policy.needs_challenge(user):
+               "kind": token_kind(user), "credential_generation": user.credential_generation,
+               "sign_in_link": link.pk}
+    if challenged:
         return mfa_challenges.start(user, context=context)
     result = mfa_sessions.issue_session(user, context, request)
     mfa_sessions.record_completed_sign_in(user, context, request, result)

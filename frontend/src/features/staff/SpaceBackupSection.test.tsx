@@ -15,6 +15,7 @@ const SCHEDULE = {
   automatic_backups_enabled: true, platform_nightly: "Every night at 02:00", spaces_nightly: "Nightly",
   spaces_per_tick: 2, daily_keep_days: 7, weekly_keep_weeks: 4, on_demand_keep_days: 30,
   server_restore_key_configured: true, last_platform_success_at: null, upload_pause_minutes: 15,
+  one_space_pause: "space", move_pause_minutes: 15, spaces_missed: 0,
   spaces: [{ makerspace_id: 7, slug: "lab", name: "Lab", last_nightly_at: null, last_backup_at: null }],
 };
 const POINT = { id: "a-1", scope: "makerspace", makerspace: 7, status: "available", manifest: {}, size_bytes: 2048,
@@ -53,9 +54,30 @@ beforeEach(() => {
 });
 
 describe("one-space backup and restore", () => {
-  it("says how long a backup keeps changes waiting", async () => {
+  const scheduled = (over: object) => {
+    const answer = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+      path === "/admin/platform/backup-schedule" ? Promise.resolve({ ...SCHEDULE, ...over }) : answer(path, options));
     mount();
+  };
+
+  it("says what stands still while a backup waits: the server, or one space", async () => {
+    mount();
+    expect(await screen.findByText(/nobody can use this server for about 15 minutes/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/scope/i), { target: { value: "7" } });
     expect(await screen.findByText(/nobody can save changes for about 15 minutes/)).toBeVisible();
+    expect(screen.queryByText(/nobody can use this server/)).toBeNull();
+  });
+
+  it("says nothing about waiting where the storage keeps versions", async () => {
+    scheduled({ upload_pause_minutes: 0, one_space_pause: "none" });
+    await screen.findByRole("option", { name: "One space: Lab" });
+    expect(screen.queryByText(/Before the data is copied/)).toBeNull();
+  });
+
+  it("warns about the spaces the last night did not reach", async () => {
+    scheduled({ spaces_missed: 3 });
+    expect(await screen.findByText(/^3 spaces have no finished automatic backup from the last night/)).toBeVisible();
   });
 
   it("previews, then confirms only with the typed slug", async () => {
@@ -114,10 +136,17 @@ describe("one-space backup and restore", () => {
       not_in_backup: [{ label: "events.EventStageForm", name: "Stage forms", live: 3 }],
       payments_without_subject: { count: 1, rows: [{ kind: "Event", name: "Workshop", person: "Ada", amount: "5.00", currency: "usd", status: "paid", outcome: "removed" }] },
       variants_unlinked: [{ pk: 1, name: "Filament - 1 kg", held: 2 }],
+      shop_counts_to_check: [{ pk: 3, name: "Glue - big", items: ["PLA", "Tape"] }],
+      tickets_cancelled: [{ pk: 4, name: "Welding", person: "Mira" }],
+      promo_uses_kept: [{ pk: 5, name: "Open day", backup: 0, uses: 1, limit: 1 }],
+      broadcasts_cancelled: [{ pk: 6, name: "Laser night", written_at: "", backup: "sending", now: "sent" }],
       shop_sales_reapplied: [{ pk: 1, name: "Screws", backup: 3, change: -5, after: 0, missing: 2 }] } });
     expect(await screen.findByText(/Workshop · Ada .*removed by the restore/)).toBeVisible();
     expect(screen.getByText(/Filament - 1 kg \(2 held/)).toBeVisible();
     expect(screen.getByText(/Screws: 3 in the backup → 0\. .*: 2/)).toBeVisible();
+    // B16-r3: what stays decides about what comes back, and each case is named.
+    for (const line of ["Glue - big: PLA, Tape", "Welding · Mira", "Open day: 1 of 1 used (0 in the backup)", "Laser night"])
+      expect(screen.getByText(line)).toBeVisible();
     expect(screen.getByText(/1 come back without that link, 4 do not come back/)).toBeVisible();
     expect(screen.getByText(/open to be filled again: 2/)).toBeVisible();
     expect(screen.getByText(/as they are now: Stage forms\./)).toBeVisible();

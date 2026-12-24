@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { Callout } from "../../components/ui";
+import { formatLocale } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
 import type { RestoreBlock, SpaceRestore } from "./spaceRestoreApi";
 
@@ -50,6 +51,14 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
       <ul className="grid list-disc gap-1 ps-5">{preview.shop_sales_reapplied.map(row => <li key={row.pk} className="break-words tabular-nums">{row.missing
         ? t`${ph({ name: row.name })}: ${ph({ backup: row.backup })} in the backup → ${ph({ after: row.after })}. Sold but not in the backup's count: ${ph({ missing: row.missing })}`
         : t`${ph({ name: row.name })}: ${ph({ backup: row.backup })} in the backup → ${ph({ after: row.after })}`}</li>)}</ul></div> : null}
+    {preview.shop_counts_to_check?.length ? <div><p>{t`Shop items whose stock link changed after the backup. Their later sales are not taken off; count this stock by hand:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.shop_counts_to_check.map(row => <li key={row.pk} className="break-words">{row.name}: {row.items.join(", ")}</li>)}</ul></div> : null}
+    {preview.tickets_cancelled?.length ? <div><p>{t`Tickets cancelled after the backup, which stay cancelled. Nobody is told or refunded again:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.tickets_cancelled.map(row => <li key={row.pk} className="break-words">{[row.name, row.person || `#${row.pk}`].filter(Boolean).join(" · ")}</li>)}</ul></div> : null}
+    {preview.promo_uses_kept?.length ? <div><p>{t`Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.promo_uses_kept.map(row => <li key={row.pk} className="break-words tabular-nums">{t`${ph({ name: row.name })}: ${ph({ uses: row.uses })} of ${ph({ limit: row.limit })} used (${ph({ backup: row.backup })} in the backup)`}</li>)}</ul></div> : null}
+    {preview.broadcasts_cancelled?.length ? <div><p>{t`Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.broadcasts_cancelled.map(row => <li key={`${row.pk}-${row.name}`} className="break-words">{[row.name || `#${row.pk}`, row.written_at && new Date(row.written_at).toLocaleString(formatLocale())].filter(Boolean).join(" · ")}</li>)}</ul></div> : null}
     {cleared || skipped ? <p>{t`Records in the backup that needed something deleted since: ${ph({ cleared })} come back without that link, ${ph({ skipped })} do not come back.`}</p> : null}
     {preview.not_in_backup?.length ? <Callout size="inline" tone="warn" lead={t`This backup does not contain every record type.`} body={t`It was made before these were backed up, so they stay as they are now: ${ph({ keptTypes: preview.not_in_backup.map(typeName).join(", ") })}.`} /> : null}
     {preview.money_kept?.length ? <details><summary className="min-h-11 cursor-pointer py-2">{t`Money records kept as they are now`}</summary>

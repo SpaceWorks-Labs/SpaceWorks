@@ -40,6 +40,22 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p>{% translate "Stock counts corrected for shop sales after the backup:" %}</p>
 <ul>{% for row in preview.shop_sales_reapplied %}<li>{{ row.name }}: {{ row.backup }} &rarr; {{ row.after }}</li>{% endfor %}</ul>
 {% endif %}
+{% if preview.shop_counts_to_check %}
+<p>{% translate "Shop items whose stock link changed after the backup. Their later sales are not taken off; count this stock by hand:" %}</p>
+<ul>{% for row in preview.shop_counts_to_check %}<li>{{ row.name }}: {{ row.items|join:", " }}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.tickets_cancelled %}
+<p>{% translate "Tickets cancelled after the backup, which stay cancelled. Nobody is told or refunded again:" %}</p>
+<ul>{% for row in preview.tickets_cancelled %}<li>{{ row.name }}{% if row.person %}, {{ row.person }}{% else %} (#{{ row.pk }}){% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.promo_uses_kept %}
+<p>{% translate "Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:" %}</p>
+<ul>{% for row in preview.promo_uses_kept %}<li>{{ row.name }}: {{ row.uses }} / {{ row.limit }}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.broadcasts_cancelled %}
+<p>{% translate "Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:" %}</p>
+<ul>{% for row in preview.broadcasts_cancelled %}<li>{{ row.name }} (#{{ row.pk }}, {{ row.written_at }})</li>{% endfor %}</ul>
+{% endif %}
 {% if preview.archive_rows_skipped or preview.archive_references_cleared %}
 <p>{% translate "Records in the backup that needed something deleted since come back without that link, or not at all:" %}</p>
 <ul>{% for name, count in preview.archive_references_cleared.items %}<li>{{ name }}: {{ count }}</li>{% endfor %}{% for name, count in preview.archive_rows_skipped.items %}<li>{{ name }}: {{ count }} ({% translate "not restored" %})</li>{% endfor %}</ul>

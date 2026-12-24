@@ -29,6 +29,14 @@ export type SpaceRestorePreview = {
   seats_reopened: number;
   variants_unlinked: Array<{ pk: number; name: string; held: number }>;
   shop_sales_reapplied: Array<{ pk: number; name: string; backup: number; change: number; after: number; missing: number }>;
+  /** Shop items linked or unlinked since the backup: staff count these stock items by hand. */
+  shop_counts_to_check: Array<{ pk: number; name: string; items: string[] }>;
+  /** Tickets given up since, which stay cancelled although the backup shows them as valid. */
+  /** `person` is empty for a guest, whose name is stored sealed. */
+  tickets_cancelled: Array<{ pk: number; name: string; person: string }>;
+  promo_uses_kept: Array<{ pk: number; name: string; backup: number; uses: number; limit: number }>;
+  /** Messages that were waiting or being sent at the backup; they come back cancelled. */
+  broadcasts_cancelled: Array<{ pk: number; name: string; written_at: string; backup: string; now: string }>;
   /** Per type or field: rows of the backup that needed something deleted since. */
   archive_references_cleared: Record<string, number>;
   archive_rows_skipped: Record<string, number>;
@@ -65,7 +73,13 @@ export type BackupSchedule = {
   on_demand_keep_days: number;
   server_restore_key_configured: boolean;
   last_platform_success_at: string | null;
+  /** 0 where the file storage keeps versions: a backup does not wait there. */
   upload_pause_minutes?: number;
+  /** What a one-space backup stops while it waits. */
+  one_space_pause?: "none" | "space" | "server";
+  move_pause_minutes?: number;
+  /** Spaces the last night did not reach. */
+  spaces_missed?: number;
   spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null }>;
 };
 

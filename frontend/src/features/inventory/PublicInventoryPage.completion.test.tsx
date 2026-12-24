@@ -40,7 +40,7 @@ it("clears the real page cart and draft when contextual success arrives while th
   await act(async () => { finish({ kind: "request", public_token: "private-token", status: "pending_approval", replayed: false }); });
   fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   expect((await screen.findByPlaceholderText("What do you need these items for?")) as HTMLInputElement).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Submit request" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit request" })).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByText("Drill", { selector: "li" })).toBeNull();
 });
 

@@ -20,7 +20,7 @@ it.each(["restricted", "suspended"] as const)("explains a %s account on the borr
       modules={["request_workflow"]} features={[]} onClear={vi.fn()} />
   </QueryClientProvider>);
   expect(await screen.findByText(new RegExp("Your account is " + status))).toBeVisible();
-  expect(screen.getByRole("button", { name: "Submit request" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit request" })).toHaveAttribute("aria-disabled", "true");
   expect(screen.getByRole("link", { name: "Payments & receipts" })).toHaveAttribute("href", "/m/lab/member/payments");
   expect(screen.queryByRole("link", { name: "Sign in to borrow" })).toBeNull();
 });

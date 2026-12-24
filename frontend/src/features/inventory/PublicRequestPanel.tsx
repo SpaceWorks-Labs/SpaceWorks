@@ -3,19 +3,20 @@ import { SegmentedControl } from "../../components/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { RequestCartItem } from "../../types/inventory";
 import { BorrowRequestCard } from "./BorrowRequestCard";
 import { submitPublicRequest } from "./api";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
 import { PublicToolScanPanel } from "./PublicToolScanPanel";
-import { useRequestDraft, type RequestDraft } from "./useRequestDraft";
+import type { ActiveTab, PublicRequestPanelProps } from "./publicRequestPanelTypes";
+import { useRequestDraft } from "./useRequestDraft";
 import { useContactRequest } from "./useContactRequest";
 import { PricePreview } from "../payments/PricePreview";
+import { requestBlockReason } from "./requestBlockReason";
 import { PickupWindowFields, pickupWindowPayload, pickupWindowProblem } from "./PickupWindowFields";
 import { ContextualRequest, type ContextualChoice } from "./ContextualRequest";
 import { UnknownOutcomeNotice } from "./UnknownOutcomeNotice";
 import { ConsumableKitPlan } from "./ConsumableKitPlan";
-import { type PendingIntake, type SelfBody, type SelfResult } from "./contextualIntake";
+import { type SelfResult } from "./contextualIntake";
 import { useIntakeScope } from "./useIntakeScope";
 import { useRestoreMemberSession } from "./useRestoreMemberSession";
 import { usePendingIntakeOwner } from "./usePendingIntakeOwner";
@@ -34,33 +35,7 @@ import { useTenantBootstrap } from "./usePublicInventory";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
-export type ActiveTab = "borrow" | "scan";
-
-type PublicRequestPanelProps = {
-  items: RequestCartItem[];
-  makerspaceSlug: string;
-  onClear: () => void;
-  disabled?: boolean;
-  // The makerspace's policy: "contact" only where it has no member accounts (#80).
-  requestAccess?: "contact";
-  /** Lets the page open the panel straight on "Scan a tool" (the phone bar does). Uncontrolled when omitted. */
-  activeTab?: ActiveTab;
-  onActiveTabChange?: (tab: ActiveTab) => void;
-  /** The page owns the draft so it survives the phone sheet unmounting this panel. Own state when omitted. */
-  draft?: RequestDraft;
-  /** The space's effective switches (bootstrap `features`); `loans.reservations` adds the collection window. */
-  features?: readonly string[];
-  makerspaceId?: number;
-  modules?: readonly string[];
-  /** Single-item forms submit ordinary requests; contextual kits belong to the catalogue. */
-  contextual?: boolean;
-  pendingOwner?: PendingIntake<SelfBody>; contextualLocked?: boolean;
-  onContextLock?: () => void;
-  onContextDone?: () => void;
-  onContextSuccess?: (result: SelfResult, scope: string) => void;
-  planConfirmed?: boolean;
-  onNewRequest?: () => void;
-};
+export type { ActiveTab } from "./publicRequestPanelTypes";
 
 export function PublicRequestPanel({
   items, makerspaceSlug, onClear, disabled = false, requestAccess,
@@ -194,9 +169,19 @@ export function PublicRequestPanel({
     requestedFor.trim().length > 0 &&
     (linked ? linked.ready : items.length > 0) &&
     contact.ready &&
+    // A linked request plans ahead: the server asks for no check-in (decision 223), and its own state says when an
+    // earlier one is still open. Only an ordinary request waits for those two (screens-09-r2 F5).
+    (linked || !needsPresence && !contextualLocked) &&
     !accountRefusal && (contactMode || verifiedOwner && !identity.error) &&
     !(reservations && pickupWindowProblem(pickup)) &&
-    !needsPresence && !submitMutation.isPending && !contextualLocked && !ordinary.busy && !ordinary.unknown;
+    !submitMutation.isPending && !ordinary.busy && !ordinary.unknown;
+  const sending = submitMutation.isPending || Boolean(contextualShown && choice?.sending);
+  const blockReason = canSubmit || sending ? undefined : requestBlockReason({
+    signedOut: !contactMode && !session.owner, checkingAccount: Boolean(accountRefusal) || !contactMode && (!verifiedOwner || Boolean(identity.error)),
+    nothingChosen: !linked && !items.length, choiceUnavailable: Boolean(linked && !linked.ready), contactIncomplete: !contact.ready,
+    purpose: requestedFor, pickupProblem: reservations ? pickupWindowProblem(pickup) : "",
+    earlierRequest: ordinary.busy || ordinary.unknown || !linked && contextualLocked, needsPresence: !linked && needsPresence,
+  });
 
   // No cards inside this panel: its host already frames it (the public "Your request" card, the
   // desk kiosk's card), and every nested card's padding took width from a ~300px desktop column.
@@ -248,7 +233,8 @@ export function PublicRequestPanel({
                   items={items}
                   requestedFor={requestedFor}
                   submitError={canCheckIn && presenceRefused ? undefined : eligibilityMessage(submitMutation.error) ?? submitMutation.error?.message}
-                  submitPending={submitMutation.isPending || Boolean(contextualShown && choice?.sending)}
+                  submitPending={sending}
+                  disabledReason={blockReason}
                   submitted={submitted}
                   historyHref={!contactMode ? tenantPath(tenantMode, makerspaceSlug, "member/loans/history") : undefined}
                   totalItems={totalItems}
@@ -261,9 +247,9 @@ export function PublicRequestPanel({
                   extraFields={<>
                     {contextualShown && makerspaceId ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId}
                       eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={fields} onChoice={setChoice} admitted={admitted} pendingOwner={pendingOwner ?? localOwner}
-                      onLock={() => { setLockedScope(scope); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
+                      onLock={() => { setLockedScope(scope); setSubmitted(false); submitMutation.reset(); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
                     {reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
-                    {needsPresence && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
+                    {needsPresence && !linked && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
                 />
                 {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member
                   presets={presence.data?.presets?.length ? presence.data.presets : DEFAULT_PRESETS} optOutAllowed={presence.data?.personal_opt_out_allowed}

@@ -14,9 +14,9 @@ vi.mock("./PublicToolScanPanel", () => ({ PublicToolScanPanel: () => null }));
 
 const contextualBodies = () => mock.member.mock.calls.filter(([path]) => String(path).endsWith("/requests/contextual")).map(([, init]) => JSON.parse(init.body));
 
-async function open(slug: string) {
+async function open(slug: string, modules = ["events"]) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <PublicRequestPanel items={[{ productId: 4, name: "Drill", quantity: 1 }]} makerspaceSlug={slug} makerspaceId={7} modules={["events"]} onClear={vi.fn()} /></QueryClientProvider>);
+    <PublicRequestPanel items={[{ productId: 4, name: "Drill", quantity: 1 }]} makerspaceSlug={slug} makerspaceId={7} modules={modules} onClear={vi.fn()} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   await screen.findByRole("button", { name: "Solder kit" });
   fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build" } });
@@ -26,6 +26,7 @@ beforeEach(() => {
   mock.submit.mockReset().mockResolvedValue({});
   mock.member.mockReset().mockImplementation((path: string) => {
     if (path === "/auth/me") return Promise.resolve({ id: 1 });
+    if (path.endsWith("/current")) return Promise.resolve({ active: false, session: null, personal_opt_out_allowed: false, presets: [60] });
     if (path.includes("event-history")) return Promise.resolve({ registrations: [{ registration_id: 3, status: "registered", event: { title: "Workshop" } }] });
     if (path.includes("equipment-kits")) return Promise.resolve({ results: [{ id: 9, name: "Solder kit", version: 2, lines: [] }], next: null, previous: null });
     return Promise.resolve({ kind: "request", public_token: "token", status: "pending_approval", replayed: false });
@@ -58,4 +59,41 @@ it("sends an ordinary request when nothing is linked", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(mock.submit).toHaveBeenCalledTimes(1));
   expect(contextualBodies()).toHaveLength(0);
+});
+
+it("lets a member who is not checked in send a request for an event, but not an ordinary one (screens-09-r2 F5)", async () => {
+  await open("one-submit-home", ["events", "membership", "presence"]);
+  expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeVisible();
+  const submit = () => screen.getByRole("button", { name: "Submit request" });
+  expect(submit()).toHaveAccessibleDescription("Check in at the space to borrow these items.");
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
+  await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
+  expect(screen.queryByRole("button", { name: "Check in to borrow" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "" } });
+  await waitFor(() => expect(submit()).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(submit());
+  expect(mock.submit).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
+  await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(submit());
+  await waitFor(() => expect(contextualBodies()).toHaveLength(1));
+});
+
+it("says what is missing, and an earlier success does not stay beside a refused linked request (screens-09-r2 F6)", async () => {
+  await open("one-submit-reason");
+  const submit = () => screen.getByRole("button", { name: "Submit request" });
+  fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: " " } });
+  expect(submit()).toHaveAccessibleDescription("Say what you need the items for.");
+  fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build" } });
+  fireEvent.click(submit());
+  expect(await screen.findByText("Request submitted")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build two" } });
+  fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
+  const usual = mock.member.getMockImplementation()!;
+  mock.member.mockImplementation((path: string) => path.endsWith("/requests/contextual")
+    ? Promise.reject(Object.assign(new Error("no"), { status: 400 })) : usual(path));
+  await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(submit());
+  expect(await screen.findByText("Check your request and try again.")).toBeVisible();
+  expect(screen.queryByText("Request submitted")).toBeNull();
 });

@@ -28,7 +28,7 @@ it("keeps the key when retrying the same signed-in request", async () => {
   </QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Repair" } });
   const submit = () => screen.getByRole("button", { name: "Submit request" });
-  await waitFor(() => expect(submit()).toBeEnabled());
+  await waitFor(() => expect(submit()).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(submit());
   await screen.findByText("Try this request again.");
   fireEvent.click(submit());

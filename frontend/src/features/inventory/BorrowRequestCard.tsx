@@ -3,10 +3,12 @@ import type { ReactNode } from "react";
 import type { RequestCartItem } from "../../types/inventory";
 import { ContactFields, type ContactDetails } from "./ContactFields";
 import { useStatusAnnouncement } from "../../components/ui/EmptyState";
-import { BoxArt } from "../../components/BoxSpinner";
+import { ActionControl } from "../../components/ui/ActionControl";
 
 type BorrowRequestCardProps = {
   canSubmit: boolean;
+  /** What is still missing, shown beside the button while it is off. */
+  disabledReason?: string;
   items: RequestCartItem[];
   requestedFor: string;
   submitError?: string;
@@ -29,6 +31,7 @@ type BorrowRequestCardProps = {
 
 export function BorrowRequestCard({
   canSubmit,
+  disabledReason,
   items,
   requestedFor,
   submitError,
@@ -107,14 +110,8 @@ export function BorrowRequestCard({
             onChange={(event) => onRequestedForChange(event.target.value)}
           />
         </label>
-        <button
-          className="desk-button-brand w-full disabled:cursor-not-allowed"
-          disabled={!canSubmit}
-          type="button"
-          onClick={onSubmit}
-        >
-          {submitPending ? <><BoxArt size={16} mono />{t`Submitting...`}</> : t`Submit request`}
-        </button>
+        <ActionControl primary className="w-full" action={{ label: t`Submit request`, pending: submitPending, pendingLabel: t`Submitting...`,
+          disabled: !canSubmit, disabledReason, onClick: onSubmit }} />
         {submitError ? <p role={errorRole ? "alert" : undefined} className="rounded-lg border border-danger-line bg-panel px-3 py-2 text-sm text-danger">{submitError}</p> : null}
         {submitted ? (
           <div role={successRole} className="rounded-xl border border-success bg-success px-3 py-2 text-on-success dark:bg-success-soft dark:text-success-ink">

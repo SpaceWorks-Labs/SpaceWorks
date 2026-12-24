@@ -33,7 +33,7 @@ it("sends the collection window as ISO datetimes when reservations are on", asyn
   fireEvent.change(screen.getByLabelText("From"), { target: { value: from } });
   fireEvent.change(screen.getByLabelText("Until"), { target: { value: until } });
   fireEvent.change(screen.getByPlaceholderText("What do you need these items for?"), { target: { value: "Shelf build" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(submit).toHaveBeenCalled());
   const payload = submit.mock.calls[0][1];
@@ -47,14 +47,14 @@ it("blocks a window that ends before it starts", () => {
   fireEvent.change(screen.getByLabelText("Until"), { target: { value: local(24) } });
   fireEvent.change(screen.getByPlaceholderText("What do you need these items for?"), { target: { value: "Shelf build" } });
   expect(screen.getByRole("alert")).toHaveTextContent("must end after it starts");
-  expect(screen.getByRole("button", { name: "Submit request" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit request" })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("has no collection fields and sends no window while reservations are off", async () => {
   setup([]);
   expect(screen.queryByText(/When will you collect/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText("What do you need these items for?"), { target: { value: "Shelf build" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit request" })).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(submit).toHaveBeenCalled());
   expect(submit.mock.calls[0][1]).not.toHaveProperty("pickup_from");

@@ -55,7 +55,7 @@ async function checkIn(slug: string) {
   fireEvent.click(await screen.findByRole("button", { name: "Check in to borrow" }));
   const dialog = await screen.findByRole("dialog", { name: "Check in" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Check in" }));
-  await waitFor(() => expect(submitButton()).toBeEnabled());
+  await waitFor(() => expect(submitButton()).not.toHaveAttribute("aria-disabled"));
   expect(memberRequest).toHaveBeenCalledWith(`/public/${slug}/presence-sessions`, {
     method: "POST", body: JSON.stringify({ duration_minutes: 120, latitude: 10, longitude: 76, accuracy: 5, status: "visiting" }),
   });
@@ -64,7 +64,7 @@ async function checkIn(slug: string) {
 it("offers check-in before sending when presence is known to be inactive", async () => {
   mount("before-presence", false);
   expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeEnabled();
-  expect(submitButton()).toBeDisabled();
+  expect(submitButton()).toHaveAttribute("aria-disabled", "true");
   expect(submitPublicRequest).not.toHaveBeenCalled();
 
   await checkIn("before-presence");
@@ -78,10 +78,10 @@ it("lets the member check in and resubmit after a typed presence refusal", async
     code: "presence_required", detail: "An active presence session is required.",
   }));
   mount("after-presence", true);
-  await waitFor(() => expect(submitButton()).toBeEnabled());
+  await waitFor(() => expect(submitButton()).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(submitButton());
   expect(await screen.findByRole("button", { name: "Check in to borrow" })).toBeEnabled();
-  expect(submitButton()).toBeDisabled();
+  expect(submitButton()).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByText(/previous request may have been submitted/i)).toBeNull();
 
   await checkIn("after-presence");

@@ -5,7 +5,10 @@ import { reauthenticationKey } from "../auth/reauthenticationApi";
 import { forgetOfflineMemberData } from "./memberCard/offlineCard";
 
 export type DeletionBlocker = { code: string; makerspace_id: number | null; makerspace_slug: string | null; makerspace_name?: string | null; makerspace_member_url?: string | null; organization_url?: string | null; organization_id: number | null; count: number; detail: string };
-export type DeletionPreview = { deletable: boolean; restorable: boolean; restore_reason: string; blockers: DeletionBlocker[]; reauth: { required: boolean; methods: string[] } };
+export type DeletionPreview = { deletable: boolean; restorable: boolean; restore_reason: string; blockers: DeletionBlocker[];
+  /** Records made without signing in, with the address this account confirmed (decision 2287). */
+  guest_records?: { donations: number; pledges: number; shop_orders: number; issue_reports: number };
+  reauth: { required: boolean; methods: string[] } };
 export type DeletionResult = { deleted_at: string; purge_after: string };
 export const deletionKey = () => ["member", "account", "deletion", browserSessionIdentity(getAccessToken("person"))] as const;
 export const deletionPreview = () => memberRequest<DeletionPreview>("/auth/account/deletion");

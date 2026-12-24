@@ -1,5 +1,5 @@
 import { formatDate } from "../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../components/ui/Field";
 import { ErrorBlock } from "../../components/ui";
@@ -14,7 +14,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 export function AccountDeletionReceipt({ result }: { result: DeletionResult }) {
   return <section aria-labelledby="deletion-result-heading" className="grid gap-3">
     <h2 id="deletion-result-heading" className="title-panel">{t`Account deletion requested`}</h2>
-    <p role="status">{t`Your account is inactive and you have been signed out on all devices. Your account will be permanently removed on ${ph({ purgeAfter: formatDate(result.purge_after) })}.`}</p>
+    <LiveStatus as="p">{t`Your account is inactive and you have been signed out on all devices. Your account will be permanently removed on ${ph({ purgeAfter: formatDate(result.purge_after) })}.`}</LiveStatus>
     <p>{t`Accountability and financial records remain as described in the deletion notice. A makerspace migration or storage outage can delay identity removal.`}</p>
   </section>;
 }
@@ -26,6 +26,7 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
   const refusal = deletion.error instanceof StructuredApiError ? deletion.error.body.blockers as DeletionBlocker[] | undefined : undefined;
   const blockers = refusal || preview.data?.blockers || [];
   const ready = preview.data?.deletable && !blockers.length;
+  const guestRecords = Object.values(preview.data?.guest_records ?? {}).reduce((sum, count) => sum + count, 0);
   const needsReauth = Boolean(preview.data?.reauth.required);
   const canDelete = ready && confirmation === "DELETE" && !needsReauth && !deletion.isPending;
   const submit = () => { if (canDelete) deletion.mutate(); };
@@ -35,6 +36,10 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
     <details className="rounded-xl border border-line p-3"><summary className="min-h-11 cursor-pointer text-ink">{t`Records retained after deletion`}</summary>
       <p className="mt-2 text-sm text-muted">{t`Audit logs; payments, refunds, manual settlements and historical payer labels; accountability and return events; evidence metadata (photos follow evidence retention); machine usage, attendance certificates and feedback; staff notification emails, delivery-log text and staff actor snapshots on other members’ records. Notification logs and backups follow their existing retention periods.`}</p>
     </details>
+    {guestRecords ? <p className="text-sm text-muted">{plural(guestRecords, {
+      one: "# record you made without signing in, with your confirmed e-mail address, is cleared of your details too: a donation, pledge, shop order or issue report.",
+      other: "# records you made without signing in, with your confirmed e-mail address, are cleared of your details too: donations, pledges, shop orders and issue reports.",
+    })}{" "}{t`Amounts stay, and a donation with a tax receipt keeps your name.`}</p> : null}
     <p className="text-sm text-muted">{t`If you used Apple, we will attempt to revoke its authorization. If no token is available or revocation fails, remove Space Works under Sign in with Apple in your Apple Account settings.`}</p>
     <a className="text-brand-ink underline" href="https://account.apple.com/account/manage">{t`Manage Sign in with Apple`}</a>
     {preview.isLoading ? <LogoLoader label={t`Checking account obligations…`} size={48} className="min-h-16 py-3" /> : null}

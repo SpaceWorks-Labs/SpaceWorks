@@ -37,6 +37,16 @@ describe("account deletion", () => {
     expect(await screen.findByText(/This account cannot be restored: Your provider cannot prove fresh authentication/)).toBeInTheDocument();
     expect(screen.getByLabelText("Type DELETE to confirm")).toBeInTheDocument();
   });
+  it("says that records made without signing in are cleared too, and nothing when there are none", async () => {
+    preview = { ...preview, guest_records: { donations: 2, pledges: 0, shop_orders: 1, issue_reports: 0 } };
+    const view = mount();
+    expect(await screen.findByText(/^3 records you made without signing in/)).toBeInTheDocument();
+    view.unmount();
+    preview = { ...preview, guest_records: { donations: 0, pledges: 0, shop_orders: 0, issue_reports: 0 } };
+    mount();
+    await screen.findByLabelText("Type DELETE to confirm");
+    expect(screen.queryByText(/without signing in/)).toBeNull();
+  });
   it("requires exact typed confirmation, then clears identity and private caches", async () => {
     const onDeleted = vi.fn();
     mount(<MemberAccountDeletion slug="current" onDeleted={onDeleted} />);

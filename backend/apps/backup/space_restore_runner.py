@@ -100,7 +100,7 @@ def _safety_backup(op):
 
 def _apply_and_restore_objects(op):
     """ONE transaction inside the closed source gate, then the bytes after it commits."""
-    from apps.tenant_migration.source_gate import quiesced_snapshot, reopen_after_verified_abort
+    from apps.tenant_migration.source_gate import quiesced_snapshot
     from .space_restore_apply import apply_space_restore
     from .space_restore_objects import delete_unreferenced, referenced_keys, restore_objects
     from .space_restore_plan import MONEY_LABELS
@@ -109,9 +109,10 @@ def _apply_and_restore_objects(op):
 
     space = op.makerspace
     owner_id = op.pk  # so the resume sweep can tell this restore's gate if the worker dies
+    leases = []
     with opened_space_archive(op.archive, space) as archive:
         try:
-            with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id):
+            with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id, on_claim=leases.append):
                 state = DeploymentRecoveryState.load()
                 if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
                     raise SpaceRestoreError("deployment_busy", "A whole-platform restore or quiescence is active.")
@@ -132,15 +133,25 @@ def _apply_and_restore_objects(op):
                 if not _progress(op.pk, "objects", 80, report=report):
                     raise SpaceRestoreError("stage_conflict", gettext("The restore is no longer applying."))
         finally:
-            # Reopen only the gate THIS restore closed, never another migration's.
-            from apps.tenant_migration.models_source_gate import SourceMigrationGate
-            if SourceMigrationGate.objects.filter(makerspace=space, owner_id=owner_id).exists():
-                reopen_after_verified_abort(space, op.confirmed_by)
+            for lease in leases:
+                _reopen_own_gate(space, lease, op.confirmed_by)
         restored = restore_objects(archive, op.pk)
         archived = restored.pop("archived")
         report.update(restored)
         report.update(delete_unreferenced(keys_before, referenced_keys(space.pk), archived))
     return report
+
+
+@transaction.atomic
+def _reopen_own_gate(space, lease, actor):
+    """Owner and token are proven under the gate's own lock, so a newer freeze stays closed."""
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    from apps.tenant_migration.source_gate import acquire_exclusive, reopen_after_verified_abort
+
+    acquire_exclusive(space.pk)
+    if SourceMigrationGate.objects.filter(makerspace=space, owner_id=lease.owner_id,
+                                          fencing_token=lease.fencing_token).exists():
+        reopen_after_verified_abort(space, actor)
 
 
 def objects_incomplete():

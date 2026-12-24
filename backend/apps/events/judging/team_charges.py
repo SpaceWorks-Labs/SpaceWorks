@@ -5,6 +5,8 @@ fails it only logs. This is the staff work list for those teams and the idempote
 Raising records a debt on the leader (C-39); it never moves money.
 """
 
+from apps.events import unit_scope
+
 from .boundary import command, mutation
 from .serializers import validated
 from .serializers_money import TeamChargeActionInput
@@ -26,6 +28,9 @@ def missing(event_id, *, actor):
              "currency": money, "required_action": "raise"} for team in missing_charges(event)]
     rows.extend({"team_id": team.pk, "team_name": team.name, "leader_id": team.leader_id, "amount": payment.amount,
                  "currency": payment.currency, "required_action": "close"} for team, payment in charges_to_close(event))
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
+    if allowed is not None:  # the leader owes the money, and money stays in the unit (decision 2237)
+        rows = [row for row in rows if row["leader_id"] in allowed]
     from .people_names import with_people
     return with_people(rows, actor=actor, event=event, fields={"leader_id": "leader_name"})
 
@@ -40,6 +45,9 @@ def raise_now(event_id, team_id, *, actor, data):
     values = validated(TeamChargeActionInput, data)
     with mutation(event_id, actor, capability_command="judging.team_charges.raise_now", capability_context={'data': data}) as (event, _):
         _require(event)
+        from apps.events.models import HackathonTeam
+        unit_scope.require(actor, event.makerspace_id, HackathonTeam.objects.filter(
+            pk=team_id, event=event).values_list("leader_id", flat=True).first())
 
         def run():
             from apps.events.hackathons.team_payments import raise_missing, retry_close

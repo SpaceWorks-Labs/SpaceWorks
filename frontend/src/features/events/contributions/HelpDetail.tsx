@@ -9,6 +9,7 @@ import { basePath, errorText, programmeKey, requestFor, useProgrammeCommand, use
 import { helpActionLabel, helpStateLabel } from "./labels"
 import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
@@ -18,11 +19,13 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
   const query = useProgrammeDetail<HelpRequest>(scope, surface, path, true, true)
   const [page, setPage] = useState(1)
   const visible = useVisible();
+  useStepBackPage(query, page, setPage);
   const comments = useQuery({ queryKey: [...programmeKey(scope, surface), path, 'comments', page],
     queryFn: () => requestFor(surface)<Page<HelpComment>>(`${basePath(scope, surface)}${path}comments/?page=${page}`),
     enabled: Boolean(query.data), retry: false, gcTime: 0,
     refetchInterval: current => visible ? Math.min(120_000, 30_000 * 2 ** current.state.fetchFailureCount) : false,
     refetchIntervalInBackground: false })
+  useStepBackPage(comments, page, setPage)
   const [body, setBody] = useState('')
   useUnsavedWork(body !== '')
   const [notes, setNotes] = useState({ resolve: '', reopen: '' })

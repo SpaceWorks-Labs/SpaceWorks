@@ -6,9 +6,11 @@ import { PrivateProgrammeBoundary } from './PrivateProgrammeBoundary';
 import { isAccessLoss } from './accessLoss';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 function ResumeSharingForm({ scope, readyResumes }: { scope: MemberScope; readyResumes: { id: number; label: string }[] }) {
   const [page, setPage] = useState(1); const { consents, mutate } = useSharing(scope, true, page);
+  useStepBackPage(consents, page, setPage);
   const [sponsorId, setSponsorId] = useState(''); const [assetId, setAssetId] = useState('');
   const [consent, setConsent] = useState(false); const [message, setMessage] = useState('');
   const sponsor = consents.data?.sponsors.find(row => row.id === Number(sponsorId));

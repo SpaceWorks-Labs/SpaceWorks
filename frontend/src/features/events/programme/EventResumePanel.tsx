@@ -1,3 +1,4 @@
+import { useStepBackPage } from '../../../lib/useStepBackPage'
 import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,6 +34,7 @@ export function EventResumePanel({ scope }: { scope: EventScope }) {
   const base = `/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/participant-resumes/`
   const rows = useQuery({ queryKey: [...key, page], queryFn: () => memberRequest<ResumePage>(`${base}?page=${page}`), gcTime: 0, retry: false,
     refetchInterval: query => query.state.data?.results.some(row => ['validating', 'promoting', 'uploaded'].includes(row.state)) ? 3000 : false })
+  useStepBackPage(rows, page, setPage)
   const saved = useQuery({ queryKey: savedDetailsKey(scope.accountId), queryFn: ownSavedDetails, enabled: copy, gcTime: 0, retry: false })
   const resume = saved.data?.fields.find(row => row.field_key === 'resume')
   const source = resume?.value && typeof resume.value === 'object' && 'asset_id' in resume.value ? resume.value : null

@@ -14,6 +14,7 @@ from apps.accounts import rbac
 from apps.audit.services import record
 from apps.forms_schema import validate_form_schema
 from apps.forms_schema.diff import diff_schemas
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from .models import FormVersion, Quiz
 
@@ -55,6 +56,7 @@ def _locked_space(actor, makerspace):
     space = require_membership_feature_locked(makerspace, FEATURE)
     if not can_manage(actor, space.pk):
         raise PermissionDenied()
+    require_space_wide(actor, space.pk, MANAGE)  # decision 2296: every unit takes the space's tests
     return space
 
 

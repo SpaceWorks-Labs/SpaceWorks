@@ -4,6 +4,7 @@ import { useContext, useEffect, useState } from "react";
 import { staffRequest } from "../../lib/api";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { formatEventDateTime } from "../events/formatEventDateTime";
+import { formatZonedDateTime } from "../../lib/format";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -31,8 +32,10 @@ function iso(value: string) {
   return value && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
-function windowText(row: { starts_at: string; ends_at: string }, timeZone?: string) {
-  return `${formatEventDateTime(row.starts_at, timeZone)} – ${formatEventDateTime(row.ends_at, timeZone)}`;
+function windowText(row: { starts_at: string; ends_at: string }, eventZone?: string, spaceZone?: string) {
+  // An event's screens name the event's clock; from Bookings the space's clock, named when it is not the reader's.
+  const at = (value: string) => eventZone ? formatEventDateTime(value, eventZone) : formatZonedDateTime(value, spaceZone);
+  return `${at(row.starts_at)} – ${at(row.ends_at)}`;
 }
 
 function labelText(label: Label) {
@@ -59,7 +62,7 @@ export function StaffBookingAvailability({ spaceId, start, end, refresh = 0 }: {
 }) {
   // Inside an event's screens the calendar uses the event's clock, like the fields above it.
   const eventZone = useContext(EventTimeZone);
-  const span = (row: { starts_at: string; ends_at: string }) => windowText(row, eventZone);
+  const span = (row: { starts_at: string; ends_at: string }) => windowText(row, eventZone, result?.data?.timezone);
   const startsAt = iso(start);
   const endsAt = iso(end);
   const path = startsAt && endsAt && endsAt > startsAt
@@ -80,7 +83,7 @@ export function StaffBookingAvailability({ spaceId, start, end, refresh = 0 }: {
   if (!data) return <p className="text-sm text-muted">{t`Room availability is unavailable. The booking is still checked when you submit.`}</p>;
   const message = verdict(data.requested);
   return <section className="grid gap-2 rounded-md border border-line p-2 text-sm sm:col-span-2" aria-label={t`Room availability`}>
-    <p className="text-xs text-muted">{eventZone ? t`Room calendar in event time (${ph({ eventZone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.` : t`Room calendar in your local time (the space uses ${ph({ timezone: data.timezone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
+    <p className="text-xs text-muted">{eventZone ? t`Room calendar in event time (${ph({ eventZone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.` : t`Room calendar in the space's time (${ph({ timezone: data.timezone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
     {message ? data.requested.conflict ? <p role="alert">{message}</p> : <LiveStatus>{message}</LiveStatus> : null}
     {!data.requested.within_rules && data.requested.rule_detail ? <p role="alert">{data.requested.rule_detail}</p> : null}
     <div><strong>{t`Open`}</strong>

@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 
-import { formatDateTime } from "../../../lib/format";
+import { useContext } from "react";
+import { formatZonedDateTime } from "../../../lib/format";
+import { StaffListContext } from "../StaffListContext";
 import { bookingStatusLabel } from "../../bookings/bookingStatusLabel";
 import { useCrossLink } from "../crossLinks/staffHref";
 import type { ServiceStateResult } from "./repairsApi";
@@ -8,7 +10,8 @@ import type { ServiceStateResult } from "./repairsApi";
 type Row = ServiceStateResult["affected_bookings"][number];
 
 export function AffectedBookingRow({ row }: { row: Pick<Row, "id" | "starts_at" | "status"> }) {
-  return <p className="text-sm">#{row.id} · {formatDateTime(row.starts_at)} ({bookingStatusLabel(row.status)})</p>;
+  const zone = useContext(StaffListContext).makerspace?.timezone; // the space's clock (decision 2306)
+  return <p className="text-sm">#{row.id} · {formatZonedDateTime(row.starts_at, zone)} ({bookingStatusLabel(row.status)})</p>;
 }
 
 /** What an outage just met: staff cancel or keep each booking themselves, from the Bookings tab. */

@@ -1,4 +1,5 @@
-import { formatLocale, isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { formatZonedDateTime, isoToWallTime, knownZone, wallTimeToIso } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useRef, useState, type FormEvent } from "react";
@@ -33,12 +34,14 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   const [created, setCreated] = useState(0);
   // Decision 223 (h): a house booking has no member booker, is never priced and is confirmed at once.
   const [house, setHouse] = useState(false);
-  // Opened from an event, the window is typed on the event's clock; from Bookings, on the browser's.
+  // Opened from an event, the window is typed on the event's clock; from Bookings, on the space's (decision 2306).
   const eventZone = useContext(EventTimeZone);
-  const [start, setStart] = useState(() => isoToWallTime(initialWindow?.starts_at, eventZone));
-  const [end, setEnd] = useState(() => isoToWallTime(initialWindow?.ends_at, eventZone));
-  const startsAt = wallTimeToIso(start, eventZone) ?? "";
-  const endsAt = wallTimeToIso(end, eventZone) ?? "";
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const zone = eventZone ?? spaceZone;
+  const [start, setStart] = useState(() => isoToWallTime(initialWindow?.starts_at, zone));
+  const [end, setEnd] = useState(() => isoToWallTime(initialWindow?.ends_at, zone));
+  const startsAt = wallTimeToIso(start, zone) ?? "";
+  const endsAt = wallTimeToIso(end, zone) ?? "";
   const [note, setNote] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -105,8 +108,8 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
             setMember(id === undefined ? null : found.find(row => row.member_id === id) ?? null);
             setAnswers({}); setErrors({}); unconfirm();
           }} /></div>}
-        <label className="grid gap-1 text-sm">{eventZone ? t`Starts (event time, ${ph({ eventZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
-        <label className="grid gap-1 text-sm">{eventZone ? t`Ends (event time, ${ph({ eventZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Starts (event time, ${ph({ eventZone })})` : spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Ends (event time, ${ph({ eventZone })})` : spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
         {recurringEnabled && !house ? <div className="grid gap-2 sm:col-span-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={repeat} onChange={(event) => { setRepeat(event.target.checked); unconfirm(); }} />{t`Repeat weekly in makerspace local time`}</label>{repeat ? <><label className="grid gap-1 text-sm">{t`Occurrences`}<NumberInput min={2} max={52} value={count} onChange={setCount} /></label><label className="grid gap-1 text-sm">{t`Weeks between bookings`}<NumberInput min={1} max={12} value={intervalWeeks} onChange={setIntervalWeeks} /></label><p className="text-xs text-muted">{t`Each occurrence is booked and charged separately. The result lists every conflict.`}</p></> : null}</div> : null}
         {single && space.kind === "machine" ? <StaffBookingEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} disabled={create.isPending} /> : null}
         <label className="grid gap-1 text-sm sm:col-span-2">{t`Staff note`}<textarea className="desk-input" maxLength={5000} value={note} onChange={(event) => setNote(event.target.value)} /></label>
@@ -121,7 +124,7 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
         label: house ? t`Create house booking` : single && !confirmation ? t`Review price` : single ? t`Confirm price and create booking` : t`Create booking`,
         disabled: !memberId && !house, disabledReason: t`Choose a member first.`,
         pending: create.isPending || previewing, pendingLabel: create.isPending ? t`Booking…` : t`Checking price…` }} /></div>
-      {create.data && "occurrences" in create.data ? <ul className="grid gap-2 text-sm" aria-label={t`Recurring booking results`}>{create.data.occurrences.map((row) => <li key={row.occurrence}>{row.occurrence}: {new Date(row.starts_at).toLocaleString(formatLocale())} — {row.booking_id ? bookingStatusLabel(row.status) : t`Conflict: ${ph({ detail: row.detail })}`}</li>)}</ul> : create.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Booking created.`}</LiveStatus> : null}
+      {create.data && "occurrences" in create.data ? <ul className="grid gap-2 text-sm" aria-label={t`Recurring booking results`}>{create.data.occurrences.map((row) => <li key={row.occurrence}>{row.occurrence}: {formatZonedDateTime(row.starts_at, zone)} — {row.booking_id ? bookingStatusLabel(row.status) : t`Conflict: ${ph({ detail: row.detail })}`}</li>)}</ul> : create.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Booking created.`}</LiveStatus> : null}
     </form>
   );
 }

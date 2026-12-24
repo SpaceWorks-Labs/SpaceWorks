@@ -1,6 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
+import { knownZone, wallTimeToIso } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 
 import { invalidatePaymentViews } from "./paymentsApi";
 import { organizationHoursKeys } from "./organizationHoursApi";
@@ -14,11 +16,6 @@ import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type OrganizationChoice = { organization_id: number; name: string; contacts: { member_id: number; name: string }[] };
-
-function iso(local: string) {
-  const date = new Date(local);
-  return local && !Number.isNaN(date.getTime()) ? date.toISOString() : "";
-}
 
 /**
  * Decision 223 P2 (`bookings.organization_bookings`): staff book a space for an organization's
@@ -53,8 +50,10 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
     },
   });
   const organization = choices.data?.find(row => row.organization_id === organizationId);
-  const startsAt = iso(start);
-  const endsAt = iso(end);
+  // Typed on the space's clock, whatever the browser's zone (decision 2306).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
+  const startsAt = wallTimeToIso(start, spaceZone) ?? "";
+  const endsAt = wallTimeToIso(end, spaceZone) ?? "";
   const ready = Boolean(organizationId && contactId && startsAt && endsAt && endsAt > startsAt);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -80,8 +79,8 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
           <option value={0}>{organization && !organization.contacts.length ? t`No member of this organization belongs to the space` : t`Select a contact`}</option>
           {organization?.contacts.map(row => <option key={row.member_id} value={row.member_id}>{row.name}</option>)}
         </select></label>
-      <label className="grid gap-1 text-sm">{t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={change => setStart(change.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={change => setEnd(change.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={change => setStart(change.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={change => setEnd(change.target.value)} /></label>
       <label className="grid gap-1 text-sm sm:col-span-2">{t`Staff note`}<textarea className="desk-input" maxLength={5000} value={note} onChange={change => setNote(change.target.value)} /></label>
     </fieldset> : null}
     <StaffBookingAvailability spaceId={space.id} start={start} end={end} refresh={create.isSuccess ? create.submittedAt : 0} />

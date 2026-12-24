@@ -14,7 +14,8 @@ export function useSpaceSwitches(makerspaceId: number, slug: string) {
   const same = parent.makerspace?.id === makerspaceId;
   const modules = bootstrap.data?.modules ?? (same ? parent.makerspace?.enabled_modules : undefined) ?? [];
   const features = bootstrap.data?.features ?? (same ? parent.makerspace?.enabled_features : undefined) ?? [];
-  return { modules, features, loading: bootstrap.isLoading };
+  const timeZone = bootstrap.data?.makerspace?.timezone ?? (same ? parent.makerspace?.timezone : undefined);
+  return { modules, features, timeZone, loading: bootstrap.isLoading };
 }
 
 /**
@@ -24,12 +25,12 @@ export function useSpaceSwitches(makerspaceId: number, slug: string) {
  */
 export function SpaceScope({ makerspaceId, slug, children }: { makerspaceId: number; slug: string; children: ReactNode }) {
   const parent = useContext(StaffListContext);
-  const { modules, features } = useSpaceSwitches(makerspaceId, slug);
+  const { modules, features, timeZone } = useSpaceSwitches(makerspaceId, slug);
   const same = parent.makerspace?.id === makerspaceId;
-  const key = JSON.stringify([modules, features]);
+  const key = JSON.stringify([modules, features, timeZone]);
   const value = useMemo(() => same && !slug ? parent : {
     ...parent, actions: same ? parent.actions : [],
-    makerspace: { id: makerspaceId, enabled_modules: modules, enabled_features: features },
+    makerspace: { id: makerspaceId, enabled_modules: modules, enabled_features: features, timezone: timeZone },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `modules` and `features` are rebuilt arrays each render; `key` is their JSON identity
   }, [parent, same, slug, makerspaceId, key]);
   return <StaffListContext.Provider value={value}>{children}</StaffListContext.Provider>;

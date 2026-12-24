@@ -1,7 +1,8 @@
 import { EventLinkToggle } from "../machine-event-use/EventLinkToggle";
-import { formatLocale } from "../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Dispatch, SetStateAction } from "react";
 import { ListRow, OverflowMenu, Pagination, StatusBadge } from "../../components/ui";
@@ -32,12 +33,13 @@ function bookingStatusOption(status: string): string {
   return ({ pending: t`Pending`, confirmed: t`Confirmed`, rejected: t`Rejected`, cancelled: t`Cancelled`, completed: t`Completed`, no_show: t`No-show` } as Record<string, string>)[status] ?? status;
 }
 
-function bookingTime(booking: Booking) {
-  const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
-  return format.format(new Date(booking.starts_at)) + " – " + format.format(new Date(booking.ends_at));
+function bookingTime(booking: Booking, zone?: string) {
+  return `${formatZonedDateTime(booking.starts_at, zone)} – ${formatZonedDateTime(booking.ends_at, zone)}`;
 }
 export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bookings, list, filters, setFilter, page, setPage, onAction }: Props) {
   const intakeOwner = useStaffIntakeOwners(makerspaceId);
+  // Bookings and the date filters read on the space's clock (decision 2306).
+  const zone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [, setParams] = useSearchParams();
   return <section aria-labelledby="space-bookings-title" className="grid gap-4">
     <div><h2 id="space-bookings-title" className="title-panel">{t`Bookings `}<span className="tabular-nums">({bookings.data?.count ?? 0})</span></h2>
@@ -56,13 +58,13 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
         <option value="">{t`All statuses`}</option>{["pending", "confirmed", "rejected", "cancelled", "completed", "no_show"].map(status =>
           <option key={status} value={status}>{bookingStatusOption(status)}</option>)}
       </select></label>
-      <label className="grid gap-1 text-sm">{t`Starts after`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.starts_at ?? ""} onChange={event => setFilter("starts_at", event.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{t`Ends before`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.ends_at ?? ""} onChange={event => setFilter("ends_at", event.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{zone ? t`Starts after (space time, ${ph({ zone })})` : t`Starts after`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.starts_at ?? ""} onChange={event => setFilter("starts_at", event.target.value)} /></label>
+      <label className="grid gap-1 text-sm">{zone ? t`Ends before (space time, ${ph({ zone })})` : t`Ends before`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.ends_at ?? ""} onChange={event => setFilter("ends_at", event.target.value)} /></label>
     </div>
     <QueryContent state={opsQueryState(bookings, "bookings")} isEmpty={bookings.data?.results.length === 0}
       empty={{ message: t`No matching bookings. Change the filters or create a booking.` }}>
       <div className="grid gap-3">{bookings.data?.results.map(booking => <article className="rounded-xl border border-line bg-panel" key={booking.id}>
-        <ListRow title={booking.name} identity={{ kind: "date", date: booking.starts_at }} meta={bookingTime(booking)}
+        <ListRow title={booking.name} identity={{ kind: "date", date: booking.starts_at, timeZone: zone }} meta={bookingTime(booking, zone)}
           right={<StatusBadge status={booking.status} label={opsStatusLabel(booking.status)} />} />
         <div className="grid gap-3 p-4">
           <div className="text-sm">{/* screens-01a F22: no empty links, and never the placeholder address of a house booking. */}

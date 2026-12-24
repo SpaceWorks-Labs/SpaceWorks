@@ -1,5 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { knownZone, wallTimeToIso } from "../../lib/format";
+import { StaffListContext } from "./StaffListContext";
 import type { BookableSpace, Booking } from "./bookingsApi";
 import { useEditBooking } from "./bookingToolsApi";
 import { CustomFormFields } from "../forms/CustomFormFields";
@@ -34,6 +36,8 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
   const noteChanged = note !== booking.note;
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  // The new time is typed on the space's clock, whatever the browser's zone (decision 2306).
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // 221(d)/226(d): a move that changes the plan term or needs more included hours answers 409 `price_changed`;
   // the fresh preview is shown and the digest goes back as `price_confirmation` on the next save.
@@ -58,7 +62,7 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
         edit.mutate({ kind: "details", ...(noteChanged ? { note } : {}), ...(answersChanged ? { custom_answers: answers } : {}) }, { onSuccess: () => setOpen(null) });
       } else {
         edit.mutate({
-          kind: "time", starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
+          kind: "time", starts_at: wallTimeToIso(start, spaceZone) ?? "", ends_at: wallTimeToIso(end, spaceZone) ?? "",
           ...(confirmation ? { price_confirmation: confirmation.price_confirmation } : {}),
         }, { onSuccess: () => { setConfirmation(null); setOpen(null); }, onError: (error) => setConfirmation(changedConfirmation(error)) });
       }
@@ -66,8 +70,8 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
       {open === "details" ? <><label className="grid gap-1 text-sm font-semibold text-ink">{t`Reservation note`}<textarea className="desk-input w-full min-w-0 font-normal" maxLength={5000} value={note} disabled={edit.isPending} onChange={(event) => setNote(event.target.value)} /></label>
         <CustomFormFields schema={space.custom_form} answers={answers} onChange={setAnswers} disabled={edit.isPending} errors={{ ...errors, ...customAnswerErrors(edit.error instanceof StructuredApiError ? edit.error.body.custom_answers : undefined) }} /></> : <>
         <p className="text-xs text-muted">{t({ id: "staff.bookings.moveRules", message: "Current rules and both cancellation cutoffs apply. Status stays the same. A changed price needs your confirmation. A paid charge is not changed: refund the difference in Money; to collect more, cancel this booking and book the new time." })}</p>
-        <div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold text-ink">{t`New start (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required disabled={edit.isPending} value={start} onChange={(event) => { setStart(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("starts_at") ? true : undefined} />{placed.on("starts_at") ? <span className="text-xs font-normal text-danger">{placed.on("starts_at")}</span> : null}</label>
-        <label className="grid gap-1 text-sm font-semibold text-ink">{t`New end (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required min={start} disabled={edit.isPending} value={end} onChange={(event) => { setEnd(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("ends_at") ? true : undefined} />{placed.on("ends_at") ? <span className="text-xs font-normal text-danger">{placed.on("ends_at")}</span> : null}</label></div>
+        <div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold text-ink">{spaceZone ? t`New start (space time, ${ph({ spaceZone })})` : t`New start (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required disabled={edit.isPending} value={start} onChange={(event) => { setStart(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("starts_at") ? true : undefined} />{placed.on("starts_at") ? <span className="text-xs font-normal text-danger">{placed.on("starts_at")}</span> : null}</label>
+        <label className="grid gap-1 text-sm font-semibold text-ink">{spaceZone ? t`New end (space time, ${ph({ spaceZone })})` : t`New end (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required min={start} disabled={edit.isPending} value={end} onChange={(event) => { setEnd(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("ends_at") ? true : undefined} />{placed.on("ends_at") ? <span className="text-xs font-normal text-danger">{placed.on("ends_at")}</span> : null}</label></div>
       </>}
       {open === "time" && confirmation ? <StaffPriceConfirmation confirmation={confirmation} approval={false} machine={space.kind === "machine"} /> : null}
       {edit.error ? <ErrorText message={confirmation ? t`The price changed with this move. Review it, then confirm to save the new time.` : bookingEditRefusalText(edit.error, placed.general)} /> : null}

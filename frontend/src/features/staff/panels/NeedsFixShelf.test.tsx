@@ -46,15 +46,16 @@ it("marks archived products that still have stock on the repair shelf", async ()
 });
 
 it("shows a refused scrap inside the dialog and forgets it on the next one (screens-02a F12)", async () => {
- request.mockImplementation(async (_path, init) => { if (init?.method === "POST") throw new Error("Stock changed. Reload."); return { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5 }] }; });
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ request.mockImplementation(async (_path, init) => { if (init?.method === "POST") throw new StructuredApiError(400, { detail: "Only 1 unit can be scrapped." }); return { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5 }] }; });
  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
  const open = async () => { fireEvent.click(await screen.findByRole("button", { name: "Actions for Multimeter" })); fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" })); return screen.getByRole("dialog"); };
  let dialog = await open();
  fireEvent.click(within(dialog).getByRole("button", { name: "Scrap" }));
- expect(await within(dialog).findByText("Stock changed. Reload.")).toBeInTheDocument();
+ expect(await within(dialog).findByText("Only 1 unit can be scrapped.")).toBeInTheDocument();
  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
  dialog = await open();
- expect(within(dialog).queryByText("Stock changed. Reload.")).toBeNull();
+ expect(within(dialog).queryByText("Only 1 unit can be scrapped.")).toBeNull();
 });
 
 it("scraps with the new count after a colleague changed the shelf (screens-02a-r2 F1)", async () => {
@@ -94,4 +95,36 @@ it("closes the scrap dialog and says why when fewer units are left than typed (s
  expect(await screen.findByText("The stock changed. The new numbers are shown; check and try again.")).toBeInTheDocument();
  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
  expect(screen.getByRole("spinbutton")).toHaveValue(2);
+});
+
+it("never scraps twice after a lost answer, even when the shelf was read again (screens-02a-r3 F1)", async () => {
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ let onShelf = 5; let online = true;
+ const row = () => ({ id: 4, name: "Drill", needs_fix_quantity: onShelf, available_quantity: 5, total_quantity: 5 + onShelf });
+ request.mockReset().mockImplementation(async (path, init) => {
+   if (init?.method === "POST") {
+     if (JSON.parse(String(init.body)).expected_needs_fix !== onShelf) throw new StructuredApiError(409, { code: "stale_count", detail: "Refresh and try again." });
+     onShelf -= 2; online = false; throw new TypeError("Failed to fetch");
+   }
+   if (!online && String(path).includes("id=4")) throw new TypeError("Failed to fetch");
+   return { count: 1, results: [row()] };
+ });
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+ render(<QueryClientProvider client={client}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: "2" } });
+ const scrap = () => {
+   fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
+   fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
+   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scrap" }));
+ };
+ scrap();
+ expect(await within(screen.getByRole("dialog")).findByText(/it will not be booked twice/)).toBeInTheDocument();
+ await screen.findByText("3 to fix");
+ online = true;
+ fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Scrap" }));
+ await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+ expect(onShelf).toBe(3);
+ expect(request.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init!.body)).expected_needs_fix)).toEqual([5, 5]);
+ expect(screen.getByRole("spinbutton")).toHaveValue(null);
+ expect(screen.getByRole("button", { name: "Repaired" })).toBeDisabled();
 });

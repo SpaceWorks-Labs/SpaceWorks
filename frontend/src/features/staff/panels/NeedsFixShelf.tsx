@@ -12,7 +12,7 @@ import { QuantityStepper } from "../QuantityStepper";
 import { type Makerspace, useStaffGet } from "./shared";
 import type { ProblemReportsNav } from "./ProblemReportsQueue";
 import { inventoryRefusalText } from "./inventoryRefusals";
-import { isStaleCount } from "./useStockWrites";
+import { isStaleCount, LostStockAnswer, useLostStockAnswers } from "./lostStockAnswer";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 
@@ -25,21 +25,30 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   const leaving = useStepBackPage(shelf, page, setPage);
   const [qty, setQty] = useState<Record<number, string>>({});
   const [scrapId, setScrapId] = useState<number | null>(null);
+  const send = useLostStockAnswers<ShelfItem>(makerspace.id);
   const act = useMutation({
-    mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) =>
-      staffRequest(`/admin/inventory/${item.id}/needs-fix`, {
+    mutationFn: ({ item, action, quantity }: { item: ShelfItem; action: "repair" | "scrap"; quantity: number }) => send(item.id,
+      { available_quantity: item.available_quantity, needs_fix_quantity: item.needs_fix_quantity },
+      { available_quantity: action === "repair" ? quantity : 0, needs_fix_quantity: -quantity },
+      expected => staffRequest<ShelfItem>(`/admin/inventory/${item.id}/needs-fix`, {
         method: "POST", body: JSON.stringify({ action, quantity,
-          expected_available: item.available_quantity, expected_needs_fix: item.needs_fix_quantity }),
-      }),
-    onSuccess: (_data, variables) => {
+          expected_available: expected.available_quantity, expected_needs_fix: expected.needs_fix_quantity }),
+      })),
+    onSuccess: ({ saved }, variables) => {
       setScrapId(null);
       const { item } = variables;
-      setQty(({ [item.id]: _done, ...rest }) => rest);
-      toast(variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`);
+      // After a lost answer the field stays empty: the remaining units must not be one more press away.
+      setQty(({ [item.id]: _done, ...rest }) => saved ? { ...rest, [item.id]: "" } : rest);
+      toast(saved ?? (variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`));
       invalidateInventoryViews(client, makerspace.id, makerspace.slug);
     },
     // screens-02a-r2 F1: load the new counts before the refusal is shown, so the next press sends them.
-    onError: error => isStaleCount(error) ? invalidateInventoryViews(client, makerspace.id, makerspace.slug) : undefined,
+    onError: (error, { item, quantity: pressed }) => {
+      const lost = error instanceof LostStockAnswer;
+      // The amount must not follow the row while the change may be saved, and must be typed again once the numbers moved.
+      if (lost) setQty(current => ({ ...current, [item.id]: error.now ? "" : String(pressed) }));
+      return lost || isStaleCount(error) ? invalidateInventoryViews(client, makerspace.id, makerspace.slug) : undefined;
+    },
   });
   const rows = shelf.data?.results ?? [];
   const link = useCrossLink();

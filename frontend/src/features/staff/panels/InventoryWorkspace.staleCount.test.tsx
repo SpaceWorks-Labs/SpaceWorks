@@ -77,3 +77,59 @@ it("moves units to the repair shelf after showing the new count", async () => {
   move();
   await waitFor(() => expect(sent("/needs-fix").at(-1)).toMatchObject({ action: "shelve", expected_available: 7 }));
 });
+
+/** The server saves the write, but its answer is lost. `then` is the stock the next read finds. */
+const loseAnswer = (then: typeof item, reads: "on" | "off" = "on") => {
+  let lost = false;
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "POST" && !lost) { lost = true; current = then; throw new TypeError("Failed to fetch"); }
+    if (lost && reads === "off" && path.includes("id=27")) throw new TypeError("Failed to fetch");
+    return answer(path, init);
+  });
+};
+async function correctByTwo() {
+  mount("?item=27&itemTab=stock");
+  fireEvent.change(await screen.findByLabelText("± Available"), { target: { value: "-2" } });
+  fireEvent.change(screen.getByLabelText("Adjustment reason"), { target: { value: "Recount" } });
+}
+const apply = () => fireEvent.click(screen.getByRole("button", { name: "Apply adjustment" }));
+
+it("clears a correction whose answer was lost when the stock shows it was saved (screens-02a-r3 F1)", async () => {
+  await correctByTwo();
+  loseAnswer({ ...item, available_quantity: 7 });
+  apply();
+  await waitFor(() => expect(screen.getByLabelText("± Available")).toHaveValue(0));
+  expect(sent("/adjust-quantity")).toHaveLength(1);
+  expect(screen.queryByText("Failed to fetch")).not.toBeInTheDocument();
+});
+
+it("asks to look first when the stock cannot tell whether the correction was saved (screens-02a-r3 F1)", async () => {
+  await correctByTwo();
+  loseAnswer({ ...item, available_quantity: 6 });
+  apply();
+  expect(await screen.findByText(/^The answer was lost\. Before: 9 available.*Now: 6 available.*check before you enter it again\.$/)).toBeInTheDocument();
+  expect(screen.getByLabelText("± Available")).toHaveValue(0);
+});
+
+it("repeats a correction with the counts of the first press while the stock cannot be read (screens-02a-r3 F1)", async () => {
+  await correctByTwo();
+  loseAnswer({ ...item, available_quantity: 7 }, "off");
+  apply();
+  expect(await screen.findByText(/it will not be booked twice/)).toBeInTheDocument();
+  staffRequest.mockImplementation(answer);
+  apply();
+  await waitFor(() => expect(screen.getByLabelText("± Available")).toHaveValue(0));
+  expect(sent("/adjust-quantity").map(body => body.expected_available)).toEqual([9, 9]);
+});
+
+it("empties the amount of a move to the repair shelf that may be saved (screens-02a-r3 F1)", async () => {
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Actions for Drill" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /repair shelf/i }));
+  const dialog = await screen.findByRole("dialog", { name: "Move to repair shelf" });
+  loseAnswer({ ...item, available_quantity: 6 });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Move to repair shelf" }));
+  expect(await within(dialog).findByText(/check before you enter it again/)).toBeInTheDocument();
+  expect(within(dialog).getByRole("spinbutton")).toHaveValue(null);
+  expect(within(dialog).getByRole("button", { name: "Move to repair shelf" })).toBeDisabled();
+});

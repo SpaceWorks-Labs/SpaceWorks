@@ -9,10 +9,11 @@ import { planArea, planFeature, planModule, type Plan } from "./modulePlans";
 import { ModulesToolbar, type ViewMode } from "./ModulesToolbar";
 import type { useModuleSwitches } from "./useModuleSwitches";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import type { LimitedStaff } from "../units/limitRelease";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
-export function ModulesBody({ areas, roles, switches }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches }) {
+export function ModulesBody({ areas, roles, switches, limitedStaff }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; limitedStaff?: LimitedStaff }) {
   const [view, setView] = useState<ViewMode>("area");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StateFilter>("all");
@@ -30,8 +31,8 @@ export function ModulesBody({ areas, roles, switches }: { areas: AreaModel[]; ro
   const submit = async (plan: Plan) => { if (plan.confirm) setPending(plan); else await switches.apply(plan); };
   const actions = {
     busy: switches.busy,
-    onToggle: (card: CardModel, on: boolean) => { if (cardState(card) !== "locked") void submit(planModule(areas, card, on)); },
-    onFeature: (_card: CardModel, feature: FeatureModel, on: boolean) => void submit(planFeature(areas, feature, on)),
+    onToggle: (card: CardModel, on: boolean) => { if (cardState(card) !== "locked") void submit(planModule(areas, card, on, limitedStaff)); },
+    onFeature: (_card: CardModel, feature: FeatureModel, on: boolean) => void submit(planFeature(areas, feature, on, limitedStaff)),
   };
   const shown = view === "role" && role ? areasForRole(areas, role) : areas;
   const visible = shown.map(area => ({ area, cards: area.cards.map(card => ({ card, ...matches(card, query, filter, switches.touched) })).filter(item => item.show) }))
@@ -61,7 +62,7 @@ export function ModulesBody({ areas, roles, switches }: { areas: AreaModel[]; ro
     {visible.length === 0 ? <p className="rounded-control border border-line bg-panel p-4 text-sm text-muted">{searching ? t`Nothing matches this search and filter.` : t`Nothing here yet.`}</p> : null}
     {visible.map(({ area, cards }) => <AreaSection key={area.key} area={area} cards={cards.map(item => item.card)} actions={actions} names={names}
       opened={new Set([...opened, ...(searching ? viaFeature : [])])} onOpen={toggleOpen}
-      onBulk={view === "area" ? (target, on) => void submit(planArea(areas, target, on)) : undefined} />)}
+      onBulk={view === "area" ? (target, on) => void submit(planArea(areas, target, on, limitedStaff)) : undefined} />)}
     <ModuleConfirm confirm={pending?.confirm ?? null} pending={switches.busy} onCancel={() => setPending(null)}
       onConfirm={() => { const plan = pending; setPending(null); if (plan) void switches.apply(plan); }} />
   </div>;

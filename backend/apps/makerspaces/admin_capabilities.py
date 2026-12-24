@@ -74,6 +74,11 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         widget=CapabilityMatrixWidget,
     )
 
+    confirm_staff_limits = forms.BooleanField(
+        required=False, label="Lift the limits on staff",
+        help_text="Tick only when a change above switches off unit or grouping limits: the staff they confine will then see "
+                  "every member. Saving without it names those people.")
+
     class Meta(ImageMakerspaceAdminForm.Meta):
         exclude = ("enabled_modules", "enabled_features")
 
@@ -160,6 +165,17 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         self.instance.enabled_modules = modules
         self.instance.enabled_features = features
         return values
+
+    def clean(self):
+        cleaned = super().clean()
+        if "capabilities" in self.cleaned_data and not self.cleaned_data.get("confirm_staff_limits"):
+            from apps.makerspaces.staff_limit_release import message, staff_released
+            names = staff_released(
+                self.instance.pk, (self.capability_before["modules"], self.capability_before["features"]),
+                (self.instance.enabled_modules, self.instance.enabled_features))
+            if names:
+                self.add_error("confirm_staff_limits", message(names))
+        return cleaned
 
 
 class MakerspaceCapabilityAdminMixin(MakerspaceCapabilityPurgeAdminMixin, MakerspaceSecurityAdminMixin):

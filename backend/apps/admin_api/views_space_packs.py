@@ -11,6 +11,8 @@ from apps.makerspaces.space_pack_export import export_pack
 from apps.makerspaces.space_pack_services import (
     apply_pack, authorized_space, preview_pack, save_profile,
 )
+from apps.makerspaces.staff_limit_release import staff_limits_confirmed
+from apps.makerspaces.switch_off_guards import require_switch_authority
 from .serializers_space_packs import (
     PackErrorSerializer, PackImportSerializer, PackPreviewSerializer,
     PackProfileSerializer, SpacePackSerializer,
@@ -44,14 +46,16 @@ class SpacePackView(PackExceptionMixin, APIView):
                    request=PackImportSerializer, responses={200: PackPreviewSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         makerspace = authorized_space(request.user, makerspace_id)
+        require_switch_authority(request.user, makerspace.pk)
         serializer = PackImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         if values["dry_run"]:
             result = preview_pack(request.user, makerspace, values["pack"])
         else:
-            result = apply_pack(request.user, makerspace, values["pack"],
-                                base_checksum=values.get("base_checksum"))
+            with staff_limits_confirmed(values["confirm_staff_limits"]):
+                result = apply_pack(request.user, makerspace, values["pack"],
+                                    base_checksum=values.get("base_checksum"))
         return Response(result)
 
 

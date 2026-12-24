@@ -35,6 +35,8 @@ from apps.makerspaces.module_install import (
 )
 from apps.makerspaces.module_profiles import PROFILES
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.staff_limit_release import limited_staff_names, staff_limits_confirmed
+from apps.makerspaces.switch_off_guards import require_switch_authority
 from apps.openapi_errors import errors
 
 class ModuleActionSerializer(serializers.Serializer):
@@ -45,6 +47,11 @@ class ModuleActionSerializer(serializers.Serializer):
     """
 
     key = serializers.CharField(max_length=64)
+
+
+class ModuleUninstallSerializer(ModuleActionSerializer):
+    confirm_staff_limits = serializers.BooleanField(
+        default=False, help_text="Set true once a person agreed that limited staff will see every member (decision 2200).")
 
 
 class ModuleUninstallPrecheckSerializer(serializers.Serializer):
@@ -147,6 +154,7 @@ class ModuleGroupListView(APIView):
                 "groups": _groups(request.user, makerspace),
                 "feature_locks": feature_locks(),
                 "feature_requirements": feature_requirements(),
+                "limited_staff": limited_staff_names(makerspace, request.user),
                 # TOMBSTONED_APPS is a deployment decision: the superadmin's alone.
                 "deployment": deployment_app_status() if is_platform_superadmin(request.user) else None,
                 # The real /control/ URL (reverse on the admin site), never composed by the client.
@@ -188,6 +196,7 @@ class ModuleInstallView(APIView):
     )
     def post(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id)
+        require_switch_authority(request.user, makerspace.pk)
         serializer = ModuleActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if not may_install(request.user, makerspace, serializer.validated_data["key"]):
@@ -216,6 +225,7 @@ class ModuleUninstallView(APIView):
         makerspace = _makerspace(request.user, makerspace_id)
         if not may_uninstall(request.user, makerspace):
             raise PermissionDenied()
+        require_switch_authority(request.user, makerspace.pk)
         serializer = ModuleActionSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         try:
@@ -233,24 +243,27 @@ class ModuleUninstallView(APIView):
             "reinstalling restores every surface. Destroying the data is a separate, "
             "irreversible step available to a platform superadmin through the module purge surface."
         ),
-        request=ModuleActionSerializer,
+        request=ModuleUninstallSerializer,
         responses={
             200: OpenApiResponse(ModuleUninstallResultSerializer, description="Keys uninstalled."),
             400: OpenApiResponse(description="Core module, or required by an installed module."),
             409: OpenApiResponse(ErrorSerializer, description=(
-                "Switch-off blocked by `tagout_open`, `pauses_active`, or `machine_sessions_open`."
+                "Switch-off blocked by `tagout_open`, `pauses_active`, or `machine_sessions_open`, or "
+                "`staff_limits_confirmation_required` (send `confirm_staff_limits` once a person agreed)."
             )),
             **_ERRORS,
         },
     )
     def post(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id)
-        serializer = ModuleActionSerializer(data=request.data)
+        serializer = ModuleUninstallSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if not may_uninstall(request.user, makerspace):
             raise PermissionDenied()
+        require_switch_authority(request.user, makerspace.pk)
         try:
-            removed = _apply_module_change(uninstall_module, makerspace, serializer.validated_data["key"], request.user)
+            with staff_limits_confirmed(serializer.validated_data["confirm_staff_limits"]):
+                removed = _apply_module_change(uninstall_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except ValidationError as exc:

@@ -1,9 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import type { AreaModel, CardModel, FeatureModel } from "./moduleModel";
+import { LIMIT_SWITCHES, limitReleaseText, type LimitedStaff, type LimitKind } from "../units/limitRelease";
 
 export type Step =
-  | { kind: "module"; key: string; action: "install" | "uninstall"; restore?: string[] }
-  | { kind: "features"; add?: string[]; remove?: string[] };
+  | { kind: "module"; key: string; action: "install" | "uninstall"; restore?: string[]; confirmStaffLimits?: true }
+  | { kind: "features"; add?: string[]; remove?: string[]; confirmStaffLimits?: true };
 export type Confirm = { title: string; message: string; lines: string[]; confirmLabel: string; tone?: "danger" };
 export type Plan = { steps: Step[]; confirm: Confirm | null; summary: string; touched: string[] };
 
@@ -39,13 +40,28 @@ export function offOrder(areas: AreaModel[], roots: string[]): string[] {
   return out;
 }
 
+/** The limits on staff that stop applying once these modules or features go off (Membership carries both). */
+function liftedLimits(areas: AreaModel[], modules: string[], features: string[]): LimitKind[] {
+  const on = new Set(allFeatures(areas).filter(feature => feature.on).map(feature => feature.key));
+  return (Object.keys(LIMIT_SWITCHES) as LimitKind[]).filter(kind => LIMIT_SWITCHES[kind].every(key => on.has(key))
+    && (modules.includes("membership") || LIMIT_SWITCHES[kind].some(key => features.includes(key))));
+}
+
+/** Decision 2200: a plan that lifts a limit on staff says who gains access first, and only then may it tell the server so. */
+function askAboutLimits(areas: AreaModel[], plan: Plan, order: string[], limited?: LimitedStaff): Plan {
+  const lifted = liftedLimits(areas, order, []);
+  if (!lifted.length || !plan.confirm) return plan;
+  return { ...plan, confirm: { ...plan.confirm, tone: "danger", message: `${limitReleaseText(lifted, limited)} ${plan.confirm.message}` },
+    steps: plan.steps.map(step => step.kind === "module" && step.key === "membership" ? { ...step, confirmStaffLimits: true } : step) };
+}
+
 const uninstallStep = (areas: AreaModel[], key: string): Step => {
   const card = find(areas, key);
   return { kind: "module", key, action: "uninstall",
     restore: card ? [...onFeatures(card), ...featuresNeedingModule(areas, key, card).map(feature => feature.key)] : [] };
 };
 
-export function planModule(areas: AreaModel[], card: CardModel, turnOn: boolean): Plan {
+export function planModule(areas: AreaModel[], card: CardModel, turnOn: boolean, limited?: LimitedStaff): Plan {
   const row = card.row!;
   if (turnOn) {
     const extra = row.pulls_in;
@@ -59,13 +75,13 @@ export function planModule(areas: AreaModel[], card: CardModel, turnOn: boolean)
   const hidden = [...onFeatures(card), ...elsewhere.map(feature => feature.key)];
   const lines = [...dependents.map(key => t`${ph({ labelOf: labelOf(areas, key) })} (needs ${ph({ cardLabel: card.label })})`),
     ...card.features.filter(feature => feature.on).map(feature => feature.label), ...new Set(elsewhere.map(feature => feature.label))];
-  return { steps: order.map(key => uninstallStep(areas, key)), touched: order, summary: t`${ph({ cardLabel: card.label })} switched off.`,
+  return askAboutLimits(areas, { steps: order.map(key => uninstallStep(areas, key)), touched: order, summary: t`${ph({ cardLabel: card.label })} switched off.`,
     confirm: dependents.length || hidden.length ? { title: t`Switch off ${ph({ cardLabel: card.label })}?`, confirmLabel: t`Switch off`,
       message: dependents.length ? t`${ph({ cardLabel: card.label })} is needed by other areas, which switch off with it. Their features are hidden too. Nothing is deleted.`
-        : t`These features are hidden while ${ph({ cardLabel: card.label })} is off. Nothing is deleted.`, lines } : null };
+        : t`These features are hidden while ${ph({ cardLabel: card.label })} is off. Nothing is deleted.`, lines } : null }, order, limited);
 }
 
-export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: boolean): Plan {
+export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: boolean, limited?: LimitedStaff): Plan {
   const summary = turnOn ? t`${ph({ featureLabel: feature.label })} switched on.` : t`${ph({ featureLabel: feature.label })} switched off.`;
   if (!turnOn) {
     // Dependents go first, in the same save: the server refuses a list that keeps a feature without its prerequisite.
@@ -75,6 +91,14 @@ export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: b
       return { steps: [{ kind: "features", remove }], touched: remove, summary,
         confirm: { title: t`Switch off Inventory?`, confirmLabel: t`Switch off`, lines: dependents.map(row => row.label),
           message: t`Borrowing, self-checkout, the kiosk and the other Inventory features are hidden. Nothing is deleted.` } };
+    }
+    if (Object.values(LIMIT_SWITCHES).some(keys => keys.includes(feature.key))) {
+      const lifted = liftedLimits(areas, [], remove);
+      const kept = dependents.length ? t`These features need ${ph({ featureLabel: feature.label })}, so they switch off with it. Nothing is deleted.`
+        : t`The limits you saved are kept for when you switch this back on.`;
+      return { steps: [{ kind: "features", remove, ...(lifted.length ? { confirmStaffLimits: true } : {}) }], touched: remove, summary,
+        confirm: { title: t`Switch off ${ph({ featureLabel: feature.label })}?`, confirmLabel: t`Switch off`, tone: "danger",
+          lines: dependents.map(row => row.label), message: [limitReleaseText(lifted, limited), kept].filter(Boolean).join(" ") } };
     }
     return { steps: [{ kind: "features", remove }], touched: remove, summary,
       confirm: dependents.length ? { title: t`Switch off ${ph({ featureLabel: feature.label })}?`, confirmLabel: t`Switch off`, lines: dependents.map(row => row.label),
@@ -103,7 +127,7 @@ export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: b
     message: t`${ph({ featureLabel: feature.label })} needs these too. They switch on with it.`, lines: [...extra, ...pulled.map(key => labelOf(areas, key))] } };
 }
 
-export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean): Plan {
+export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean, limited?: LimitedStaff): Plan {
   const open = area.cards.filter(card => card.row && !card.lock);
   const keys = open.filter(card => card.on !== turnOn).map(card => card.key);
   const skipped = area.cards.filter(card => card.row && card.lock && card.on !== turnOn).length;
@@ -112,10 +136,10 @@ export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean): 
   const lines = ordered.map(key => labelOf(areas, key));
   const label = area.label;
   const count = ordered.length;
-  return { steps, touched: ordered, summary: turnOn ? t`${label}: ${count} switched on.` : t`${label}: ${count} switched off.`,
+  return askAboutLimits(areas, { steps, touched: ordered, summary: turnOn ? t`${label}: ${count} switched on.` : t`${label}: ${count} switched off.`,
     confirm: { title: turnOn ? t`Switch on everything in ${label}?` : t`Switch off everything in ${label}?`, confirmLabel: turnOn ? t`Switch all on` : t`Switch all off`,
       message: (turnOn ? t`These switch on.` : t`These switch off and their features are hidden. Nothing is deleted.`) + (skipped ? ` ${t`${skipped} locked switches stay as they are.`}` : ""),
-      lines } };
+      lines } }, turnOn ? [] : ordered, limited);
 }
 
 /** The steps that undo `steps`, in reverse; switching a module back on also restores the features it had. */

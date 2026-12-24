@@ -11,7 +11,7 @@ from apps.audit import services as audit
 # /control/ form fields that are not settings: the capability matrix audits itself as
 # `makerspace.capabilities_changed`, and image uploads/clears go through the image mixin.
 _CONTROL_NON_SETTING_FIELDS = frozenset(
-    {"capabilities", "logo_upload", "clear_logo", "cover_upload", "clear_cover"}
+    {"capabilities", "confirm_staff_limits", "logo_upload", "clear_logo", "cover_upload", "clear_cover"}
 )
 
 

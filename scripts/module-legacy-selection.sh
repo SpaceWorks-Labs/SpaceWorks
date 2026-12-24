@@ -79,7 +79,7 @@ module_legacy_change_one() {
         fi
       else
         if result="$(${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management \
-          python manage.py uninstall_module "${keys[$i]}" --makerspace "$slug" 2>&1)"; then
+          python manage.py uninstall_module "${keys[$i]}" --makerspace "$slug" ${MODULE_CONFIRM_STAFF_LIMITS:+--confirm-staff-limits} 2>&1)"; then
           say "Disabled ${keys[i]} for $slug; its data is retained."; orig[i]=" "; changed=1
         elif [[ "$pass" == 2 ]]; then
           module_warn "Kept ${keys[$i]} for $slug: $result"

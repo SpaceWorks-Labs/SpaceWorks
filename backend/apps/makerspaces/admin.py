@@ -113,7 +113,7 @@ class MakerspaceAdmin(
         ),
         (
             "Capabilities",
-            {"fields": ("capabilities",)},
+            {"fields": ("capabilities", "confirm_staff_limits")},
         ),
         (
             "Public images",

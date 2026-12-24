@@ -16,9 +16,10 @@ export type PackProfile = { id: number; name: string; pack: SpacePack };
 type ProfilePage = { count: number; next: string | null; previous: string | null; results: PackProfile[] };
 
 export const exportSpacePack = (id: number) => staffRequest<SpacePack>(`/admin/makerspace/${id}/space-pack`);
-export const importSpacePack = (id: number, pack: SpacePack, baseChecksum?: string) =>
+export const importSpacePack = (id: number, pack: SpacePack, baseChecksum?: string, confirmStaffLimits = false) =>
   staffRequest<PackPreview>(`/admin/makerspace/${id}/space-pack`, {
-    method: "POST", body: JSON.stringify({ pack, dry_run: !baseChecksum, ...(baseChecksum ? { base_checksum: baseChecksum } : {}) }),
+    method: "POST", body: JSON.stringify({ pack, dry_run: !baseChecksum, ...(baseChecksum ? { base_checksum: baseChecksum } : {}),
+      ...(confirmStaffLimits ? { confirm_staff_limits: true } : {}) }),
   });
 export const listPackProfiles = (page = 1) => staffRequest<ProfilePage>(`/admin/space-pack-profiles?page=${page}`);
 export const savePackProfile = (name: string, pack: SpacePack) => staffRequest<PackProfile>("/admin/space-pack-profiles", {

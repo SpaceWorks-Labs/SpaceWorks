@@ -11,6 +11,9 @@ from .list_modules import resolve_makerspace
 from apps.makerspaces.module_install import ModuleInstallError
 from apps.makerspaces.setup_area_application import apply_areas, SettingsCreatedDuringLock
 from apps.makerspaces.setup_areas import area_status, active_areas
+from apps.makerspaces.staff_limit_release import (
+    StaffLimitsConfirmationRequired, confirmation_refusal, staff_limits_confirmed,
+)
 
 
 class Command(BaseCommand):
@@ -21,6 +24,8 @@ class Command(BaseCommand):
         parser.add_argument("--actor", default=None)
         parser.add_argument("--answers-json", choices=("-",))
         parser.add_argument("--status", action="store_true")
+        parser.add_argument("--confirm-staff-limits", action="store_true",
+                            help="Agree that staff limited to a unit or grouping will see every member.")
         parser.add_argument("--deployment-edition", action="store_true")
 
     def handle(self, *args, **options):
@@ -56,12 +61,15 @@ class Command(BaseCommand):
             answers = json.loads(raw)
             while True:
                 try:
-                    apply_areas(actor, space, answers)
+                    with staff_limits_confirmed(options["confirm_staff_limits"]):
+                        apply_areas(actor, space, answers)
                     break
                 except SettingsCreatedDuringLock:
                     # atomic() rolled back and released the makerspace lock. Retry
                     # now that the settings row exists, acquiring it first.
                     continue
+        except StaffLimitsConfirmationRequired as exc:
+            raise CommandError(confirmation_refusal(exc)) from exc
         except (ValueError, DjangoValidationError, APIException, ModuleInstallError) as exc:
             raise CommandError(str(exc)) from exc
         self.stdout.write(self.style.SUCCESS(f"Applied setup areas for {space.slug}; all module data retained."))

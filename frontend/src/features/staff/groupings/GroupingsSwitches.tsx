@@ -4,9 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorText, SettingsRow } from "../../../components/ui";
 import { changeFeatures } from "../modules/useModuleSwitches";
-
-export const GROUPINGS_SWITCH = "membership.groupings";
-export const GROUPING_SCOPED_STAFF_SWITCH = "membership.grouping_scoped_staff";
+import { GROUPING_SCOPED_STAFF_SWITCH, GROUPINGS_SWITCH, limitReleaseText, useLimitedStaff } from "../units/limitRelease";
 
 type Space = { id: number; enabled_features?: string[] };
 
@@ -16,6 +14,7 @@ export function GroupingsSwitches({ space }: { space: Space }) {
   const features = space.enabled_features ?? [];
   const on = features.includes(GROUPINGS_SWITCH);
   const scopedOn = features.includes(GROUPING_SCOPED_STAFF_SWITCH);
+  const limitedStaff = useLimitedStaff(space.id, scopedOn);
   // UX-B: switching either off widens what grouping-limited staff see, so it is confirmed with that consequence.
   const [confirmOff, setConfirmOff] = useState<string | null>(null);
   const update = useMutation({
@@ -26,12 +25,17 @@ export function GroupingsSwitches({ space }: { space: Space }) {
       void client.invalidateQueries({ queryKey: ["makerspaces"] });
       void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
       void client.invalidateQueries({ queryKey: ["groupings", space.id] });
+      void client.invalidateQueries({ queryKey: ["modules", space.id] });
     },
   });
   const apply = (key: string, checked: boolean) => {
     const remove = key === GROUPINGS_SWITCH ? [key, GROUPING_SCOPED_STAFF_SWITCH] : [key];
-    update.mutate(checked ? { add: [key] } : { remove });
+    update.mutate(checked ? { add: [key] } : { remove, confirmStaffLimits: true });
   };
+  const effect = scopedOn ? limitReleaseText(["groupings"], limitedStaff) : "";
+  const kept = confirmOff === GROUPINGS_SWITCH
+    ? t`Grouping values, smart groups and every staff grouping limit stop applying. The dimensions and values are kept for when you switch it back on.`
+    : t`The limits you saved are kept for when you switch this back on.`;
   const box = (key: string, checked: boolean, label: string) => <label className="flex min-h-11 items-start gap-3 text-sm text-ink">
     <input type="checkbox" className="mt-0.5 h-5 w-5 accent-accent" checked={checked} disabled={update.isPending}
       onChange={event => { if (event.target.checked) apply(key, true); else setConfirmOff(key); }} /><span className="font-semibold">{label}</span></label>;
@@ -45,9 +49,7 @@ export function GroupingsSwitches({ space }: { space: Space }) {
     {update.error && !confirmOff ? <ErrorText message={update.error.message} /> : null}
     <ConfirmDialog open={confirmOff !== null} tone="danger" confirmLabel={t`Switch off`} pending={update.isPending} error={update.error}
       title={confirmOff === GROUPINGS_SWITCH ? t`Switch off member groupings?` : t`Switch off grouping limits on staff?`}
-      message={confirmOff === GROUPINGS_SWITCH
-        ? t`Grouping values, smart groups and every staff grouping limit stop applying. Staff limited to a grouping will see all members. The dimensions and values are kept for when you switch it back on.`
-        : t`Staff limited to grouping values will see all members again. Their saved limits are kept for when you switch it back on.`}
+      message={effect ? `${effect} ${kept}` : kept}
       onCancel={() => { setConfirmOff(null); update.reset(); }} onConfirm={() => { if (confirmOff) apply(confirmOff, false); }} />
   </>;
 }

@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
 import type { SettingsLayoutSection } from "../../../components/layouts";
 import { capabilityOn } from "../../../lib/features";
-import { UnitSwitchesSettings, UNITS_SWITCH } from "./UnitSwitchesSettings";
+import { UNITS_SWITCH } from "./limitRelease";
+import { UnitSwitchesSettings } from "./UnitSwitchesSettings";
+import { WholeSpaceFieldset } from "./unitLimit";
 import { UnitsSettings } from "./UnitsSettings";
 
 type Space = { id: number; enabled_modules?: string[]; enabled_features?: string[] };
@@ -16,7 +18,7 @@ export function unitsSettingsSections(space: Space, canManageMakerspace: boolean
   return [{ id: "units", title: t`Member units`,
     description: t`Districts, chapters or branches inside this space, and staff who work with one unit only.`,
     rows: <>
-      <UnitSwitchesSettings key={`switches-${space.id}`} space={space} />
+      <WholeSpaceFieldset makerspaceId={space.id}><UnitSwitchesSettings key={`switches-${space.id}`} space={space} /></WholeSpaceFieldset>
       {capabilityOn(space, UNITS_SWITCH) ? <div className="pt-4"><UnitsSettings key={space.id} makerspaceId={space.id} canManage /></div> : null}
     </> }];
 }

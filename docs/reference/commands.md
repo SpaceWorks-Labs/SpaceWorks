@@ -71,6 +71,7 @@ Run as the install owner from the install directory.
 | `scripts/apply-settings.sh` | Apply an edited `.env` without changing release. `--control-plane on\|off [--allow-cidrs "..."] [--tunnel-port N]` |
 | `scripts/switch-services.sh` | Move the database, Redis, storage or email outside or back |
 | `scripts/backup-now.sh` | Make one encrypted whole-platform backup now |
+| `scripts/recover-superadmin.sh <username> [--yes]` | Let a superadmin who lost the authenticator and the recovery codes sign in again |
 | `scripts/uninstall.sh` | Uninstall |
 | `scripts/spaceworks-compose.sh` | Compose wrapper for the install (`bundled` or outside-database shapes, `--profile tls`) |
 
@@ -90,9 +91,9 @@ Use the full, resolved path to the install directory.
 | Command | Purpose |
 | --- | --- |
 | `setup_instance` | Create the first superadmin and makerspace |
-| `list_modules`, `install_module <key>`, `uninstall_module <key>` | Show or switch modules for a space (`--makerspace <slug>`). Uninstall keeps data |
+| `list_modules`, `install_module <key>`, `uninstall_module <key>` | Show or switch modules for a space (`--makerspace <slug>`). Uninstall keeps data. Uninstalling a module that lifts a unit or grouping limit on staff names them and needs `--confirm-staff-limits` |
 | `purge_module_data <key>` | Delete an uninstalled module's data (`--list`, `--makerspace`); superadmin, irreversible |
-| `apply_setup_areas` | Apply areas and settings from the installer (reads stdin) |
+| `apply_setup_areas` | Apply areas and settings from the installer (reads stdin). Turning Membership off while staff are limited to a unit or grouping names them and needs `--confirm-staff-limits` (`MODULE_CONFIRM_STAFF_LIMITS=1` for the scripts) |
 | `reconcile_selfhost_domains` | Promote self-host custom domains to Verified |
 | `recompute_storage` | Recompute per-space storage usage |
 | `seed_demo`, `seed_showcase`, `seed_e2e` | Demo and test data. Refused on production databases |
@@ -103,7 +104,7 @@ Use the full, resolved path to the install directory.
 | --- | --- |
 | `reset_mfa <username> --reason "..."` | Reset one person's two-step sign-in |
 | `staff_mfa_readiness` | List elevated accounts with no second factor |
-| `recover_superadmin <username>` | Recover a superadmin (`--reset-mfa`, `--password`) |
+| `recover_superadmin <username>` | Let a superadmin who lost every second factor sign in again: prints a one-time link (`--yes` skips the question). Right after a disaster restore it prints a new password instead (`--password`) |
 | `set_login_methods` | Change install-time MFA and built-in provider choices (`--mfa on\|off`, `--providers google,apple,github,clerk`) |
 | `configure_social_auth` | Set Google client IDs |
 | `login_security` | `--list`, `--allow <cidr>`, `--unblock <ip\|all>` platform IP access |
@@ -118,7 +119,10 @@ Use the full, resolved path to the install directory.
 | `fetch_offsite_archive` | Fetch and verify an archive from an offsite destination |
 | `extract_space_restore_point` | Extract one space from a whole-platform archive |
 | `import_backup_archive`, `preflight_backup_import` | Import and check an archive |
-| `export_portable_tenant_dump`, `import_portable_tenant_dump`, `export_tenant_migration_archive` | Tenant move tools |
+| `scripts/move-space.sh key`, `scripts/move-space.sh import <file> --sha256 <code>` | Receive a space from another server. See [Move a space](../how-to/move-a-space.md) |
+| `import_portable_tenant_dump` | The import that `move-space.sh` runs. It takes the file from the **Self-host moves** screen |
+| `export_portable_tenant_dump` | A complete encrypted copy of one space as a PostgreSQL dump with its files, to keep or to open with your own tools. **Not for a move:** the import refuses it |
+| `export_tenant_migration_archive` | The move format, locked to this server's own platform key. Another server cannot open it; export from the **Self-host moves** screen |
 | `import_portable_tenant_dump --retry <import number>` | Finish a tenant import that stopped after it created the space, from the same archive |
 | `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate; earlier archives can then no longer retire the space |
 | `rls_status`, `rls_sync` | Row-level security mode and policies |

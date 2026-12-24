@@ -108,7 +108,7 @@ module_change_one() {
     document="${document%\}},\"enable_area_features\":true}"
   fi
   printf '%s\n' "$document" | ${COMPOSE[@]+${COMPOSE[@]+"${COMPOSE[@]}"}} run --rm --no-deps -T backend --role management \
-    python manage.py apply_setup_areas --makerspace "$slug" --answers-json - \
+    python manage.py apply_setup_areas --makerspace "$slug" --answers-json - ${MODULE_CONFIRM_STAFF_LIMITS:+--confirm-staff-limits} \
     || { module_warn "Area changes failed for $slug; transaction rolled back."; return 1; }
   MODULE_AREAS_APPLIED=1
   echo 'Areas applied; module data is retained. Adjust settings later in the staff console.'

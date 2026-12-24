@@ -14,7 +14,8 @@ const patches = () => staffRequest.mock.calls.filter(([, init]) => init?.method 
 
 beforeEach(() => {
   staffRequest.mockReset();
-  staffRequest.mockImplementation(async (path: string) => String(path).endsWith("grouping-dimensions") ? { dimensions: [dimension], scoped_dimension_ids: [] } : String(path).endsWith("smart-groups") ? [] : { features_version: "v1" });
+  staffRequest.mockImplementation(async (path: string) => String(path).endsWith("grouping-dimensions") ? { dimensions: [dimension], scoped_dimension_ids: [] } : String(path).endsWith("smart-groups") ? []
+    : String(path).endsWith("/modules") ? { groups: [], limited_staff: { units: [], groupings: ["Ravi"] } } : { features_version: "v1" });
 });
 
 describe("groupings switches (UX-B 1.0.0)", () => {
@@ -22,11 +23,11 @@ describe("groupings switches (UX-B 1.0.0)", () => {
     wrap(<GroupingsSwitches space={{ id: 7, enabled_features: ["membership.groupings", "membership.grouping_scoped_staff"] }} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Use member groupings" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Staff limited to a grouping will see all members/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^1 staff member limited to a grouping will see the personal details of every member\. Who gains access: Ravi\./)).toBeInTheDocument();
     expect(patches()).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch off" }));
     await waitFor(() => expect(patches()).toHaveLength(1));
-    expect(JSON.parse(String(patches()[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.groupings", "membership.grouping_scoped_staff"] });
+    expect(JSON.parse(String(patches()[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.groupings", "membership.grouping_scoped_staff"], confirm_staff_limits: true });
   });
   it("Cancel leaves the switch on and sends nothing", async () => {
     wrap(<GroupingsSwitches space={{ id: 7, enabled_features: ["membership.groupings"] }} />);

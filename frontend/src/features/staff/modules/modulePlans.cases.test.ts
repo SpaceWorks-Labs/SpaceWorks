@@ -165,3 +165,40 @@ describe("inverse", () => {
   it("adds no feature step when there was nothing to restore", () => expect(inverse([{ kind: "module", key: "m", action: "uninstall", restore: [] }, { kind: "module", key: "n", action: "uninstall" }]))
     .toEqual([{ kind: "module", key: "n", action: "install" }, { kind: "module", key: "m", action: "install" }]));
 });
+
+describe("limits on staff (decision 2200, screens-04-r2 F1)", () => {
+  const people = { units: ["Asha", "Binu"], groupings: ["Ravi"] };
+  const limits = (on: boolean) => [
+    feat("membership.units", { on: true }), feat("membership.unit_scoped_staff", { on, requiresFeatures: ["membership.units"] }),
+    feat("membership.groupings", { on: true }), feat("membership.grouping_scoped_staff", { on, requiresFeatures: ["membership.groupings"] })];
+  const space = (on = true) => { const members = card("membership", { on: true, features: limits(on) }); return { members, areas: [area([members])] }; };
+
+  it.each([
+    ["membership.unit_scoped_staff", /^2 staff members limited to a unit will see .* Who gains access: Asha and Binu\./],
+    ["membership.units", /^2 staff members limited to a unit will see .* Who gains access: Asha and Binu\./],
+    ["membership.grouping_scoped_staff", /^1 staff member limited to a grouping will see .* Who gains access: Ravi\./],
+    ["membership.groupings", /^1 staff member limited to a grouping will see .* Who gains access: Ravi\./],
+  ])("switching %s off asks, names who gains access and tells the server it was agreed", (key, text) => {
+    const { members, areas } = space();
+    const plan = planFeature(areas, members.features.find(row => row.key === key)!, false, people);
+    expect(plan.confirm?.message).toMatch(text);
+    expect(plan.steps).toMatchObject([{ kind: "features", confirmStaffLimits: true }]);
+  });
+  it("still asks when nobody is limited, and claims no agreement", () => {
+    const { members, areas } = space(false);
+    const plan = planFeature(areas, members.features[0], false, people);
+    expect(plan.confirm?.message).toBe("The limits you saved are kept for when you switch this back on.");
+    expect(plan.steps).toEqual([{ kind: "features", remove: ["membership.units"] }]);
+  });
+  it("warns without names when they are not loaded", () => {
+    const { members, areas } = space();
+    expect(planFeature(areas, members.features[1], false).confirm?.message).toMatch(/^Any staff limited to a unit will see/);
+  });
+  it.each(["module", "area"])("switching Membership off by %s names both groups; its undo claims no agreement", door => {
+    const { members, areas } = space();
+    const plan = door === "module" ? planModule(areas, members, false, people) : planArea(areas, areas[0], false, people);
+    expect(plan.confirm?.message).toMatch(/Asha and Binu.*Ravi/);
+    expect(plan.steps).toMatchObject([{ key: "membership", action: "uninstall", confirmStaffLimits: true }]);
+    expect(JSON.stringify(inverse(plan.steps))).not.toContain("confirmStaffLimits");
+  });
+});

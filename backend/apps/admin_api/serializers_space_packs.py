@@ -78,6 +78,8 @@ class PackImportSerializer(StrictFieldsMixin, serializers.Serializer):
     pack = SpacePackSerializer()
     dry_run = serializers.BooleanField(default=True)
     base_checksum = serializers.CharField(min_length=64, max_length=64, required=False)
+    confirm_staff_limits = serializers.BooleanField(
+        default=False, help_text="Set true once a person agreed that limited staff will see every member (decision 2200).")
 
 
 class PackChangeSerializer(serializers.Serializer):
@@ -109,3 +111,6 @@ class PackErrorSerializer(serializers.Serializer):
     feature = serializers.CharField(required=False)
     module = serializers.CharField(required=False)
     purpose = serializers.CharField(required=False)
+    count = serializers.IntegerField(required=False, help_text="With `staff_limits_confirmation_required`: how many staff.")
+    staff = serializers.ListField(child=serializers.CharField(), required=False,
+                                  help_text="With `staff_limits_confirmation_required`: who will see every member.")

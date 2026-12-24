@@ -2,6 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { SettingsRow, StatusPill } from "../../components/ui";
 import { toast } from "../../components/ui/toastStore";
 import { moduleList, workflowLabel } from "../../lib/moduleLabels";
+import type { LimitedStaff } from "./units/limitRelease";
+import { appLabel } from "./modules/appLabel";
 
 export type ModuleRow = {
   key: string; label: string; description: string; installed: boolean; core: boolean;
@@ -25,6 +27,8 @@ export type ModulesResponse = {
   feature_locks?: Record<string, "not_shipped">;
   /** Arch review 7: each feature's direct prerequisites from the capability registry (resolve transitively). */
   feature_requirements?: Record<string, { modules: string[]; features: string[] }>;
+  /** Who would see every member if a limit on staff were switched off (decision 2200). */
+  limited_staff?: LimitedStaff;
   deployment: { apps: { app_label: string; label?: string; shipped: boolean; note: string }[]; env_line: string; requires_restart: boolean } | null;
 };
 
@@ -54,24 +58,13 @@ export function ModuleSettingsRow({ module, pending, onChange }: {
   </SettingsRow>;
 }
 
-const appLabel = (label: string) => ({ accounts: t`Accounts`, admin_api: t`Admin API`, analytics: t`Analytics`, apiclients: t`API clients`, audit: t`Audit log`,
-  backup: t`Backups`, bookings: t`Bookings`, boxes: t`Boxes`, card_designs: t`Card designs`, data_export: t`Data export`, devices: t`Devices`,
-  encryption: t`Encryption`, event_reimbursements: t`Event reimbursements`, events: t`Events`, evidence: t`Evidence photos`, forms_schema: t`Forms`,
-  hardware_requests: t`Hardware requests`, hosting_requests: t`Hosting requests`, id_programmes: t`ID programmes`, integrations: t`Integrations`,
-  inventory: t`Inventory`, machines: t`Machines`, maintenance: t`Maintenance`, maker_formats: t`Maker file formats`, makerspaces: t`Makerspaces`,
-  managed_hosting: t`Hosting other makerspaces`, notifications: t`Notifications`, operations: t`Operations`, organizations: t`Organizations`, payments: t`Payments`,
-  payments_rail: t`Online payments`, presence: t`Presence`, printing: t`3D printing`, procurement: t`Procurement`, roadmap: t`Roadmap`,
-  separability: t`Separability`, shop: t`Shop`, space_controls: t`Space controls`, storage_capabilities: t`Storage`, tenant_migration: t`Space migration`,
-  tenant_rls: t`Space data isolation`, warranty: t`Warranty` } as Record<string, string>)[label]
-  ?? (label.charAt(0).toUpperCase() + label.slice(1).replace(/_/g, " "));
-
 export function DeploymentModules({ deployment }: { deployment: NonNullable<ModulesResponse["deployment"]> }) {
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Deployment apps are set at startup. Copy this line into your environment and restart to change what is shipped for every space (this is for whoever runs your server).`}</p>
     {deployment.apps.map(app => <SettingsRow key={app.app_label} label={app.label || appLabel(app.app_label)} helper={app.note}>
       <StatusPill tone={app.shipped ? "success" : "neutral"} label={app.shipped ? t`Shipped` : t`Removed`} />
     </SettingsRow>)}
-    <pre className="overflow-auto rounded-control border border-line bg-surface p-4 text-sm text-ink"><code>{deployment.env_line}</code></pre>
+    <pre tabIndex={0} className="overflow-auto rounded-control border border-line bg-surface p-4 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><code>{deployment.env_line}</code></pre>
     <button type="button" className="desk-button w-fit" onClick={async () => { try { await navigator.clipboard.writeText(deployment.env_line); toast(t`Environment line copied.`); } catch { toast(t`Couldn't copy. Select and copy the environment line.`, { tone: "error" }); } }}>{t`Copy environment line`}</button>
   </div>;
 }

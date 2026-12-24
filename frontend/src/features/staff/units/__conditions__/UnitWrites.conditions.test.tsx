@@ -126,7 +126,7 @@ it("retries unit switch outages and leaves the saved switches checked on refusal
   expect(toggle).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Allow unit limits on staff" })).toBeChecked();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-  expect(writes()).toEqual(Array.from({ length: 2 }, () => [base, { method: "PATCH", body: '{"expected_features_version":"v1","enabled_features_add":[],"enabled_features_remove":["membership.units","membership.unit_scoped_staff"]}' }]));
+  expect(writes()).toEqual(Array.from({ length: 2 }, () => [base, { method: "PATCH", body: '{"expected_features_version":"v1","enabled_features_add":[],"enabled_features_remove":["membership.units","membership.unit_scoped_staff"],"confirm_staff_limits":true}' }]));
   expect(invalidate).not.toHaveBeenCalled();
 });
 

@@ -80,16 +80,16 @@ describe("Settings › People › Member units switches", () => {
     expect(screen.getByRole("checkbox", { name: "Allow unit limits on staff" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Use member units" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Switch off member units?" })).getByRole("button", { name: "Switch off" }));
-    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")[1][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.units", "membership.unit_scoped_staff"] }));
+    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")[1][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.units", "membership.unit_scoped_staff"], confirm_staff_limits: true }));
   });
 
   it("asks before lifting the limits, and says how many staff would see every member (screens-04 F4)", async () => {
-    staffRequest.mockImplementation(async (path: string) => path.endsWith("/member-units") ? { ...tree, limited_staff: 3 } : { features_version: "v1" });
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/modules") ? { groups: [], limited_staff: { units: ["Asha", "Binu", "Ravi"], groupings: [] } } : { features_version: "v1" });
     const patches = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH");
     wrap(<UnitSwitchesSettings space={{ id: 4, enabled_features: ["membership.units", "membership.unit_scoped_staff"] }} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Allow unit limits on staff" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch off unit limits on staff?" });
-    expect(await within(dialog).findByText(/^3 staff members limited to a unit will see the personal details of every member\./)).toBeVisible();
+    expect(await within(dialog).findByText(/^3 staff members limited to a unit will see the personal details of every member\. Who gains access: Asha, Binu, and Ravi\./)).toBeVisible();
     expect(patches()).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(patches()).toHaveLength(0);

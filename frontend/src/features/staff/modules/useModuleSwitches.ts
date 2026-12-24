@@ -6,8 +6,10 @@ import { StructuredApiError, staffRequest } from "../../../lib/api";
 
 import { inverse, type Plan, type Step } from "./modulePlans";
 
-export async function changeFeatures(spaceId: number, { add = [], remove = [] }: {
+export async function changeFeatures(spaceId: number, { add = [], remove = [], confirmStaffLimits = false }: {
   add?: readonly string[]; remove?: readonly string[];
+  /** The person agreed that staff limited to a unit or grouping will see every member; without it the server refuses. */
+  confirmStaffLimits?: boolean;
 }) {
   const path = `/admin/makerspaces/${spaceId}`;
   const settings = await staffRequest<{ features_version?: string }>(path, { cache: "no-store" });
@@ -17,6 +19,7 @@ export async function changeFeatures(spaceId: number, { add = [], remove = [] }:
   }
   return staffRequest(path, { method: "PATCH", body: JSON.stringify({
     expected_features_version: settings.features_version, enabled_features_add: add, enabled_features_remove: remove,
+    ...(confirmStaffLimits ? { confirm_staff_limits: true } : {}),
   }) });
 }
 
@@ -44,7 +47,7 @@ export function useModuleSwitches(makerspaceId: number) {
           if (step.action === "uninstall") {
             await staffRequest(`/admin/makerspace/${makerspaceId}/modules/uninstall?key=${encodeURIComponent(step.key)}`, { cache: "no-store" });
           }
-          await staffRequest(`/admin/makerspace/${makerspaceId}/modules/${step.action}`, { method: "POST", body: JSON.stringify({ key: step.key }) });
+          await staffRequest(`/admin/makerspace/${makerspaceId}/modules/${step.action}`, { method: "POST", body: JSON.stringify({ key: step.key, ...(step.confirmStaffLimits ? { confirm_staff_limits: true } : {}) }) });
         } else {
           await changeFeatures(makerspaceId, step);
         }

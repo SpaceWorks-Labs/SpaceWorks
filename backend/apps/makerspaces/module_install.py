@@ -210,6 +210,8 @@ def _validate_change(locked, modules, add_features=()):
 
 
 def _apply(locked, modules, actor, add_features=()):
+    from apps.makerspaces.switch_off_guards import require_switch_authority
+    require_switch_authority(actor, locked.pk)
     before = sorted(set(locked.enabled_modules or []))
     before_features = sorted(set(locked.enabled_features or []))
     # Installing `membership` FORCES account-less requests off inside `Makerspace.save()`
@@ -219,6 +221,8 @@ def _apply(locked, modules, actor, add_features=()):
     # cannot distinguish a previous `anyone` policy from `accounts`.
     before_request_access = effective_policy(locked)
     canonical_modules, canonical_features, dropped_features = _validate_change(locked, modules, add_features)
+    from apps.makerspaces.staff_limit_release import require_staff_limits_confirmed
+    require_staff_limits_confirmed(locked, canonical_modules, canonical_features)
     locked.enabled_modules = canonical_modules
     locked.enabled_features = canonical_features
     locked.save(update_fields=["enabled_modules", "enabled_features"])

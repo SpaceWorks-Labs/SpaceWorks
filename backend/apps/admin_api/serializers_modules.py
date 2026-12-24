@@ -54,10 +54,17 @@ class FeatureRequirementSerializer(serializers.Serializer):
     features = serializers.ListField(child=serializers.CharField(), help_text="Directly required features (resolve transitively).")
 
 
+class LimitedStaffSerializer(serializers.Serializer):
+    units = serializers.ListField(child=serializers.CharField())
+    groupings = serializers.ListField(child=serializers.CharField())
+
+
 class ModuleGroupListSerializer(serializers.Serializer):
     groups = ModuleGroupSerializer(many=True)
     deployment = DeploymentStatusSerializer(allow_null=True, help_text="Superadmin only; otherwise null.")
     profiles = ModuleProfileSerializer(many=True)
+    limited_staff = LimitedStaffSerializer(help_text="Names of the staff each kind of limit confines now: who would see "
+                                                     "every member if that limit were switched off.")
     capability_purge_url = serializers.CharField(allow_null=True, required=False, help_text="Superadmin only: /control/ capability-purge URL for this space; otherwise null.")
     feature_locks = serializers.DictField(
         child=serializers.ChoiceField(choices=["not_shipped"]), required=False,

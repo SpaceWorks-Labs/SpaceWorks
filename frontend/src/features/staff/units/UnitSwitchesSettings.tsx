@@ -1,13 +1,10 @@
-import { plural, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock, SettingsRow } from "../../../components/ui";
 import { changeFeatures } from "../modules/useModuleSwitches";
-import { useMemberUnits } from "./unitsApi";
-
-export const UNITS_SWITCH = "membership.units";
-export const UNIT_SCOPED_STAFF_SWITCH = "membership.unit_scoped_staff";
+import { limitReleaseText, UNIT_SCOPED_STAFF_SWITCH, UNITS_SWITCH, useLimitedStaff } from "./limitRelease";
 
 type Space = { id: number; enabled_features?: string[] };
 
@@ -15,7 +12,7 @@ type Space = { id: number; enabled_features?: string[] };
  * The two O-B1 switches, both off by default. Unit-scoped staff needs units, so it is offered only
  * while units are on, and turning units off also turns it off (the server lifts every narrowing).
  * Switching off hides every unit screen and keeps the data. Either switch lifts the limit on staff, who then
- * see every member, so switching off asks first and says how many people that is (decision 2200).
+ * see every member, so switching off asks first and says who gains access (decision 2200).
  */
 export function UnitSwitchesSettings({ space }: { space: Space }) {
   const client = useQueryClient();
@@ -23,11 +20,11 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
   const unitsOn = features.includes(UNITS_SWITCH);
   const scopedOn = features.includes(UNIT_SCOPED_STAFF_SWITCH);
   const [confirmOff, setConfirmOff] = useState<string | null>(null);
-  const limitedStaff = useMemberUnits(space.id, { enabled: scopedOn }).data?.limited_staff;
+  const limitedStaff = useLimitedStaff(space.id, scopedOn);
   const update = useMutation({
     mutationFn: ({ key, on }: { key: string; on: boolean }) => {
       const remove = key === UNITS_SWITCH ? [key, UNIT_SCOPED_STAFF_SWITCH] : [key];
-      return changeFeatures(space.id, on ? { add: [key] } : { remove });
+      return changeFeatures(space.id, on ? { add: [key] } : { remove, confirmStaffLimits: true });
     },
     onSuccess: () => {
       setConfirmOff(null);
@@ -35,6 +32,7 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
       void client.invalidateQueries({ queryKey: ["makerspaces"] });
       void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
       void client.invalidateQueries({ queryKey: ["member-units", space.id] });
+      void client.invalidateQueries({ queryKey: ["modules", space.id] });
     },
   });
   const toggle = (key: string, on: boolean) => {
@@ -42,11 +40,7 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
     if (on) update.mutate({ key, on });
     else { update.reset(); setConfirmOff(key); }
   };
-  const effect = !scopedOn ? "" : typeof limitedStaff === "number" ? plural(limitedStaff, {
-    0: "No staff member is limited to a unit now.",
-    one: "# staff member limited to a unit will see the personal details of every member.",
-    other: "# staff members limited to a unit will see the personal details of every member.",
-  }) : t`Any staff limited to a unit will see the personal details of every member.`;
+  const effect = scopedOn ? limitReleaseText(["units"], limitedStaff) : "";
   const kept = confirmOff === UNITS_SWITCH
     ? t`Every unit screen is hidden. The units and who belongs to them are kept for when you switch this back on.`
     : t`The limits you saved are kept for when you switch this back on.`;

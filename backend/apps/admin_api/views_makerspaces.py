@@ -172,7 +172,8 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             403: OpenApiResponse(description="The body carries `enabled_modules`."),
             404: _NOT_FOUND,
             409: OpenApiResponse(ErrorSerializer, description=(
-                "`stale_version`, or switch-off blocked by `machine_sessions_open`, `tagout_open`, or `pauses_active`."
+                "`stale_version`, or switch-off blocked by `machine_sessions_open`, `tagout_open`, or `pauses_active`, or "
+                "`staff_limits_confirmation_required` (send `confirm_staff_limits` once a person agreed)."
             )),
         },
     ),

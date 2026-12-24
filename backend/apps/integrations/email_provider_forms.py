@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from .email_provider_serializers import apply_provider_update, validate_provider_update
 from .models_email import PlatformEmailSettings
+from .smtp_validation import require_password_for_smtp_host_change
 
 
 class PlatformEmailProviderForm(forms.ModelForm):
@@ -26,6 +27,13 @@ class PlatformEmailProviderForm(forms.ModelForm):
         credentials = values.pop("provider_credentials", None)
         if credentials is not None:
             values["email_provider_config"] = credentials
+        try:
+            require_password_for_smtp_host_change(values, self.instance)
+        except ApiValidationError:
+            # This form has no password box, so the change is refused here.
+            raise forms.ValidationError(gettext(
+                "A password is saved for the current mail server. Change the server or turn encryption off "
+                "in the web console, which asks for the password again.")) from None
         try:
             validate_provider_update(values, self.instance)
         except ApiValidationError as exc:

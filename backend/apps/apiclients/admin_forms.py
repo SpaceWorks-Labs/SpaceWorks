@@ -2,6 +2,7 @@ from django import forms
 from django.core import signing
 from django.db import transaction
 from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError as ApiValidationError
 from apps.core.lock_order import lock_makerspace_rows
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 from unfold.widgets import (
@@ -13,7 +14,7 @@ from unfold.widgets import (
 )
 
 from apps.apiclients.models import ApiClient
-from apps.integrations.smtp_validation import validate_smtp_settings
+from apps.integrations.smtp_validation import require_password_for_smtp_host_change, validate_smtp_settings
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 SETTINGS_FIELDS = (
@@ -116,7 +117,18 @@ class ApiClientAdminForm(forms.ModelForm):
         ) if field in changes}
         if smtp_changes:
             validate_smtp_settings(smtp_changes, spaces.get(space_id))
+            self._require_smtp_password(changes, spaces.get(space_id))
         return cleaned
+
+    def _require_smtp_password(self, changes, space):
+        """The API's rule: a saved password is typed again before it goes to a new server or in clear text."""
+        if space is None:
+            return
+        typed = {key: value for key, value in changes.items() if key != "smtp_password" or value}
+        try:
+            require_password_for_smtp_host_change(typed, space)
+        except ApiValidationError as exc:
+            self.add_error("smtp_password", [str(message) for message in exc.detail["smtp_password"]])
 
     def integration_changes(self, cleaned):
         if self.editing and not self.has_edit_baseline:

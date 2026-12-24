@@ -17,6 +17,7 @@ from apps.integrations.health_chat import (
 
 
 EMAIL_STALLED_MINUTES = 15
+EMAIL_DEFERRED_MAX_HOURS = 50
 WORKER_STALE_MINUTES = 10
 WORKER_HEARTBEAT_CACHE_KEY = "integrations:celery_last_seen"
 
@@ -63,7 +64,9 @@ def _email_section(makerspace):
     now = timezone.now()
     stalled_before = now - timedelta(minutes=EMAIL_STALLED_MINUTES)
     # Quiet-hours, digest and backed-off mail waits on purpose; it has not stalled.
-    waiting = Q(error__startswith="deferred:") | Q(email_retry_at__gt=now)
+    # A digest then quiet hours is two days at most; deferring again touches the row (B13-r2 F6).
+    waiting = (Q(error__startswith="deferred:", updated_at__gt=now - timedelta(hours=EMAIL_DEFERRED_MAX_HOURS))
+               | Q(email_retry_at__gt=now))
     counts = EmailLog.objects.filter(makerspace=makerspace).aggregate(
         total=Count("id"),
         pending=Count("id", filter=Q(status=EmailLog.Status.PENDING)),
@@ -114,12 +117,16 @@ def _smtp_section(makerspace):
             makerspace.get_smtp_password()  # an unreadable tenant secret is a warning, not "ok"
         from .space_smtp_gate import own_smtp_in_use, smtp_verified
         # An own SMTP account that has not passed its test sends nothing (parity E-B8): mail is on the platform path.
-        unverified = own_smtp_in_use(makerspace) and not smtp_verified(makerspace)
-        if unverified:
+        own = own_smtp_in_use(makerspace)
+        # STARTTLS and SSL both off: the mail and the password cross the network in clear text.
+        clear = own and not (makerspace.smtp_use_tls or makerspace.smtp_use_ssl)
+        flags = {"encrypted": not clear} if own else {}
+        if own and not smtp_verified(makerspace):
             return {"status": "warn", "configured": platform_email_configured(), "provider": "platform",
-                    "smtp_verified": False}
-        return {"status": "ok", "configured": selected is not None or platform_email_configured(),
-                "provider": selected.provider if selected else "platform"}
+                    "smtp_verified": False, **flags}
+        return {"status": "warn" if clear else "ok",
+                "configured": selected is not None or platform_email_configured(),
+                "provider": selected.provider if selected else "platform", **flags}
     except Exception:
         return {"status": "warn", "configured": False}
 

@@ -37,7 +37,7 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
     </select></Field>
     <p className="text-sm text-muted">{platform ? t`Password resets and authentication mail always use platform configuration.` : t`Makerspace notifications use this sender. Platform authentication mail remains separate.`} {t`A broken explicit transport fails without switching provider.`}</p>
     {form.provider !== "inherit" ? <Field label={t`From email`} hint={t`Use a sender verified with the selected provider.`}>
-      <input className="desk-input" value={form.sender} onChange={event => onChange({ ...form, sender: event.target.value })} />
+      <input className="desk-input" type="email" value={form.sender} onChange={event => onChange({ ...form, sender: event.target.value })} />
     </Field> : null}
     {form.provider === "smtp" ? <>
       <div className="grid gap-4 @md:grid-cols-2">
@@ -50,6 +50,7 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
         onChange={event => onChange({ ...form, tls: event.target.checked, ssl: event.target.checked ? false : form.ssl })} />{t`Use STARTTLS (587)`}</label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.ssl}
         onChange={event => onChange({ ...form, ssl: event.target.checked, tls: event.target.checked ? false : form.tls })} />{t`Use implicit SSL (465)`}</label>
+      {!form.tls && !form.ssl ? <p role="alert" className="text-sm text-danger">{t`Mail and the password travel unencrypted.`}</p> : null}
     </> : form.provider !== "inherit" ? <>
       <p className="text-sm text-muted">{configured ? t`Provider configuration saved. Leave fields blank to keep it; enter all required fields to replace it. Re-enter any account alias and webhook settings too.` : t`Enter the provider configuration.`} {t`Secrets are write-only. Your platform operator sets the free-account sending budget.`}</p>
       {platform && form.provider === "ses" ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox"

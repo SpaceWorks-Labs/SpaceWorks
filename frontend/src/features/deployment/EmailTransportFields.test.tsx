@@ -115,3 +115,9 @@ describe("HTTP providers", () => {
     expect(screen.getByLabelText("Dedicated AWS access key ID")).toHaveValue("test-id");
   });
 });
+
+it.each([[false, false, true], [true, false, false], [false, true, false]])(
+  "warns about unencrypted mail only with STARTTLS %s and SSL %s", (tls, ssl, warns) => {
+    show({ provider: "smtp", tls, ssl });
+    expect(screen.queryByText("Mail and the password travel unencrypted.") !== null).toBe(warns);
+  });

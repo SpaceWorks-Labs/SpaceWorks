@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useState } from 'react'
 import { mentorLifecycleLabel } from '../lifecycleLabels'
 import { ActionControl, Card, ErrorBlock, Pagination, StatusPill } from '../../../components/ui'
@@ -12,6 +13,7 @@ interface Mapping extends Aggregate { mentor_assignment_id: number; team_id: num
 export function MentorAssignmentLifecycle({ scope }: { scope: EventScope }) {
   const [page, setPage] = useState(1)
   const query = useProgrammeList<Mapping>(scope, 'admin', '/mentor-assignments/', page)
+  useStepBackPage(query, page, setPage)
   const command = useProgrammeCommand(scope, 'admin')
   return <section aria-label={t`Assignment lifecycle`} className="grid gap-3"><h2 className="title-section">{t`Current team assignments`}</h2>
     {query.isPending ? <LogoLoader label={t`Loading assignments…`} size={48} className="min-h-16 py-3" /> : null}

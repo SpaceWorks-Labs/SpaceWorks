@@ -11,11 +11,13 @@ import type { ProgrammeContext } from '../contracts/types'
 import { useProgrammeList, useProgrammeDetail } from '../contributions/api'
 import { ShiftBrowser } from '../contributions/ShiftBrowser'
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 export function ContributorDesk({ scope, context, kind }: { scope: EventScope; context: ProgrammeContext; kind: 'mentor' | 'judge' | 'sponsor_rep' }) {
   const { assignmentId, sponsorId } = useParams()
   const [page, setPage] = useState(1)
   const roles = useProgrammeList<RoleApplication>(scope, 'member', '/role-applications/', page, false, !assignmentId)
+  useStepBackPage(roles, page, setPage)
   const detail = useProgrammeDetail<RoleApplication>(scope, 'member', `/role-applications/${assignmentId}/`, Boolean(assignmentId))
   if (roles.error || detail.error) return <ErrorBlock error={roles.error || detail.error} onRetry={[roles.error, detail.error].filter(Boolean).some(isRetryable) ? () => { for (const query of [roles, detail]) if (query.error && isRetryable(query.error)) void query.refetch() } : undefined} />
   if (assignmentId ? detail.isPending : roles.isPending) return <LogoLoader label={t`Loading your event assignment…`} />
@@ -30,6 +32,7 @@ export function ContributorDesk({ scope, context, kind }: { scope: EventScope; c
 export function ContributorShifts({ scope }: { scope: EventScope }) {
   const [page, setPage] = useState(1)
   const roles = useProgrammeList<RoleApplication>(scope, 'member', '/role-applications/', page)
+  useStepBackPage(roles, page, setPage)
   if (roles.error) return <ErrorBlock error={roles.error} onRetry={isRetryable(roles.error) ? () => void roles.refetch() : undefined} />
   if (!roles.data) return <LogoLoader label={t`Loading your contributor roles…`} />
   return <div className="grid gap-5"><ShiftBrowser key={page} scope={scope} assignments={roles.data.results.filter(row => row.state === 'approved')} /><Pagination page={page} count={roles.data.count} pageSize={24} totalPages={Math.ceil(roles.data.count / 24)} onChange={setPage} /></div>

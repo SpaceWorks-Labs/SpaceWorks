@@ -63,3 +63,52 @@ it("reconciles a remounted form when the old request completes", async () => {
   await waitFor(() => expect(screen.queryByRole("button", { name: "Retry the same use" })).not.toBeInTheDocument());
   expect(lock).toHaveBeenLastCalledWith(false);
 });
+
+/** Answers the sources, then each use with the next failure. */
+async function recordAgainst(failures: Error[]) {
+  mock.request.mockReset(); mock.request.mockImplementation((path: string) => path.includes("equipment-sources")
+    ? Promise.resolve({ count: 1, next: null, previous: null, results: [{ kind: "plan", id: 7, planned_quantity: 3, used_quantity: 1 }] })
+    : Promise.reject(failures.shift()));
+  const lock = vi.fn(); const owner = new PendingIntake<LinkedUseBody>();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LinkedConsumableUse tenant={4} product={8} scope="actor:4:8" owner={owner} admitted={() => true} acquire={() => () => {}} onLockChange={lock} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: /Consumable plan/ }));
+  fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Workshop" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record linked use" }));
+  return { lock, owner };
+}
+const refusal = (status: number, code?: string) => Object.assign(new Error("The server's reason."), { status, code });
+
+it.each([[403, undefined], [423, undefined], [409, "lock_busy"]])("treats a first %s %s as a clear refusal (screens-02a-r2 F6)", async (status, code) => {
+  const { lock, owner } = await recordAgainst([refusal(status, code)]);
+  expect(await screen.findByText("The server's reason.")).toBeInTheDocument();
+  expect(screen.queryByText(/may be unknown/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Note (optional)")).toHaveValue("Workshop");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Record linked use" })).toBeEnabled());
+  expect(owner.current("actor:4:8")).toBeFalsy();
+  expect(lock).toHaveBeenLastCalledWith(false);
+});
+
+it("still says unknown when a refusal follows a lost connection (screens-02a-r2 F6)", async () => {
+  const { lock, owner } = await recordAgainst([new Error("offline"), refusal(409, "lock_busy")]);
+  fireEvent.click(await screen.findByRole("button", { name: "Retry the same use" }));
+  await waitFor(() => expect(mock.request.mock.calls.filter(([path]) => String(path).endsWith("/use"))).toHaveLength(2));
+  expect(await screen.findByText("The result may be unknown. Retry the same use.")).toBeInTheDocument();
+  expect(owner.current("actor:4:8")).toBeTruthy();
+  expect(lock).toHaveBeenLastCalledWith(true);
+});
+
+it("names each plan, and falls back to its own number on every page (screens-02a-r2 F7)", async () => {
+  const plan = (id: number, label = "", starts_at: string | null = null) => ({ kind: "plan", id, planned_quantity: 10, used_quantity: 0, label, starts_at });
+  mock.request.mockReset(); mock.request.mockImplementation((path: string) => Promise.resolve(path.endsWith("page=2")
+    ? { count: 26, next: null, previous: "p1", results: [plan(41)] }
+    : { count: 26, next: "p2", previous: null, results: [plan(7, "Vinyl night", "2026-10-10T18:30:00Z"), plan(8, "Badge workshop", "2026-10-11T09:00:00Z"), plan(9),
+      { kind: "allocation", id: 3, planned_quantity: 2, used_quantity: 0, label: "#512", starts_at: null }] }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LinkedConsumableUse tenant={4} product={8} scope="s" owner={new PendingIntake<LinkedUseBody>()} admitted={() => true} acquire={() => () => {}} onLockChange={vi.fn()} timeZone="Asia/Kolkata" /></QueryClientProvider>);
+  // 18:30 UTC is already the next day in the space.
+  expect(await screen.findByRole("button", { name: /^Vinyl night · .*11.*2026.* · 10 planned · 0 used$/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Badge workshop/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Consumable plan #9 · 10 planned · 0 used" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Equipment request #512 · 2 planned · 0 used" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(await screen.findByRole("button", { name: "Consumable plan #41 · 10 planned · 0 used" })).toBeInTheDocument();
+});

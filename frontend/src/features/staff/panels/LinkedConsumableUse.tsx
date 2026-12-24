@@ -1,20 +1,24 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PendingIntake } from "../../inventory/contextualIntake";
+import { formatDateTime } from "../../../lib/format";
 import { invalidateInventoryViews } from "../queryInvalidation";
-import { submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
+import { definiteRefusal, submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
 import { PagePager } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
-function sourceLabel(source: UseSource, position: number) {
-  const planned = source.planned_quantity; const used = source.used_quantity;
-  return source.kind === "plan" ? t`Consumable plan ${position} · ${planned} planned · ${used} used`
-    : t`Equipment request ${position} · ${planned} planned · ${used} used`;
+/** Two plans can hold the same amounts, so each says what it is for, or its own number: never its place on the page. */
+function sourceLabel(source: UseSource, timeZone?: string) {
+  const amounts = t`${ph({ planned: source.planned_quantity })} planned · ${ph({ used: source.used_quantity })} used`;
+  const number = `#${source.id}`;
+  if (source.kind === "allocation") return `${t`Equipment request ${ph({ number: source.label || number })}`} · ${amounts}`;
+  if (!source.label) return `${t`Consumable plan ${ph({ number })}`} · ${amounts}`;
+  return [source.label, source.starts_at ? formatDateTime(source.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone }) : "", amounts].filter(Boolean).join(" · ");
 }
 
-export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, acquire, onLockChange }: { tenant: number; product: number; scope: string; owner: PendingIntake<LinkedUseBody>; admitted: () => boolean; acquire: () => (() => void) | undefined; onLockChange: (locked: boolean) => void }) {
+export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, acquire, onLockChange, timeZone }: { tenant: number; product: number; scope: string; owner: PendingIntake<LinkedUseBody>; admitted: () => boolean; acquire: () => (() => void) | undefined; onLockChange: (locked: boolean) => void; timeZone?: string }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1); const [selection, setSelection] = useState<UseSource | null>(null);
   const [quantity, setQuantity] = useState("1"); const [note, setNote] = useState("");
@@ -37,7 +41,10 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
       void client.invalidateQueries({ queryKey: ["linked-consumable-sources", scope, product] });
     } catch (error) {
       const status = (error as { status?: number })?.status;
-      if (status === 400 && !wasUncertain.current) { if (owner.complete(scope, body)) { onLockChange(false); setMessage(t`Check the amount and try again.`); } }
+      // screens-02a-r2 F6: only the first send can be refused for certain; after an unknown result it may have been saved.
+      if (definiteRefusal(error) && !wasUncertain.current) {
+        if (owner.complete(scope, body)) { onLockChange(false); setMessage(status !== 400 && error instanceof Error && error.message ? error.message : t`Check the amount and try again.`); }
+      }
       else { wasUncertain.current = true; setUncertain(true); setMessage(t`The result may be unknown. Retry the same use.`);
         if ([401, 403, 404].includes(status ?? 0)) { setDenied(true); setSelection(null); setNote(""); client.removeQueries({ queryKey: ["linked-consumable-sources", scope, product] }); } }
     } finally { release(); setBusy(false); }
@@ -56,7 +63,7 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
   return <section className="grid gap-2 border-t border-line pt-4" data-replay-block><h3 className="text-sm font-semibold text-ink">{t`Record use against a plan`}</h3>
     {sources.isPending ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : sources.isError ? <p className="text-sm text-danger" role="alert">{t`Plans are unavailable.`}</p> : <>
       {!sources.data.results.length ? <p className="text-sm text-muted">{t`No open plans or requests use this item.`}</p> : null}
-      {sources.data.results.map((source, index) => <button key={`${source.kind}:${source.id}`} type="button" className="desk-button justify-start text-left" disabled={busy || uncertain} aria-pressed={selection?.kind === source.kind && selection.id === source.id} onClick={() => setSelection(source)}>{sourceLabel(source, index + 1)}</button>)}
+      {sources.data.results.map(source => <button key={`${source.kind}:${source.id}`} type="button" className="desk-button justify-start text-left" disabled={busy || uncertain} aria-pressed={selection?.kind === source.kind && selection.id === source.id} onClick={() => setSelection(source)}>{sourceLabel(source, timeZone)}</button>)}
       <PagePager page={page} setPage={setPage} next={sources.data.next} disabled={busy || uncertain} />
     </>}
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`How many were used`}<input className="desk-input font-normal" type="number" min="1" max="100000" value={quantity} disabled={busy || uncertain} onChange={event => setQuantity(event.target.value)} /></label>

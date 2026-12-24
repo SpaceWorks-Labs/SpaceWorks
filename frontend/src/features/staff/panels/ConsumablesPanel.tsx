@@ -22,6 +22,7 @@ import {
   CONSUMABLES_PAGE_SIZE, SOURCE_LABELS, SOURCE_TONES, consumableKeys, consumablesPath, logConsumableUse, unitLabel,
   type ConsumablePage, type ConsumableRow, type ConsumableStatus,
 } from "./consumablesApi";
+import { definiteRefusal } from "./linkedConsumableApi";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -68,7 +69,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
     pagination={query.data && query.data.count > CONSUMABLES_PAGE_SIZE ? { page, pageSize: CONSUMABLES_PAGE_SIZE, count: query.data.count,
       onChange: next => setParams(current => { const search = new URLSearchParams(current); search.set("page", String(next)); return search; }) } : undefined}
     rail={planned}
-    detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} auditHref={staffTabPath("audit", false, makerspace.slug, staffPlace?.singleTenant)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
+    detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} timeZone={makerspace.timezone} auditHref={staffTabPath("audit", false, makerspace.slug, staffPlace?.singleTenant)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
 }
 
 function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref?: string; onUse?: () => void }) {
@@ -83,7 +84,7 @@ function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBu
     </div>} />;
 }
 
-function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, linked, linkedEnabled }: { row: ConsumableRow; makerspaceId: number; auditHref: string; canReviewAudit: () => boolean; onClose: () => void; linked: ReturnType<typeof useLinkedUseOwners>; linkedEnabled: boolean }) {
+function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, linked, linkedEnabled, timeZone }: { row: ConsumableRow; makerspaceId: number; auditHref: string; canReviewAudit: () => boolean; onClose: () => void; linked: ReturnType<typeof useLinkedUseOwners>; linkedEnabled: boolean; timeZone?: string }) {
   const client = useQueryClient();
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
@@ -96,7 +97,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
     mutationFn: async (finish: (definite: boolean) => void) => {
       let definite = false;
       try { if (!linked.admitted()) { definite = true; throw new Error(t`Session changed.`); } const result = await logConsumableUse(makerspaceId, row.id, amount, note.trim()); definite = true; return result; }
-      catch (error) { if ([400, 401, 403, 404].includes((error as { status?: number })?.status ?? 0)) definite = true; throw error; }
+      catch (error) { if (definiteRefusal(error)) definite = true; throw error; }
       finally { finish(definite); if (definite) setOrdinaryUnknown(false); }
     },
     onSuccess: () => {
@@ -117,6 +118,6 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
     </form>
     {ordinaryUnknown && !use.isPending ? <LiveStatus as="div" className="mt-4 grid gap-2 text-sm"><p className="text-ink">{t`The result may be unknown. Review the authorized audit history before recording another use.`}</p>
       {canReviewAudit() ? <div className="flex flex-wrap items-center gap-2"><RouteLink className="desk-button" href={auditHref}>{t`Open audit log`}</RouteLink><button type="button" className="desk-button" onClick={() => { if (linked.resolveOrdinary(row.id, canReviewAudit())) setOrdinaryUnknown(false); }}>{t`I reviewed the audit log`}</button></div> : <p>{t`Ask a manager to review the audit log.`}</p>}</LiveStatus> : null}
-    {linkedEnabled && linked.admitted() && !ordinaryUnknown ? <LinkedConsumableUse tenant={makerspaceId} product={row.id} scope={linkedScope} owner={linked.owner(row.id)} admitted={linked.admitted} acquire={() => linked.acquire(row.id)} onLockChange={setLinkedLocked} /> : null}
+    {linkedEnabled && linked.admitted() && !ordinaryUnknown ? <LinkedConsumableUse tenant={makerspaceId} product={row.id} scope={linkedScope} owner={linked.owner(row.id)} admitted={linked.admitted} acquire={() => linked.acquire(row.id)} onLockChange={setLinkedLocked} timeZone={timeZone} /> : null}
   </Modal>;
 }

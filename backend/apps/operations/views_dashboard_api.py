@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.makerspaces.member_unit_scope import holds_space_wide
 from apps.accounts import rbac
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.admin_api.permissions import IsActiveStaff
@@ -93,8 +94,8 @@ class DashboardView(APIView):
                 ),
                 include_events=manages_events,
                 include_bookings=manages_bookings,
-                include_failed_emails=rbac.can(
-                    request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id
+                include_failed_emails=holds_space_wide(  # the delivery log is whole-space (2251)
+                    request.user, makerspace.id, (rbac.Action.MANAGE_MAKERSPACE,)
                 ),
                 include_pending_payments=rbac.can(
                     request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id

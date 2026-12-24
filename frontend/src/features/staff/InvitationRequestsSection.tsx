@@ -12,6 +12,7 @@ import {
   type InvitationRequest,
 } from "./membershipPlansApi";
 import { Panel } from "./panels/shared";
+import { isUnitLimited } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
 
 type Role = { id: number; name: string; slug: string };
@@ -49,6 +50,8 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
   const decline = useMutation({ mutationFn: (id: number) => declineInvitationRequest(id), onSuccess: refresh });
   const error = invite.error;
   const rows = sortInvitationRequests(requests.data?.results ?? []);
+  // Join requests with no unit belong to the whole space: nothing to show a limited role, not a failure.
+  if (isUnitLimited(requests.error)) return null;
   const count = requests.data?.count ?? 0;
   const pendingCount = requests.data?.pending_count ?? 0;
 

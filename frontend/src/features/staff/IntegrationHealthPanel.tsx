@@ -1,4 +1,5 @@
 import { formatLocale } from "../../lib/format";
+import { useUnitLimited } from "./units/unitLimit";
 import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { ModuleAnalytics } from "./panels/ModuleAnalytics";
@@ -70,6 +71,7 @@ type IntegrationHealth = {
 const integrationHealthPath: ApiPath = "/api/v1/admin/makerspace/{makerspace_id}/integration-health";
 
 export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { makerspace: Makerspace; isSuperadmin?: boolean }) {
+  const unitLimited = useUnitLimited(makerspace.id);
   const health = useQuery({
     queryKey: ["integration-health", makerspace.id],
     queryFn: () =>
@@ -97,7 +99,7 @@ export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { m
           {health.error ? <ErrorBlock error={isRetryable(health.error) ? (new Error(t`Couldn't load integration health. Try again.`)) : health.error} onRetry={isRetryable(health.error) ? () => { void health.refetch(); } : undefined} /> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className="desk-button" to={consoleSessionHref(staffTabPath("email-logs", false, makerspace.slug))}>{t`Delivery log`}</Link>
+          {unitLimited ? null : <Link className="desk-button" to={consoleSessionHref(staffTabPath("email-logs", false, makerspace.slug))}>{t`Delivery log`}</Link>}
           {/* The Telegram card (superadmin only) sits on this same page, so jump to it in place. */}
           {isSuperadmin ? <button className="desk-button" type="button" onClick={() => {
             const card = document.getElementById("telegram-settings");

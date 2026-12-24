@@ -13,7 +13,9 @@ const shown = <T,>(typed: Typed<T> | null, server: T): T => !typed ? server
  *
  * Until something is typed the form shows the server's values and follows every refetch. From the first edit on
  * it keeps what was typed, so a refetch started by a neighbouring setting never replaces it; in an object the other
- * fields still take new values, so a save never puts back what a colleague changed (screens-02b-r2 F3). `reset()` (on
+ * fields still take new values, so a save never puts back what a colleague changed (screens-02b-r2 F3). Only top-level
+ * fields are compared: a list or a nested object counts as one field, so give each value its own key where two people
+ * may edit different parts (screens-02b-r3 F2). `reset()` (on
  * Discard) lets it follow the server again. After a save call `saved(sent, answer)` with the draft that was sent: text typed
  * while the save ran stays, and the other fields take the server's answer (screens-04 L3). Do not copy server data
  * into state with an effect or a `key` on `updated_at`: both throw away unsaved input. A draft that was typed in is

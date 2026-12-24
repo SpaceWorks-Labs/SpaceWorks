@@ -45,6 +45,7 @@ tenant-migration-pairings tenant-migration-imports tenant-migration-import-uploa
 tenant-migration-import-archive-chunk tenant-migration-import-archive-complete
 tenant-migration-import-detail tenant-migration-import-decisions tenant-migration-import-run
 tenant-migration-import-verification tenant-migration-target-activate tenant-migration-target-abort
+tenant-migration-target-receipt tenant-migration-moves tenant-migration-move-receipt
 admin-backup-download-url admin-makerspace-backups
 """.split())
 PLATFORM_ROUTES |= PLATFORM_ONLY_ROUTES | _PLATFORM_AGGREGATE_ROUTES

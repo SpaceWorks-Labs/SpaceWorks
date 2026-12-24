@@ -53,6 +53,8 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("tenant_migration.source_reopened", "receipt_id"),
         ("tenant_migration.source_reopened", "source_deployment_id"),
         ("tenant_migration.source_reopened", "target_deployment_id"),
+        ("tenant_migration.receipt_read", "migration_id"),
+        ("tenant_migration.receipt_read", "receipt_id"),
         ("tenant_migration.source_gate_closed", "owner_id"),
         ("tenant_migration.source_gate_capture_released", "owner_id"),
         ("tenant_migration.source_gate_failed_run_released", "owner_id"),

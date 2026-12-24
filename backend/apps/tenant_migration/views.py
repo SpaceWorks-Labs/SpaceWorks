@@ -22,6 +22,11 @@ from .views_import import (  # noqa: F401
     TenantImportRunView,
     TenantImportVerificationView,
 )
+from .views_moves import (  # noqa: F401
+    MoveListView,
+    MoveReceiptView,
+    TargetReceiptView,
+)
 from .views_import_upload import (  # noqa: F401
     TenantImportArchiveChunkView,
     TenantImportArchiveCompleteView,

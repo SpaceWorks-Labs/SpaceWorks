@@ -47,6 +47,7 @@ NON_TENANT = {
         admin-platform-grafana-render admin-platform-grafana-test admin-platform-grafana-token
         tenant-migration-deployment-identity tenant-migration-import-archive-chunk
         tenant-migration-import-archive-complete tenant-migration-import-decisions tenant-migration-import-detail
+        tenant-migration-moves tenant-migration-move-receipt tenant-migration-target-receipt
         tenant-migration-import-run tenant-migration-import-upload-start tenant-migration-import-verification
         tenant-migration-imports tenant-migration-pairings tenant-migration-target-abort
         tenant-migration-target-activate admin-backup-archive-rehydrate

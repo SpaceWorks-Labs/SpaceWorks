@@ -334,7 +334,7 @@ def test_event_invitation_credentials_are_private(monkeypatch, kind):
 def test_public_website_uses_saved_revision_and_live_programme_projection(monkeypatch):
     from apps.events.contracts import pages_registration
 
-    event = SimpleNamespace(pk=21)
+    event = SimpleNamespace(pk=21, timezone_name="UTC")
     page = object()
     revision_projection = Mock(return_value={"tagline": "Released page"})
     programme_projection = Mock(return_value={"public": True})
@@ -344,6 +344,6 @@ def test_public_website_uses_saved_revision_and_live_programme_projection(monkey
 
     result = website_projection.project_page(event, page, public=True, request=request)
 
-    assert result == {"tagline": "Released page", "programme_sections": {"public": True}}
+    assert result == {"tagline": "Released page", "programme_sections": {"public": True}, "timezone_name": "UTC"}
     revision_projection.assert_called_once_with(event, page, image_url=None, request=request)
     programme_projection.assert_called_once_with(event_id=21, request_context=request)

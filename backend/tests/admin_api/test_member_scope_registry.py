@@ -4,6 +4,7 @@
 """
 import pytest
 
+from tests.admin_api import member_scope_samples as samples
 from tests.admin_api import member_scope_walk as walk
 from tests.admin_api.member_scope_exempt import EXEMPT
 
@@ -43,3 +44,21 @@ def test_the_fixed_handlers_keep_their_scope_step(unscoped):
     assert not sorted(set(FIXED) & (unscoped | listed))
     reached = {key for view in set(walk._views(walk.get_resolver())) for key, _, _ in walk._handlers(view)}
     assert not sorted(set(FIXED) - reached), "a renamed handler left this list behind"
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("InheritedHandler", "InheritedHandler.post"),
+    ("HookBesideOwnHandler", "HookBesideOwnHandler.post"),
+    ("OtherWords", "OtherWords.post"),
+    ("function_view", "function_view"),
+])
+def test_the_walk_sees_a_member_however_the_view_is_written(name, expected):
+    view = getattr(samples, name)
+    view = getattr(view, "cls", view)
+    assert f"tests.admin_api.member_scope_samples.{expected}" in walk.unscoped_handlers_of(view)
+
+
+def test_the_walk_accepts_a_narrowed_sample_and_reaches_staff_routes_outside_admin():
+    assert walk.unscoped_handlers_of(samples.Narrowed) == []
+    seen = {view.__module__ for view in walk._views(walk.get_resolver())}
+    assert any(module.startswith("apps.integrations.") for module in seen)

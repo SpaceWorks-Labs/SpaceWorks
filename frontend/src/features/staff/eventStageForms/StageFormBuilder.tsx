@@ -5,6 +5,8 @@ import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { FormBuilderV2 } from "../../forms/FormBuilderV2";
 import type { FormSchemaV2 } from "../../forms/types";
 import { commandError, type EventScope } from "../../events/stagedForms/privateQueries";
+import { toast } from "../../../components/ui/toastStore";
+import { useEventTracks } from "../EventInviteLimitFields";
 import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
 import { stageAdminPath, useDefinitionCommand, useStageDefinition } from "./api";
 import { defaultStageSettings, StageSettingsFields } from "./StageSettingsFields";
@@ -30,6 +32,7 @@ function Builder({ scope, definition, allowedActions, onCreated, onDirtyChange }
   const [dirty, setDirty] = useState(false);
   const [transition, setTransition] = useState<"publish" | "retire" | null>(null);
   const mutation = useDefinitionCommand(scope);
+  const tracks = useEventTracks(scope.eventId);
   useUnsavedChanges(dirty, onDirtyChange);
   const actions = definition?.allowed_actions ?? allowedActions;
   const canEdit = actions.includes(definition ? "stage_edit" : "stage_create");
@@ -37,19 +40,19 @@ function Builder({ scope, definition, allowedActions, onCreated, onDirtyChange }
   return <FormPageLayout header={{ title: definition ? definition.title : t`Create stage form`, subtitle: t`Each publication preserves its immutable question revision.` }} state={{ status: "ready" }}
     submit={{ label: definition ? t`Save stage form` : t`Create draft stage`, pending: mutation.isPending, disabled: !canEdit || !dirty, disabledReason: t`You need authoring access and unsaved changes.`, onClick: () => {
       mutation.mutate({ path, method: definition ? "PATCH" : "POST", body: { expected_version: definition?.version ?? 0, settings, ...(definition ? { schema } : {}) } }, {
-        onSuccess: result => { setDirty(false); if (!definition) onCreated(result.id); },
+        onSuccess: result => { setDirty(false); toast(t`Changes saved.`); if (!definition) onCreated(result.id); },
       });
     } }} form={<div className="grid gap-6"><fieldset disabled={!canEdit || mutation.isPending} className="grid min-w-0 gap-6"><legend className="sr-only">{t`Stage form editor`}</legend>
-      <StageSettingsFields value={settings} onChange={next => { setSettings(next); setDirty(true); }} canBlock={actions.includes("stage_blocking_policy")} />
+      <StageSettingsFields value={settings} onChange={next => { setSettings(next); setDirty(true); }} canBlock={actions.includes("stage_blocking_policy")} tracks={tracks.data?.results} />
       {definition ? <FormBuilderV2 value={schema} context="stage" onChange={next => { setSchema(next); setDirty(true); }} /> : <p>{t`Create this stage, then add its questions before publishing.`}</p>}</fieldset>
       <p className="text-sm text-muted">{t`Submitted answers retain their original revision. Existing assignments keep their pinned questions until explicitly reassigned. Stage forms cannot ask for date of birth or age.`}</p>
       <div className="flex flex-wrap gap-3">{definition && ["publish", "retire"].map(action => actions.includes(`stage_${action}`) ? <button key={action} className="desk-button" type="button" disabled={dirty || mutation.isPending || action === "publish" && !definition.current_revision_id} onClick={() => setTransition(action as "publish" | "retire")}>{action === "publish" ? t`Publish revision` : t`Retire definition`}</button> : null)}
         <button type="button" className="desk-button" disabled={!dirty || mutation.isPending} onClick={() => { if (window.confirm(t`Discard your unsaved changes?`)) { setSettings(definition ? Object.fromEntries(Object.keys(defaultStageSettings()).map(key => [key, definition[key as keyof StageSettings]])) as StageSettings : defaultStageSettings()); setSchema(definition?.schema ?? { ...schema, questions: [] }); setDirty(false); } }}>{t`Discard changes`}</button></div>
-      {dirty ? <LiveStatus>{t`You have unsaved changes. Save before publishing.`}</LiveStatus> : mutation.isSuccess ? <LiveStatus>{t`Changes saved.`}</LiveStatus> : null}
-      {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : null}
+      {dirty ? <LiveStatus>{t`You have unsaved changes. Save before publishing.`}</LiveStatus> : null}
+      {mutation.error && !transition ? <p role="alert">{commandError(mutation.error)}</p> : null}
       <ConfirmDialog open={Boolean(transition)} title={transition === "publish" ? t`Publish this revision?` : t`Retire this definition?`}
         message={transition === "publish" ? t`New eligible assignments will use these questions and timing. Existing assignments retain their pinned revision.` : t`New assignments stop. Existing assignments remain due until explicitly cancelled or reassigned.`}
-        pending={mutation.isPending} onCancel={() => setTransition(null)} onConfirm={() => {
-          if (definition && transition) mutation.mutate({ path: `${path}${transition}/`, body: { expected_version: definition.version } }, { onSuccess: () => setTransition(null) });
+        pending={mutation.isPending} error={mutation.error ? commandError(mutation.error) : undefined} onCancel={() => { mutation.reset(); setTransition(null); }} onConfirm={() => {
+          if (definition && transition) mutation.mutate({ path: `${path}${transition}/`, body: { expected_version: definition.version } }, { onSuccess: () => { toast(transition === "publish" ? t`Revision published.` : t`Definition retired.`); setTransition(null); } });
         }} /></div>} />;
 }

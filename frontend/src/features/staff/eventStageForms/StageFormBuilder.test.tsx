@@ -4,6 +4,7 @@ import { StageFormBuilder } from "./StageFormBuilder";
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({ stageAdminPath: () => "/admin/events/41/", useStageDefinition: () => ({ data: undefined }),
   useDefinitionCommand: () => ({ mutate, isPending: false }) }));
+vi.mock("../EventInviteLimitFields", () => ({ useEventTracks: () => ({ data: { results: [] } }) }));
 afterEach(() => { mutate.mockReset(); });
 describe("new stage identity", () => {
   it("creates settings first so the server issues the stable form ID before questions are authored", () => {

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Report = (message?: string) => void;
 const CommandResultContext = createContext<Report>(() => {});
@@ -13,11 +12,12 @@ export const useCommandResult = () => useContext(CommandResultContext);
  */
 export function CommandResultProvider({ children }: { children: ReactNode }) {
   const [result, setResult] = useState<{ message: string }>();
-  const line = useRef<HTMLElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
   const report = useCallback<Report>((message) => setResult(message ? { message } : undefined), []);
   useEffect(() => { if (result) line.current?.focus(); }, [result]);
   return <CommandResultContext.Provider value={report}>
-    {result ? <LiveStatus ref={line} tabIndex={-1} className="rounded-xl border border-success bg-success-soft px-3 py-2 text-sm text-success-ink">{result.message}</LiveStatus> : null}
+    {/* Focus moves here and reads it; an announcer copy would read it twice (aud-a11y-r2 F5). */}
+    {result ? <p ref={line} tabIndex={-1} className="rounded-xl border border-success bg-success-soft px-3 py-2 text-sm text-success-ink">{result.message}</p> : null}
     {children}
   </CommandResultContext.Provider>;
 }

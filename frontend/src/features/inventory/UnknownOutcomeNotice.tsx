@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { statusStageLabel } from "../../components/ui/StatusStepper";
@@ -27,8 +27,11 @@ export function UnknownOutcomeNotice({ scope, ordinary, makerspaceId, historyHre
     setHistory(undefined);
     notifyOrdinary(ordinary);
   };
-  return <LiveStatus as="div" className="mt-3 grid gap-2 text-sm">
-    <p className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</p>
+  // aud-a11y-r2 F5: only the sentence and a short result are announced, never the history rows and their buttons.
+  const loaded = history?.scope === scope ? history.rows.length : null;
+  return <div className="mt-3 grid gap-2 text-sm">
+    <LiveStatus className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</LiveStatus>
+    <LiveStatus className="sr-only">{loaded === null ? "" : plural(ph({ count: loaded }), { one: "# earlier request loaded.", other: "# earlier requests loaded." })}</LiveStatus>
     <button type="button" className="desk-button w-fit" onClick={load}>{t`Load my borrowing history`}</button>
     {failed ? <p className="text-danger" role="alert">{t`History is unavailable. Try again before starting another request.`}</p> : null}
     {history?.scope === scope ? <>
@@ -37,5 +40,5 @@ export function UnknownOutcomeNotice({ scope, ordinary, makerspaceId, historyHre
       <a className="desk-button w-fit" href={historyHref}>{t`Open full borrowing history`}</a>
       <button type="button" className="desk-button w-fit" onClick={release}>{t`I reviewed my history; start another request`}</button>
     </> : null}
-  </LiveStatus>;
+  </div>;
 }

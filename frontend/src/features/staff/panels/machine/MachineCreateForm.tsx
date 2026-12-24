@@ -16,7 +16,6 @@ import {
 } from "../../machinesApi";
 import { useReportUnsaved } from "./typeWizard/unsavedStep";
 import { BoxArt } from "../../../../components/BoxSpinner";
-import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 type Props = {
   makerspaceId: number;
@@ -196,12 +195,13 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
 
       {createdMachine ? (
         <div className="grid gap-5 border-t border-line pt-4">
-          <LiveStatus
+          {/* Focus moves here and reads it; an announcer copy would read it twice (aud-a11y-r2 F5). */}
+          <p
             ref={confirmationRef}
             tabIndex={-1}
             className={`rounded-lg bg-success px-3 py-2 text-on-success ${focusRing}`}
           >
-            {t`${ph({ createdMachineName: createdMachine.name })} was created. Photo and warranty details are optional.`}</LiveStatus>
+            {t`${ph({ createdMachineName: createdMachine.name })} was created. Photo and warranty details are optional.`}</p>
 
           <section className="grid gap-3">
             <h3 className="title-section">{t`Machine photo`}</h3>

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LiveAnnouncer } from "../../components/ui/EmptyState";
-import { announcerRegion } from "../../test/announcer";
+import { listenToAnnouncer } from "../../test/announcer";
 import { PublicBookingForm } from "./PublicBookingForm";
 import type { PublicBookableSpace } from "./publicBookingsApi";
 
@@ -52,17 +52,18 @@ describe("booking success says how to pay", () => {
   });
 });
 
-// Decision 2178: the success card mounted with its own status region, so screen readers never read it.
-it("reads the booking result through the region mounted before it, and still focuses the card", async () => {
+// Decision 2178 and aud-a11y-r2 F5: focus moves to the result, which reads it; the announcer must not read it again.
+it("reads the booking result once, by moving focus to the named card", async () => {
   state.owes = false;
   state.data = undefined;
   const view = render(<LiveAnnouncer><PublicBookingForm makerspaceSlug="lab" space={space} showCalendar={false} /></LiveAnnouncer>);
-  const region = announcerRegion();
-  expect(region).toBeEmptyDOMElement();
+  const log = listenToAnnouncer();
   state.data = { status: "confirmed" };
   view.rerender(<LiveAnnouncer><PublicBookingForm makerspaceSlug="lab" space={space} showCalendar={false} /></LiveAnnouncer>);
-  await waitFor(() => expect(region).toHaveTextContent("Space booked"));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("group", { name: "Space booked" })));
   expect(document.activeElement).toHaveTextContent("Your selected slot is confirmed and booked.");
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(log.said).toEqual([]);
 });
 
 describe("the server's recorded amount wins over the client quote", () => {

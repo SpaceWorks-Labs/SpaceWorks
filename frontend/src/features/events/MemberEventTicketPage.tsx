@@ -31,7 +31,6 @@ import { safeExternalUrl } from "../../lib/urlSafety";
 import { PayByNotice } from "./PayByNotice";
 import { MemberEventCancel } from "../members/MemberEventCancel";
 import { TicketCheckInQrImage, useTicketQr } from "./TicketCheckInQr";
-import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTicket, 'event'> & {
   event: CalendarFields & { id?: number; public_token: string; timezone_name: string; status: string };
@@ -77,7 +76,7 @@ export function MemberEventTicketPage() {
   } });
   // persona-fx-public r2 F2: a cancel made here is confirmed in words and focus, after the cancel control has gone.
   const [cancelledHere, setCancelledHere] = useState(false);
-  const cancelledNotice = useRef<HTMLElement>(null);
+  const cancelledNotice = useRef<HTMLDivElement>(null);
   const cancelledNow = ticket.data?.status === "cancelled";
   useEffect(() => { if (cancelledHere && cancelledNow) cancelledNotice.current?.focus(); }, [cancelledHere, cancelledNow]);
   const qrWanted = Boolean(ticket.data && ["published", "completed"].includes(ticket.data.event.status) && ticket.data.ticket_png_available
@@ -131,11 +130,12 @@ export function MemberEventTicketPage() {
         {/* Only a confirmed or used place is "ready for check-in"; a cancelled, waitlisted or pending one is not. */}
         {eventHasTickets && (current.status === "registered" || current.status === "attended")
           ? <LiveTicketState status={current.status} attendedAt={current.attended_at} timeZone={current.event.timezone_name} /> : null}
-        {current.status === "cancelled" && current.event.status !== "cancelled" ? <LiveStatus as="div" ref={cancelledNotice} tabIndex={-1}
+        {/* A cancel made here moves focus to it, which reads it; otherwise it is the page (aud-a11y-r2 F5). */}
+        {current.status === "cancelled" && current.event.status !== "cancelled" ? <div ref={cancelledNotice} tabIndex={-1}
           className="grid gap-1 rounded-control border border-line p-3 text-sm focus-visible:outline-2 focus-visible:outline-focus">
           <p className="font-semibold text-ink">{cancelledHere ? t`You cancelled this registration.` : t`This registration was cancelled.`}</p>
           <p className="text-muted">{t`If you paid, any refund follows the event's cancellation policy.`}</p>
-        </LiveStatus> : null}
+        </div> : null}
         <PayByNotice payBy={current.pay_by} audience="guest" timeZone={current.event.timezone_name} />
         {/* Parity D17: the space's designed ticket while the place is confirmed and not yet used. */}
         <DesignedTicket registrationId={current.registration_id} eventTitle={current.event.title}

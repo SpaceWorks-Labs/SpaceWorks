@@ -45,6 +45,19 @@ describe("LiveStatus (decision 2178)", () => {
     expect(screen.queryByText("Contact the makerspace")).toBeNull();
   });
 
+  it("speaks the message, not its buttons, an alert inside it or hidden text (aud-a11y-r2 F5)", async () => {
+    const { container } = render(<LiveAnnouncer><LiveStatus as="div"><p>Pass checked.</p><button type="button">Dismiss</button>
+      <p role="alert">Waiver missing.</p><span aria-hidden="true">✓</span><select aria-label="Desk"><option>North</option></select></LiveStatus></LiveAnnouncer>);
+    await waitFor(() => expect(announcerRegion(container).textContent?.trim()).toBe("Pass checked."));
+  });
+
+  it("is an alert, read by itself and never sent to the announcer, when it says so", async () => {
+    const { container } = render(<LiveAnnouncer><LiveStatus alert>Could not save.</LiveStatus></LiveAnnouncer>);
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save.");
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(announcerRegion(container)).toBeEmptyDOMElement();
+  });
+
   it("reads two paragraphs as two sentences", async () => {
     const { container } = render(<LiveAnnouncer><LiveStatus as="div"><p>Fees waived.</p><p>{1} refund case opened</p></LiveStatus></LiveAnnouncer>);
     await waitFor(() => expect(announcerRegion(container).textContent?.trim()).toBe("Fees waived. 1 refund case opened"));

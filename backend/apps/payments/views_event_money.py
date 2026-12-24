@@ -20,6 +20,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.payments.models import EventMoneySettings
 
 ERRORS = {status: ErrorSerializer for status in (400, 401, 403, 404, 409)}
@@ -88,6 +89,7 @@ class EventMoneySettingsView(APIView):
         from apps.payments.event_payouts.validation import PayoutValidationError
         from apps.payments.event_payouts.errors import require
         space = self._space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2297
         values = EventMoneySettingsInput(data=request.data)
         values.is_valid(raise_exception=True)
         data = values.validated_data

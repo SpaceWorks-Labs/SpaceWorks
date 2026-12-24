@@ -133,7 +133,8 @@ class DeliveryTestView(APIView):
         destination_id = serializer.validated_data.get("destination_id")
         text = gettext("SpaceWorks notification delivery test. No member data is included.")
         with transaction.atomic():
-            if destination_id:
+            if destination_id:  # a shared chat reaches the whole space (decision 2297)
+                require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
                 destination = get_object_or_404(rbac.scope_by_action(
                     request.user, rbac.Action.MANAGE_MAKERSPACE, NotificationDestination.objects.all(),
                 ), pk=destination_id, makerspace=space, is_active=True)

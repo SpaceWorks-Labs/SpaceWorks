@@ -15,6 +15,7 @@ from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_l
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.audit import services as audit
 from apps.makerspaces.lookup import get_public_makerspace
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -136,6 +137,7 @@ class SpaceLegalPageView(APIView):
     def put(self, request, makerspace_id, slug):
         slug = _slug(slug)
         space = self._space(request, makerspace_id)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2297
         if not legal_pages.space_pages_enabled(space):
             raise Http404(gettext("Own privacy and terms pages are switched off for this space."))
         body = LegalPageWriteSerializer(data=request.data)

@@ -16,6 +16,7 @@ from apps.audit.services import record
 from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from .models_stocktake_discipline import StocktakePolicy, StocktakeSchedule
@@ -95,6 +96,7 @@ class StocktakePolicyView(APIView):
     def put(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2297
         policy, _ = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                          StocktakePolicy.objects.all()).get_or_create(makerspace=space)
         serializer = PolicySerializer(policy, data=request.data)

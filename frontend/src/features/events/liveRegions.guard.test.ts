@@ -11,12 +11,20 @@ const REVIEWED: Record<string, { sites: number; why: string }> = {
     + "after \"Save photo choices\" succeeds." },
   "hackathonGallery/GalleryPrivacy.tsx": { sites: 1, why: "The node mounts empty with the leader's fieldset and is filled "
     + "when items are unchecked." },
+  "OrganizationEventAdmission.tsx": { sites: 1, why: "aud-a11y-r2 F4: the node is the root of a check the file mounts "
+    + "conditionally, and it mounts empty; the repair message fills it later." },
+  "peoplesChoice/PeoplesChoiceVoting.tsx": { sites: 1, why: "aud-a11y-r2 F4: after an early return, the node mounts empty "
+    + "with the ballot and is filled by the vote notes." },
   "participation/CrewSignupPage.tsx": { sites: 1, why: "The node mounts empty with the sign-up form and is filled by the "
     + "Saved details prefill note." },
   "shortLinks/ShortLinkCard.tsx": { sites: 1, why: "The node mounts with the short link and is filled by the copy and "
     + "regenerate messages." },
   "stagedForms/StageForm.tsx": { sites: 1, why: "An sr-only node mounts with the open form and is filled when the Saved "
     + "details prefill fails." },
+  "ticketing/TicketManageActions.tsx": { sites: 2, why: "aud-a11y-r2 F4: both sr-only nodes mount empty with their forms "
+    + "and are filled by the transfer and change results." },
+  "ticketing/TicketShopPicker.tsx": { sites: 1, why: "aud-a11y-r2 F4: the stepper's count exists before the buttons change "
+    + "it; its first value is the page." },
   "ticketing/MemberOrderDetail.tsx": { sites: 1, why: "An sr-only node mounts with the loaded order and is filled after "
     + "\"Remind people to claim\" succeeds." },
 };
@@ -50,6 +58,11 @@ it.each([
   ["two-deep parentheses", inFunction(`if (a(b(c))) {\n  return <p role="status">{msg}</p>;\n}`)],
   ["case clause", inFunction(`switch (s) {\n  case "done": return <p role="status">{msg}</p>;\n}`)],
   ["braced string value", `cond ? <p role={"status"}>{msg}</p> : null`],
+  // aud-a11y-r2 F4: the class, not one spelling.
+  ["computed role", `cond ? <p role={error ? "alert" : "status"}>{msg}</p> : null`],
+  ["aria-live mounted with its text", `pin ? <p aria-live="polite">{pin}</p> : null`],
+  ["after an early return null", inFunction(`if (!preview) return null;\nreturn <section><p role="status">{preview.count}</p></section>;`)],
+  ["root of a component this file mounts conditionally", `function Result() { return <div role="status">{msg}</div>; }\nconst a = done ? <Result /> : null;`],
 ])("flags a status node mounted with its message: %s", (_name, source) => {
   expect(countConditionalStatus(source)).toBe(1);
 });
@@ -60,6 +73,9 @@ it.each([
   ["object-literal property", `const body = { kind: "rows", rows: <p role="status">{n}</p> };`],
   ["list item", `items.map(item => <p role="status">{item}</p>)`],
   ["comment", `// cond ? <p role="status">`],
+  ["the LiveStatus fix", `cond ? <LiveStatus>{msg}</LiveStatus> : null`],
+  ["an alert", `cond ? <p role={error ? "alert" : undefined} aria-live="assertive">{msg}</p> : null`],
+  ["root of a component mounted always", `function Result() { return <div role="status">{msg}</div>; }\nconst a = <Result />;`],
 ])("does not flag a status node that exists before its message: %s", (_name, source) => {
   expect(countConditionalStatus(source)).toBe(0);
 });

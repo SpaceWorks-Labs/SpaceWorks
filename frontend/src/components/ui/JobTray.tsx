@@ -68,7 +68,7 @@ export function JobTray({ makerspaceId, presentation = "details" }: { makerspace
   </>;
   return <details className="mx-5 my-3 rounded-xl border border-line bg-panel">
     <summary className="min-h-11 cursor-pointer p-3">{running ? t`Background jobs (${running} running)` : t`Background jobs`}</summary>
-    <p role="status" aria-live="polite" className="px-3 text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</p>
+    <LiveStatus className="px-3 text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</LiveStatus>
     <ul>{jobs.map(job => <JobStatus key={job.key} job={job} />)}</ul>
   </details>;
 }

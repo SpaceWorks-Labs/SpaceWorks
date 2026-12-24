@@ -121,7 +121,7 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     {csvOpen ? <CsvMergeDialog design={design} open onClose={() => setCsvOpen(false)} /> : null}
     {busy ? <LiveStatus className="basis-full text-sm text-muted">{t`Preparing the file…`}</LiveStatus> : null}
-    {message && !messageSlot ? <p role={message.tone === "error" ? "alert" : "status"}
-      className={`basis-full text-sm ${message.tone === "error" ? "text-danger" : "text-muted"}`}>{message.text}</p> : null}
+    {message && !messageSlot ? message.tone === "error" ? <p role="alert" className="basis-full text-sm text-danger">{message.text}</p>
+      : <LiveStatus className="basis-full text-sm text-muted">{message.text}</LiveStatus> : null}
   </div>;
 }

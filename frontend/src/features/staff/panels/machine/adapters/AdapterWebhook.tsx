@@ -37,9 +37,15 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
   const current: Webhook | undefined = hook.data;
   const absent = hook.error instanceof StructuredApiError && hook.error.status === 404;
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.webhook(makerspaceId, adapterId) }); void client.invalidateQueries({ queryKey: adapterKeys.deliveries(makerspaceId, adapterId) }); };
+  /** The answer goes into the cache, without the secret that is shown once: a slow or failed reload must not bring the old address back (screens-02b-r3 F3). */
+  const store = async ({ secret: _once, ...row }: Webhook) => {
+    const key = adapterKeys.webhook(makerspaceId, adapterId);
+    await client.cancelQueries({ queryKey: key });
+    client.setQueryData<Webhook>(key, row);
+  };
   const save = useMutation({ mutationFn: (body: { url: string; include_data: boolean }) => adaptersApi.setWebhook(adapterId, body),
-    onSuccess: (row, sent) => { setUrl(now => now?.trim() === sent.url ? null : now); setNames(now => now === sent.include_data ? null : now); if (row.secret) setSecret(row.secret); refresh(); } });
-  const rotate = useMutation({ mutationFn: () => adaptersApi.rotateWebhook(adapterId), onSuccess: row => { setAsking(null); if (row.secret) setSecret(row.secret); refresh(); } });
+    onSuccess: async (row, sent) => { await store(row); setUrl(now => now?.trim() === sent.url ? null : now); setNames(now => now === sent.include_data ? null : now); if (row.secret) setSecret(row.secret); refresh(); } });
+  const rotate = useMutation({ mutationFn: () => adaptersApi.rotateWebhook(adapterId), onSuccess: async row => { await store(row); setAsking(null); if (row.secret) setSecret(row.secret); refresh(); } });
   const remove = useMutation({ mutationFn: () => adaptersApi.removeWebhook(adapterId), onSuccess: () => { setAsking(null); refresh(); } });
   const shownUrl = url ?? current?.url ?? "";
   const shownNames = names ?? current?.include_data ?? false;

@@ -26,7 +26,7 @@ describe("assignment recovery commands", () => {
     fireEvent.change(screen.getByLabelText("Published replacement revision"), { target: { value: "72" } });
     const target = new Date(contract.stages.reassign.body.due_at);
     const local = new Date(target.getTime() - target.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    fireEvent.change(screen.getByLabelText("New deadline (your local time)"), { target: { value: local } });
+    fireEvent.change(screen.getByLabelText("New deadline"), { target: { value: local } });
     fireEvent.change(screen.getByLabelText("Reason for participant"), { target: { value: "Use the corrected checklist." } });
     fireEvent.click(screen.getByRole("checkbox")); fireEvent.submit(screen.getByRole("button", { name: "Confirm reassign" }).closest("form")!);
     const { operation_id: _operation, ...expected } = contract.stages.reassign.body;

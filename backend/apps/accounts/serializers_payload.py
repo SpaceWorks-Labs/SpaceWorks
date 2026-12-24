@@ -7,6 +7,8 @@ actions there, merging the person's community row, staff row and organization gr
 The shape is documented in ``schemas_auth.AuthUserPayload``.
 """
 
+from django.conf import settings
+
 from apps.accounts.models import User
 from apps.accounts.org_payload import (
     membership_makerspace_entry,
@@ -129,6 +131,7 @@ def user_payload(user, request=None, *, session_authority=None):
         "display_name": user.display_name,
         "phone": user.phone,
         "email_verified": user.email_verified_at is not None,
+        "email_undo_days": settings.SECURITY_ALERT_LINK_TTL_DAYS,
         "role": user.role,
         "is_superuser": user.is_superuser,
         "must_change_password": user.must_change_password,

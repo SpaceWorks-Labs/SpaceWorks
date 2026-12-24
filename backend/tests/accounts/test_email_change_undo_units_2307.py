@@ -111,3 +111,20 @@ def test_only_an_open_undo_link_made_after_the_alert_counts(monkeypatch):
     where = query.split("WHERE", 1)[1]
     assert '"id" > 41' in where and '"used_at" IS NULL' in where and '"expires_at" >' in where
     assert where.rstrip().endswith('"id" ASC')
+
+
+@pytest.mark.parametrize("now_at, proven, told", [
+    ("new@example.test", True, [("new@example.test", "undone")]), ("new@example.test", False, [("", "undone")]),
+    ("old@example.test", True, [])])
+def test_an_undo_tells_only_the_proven_address_it_removes(monkeypatch, now_at, proven, told):
+    from django.utils import timezone
+
+    from apps.accounts import email_change
+
+    seen = []
+    monkeypatch.setattr(email_change, "_take", lambda user, address, now: True)
+    monkeypatch.setattr(email_change.audit_events, "record_auth_event", lambda *a, **kw: None)
+    monkeypatch.setattr(email_change_undo, "tell", lambda user, address, what: seen.append((address, what)))
+    user = User(pk=7, username="u", email=now_at, email_verified_at=timezone.now() if proven else None)
+    assert email_change.restore(user, SimpleNamespace(previous_email="old@example.test")) is True
+    assert seen == told

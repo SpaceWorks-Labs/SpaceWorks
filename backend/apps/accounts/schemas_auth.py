@@ -108,6 +108,10 @@ class AuthUserPayload(serializers.Serializer):
     mfa_enrolment_due = serializers.BooleanField(
         help_text="The person holds elevated authority and has no second factor (authenticator or passkey) yet.",
     )
+    email_undo_days = serializers.IntegerField(
+        help_text="After the person changes their e-mail address, whoever reads the old mailbox can bring the old "
+                  "address back for this many days (decision 2307). Screens say so before the change.",
+    )
     merge_suggested = serializers.BooleanField(
         help_text="A former staff account that has not linked another account yet: show the \"Link your "
                   "accounts\" nudge (Q17). There is no deadline.",

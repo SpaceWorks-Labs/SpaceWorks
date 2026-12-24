@@ -169,6 +169,8 @@ def restore(user, alert):
         return False
     if _normalize_email(user.email) == alert.previous_email:
         return True
+    # The only one told of the undo who did not ask for it; also the owner's warning if the old mailbox was stolen.
+    email_change_undo.tell(user, user.email if user.email_verified_at else "", email_change_mail.UNDONE)
     restored = _take(user, alert.previous_email, timezone.now())
     if not restored:
         user.email = ""

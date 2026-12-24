@@ -52,6 +52,7 @@ This holds for every security alert, not only the one about the address. An aler
 - Each proven address the account leaves gets its own undo link.
 - Going back to an earlier address counts as using its link, whether the person presses the link or changes the address back in the normal way. That link and every later alert end. The address left behind gets a plain mail without a link.
 - A change made by a superadmin in `/control/` ends every open alert and every session. The old address (if it was proven) and the new one get a plain mail without a link, and `auth.email_changed` is audited with `via: control`.
+- An undo tells the address it removes, if that address was proven: a plain mail without a link. It asks to contact the platform administrator at once if the undo was not expected, because the old mailbox may be the one in the wrong hands.
 - A password reset or an ordinary alert never ends an undo link.
 
 ## Attacks considered
@@ -73,6 +74,6 @@ This holds for every security alert, not only the one about the address. An aler
 
 ## Accepted trade-offs
 
-- Whoever controls the old mailbox can undo the change for 14 days. A person whose old mailbox was taken over should secure that mailbox first. Without this window, a stolen session could take the account for good.
+- Whoever controls the old mailbox can undo the change for 14 days (`SECURITY_ALERT_LINK_TTL_DAYS`). The undo also removes the phone number, the linked providers and the second factors added since the change. A person whose old mailbox was taken over should secure that mailbox first; both screens say so before the change, with the number of days from the server (`email_undo_days` in `/auth/me`). Without this window, a stolen session could take the account for good.
 - If someone else proved the old address in the meantime, that person keeps it. The first account then has no address, and the platform administrator helps.
 - Changing the address signs the person out everywhere, this browser included. The remembered device stays, so the next sign-in is not treated as unusual.

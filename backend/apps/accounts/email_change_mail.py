@@ -18,8 +18,10 @@ from django.utils.translation import gettext, gettext_noop
 logger = logging.getLogger(__name__)
 EVENT = "security_email_change"
 NOTICE_EVENT = "security_email_notice"
-RETURNED, CONTROL_OLD, CONTROL_NEW = "returned", "control_old", "control_new"
+RETURNED, UNDONE, CONTROL_OLD, CONTROL_NEW = "returned", "undone", "control_old", "control_new"
 NOTICES = {
+    UNDONE: gettext_noop("Someone used the security link we sent to the earlier e-mail address of your Space Works "
+                         "account. That undid the change of address, so this address no longer belongs to the account."),
     RETURNED: gettext_noop("Your Space Works account uses its earlier e-mail address again, so this address no "
                            "longer belongs to it."),
     CONTROL_OLD: gettext_noop("A platform administrator changed the e-mail address of your Space Works account, "

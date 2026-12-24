@@ -136,3 +136,22 @@ def test_an_alert_newer_than_the_change_leaves_the_undo_link_alive(
     user.refresh_from_db()
     assert user.email == NEW
     assert SecurityAlert.objects.filter(user=user, kind="email_changed", used_at__isnull=True).count() == 1
+
+
+def test_an_undo_tells_the_address_it_removes_once_without_a_link(
+        mail, django_capture_on_commit_callbacks, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("apps.accounts.services_password_reset.request_password_reset", lambda *a, **k: None)
+    user = person("undo-tells")
+    _change(user, mail, django_capture_on_commit_callbacks)
+    assert _not_me(_token(mail, "security_email_changed"), django_capture_on_commit_callbacks).status_code == 200
+    (note,) = _notices(mail)
+    assert note["to_email"] == NEW and "http" not in note["text_body"]
+    assert "contact the platform administrator at once" in note["text_body"]
+    assert AuditLog.objects.filter(action="auth.email_change_undone", actor=user).count() == 1
+
+
+def test_the_session_payload_says_how_long_an_undo_is_possible(mail, settings):  # noqa: F811
+    from tests.accounts.test_email_change_2263 import _signed_in
+
+    settings.SECURITY_ALERT_LINK_TTL_DAYS = 9
+    assert _signed_in(person("undo-days")).get("/api/v1/auth/me").data["email_undo_days"] == 9

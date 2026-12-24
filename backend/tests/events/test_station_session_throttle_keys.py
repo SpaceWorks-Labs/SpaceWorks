@@ -10,8 +10,12 @@ from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from apps.events.throttles import EventStationPinTokenThrottle, EventStationSessionThrottle
+from apps.hardware_requests.replay_throttles import ReplayExecuteThrottle, ReplayPrepareThrottle
 from apps.makerspaces.kiosk_station_throttles import KioskStationSessionThrottle
 from apps.makerspaces.station_sessions import sign_session
+
+SESSION_THROTTLES = [EventStationSessionThrottle, KioskStationSessionThrottle,
+                     ReplayPrepareThrottle, ReplayExecuteThrottle]
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +42,7 @@ def signed(throttle, token, session_id=None, *, salt=None):
                         expires_at=timezone.now() + timedelta(hours=1), salt=salt or throttle.cookie_salt)
 
 
-@pytest.mark.parametrize("throttle", [EventStationSessionThrottle, KioskStationSessionThrottle])
+@pytest.mark.parametrize("throttle", SESSION_THROTTLES)
 def test_cookieless_calls_never_spend_the_stations_budget(throttle, monkeypatch):
     monkeypatch.setattr(throttle, "THROTTLE_RATES", {throttle.scope: "2/hour"})
     token = uuid4()
@@ -49,7 +53,7 @@ def test_cookieless_calls_never_spend_the_stations_budget(throttle, monkeypatch)
     assert station == [True, True, False]  # its own full budget, even from the same address
 
 
-@pytest.mark.parametrize("throttle", [EventStationSessionThrottle, KioskStationSessionThrottle])
+@pytest.mark.parametrize("throttle", SESSION_THROTTLES)
 def test_only_a_genuine_cookie_for_this_station_gets_a_session_budget(throttle):
     token = uuid4()
     address = throttle().get_cache_key(request(throttle), View(token))

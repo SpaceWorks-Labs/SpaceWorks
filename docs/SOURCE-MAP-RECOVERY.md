@@ -57,7 +57,8 @@ the lifecycle/object-mutation half in `source_gate_object_guards.py`);
   (target import), `views_selfhost_move.py` (Space Manager request + status), `admin_selfhost_move.py`,
   `selfhost_move_notifications.py`; `cutover_authority.py` (the freeze an archive was made under, checked by
   `cutover.retire_source`); `finalization_retry.py` (transient errors keep a committed import resumable) and
-  `import_retry.py` (`--retry`: finish a stopped import from the same archive); `import_rollback.py` (delete a dead
+  `import_retry.py` (`--retry`: finish a stopped import from the same archive); `decisions_draft.py`
+  (`--decisions-draft`, and the refusal of an empty choice); `import_rollback.py` (delete a dead
   import's files under its run lock); `import_expiry.py` (what expiry leaves of a paired import); `target_abort.py`
   (abort receipt for an import without a space); `archive_abort.py` (an aborted archive never goes live here); `source_gate_reopen.py` + `views_reopen.py` (end an unused pause, or
   reopen a moved space whose target is gone); `views_moves.py` (read moves and stored receipts); `materialization.py` (+ `materialization_rows.py`) + `raw_repository.py` + `row_planning.py`

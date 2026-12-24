@@ -1069,6 +1069,8 @@ authenticator and recovery codes (passkeys only when this server answers on the 
 devices never travel, so everyone signs in again. If an email already exists here, the import refuses
 until you [link that person](how-to/move-a-space.md#someone-already-has-an-account-on-the-new-server). Re-issue kiosk station URLs and PINs afterwards. Archive
 the space on the source once the move is confirmed.
+`import_portable_tenant_dump --decisions-draft <new file>` writes the file for linking people, with every choice
+empty, and imports nothing.
 
 If the import stops part way, run the same command again with `--retry <import number>` (printed when it
 starts). See [If the import stops](how-to/move-a-space.md#if-the-import-stops). If the source space was reopened

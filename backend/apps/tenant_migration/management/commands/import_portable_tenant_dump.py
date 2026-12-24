@@ -8,6 +8,8 @@ as the one-shot key. It runs the ordinary admission, staging, identity-decision 
 materialization pipeline; every person is created (staff keep their roles and everyone
 keeps their sign-in) unless ``--decisions`` (a JSON list of import identity decisions)
 says otherwise. An email this server already holds refuses the import until decided.
+``--decisions-draft <new file>`` imports nothing: it writes that list with one entry per person
+and every choice empty, for the operator to fill in.
 
 If the import stops after the space was created, run the same command with ``--retry <import
 id>``: it finishes that import from the same archive. It never contacts the source.
@@ -30,6 +32,8 @@ class Command(BaseCommand):
         parser.add_argument("--actor-id", type=int, required=True)
         parser.add_argument("--slug")
         parser.add_argument("--decisions")
+        parser.add_argument("--decisions-draft", metavar="NEW_FILE",
+                            help="Write a decisions file to fill in, and import nothing.")
         parser.add_argument("--no-activate", action="store_true")
         parser.add_argument("--retry", metavar="IMPORT_ID", type=uuid.UUID,
                             help="Finish the import that stopped, instead of starting a new one.")
@@ -43,6 +47,10 @@ class Command(BaseCommand):
             raise CommandError("--archive must name the encrypted archive file.")
         if options["retry"] and (options["slug"] or options["decisions"]):
             raise CommandError("--retry keeps the first run's choices; leave out --slug and --decisions.")
+        if options["decisions_draft"] and (
+            options["retry"] or options["decisions"] or options["slug"] or options["no_activate"]
+        ):
+            raise CommandError("--decisions-draft imports nothing; leave out the other choices.")
         decisions = None
         if options["decisions"]:
             try:
@@ -54,6 +62,14 @@ class Command(BaseCommand):
             raise CommandError("--actor-id must name an active platform superadmin.")
         try:
             digest, activate = options["sha256"].strip().lower(), not options["no_activate"]
+            if options["decisions_draft"]:
+                from apps.tenant_migration.decisions_draft import write_decisions_draft
+
+                count = write_decisions_draft(actor, archive, digest, options["decisions_draft"])
+                self.stdout.write(self.style.SUCCESS(
+                    f"Wrote {options['decisions_draft']} with {count} people. Nothing was imported. "
+                    "Fill in every choice, then import with --decisions."))
+                return
             if options["retry"]:
                 job = retry_import(actor, options["retry"], archive, digest, activate=activate)
             else:

@@ -74,3 +74,36 @@ def test_reopening_a_fence_twice_is_one_audited_reopen_and_then_the_same_typed_r
     assert AuditLog.objects.filter(action="encryption.write_fence_opened").count() == audited
     with pytest.raises(CommandError, match="--actor-id must reference an active superuser."):
         call_command("open_pii_write_fence", "--operation", str(operation), "--actor-id", 999999, stdout=io.StringIO())
+
+
+def test_the_draft_option_covers_everybody_the_import_asks_for_and_creates_no_import(move_keys, tmp_path):  # noqa: F811
+    import json
+
+    with enabled_encryption():
+        root = superadmin("cmd-draft-root")
+        space = make_space("cmd-draft-source")
+        get_or_create_active_dek(space.pk)
+        manager = make_staff(space, username="cmd-draft-manager", email="manager@cmd-draft.test")
+        move = moves.request_move(manager, space, "We are going self-hosted.")
+        moves.decide(root, move, approve=True)
+        pii_access.open_grant(root, space, "Exporting the space for its move")
+        moves.start_export(root, move, move_keys["target"][1])
+        done = moves.run_export(move.pk, move_keys["target"][1], root.pk)
+        assert done.status == SelfHostMoveRequest.Status.EXPORTED, done.failure_code
+        draft = tmp_path / "decisions.json"
+        base = [f"--archive={done.artifact_path}", f"--sha256={done.artifact_sha256}", f"--actor-id={root.pk}"]
+        call_command("import_portable_tenant_dump", *base, f"--decisions-draft={draft}", stdout=io.StringIO())
+        rows = json.loads(draft.read_text(encoding="utf-8"))
+        assert str(manager.pk) in {row["source_user_id"] for row in rows}
+        assert "manager@" not in draft.read_text(encoding="utf-8")
+        assert not TenantImportJob.objects.exists()
+        with pytest.raises(CommandError, match="decisions_incomplete"):
+            call_command("import_portable_tenant_dump", *base, f"--decisions={draft}", stdout=io.StringIO())
+
+        User.objects.exclude(pk=root.pk).update(email="")  # same database: no email may clash
+        for row in rows:
+            row.update(identity_resolution="create_walk_in", membership_disposition="import_membership")
+        draft.write_text(json.dumps(rows), encoding="utf-8")
+        call_command("import_portable_tenant_dump", *base, f"--decisions={draft}", "--slug=cmd-draft-target",
+                     stdout=io.StringIO())
+        assert Makerspace.objects.get(slug="cmd-draft-target").lifecycle_state == "active"

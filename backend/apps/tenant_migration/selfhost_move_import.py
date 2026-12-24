@@ -69,6 +69,10 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
 
     _require_superadmin(actor)
     refuse_aborted_archive(sha256)
+    if decisions is not None:
+        from .decisions_draft import require_complete_decisions
+
+        require_complete_decisions(decisions)
     target_identity = validate_target_identity({"slug": slug} if slug is not None else {})
     root = Path(settings.BACKUP_OPS_DIR, "tenant-imports")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)

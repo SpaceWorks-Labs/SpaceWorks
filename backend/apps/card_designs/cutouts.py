@@ -285,10 +285,12 @@ def release_deleted(instance, **_kwargs):
 def resume_stuck(limit=50):
     """Sweep for broker loss: re-dispatch queued rows nobody is working and abandoned running ones."""
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.makerspaces.servability import servable_q
     from .switches import PHOTO_CUTOUT, live_holder_q
     from .tasks import dispatch_cutout
     cutoff = timezone.now() - timedelta(seconds=STALE_AFTER_SECONDS)
-    ids = list(CardPhotoCutout.objects.filter(live_holder_q(), programme_card__isnull=True,
+    # A closed space cannot claim its job; leave it out so it never fills the batch.
+    ids = list(CardPhotoCutout.objects.filter(live_holder_q(), servable_q("makerspace"), programme_card__isnull=True,
         makerspace_id__in=live_space_ids(PHOTO_CUTOUT), state__in=("queued", "running"),
         updated_at__lte=cutoff).order_by("updated_at", "pk").values_list("pk", flat=True)[:limit])
     for cutout_id in ids:

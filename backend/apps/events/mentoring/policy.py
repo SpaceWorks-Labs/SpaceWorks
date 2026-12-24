@@ -1,5 +1,7 @@
 """Live mentor eligibility. Display role labels and cached permission unions never suffice."""
+from django.http import Http404
 from django.utils.translation import gettext
+from rest_framework.exceptions import APIException
 from datetime import datetime
 from django.apps import apps
 from django.shortcuts import get_object_or_404
@@ -117,6 +119,19 @@ def request_eligible(*, assignment, profile, row, **kwargs):
         tags = kwargs.get("skill_tags") or ()
         return not tags or bool(set(profile.skills) & set(tags))
     return visit_eligible(assignment=assignment, profile=profile, team_id=row.team_id, **kwargs)
+
+
+def listed_eligible(**kwargs):
+    """`request_eligible` for a list or a fan-out: a refusal about one team leaves that request out
+    instead of failing everyone's. Claim, renew and assign still raise, so the mentor sees why."""
+    try:
+        return request_eligible(**kwargs)
+    except Http404:
+        return False
+    except APIException as exc:
+        if exc.status_code not in (403, 404, 409):
+            raise
+        return False
 
 
 def request_alias(row, event):

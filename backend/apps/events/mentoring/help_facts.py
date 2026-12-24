@@ -39,7 +39,7 @@ class HelpFacts:
         key = (row.team_id, row.raised_by_id if row.team_id is None else None,
                tuple(row.type.skill_tags), row.exclusive_until)
         if key not in self._eligible:
-            self._eligible[key] = policy.request_eligible(assignment=assignment, profile=profile, row=row,
+            self._eligible[key] = policy.listed_eligible(assignment=assignment, profile=profile, row=row,
                 skill_tags=row.type.skill_tags, priority_until=row.exclusive_until)
         return self._eligible[key]
 

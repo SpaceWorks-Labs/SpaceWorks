@@ -28,7 +28,7 @@ def recipients(request, event):
             state="approved", imported_inert=False).select_related("member"):
         try:
             assignment, profile = policy.mentor_for(role.member, event, assignment_id=role.pk)
-            if policy.request_eligible(assignment=assignment, profile=profile, row=request,
+            if policy.listed_eligible(assignment=assignment, profile=profile, row=request,
                     skill_tags=request.type.skill_tags, priority_until=request.exclusive_until):
                 ids.append(role.member_id)
         except Http404:

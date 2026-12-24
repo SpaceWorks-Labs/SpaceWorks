@@ -19,10 +19,11 @@ def collect_source_keys(makerspace):
             record["dek"] = services.unwrap_dek(key)
         elif key.status == MakerspaceEncryptionKey.Status.DISABLED:
             # DISABLED is provenance only and must never be inserted at the target.
+            # The preflight refuses while a stored value still names the version, so
+            # no carried value needs it, and the source's backups do not move along.
             # Its wrapped_dek, broker_backend and broker_key_id columns are non-null,
-            # while readiness unwraps every retained row and unwrap_dek rejects a
-            # disabled row. A target tombstone would therefore be permanently
-            # unready rather than merely degraded.
+            # so a row without the key could only hold made-up values. (Readiness
+            # skips a disabled row, so it would not make the target unready.)
             record.update(metadata_only=True, insert_at_target=False)
         else:
             raise RuntimeError("An encryption key has an unsupported status.")

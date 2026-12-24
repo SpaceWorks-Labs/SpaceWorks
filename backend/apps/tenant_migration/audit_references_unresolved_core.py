@@ -223,6 +223,7 @@ EDGES = {
     ),
     **_edges(S, "makerspaces.Makerspace",
         ("encryption.dek_created", "makerspace_id"), ("encryption.dek_disabled", "makerspace_id"),
+        ("encryption.dek_reopened", "makerspace_id"),
         ("encryption.dek_rewrapped", "makerspace_id"), ("encryption.dek_rotated", "makerspace_id"),
         ("qr.rebound", "old_makerspace_id"),
     ),

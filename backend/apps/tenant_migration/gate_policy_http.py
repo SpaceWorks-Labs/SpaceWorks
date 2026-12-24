@@ -17,6 +17,7 @@ PROVIDER_INGRESS_ROUTES = frozenset({
 # request would wait forever on its own request's shared hold (CUTOVER-DEADLOCK lane). They stay HTTP_EXEMPTIONS members.
 SELF_LOCKING_HTTP_ROUTES = frozenset({
     "tenant-migration-source-quiesce", "tenant-migration-source-archive", "tenant-migration-source-recover",
+    "tenant-migration-source-force-reopen",
 })
 HTTP_EXEMPTIONS = {
     "notification-media": (
@@ -60,6 +61,9 @@ HTTP_EXEMPTIONS = {
     ),
     "tenant-migration-source-recover": (
         "Verified abort recovery must reopen a migrated-out source while its gate is closed."
+    ),
+    "tenant-migration-source-force-reopen": (
+        "A platform admin reopens a migrated-out source whose target is gone, while its gate is closed."
     ),
     "backup-recovery-state": "Deployment recovery must be able to quarantine/recover the deployment.",
     "stripe-connect-webhook": "Connect account events are platform routing state, not one source tenant.",

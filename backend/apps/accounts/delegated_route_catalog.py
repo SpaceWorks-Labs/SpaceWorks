@@ -66,6 +66,7 @@ tenant-migration-import-upload-start tenant-migration-import-verification tenant
 tenant-migration-pairings tenant-migration-source-archive tenant-migration-source-quiesce
 tenant-migration-source-recover tenant-migration-target-abort tenant-migration-target-activate
 tenant-migration-target-receipt tenant-migration-moves tenant-migration-move-receipt
+tenant-migration-source-force-reopen
 user-restore-access user-restrict
 """.split())
 

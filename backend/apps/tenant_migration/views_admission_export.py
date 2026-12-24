@@ -31,6 +31,7 @@ from .tasks import run_migration_export_job_task
 from .views_common import AUTH_ERRORS, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
 
 PII_REQUIRED = "pii_access_required"
+OWN_CODES = (PII_REQUIRED, "recent_reauth_required")  # the console acts on these two refusals
 
 
 class MigrationAPIView(APIView):
@@ -68,7 +69,7 @@ class MigrationAPIView(APIView):
         ):
             response.data = {
                 "detail": str(response.data["detail"]),
-                "code": PII_REQUIRED if response.data.get("code") == PII_REQUIRED else codes[response.status_code],
+                "code": response.data["code"] if response.data.get("code") in OWN_CODES else codes[response.status_code],
             }
         return response
 

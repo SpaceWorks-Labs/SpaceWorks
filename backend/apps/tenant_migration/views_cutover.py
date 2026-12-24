@@ -9,6 +9,7 @@ from apps.audit import services as audit
 
 from . import cutover, pairing
 from .deployment_keys import public_deployment_identity
+from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, TenantMigrationExportJob
 from .serializers import (
     CutoverOutcomeSerializer,
@@ -121,8 +122,11 @@ class TargetActivateView(MigrationAPIView):
 class TargetAbortView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="Abort an importing target and issue its signed proof", request=None, responses={200: CutoverOutcomeSerializer, 404: NOT_FOUND, 409: CONFLICT, **AUTH_ERRORS})
     def post(self, request, job_id, pairing_id):
-        import_job = _job(request.user, job_id)
         pair = get_object_or_404(MigrationPairing, pk=pairing_id)
+        import_job = TenantImportJob.objects.filter(pk=job_id).first()
+        # An expired import may be gone, but the source still needs its abort receipt.
+        if import_job is None and pair.migration_id != job_id:
+            raise Http404()
         try:
             receipt = cutover.abort_target(
                 pairing=pair,

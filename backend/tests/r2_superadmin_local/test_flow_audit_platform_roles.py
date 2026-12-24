@@ -66,6 +66,7 @@ SPACE_SCOPED = [
     ("tenant-migration-exports", "post"), ("tenant-migration-export-download-url", "post"),
     ("tenant-migration-source-quiesce", "post"), ("tenant-migration-source-archive", "post"),
     ("tenant-migration-source-recover", "post"),
+    ("tenant-migration-source-force-reopen", "post"),
     # admin_api space and financial routes (decision 1150)
     ("admin-makerspace-archive-requests", "post"), ("admin-makerspace-archive-request-withdraw", "post"),
     ("admin-makerspace-domain-settings", "patch"), ("admin-makerspace-payment-settings", "patch"),

@@ -9,6 +9,7 @@ from apps.audit import services as audit
 
 from . import target_state
 from .import_run_lock import import_run_lock
+from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
 from .object_import import delete_staging_objects, rollback_import_objects
 from .object_verification import (
@@ -101,6 +102,18 @@ def _activate_target_transaction(*, pairing, import_job, receipt_envelope, actor
 def abort_target(*, pairing, import_job, actor):
     """Commit ABORTED and its receipt before deleting imported objects."""
     _require_superuser(actor)
+    if import_job is None or not import_job.__class__.objects.filter(
+        pk=import_job.pk, target_makerspace__isnull=False,
+    ).exists():
+        from .target_abort import abort_unfinished_import
+
+        if import_job is not None and import_job.pk != pairing.migration_id:
+            raise TransitionConflictError("The import job does not match the pairing.")
+        result = abort_unfinished_import(pairing=pairing, actor=actor)
+        ended = TenantImportJob.objects.filter(pk=pairing.migration_id).first()
+        if ended is not None:
+            rollback_import_objects(ended)
+        return result
     result = _abort_target_transaction(
         pairing=pairing, import_job=import_job, actor=actor
     )

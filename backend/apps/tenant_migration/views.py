@@ -27,6 +27,7 @@ from .views_moves import (  # noqa: F401
     MoveReceiptView,
     TargetReceiptView,
 )
+from .views_reopen import SourceForceReopenView  # noqa: F401
 from .views_import_upload import (  # noqa: F401
     TenantImportArchiveChunkView,
     TenantImportArchiveCompleteView,

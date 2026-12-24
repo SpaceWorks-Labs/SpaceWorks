@@ -13,6 +13,7 @@ from apps.operations.durable_dispatch import dispatch
 from apps.operations.models import PeriodicTaskRun
 
 from .archive_retention import schedule_import_archive_unlink
+from .import_expiry import GIVEN_UP, awaiting_abort_receipt, give_up
 from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
 from .object_promotion import PROMOTION_LEASE_DURATION
@@ -43,6 +44,7 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
     candidates = list(
         TenantImportJob.objects.filter(expires_at__lte=cleanup_at)
         .exclude(status__in=RUNNING_STATES)
+        .exclude(Q(target_makerspace__isnull=True) & GIVEN_UP & awaiting_abort_receipt())
         .filter(
             Q(target_makerspace__isnull=True)
             | (
@@ -76,11 +78,18 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
         locked = list(TenantImportJob.objects.select_for_update().filter(
             pk__in=[row["pk"] for row in candidates],
         ).order_by("pk"))
+        # A paired import keeps its row until this server has signed its abort receipt.
+        kept = set(TenantImportJob.objects.filter(
+            awaiting_abort_receipt(), pk__in=[job.pk for job in locked],
+        ).values_list("pk", flat=True))
         delete_ids, cleared = [], 0
         for job in bounded.items(locked):
             if job.expires_at > cleanup_at or job.status in RUNNING_STATES:
                 continue
-            if job.target_makerspace_id is None:
+            if job.target_makerspace_id is None and job.pk in kept:
+                give_up(job, cleanup_at)
+                cleared += 1
+            elif job.target_makerspace_id is None:
                 delete_ids.append(job.pk)
             elif job.status in TenantImportJob.TERMINAL_STATUSES and job.archive_path:
                 archive_path = job.archive_path

@@ -503,6 +503,11 @@ EDIT_FLOW_MATRIX = {
         states={"live": [_TM + "test_cutover.py::test_reopen_retry_consumes_one_abort_receipt"],
                 "closed_or_archived": [_TM + "test_cutover.py::test_source_cutover_requires_the_quiesced_gate"]},
         roles=TM_ROLES, tenancy=SPACE_TENANCY),
+    ("tenant-migration-source-force-reopen", "POST"): E(
+        "generic",
+        states={"live": [_TM + "test_move_undo.py::test_a_space_that_did_not_move_has_nothing_to_undo"],
+                "closed_or_archived": [_TM + "test_move_undo.py::test_a_dead_target_is_undone_by_name_and_recent_sign_in"]},
+        roles=TM_ROLES, tenancy=SPACE_TENANCY),
     ("tenant-migration-target-abort", "POST"): E(
         "generic",
         states={"live": [_TM + "test_cutover.py::test_reopen_retry_consumes_one_abort_receipt"],

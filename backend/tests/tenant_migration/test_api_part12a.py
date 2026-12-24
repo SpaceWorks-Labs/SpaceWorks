@@ -230,6 +230,7 @@ def test_openapi_documents_every_part12a_route():
         "/api/v1/admin/makerspace/{makerspace_id}/tenant-migration/exports/{job_id}/quiesce": {"post"},
         "/api/v1/admin/makerspace/{makerspace_id}/tenant-migration/pairings/{pairing_id}/archive-source": {"post"},
         "/api/v1/admin/makerspace/{makerspace_id}/tenant-migration/pairings/{pairing_id}/recover": {"post"},
+        "/api/v1/admin/makerspace/{makerspace_id}/tenant-migration/pairings/{pairing_id}/force-reopen": {"post"},
     }
     for path, methods in expected.items():
         assert path in paths

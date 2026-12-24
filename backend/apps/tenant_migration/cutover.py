@@ -137,22 +137,7 @@ def reopen_source(*, pairing, makerspace, receipt_envelope, actor):
     ).first()
     if handoff is None or locked_space.archived_at is None:
         raise TransitionConflictError("The source has no active migrated-out handoff.")
-    reopened_at = timezone.now()
-    if MigratedOutHandoff.objects.filter(
-        pk=handoff.pk,
-        reopened_at__isnull=True,
-    ).update(
-        reopened_at=reopened_at,
-        reopened_by=actor,
-        abort_receipt=receipt,
-    ) != 1:
-        raise TransitionConflictError("The source handoff was already reopened.")
-    if Makerspace.objects.filter(
-        pk=locked_space.pk,
-        archived_at__isnull=False,
-    ).update(archived_at=None, archived_by=None) != 1:
-        raise TransitionConflictError("The source makerspace is no longer archived.")
-    reopen_after_verified_abort(locked_space, actor)
+    _reopen_handoff(handoff, locked_space, actor, receipt)
     consume_once(receipt, ReceiptConsumption.Purpose.REOPEN_SOURCE, actor)
     audit.record(
         actor,
@@ -170,6 +155,55 @@ def reopen_source(*, pairing, makerspace, receipt_envelope, actor):
         },
     )
     return persisted_envelope(receipt)
+
+
+@transaction.atomic
+def reopen_source_without_receipt(*, pairing, makerspace, actor):
+    """Reopen a source whose target is gone for good and can never sign an abort receipt.
+
+    Nothing proves here that the target stays closed: the caller has a recent sign-in and an
+    operator who typed the name and accepted that two live copies are possible (decision 2269).
+    """
+    _require_superuser(actor)
+    acquire_exclusive(makerspace.pk)
+    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
+    pairing = _locked_pairing(pairing)
+    if str(locked_space.pk) != pairing.source_tenant_id:
+        raise TransitionConflictError("The pairing names a different source tenant.")
+    handoff = MigratedOutHandoff.objects.select_for_update().filter(
+        pairing=pairing, source_tenant=locked_space, reopened_at__isnull=True,
+    ).first()
+    if handoff is None or locked_space.archived_at is None:
+        raise TransitionConflictError(gettext("This space has no move to undo."))
+    _reopen_handoff(handoff, locked_space, actor, None)
+    audit.record(
+        actor, "tenant_migration.source_reopened_without_receipt", makerspace=locked_space, target=handoff,
+        meta={
+            "migration_id": str(pairing.migration_id),
+            "source_deployment_id": pairing.source_deployment_id,
+            "target_deployment_id": pairing.target_deployment_id,
+            "outcome": "reopened",
+        },
+    )
+
+
+def _reopen_handoff(handoff, locked_space, actor, receipt):
+    reopened_at = timezone.now()
+    if MigratedOutHandoff.objects.filter(
+        pk=handoff.pk,
+        reopened_at__isnull=True,
+    ).update(
+        reopened_at=reopened_at,
+        reopened_by=actor,
+        abort_receipt=receipt,
+    ) != 1:
+        raise TransitionConflictError("The source handoff was already reopened.")
+    if Makerspace.objects.filter(
+        pk=locked_space.pk,
+        archived_at__isnull=False,
+    ).update(archived_at=None, archived_by=None) != 1:
+        raise TransitionConflictError("The source makerspace is no longer archived.")
+    reopen_after_verified_abort(locked_space, actor)
 
 
 def has_active_migrated_out_handoff(makerspace_id):

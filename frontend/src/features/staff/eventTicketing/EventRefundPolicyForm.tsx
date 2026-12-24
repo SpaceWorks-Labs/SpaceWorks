@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
 import { BadgePercent } from "lucide-react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { Card, ErrorBlock } from "../../../components/ui";
@@ -7,6 +6,8 @@ import { toast } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useRefundPolicy, type RefundPolicyInput } from "./staffTicketingApi";
+import { NumberInput } from "../../../components/ui/NumberInput";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 type SavedPolicy = NonNullable<ReturnType<typeof useRefundPolicy>["policy"]["data"]>;
 const formValues = (data: SavedPolicy): RefundPolicyInput => ({ enabled: data.overridden, policy_text: data.text,
@@ -18,25 +19,25 @@ export function EventRefundPolicyForm({ eventId, disabled = false }: { eventId: 
   const { policy, save } = useRefundPolicy(eventId);
   // Decision 2194: without the saved policy there is no form, so blank terms can never replace it.
   if (!policy.data) return <Card>{policy.error ? <ErrorBlock error={policy.error} onRetry={() => void policy.refetch()} /> : <LogoLoader label={t`Loading the refund policy…`} size={48} className="min-h-24 py-3" />}</Card>;
-  return <RefundPolicyForm key={JSON.stringify(policy.data)} saved={policy.data} save={save} disabled={disabled} />;
+  return <RefundPolicyForm key={eventId} saved={policy.data} save={save} disabled={disabled} />;
 }
 
 function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save: ReturnType<typeof useRefundPolicy>["save"]; disabled: boolean }) {
-  const [values, setValues] = useState(() => formValues(saved));
+  const { value: values, set: setValues, saved: keepLater } = useServerDraft(formValues(saved));
   const set = <K extends keyof RefundPolicyInput>(key: K, value: RefundPolicyInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const refused = save.error instanceof StructuredApiError && save.error.code === "policy_less_generous";
-  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => toast(t`Refund policy saved.`) }); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => { keepLater(values); toast(t`Refund policy saved.`); } }); }}>
     <h3 className="title-section flex items-center gap-2"><BadgePercent aria-hidden="true" size={18} />{t`Refund policy for this event`}</h3>
     {saved.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={values.enabled} disabled={disabled}
       onChange={event => set("enabled", event.target.checked)} />{t`Use this event's own policy instead of the space's`}</label>
     {values.enabled ? <>
-      <label className={panelField}>{t`Full refund until (hours before the start)`}<input className={panelInput} type="number" min="0" value={values.full_before_minutes / 60} disabled={disabled}
-          onChange={event => set("full_before_minutes", Math.round(Number(event.target.value) * 60))} /></label>
-      <label className={panelField}>{t`Partial refund until (hours before the start)`}<input className={panelInput} type="number" min="0" value={values.partial_before_minutes / 60} disabled={disabled}
-          onChange={event => set("partial_before_minutes", Math.round(Number(event.target.value) * 60))} /></label>
-      <label className={panelField}>{t`Partial refund, percent`}<input className={panelInput} type="number" min="0" max="100" value={values.partial_percent} disabled={disabled}
-          onChange={event => set("partial_percent", Number(event.target.value))} /></label>
+      <label className={panelField}>{t`Full refund until (hours before the start)`}<NumberInput className={panelInput} min="0" value={values.full_before_minutes / 60} disabled={disabled}
+          onChange={next => set("full_before_minutes", Math.round(next * 60))} /></label>
+      <label className={panelField}>{t`Partial refund until (hours before the start)`}<NumberInput className={panelInput} min="0" value={values.partial_before_minutes / 60} disabled={disabled}
+          onChange={next => set("partial_before_minutes", Math.round(next * 60))} /></label>
+      <label className={panelField}>{t`Partial refund, percent`}<NumberInput className={panelInput} min="0" max="100" value={values.partial_percent} disabled={disabled}
+          onChange={next => set("partial_percent", next)} /></label>
       <label className={panelField}>{t`Cancellation fee kept`}<input className={panelInput} type="number" min="0" step="any" value={values.cancellation_fee} disabled={disabled}
           onChange={event => set("cancellation_fee", event.target.value)} /></label>
     </> : null}

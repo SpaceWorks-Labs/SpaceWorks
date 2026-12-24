@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ActionControl, Card, ErrorBlock } from "../../../components/ui";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { useEventAddons, type StaffAddon } from "./staffTicketingApi";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 /** G30: kit, lunch, T-shirts with sizes, session seats -- event-local stock, never hardware inventory. */
 export function EventAddonsEditor({ eventId, disabled = false, currency }: { eventId: number; disabled?: boolean; currency?: string }) {
@@ -37,10 +38,10 @@ export function EventAddonsEditor({ eventId, disabled = false, currency }: { eve
         <option value="kit">{t`Kit`}</option><option value="meal">{t`Meal`}</option><option value="merch">{t`Merchandise`}</option>
         <option value="session">{t`Session seat`}</option><option value="other">{t`Other`}</option></select></label>
       <label className={panelField}>{currency ? t`Price (${ph({ currency })})` : t`Price`}<input className={panelInput} type="number" min="0" step="any" value={amount} disabled={disabled || Boolean(editing?.sold)} onChange={event => setAmount(event.target.value)} /></label>
-      <label className={panelField}>{t`Stock (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={stock} disabled={disabled} onChange={event => setStock(Number(event.target.value))} /></label>
+      <label className={panelField}>{t`Stock (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={stock} disabled={disabled} onChange={next => setStock(next)} /></label>
       <label className={panelField}>{t`Sizes or options, comma separated (optional)`}<input className={panelInput} value={sizes} disabled={disabled} onChange={event => setSizes(event.target.value)} /></label>
-      {labels.map(size => <label key={size} className={panelField}>{t`Stock of ${ph({ size })} (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={sizeStock[size] ?? 0} disabled={disabled}
-        onChange={event => setSizeStock({ ...sizeStock, [size]: Number(event.target.value) })} /></label>)}
+      {labels.map(size => <label key={size} className={panelField}>{t`Stock of ${ph({ size })} (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={sizeStock[size] ?? 0} disabled={disabled}
+        onChange={next => setSizeStock({ ...sizeStock, [size]: next })} /></label>)}
       {editing?.sold ? <p className="text-sm text-muted">{t`The price is fixed because people bought this add-on. Add a new one for another price.`}</p> : null}
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={disabled || save.isPending}>{editing ? t`Save add-on` : t`Add add-on`}</button>
         {editing ? <button className="desk-button" type="button" onClick={() => { fill(null); update.reset(); }}>{t`Cancel`}</button> : null}</div>

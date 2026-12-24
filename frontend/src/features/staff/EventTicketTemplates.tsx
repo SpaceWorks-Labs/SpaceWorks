@@ -1,10 +1,14 @@
 import { t } from "@lingui/core/macro";
 import { useStaffChargesOn } from "./useStaffChargesOn";
+import { EventTimeInput } from "../events/EventTimeInput";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 export type TicketTemplate = { name: string; amount: string; audience: "public" | "member"; capacity: number; sales_start_at?: string | null; sales_end_at?: string | null };
 
 /** Templates are copied when occurrences are materialized; existing sales stay intact. */
-export function EventTicketTemplates({ value, onChange, disabled = false }: {
+export function EventTicketTemplates({ value, onChange, disabled = false, timeZone }: {
+  /** The series' own zone: sales times are typed on its clock. */
+  timeZone?: string;
   value: TicketTemplate[]; onChange: (tickets: TicketTemplate[]) => void; disabled?: boolean;
 }) {
   const chargesOn = useStaffChargesOn("events"); // #184: no ticket price input while events are free
@@ -16,9 +20,9 @@ export function EventTicketTemplates({ value, onChange, disabled = false }: {
         <label className="grid gap-1 text-sm">{t`Ticket name`}<input className="desk-input" required maxLength={100} value={ticket.name} disabled={disabled} onChange={(e) => update({ name: e.target.value })} /></label>
         {chargesOn ? <label className="grid gap-1 text-sm">{t`Ticket price`}<input className="desk-input" type="number" min="0" step="any" value={ticket.amount} disabled={disabled} onChange={(e) => update({ amount: e.target.value })} /></label> : null}
         <label className="grid gap-1 text-sm">{t`Ticket audience`}<select className="desk-input" value={ticket.audience} disabled={disabled} onChange={(e) => update({ audience: e.target.value as TicketTemplate["audience"] })}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>
-        <label className="grid gap-1 text-sm">{t`Ticket capacity`}<input className="desk-input" type="number" min="0" value={ticket.capacity} disabled={disabled} onChange={(e) => update({ capacity: Number(e.target.value) })} /></label>
-        <label className="grid gap-1 text-sm">{t`Ticket sales start`}<input className="desk-input w-full min-w-0" type="datetime-local" value={ticket.sales_start_at ?? ""} disabled={disabled} onChange={(e) => update({ sales_start_at: e.target.value })} /></label>
-        <label className="grid gap-1 text-sm">{t`Ticket sales end`}<input className="desk-input w-full min-w-0" type="datetime-local" value={ticket.sales_end_at ?? ""} disabled={disabled} onChange={(e) => update({ sales_end_at: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">{t`Ticket capacity`}<NumberInput className="desk-input" min="0" value={ticket.capacity} disabled={disabled} onChange={next => update({ capacity: next })} /></label>
+        <EventTimeInput label={t`Ticket sales start`} timeZone={timeZone} value={ticket.sales_start_at} disabled={disabled} onChange={iso => update({ sales_start_at: iso })} />
+        <EventTimeInput label={t`Ticket sales end`} timeZone={timeZone} value={ticket.sales_end_at} disabled={disabled} onChange={iso => update({ sales_end_at: iso })} />
         <button className="desk-button-danger" type="button" disabled={disabled} onClick={() => onChange(value.filter((_, i) => i !== index))}>{t`Remove ticket`}</button>
       </div>;
     })}

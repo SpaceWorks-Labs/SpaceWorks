@@ -11,6 +11,7 @@ import { capabilityOn } from "../../../lib/features";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { usePassTypes, type PassType } from "./staffTicketingApi";
 import { useStaffChargesOn } from "../useStaffChargesOn";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 type SpaceFlags = { id: number; enabled_modules?: string[]; enabled_features?: string[] };
 
@@ -44,7 +45,7 @@ export function SeriesPassTypes({ seriesId, disabled = false, seriesPublic = tru
       {draft.id && draft.sold ? <p className="text-sm text-muted">{t`The price is fixed because passes were sold. Add a new pass for another price.`}</p> : null}
       <label className={panelField}>{t`Name`}<input ref={nameBox} className={panelInput} required maxLength={100} value={draft.name} disabled={disabled} onChange={event => set("name", event.target.value)} /></label>
       <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={draft.amount} disabled={disabled || Boolean(draft.id && draft.sold)} onChange={event => set("amount", event.target.value)} /></label>
-      <label className={panelField}>{t`Passes available (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={draft.capacity} disabled={disabled} onChange={event => set("capacity", Number(event.target.value))} /></label>
+      <label className={panelField}>{t`Passes available (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={draft.capacity} disabled={disabled} onChange={next => set("capacity", next)} /></label>
       <label className={panelField}>{t`Owed back per cancelled occurrence`}<input className={panelInput} type="number" min="0" step="any" value={draft.occurrence_refund_amount} disabled={disabled} onChange={event => set("occurrence_refund_amount", event.target.value)} /></label>
       {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" type="submit" disabled={disabled || save.isPending}>{draft.id ? t`Save pass` : t`Add pass`}</button>

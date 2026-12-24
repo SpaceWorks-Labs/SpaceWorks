@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useContext, useId } from "react";
+import { useContext, useId, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { EventTicketTemplates } from "./EventTicketTemplates";
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
@@ -8,6 +8,9 @@ import type { EventSeries, EventSeriesPayload } from "./eventSeriesApi";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { fieldErrors } from "../../lib/api/errors";
 import { WEEKDAYS, timeZoneChoices, toggleWeekday, untilLocalDate, untilValue, weekdayLabels } from "./eventSeriesRecurrence";
+import { ConfirmDialog } from "../../components/ui";
+import { isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 export type SeriesFormValues = EventSeriesPayload & {
   frequency: string;
@@ -79,6 +82,13 @@ export function seriesPayload(values: SeriesFormValues): EventSeriesPayload {
   return { ...payload, ...(payload.ticket_types ? { ticket_types: payload.ticket_types.map((ticket) => ({ ...ticket, sales_start_at: ticket.sales_start_at ? new Date(ticket.sales_start_at).toISOString() : null, sales_end_at: ticket.sales_end_at ? new Date(ticket.sales_end_at).toISOString() : null })) } : {}), recurrence_rule: [...rule].map(([name, value]) => `${name}=${value}`).join(";"), title: payload.title.trim(), location: payload.location.trim() };
 }
 
+/** Another zone keeps the typed hours of the series and of its ticket sales, so every date is another moment. */
+export function withSeriesZone(values: SeriesFormValues, next: string): SeriesFormValues {
+  const move = (iso?: string | null) => iso ? wallTimeToIso(isoToWallTime(iso, values.recurrence_timezone), next) ?? null : null;
+  return { ...values, recurrence_timezone: next, ...(values.ticket_types ? { ticket_types: values.ticket_types.map(ticket =>
+    ({ ...ticket, sales_start_at: move(ticket.sales_start_at), sales_end_at: move(ticket.sales_end_at) })) } : {}) };
+}
+
 /** The schedule fields a series save can refuse; the form shows these on their own controls. */
 export const SERIES_SCHEDULE_FIELDS = ["recurrence_rule", "recurrence_timezone", "dtstart_local_date", "dtstart_local_time", "duration_minutes"] as const;
 
@@ -89,6 +99,12 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
   error?: unknown;
 }) {
   const set = <K extends keyof SeriesFormValues>(key: K, value: SeriesFormValues[K]) => setValues({ ...values, [key]: value });
+  const [zoneAsked, setZoneAsked] = useState<string | null>(null);
+  // A typed time means another moment in another zone, so staff confirm it first (screens-01a-r2 F1).
+  const pickZone = (next: string) => {
+    const timed = values.dtstart_local_time || values.ticket_types?.some(ticket => ticket.sales_start_at || ticket.sales_end_at);
+    if (timed) setZoneAsked(next); else set("recurrence_timezone", next);
+  };
   const ids = useId();
   const errors = fieldErrors(error);
   const fieldError = (name: string) => errors[name] ? <span id={`${ids}-${name}`} className="text-xs font-normal text-danger">{errors[name]}</span> : null;
@@ -108,10 +124,10 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
     <label className="grid gap-1 text-sm font-semibold text-ink sm:col-span-2">{t`Series title`}<input className="desk-input" required maxLength={200} disabled={disabled || !canEditDetails} value={values.title} onChange={(e) => set("title", e.target.value)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`First local date`}<input className="desk-input w-full min-w-0" type="date" required disabled={schedule} value={values.dtstart_local_date} onChange={(e) => set("dtstart_local_date", e.target.value)} {...invalid("dtstart_local_date")} />{fieldError("dtstart_local_date")}</label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Local start time`}<input className="desk-input w-full min-w-0" type="time" required disabled={schedule} value={values.dtstart_local_time} onChange={(e) => set("dtstart_local_time", e.target.value)} {...invalid("dtstart_local_time")} />{fieldError("dtstart_local_time")}</label>
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Time zone`}<select className="desk-input w-full min-w-0" required disabled={schedule} value={values.recurrence_timezone} onChange={(e) => set("recurrence_timezone", e.target.value)} {...invalid("recurrence_timezone")}>{timeZoneChoices(values.recurrence_timezone).map(name => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs font-normal text-muted">{t`Wall-clock time stays fixed across daylight-saving changes.`}</span>{fieldError("recurrence_timezone")}</label>
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Duration (minutes)`}<input className="desk-input" type="number" min="1" required disabled={schedule} value={values.duration_minutes} onChange={(e) => set("duration_minutes", Number(e.target.value))} {...invalid("duration_minutes")} />{fieldError("duration_minutes")}</label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Time zone`}<select className="desk-input w-full min-w-0" required disabled={schedule} value={values.recurrence_timezone} onChange={(e) => pickZone(e.target.value)} {...invalid("recurrence_timezone")}>{timeZoneChoices(values.recurrence_timezone).map(name => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs font-normal text-muted">{t`Wall-clock time stays fixed across daylight-saving changes.`}</span>{fieldError("recurrence_timezone")}</label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Duration (minutes)`}<NumberInput className="desk-input" min="1" required disabled={schedule} value={values.duration_minutes} onChange={next => set("duration_minutes", next)} {...invalid("duration_minutes")} />{fieldError("duration_minutes")}</label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Repeats`}<select className="desk-input" disabled={schedule} value={values.frequency} onChange={(e) => set("frequency", e.target.value)} {...invalid("recurrence_rule")}>{customCadence ? <option value={values.frequency}>{t`Custom cadence`}</option> : null}<option value="DAILY">{t`Daily`}</option><option value="WEEKLY">{t`Weekly`}</option><option value="MONTHLY">{t`Monthly`}</option></select></label>
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Every`}<input className="desk-input" type="number" min="1" disabled={schedule} value={values.interval} onChange={(e) => set("interval", Number(e.target.value))} /></label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Every`}<NumberInput className="desk-input" min="1" disabled={schedule} value={values.interval} onChange={next => set("interval", next)} /></label>
     {values.frequency === "WEEKLY" ? <fieldset className="grid gap-1 sm:col-span-2" disabled={schedule}><legend className="text-sm font-semibold text-ink">{t`Weekdays (optional)`}</legend>
       <div className="flex flex-wrap gap-x-4">{WEEKDAYS.map(day => <label key={day} className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={picked.includes(day)} onChange={(e) => set("byday", toggleWeekday(values.byday, day, e.target.checked))} />{weekdayLabels()[day]}</label>)}</div>
       <span className="text-xs text-muted">{t`With none ticked, the series repeats on the first date's weekday.`}</span></fieldset> : null}
@@ -121,7 +137,7 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
         <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="radio" name={`${ids}-ends`} checked={values.ends === "count"} onChange={() => set("ends", "count")} />{t`After a number of dates`}</label>
         <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="radio" name={`${ids}-ends`} checked={values.ends === "until"} onChange={() => set("ends", "until")} />{t`On a date`}</label>
       </div>
-      {values.ends === "count" ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Number of dates`}<input className="desk-input w-full min-w-0 sm:max-w-40" type="number" min="1" required value={values.count} onChange={(e) => set("count", Number(e.target.value))} /></label> : null}
+      {values.ends === "count" ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Number of dates`}<NumberInput className="desk-input w-full min-w-0 sm:max-w-40" min="1" required value={values.count} onChange={next => set("count", next)} /></label> : null}
       {values.ends === "until" ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Last date`}<input className="desk-input w-full min-w-0 sm:max-w-56" type="date" required min={values.dtstart_local_date || undefined} value={values.until} onChange={(e) => set("until", e.target.value)} /></label> : null}
       {(values.ends ?? "never") === "never" ? <span className="text-xs text-muted">{t`Dates keep being added up to a year ahead. Passes cover every upcoming public date.`}</span> : null}
     </fieldset>
@@ -130,9 +146,9 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Location`}<input className="desk-input" maxLength={255} disabled={disabled || !canEditDetails} value={values.location} onChange={(e) => set("location", e.target.value)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Venue address`}<textarea className="desk-input min-h-11" maxLength={500} disabled={disabled || !canEditDetails} value={values.venue_address ?? ""} onChange={(e) => set("venue_address", e.target.value)} /><span className="text-xs font-normal text-muted">{t`For a venue outside your space.`}</span></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Map link`}<input className="desk-input" type="url" inputMode="url" pattern="https://.*" placeholder="https://" maxLength={500} disabled={disabled || !canEditDetails} value={values.venue_map_url ?? ""} onChange={(e) => set("venue_map_url", e.target.value)} /></label>
-    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Capacity per occurrence`}<input className="desk-input" type="number" min="0" disabled={disabled || !canEditDetails} value={values.capacity} onChange={(e) => set("capacity", Number(e.target.value))} /></label>
+    <label className="grid gap-1 text-sm font-semibold text-ink">{t`Capacity per occurrence`}<NumberInput className="desk-input" min="0" disabled={disabled || !canEditDetails} value={values.capacity} onChange={next => set("capacity", next)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Registration audience`}<select className="desk-input" value={values.registration_audience ?? "members"} disabled={disabled || !canEditDetails} onChange={(e) => set("registration_audience", e.target.value as SeriesFormValues["registration_audience"])}><AudienceOptions value={values.registration_audience} organizationAudienceEnabled={organizationAudienceEnabled} /></select></label>
-    {values.ticket_types ? <div className="sm:col-span-2"><EventTicketTemplates value={values.ticket_types} onChange={(tickets) => set("ticket_types", tickets)} disabled={disabled || !canEditDetails} /></div> : null}
+    {values.ticket_types ? <div className="sm:col-span-2"><EventTicketTemplates value={values.ticket_types} timeZone={zone} onChange={(tickets) => set("ticket_types", tickets)} disabled={disabled || !canEditDetails} /></div> : null}
     {chargesOn ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Price per occurrence`}<input className="desk-input" type="number" min="0" step="any" disabled={disabled || !canEditPrice} value={values.payment_amount} onChange={(e) => set("payment_amount", e.target.value)} /></label>
       : <p className="text-sm text-muted sm:col-span-2">{t`Event charges are off in this space, so events are free.`}</p>}
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Registration closes minutes before`}<input className="desk-input" type="number" min="0" disabled={disabled || !canEditDetails} value={values.registration_cutoff_lead_minutes ?? ""} onChange={(e) => set("registration_cutoff_lead_minutes", e.target.value === "" ? null : Number(e.target.value))} /></label>
@@ -140,6 +156,9 @@ export function EventSeriesFields({ values, setValues, disabled = false, canEdit
     <label className="grid gap-1 text-sm font-semibold text-ink sm:col-span-2">{t`Description`}<textarea className="desk-input min-h-24" disabled={disabled || !canEditDetails} value={values.description} onChange={(e) => set("description", e.target.value)} /></label>
     <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={disabled || !canEditDetails} checked={values.registration_requires_approval} onChange={(e) => set("registration_requires_approval", e.target.checked)} />{t`Require approval`}</label>
     <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={disabled || !canEditDetails} checked={values.is_public} onChange={(e) => set("is_public", e.target.checked)} />{t`Public occurrences`}</label>
-    <div className="sm:col-span-2"><CustomFormBuilder value={values.custom_form} onChange={(value) => set("custom_form", value)} disabled={disabled || !canEditDetails} /></div>
+    <div className="sm:col-span-2"><CustomFormBuilder badge value={values.custom_form} onChange={(value) => set("custom_form", value)} disabled={disabled || !canEditDetails} /></div>
+    <ConfirmDialog open={zoneAsked !== null} title={t`Change the series time zone?`} confirmLabel={t`Change time zone`} cancelLabel={t`Keep ${ph({ zone })}`}
+      message={t`The hours stay as typed, so each date starts at ${at} on the ${ph({ zone: zoneAsked ?? zone })} clock instead of the ${ph({ oldZone: zone })} clock. That is another moment.`}
+      onCancel={() => setZoneAsked(null)} onConfirm={() => { if (zoneAsked) setValues(withSeriesZone(values, zoneAsked)); setZoneAsked(null); }} />
   </div>;
 }

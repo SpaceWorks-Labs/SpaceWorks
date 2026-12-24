@@ -10,14 +10,10 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { panelField, panelInput } from "./eventPanelStyles";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { EventTimeInput } from "../events/EventTimeInput";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 
-const local = (value: string | null) => {
-  if (!value) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
-const iso = (value: string) => value ? new Date(value).toISOString() : null;
 const referenced = (error: unknown) => error instanceof StructuredApiError && error.status === 409 && error.code === "ticket_type_referenced";
 
 /** One ticket type: inline edit, and delete that falls back to deactivating a type already in use. */
@@ -26,7 +22,7 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState(() => ({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity,
-    start: local(row.sales_start_at), end: local(row.sales_end_at), active: row.is_active ?? true }));
+    start: row.sales_start_at, end: row.sales_end_at, active: row.is_active ?? true }));
   const active = row.is_active ?? true;
   const used = row.has_registrations ?? (row.registration_count ?? 0) > 0;
   // Lane L24 (#163A): with price-drop refunds on, a sold fixed-price ticket may only get cheaper.
@@ -34,13 +30,13 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
   const dropOn = usePriceDropOn();
   const chargesOn = useStaffChargesOn("events"); // #184: free events show and edit no ticket price
   const lowerable = used && dropOn && ((row as Partial<TicketOrderFields>).pricing_mode ?? "fixed") === "fixed";
-  const open = () => { update.reset(); remove.reset(); setDraft({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity, start: local(row.sales_start_at), end: local(row.sales_end_at), active }); setEditing(true); };
+  const open = () => { update.reset(); remove.reset(); setDraft({ name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity, start: row.sales_start_at, end: row.sales_end_at, active }); setEditing(true); };
   // Only changed fields travel, so an untouched price on a ticket in use never trips the 409.
   const save = async () => {
     const next: StaffTicketPatch = { name: draft.name, amount: draft.amount, audience: draft.audience, capacity: draft.capacity,
-      sales_start_at: iso(draft.start), sales_end_at: iso(draft.end), is_active: draft.active };
+      sales_start_at: draft.start, sales_end_at: draft.end, is_active: draft.active };
     const current: StaffTicketPatch = { name: row.name, amount: row.amount, audience: row.audience, capacity: row.capacity,
-      sales_start_at: iso(local(row.sales_start_at)), sales_end_at: iso(local(row.sales_end_at)), is_active: active };
+      sales_start_at: row.sales_start_at, sales_end_at: row.sales_end_at, is_active: active };
     const patch = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== current[key as keyof StaffTicketPatch])) as StaffTicketPatch;
     if (!Object.keys(patch).length) { setEditing(false); return; }
     if (lowerable && patch.amount !== undefined && !(await drop.check(`/admin/event-ticket-types/${row.id}/`, "PATCH", patch))) return;
@@ -63,9 +59,9 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
       <label className={panelField}>{t`Ticket name`}<input className={panelInput} required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
       {chargesOn ? <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" required value={draft.amount} disabled={used && !lowerable} max={lowerable ? row.amount : undefined} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label> : null}
       <label className={panelField}>{t`Ticket audience`}<select className={panelInput} value={draft.audience} disabled={used} onChange={(e) => setDraft({ ...draft, audience: e.target.value as StaffTicket["audience"] })}><option value="public">{t`All accounts`}</option><option value="member">{t`Active members`}</option></select></label>
-      <label className={panelField}>{t`Ticket capacity (0 = unlimited)`}<input className={panelInput} type="number" min="0" value={draft.capacity} onChange={(e) => setDraft({ ...draft, capacity: Number(e.target.value) })} /></label>
-      <label className={panelField}>{t`Sales start`}<input className={panelInput} type="datetime-local" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></label>
-      <label className={panelField}>{t`Sales end`}<input className={panelInput} type="datetime-local" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label>
+      <label className={panelField}>{t`Ticket capacity (0 = unlimited)`}<NumberInput className={panelInput} min="0" value={draft.capacity} onChange={next => setDraft({ ...draft, capacity: next })} /></label>
+      <EventTimeInput label={t`Sales start`} value={draft.start} onChange={start => setDraft({ ...draft, start })} />
+      <EventTimeInput label={t`Sales end`} value={draft.end} onChange={end => setDraft({ ...draft, end })} />
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:col-span-2"><input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />{t`Available for new registrations`}</label>
       {used ? <p className="text-sm text-muted sm:col-span-2">{!chargesOn ? t`Audience is fixed because registrations already use this ticket type.` : lowerable
         ? t`Registrations already use this ticket type: its audience is fixed and its price can only be lowered. Each paid seat for an event not yet held then gets a refund for staff to approve.`

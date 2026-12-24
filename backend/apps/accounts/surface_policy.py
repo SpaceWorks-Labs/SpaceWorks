@@ -34,7 +34,7 @@ tenant-migration-disclosure-closure tenant-migration-disclosure-approvals
 tenant-migration-disclosure-revoke tenant-migration-exports tenant-migration-export-detail
 tenant-migration-export-download-url tenant-migration-source-quiesce
 tenant-migration-source-archive tenant-migration-source-recover
-tenant-migration-source-force-reopen
+tenant-migration-source-force-reopen tenant-migration-source-pause
 admin-makerspaces admin-makerspace admin-platform-dashboard admin-platform-email-settings
 admin-platform-payment-settings admin-platform-social-auth-settings admin-platform-problems
 admin-platform-backup-settings admin-deployment-backups admin-backup-destinations

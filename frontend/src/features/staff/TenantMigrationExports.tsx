@@ -20,6 +20,7 @@ import {
   type ReceiptEnvelope,
 } from "./tenantMigrationApi";
 import { useMoveWindowClosed } from "./useMoveWindowClosed";
+import { ReopenPausedSpace } from "./ReopenPausedSpace";
 import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./TenantMigrationFreeze";
 import { ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -158,7 +159,7 @@ export function TenantMigrationExports({
                         onClick: () => confirmCutover({ title: t`Pause writes to ${tenantName}`, name: tenantName, consequence: t`This freezes source writes before switch-over.`, onConfirm: () => quiesce.mutate(job.id) }) }} />
                     {pairing ? <DangerZone title={t`Archive source ${tenantName}`} consequence={t`This source switch-over cannot be undone from this screen.`}
                       action={{ label: t`Archive source ${tenantName}`, disabled: Boolean(freezeLost), disabledReason: freezeLost, pending: archive.isPending, pendingLabel: t`Archiving source…`,
-                        onClick: () => confirmCutover({ title: t`Archive source ${tenantName}`, name: tenantName, consequence: t`This source switch-over cannot be undone from this screen.`, onConfirm: () => archive.mutate(pairing.id) }) }} /> : null}
+                        onClick: () => confirmCutover({ title: t`Archive source ${tenantName}`, name: tenantName, consequence: t`Do this only after the new server shows the import as finished and checked. It cannot be undone from this screen.`, onConfirm: () => archive.mutate(pairing.id) }) }} /> : null}
                   </div> : null}                </div>
               ) : null}
               {pairing && phase === "cutover" ? (
@@ -182,6 +183,7 @@ export function TenantMigrationExports({
         <p className="text-sm text-ink">{t`${ph({ tenantName })} is archived now. Save this receipt and give it to the new server. You can get it again on the platform console: Data & recovery, Moved spaces.`}</p>
         <button className="desk-button-primary" type="button" onClick={() => { void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); }}>{t`I saved the receipt`}</button>
       </div> : null}
+      {archive.data ? null : <ReopenPausedSpace makerspaceId={makerspaceId} tenantName={tenantName} />}
       {recover.data ? <LiveStatus className="mt-3 text-sm text-success-ink">{recover.data.message}</LiveStatus> : null}
       {confirmation}
     </section>

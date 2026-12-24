@@ -8900,6 +8900,19 @@ change with chunked upload. It accommodates an 8 MiB chunk, not the legacy whole
   resumed command-line freeze belongs to the earlier run. A killed worker is found by
   `source_gate_sweep.release_interrupted_freezes`: a held advisory lock means it is alive, an owner that is no
   known run is left for `recover_source_migration_gate`. A new kind of export must do the same.
+- **A move that ended badly can always be undone (decision 2269).** The target signs `target_abort` for any import that
+  is not running and cannot become active, also one that never created a space (`target_abort.py`: ABANDONED is written
+  under the row lock before the receipt exists, and run, staging, upload and `--retry` refuse that status). An expired
+  import that a pairing names loses its archive and identity decisions but keeps its row until that receipt is signed
+  (`import_expiry.py`). If the target is gone for good, `cutover.reopen_source_without_receipt` needs a recent sign-in,
+  the typed name and its own audit action; no other path may reopen a MIGRATED_OUT source without a receipt.
+- **Files of a dead import are deleted only under its run lock (decision 2269).** `import_rollback.rollback_dead_import`
+  takes `import_run_lock`, reads the status again and then deletes; `--retry` and `activate_target` hold the same lock.
+  A caller that already holds it calls `rollback_import_objects` itself.
+- **Only an unused pause can be ended by hand (decision 2269).** `source_gate_reopen.end_pause` needs the exact fencing
+  token and the free exclusive lock, and refuses while an export, restore or cutover runs or an unknown owner's lease
+  lives. It is never automatic: a finished export keeps its pause for the switch-over. Both routes lock for themselves
+  (see below) and keep the `recent_reauth_required` code that the console acts on.
 - **A payment whose subject was purged always travels (decision 2214).** It keeps its receipts, refunds and documents;
   its subject becomes an id reserved from that model's sequence, so no live or future row can match it, and an
   `ExternalTenantReference` (`payments.Payment`, `subject_id`, state `purged`) marks it

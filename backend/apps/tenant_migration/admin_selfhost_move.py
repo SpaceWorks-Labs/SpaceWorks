@@ -18,8 +18,10 @@ from apps.audit import services as audit
 
 from . import selfhost_move as moves
 from .admin import ReadOnlyMigrationAdmin
+from .gate_errors import SourceMigrationGateError
 from .models_selfhost_move import SelfHostMoveRequest
-from django.utils.translation import gettext_lazy
+from .source_gate_reopen import end_pause, pause_status
+from django.utils.translation import gettext, gettext_lazy
 
 
 class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrationAdmin):
@@ -78,13 +80,28 @@ class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrati
                 elif action == "discard":
                     moves.discard_artifact(request.user, move)
                     self.message_user(request, "Export file deleted from the server.")
+                elif action == "reopen":
+                    self._reopen_space(request, move.makerspace)
             except APIException as exc:
                 self.message_user(request, str(exc.detail), messages.ERROR)
             return redirect(reverse("admin:tenant_migration_selfhostmoverequest_run", args=[move.pk]))
         return TemplateResponse(request, "admin/tenant_migration/selfhost_move.html", {
             **self.admin_site.each_context(request), "title": f"Move {move.makerspace.name} to its own server",
             "move": move, "opts": self.model._meta, "has_file": bool(move.artifact_path),
+            "pause": pause_status(move.makerspace),
         })
+
+    def _reopen_space(self, request, space):
+        token = request.POST.get("fencing_token", "")
+        if request.POST.get("confirm", "").strip() != space.name.strip() or not token.isdecimal():
+            self.message_user(request, gettext("Type the exact name of the space to confirm."), messages.ERROR)
+            return
+        try:
+            end_pause(space, request.user, fencing_token=int(token))
+        except SourceMigrationGateError as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+        else:
+            self.message_user(request, gettext("People can change this space again."))
 
     def _download(self, request, move):
         if move.status != SelfHostMoveRequest.Status.EXPORTED or not move.artifact_path:

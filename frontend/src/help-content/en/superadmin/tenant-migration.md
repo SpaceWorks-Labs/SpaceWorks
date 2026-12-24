@@ -21,6 +21,12 @@ Keep the page open on the source until the switch-over is done. It keeps the pau
 
 It's one-way. The source space is archived, not deleted, and only one server is writable at a time. Staff sign-ins travel with the space.
 
+### If it does not work out
+
+- The import failed or is not wanted any more: on the new server choose **Stop the import for good** and take the abort receipt to the old server, **Data & recovery**, **Moved spaces**.
+- The new server is gone for good: in **Moved spaces** choose **Reopen without a receipt**. Be sure the other copy is off, because two live copies cannot be merged.
+- The space is only paused: choose **Reopen** in the last step, once the pause has run out or its export has finished. Files exported before can no longer be used.
+
 ## A space moving to its own server
 
 A Space Manager asks from **Backup & restore**, **Move to your own server**.
@@ -28,7 +34,7 @@ A Space Manager asks from **Backup & restore**, **Move to your own server**.
 1. In `/control/`, **Self-host move requests**, approve the request (or reject it).
 2. Open **personal data access** for the space, then open the request, paste the new server's public key and press **Run export**.
 3. Download the encrypted archive and give it, with its checksum, to the new server's operator.
-4. Delete the file from this server, and archive the space once the move is confirmed.
+4. Delete the file from this server, and archive the space once the move is confirmed. If the space stays here after all, press **Reopen this space** on the same page.
 
 If the import stops on the new server, its operator runs the same command again with `--retry` and the import number. That never changes the old server. If the space was reopened after the export, make a new export first.
 

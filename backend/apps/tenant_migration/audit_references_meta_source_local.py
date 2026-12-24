@@ -62,6 +62,7 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("tenant_migration.source_gate_capture_released", "owner_id"),
         ("tenant_migration.source_gate_failed_run_released", "owner_id"),
         ("tenant_migration.source_gate_recovered", "owner_id"),
+        ("tenant_migration.source_pause_ended", "owner_id"),
         ("tenant_migration.source_gate_reopened", "owner_id"),
         ("tenant_migration.source_gate_recovery_command", "makerspace_id"),
         ("tenant_migration.source_gate_recovery_command", "owner_id"),

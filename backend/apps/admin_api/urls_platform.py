@@ -57,6 +57,7 @@ from apps.tenant_migration.views import (
     MoveListView,
     MoveReceiptView,
     SourceForceReopenView,
+    SourcePauseView,
     SourceArchiveView,
     SourceQuiesceView,
     SourceRecoverView,
@@ -166,6 +167,7 @@ urlpatterns = [
         path("makerspace/<int:makerspace_id>/tenant-migration/pairings/<uuid:pairing_id>/archive-source", SourceArchiveView.as_view(), name="tenant-migration-source-archive"),
         path("makerspace/<int:makerspace_id>/tenant-migration/pairings/<uuid:pairing_id>/recover", SourceRecoverView.as_view(), name="tenant-migration-source-recover"),
         path("makerspace/<int:makerspace_id>/tenant-migration/pairings/<uuid:pairing_id>/force-reopen", SourceForceReopenView.as_view(), name="tenant-migration-source-force-reopen"),
+        path("makerspace/<int:makerspace_id>/tenant-migration/source-pause", SourcePauseView.as_view(), name="tenant-migration-source-pause"),
         path("makerspace/<int:makerspace_id>/selfhost-move-request", SelfHostMoveRequestView.as_view(), name="admin-makerspace-selfhost-move-request"),
     ),
     # Module install/uninstall. NOT wrapped in _separable: the registry is core, and a

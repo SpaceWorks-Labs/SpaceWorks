@@ -109,6 +109,8 @@ ENTRIES = (
     P("tenant_migration.source_reopened_without_receipt",
       gettext_noop("Tenant migration source reopened without the new server's receipt"),
       ("migration_id", "outcome", "source_deployment_id", "target_deployment_id")),
+    P("tenant_migration.source_pause_ended", gettext_noop("Tenant migration pause on the source ended"),
+      ),
     P("tenant_migration.target_aborted", gettext_noop("Tenant migration target aborted"),
       (
           "format_version",

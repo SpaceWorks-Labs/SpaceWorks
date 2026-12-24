@@ -26,4 +26,16 @@ export runs.{% endblocktranslate %}</p>
   <button type="submit" name="action" value="discard">{% translate "Delete the file from this server" %}</button>
 </form>{% else %}<p>{% translate "The export file was deleted from this server." %}</p>{% endif %}
 {% endif %}
+{% if pause.state == "paused" %}
+<h2>{% translate "Reopen this space" %}</h2>
+<p>{% translate "The move paused this space, so nobody can change it. Reopening ends the pause." %}
+<strong>{% translate "Do not import the exported file afterwards: later changes are not in it. Export again to move the space." %}</strong></p>
+{% if pause.can_reopen %}<form method="post">{% csrf_token %}
+  <input type="hidden" name="fencing_token" value="{{ pause.fencing_token }}">
+  <label for="confirm">{% blocktranslate trimmed with name=move.makerspace.name %}Type {{ name }} to confirm{% endblocktranslate %}</label>
+  <input id="confirm" name="confirm" size="50" autocomplete="off" required>
+  <button type="submit" name="action" value="reopen">{% translate "Reopen this space" %}</button>
+</form>{% elif pause.reason == "running" %}<p>{% translate "An export, a restore or the switch-over is still working on this space. Wait until it has finished." %}</p>
+{% else %}<p>{% blocktranslate trimmed with time=pause.lease_expires_at %}The pause ends its hold at {{ time }}. Come back after that.{% endblocktranslate %}</p>{% endif %}
+{% endif %}
 {% endblock %}

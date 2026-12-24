@@ -75,13 +75,20 @@ the import stopped before it created the space, the command says so: run it agai
 - If an email already exists on the destination, the import refuses. Pass a `--decisions` file that links that person instead.
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
-> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source with `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
+> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
 
 ## Between hosted servers
 
 Superadmins can also run and track moves from **Platform > Data & recovery** (the tenant migration pages) and import a space archive under **Import a space**.
 
 Keep the move page open on the source until the switch-over is done: it renews the pause on changes, which otherwise ends after two hours. If the pause ran out or the space was reopened, the page says so and the source refuses to retire: export again and pair again. An archive made with the `export_tenant_migration_archive` command works the same way; one made before this check existed must be exported again.
+
+### If the move did not work out
+
+- **Archive the source only after the new server shows the import as finished and checked.**
+- The import failed, expired or is no longer wanted: on the new server choose **Stop the import for good**. It signs an abort receipt. Take it to the old server, **Platform > Data & recovery > Moved spaces**, and recover the space there. This also works when the import never created a space.
+- The new server is gone for good: on the old server, in **Moved spaces**, choose **Reopen without a receipt**. You confirm your identity and type the name of the space. Nothing can prove that the other copy is off, so be sure of it first: two live copies cannot be merged.
+- The source is only paused, not archived: choose **Reopen**. It works once the pause has run out or its export has finished. Files exported before can no longer be used.
 
 A file handed over by hand (the self-host move above) has no such check, because the two servers never talk. Retire the source only when nobody changed it after the export.
 

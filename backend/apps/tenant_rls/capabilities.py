@@ -57,7 +57,7 @@ ROUTE_CAPABILITIES = {
         "tenant-migration-exports", "tenant-migration-export-detail",
         "tenant-migration-export-download-url", "tenant-migration-source-quiesce",
         "tenant-migration-source-archive", "tenant-migration-source-recover",
-        "tenant-migration-source-force-reopen",
+        "tenant-migration-source-force-reopen", "tenant-migration-source-pause",
         "admin-makerspace-selfhost-move-request",
     )},
     **{name: "collaboration" for name in (

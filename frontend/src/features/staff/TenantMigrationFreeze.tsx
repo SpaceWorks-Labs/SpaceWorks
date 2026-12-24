@@ -37,7 +37,7 @@ export function SourceFreezeStatus({ job, tenantName }: { job: MigrationExportJo
     return <p className="mt-2 text-sm text-ink">{t`Changes to ${tenantName} are paused. Keep this page open until the switch-over is done, so the pause does not run out.`}</p>;
   }
   if (job.source_freeze === "expired") {
-    return <p className="mt-2 text-sm text-danger" role="alert">{t`The pause on ${tenantName} ran out before the switch-over. Nobody can make changes there yet. Ask the person who runs this server to reopen the space, then export again and pair again.`}</p>;
+    return <p className="mt-2 text-sm text-danger" role="alert">{t`The pause on ${tenantName} ran out before the switch-over. Nobody can make changes there yet. Reopen the space below so people can work again. To move it, export again and pair again.`}</p>;
   }
   if (job.source_freeze === "stale") {
     return <LiveStatus className="mt-2 text-sm text-danger">{t`${tenantName} may have changed since this export was made, so it can no longer be used to switch over. Export again and pair again.`}</LiveStatus>;

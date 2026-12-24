@@ -51,6 +51,10 @@ describe('application consent review', () => {
     expect(screen.getByLabelText('I accept this host waiver.')).not.toBeChecked()
     expect(screen.getByLabelText('Institution')).toHaveValue('Maker College')
   })
+  it('says why the application cannot be submitted yet (screens-05-r2 F14)', () => {
+    render(<ApplicationEditor {...props()} />)
+    expect(screen.getByRole('button', { name: 'Submit application' })).toHaveAccessibleDescription('Agree to the code of conduct first.')
+  })
   it('keeps code-of-conduct and host agreement as separate choices', () => {
     render(<ApplicationEditor {...props()} />)
     fireEvent.click(screen.getByLabelText('I agree to this code of conduct.'))

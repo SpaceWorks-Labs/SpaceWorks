@@ -30,8 +30,7 @@ case "$kernel" in
     HOST_KIND=linux
     ;;
   MINGW*|MSYS*|CYGWIN*) HOST_KIND=windows ;;
-  Darwin) HOST_KIND=macos ;;
-  *) die "Unsupported host '$kernel'. Use Linux, macOS with Docker Desktop, or WSL2 (Ubuntu) on Windows." ;;
+  *) die "Unsupported host '$kernel'. Use Linux, or WSL2 (Ubuntu) on Windows." ;;
 esac
 say "Architecture: $ARCH; host: $HOST_KIND${PACKAGE_FAMILY:+/$PACKAGE_FAMILY}."
 # Host privilege and install-directory privilege are independent decisions.
@@ -68,7 +67,7 @@ if ((${#missing[@]} > 0)); then
   if [[ "$(id -u)" != 0 ]]; then
     ((${#SUDO[@]} > 0)) || die "Missing ${missing[*]} and sudo is unavailable. Install them as root, then rerun."
   fi
-  say "After preflight, the $PACKAGE_FAMILY family installer will install/ensure: curl, tar, Docker Engine, and Docker Compose V2."
+  say "After preflight, these are installed through $PACKAGE_FAMILY once you agree: ${missing[*]}."
 else
   say "Dependencies are already present."
 fi
@@ -77,8 +76,6 @@ fi
 memory_kb=''
 if [[ "$HOST_KIND" == linux && -r /proc/meminfo ]]; then
   memory_kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
-elif [[ "$HOST_KIND" == macos ]]; then
-  memory_kb="$(sysctl -n hw.memsize 2>/dev/null || true)"; [[ ! "$memory_kb" =~ ^[0-9]+$ ]] || memory_kb=$((memory_kb / 1024))
 fi
 if [[ "$memory_kb" =~ ^[0-9]+$ ]] && ((memory_kb > 0 && memory_kb < 3584 * 1024)); then
   say "Warning: $((memory_kb / 1024)) MiB RAM detected; about 4 GiB is recommended (2 GiB plus swap is the floor). Expect slow starts."

@@ -6,7 +6,7 @@ set -euo pipefail
 [[ -z "$REPO_ARG" ]] || SPACEWORKS_REPOSITORY="$REPO_ARG"
 REPOSITORY="${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
 INSTALL_DIR="${SPACEWORKS_DIR:-/opt/spaceworks}"
-MIN_FREE_KB=$((8 * 1024 * 1024))
+MIN_FREE_KB="${SPACEWORKS_MIN_FREE_KB:-10485760}"  # The same limit and message as standalone-install.sh.
 RUN_ROOT=()
 SUDO=()
 USE_DOCKER_GROUP=0
@@ -145,12 +145,13 @@ disk_path="$INSTALL_DIR"
 while [[ ! -e "$disk_path" && "$disk_path" != / ]]; do disk_path="$(dirname "$disk_path")"; done
 available_kb="$(df -Pk "$disk_path" | awk 'NR == 2 {print $4}')"
 [[ "$available_kb" =~ ^[0-9]+$ ]] || die "Could not determine free disk space for $INSTALL_DIR."
-((available_kb >= MIN_FREE_KB)) || die "At least 8 GiB free is required; $disk_path has $((available_kb / 1024)) MiB."
+((available_kb >= MIN_FREE_KB)) || die "At least $((MIN_FREE_KB / 1048576)) GB of free disk is needed; $disk_path has $((available_kb / 1024)) MB."
 say "Disk-space check passed."
 say "Using verified release $VERSION ($REPOSITORY)."
 if [[ "$ACTION" == fresh ]]; then
   source "$STAGE_DIR/scripts/setup-questions.sh"
-  SETUP_HOST_PLAN="install/ensure ${missing[*]:-no missing packages}; enable Docker/access if needed; install $RELEASE_TAG in $INSTALL_DIR; write private settings; pull images; initialize database; create your admin/makerspace; apply selected modules; start selected services; install the optional GitHub Actions runner"
+  source "$STAGE_DIR/scripts/installer/linux-dependencies.sh"
+  SETUP_HOST_PLAN="install $(linux_dependency_packages); enable Docker/access if needed; install $RELEASE_TAG in $INSTALL_DIR; write private settings; pull images; initialize database; create your admin/makerspace; apply selected modules; start selected services; install the optional GitHub Actions runner"
   if [[ "${SPACEWORKS_INSTALL_DRY_RUN:-0}" == 1 && "${SETUP_NON_INTERACTIVE:-0}" == 1 && -z "${ANSWERS_ARG:-}" ]]; then
     dry_run_done "ask the deployment questions, then $SETUP_HOST_PLAN."
   fi
@@ -187,8 +188,11 @@ fi
 [[ "${SPACEWORKS_INSTALL_DRY_RUN:-0}" != 1 ]] || dry_run_done "${SETUP_HOST_PLAN:-prepare the selected profile}."
 source "$STAGE_DIR/scripts/installer/linux-dependencies.sh"
 
-if ((${#missing[@]} > 0)); then install_linux_dependencies
+if ((${#missing[@]} > 0)); then
+  confirm_linux_dependencies
+  install_linux_dependencies
 elif [[ "${INSTALL_RUNNER:-N}" =~ ^[Yy] ]] && ! command -v python3 >/dev/null 2>&1; then
+  confirm_linux_dependencies
   install_linux_dependencies
 fi
 if ! docker compose version >/dev/null 2>&1; then

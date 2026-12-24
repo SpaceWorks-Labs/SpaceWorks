@@ -13,6 +13,9 @@ main() {
   BASE=https://github.com; API=https://api.github.com
   DEFAULT_REPO=SpaceWorks-Labs/SpaceWorks
   INSTALL_DIR="${SPACEWORKS_DIR:-/opt/spaceworks}"
+  # Later stages quote the staged paths, so a quote or line break in TMPDIR must not reach them.
+  case ${TMPDIR:-} in *"'"*|*'
+'*) echo 'TMPDIR holds a quote or a line break; using /tmp.' >&2; unset TMPDIR ;; esac
   VERSION_ARG="${SPACEWORKS_VERSION:-}"; REPO="${SPACEWORKS_REPOSITORY:-}"
   DRY=0; UNINSTALL=0; PURGE=0; NONINT=0; STEP=0; TOTAL=6; STAGE=''; LOG_FILE=''
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -50,6 +53,7 @@ Options:
                                 An older version than the installed one is refused (forward-only).
   --frontend full|api-only      Full = web app + API; api-only = backend for apps and integrations.
   --dry-run                     Check this host and show the plan; install and start nothing.
+  --yes                         Install missing system packages (such as Docker) without asking.
   --non-interactive             Do not ask questions; needs --answers-file for a new install.
   --answers-file FILE           Private (mode 0600) JSON file with the answers.
   --repo OWNER/NAME             Install from a fork (or SPACEWORKS_REPOSITORY).
@@ -57,8 +61,8 @@ Options:
                                 deletes local volumes and asks you to confirm by typing a phrase.
   -h, --help                    Show this help.
 
-SPACEWORKS_DIR sets the install directory (default /opt/spaceworks). Needs Linux or macOS
-(Windows: use WSL2), Docker with Compose v2, curl, tar, 10 GB free disk and 2 GB RAM.
+SPACEWORKS_DIR sets the install directory (default /opt/spaceworks). Needs Linux
+(Windows: use WSL2; macOS cannot run a server), Docker with Compose v2, curl, tar, 10 GB free disk and 2 GB RAM.
 Guide: https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md
 EOF
   }
@@ -80,7 +84,10 @@ EOF
   done
   [ -z "$want" ] || fail "Missing value for --$want."
   if [ -z "$REPO" ] && [ -f "$INSTALL_DIR/.env" ]; then
-    REPO=$(sed -n 's/^SPACEWORKS_REPOSITORY=//p' "$INSTALL_DIR/.env" | tr -d "\r'\"")
+    # This file stands alone, so it cannot load env-file.sh; the shape check below covers the rest.
+    blank=$(printf ' \t')
+    REPO=$(sed -n "s/^[$blank]*\(export[$blank]\{1,\}\)\{0,1\}SPACEWORKS_REPOSITORY[$blank]*=[$blank]*//p" "$INSTALL_DIR/.env" \
+      | tr -d '\r' | tail -n 1 | sed "s/[$blank]\{1,\}#.*\$//;s/[$blank]*\$//" | tr -d "'\"")
   fi
   REPO=${REPO:-$DEFAULT_REPO}
   matches "$REPO" '^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$' || fail 'Invalid GitHub owner/repository.'
@@ -112,30 +119,29 @@ EOF
 
   step 'Checking this server'
   case $(uname -s) in
-    Linux) HOST=linux ;; Darwin) HOST=macos ;;
+    Linux) ;;
+    Darwin) fail 'macOS cannot run a SpaceWorks server. Use a Linux server, or Windows through WSL2 (Ubuntu): https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md' ;;
     MINGW*|MSYS*|CYGWIN*) fail 'Windows is not supported directly. Install WSL2 (Ubuntu) and run this command inside it.' ;;
-    *) fail "Unsupported operating system $(uname -s); use Linux or macOS." ;;
+    *) fail "Unsupported operating system $(uname -s); use Linux." ;;
   esac
   case $(uname -m) in x86_64|amd64|aarch64|arm64) ;; *) fail "Unsupported architecture $(uname -m); amd64 and arm64 are supported." ;; esac
   need curl; need tar; need bash
   if command -v sha256sum >/dev/null 2>&1; then SHA=sha256sum; elif command -v shasum >/dev/null 2>&1; then SHA='shasum -a 256'
   else fail 'sha256sum or shasum is required to verify the download.'; fi
   if ! command -v docker >/dev/null 2>&1; then
-    [ "$HOST" = linux ] || fail 'Docker is not installed. Install Docker Desktop, start it, and run this again.'
     warn 'Docker is not installed; the next stage offers to install Docker Engine (needs sudo).'
   elif ! docker info >/dev/null 2>&1; then
-    [ "$HOST" = linux ] || fail 'Docker is not running. Start Docker Desktop and run this again.'
     warn 'Docker is not reachable by this user (stopped, or it needs sudo/docker group); the next stage handles access.'
   elif ! docker compose version >/dev/null 2>&1; then
-    [ "$HOST" = linux ] || fail 'Docker Compose v2 is missing. Update Docker Desktop and run this again.'
     warn 'Docker Compose v2 is missing; the next stage offers to install it.'
   fi
   probe=$INSTALL_DIR; while [ ! -e "$probe" ] && [ "$probe" != / ]; do probe=$(dirname "$probe"); done
   free_kb=$(df -Pk "$probe" | awk 'NR == 2 {print $4}')
   case $free_kb in ''|*[!0-9]*) fail "Could not measure free disk space for $INSTALL_DIR." ;; esac
-  [ "$free_kb" -ge "${SPACEWORKS_MIN_FREE_KB:-10485760}" ] || fail "At least 10 GB of free disk is needed; $probe has $((free_kb / 1024)) MB."
-  if [ "$HOST" = linux ]; then ram_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
-  else ram_kb=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1024 )); fi
+  # The next stage checks the same limit with the same message (install-runtime.sh).
+  MIN_FREE_KB="${SPACEWORKS_MIN_FREE_KB:-10485760}"
+  [ "$free_kb" -ge "$MIN_FREE_KB" ] || fail "At least $((MIN_FREE_KB / 1048576)) GB of free disk is needed; $probe has $((free_kb / 1024)) MB."
+  ram_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
   [ "${ram_kb:-0}" -ge 2000000 ] || warn 'Less than 2 GB of RAM detected; SpaceWorks may run slowly or fail to start.'
   if [ ! -f "$INSTALL_DIR/.spaceworks-version" ]; then
     for port in 80 443; do
@@ -145,21 +151,32 @@ EOF
       fi
     done
   fi
-  say "Linux/macOS ($HOST), $(uname -m), ${free_kb} KB free. Log: ${LOG_FILE:-none}"
+  say "Linux, $(uname -m), ${free_kb} KB free. Log: ${LOG_FILE:-none}"
 
   step 'Finding the release'
+  # Only a published, final release counts, as in the updater (select-main-release.py). Text inside a
+  # JSON string has its quotes escaped, so release notes cannot imitate these two fields.
+  final_release() {
+    facts=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases/tags/$1") \
+      || fail "Release $1 is not published in $REPO, or $API could not be reached (GitHub may be rate limiting requests)."
+    printf '%s\n' "$facts" | grep -Eq '"draft": *false' && printf '%s\n' "$facts" | grep -Eq '"prerelease": *false'
+  }
   if [ -z "$VERSION_ARG" ]; then
     where=$(curl -fsS --proto '=https' -o /dev/null -w '%{redirect_url}' "$BASE/$REPO/releases/latest") \
       || fail "Could not reach $BASE. Check the network connection."
     TAG=${where##*/tag/}
   else
     case $VERSION_ARG in
-      *-main.*) TAG=v$VERSION_ARG ;;
+      *-main.*) TAG=v$VERSION_ARG
+         final_release "$TAG" || fail "$TAG is a draft or a prerelease, which the updater would never move on from. Choose a published release." ;;
       *) releases=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases?per_page=100") \
            || fail "Could not reach $API. Check your connection or try again if GitHub is rate limiting requests. You can also pass the full X.Y.Z-main.N.sha version."
          version_pattern=$(printf '%s' "$VERSION_ARG" | sed 's/\./\\./g')
-         TAG=$(printf '%s\n' "$releases" \
-           | grep -o "\"tag_name\": *\"v$version_pattern-main\\.[0-9]*\\.[0-9a-f]*\"" | head -n 1 | sed 's/.*"\(v[^"]*\)"$/\1/') ;;
+         TAG=''
+         for candidate in $(printf '%s\n' "$releases" \
+           | grep -o "\"tag_name\": *\"v$version_pattern-main\\.[0-9]*\\.[0-9a-f]*\"" | head -n 20 | sed 's/.*"\(v[^"]*\)"$/\1/'); do
+           if final_release "$candidate"; then TAG=$candidate; break; fi
+         done ;;
     esac
   fi
   matches "$TAG" '^v[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$' \

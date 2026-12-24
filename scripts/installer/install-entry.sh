@@ -6,12 +6,13 @@ set +x
 set -euo pipefail
 # One brace group: the whole file is parsed before any of it runs.
 {
+[[ "$(uname -s)" != Darwin ]] || { echo 'macOS cannot run a SpaceWorks server. Use a Linux server, or Windows through WSL2 (Ubuntu): https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md' >&2; exit 64; }
 [[ -n "${SPACEWORKS_STAGED_DIR:-}" && -d "$SPACEWORKS_STAGED_DIR/runtime" ]] || {
   echo 'This script is part of the SpaceWorks release bundle; start from the release install.sh.' >&2; exit 64; }
 (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || {
-  echo 'SpaceWorks requires Bash 4.4+; macOS needs modern Bash and Docker Desktop.' >&2; exit 64;
+  echo 'SpaceWorks requires Bash 4.4+.' >&2; exit 64;
 }
-REPO_ARG=''; ANSWERS_ARG=''; INSTALL_RESUME=0; SETUP_NON_INTERACTIVE=0; PROFILE_ARG=''; ALLOW_PYTHON_BOOTSTRAP=0; PIN_ARG=''; DRY_RUN=0
+REPO_ARG=''; ANSWERS_ARG=''; INSTALL_RESUME=0; SETUP_NON_INTERACTIVE=0; PROFILE_ARG=''; ALLOW_PYTHON_BOOTSTRAP=0; INSTALL_ASSUME_YES=0; PIN_ARG=''; DRY_RUN=0
 usage() { echo 'Run install.sh --help for the options (docs/install-and-update.md).'; }
 while (($#)); do
   case "$1" in
@@ -30,6 +31,7 @@ while (($#)); do
     --non-interactive) SETUP_NON_INTERACTIVE=1 ;;
     --resume) INSTALL_RESUME=1 ;;
     --bootstrap-python) ALLOW_PYTHON_BOOTSTRAP=1 ;;
+    --yes) INSTALL_ASSUME_YES=1; ALLOW_PYTHON_BOOTSTRAP=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo 'Unknown installer option; see install.sh --help.' >&2; exit 64 ;;
   esac
@@ -73,25 +75,25 @@ if [[ "$SETUP_NON_INTERACTIVE" == 1 && -z "$ANSWERS_ARG" && "$INSTALL_RESUME" !=
       && "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" != free && ! -f "$INSTALL_DIR/.spaceworks-version" ]]; then
   echo '--non-interactive requires --answers-file for a new install.' >&2; exit 64
 fi
-# Decision 220(a): new installs are Linux/macOS. Existing native Windows installs keep their menu.
+# Decision 220(a): new installs are Linux only. Existing native Windows installs keep their menu.
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     [[ -f "$INSTALL_DIR/.spaceworks-version" ]] || {
-      echo 'The installer supports Linux and macOS. On Windows, run it inside WSL2 (Ubuntu) or a Linux VM; setup.ps1 is only a developer helper.' >&2
+      echo 'The installer supports Linux. On Windows, run it inside WSL2 (Ubuntu) or a Linux VM; setup.ps1 is only a developer helper.' >&2
       exit 64; } ;;
 esac
 if [[ -d "$INSTALL_DIR" && "$(uname -s)" == Linux ]]; then
   owner="$(stat -c %u "$INSTALL_DIR")"
   [[ "$owner" == 0 || "$owner" == "$(id -u)" ]] || { echo 'Run the installer as the existing installation owner.' >&2; exit 64; }
 fi
+source "$SPACEWORKS_STAGED_DIR/runtime/scripts/installer/env-file.sh"
 if [[ -z "$REPO_ARG" && -z "${SPACEWORKS_REPOSITORY:-}" && -f "$INSTALL_DIR/.env" ]]; then
-  saved="$(sed -n 's/^SPACEWORKS_REPOSITORY=//p' "$INSTALL_DIR/.env" | tr -d '\r')"
-  saved="${saved#\'}"; saved="${saved%\'}"; saved="${saved#\"}"; saved="${saved%\"}"
+  saved="$(env_file_value SPACEWORKS_REPOSITORY "$INSTALL_DIR/.env")" || exit 64
   REPOSITORY="${saved:-$REPOSITORY}"
 fi
 # The frontend mode is chosen at first install only; refuse a contradicting --frontend.
 if [[ -n "${SPACEWORKS_FRONTEND:-}" && -f "$INSTALL_DIR/.env" ]]; then
-  installed="$(sed -n 's/^SPACEWORKS_RUN_FRONTEND=//p' "$INSTALL_DIR/.env" | tr -d "\r'\"")"
+  installed="$(env_file_value SPACEWORKS_RUN_FRONTEND "$INSTALL_DIR/.env")" || exit 64
   [[ "$installed" == no && "$SPACEWORKS_FRONTEND" == api-only || "$installed" != no && "$SPACEWORKS_FRONTEND" == full ]] \
     || { echo 'This install already has a frontend mode; --frontend cannot change it.' >&2; exit 64; }
 fi

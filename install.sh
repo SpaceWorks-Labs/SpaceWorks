@@ -6,6 +6,7 @@
 # runs nothing.
 main() {
   set -eu
+  case $(uname -s) in Darwin) echo 'macOS cannot run a SpaceWorks server. Use a Linux server, or Windows through WSL2 (Ubuntu): https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/install-and-update.md' >&2; exit 64 ;; esac
   repo="${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
   owner=${repo%%/*} name=${repo#*/}
   # Whole-string matching: grep checks line by line, so "good/repo<newline>anything" would pass it.

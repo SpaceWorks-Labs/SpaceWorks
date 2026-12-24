@@ -319,6 +319,89 @@ def test_existing_module_and_update_menu_keeps_installed_state(installer, choice
     assert (target / ".spaceworks-version").read_text() == VERSION
 
 
+def test_the_finished_summary_gives_one_command_for_each_later_job(installer):
+    result, _ = fresh(installer)
+    assert result.returncode == 0, result.stdout + result.stderr
+    root = (installer[0] / "installed").as_posix()
+    for command in (f"bash {root}/scripts/update.sh\n", f"bash {root}/scripts/update.sh --rollback\n",
+                    f"bash {root}/scripts/backup-now.sh\n", f"bash {root}/scripts/uninstall.sh ", f"{root}/.env "):
+        assert command in result.stdout, command
+    assert "uninstall.sh --help" not in result.stdout
+
+
+def test_backup_now_runs_one_whole_platform_backup_and_reports_failure(tmp_path):
+    scripts = tmp_path / "scripts"
+    (scripts / "installer").mkdir(parents=True)
+    for name in ("backup-now.sh", "compose-deployment.sh", "installer/env-file.sh"):
+        shutil.copyfile(ROOT / "scripts" / name, scripts / name)
+    write_script(scripts / "install-owner.sh", "require_install_owner() { :; }\n")
+    write_script(scripts / "spaceworks-compose.sh", 'printf "%s\\n" "$*" >> "$LOG"; exit "${FAIL:-0}"\n')
+    (tmp_path / ".env").write_text("SPACEWORKS_RUN_FRONTEND=no\n")
+    env = {**os.environ, "LOG": (tmp_path / "log").as_posix()}
+    good = subprocess.run([BASH, str(scripts / "backup-now.sh")], env=env, capture_output=True, text=True, timeout=30)
+    assert good.returncode == 0, good.stderr
+    log = (tmp_path / "log").read_text()
+    assert "run --rm --no-deps -T" in log and "--role management" in log and "Scope.DEPLOYMENT" in log
+    bad = subprocess.run([BASH, str(scripts / "backup-now.sh")], env={**env, "FAIL": "1"},
+                         capture_output=True, text=True, timeout=30)
+    assert bad.returncode == 1 and "No new backup was made" in bad.stderr
+    assert subprocess.run([BASH, str(scripts / "backup-now.sh"), "extra"], env=env, capture_output=True).returncode == 64
+
+
+def existing_install(installer):
+    target = installer[0] / "installed"
+    (target / "scripts").mkdir(parents=True)
+    shutil.copy(installer[0] / "release-source/scripts/update.sh", target / "scripts/update.sh")
+    (target / ".spaceworks-version").write_text(VERSION)
+    return target
+
+
+def test_an_update_never_installs_packages_without_asking(installer):
+    existing_install(installer)
+    (installer[0] / "tty").write_text("1\n")  # the menu answer, which is not a yes to packages
+    result, log = run(installer, "--non-interactive", TEST_DOCKER_INSTALLED="0")
+    assert result.returncode != 0
+    assert "docker.io" in result.stderr and "--yes" in result.stderr
+    assert "apt-get " not in log and "update uid=" not in log
+
+
+@pytest.mark.parametrize("answer,installs", [("y", True), ("n", False), ("", False)])
+def test_an_update_names_the_packages_and_asks_once(installer, answer, installs):
+    existing_install(installer)
+    runtime = installer[0] / "release-source/scripts/installer/install-runtime.sh"
+    # The menu consumed its own line of the fixture terminal; give this question its own answer.
+    runtime.write_text(runtime.read_text().replace("confirm_linux_dependencies\n",
+                       f"printf '{answer}\\n' > \"$TEST_TTY\"; confirm_linux_dependencies\n"), newline="\n")
+    (installer[0] / "tty").write_text("1\n")
+    result, log = run(installer, TEST_DOCKER_INSTALLED="0")
+    assert ("install -y docker.io" in log) is installs, result.stdout + result.stderr
+    assert (result.returncode == 0) is installs
+    assert ("update uid=" in log) is installs
+    if not installs:
+        assert "docker.io" in result.stderr
+
+
+def test_yes_agrees_to_the_packages_without_a_question(installer):
+    existing_install(installer)
+    result, log = run(installer, "--non-interactive", "--yes", TEST_DOCKER_INSTALLED="0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "install -y docker.io" in log and "update uid=" in log
+
+
+def test_arch_gets_only_the_missing_packages_and_never_a_system_upgrade(tmp_path):
+    log = tmp_path / "pacman.log"
+    script = '''
+source "$HELPER"; die() { echo "$*" >&2; exit 1; }
+pacman() { printf '%s\\n' "$*" >> "$LOG"; }
+SUDO=(); PACKAGE_FAMILY=pacman; MISSING_DOCKER=0; MISSING_COMPOSE=1; missing=(docker-compose-v2); INSTALL_RUNNER=N
+linux_dependency_packages; install_linux_dependencies
+'''
+    result = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30, env={
+        **os.environ, "LOG": log.as_posix(), "HELPER": (ROOT / "scripts/installer/linux-dependencies.sh").as_posix()})
+    assert result.returncode == 0 and result.stdout == "docker-compose"
+    assert log.read_text() == "-S --needed --noconfirm docker-compose\n"
+
+
 def test_existing_cancel_is_distinct_from_success(installer):
     target = installer[0] / "installed"
     target.mkdir(); (target / ".spaceworks-version").write_text(VERSION)

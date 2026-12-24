@@ -130,10 +130,10 @@ out=''; fmt=''; url=''
 while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift ;; -w) fmt=$2; shift ;; http*) url=$1 ;; esac; shift; done
 echo "$url" >> "$CURL_LOG"
 case $fmt in *redirect_url*) printf 'https://github.com/{REPO}/releases/tag/v{VERSION}'; exit 0 ;; esac
-f="$SERVED/${{url##*/}}"; [ -f "$f" ] || exit 22
-cp "$f" "$out"
+url=${{url%%[?]*}}; f="$SERVED/${{url##*/}}"; [ -f "$f" ] || exit 22
+if [ -n "$out" ]; then cp "$f" "$out"; else cat "$f"; fi
 ''')
-    (bins / "uname").write_text('#!/bin/sh\n[ "$1" = -m ] && echo x86_64 || echo Linux\n')
+    (bins / "uname").write_text('#!/bin/sh\n[ "$1" = -m ] && echo x86_64 || echo "${TEST_KERNEL:-Linux}"\n')
     (bins / "docker").write_text("#!/bin/sh\nexit 0\n")
     for tool in bins.iterdir():
         tool.chmod(0o755)
@@ -235,6 +235,76 @@ def test_uninstall_without_an_install_and_help_have_no_effects(host):
     assert not (host[0] / "curl.log").exists()
 
 
+def test_macos_is_refused_in_one_clear_sentence_before_any_download(host):
+    result = install(host, TEST_KERNEL="Darwin")
+    assert result.returncode != 0
+    assert "macOS cannot run a SpaceWorks server" in result.stderr and "docs/install-and-update.md" in result.stderr
+    assert not (host[0] / "curl.log").exists() and not (host[0] / "entry.log").exists()
+
+
+@pytest.mark.parametrize("script", ["install.sh", "setup.sh", "scripts/installer/install-entry.sh"])
+def test_every_entry_point_refuses_macos_before_doing_anything(host, script):
+    copy = host[0] / "checkout" / script
+    copy.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / script, copy)
+    result = subprocess.run([BASH, str(copy)], env={**host[3], "TEST_KERNEL": "Darwin"},
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 64 and "macOS cannot run a SpaceWorks server" in result.stderr
+    assert not (host[0] / "curl.log").exists()
+
+
+def test_the_install_guides_name_only_the_platforms_the_installer_accepts():
+    for name in ("README.md", "docs/install-and-update.md", "docs/hosting/index.md", "docs/hosting/quick-install.md",
+                 "docs/setup-for-makerspaces.md"):
+        # Commands stay out: checking a download's checksum works on a Mac too.
+        prose = re.sub(r"```.*?```", "", (ROOT / name).read_text(encoding="utf-8"), flags=re.S)
+        text = " ".join(prose.split())
+        for sentence in re.split(r"(?<=[.:;])\s", text):
+            if re.search(r"macOS|\bMac\b|Darwin", sentence):
+                assert re.search(r"not |cannot|never", sentence), f"{name}: {sentence}"
+    guide = (ROOT / "docs/install-and-update.md").read_text(encoding="utf-8")
+    assert "WSL2" in guide and "Ubuntu" in guide
+
+
+def published(host, *releases):
+    """Serve GitHub's release list and one record per tag."""
+    records = [{"tag_name": f"v{version}", "body": 'notes with "draft": true and "prerelease": true', "draft": draft,
+                "prerelease": prerelease} for version, draft, prerelease in releases]
+    (host[1] / "releases").write_text(json.dumps(records, indent=2))
+    for record in records:
+        (host[1] / record["tag_name"]).write_text(json.dumps(record, indent=2))
+
+
+def test_a_series_version_skips_a_newer_prerelease(host):
+    published(host, ("1.0.0-main.9.bbbbbbbbbbbb", False, True), (VERSION, False, False))
+    result = install(host, "--version", "1.0.0")
+    assert result.returncode == 0, result.stderr
+    assert (host[0] / "entry.log").read_text().startswith(VERSION + "|")
+
+
+@pytest.mark.parametrize("draft,prerelease", [(False, True), (True, False)])
+@pytest.mark.parametrize("wanted", ["1.0.0", VERSION])
+def test_a_draft_or_prerelease_is_never_installed(host, wanted, draft, prerelease):
+    published(host, (VERSION, draft, prerelease))
+    result = install(host, "--version", wanted)
+    assert result.returncode != 0 and re.search("prerelease|No published release", result.stderr)
+    assert not (host[0] / "entry.log").exists()
+
+
+def test_the_full_version_of_a_published_release_installs(host):
+    published(host, (VERSION, False, False))
+    result = install(host, "--version", VERSION)
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_quote_in_the_temporary_folder_does_not_break_the_install(host):
+    odd = host[0] / "o'neil"
+    odd.mkdir()
+    result = install(host, TMPDIR=str(odd))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "using /tmp" in result.stderr and list(odd.iterdir()) == []
+
+
 def test_rehearsal_fixture_serves_installer_assets():
     text = (ROOT / "scripts/ci/install_rehearsal_fixture.py").read_text()
     assert "releases/latest/download/" in text and "releases/download/" in text
@@ -259,3 +329,15 @@ def test_release_assets_refuse_crlf_before_creating_output(tmp_path):
     assert result.returncode == 1
     assert result.stderr.strip() == "Release bundle file uses CRLF: scripts/update.sh"
     assert not out.exists()
+
+
+def test_both_install_stages_ask_for_the_same_free_disk():
+    limit = 'MIN_FREE_KB="${SPACEWORKS_MIN_FREE_KB:-10485760}"'
+    message = "At least $((MIN_FREE_KB / 1048576)) GB of free disk is needed; "
+    for name in ("standalone-install.sh", "install-runtime.sh"):
+        source = (ROOT / "scripts/installer" / name).read_text(encoding="utf-8")
+        assert source.count("MIN_FREE_KB=") == 1 and limit in source, name
+        assert message in source, name
+    for name in ("README.md", "docs/install-and-update.md", "docs/hosting/quick-install.md", "docs/hosting/index.md",
+                 "docs/self-hosting.md"):
+        assert re.search(r"10 GB (of )?free", (ROOT / name).read_text(encoding="utf-8")), name

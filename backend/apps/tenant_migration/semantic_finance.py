@@ -24,6 +24,7 @@ REFUND_SHARE_FACT_MODELS = {
     "service_request_id": "machines.MachineServiceRequest",
     "plan_id": "makerspaces.MembershipPlan",
     "term_id": "makerspaces.MembershipTerm",
+    "refund_id": "payments.Refund",  # a failed refund's share names it; never another space's refund
 }
 
 

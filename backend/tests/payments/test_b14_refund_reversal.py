@@ -64,6 +64,8 @@ def test_the_failed_amount_is_added_to_the_case_that_was_already_open(monkeypatc
 
     case.refresh_from_db()
     assert case.due_amount == Decimal(expected) and case.status == RefundCase.Status.APPROVAL_FAILED
+    logged = AuditLog.objects.get(action="payment.refund_case_updated", meta__case_id=case.pk)
+    assert Decimal(logged.meta["due_amount"]) == Decimal(expected)
     approve_case(case, actor=staff)
     assert Refund.objects.get(external_refund_id=f"re_again{due[0]}").amount == Decimal(expected)
 

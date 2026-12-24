@@ -169,7 +169,7 @@ def test_masked_guest_search_does_not_query_guest_pii(monkeypatch):
     rows.assert_not_called()
 
 
-def test_pay_link_records_before_queuing_mail(monkeypatch):
+def test_pay_link_records_what_the_mail_did(monkeypatch):
     from apps.events import orders_pay_link
 
     steps = []
@@ -188,11 +188,12 @@ def test_pay_link_records_before_queuing_mail(monkeypatch):
     monkeypatch.setattr(orders_pay_link, "member_payments_url", lambda space: "/member/payments")
     monkeypatch.setattr("apps.events.services_checkin.pending_ticket_charge", lambda row: payment)
     monkeypatch.setattr("apps.payments.availability.online_payments_enabled", lambda *args: False)
+    monkeypatch.setattr(orders_pay_link, "_words", lambda *args: ("Subject", "Text"))
     monkeypatch.setattr("apps.integrations.mail_outcome.send_now",
                         lambda values: steps.append("mail") or {"sent": True, "reason": ""})
     url, delivery = orders_pay_link.pay_link(registration, actor=object(), send=True)
     assert (url, delivery["sent"]) == ("/member/payments", True)
-    assert steps == ["admit", "audit", "mail"]
+    assert steps == ["mail", "admit", "audit"]
 
 
 @pytest.mark.django_db

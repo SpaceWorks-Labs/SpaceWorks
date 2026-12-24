@@ -3,7 +3,8 @@ import pytest
 from django.core.cache import cache
 from django.urls import reverse
 
-from apps.events.orders_pay_link import pay_link
+from apps.audit.models import AuditLog
+from apps.events.orders_pay_link import _added_by, pay_link
 from apps.integrations.mail_outcome import send_now
 from apps.integrations.mail_throttles import MailResendThrottle
 from apps.integrations.models import EmailLog
@@ -26,6 +27,8 @@ def test_a_second_request_later_sends_again_and_a_double_press_says_when_it_went
     cache.clear()  # the pause is over
     assert pay_link(registration, actor=staff, send=True)[1]["sent"]
     assert _mails().count() == 2
+    emailed = AuditLog.objects.filter(action="event.pay_link_issued").order_by("pk").values_list("meta__emailed", flat=True)
+    assert list(emailed) == [True, False, True]
 
 
 def test_a_failed_first_mail_does_not_block_the_next(monkeypatch):
@@ -34,6 +37,23 @@ def test_a_failed_first_mail_does_not_block_the_next(monkeypatch):
     monkeypatch.setattr("apps.integrations.mail_outcome.send_now", lambda values: next(answers))
     assert not pay_link(registration, actor=staff, send=True)[1]["sent"]
     assert pay_link(registration, actor=staff, send=True)[1]["sent"]
+
+
+@pytest.mark.parametrize("creator,words", [("member", "You signed up for"), ("staff", "added you to")])
+def test_the_mail_says_what_really_happened(monkeypatch, creator, words):
+    _event, staff, registration = _pending()
+    sent = []
+    monkeypatch.setattr("apps.integrations.mail_outcome.send_now",
+                        lambda values: sent.append(values["text_body"]) or {"sent": True, "reason": ""})
+    actor = registration.member_id if creator == "member" else staff.pk
+    monkeypatch.setattr("apps.events.orders_pay_link._added_by", lambda row: actor)
+    pay_link(registration, actor=staff, send=True)
+    assert words in sent[0]
+
+
+def test_a_self_registration_is_read_from_the_audit_trail():
+    _event, _staff, registration = _pending()
+    assert _added_by(registration) == registration.member_id
 
 
 def test_the_pay_link_route_is_throttled(monkeypatch):
@@ -48,6 +68,7 @@ def test_email_off_is_said(monkeypatch):
     _event, staff, registration = _pending()
     monkeypatch.setattr("apps.integrations.dispatch_outbox.email_skip_reason", lambda *a, **k: "email_module_disabled")
     assert pay_link(registration, actor=staff, send=True)[1] == {"sent": False, "reason": "email_off"}
+    assert AuditLog.objects.get(action="event.pay_link_issued").meta["emailed"] is False
 
 
 def test_a_resend_that_fails_leaves_the_waiting_mail_alone(monkeypatch):

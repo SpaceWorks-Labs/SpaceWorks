@@ -12,6 +12,7 @@ from uuid import uuid4
 from django.utils.translation import gettext
 from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
+from config.locale_resolution import override_for
 
 
 def member_payments_url(makerspace):
@@ -36,26 +37,50 @@ def pay_link(registration, *, actor, send=False):
             url = ""
     url = url or member_payments_url(payment.makerspace)
     event = registration.event
+    # Sent first, so the answer and the audit entry say what happened and not what was asked.
+    delivery = _mail_link(registration, payment, url) if send else {"sent": False, "reason": ""}
     with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
         record(actor, "event.pay_link_issued", makerspace=event.makerspace, target=registration,
-               meta={"registration_id": registration.pk, "payment_id": payment.pk, "emailed": bool(send)})
-    # Sent after the commit, so the answer is what happened and not what was asked.
-    delivery = _mail_link(registration, payment, url) if send else {"sent": False, "reason": ""}
+               meta={"registration_id": registration.pk, "payment_id": payment.pk, "emailed": delivery["sent"]})
     return url, delivery
+
+
+def _added_by(registration):
+    """Who created the registration, as the audit trail has it; None when nobody signed in did."""
+    from apps.audit.models import AuditLog
+
+    return (AuditLog.objects.filter(makerspace_id=registration.event.makerspace_id, action="event.registration_created",
+                                    meta__registration_id=registration.pk)
+            .order_by("pk").values_list("actor_id", flat=True).first())
+
+
+def _words(registration, payment, url):
+    """Subject and body in the reader's language, saying only what really happened."""
+    event, member = registration.event, registration.member
+    creator = _added_by(registration)
+    values = {"space": event.makerspace.name, "title": event.title,
+              "amount": f"{payment.currency.upper()} {payment.amount}", "url": url}
+    with override_for(user=member, makerspace=event.makerspace):
+        if creator == member.pk:
+            first = gettext("You signed up for %(title)s (%(space)s). Your ticket is not paid yet: %(amount)s.")
+        elif creator:
+            first = gettext("%(space)s added you to %(title)s. Your ticket costs %(amount)s.")
+        else:
+            first = gettext("Your place at %(title)s (%(space)s) is not paid yet. Amount due: %(amount)s.")
+        text = f"{first % values}\n{gettext('Sign in and pay here: %(url)s') % values}\n"
+        return gettext('Payment for {title}').format(title=event.title), text
 
 
 def _mail_link(registration, payment, url):
     from apps.integrations.mail_outcome import send_now, send_once
 
-    event, member = registration.event, registration.member
-    space = event.makerspace
+    space, member = registration.event.makerspace, registration.member
     if not member.email:
         return {"sent": False, "reason": "no_address"}
-    text = (f"{space.name} added you to {event.title}. Your ticket costs "
-            f"{payment.currency.upper()} {payment.amount}.\nSign in and pay here: {url}\n")
+    subject, text = _words(registration, payment, url)
     values = dict(
-        makerspace=space, to_email=member.email, subject=gettext('Payment for {title}').format(title=event.title),
-        text_body=text, stream="events", event="ticket_pay_link", audience="requester", feature="",
-        persist_body=False, sync=True, recipient_id=member.pk, source_kind="", source_id=None,
+        makerspace=space, to_email=member.email, subject=subject, text_body=text, stream="events",
+        event="ticket_pay_link", audience="requester", feature="", persist_body=False, sync=True,
+        recipient_id=member.pk, source_kind="", source_id=None,
         source_metadata={"p2_direct": f"ticket-pay-link:{payment.pk}:{uuid4().hex[:12]}"})
     return send_once(f"ticket-pay-link:{payment.pk}", member.email, lambda: send_now(values))

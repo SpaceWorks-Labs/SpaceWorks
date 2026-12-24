@@ -4,6 +4,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { useStaffGet } from "./shared";
+import { useUnitLimited } from "../units/unitLimit";
 import { ActivityItem, ActivityRail, EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
 
 type Actor = { username: string; role: string };
@@ -14,7 +15,7 @@ type TimelineEvent = {
   detail: Record<string, unknown>;
   evidence_id: number | null;
   // `null` means only "no retention-state row" -- never proof the photo bytes exist.
-  evidence_retention?: { state: "expiring" | "expired"; object_expired_at: string | null } | null;
+  evidence_retention?: { state: "expiring" | "expired" | "unusable"; object_expired_at: string | null } | null;
 };
 type RequestTimelineResponse = { request_id: number; limit: number; truncated: boolean; events: TimelineEvent[] };
 type AssetGroup = { asset_id: number | null; asset_tag: string; serial_number: string; status: string; events: TimelineEvent[] };
@@ -49,8 +50,9 @@ export function RequestTimelineBlock({ requestId }: { requestId: number }) {
   );
 }
 
-export function ChainOfCustodyBlock({ productId }: { productId: number }) {
+export function ChainOfCustodyBlock({ productId, makerspaceId }: { productId: number; makerspaceId: number }) {
   const [open, setOpen] = useState(false);
+  const limited = useUnitLimited(makerspaceId, open);
   const chain = useStaffGet<ChainResponse>(["chain-of-custody", productId], `/admin/inventory/${productId}/chain-of-custody?limit=200`, open);
   return (
     <div className="grid gap-2 border-t border-line pt-3">
@@ -58,6 +60,7 @@ export function ChainOfCustodyBlock({ productId }: { productId: number }) {
         <h3 className="title-section">{t`Chain of custody`}</h3>
         <button className="desk-button-ghost" type="button" onClick={() => setOpen((value) => !value)}>{open ? t`Hide` : t`Open`}</button>
       </div>
+      {limited ? <p role="note" className="text-sm text-muted">{t({ id: "inventory.custody.unitLimited", message: "Your role is limited to one unit, so you see only the loans of people in it. The item may also be out with someone else." })}</p> : null}
       {open ? <QueryState loading={chain.isLoading} error={chain.error} retry={() => { void chain.refetch(); }} empty={!chain.data?.events.length} emptyLabel={t`No custody events yet.`} /> : null}
       {open && chain.data?.quantity_summary ? <QuantitySummaryView summary={chain.data.quantity_summary} /> : null}
       {open && chain.data?.asset_groups.length ? <AssetGroups groups={chain.data.asset_groups} /> : null}
@@ -135,6 +138,7 @@ function AuditDetail({ detail }: { detail: Record<string, unknown> }) {
 }
 
 function retentionLabel(retention: NonNullable<TimelineEvent["evidence_retention"]>) {
+  if (retention.state === "unusable") return t`cannot be used: the stored file did not pass the checks`;
   return retention.state === "expired"
     ? t`bytes expired${ph({ objectExpiredAt: retention.object_expired_at ? ` ${formatDate(retention.object_expired_at)}` : "" })}`
     : t`scheduled to expire`;

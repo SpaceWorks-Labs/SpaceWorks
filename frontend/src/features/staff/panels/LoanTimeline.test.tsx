@@ -58,6 +58,14 @@ describe("RequestTimelineBlock", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/requests/9/timeline?limit=200");
   });
 
+  it("says that a photo whose stored file failed the checks cannot be used", async () => {
+    staffRequest.mockResolvedValue({ ...timeline, events: [
+      { ...timeline.events[0], evidence_retention: { state: "unusable", object_expired_at: null } },
+    ] });
+    renderTimeline();
+    expect(await screen.findByText(/photo cannot be used: the stored file did not pass the checks/)).toBeInTheDocument();
+  });
+
   it("shows loading then empty state", async () => {
     let resolve!: (data: unknown) => void;
     staffRequest.mockReturnValue(new Promise((done) => { resolve = done; }));
@@ -79,7 +87,7 @@ describe("RequestTimelineBlock", () => {
       damaged_quantity: 1, missing_quantity: 0, active_quantity: 1,
     } });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><ChainOfCustodyBlock productId={5} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><ChainOfCustodyBlock productId={5} makerspaceId={2} /></QueryClientProvider>);
     expect(staffRequest).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(await screen.findByText(/2 reviewed loans \| 1 direct loan \|/)).toBeInTheDocument();

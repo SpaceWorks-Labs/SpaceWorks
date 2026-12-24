@@ -66,7 +66,7 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
         {capabilityOn(makerspace, "loans.waitlist") ? <ItemWaitlist makerspaceId={makerspace.id} productId={product.id} /> : null}</div> : null}
       {active === "qr" ? <><QrHistory defaultOpen title={t`Product QR history`} queryKey={["product-qr-history", product.id]} path={`/admin/inventory/${product.id}/qr-history`} />{individual && assetUnitsOn ? <IndividualAssets productId={product.id} makerspaceId={makerspace.id} refreshInventory={invalidate} canEdit={canEdit} /> : null}</> : null}
       {active === "history" && canViewAudit ? <LendingHistory productId={product.id} /> : null}
-      {active === "custody" && canViewAudit ? <ChainOfCustodyBlock productId={product.id} /> : null}
+      {active === "custody" && canViewAudit ? <ChainOfCustodyBlock productId={product.id} makerspaceId={makerspace.id} /> : null}
       {active === "details" ? <ItemEligibility makerspaceId={makerspace.id} area="public_inventory" itemKey={`product:${product.id}`} /> : null}
       {active === "related" ? <InventoryItemRelated product={product} makerspaceId={makerspace.id} /> : null}
       {active !== "details" ? <ErrorText message={error} /> : null}

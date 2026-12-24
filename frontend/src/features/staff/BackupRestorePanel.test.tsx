@@ -150,4 +150,9 @@ describe("RecoveryQuarantinePanel", () => {
       { method: "POST", body: JSON.stringify({ acknowledgement: risk }) },
     ));
   });
+
+  it("asks about a space that moved since the backup, in both directions (backend-B07-r4 F1)", () => {
+    withQueryClient(<RecoveryQuarantinePanel state={{ mode: "quarantined", quarantine_reason: "Disaster restore", quarantined_at: null, residual_risk: "Risk" }} onAcknowledged={() => undefined} />);
+    expect(screen.getByText(/moved away from or to this server since this backup.*archive a space that moved away.*stop an import for good again/)).toBeVisible();
+  });
 });

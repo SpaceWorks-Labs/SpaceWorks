@@ -9,11 +9,11 @@ import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
+import { useMemberUnits } from "../../staff/units/unitsApi";
 import { communityKeys, communityStaffApi } from "../api";
 import { entryStatusLabel, hoursLabel } from "../labels";
 import { VolunteerCredits } from "./VolunteerCredits";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { BoxArt } from "../../../components/BoxSpinner";
 
 /** Members › Volunteering (decision 223 k): approve logged hours, import verified event shifts, credits. */
 export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: number; currentUserId?: number }) {
@@ -27,6 +27,8 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
   const decide = useMutation({ mutationFn: ({ id, approve, note }: { id: number; approve: boolean; note?: string }) => communityStaffApi.decide(makerspaceId, id, approve, note),
     onSuccess: () => { setRejecting(null); return refresh(); } });
   const importShifts = useMutation({ mutationFn: () => communityStaffApi.importShifts(makerspaceId), onSuccess: refresh });
+  // The import covers the whole space, so the server refuses it for staff limited to a unit; say so up front.
+  const unitLimited = useMemberUnits(makerspaceId).data?.scoped === true;
   const operationId = useOperationId();
   const adding = useRef(false);
   const add = useMutation({
@@ -56,7 +58,9 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
           <select className="desk-input min-h-11" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
             <option value="pending">{entryStatusLabel("pending")}</option><option value="approved">{entryStatusLabel("approved")}</option>
             <option value="rejected">{entryStatusLabel("rejected")}</option><option value="">{t`All`}</option></select></label>
-        <button type="button" className="desk-button min-h-11" disabled={!hours.isSuccess || importShifts.isPending} onClick={() => importShifts.mutate()}>{importShifts.isPending ? <><BoxArt size={16} mono />{t`Importing…`}</> : t`Offer verified event shifts`}</button>
+        <div className="flex flex-wrap items-center gap-2"><ActionControl className="min-h-11" action={{ label: t`Offer verified event shifts`,
+          disabled: !hours.isSuccess || unitLimited, disabledReason: unitLimited ? t`Your role is limited to one unit, so you can't change this.` : undefined,
+          pending: importShifts.isPending, pendingLabel: t`Importing…`, onClick: () => importShifts.mutate() }} /></div>
       </div>
       {/* line-web-02-r4 F9: a real plural, in a status node that exists before its message so it is announced. */}
       <p role="status" className={importShifts.data ? "text-sm text-muted" : "sr-only"}>{importShifts.data

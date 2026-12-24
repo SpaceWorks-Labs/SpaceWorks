@@ -81,7 +81,12 @@ def prepare(log):
     receipt = AuditLog.objects.select_related("makerspace").filter(pk=log.source_id).first()
     if not receipt or log.event != _event(receipt) or not _authorized(receipt, log.recipient_id):
         return False
-    user = User.objects.filter(pk=log.recipient_id, email_verified_at__isnull=False).first()
+    # Decision 2286: a failed backup also reaches the server owner's own address before it is verified.
+    from apps.operations.operator_alerts import installer_account_id
+    users = User.objects.filter(pk=log.recipient_id)
+    if not (log.event == "backup_failed" and _platform(receipt) and log.recipient_id == installer_account_id()):
+        users = users.filter(email_verified_at__isnull=False)
+    user = users.first()
     if not user or not user.email:
         return False
     from .email_preferences import suppressed

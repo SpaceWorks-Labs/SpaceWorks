@@ -19,7 +19,7 @@ A backup you have not restored is a hope. This page is the short version; the fu
 | Pre-update dump | A SQL dump of the active database | Every update, into `backups/` |
 | Offsite copy | A verified copy of any archive on an S3-compatible destination you own | Every five minutes while a destination is enabled |
 
-Nightly archives keep 7 daily and 4 weekly copies. The newest good backup of the platform and of each space is kept past its expiry until a newer one exists, and you are emailed when a nightly backup fails. The newest verified offsite copy is never pruned.
+Nightly archives keep 7 daily and 4 weekly copies. The newest good backup of the platform and of each space is kept past its expiry until a newer one exists, and you are emailed when a nightly backup fails. If no backup has succeeded for 36 hours, or no scheduled job has run for 2 hours, every superadmin sees a warning on every console page and gets one e-mail a day. The web server checks this, so a stopped scheduler is still noticed; it also writes to the address you gave the installer before that address is verified. A server that is down altogether cannot warn you: watch it from outside too. The newest verified offsite copy is never pruned.
 
 ```mermaid
 flowchart LR

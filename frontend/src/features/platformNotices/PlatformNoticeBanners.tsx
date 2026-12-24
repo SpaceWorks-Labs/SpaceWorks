@@ -10,7 +10,7 @@ const TONES: Record<NoticeAnnouncement["severity"], Tone> = { info: "info", main
 const LEADS = (): Record<NoticeAnnouncement["severity"], string> => ({ info: t`Announcement`, maintenance: t`Planned maintenance`, policy: t`Policy change`, warning: t`Important` });
 
 function Banner({ tone, children, onDismiss, dismissLabel }: { tone: Tone; children: ReactNode; onDismiss?: () => void; dismissLabel?: string }) {
-  return <div role="status" className={`flex min-w-0 items-start gap-3 rounded-xl border p-4 ${toneSurfaceClasses[tone]}`}>
+  return <div className={`flex min-w-0 items-start gap-3 rounded-xl border p-4 ${toneSurfaceClasses[tone]}`}>
     <Icon name={tone === "warn" ? "TriangleAlert" : "Info"} />
     <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{children}</div>
     {onDismiss ? <button type="button" aria-label={dismissLabel} onClick={onDismiss}
@@ -50,8 +50,15 @@ export function PlatformNoticeBanners({ data, space, surface = "staff" }: {
   const spaceId = space?.id ?? (space?.slug ? data?.spaces?.find(row => row.slug === space.slug)?.id : undefined);
   const spacePending = space !== undefined && spaceId === undefined;
   const announcements = spacePending ? [] : applicableAnnouncements(data, spaceId, surface).filter(row => !ids.includes(row.id));
-  if (!announcements.length && readOnly?.state !== "read_only") return null;
+  const alerts = surface === "staff" ? data?.operator_alerts : undefined;
+  const problems = [
+    alerts?.backup === "overdue" ? t`No backup has succeeded within its expected time. Check the backup settings and the scheduler.` : null,
+    alerts?.backup === "off" ? t`Automatic backups are off.` : null,
+    alerts?.scheduler === "silent" ? t`Scheduled jobs have shown no sign of life. Backups, reminders and other background work are not running.` : null,
+  ].filter(Boolean);
+  if (!announcements.length && readOnly?.state !== "read_only" && !problems.length) return null;
   return <div className="mb-4 grid gap-3" aria-label={t`Platform notices`} role="region">
+    {problems.map(text => <Banner key={text} tone="warn"><p><strong>{text}</strong></p></Banner>)}
     {readOnly?.state === "read_only" ? <Banner tone="warn">
       <p><strong>{t`This space is read-only: you can view and export, but nothing new can be created.`}</strong>{readOnly.reason ? <> {readOnly.reason}</> : null}</p>
     </Banner> : null}

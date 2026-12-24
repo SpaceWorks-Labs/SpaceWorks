@@ -12,8 +12,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.accounts.platform_authority import is_platform_superadmin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
+from apps.operations import operator_alerts
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 
 from . import announcements, notices
@@ -146,9 +148,15 @@ class PlatformNoticeSpaceSerializer(serializers.Serializer):
     since = serializers.DateTimeField(allow_null=True)
 
 
+class OperatorAlertsSerializer(serializers.Serializer):
+    backup = serializers.ChoiceField(choices=("ok", "off", "overdue", "external"))
+    scheduler = serializers.ChoiceField(choices=("ok", "silent"))
+
+
 class PlatformNoticesSerializer(serializers.Serializer):
     announcements = PlatformNoticeAnnouncementSerializer(many=True)
     spaces = PlatformNoticeSpaceSerializer(many=True)
+    operator_alerts = OperatorAlertsSerializer(required=False, allow_null=True, help_text="Superadmins only.")
 
 
 class PlatformNoticesView(APIView):
@@ -157,7 +165,10 @@ class PlatformNoticesView(APIView):
     @extend_schema(tags=TAGS, summary="Live announcements and paused or read-only spaces for this account",
                    responses={200: PlatformNoticesSerializer, **errors(401)})
     def get(self, request):
-        return Response(PlatformNoticesSerializer(notices.notices_for(request.user)).data)
+        data = notices.notices_for(request.user)
+        if is_platform_superadmin(request.user):
+            data["operator_alerts"] = operator_alerts.check()
+        return Response(PlatformNoticesSerializer(data).data)
 
 
 class SpacePausedStateSerializer(serializers.Serializer):

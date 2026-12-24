@@ -79,6 +79,8 @@ Email, SMS, push, chat and webhook notifications are sent by the Celery worker. 
 
 ## Alerts and what to do
 
+Without any monitoring tool you are still told when backups or scheduled jobs stop: the web server shows superadmins a warning in the console and mails them once a day ([Backups and restore](backups.md)). It cannot do that when the web server itself is down, so point an outside monitor at the readiness address.
+
 The Platform dashboard runs the problem checks named in the last column. With Prometheus, alert on these metrics:
 
 | Metric and condition | What it means | What to do | Check |
@@ -89,10 +91,10 @@ The Platform dashboard runs the problem checks named in the last column. With Pr
 | `spaceworks_worker_heartbeat_age_seconds` keeps rising | The same, with how long it has been. | As above. | `email` |
 | `spaceworks_celery_queue_length` keeps growing for 10 minutes | The worker is down or slower than the work arriving. | Check the worker, then the outbound providers. | `email` |
 | `spaceworks_scheduled_task_failing` is 1 | The latest run of that task failed. | Search the logs for `scheduled_task_failed` or the task name. | `scheduler` |
-| `time() - spaceworks_scheduled_task_last_run_timestamp_seconds` above three times `spaceworks_scheduled_task_interval_seconds` for 15 minutes (a task never run reads 0) | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
+| `time() - spaceworks_scheduled_task_last_run_timestamp_seconds` above three times `spaceworks_scheduled_task_interval_seconds` for 15 minutes (a task never run counts from when it was first scheduled) | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
 | `spaceworks_backup_failed` is 1 | The latest deployment backup failed. | Read the error on the Platform dashboard, then [verify a backup](backups.md#verify-a-backup). | `backup` |
 | `spaceworks_backup_automatic_enabled` is 1 and `spaceworks_backup_last_success_timestamp_seconds` is older than 36 hours on a daily schedule (0 when there has never been one) | The backup is overdue. Managed hosting exports no backup series: the provider takes them. | Check the scheduler and storage, then run a backup. | `backup` |
-| Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Search the backend logs for `readiness_unavailable` (`error_class` and `reason`); signed-in staff also see the `detail` field. | none |
+| Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Search the backend logs for `readiness_unavailable` (`error_class` and `reason`); signed-in staff also see the `detail` field. With the database unreachable, or during a restore, the request is refused before this check and no such line is written: look at the database and the restore first. | none |
 
 Alert on these log events:
 

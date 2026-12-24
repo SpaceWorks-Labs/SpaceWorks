@@ -9,7 +9,9 @@ export type NoticeAnnouncement = { id: number; title: string; body: string; seve
   /** The viewer's spaces where it reaches them as a member; member pages show only these. */
   member_makerspace_ids?: number[] };
 export type NoticeSpace = { id: number; name: string; slug: string; state: "read_only" | "suspended"; reason: string; since: string };
-export type PlatformNotices = { announcements: NoticeAnnouncement[]; spaces: NoticeSpace[] };
+/** Superadmins only: what the server found wrong with its own backups and scheduled jobs. */
+export type OperatorAlerts = { backup: "ok" | "off" | "overdue" | "external"; scheduler: "ok" | "silent" };
+export type PlatformNotices = { announcements: NoticeAnnouncement[]; spaces: NoticeSpace[]; operator_alerts?: OperatorAlerts | null };
 
 /** English reference copy for tests only. Screens render their own `t` message for this lead
  * (a module-scope string would never be translated); nothing renders this constant. */

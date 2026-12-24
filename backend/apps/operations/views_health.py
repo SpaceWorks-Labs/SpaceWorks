@@ -121,6 +121,8 @@ class ReadinessView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         _log_unavailable(None)
+        from .operator_alerts import check as check_operator_alerts
+        check_operator_alerts()  # the container's probe keeps watching when the scheduler has stopped
         return Response({"status": "ready", "database": "ok"})
 
 

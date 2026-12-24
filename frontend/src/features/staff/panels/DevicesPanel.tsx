@@ -9,11 +9,13 @@ import { DeviceCreateForm, DeviceIdentitySection } from "./DeviceIdentitySection
 import { DeviceEnrollmentModal } from "./DeviceEnrollmentModal";
 import { ListLayout, DetailLayout, FlowLayout } from "../../../components/layouts";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { useUrlListState } from "../../../lib/useUrlListState";
 import { opsQueryState } from "../opsPresentation";
 import { deviceKindLabel } from "./operationsLabels";
 
 export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
-  const [page, setPage] = useState(1);
+  const { page, setPage, replacePage } = useUrlListState({ page: "1" }, "devices_");
   const [creating, setCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
@@ -23,6 +25,7 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
     queryFn: () => devicesApi.list(makerspaceId, page),
     refetchInterval: 60_000,
   });
+  const leaving = useStepBackPage(devices, page, replacePage);
   const detail = useQuery({
     queryKey: deviceQueryKeys.detail(makerspaceId, selectedId ?? ""),
     queryFn: () => devicesApi.detail(selectedId!),
@@ -33,7 +36,7 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
   const isOnline = (device: typeof rows[number]) => device.status === "active" && !device.offline_since;
   return <ListLayout header={{ title: t`Devices`, subtitle: t`Printers and other hardware that talk to Space Works.`,
       primary: { label: t`Add device`, icon: "Plus", onClick: () => setCreating(true) } }}
-      state={opsQueryState(devices, "devices")} isEmpty={rows.length === 0}
+      state={leaving ? { status: "loading" } : opsQueryState(devices, "devices")} isEmpty={rows.length === 0}
       empty={{ message: t`No devices yet. Add your first device.`, action: { label: t`Add device`, onClick: () => setCreating(true) } }}
       stats={[{ label: t`Online on this page`, value: rows.filter(isOnline).length },
         { label: t`Offline on this page`, value: rows.filter(device => device.status === "active" && !!device.offline_since).length },

@@ -63,7 +63,9 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
   const quotaRefusal = action.variables === "enrollment" && action.error instanceof StructuredApiError
     && action.error.status === 409 && (action.error.code === "devices_quota_reached" || action.error.code === "adapter_bridges_quota_reached");
   return <section aria-label={t`Identity for ${ph({ deviceName: device.name })}`}>
-    <SettingsSection title={t`Device identity`} description={t`Fingerprint: ${ph({ keyFingerprint: device.key_fingerprint ? `${device.key_fingerprint.slice(0, 12)}…` : "Not enrolled" })} · Key version ${ph({ keyVersion: device.key_version })}`}>
+    <SettingsSection title={t`Device identity`} description={device.key_fingerprint
+      ? t`Fingerprint: ${ph({ keyFingerprint: device.key_fingerprint.slice(0, 12) })}… · Key version ${ph({ keyVersion: device.key_version })}`
+      : t`Fingerprint: Not enrolled · Key version ${ph({ keyVersion: device.key_version })}`}>
       <form onSubmit={e => { e.preventDefault(); action.mutate("save"); }}>
         <SettingsRow label={t`Name`} htmlFor="device-name"><input id="device-name" className="desk-input w-full" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></SettingsRow>
         <SettingsRow label={t`Offline threshold (seconds)`} htmlFor="device-threshold" helper={t`Space Works marks the device offline when a heartbeat is late by this amount.`}>
@@ -71,7 +73,7 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
         </SettingsRow>
         {dirty || action.isPending ? <SettingsActions onDiscard={() => { setName(device.name); setThreshold(device.offline_threshold_seconds); }} pending={action.isPending} /> : null}
       </form>
-      <SettingsRow label={t`Enrollment`} helper={t`A new enrollment replaces the device key. Copy the one-time token before closing it.`}>
+      <SettingsRow label={t`Enrollment`} helper={device.status === "active" ? t`The device keeps working with its current key until it is enrolled again with the new one-time token.` : t`Creates a one-time token. The device works once it is enrolled with it.`}>
         <button className="desk-button" disabled={action.isPending} onClick={() => action.mutate("enrollment")}>
           {device.status === "active" ? t`Rotate key` : device.status === "revoked" ? t`Reactivate device` : t`Issue enrollment`}
         </button>

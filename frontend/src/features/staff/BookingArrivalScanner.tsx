@@ -2,7 +2,7 @@ import { formatLocale } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ScanWorkbench } from "../../components/ui";
+import { ActionControl, ScanWorkbench } from "../../components/ui";
 import { BookingPassPrint } from "./BookingPassPrint";
 import { opsStatusLabel } from "./opsPresentation";
 import { waiverStateLabel } from "./checkInLabels";
@@ -62,7 +62,7 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
   const clear = () => { setResult(null); forget(); resolve.reset(); confirm.reset(); reverse.reset(); depart.reset(); };
   function find(value: string) {
     credentialRef.current = value; setCredential(value);
-    setResult(null); confirm.reset(); reverse.reset(); resolve.mutate();
+    setResult(null); confirm.reset(); reverse.reset(); depart.reset(); resolve.mutate();
   }
   const canConfirm = Boolean(result?.can_arrive && !result.arrived_at && credential);
   const time = (iso: string, zone: string) => new Date(iso).toLocaleString(formatLocale(), { timeZone: zone });
@@ -84,7 +84,8 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
       controls={result && (result.can_print_pass || result.can_reverse || canConfirm || result.can_depart) ? <div className="flex flex-wrap items-start gap-2">
         {canConfirm ? <button className="desk-button" type="button" disabled={busy} onClick={clear}>{t`Scan another`}</button> : null}
         {result.can_print_pass ? <BookingPassPrint key={result.booking_id} spaceId={spaceId} bookingId={result.booking_id} disabled={busy} /> : null}
-        {result.can_reverse ? <button type="button" className="desk-button-danger" disabled={busy} onClick={() => reverse.mutate()}>{t`Reverse recorded arrival`}</button> : null}
+        {result.can_reverse ? <ActionControl action={{ label: t`Reverse recorded arrival`, tone: "danger", disabled: busy, onClick: () => reverse.mutate(),
+          confirm: { title: t`Reverse the arrival of ${ph({ name: result.display_name })}?`, message: t`The booking goes back to not arrived. Scan the booking QR again to record a new arrival.`, confirmLabel: t`Reverse arrival` } }} /> : null}
         {result.can_depart ? <div className="w-full rounded-lg border border-line p-3">
           <DepartureForm audience="staff" pending={depart.isPending} error={depart.error ? bookingRefusalText(depart.error) ?? depart.error.message : undefined} onSubmit={input => depart.mutate(input)} />
         </div> : null}

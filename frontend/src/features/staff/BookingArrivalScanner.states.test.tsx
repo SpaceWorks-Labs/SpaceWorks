@@ -43,6 +43,8 @@ it("offers only the reversal for a booking that already arrived, and records it"
   expect(await screen.findByText(/Arrival recorded/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Confirm arrival" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Reverse recorded arrival" }));
+  expect(staff).not.toHaveBeenCalledWith("/admin/spaces/9/arrival/12/reverse/", expect.anything()); // screens-01a F17: it asks first
+  fireEvent.click(screen.getByRole("button", { name: "Reverse arrival" }));
   expect(await screen.findByText("Booker arrival reversed")).toBeInTheDocument();
   expect(staff).toHaveBeenCalledWith("/admin/spaces/9/arrival/12/reverse/", { method: "POST", body: "{}" });
 });
@@ -86,4 +88,20 @@ it("shows the check-out form for a booking that can depart and records it", asyn
   expect(await screen.findByText("Booker checked out")).toBeInTheDocument();
   expect(staff).toHaveBeenCalledWith("/admin/spaces/9/arrival/12/depart/", { method: "POST", body: JSON.stringify({ outcome: "all_good", remark: "" }) });
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["booking-issues", 3] }));
+});
+
+it("screens-01a F17: a failed check-out for one guest is gone when the next guest is scanned", async () => {
+  let scans = 0;
+  staff.mockImplementation(async (path: string) => {
+    if (path.endsWith("/depart/")) throw new Error("The check-out failed.");
+    scans += 1;
+    return { ...base, display_name: scans === 1 ? "Asha" : "Ben", arrived_at: "2030-01-01T10:01:00Z", can_arrive: false, can_depart: true };
+  });
+  show();
+  find();
+  fireEvent.click(await screen.findByRole("button", { name: /Check out|Record check-out/ }));
+  expect(await screen.findByText("The check-out failed.")).toBeInTheDocument();
+  find();
+  expect(await screen.findByText("Ben")).toBeInTheDocument();
+  expect(screen.queryByText("The check-out failed.")).toBeNull();
 });

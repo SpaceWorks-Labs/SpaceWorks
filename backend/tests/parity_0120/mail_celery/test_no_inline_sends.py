@@ -14,6 +14,9 @@ DIRECT_SEND_ALLOWED = (
     "admin_api/views_space_email_test.py",
     "card_designs/wallet/", "maintenance/repairs/channels.py",  # runs from dispatch.send_planned in the worker
     "audit/anchors_", "accounts/attestation_", "accounts/apple_credentials.py",
+    # Reports a stopped scheduler or worker (decision 2286), so it cannot queue through them: it mails from its
+    # own background thread, off the request thread, at most once a day.
+    "operations/operator_alerts.py",
 )
 DIRECT_SEND = re.compile(
     r"\bsend_mail\(|\bsend_mass_mail\(|\bEmailMessage\(|\bEmailMultiAlternatives\(|\bsmtplib\.|"
@@ -41,6 +44,8 @@ FANOUT_RATCHET = {
                                            "(events/linked_change_notices.py), so it already runs in the worker job",
     "hardware_requests/notifications_p2_rooms.py": "queue_rooms is called only by notifications_p2.fanout, which is "
                                                     "reached only from safe_adapter-decorated adapters",
+    "events/notification_envelopes.py": "helper called only from the @deferred_fanout lifecycle adapters in "
+                                        "events/notifications.py, so it already runs in the worker job",
     "integrations/dispatch_channels.py": "the dispatcher itself: creates the log row and enqueues deliver_notification_task",
     "integrations/notification_outbox.py": "the outbox: emit() writes the envelope row; delivery is deliver_envelope",
     "integrations/notification_digest.py": _WORKER + "collect_digest is called by deliver_envelope",

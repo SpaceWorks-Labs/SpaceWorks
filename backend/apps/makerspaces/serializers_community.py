@@ -7,6 +7,7 @@ no model attribute is exposed by accident. The date of birth is NEVER serialized
 from rest_framework import serializers
 
 from apps.makerspaces.community_policy import POLICY_FIELDS
+from apps.makerspaces.guardian_change import ANOTHER_PERSON, GUARDIAN_CHANGES
 from apps.makerspaces.minors import age_of, current_consent
 from apps.makerspaces.models import (
     CommunityPolicy, GuardianConsentTerms, MinorProfile, VolunteerCredit, VolunteerHourEntry,
@@ -58,6 +59,11 @@ class MinorRecordInputSerializer(serializers.Serializer):
     guardian_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
     guardian_email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     guardian_phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
+    guardian_change = serializers.ChoiceField(
+        choices=GUARDIAN_CHANGES, required=False,
+        help_text="Is the new guardian e-mail a correction of the same guardian's address, or another person? Needed "
+                  "when the guardian's account is connected and the address is not the account's. A correction "
+                  "disconnects that account and ends the consents it signed; another person ends every consent.")
     remove_guardian = serializers.BooleanField(
         required=False, default=False,
         help_text="Take the guardian off an existing record. Ends every live consent. Send no other change with it.")
@@ -68,6 +74,9 @@ class MinorRecordInputSerializer(serializers.Serializer):
         if attrs.get("remove_guardian") and any(attrs.get(name) for name in (
                 "date_of_birth", "declared_under_age", "guardian_user_id", "guardian_name", "guardian_email", "guardian_phone")):
             raise serializers.ValidationError({"remove_guardian": gettext("Remove the guardian on its own, without other changes.")})
+        if attrs.get("guardian_change") == ANOTHER_PERSON and not any(attrs.get(name) for name in (
+                "guardian_user_id", "guardian_name", "guardian_email", "guardian_phone")):
+            raise serializers.ValidationError({"guardian_change": gettext("Say who the other guardian is, or remove the guardian.")})
         return attrs
 
 
@@ -98,6 +107,8 @@ class MinorProfileSerializer(serializers.Serializer):
     declared_under_age = serializers.BooleanField()
     guardian_user_id = serializers.IntegerField(allow_null=True)
     guardian_account_name = serializers.CharField(allow_blank=True, help_text="Name of the linked guardian account.")
+    guardian_account_email = serializers.CharField(
+        allow_blank=True, help_text="Address of the linked guardian account; blank when the viewer may not read that person's details.")
     guardian_name = serializers.CharField(allow_blank=True)
     guardian_email = serializers.CharField(allow_blank=True)
     guardian_phone = serializers.CharField(allow_blank=True)
@@ -138,6 +149,7 @@ def staff_minor_payload(profile):
     return {"id": profile.pk, "user_id": profile.user_id, "user_name": user_name(profile.user),
             "age": age_of(profile), "declared_under_age": profile.declared_under_age,
             "guardian_user_id": profile.guardian_user_id, "guardian_account_name": user_name(profile.guardian_user),
+            "guardian_account_email": "",  # filled by `with_guardian_accounts` for a viewer who may read it
             "guardian_name": profile.guardian_name,
             "guardian_email": profile.guardian_email, "guardian_phone": profile.guardian_phone,
             "consent_state": "valid" if consent else "none",

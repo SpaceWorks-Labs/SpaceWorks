@@ -9,7 +9,7 @@ detail or the consent text).
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
@@ -23,17 +23,19 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.guardian_terms_preview import (
     GuardianTermsPublishInputSerializer, GuardianTermsPublishPreviewSerializer, publish_preview,
 )
+from apps.admin_api.minor_guardian_accounts import with_guardian_accounts
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
+from apps.core.ascii_int import ascii_int
 from apps.makerspaces import community_policy, guardian_link, minors
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
-from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
+from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms
 from apps.makerspaces.serializers_community import (
     CommunityPolicySerializer, ConsentInputSerializer, ConsentSerializer, GuardianTermsSerializer, MinorProfileSerializer, MinorRecordInputSerializer, minors_queryset,
-    staff_minor_payload, user_name,
+    user_name,
 )
 from django.utils.translation import gettext
 
@@ -117,18 +119,23 @@ class MinorProfileListView(APIView):
     @extend_schema(tags=[TAG], summary="List the minors recorded in a space",
                    description="Requires manage_members and membership.minors. Shows an age or an 'under age' "
                                "declaration, never the birth date.",
+                   parameters=[OpenApiParameter("id", int, description="Only this record (the link of a notice).")],
                    responses={200: MinorProfileSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "minors")
+        rows, wanted = _minors(request.user, space), request.query_params.get("id")
+        if wanted:
+            rows = rows.filter(pk=ascii_int(wanted) or 0)
         pager = _Pager()
-        page = pager.paginate_queryset(_minors(request.user, space), request)
-        return pager.get_paginated_response([staff_minor_payload(row) for row in page])
+        page = pager.paginate_queryset(rows, request)
+        return pager.get_paginated_response(with_guardian_accounts(request.user, space, page))
 
     @extend_schema(tags=[TAG], summary="Record a person as a minor",
                    description="By account id or e-mail, with a birth date or an 'under age' declaration and "
                                "the guardian (an account, or name and contact). Updates the record when one "
                                "exists: a field left out keeps its value, and a blank guardian field never removes "
                                "the guardian or ends a consent. Naming a different guardian ends the live consents. "
+                               "A new e-mail over a connected account needs `guardian_change` (400 otherwise). "
                                "`remove_guardian` alone takes the guardian off and ends the consents. A guardian known "
                                "only by e-mail is sent a single-use link to sign online. Audited as "
                                "membership.minor_recorded or membership.minor_guardian_removed.",
@@ -140,15 +147,16 @@ class MinorProfileListView(APIView):
         values = dict(data.validated_data)
         user = _person(request.user, space, values.pop("user_id", None), values.pop("user_email", None))
         if values.pop("remove_guardian", False):
-            return Response(staff_minor_payload(minors.remove_guardian(request.user, space, user)),
-                            status=status.HTTP_201_CREATED)
+            removed = minors.remove_guardian(request.user, space, user)
+            return Response(*with_guardian_accounts(request.user, space, [removed]), status=status.HTTP_201_CREATED)
         guardian_id = values.pop("guardian_user_id", None)
         current = minors.profile_for(space, user)
         # Keeping the guardian on record is not a lookup: they may have left the space since (screens-07 r2 F2).
         kept = bool(guardian_id and current and current.guardian_user_id == guardian_id)
         guardian = current.guardian_user if kept else _person(request.user, space, guardian_id) if guardian_id else None
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, **values)
-        return Response({**staff_minor_payload(profile), "guardian_link_sent": guardian_link.send_link(profile)},
+        payload, = with_guardian_accounts(request.user, space, [profile])
+        return Response({**payload, "guardian_link_sent": guardian_link.send_link(profile)},
                         status=status.HTTP_201_CREATED)
 
 
@@ -161,7 +169,7 @@ class MinorClearView(APIView):
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
         row = minors.clear_minor(request.user, _profile(request.user, space, profile_id))
-        return Response(staff_minor_payload(row))
+        return Response(*with_guardian_accounts(request.user, space, [row]))
 
 
 class ConsentHistorySerializer(ConsentSerializer):

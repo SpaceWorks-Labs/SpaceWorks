@@ -12,9 +12,11 @@ from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
+from apps.operations.notifications_p2 import body, fanout as staff_fanout, safe_notification, staff_link
 
 KIND = "members.guardian_consent"
 EVENT = "guardian_consent_requested"
+DECLINED = "guardian_declined"
 FEATURE = "membership.minors"
 
 
@@ -60,6 +62,41 @@ def notify_terms_changed(makerspace):
     return sent
 
 
+def _cannot_see(profile):
+    """Staff limited to another unit or grouping are not told about a minor outside it (decision 2188)."""
+    from apps.accounts.models import User
+    from apps.integrations.destinations import NotificationScope
+    from apps.integrations.staff_notifications import staff_user_ids_for_feature
+
+    from .member_unit_scope import narrow_user_queryset
+    ids = staff_user_ids_for_feature(profile.makerspace, "members", DECLINED, NotificationScope())
+    child = User.objects.filter(pk=profile.user_id)
+    return [user.pk for user in User.objects.filter(pk__in=ids)
+            if not narrow_user_queryset(child, user, profile.makerspace_id, "pk", rbac.Action.MANAGE_MEMBERS).exists()]
+
+
+@safe_notification
+def notify_declined(profile):
+    """Decision 2291: tell the staff who manage this minor that the connected account said "not me".
+
+    The notice names no one, because it also travels by e-mail; its link opens the record.
+    """
+    space = profile.makerspace
+    return staff_fanout(
+        row=profile, space=space, feature="members", stream="membership", event=DECLINED, source_kind=KIND,
+        revision=_declined_version(profile), rooms=False, exclude_staff_ids=_cannot_see(profile),
+        staff_body=lambda: body(
+            gettext("A person says they are not the guardian"),
+            gettext("The account connected as a minor's guardian at %(space)s said it is not the guardian. It is "
+                    "disconnected and the consents it signed have ended. Open the record and check the guardian's "
+                    "e-mail address.") % {"space": space.name},
+            staff_link(space, f"members?section=minors&minor={profile.pk}")))
+
+
+def _declined_version(profile):
+    return revision("declined", profile.pk, profile.updated_at)
+
+
 def eligible(envelope):
     from apps.makerspaces.platform import feature_enabled
     from apps.makerspaces.servability import is_servable
@@ -68,6 +105,10 @@ def eligible(envelope):
     from .models import MinorProfile
     profile = rbac.scope_notification_policy(MinorProfile.objects.all(),
         makerspace_id=envelope.makerspace_id).select_related("makerspace").filter(pk=envelope.source_id).first()
+    if envelope.event == DECLINED:  # out of date once a guardian is connected again
+        return bool(profile and envelope.audience == "staff" and profile.guardian_user_id is None
+                    and profile.cleared_at is None and is_servable(profile.makerspace)
+                    and feature_enabled(profile.makerspace, FEATURE))
     return bool(profile and envelope.audience == "requester" and profile.guardian_user_id == envelope.recipient_id
                 and profile.cleared_at is None and _version(profile) == envelope.revision
                 and current_consent(profile) is None and is_servable(profile.makerspace)

@@ -13,7 +13,7 @@ export type CommunityPolicy = {
 };
 export type MinorProfile = {
   id: number; user_id: number; user_name: string; age: number | null; declared_under_age: boolean;
-  guardian_user_id: number | null; guardian_account_name?: string; guardian_name: string; guardian_email: string; guardian_phone: string;
+  guardian_user_id: number | null; guardian_account_name?: string; guardian_account_email?: string; guardian_name: string; guardian_email: string; guardian_phone: string;
   consent_state: "valid" | "none"; consent_valid_until: string | null; consent_terms_version: string | null;
   /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
@@ -24,6 +24,8 @@ export type MinorProfile = {
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;
   guardian_user_id?: number; guardian_name?: string; guardian_email?: string; guardian_phone?: string;
+  /** The answer to a new e-mail: the same guardian's right address, or somebody else (decision 2291). */
+  guardian_change?: "correction" | "another_person";
   /** Takes the guardian off and ends the consent; sent on its own. */
   remove_guardian?: boolean;
 };
@@ -53,7 +55,7 @@ const member = (id: number) => `/member/makerspaces/${id}`;
 export const communityKeys = {
   all: (id: number) => ["community", id] as const,
   policy: (id: number) => ["community", id, "policy"] as const,
-  minors: (id: number, page: number) => ["community", id, "minors", page] as const,
+  minors: (id: number, page: number, only?: number | null) => ["community", id, "minors", page, only ?? null] as const,
   consents: (id: number, profileId: number) => ["community", id, "minor-consents", profileId] as const,
   terms: (id: number) => ["community", id, "guardian-terms"] as const,
   hours: (id: number, status: string, page: number) => ["community", id, "volunteer-hours", status, page] as const,
@@ -67,7 +69,7 @@ export const communityKeys = {
 export const communityStaffApi = {
   policy: (id: number) => staffRequest<CommunityPolicy>(`${admin(id)}/community-policy`),
   savePolicy: (id: number, next: Partial<CommunityPolicy>) => staffRequest<CommunityPolicy>(`${admin(id)}/community-policy`, json("PATCH", next)),
-  minors: (id: number, page: number) => staffRequest<Paged<MinorProfile>>(`${admin(id)}/minors?page=${page}`),
+  minors: (id: number, page: number, only?: number | null) => staffRequest<Paged<MinorProfile>>(`${admin(id)}/minors?page=${page}${only ? `&id=${only}` : ""}`),
   recordMinor: (id: number, input: MinorInput) => staffRequest<MinorProfile>(`${admin(id)}/minors`, json("POST", input)),
   clearMinor: (id: number, profileId: number) => staffRequest<MinorProfile>(`${admin(id)}/minors/${profileId}/clear`, json("POST")),
   consents: (id: number, profileId: number) => staffRequest<ConsentHistoryRow[]>(`${admin(id)}/minors/${profileId}/consents`),
@@ -102,6 +104,7 @@ export const communityMemberApi = {
   claimGuardian: (id: number, token: string) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents`, json("POST", { token })),
   sign: (id: number, profileId: number, input: { signed_name: string; accepted: true; operation_id: string }) =>
     memberRequest<Consent>(`${member(id)}/guardian-consents/${profileId}/sign`, json("POST", input)),
+  leaveGuardian: (id: number, profileId: number) => memberRequest<GuardianPage>(`${member(id)}/guardian-consents/${profileId}/leave`, json("POST")),
   revoke: (id: number, profileId: number) => memberRequest<Consent[]>(`${member(id)}/guardian-consents/${profileId}/revoke`, json("POST")),
   hours: (id: number) => memberRequest<VolunteerEntry[]>(`${member(id)}/volunteer-hours`),
   logHours: (id: number, input: { minutes: number; worked_on: string; description: string }) =>

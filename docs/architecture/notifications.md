@@ -128,6 +128,7 @@ setup. A channel that is not set up is skipped, not failed.
 | `incident_reported` | maintenance | staff | the incident row | a safety incident or near miss reported to the register |
 | `hours_bank_low` | bookings | booking staff | a level marker | an organisation's hours bank |
 | `guardian_consent_requested` | members | guardian | the consent row's revision | personal only |
+| `guardian_declined` | members | staff who manage the minor | the minor record's revision | the connected account said "I'm not the guardian"; names no one, no room post |
 
 These are not notified, by design; each has a status and an audit row instead:
 
@@ -389,6 +390,7 @@ under several families is a separate preference cell in each.
 | `guest_pass_sponsor_notice` | `membership.guest_passes` |
 | `join_followup` | `membership.join_funnel` |
 | `guardian_consent_requested` | `membership.minors` |
+| `guardian_declined` | `membership.minors` |
 | `profile_opened` | `membership` |
 
 ### api_access (family switch: `platform`)

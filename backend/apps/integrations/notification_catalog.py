@@ -170,6 +170,8 @@ FEATURE_EVENTS[F.BOOKINGS] += ("booking_loan_linked", "booking_loan_unlinked")
 FEATURE_EVENTS[F.BOOKINGS] += ("hours_bank_low",)
 # Notifications audit 0.12.0: a named guardian account is asked to sign the guardian consent (personal only).
 FEATURE_EVENTS[F.MEMBERS] += ("guardian_consent_requested",)
+# Decision 2291: a connected account said it is not the minor's guardian (staff only; never names the minor).
+FEATURE_EVENTS[F.MEMBERS] += ("guardian_declined",)
 # Join package (decision 10): the "complete your details" reminder (personal only).
 FEATURE_EVENTS[F.MEMBERS] += ("details_needed",)
 # Decision 303d: the one-time "your profile is now visible" notice (personal only).

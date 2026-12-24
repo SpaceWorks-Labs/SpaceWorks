@@ -5,12 +5,12 @@ from types import SimpleNamespace
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from apps.makerspaces import minors, notifications_guardian
+from apps.makerspaces import guardian_change, minors, notifications_guardian
 from apps.makerspaces.serializers_community import MinorRecordInputSerializer
 
 
-def _account(pk, name):
-    return SimpleNamespace(pk=pk, display_name=name, get_full_name=lambda: "", username=f"user-{pk}")
+def _account(pk, name, email="ada@example.org"):
+    return SimpleNamespace(pk=pk, display_name=name, get_full_name=lambda: "", username=f"user-{pk}", email=email)
 
 
 class _Profile(SimpleNamespace):
@@ -31,12 +31,12 @@ def _profile(**changes):
 @pytest.fixture
 def world(monkeypatch):
     """`record_minor` over one stored profile; `revoked` and `audited` collect the side effects."""
-    state = SimpleNamespace(profile=_profile(), revoked=[], audited=[])
+    state = SimpleNamespace(profile=_profile(), revoked=[], audited=[], signed=[])
     rows = SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: state.profile))
     monkeypatch.setattr(minors, "MinorProfile", SimpleNamespace(
         objects=SimpleNamespace(select_for_update=lambda: rows)))
     monkeypatch.setattr(minors, "GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
-        select_for_update=lambda: SimpleNamespace(filter=lambda **kw: [
+        select_for_update=lambda: SimpleNamespace(filter=lambda **kw: state.signed.append(kw) or [
             SimpleNamespace(revoked_at=None, revoked_by=None, save=lambda **kw: state.revoked.append(1))]))))
     monkeypatch.setattr(minors, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(minors, "lock_makerspace", lambda *args, **kw: None)
@@ -109,3 +109,53 @@ def test_remove_guardian_is_refused_together_with_other_changes():
     assert alone.is_valid(), alone.errors
     mixed = MinorRecordInputSerializer(data={"user_id": 40, "remove_guardian": True, "guardian_name": "Pat"})
     assert not mixed.is_valid() and "remove_guardian" in mixed.errors
+
+
+# screens-07 r3 F1 (decision 2291): a corrected address used to leave a wrongly connected stranger in place.
+LINKED = {"guardian_user": _account(5, "Ada Account", "pat@example.org"), "guardian_name": "Pat Young"}
+
+
+def test_a_new_address_over_a_connected_account_asks_first(world):
+    world.profile = _profile(**LINKED)
+    with pytest.raises(ValidationError) as refused:
+        world.save(guardian_user=world.profile.guardian_user, guardian_email="pat.l@example.org")
+    assert "guardian_change" in refused.value.detail and world.revoked == []
+
+
+def test_a_correction_disconnects_the_wrong_account_and_ends_only_what_it_signed(world):
+    world.profile = _profile(**LINKED)
+    world.save(guardian_user=world.profile.guardian_user, guardian_email="pat.l@example.org", guardian_change="correction")
+    assert world.guardian() == (None, "Pat Young", "pat.l@example.org", "+1 555 0100")
+    assert world.signed[0]["guardian_user_id"] == 5 and world.signed[0]["method"] == "guardian_account"
+    assert "membership.minor_guardian_disconnected" in world.audited
+
+
+def test_a_correction_to_the_connected_accounts_own_address_keeps_it(world):
+    world.profile = _profile(**{**LINKED, "guardian_email": "old@example.org"})
+    world.save(guardian_user=world.profile.guardian_user, guardian_email="Pat@example.org")
+    assert world.profile.guardian_user_id == 5 and world.revoked == []
+
+
+def test_another_person_replaces_the_guardian_and_ends_every_consent(world):
+    world.profile = _profile(**LINKED)
+    world.save(guardian_email="lee@example.org", guardian_change="another_person")
+    assert world.guardian() == (None, "", "lee@example.org", "") and world.revoked == [1]
+    assert "method" not in world.signed[0]
+
+
+def test_another_person_must_be_said_who():
+    data = MinorRecordInputSerializer(data={"user_id": 40, "guardian_change": "another_person"})
+    assert not data.is_valid() and "guardian_change" in data.errors
+
+
+def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
+    told = []
+    monkeypatch.setattr(guardian_change, "MinorProfile", minors.MinorProfile)
+    monkeypatch.setattr(guardian_change, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(guardian_change, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(notifications_guardian, "notify_declined", told.append)
+    world.profile = _profile(**LINKED)
+    guardian_change.leave(world.profile.guardian_user, world.profile.makerspace, 6)
+    assert world.profile.guardian_user_id is None and told == [world.profile]
+    assert world.signed[0]["guardian_user_id"] == 5
+    assert world.audited == ["membership.guardian_consent_revoked", "membership.minor_guardian_disconnected"]

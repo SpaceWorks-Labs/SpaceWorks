@@ -53,6 +53,7 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
   const [accepted, setAccepted] = useState(false);
   const [key, setKey] = useState(operationId);
   const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.guardian(makerspaceId) });
   const sign = useMutation({
     mutationFn: () => communityMemberApi.sign(makerspaceId, dependent.profile_id, { signed_name: name.trim(), accepted: true, operation_id: key }),
@@ -62,7 +63,11 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
     mutationFn: () => communityMemberApi.revoke(makerspaceId, dependent.profile_id),
     onSuccess: () => { setConfirmWithdrawal(false); setKey(operationId()); return refresh(); },
   });
-  const pending = sign.isPending || revoke.isPending;
+  const leave = useMutation({
+    mutationFn: () => communityMemberApi.leaveGuardian(makerspaceId, dependent.profile_id),
+    onSuccess: (page) => client.setQueryData(communityKeys.guardian(makerspaceId), page),
+  });
+  const pending = sign.isPending || revoke.isPending || leave.isPending;
   const errors = placeFieldErrors(sign.error, ["signed_name"], sign.error instanceof StructuredApiError && sign.error.status === 409 && sign.error.code === "operation_id_reused"
     ? t`This signature belongs to a different consent record. Review the consent before trying again.` : sign.error ? guestErrorText(sign.error) : "");
   const valid = dependent.consent_state === "valid";
@@ -75,6 +80,7 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
       {terms ? <button type="button" className={valid ? "desk-button min-h-11" : "desk-button-brand min-h-11"} disabled={pending} aria-expanded={signing} onClick={() => setSigning((value) => !value)}>
         {valid ? t`Sign again` : t`Read and sign`}</button> : null}
       {valid ? <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={() => setConfirmWithdrawal(true)}>{t`Withdraw consent`}</button> : null}
+      <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={() => { leave.reset(); setLeaving(true); }}>{t`I'm not the guardian`}</button>
     </div>
     {signing && terms ? <form className="grid gap-3" aria-label={t`Sign consent for ${ph({ dependentName: dependent.dependent_name })}`} onSubmit={(event) => { event.preventDefault(); if (accepted && name.trim() && !pending) sign.mutate(); }}>
       <p className="text-xs font-semibold uppercase text-muted">{t`Consent text, version ${ph({ version: terms.version })}`}</p>
@@ -90,6 +96,10 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
       message={t`${ph({ dependentName: dependent.dependent_name })} will need current consent to take part again.`}
       confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Withdraw consent`} pending={revoke.isPending} error={revoke.error}
       onCancel={() => { revoke.reset(); setConfirmWithdrawal(false); }} onConfirm={() => revoke.mutate()} />
+    <ConfirmDialog open={leaving} title={t`You are not ${ph({ dependentName: dependent.dependent_name })}'s guardian?`} tone="danger"
+      message={t`Your account is disconnected at once, any consent you signed for this person ends, and the space's staff are told.`}
+      confirmLabel={leave.error && isRetryable(leave.error) ? t`Retry` : t`I'm not the guardian`} pending={leave.isPending} error={leave.error}
+      onCancel={() => setLeaving(false)} onConfirm={() => leave.mutate()} />
     {dependent.consents.length ? <details className="text-sm"><summary className="cursor-pointer text-muted">{t`Consent history`}</summary>
       <ul className="mt-2 grid gap-1 text-muted">{dependent.consents.map((consent) => <li key={consent.id}>
         {consentHistoryText(consent)}

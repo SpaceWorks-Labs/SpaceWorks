@@ -242,4 +242,5 @@ PRODUCERS = (
     (('members', 'guest_pass_sponsor_notice'), ('apps/makerspaces/notifications_guest_passes.py::_send', 'apps/makerspaces/notifications_guest_passes.py::notify_pass_expiring', 'apps/makerspaces/notifications_guest_passes.py::notify_pass_issued')),
     (('members', 'join_followup'), ('apps/events/join_followup.py::notify_join_followup', 'apps/events/join_followup.py::_send_for_space', 'apps/events/join_followup.py::send_join_followups')),
     (('members', 'guardian_consent_requested'), ('apps/makerspaces/notifications_guardian.py::notify_requested', 'apps/makerspaces/notifications_guardian.py::notify_terms_changed')),
+    (('members', 'guardian_declined'), ('apps/makerspaces/notifications_guardian.py::notify_declined',)),
 )

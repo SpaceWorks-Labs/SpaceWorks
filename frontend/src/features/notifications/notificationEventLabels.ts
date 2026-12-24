@@ -48,7 +48,7 @@ export function notificationEventLabel(key: string): string {
     accepted_awaiting_form: t`Accepted, form due`, form_reminder: t`Membership form reminder`,
     form_completed: t`Membership form completed`, held: t`Membership application on hold`,
     join_followup: t`Membership application follow-up`, details_needed: t`Membership details needed`,
-    guardian_consent_requested: t`Guardian consent requested`, broadcast: t`Member announcement`,
+    guardian_consent_requested: t`Guardian consent requested`, guardian_declined: t`Guardian says it is not them`, broadcast: t`Member announcement`,
     awaiting_payment: t`Awaiting payment`, payment_due: t`Membership payment due`,
     renewal_due: t`Membership renewal due`, renewal_failed: t`Membership renewal failed`,
     lapsed: t`Membership lapsed`, grace_started: t`Membership grace period started`,

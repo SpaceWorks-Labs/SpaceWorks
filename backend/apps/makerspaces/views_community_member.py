@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
-from apps.makerspaces import guardian_link, join_funnel, minors, volunteer_hours
+from apps.makerspaces import guardian_change, guardian_link, join_funnel, minors, volunteer_hours
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.core.ascii_int import ascii_int
 from apps.makerspaces.models import GuardianConsent, MinorProfile, VolunteerCredit, VolunteerHourEntry
@@ -118,6 +118,20 @@ class GuardianConsentRevokeView(APIView):
         rows = [minors.revoke_consent(request.user, c)
                 for c in GuardianConsent.objects.filter(profile=profile, revoked_at__isnull=True)]
         return Response(ConsentSerializer(rows, many=True).data)
+
+
+class GuardianLeaveView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=[TAG], summary="Say you are not this minor's guardian",
+                   description="Disconnects your account from the minor at once, ends the consents your account signed "
+                               "and tells the space's staff. 404 when you are not the connected guardian (any more). "
+                               "Audited as membership.minor_guardian_disconnected.",
+                   request=None, responses={200: GuardianConsentPageSerializer, **ERRORS})
+    def post(self, request, makerspace_id, profile_id):
+        space = _space(request.user, makerspace_id, "minors")
+        guardian_change.leave(request.user, space, profile_id)
+        return _guardian_page(request.user, space)
 
 
 class MemberVolunteerHoursView(APIView):

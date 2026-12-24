@@ -7,6 +7,7 @@ _MEMBER = (
     ("member-guardian-consents", ("GET", "HEAD", "POST")),
     ("member-guardian-consent-sign", ("POST",)),
     ("member-guardian-consent-revoke", ("POST",)),
+    ("member-guardian-leave", ("POST",)),
     ("member-volunteer-hours", ("GET", "HEAD", "POST")),
     ("member-volunteer-credits", ("GET", "HEAD")),
     ("member-join-prefill", ("GET", "HEAD")),

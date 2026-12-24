@@ -2,6 +2,8 @@
 into `states`/`roles`/`tenancy` as the FLOW lane reviews it; missing states count as uncovered."""
 from tests.flows.matrix_kit import E
 
+_NOT_ME = "tests/makerspaces/test_guardian_link_http_screens07.py::test_the_connected_account_can_say_it_is_not_the_guardian"
+
 EDIT_FLOW_MATRIX = {
     ("member-admission-file", "DELETE"): E(
         "generic",
@@ -116,6 +118,11 @@ EDIT_FLOW_MATRIX = {
     ("member-guardian-consent-sign", "POST"): E(
         "generic",
         states={"live": ["tests/makerspaces/test_minors_consent.py::test_staff_and_guardian_routes_round_trip"]},
+    ),
+    ("member-guardian-leave", "POST"): E(
+        "generic",
+        states={"live": [_NOT_ME], "closed_or_archived": [_NOT_ME]},
+        roles=[_NOT_ME], tenancy=[_NOT_ME],
     ),
     ("member-guest-pass-waiver", "POST"): E(
         "generic",

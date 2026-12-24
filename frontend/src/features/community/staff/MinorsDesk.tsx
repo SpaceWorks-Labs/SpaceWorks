@@ -22,6 +22,12 @@ function minorSummaryText({ age, guardian_name, guardian_account_name, guardian_
   return guardian ? t`Declared under age · Guardian: ${guardian}` : t`Declared under age · No guardian recorded`;
 }
 
+/** The connected account signs, not the typed name: said whenever the two are not the same person's details (decision 2291). */
+function connectedAccountText({ guardian_user_id, guardian_account_name: name, guardian_account_email: email }: MinorProfile) {
+  if (guardian_user_id === null || !(name || email)) return null;
+  return email && name ? t`Signs with the account of ${name} (${email})` : t`Signs with the account of ${ph({ name: name || email || "" })}`;
+}
+
 /** After a save: can the guardian sign online, or only at the desk? Never says whether an account exists. */
 function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email, consent_state, user_name: name }: MinorProfile) {
   if (guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
@@ -34,7 +40,9 @@ function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email
  * current consent is on file. Never the birth date. manage_members; publishing the consent text
  * needs manage_makerspace.
  */
-export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId: number; canManageMakerspace: boolean }) {
+export function MinorsDesk({ makerspaceId, canManageMakerspace, only = null, onShowAll }: {
+  makerspaceId: number; canManageMakerspace: boolean; only?: number | null; onShowAll?: () => void;
+}) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [clearing, setClearing] = useState<MinorProfile | null>(null);
@@ -45,7 +53,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
   const [lastConsent, setLastConsent] = useState<{ profile: number; consent: Consent } | null>(null);
   // Revoking the current consent refuses the minor again, so it is confirmed like the history list.
   const [revoking, setRevoking] = useState<{ minor: MinorProfile; consentId: number } | null>(null);
-  const minors = useQuery({ queryKey: communityKeys.minors(makerspaceId, page), queryFn: () => communityStaffApi.minors(makerspaceId, page) });
+  const minors = useQuery({ queryKey: communityKeys.minors(makerspaceId, page, only), queryFn: () => communityStaffApi.minors(makerspaceId, page, only) });
   const leaving = useStepBackPage(minors, page, setPage);
   const [recorded, setRecorded] = useState<MinorProfile | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
@@ -62,6 +70,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
         {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
       {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
+      {only && onShowAll ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted">{t`Showing one record.`}</p>
+        <button type="button" className="desk-button-ghost min-h-11" onClick={onShowAll}>{t`Show all minors`}</button></div> : null}
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}
       {minors.isError && !leaving ? <ErrorText message={guestErrorText(minors.error)}
         onRetry={isRetryable(minors.error) ? () => void minors.refetch() : undefined} /> : null}
@@ -71,6 +81,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
           <div className="min-w-0 flex-1 basis-56">
             <p className="title-section break-words">{row.user_name}</p>
             <p className="text-sm text-muted">{minorSummaryText(row)}</p>
+            {connectedAccountText(row) ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{connectedAccountText(row)}</p> : null}
             {row.guardian_email || row.guardian_phone ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{[row.guardian_email, row.guardian_phone].filter(Boolean).join(" · ")}</p> : null}
             {row.current_consent_id !== null && !row.cleared_at ? <p className="text-sm text-muted">
               {row.current_consent_signed_at ? t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}, signed ${ph({ date: formatDate(row.current_consent_signed_at) })}` : t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}`}</p> : null}

@@ -1,0 +1,84 @@
+"""Who a minor's guardian is after an edit, and how a wrongly connected account leaves (decision 2291).
+
+A guardian's e-mail typed wrongly can connect a stranger's account to a child. So a new address is never saved
+silently over a connected account: staff say whether it corrects the address or names another person. A
+correction to an address that is not the account's disconnects the account and ends the consents IT signed; a
+signature taken at the desk came from the guardian and stays. The connected person can also leave by themselves.
+"""
+from django.db import transaction
+from django.utils.translation import gettext
+from rest_framework.exceptions import NotFound, ValidationError
+
+from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
+from apps.makerspaces.models import GuardianConsent, MinorProfile
+
+CORRECTION, ANOTHER_PERSON = "correction", "another_person"
+GUARDIAN_CHANGES = (CORRECTION, ANOTHER_PERSON)
+
+
+def _folded(value):
+    return (value or "").strip().casefold()
+
+
+def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phone=None, change=None):
+    """The (account, name, email, phone) a save leaves on `profile` (screens-07 F1, decision 2206).
+
+    None is "not sent". Neither an unsent nor a blank value ever takes the guardian away: that is
+    `remove_guardian`. A blank e-mail or phone clears that contact only when the same save also says who the
+    guardian is, so somebody is always left on the record. A different account, a different name than the
+    linked account's, or `another_person` is a different guardian and replaces the link and the old details.
+    """
+    sent_name, sent_email, sent_phone = (name or "").strip(), (email or "").strip().lower(), (phone or "").strip()
+    if change == ANOTHER_PERSON or (guardian_user is not None and guardian_user.pk != profile.guardian_user_id):
+        return guardian_user, sent_name, sent_email, sent_phone  # the old name and contact were the previous guardian's
+    named = bool(sent_name) or guardian_user is not None
+    linked = profile.guardian_user
+    if linked is not None and guardian_user is None and sent_name:
+        from .serializers_community import user_name
+        known = {_folded(profile.guardian_name), _folded(user_name(linked))}
+        linked = linked if _folded(sent_name) in known else None
+    new_email = sent_email if sent_email or (named and email is not None) else profile.guardian_email
+    if (linked is not None and new_email and _folded(new_email) != _folded(profile.guardian_email)
+            and _folded(new_email) != _folded(linked.email)):
+        if change != CORRECTION:
+            raise ValidationError({"guardian_change": gettext(
+                "Say whether the new e-mail corrects the guardian's address or belongs to another person.")})
+        linked = None
+    return (linked, sent_name or profile.guardian_name, new_email,
+            sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
+
+
+def is_correction(profile, guardian, change):
+    """Did this save only disconnect a wrong account, with the guardian staying the same person?"""
+    account, name, _email, _phone = guardian
+    return (change == CORRECTION and profile.guardian_user_id is not None and account is None
+            and _folded(name) == _folded(profile.guardian_name))
+
+
+def disconnect(actor, profile, account_id, reason):
+    """End the consents that account signed and audit it. The caller holds the lock and clears the link."""
+    from .minors import _revoke_live
+    revoked = _revoke_live(actor, profile, reason, guardian_user_id=account_id,
+                           method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
+    audit.record(actor, "membership.minor_guardian_disconnected", makerspace=profile.makerspace, target=profile,
+                 meta={"reason_code": reason, "consents_revoked": revoked})
+    return revoked
+
+
+def leave(user, makerspace, profile_id):
+    """"I'm not the guardian": the connected account leaves at once and staff are told."""
+    from .minors import _write_gate
+    from .notifications_guardian import notify_declined
+    _write_gate(makerspace)
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        profile = MinorProfile.objects.select_for_update().filter(
+            pk=profile_id, makerspace=makerspace, guardian_user=user, cleared_at__isnull=True).first()
+        if profile is None:
+            raise NotFound()
+        disconnect(user, profile, user.pk, "not_the_guardian")
+        profile.guardian_user = None
+        profile.save(update_fields=["guardian_user", "updated_at"])  # a new `updated_at` also ends every sent link
+        notify_declined(profile)
+    return profile

@@ -68,6 +68,8 @@ EVENTS = {
     **{("bookings", name): ("booking_id", "request_id") for name in ("booking_loan_linked", "booking_loan_unlinked")},
     # Notifications audit 0.12.0: the organization's hours bank (staff only; ids and the level, no names).
     ("bookings", "hours_bank_low"): ("organization_id", "level"),
+    # Decision 2291: a connected account said it is not the minor's guardian (staff leg, no room post, no names).
+    ("members", "guardian_declined"): (),
     # Decision 221(f): a self-renewal tells staff (ids only); the pickup reminder is personal-only below.
     ("hardware_requests", "renewed"): ("request.id", "request.status"),
 }

@@ -18,6 +18,7 @@ from rest_framework.exceptions import APIException, ValidationError
 from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
+from apps.makerspaces.guardian_change import ANOTHER_PERSON, disconnect, guardian_after_edit, is_correction
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
 from django.utils.translation import gettext
 
@@ -100,9 +101,10 @@ def _revoke_for_new_guardian(actor, profile, guardian_user, guardian_name):
     return 0 if new_key == old_key else _revoke_live(actor, profile, "guardian_changed")
 
 
-def _revoke_live(actor, profile, reason):
+def _revoke_live(actor, profile, reason, **signed):
+    """Revoke the live consents, all of them or only those matching `signed`."""
     now = timezone.now()
-    rows = GuardianConsent.objects.select_for_update().filter(profile=profile, revoked_at__isnull=True)
+    rows = GuardianConsent.objects.select_for_update().filter(profile=profile, revoked_at__isnull=True, **signed)
     count = 0
     for row in rows:
         row.revoked_at, row.revoked_by = now, actor
@@ -113,33 +115,12 @@ def _revoke_live(actor, profile, reason):
     return count
 
 
-def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phone=None):
-    """The (account, name, email, phone) a save leaves on `profile` (screens-07 F1, decision 2206).
-
-    None is "not sent". Neither an unsent nor a blank value ever takes the guardian away: that is
-    `remove_guardian`. A blank e-mail or phone clears that contact only when the same save also says who the
-    guardian is, so somebody is always left on the record. A different account, or a different name than the
-    linked account's, is a different guardian and replaces the link.
-    """
-    name, sent_email, sent_phone = (name or "").strip(), (email or "").strip().lower(), (phone or "").strip()
-    if guardian_user is not None and guardian_user.pk != profile.guardian_user_id:
-        return guardian_user, name, sent_email, sent_phone  # the old name and contact were the previous guardian's
-    named = bool(name) or guardian_user is not None
-    linked = profile.guardian_user
-    if linked is not None and guardian_user is None and name:
-        from .serializers_community import user_name
-        known = {(profile.guardian_name or "").strip().lower(), user_name(linked).strip().lower()}
-        linked = linked if name.lower() in known else None
-    return (linked, name or profile.guardian_name,
-            sent_email if sent_email or (named and email is not None) else profile.guardian_email,
-            sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
-
-
 def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_age=False, guardian_user=None,
-                 guardian_name=None, guardian_email=None, guardian_phone=None):
+                 guardian_name=None, guardian_email=None, guardian_phone=None, guardian_change=None):
     """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record.
 
     On an update everything not sent stays as it is, the birth date or declaration included; see `guardian_after_edit`.
+    `guardian_change` answers whether a new address is a "correction" or "another_person" (decision 2291).
     """
     policy = policy_for(makerspace)
     if date_of_birth:
@@ -159,8 +140,17 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
             profile.declared_under_age = not date_of_birth
         elif created or profile.cleared_at is not None:
             raise ValidationError({"date_of_birth": gettext("Give a birth date, or declare the person under age.")})
-        guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone)
-        revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian[0], guardian[1].strip().lower())
+        guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
+                                       guardian_change)
+        if is_correction(profile, guardian, guardian_change):
+            disconnect(actor, profile, profile.guardian_user_id, "address_corrected")
+            revoked = 0
+        elif created:
+            revoked = 0
+        elif guardian_change == ANOTHER_PERSON:
+            revoked = _revoke_live(actor, profile, "guardian_changed")
+        else:
+            revoked = _revoke_for_new_guardian(actor, profile, guardian[0], guardian[1].strip().lower())
         profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()

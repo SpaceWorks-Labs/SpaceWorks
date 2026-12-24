@@ -3,7 +3,7 @@ from django.urls import path
 
 from apps.makerspaces.views_community_minor_status import OwnGuardianConsentStatusView
 from apps.makerspaces.views_community_member import (
-    GuardianConsentPageView, GuardianConsentRevokeView, GuardianConsentSignView, JoinPrefillView,
+    GuardianConsentPageView, GuardianConsentRevokeView, GuardianConsentSignView, GuardianLeaveView, JoinPrefillView,
     MemberVolunteerCreditsView, MemberVolunteerHoursView,
 )
 
@@ -15,6 +15,8 @@ urlpatterns = [
          name="member-guardian-consent-sign"),
     path(f"{_MEMBER}/guardian-consents/<int:profile_id>/revoke", GuardianConsentRevokeView.as_view(),
          name="member-guardian-consent-revoke"),
+    path(f"{_MEMBER}/guardian-consents/<int:profile_id>/leave", GuardianLeaveView.as_view(),
+         name="member-guardian-leave"),
     path(f"{_MEMBER}/my-guardian-consent", OwnGuardianConsentStatusView.as_view(), name="member-own-guardian-consent"),
     path(f"{_MEMBER}/volunteer-hours", MemberVolunteerHoursView.as_view(), name="member-volunteer-hours"),
     path(f"{_MEMBER}/volunteer-credits", MemberVolunteerCreditsView.as_view(), name="member-volunteer-credits"),

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -52,4 +52,15 @@ it("says why another account cannot use the link and keeps it for the right one"
   fireEvent.click(await screen.findByRole("button", { name: "Continue as guardian" }));
   expect(await screen.findByText(/verified e-mail address this link was sent to/)).toBeVisible();
   expect(pendingGuardianLink()).toBe("token-1");
+});
+
+// screens-07 r3 F1 (decision 2291): a stranger connected through a mistyped address had no way out.
+it("lets the connected account say it is not the guardian", async () => {
+  vi.mocked(memberRequest).mockImplementation(async (_path, options) => ({ terms, dependents: options?.method === "POST" ? [] : dependents }));
+  open("/m/lab/member");
+  fireEvent.click(await screen.findByRole("button", { name: "I'm not the guardian" }));
+  const dialog = await screen.findByRole("dialog", { name: "You are not Sam's guardian?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "I'm not the guardian" }));
+  await waitFor(() => expect(screen.queryByText("Guardian consent")).toBeNull());
+  expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/guardian-consents/6/leave", expect.objectContaining({ method: "POST" }));
 });

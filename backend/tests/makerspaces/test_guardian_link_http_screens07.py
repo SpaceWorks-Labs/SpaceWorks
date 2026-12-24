@@ -3,6 +3,7 @@ from urllib.parse import unquote
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.makerspaces import guardian_link, minors
@@ -68,3 +69,44 @@ def test_a_guardian_who_left_the_space_stays_on_a_phone_correction(mails):
     saved = _staff(staff).post(_url("admin-minors", space), {
         "user_id": child.pk, "date_of_birth": _born(12), "guardian_user_id": guardian.pk, "guardian_phone": "+14155550123"}, format="json")
     assert saved.status_code == 201 and saved.data["guardian_user_id"] == guardian.pk and mails == []
+
+
+def _connected(slug, email="pat@example.org"):
+    space, staff, child = _setup(slug)
+    _connect(space, child)
+    profile = minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_name="Pat", guardian_email=email)
+    stranger = _account(f"{slug}-s", email)
+    guardian_link.claim(stranger, space, guardian_link.make_token(profile))
+    profile.refresh_from_db()
+    minors.sign_consent(stranger, profile, "A Stranger", accepted=True, method="guardian_account")
+    return space, staff, child, profile, stranger
+
+
+def test_correcting_a_mistyped_address_disconnects_the_stranger_and_mails_the_right_one(mails):
+    space, staff, child, profile, stranger = _connected("guardian-typo")
+    listed = _staff(staff).get(_url("admin-minors", space)).data["results"][0]
+    assert listed["guardian_account_email"] == "pat@example.org"
+    body = {"user_id": child.pk, "guardian_user_id": stranger.pk, "guardian_email": "pat.l@example.org"}
+    asked = _staff(staff).post(_url("admin-minors", space), body, format="json")
+    assert asked.status_code == 400 and "guardian_change" in str(asked.data)
+    saved = _staff(staff).post(_url("admin-minors", space), {**body, "guardian_change": "correction"}, format="json")
+    assert (saved.data["guardian_user_id"], saved.data["consent_state"], saved.data["guardian_link_sent"]) == (None, "none", True)
+    assert mails[-1]["to_email"] == "pat.l@example.org"
+    assert _staff(stranger).get(_url("member-guardian-consents", space)).data["dependents"] == []
+
+
+def test_the_connected_account_can_say_it_is_not_the_guardian(mails):
+    from apps.integrations.models import NotificationEnvelope
+    space, staff, child, profile, stranger = _connected("guardian-not-me")
+    url = _url("member-guardian-leave", space, profile.pk)
+    elsewhere = _setup("guardian-not-me-b")[0]
+    assert _staff(stranger).post(_url("member-guardian-leave", elsewhere, profile.pk)).status_code == 404
+    assert _staff(staff).post(url).status_code == 404  # only the connected account itself
+    assert APIClient().post(url).status_code in (401, 403)
+    left = _staff(stranger).post(url)
+    assert left.status_code == 200 and left.data["dependents"] == []
+    profile.refresh_from_db()
+    assert profile.guardian_user_id is None and minors.current_consent(profile) is None
+    assert _staff(stranger).post(url).status_code == 404
+    assert AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_disconnected").count() == 1
+    assert NotificationEnvelope.objects.filter(makerspace=space, event="guardian_declined", audience="staff").exists()

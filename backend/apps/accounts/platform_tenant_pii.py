@@ -31,7 +31,7 @@ answers_snapshot profile_snapshot application_answers custom_answers form_answer
 user_name requester_display borrower_display holder_name holder_email guest_name guest_email payer_name
 reporter_name reporter_email involved_name involved_note donor_name donor_email donor_note buyer_name buyer_email
 attendee_name attendee_email collected_by_name collector_name claimed_by_name claim_requested_by_name claim_note
-guardian_name guardian_email guardian_phone guardian_account_name dependent_name signed_name
+guardian_name guardian_email guardian_phone guardian_account_name guardian_account_email dependent_name signed_name
 emergency_contact_name emergency_contact_phone voter_name invitee_email sent_to_email member_note
 """.split())
 # `sponsor_name` is a company on an event and a member next to a guest's name, so it is only a person in company.

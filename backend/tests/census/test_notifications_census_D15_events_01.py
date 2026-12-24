@@ -242,4 +242,5 @@ EVENTS = (
     ('members', 'guest_pass_sponsor_notice'),
     ('members', 'join_followup'),
     ('members', 'guardian_consent_requested'),
+    ('members', 'guardian_declined'),
 )

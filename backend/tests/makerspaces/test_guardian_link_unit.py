@@ -148,7 +148,7 @@ def test_the_guardian_on_record_is_kept_without_a_lookup(monkeypatch):
     monkeypatch.setattr(views_community_minors, "_person", person)
     monkeypatch.setattr(minors, "profile_for", lambda space, user: SimpleNamespace(guardian_user_id=5, guardian_user=guardian))
     monkeypatch.setattr(minors, "record_minor", lambda actor, space, user, **values: saved.update(values))
-    monkeypatch.setattr(views_community_minors, "staff_minor_payload", lambda profile: {})
+    monkeypatch.setattr(views_community_minors, "with_guardian_accounts", lambda viewer, space, rows: [{} for _ in rows])
     monkeypatch.setattr(guardian_link, "send_link", lambda profile: False)
     request = SimpleNamespace(user=SimpleNamespace(pk=9), data={"user_id": 40, "guardian_user_id": 5, "guardian_phone": "555"})
     response = views_community_minors.MinorProfileListView().post(request, 1)

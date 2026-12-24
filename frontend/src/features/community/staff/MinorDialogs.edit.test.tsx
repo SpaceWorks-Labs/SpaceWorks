@@ -8,8 +8,8 @@ import { MinorsDesk } from "./MinorsDesk";
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../lib/api")>()), staffRequest: vi.fn() }));
 
 const minor = { id: 6, user_id: 40, user_name: "Sam Young", age: 14, declared_under_age: false, guardian_user_id: null as number | null,
-  guardian_account_name: "", guardian_name: "Pat Young", guardian_email: "pat@example.org", guardian_phone: "555 0100", consent_state: "valid",
-  consent_valid_until: "2027-10-01T00:00:00Z", consent_terms_version: "v1", current_consent_id: 27, current_consent_version: "v1",
+  guardian_account_name: "", guardian_account_email: "", guardian_name: "Pat Young", guardian_email: "pat@example.org", guardian_phone: "555 0100", consent_state: "valid",
+  consent_valid_until: "2027-10-01T00:00:00Z", consent_terms_version: "v1", current_consent_id: 27 as number | null, current_consent_version: "v1",
   current_consent_signed_at: "2026-10-01T09:00:00Z", cleared_at: null, created_at: "2026-11-01T00:00:00Z" };
 
 async function openEdit(changes: Partial<typeof minor> = {}) {
@@ -64,7 +64,7 @@ it("removes a guardian only through its own confirmed action", async () => {
 
 // screens-07 r2 F3: the old contact stayed under the new name without a word when no consent was on file.
 it("asks about the old contact when another guardian is named and no consent is on file", async () => {
-  const dialog = await openEdit({ consent_state: "none", current_consent_id: null as unknown as number });
+  const dialog = await openEdit({ consent_state: "none", current_consent_id: null });
   expect(within(dialog).queryByText("Is this a different person?")).toBeNull();
   fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
   expect(within(dialog).getByText("Is this a different person?")).toBeVisible();
@@ -74,11 +74,70 @@ it("asks about the old contact when another guardian is named and no consent is 
 // screens-07 r2 F1: the dialog promised online signing and nothing ever happened.
 it.each([[true, /We sent new@example.org a link to sign the consent online/], [false, /no link could be sent to new@example.org/]])(
   "says after saving whether the guardian got a link (%s)", async (sent, text) => {
-    const dialog = await openEdit({ consent_state: "none", current_consent_id: null as unknown as number });
+    const dialog = await openEdit({ consent_state: "none", current_consent_id: null });
     const list = vi.mocked(staffRequest).getMockImplementation()!;
     vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST"
       ? { ...minor, consent_state: "none", guardian_email: "new@example.org", guardian_link_sent: sent } : list(path, options));
     fireEvent.change(within(dialog).getByLabelText("Guardian's e-mail"), { target: { value: "new@example.org" } });
+    fireEvent.click(within(dialog).getByLabelText("Yes, I'm correcting the address"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText(text)).toBeVisible();
   });
+
+// screens-07 r3 F1 (decision 2291): a stranger connected through a typo stayed the guardian after the correction.
+const connected = { guardian_user_id: 5, guardian_account_name: "Ada Account", guardian_account_email: "pat@example.org" };
+const email = (dialog: HTMLElement, value: string) => fireEvent.change(within(dialog).getByLabelText("Guardian's e-mail"), { target: { value } });
+
+it("shows whose account is connected, in the row and in the dialog", async () => {
+  const dialog = await openEdit(connected);
+  expect(screen.getByText("Signs with the account of Ada Account (pat@example.org)")).toBeInTheDocument();
+  expect(within(dialog).getByText("This guardian signs with the account of Ada Account.")).toBeVisible();
+});
+
+it("asks whether a new address is a correction and warns that the wrong account is disconnected", async () => {
+  const dialog = await openEdit(connected);
+  email(dialog, "pat.l@example.org");
+  const save = within(dialog).getByRole("button", { name: "Save" });
+  expect(save).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("Yes, I'm correcting the address"));
+  expect(within(dialog).getByText("The account of Ada Account will be disconnected.")).toBeVisible();
+  fireEvent.click(save);
+  expect(await posted()).toEqual({ user_id: 40, guardian_email: "pat.l@example.org", guardian_user_id: 5, guardian_change: "correction" });
+});
+
+it("starts another guardian without the previous one's name and phone", async () => {
+  const dialog = await openEdit(connected);
+  email(dialog, "lee@example.org");
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  expect(within(dialog).getByText("Saving ends any consent on file.")).toBeVisible();
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("");
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await posted()).toEqual({ user_id: 40, guardian_change: "another_person", guardian_name: "Lee Other", guardian_email: "lee@example.org", guardian_phone: "" });
+});
+
+it("gives the previous guardian's details back when the address or the answer changes back", async () => {
+  const dialog = await openEdit(connected);
+  email(dialog, "lee@example.org");
+  fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+  email(dialog, "pat@example.org");
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("Pat Young");
+  expect(within(dialog).getByLabelText("Guardian's phone")).toHaveValue("555 0100");
+});
+
+it("does not ask when the new address is the connected account's own", async () => {
+  const dialog = await openEdit({ ...connected, guardian_email: "typo@example.org" });
+  email(dialog, "pat@example.org");
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("opens the one record a notice links to and can show everyone again", async () => {
+  vi.mocked(staffRequest).mockImplementation(async (path: string) => path.includes("/minors?") ? { count: 1, next: null, previous: null, results: [minor] } : []);
+  const all = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><MinorsDesk makerspaceId={3} canManageMakerspace only={6} onShowAll={all} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Show all minors" }));
+  expect(vi.mocked(staffRequest).mock.calls.some(([path]) => String(path).endsWith("/minors?page=1&id=6"))).toBe(true);
+  expect(all).toHaveBeenCalled();
+});

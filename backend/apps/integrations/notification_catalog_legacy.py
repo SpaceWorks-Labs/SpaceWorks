@@ -120,6 +120,7 @@ ROWS = (
     *group("members", "membership.guest_pass", "guest_pass_issued guest_pass_expiring guest_pass_sponsor_notice", ("requester",)),
     *group("members", "events.join_followup", "join_followup", ("requester",)),
     *group("members", "members.guardian_consent", "guardian_consent_requested", ("requester",)),
+    *group("members", "members.guardian_consent", "guardian_declined", ("staff",)),
     *group("members", "members.details_needed", "details_needed", ("requester",)),
     *group("members", "members.profile_open", "profile_opened", ("member",), media=("in_app", "native_push")),
     *group("payments", "payments.ledger", "charge_raised payment_due_soon payment_due_today payment_overdue payment_received refund_issued payment_failed manual_reminder"),

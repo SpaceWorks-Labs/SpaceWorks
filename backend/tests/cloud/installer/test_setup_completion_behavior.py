@@ -1,9 +1,11 @@
 """Run setup's startup and completion stages against local service seams."""
 
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -12,7 +14,7 @@ BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires Bash")
 
 
-def setup_completion(root, *, storage, proxy_enabled="1"):
+def setup_completion(root, *, storage, proxy_enabled="1", overrides=""):
     # The setup stage sources these two probe boundaries. Leave real proxy
     # generation and the external storage qualification decision in place.
     installer = root / "scripts/installer"
@@ -60,7 +62,7 @@ compose() {
 exec 3>&1
 '''
     return subprocess.run(
-        [BASH, "-c", script + stage], cwd=root, text=True, capture_output=True, timeout=20,
+        [BASH, "-c", script + overrides + stage], cwd=root, text=True, capture_output=True, timeout=20,
         env={**os.environ, "REPO": ROOT.as_posix(), "TEST_STORAGE": storage,
              "FIRST_RUN": "1", "PROXY_ENABLED": proxy_enabled, "MAKERSPACE_IMAGE_TAG": "1.0.0-main.1.aaaaaaaaaaaa"},
     )
@@ -99,3 +101,27 @@ def test_first_setup_qualifies_only_external_storage_after_migrations_before_com
         events.append("qualified")
     events.append("completion")
     assert result.stdout.splitlines()[-len(events):] == events
+
+
+def test_a_failed_image_download_leaves_an_install_that_resumes(tmp_path):
+    """--resume validates the journal; the restore key is written after the first checkpoint."""
+    release, repository = "1.0.0-main.1.aaaaaaaaaaaa", "SpaceWorks-Labs/SpaceWorks"
+    state = [sys.executable, str(ROOT / "scripts/installer/state.py")]
+    identity = ["--root", str(tmp_path), "--repository", repository, "--release", release]
+    (tmp_path / ".spaceworks-release.json").write_text(json.dumps({
+        "schema_version": 1, "repository": repository, "release": release, "commit": "a" * 40, "archive_sha256": "c" * 64}))
+    subprocess.run([*state, "create", *identity], check=True, timeout=30)
+    result = setup_completion(tmp_path, storage="bundled", overrides=f'''
+python3 "$REPO/scripts/installer/private_files.py" secure .env
+checkpoint_install() {{
+  python3 "$REPO/scripts/installer/state.py" phase --root "$TEST_ROOT" --repository {repository} --release {release} --phase "$1"
+}}
+ensure_restore_key() {{ env_file_update .env TENANT_MIGRATION_AGE_RECIPIENT=age1test; }}
+compose() {{ [[ "$*" != pull ]] || {{ echo 'download failed' >&2; return 18; }}; }}
+'''.replace("$TEST_ROOT", str(tmp_path).replace("\\", "/")))
+    assert result.returncode == 18 and "download failed" in result.stderr, result.stderr
+    assert "TENANT_MIGRATION_AGE_RECIPIENT" in (tmp_path / ".env").read_text()
+    if os.name == "nt":  # A rewrite there takes the folder's access list; Linux keeps the mode.
+        subprocess.run([sys.executable, str(ROOT / "scripts/installer/private_files.py"), "secure", str(tmp_path / ".env")], check=True)
+    resumed = subprocess.run([*state, "validate", *identity], capture_output=True, text=True, timeout=30)
+    assert resumed.returncode == 0, resumed.stderr

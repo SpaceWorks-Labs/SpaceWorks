@@ -182,7 +182,7 @@ source "$ROOT/scripts/installer/outside-checks.sh"
 run_outside_checks || die 'An outside service failed its test; fix it as described above, then run setup again.'
 prepare_compose_wrapper
 ensure_station_pepper; ensure_restore_key || die 'Could not make the restore key of this server; fix the message above and run setup again.'
-deployment_services
+checkpoint_install environment; deployment_services
 if [[ "$BUILD_FROM_SOURCE" == 1 ]]; then
   say "Building and starting the app from source (first run can take a few minutes)..."
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --build

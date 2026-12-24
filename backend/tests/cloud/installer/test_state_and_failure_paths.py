@@ -29,20 +29,30 @@ def state(root, action, *options):
                           capture_output=True, text=True, timeout=15)
 
 
+def secure(path):
+    """Private to its owner on every system: a mode on Linux, an access list on Windows."""
+    subprocess.run([sys.executable, str(ROOT / "scripts/installer/private_files.py"), "secure", str(path)], check=True, timeout=30)
+    return path
+
+
 def installation(root):
     (root / "setup.sh").write_text("#!/bin/bash\necho selected\n")
     (root / ".spaceworks-release.json").write_text(json.dumps({"schema_version": 1, "repository": REPOSITORY, "release": VERSION,
         "commit": "b" * 40, "archive_sha256": "c" * 64}))
     (root / ".spaceworks-answers").write_text("ADMINPASS=private-test-password\n")
-    (root / ".spaceworks-answers").chmod(0o600)
+    secure(root / ".spaceworks-answers")
+
+
+def settings(root, text):
+    (root / ".env").write_text(text)
+    return secure(root / ".env")
 
 
 def test_resume_binds_files_owner_release_and_exact_private_settings(tmp_path):
     installation(tmp_path)
     assert state(tmp_path, "create").returncode == 0
     assert state(tmp_path, "validate").returncode == 0
-    (tmp_path / ".env").write_text("SECRET_KEY=private-key\n")
-    (tmp_path / ".env").chmod(0o600)
+    settings(tmp_path, "SECRET_KEY=private-key\n")
     assert state(tmp_path, "phase", "--phase", "environment").returncode == 0
     marker = json.loads((tmp_path / ".spaceworks-install.json").read_text())
     assert marker["commit"] == "b" * 40 and marker["archive_sha256"] == "c" * 64
@@ -50,6 +60,49 @@ def test_resume_binds_files_owner_release_and_exact_private_settings(tmp_path):
     (tmp_path / ".env").write_text("SECRET_KEY=replaced\n")
     result = state(tmp_path, "validate")
     assert result.returncode == 1 and "replaced" not in result.stderr
+
+
+@pytest.mark.parametrize("phase", ["environment", "services", "configured"])
+def test_the_owner_may_correct_a_setting_but_never_a_key_between_two_runs(tmp_path, phase):
+    installation(tmp_path)
+    assert state(tmp_path, "create").returncode == 0
+    first = "SECRET_KEY='first-key'\nPOSTGRES_PASSWORD=first\nEMAIL_HOST='typo.example.org'\n"
+    path = settings(tmp_path, first)
+    assert state(tmp_path, "phase", "--phase", phase).returncode == 0
+    # Setup says "fix the setting named above in .env and run setup again", and adds settings itself.
+    path.write_text(first.replace("typo", "mail") + "TENANT_MIGRATION_AGE_RECIPIENT=age1test\n")
+    result = state(tmp_path, "validate")
+    assert result.returncode == 0, result.stderr
+    path.write_text(first.replace("'first-key'", "first-key"))
+    assert state(tmp_path, "validate").returncode == 0
+    for broken in (first.replace("first-key", "other-key"), first + "SECRET_KEY=other-key\n",
+                   first.replace("POSTGRES_PASSWORD=first\n", "")):
+        path.write_text(broken)
+        result = state(tmp_path, "validate")
+        assert result.returncode == 1 and "other-key" not in result.stderr
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes and links")
+@pytest.mark.parametrize("fault", ["link", "readable by others", "missing", "another owner"])
+def test_resume_still_refuses_a_settings_file_that_is_not_the_owners_private_file(tmp_path, monkeypatch, fault):
+    installation(tmp_path)
+    assert state(tmp_path, "create").returncode == 0
+    path = settings(tmp_path, "SECRET_KEY=first\n")
+    assert state(tmp_path, "phase", "--phase", "environment").returncode == 0
+    if fault == "another owner":
+        monkeypatch.syspath_prepend(str(ROOT / "scripts/installer"))
+        monkeypatch.setattr(os, "getuid", lambda: path.stat().st_uid + 1)
+        with pytest.raises(ValueError):
+            script("state.py").validate(tmp_path, REPOSITORY, VERSION)
+        return
+    if fault == "link":
+        path.rename(tmp_path / "elsewhere")
+        path.symlink_to(tmp_path / "elsewhere")
+    elif fault == "missing":
+        path.unlink()
+    else:
+        path.chmod(0o644)
+    assert state(tmp_path, "validate").returncode == 1
 
 
 def test_a_leftover_from_an_interrupted_write_never_blocks_the_next_phase(tmp_path):

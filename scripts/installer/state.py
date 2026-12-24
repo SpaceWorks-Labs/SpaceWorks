@@ -13,6 +13,15 @@ import tempfile
 
 MARKER = ".spaceworks-install.json"
 PHASES = ("copying", "copied", "environment", "services", "configured", "complete")
+SETTINGS = ".env"
+# Made once by setup; data written under them is unreadable with another value. The owner may correct
+# every other setting between two runs, as setup's own messages ask, so only these are bound.
+FIXED_SETTINGS = (
+    "SECRET_KEY", "API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_SEARCH_HASH_KEY",
+    "ACCOUNT_PII_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", "MESSAGING_RECIPIENT_HASH_KEY", "EVENT_STATION_PIN_PEPPER",
+    "EVENT_REGISTRATION_CREDENTIAL_KEYS", "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY",
+    "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY", "POSTGRES_PASSWORD", "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD",
+)
 
 
 def digest(path):
@@ -21,6 +30,24 @@ def digest(path):
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             value.update(block)
     return value.hexdigest()
+
+
+def fixed_settings(path):
+    """Digest of each bound setting; the last assignment of a name wins, as in env-file.sh."""
+    found = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$", line)
+        if match and match[1] in FIXED_SETTINGS:
+            value = match[2]
+            if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            found[match[1]] = hashlib.sha256(value.encode()).hexdigest()
+    return found
+
+
+def private_digests(directory):
+    names = [name for name in (SETTINGS, ".spaceworks-answers", ".spaceworks-layer") if (directory / name).is_file()]
+    return {name: fixed_settings(directory / name) if name == SETTINGS else digest(directory / name) for name in names}
 
 
 def private_file(path):
@@ -80,7 +107,13 @@ def validate(root, repository, release, check_private=True):
             continue
         if name != ".spaceworks-layer":
             private_file(file)
-        if file.is_symlink() or digest(file) != expected:
+        if name == SETTINGS:
+            present = fixed_settings(file)
+            changed = [key for key, value in expected.items() if present.get(key) != value]
+            if changed:
+                raise ValueError(f"These keys of the settings file were changed or removed: {', '.join(changed)}. "
+                                 "Put their first values back; every other setting may be corrected.")
+        elif file.is_symlink() or digest(file) != expected:
             raise ValueError("Incomplete install settings changed; inspect private recovery state.")
     if value["phase"] == "copying" and (root / ".env").exists():
         raise ValueError("An environment was created before the owned copy completed.")
@@ -153,8 +186,7 @@ def main():
                 or not re.fullmatch(r"[0-9a-f]{64}", metadata.get("archive_sha256", ""))):
             raise ValueError("Verified source metadata is missing or differs.")
         value.update({key: metadata[key] for key in ("commit", "archive_sha256")})
-        value["private"] = {name: digest(source / name) for name in
-                            (".env", ".spaceworks-answers", ".spaceworks-layer") if (source / name).is_file()}
+        value["private"] = private_digests(source)
         if (source / ".spaceworks-answers").is_file():
             value["answers_b64"] = base64.b64encode((source / ".spaceworks-answers").read_bytes()).decode()
     else:
@@ -173,8 +205,7 @@ def main():
     elif args.action in {"prepare", "create", "phase"}:
         if args.action == "phase":
             value["phase"] = args.phase
-            value["private"] = {name: digest(root / name) for name in
-                                (".env", ".spaceworks-answers", ".spaceworks-layer") if (root / name).is_file()}
+            value["private"] = private_digests(root)
         if value["phase"] == "complete":
             value.pop("answers_b64", None)
         atomic_write(root / MARKER, value)

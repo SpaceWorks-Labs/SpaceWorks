@@ -1,4 +1,4 @@
-"""screens-07 r2 F1, database-free: the e-mailed guardian link."""
+"""screens-07 r2 F1 and F2, database-free: the e-mailed guardian link and an unchanged guardian account."""
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -6,6 +6,7 @@ from urllib.parse import unquote
 
 import pytest
 
+from apps.admin_api import views_community_minors
 from apps.makerspaces import guardian_link, minors, platform
 from apps.makerspaces.community_policy import CommunityError
 
@@ -131,3 +132,29 @@ def test_a_failing_mail_never_undoes_the_saved_record(world, monkeypatch):
         raise RuntimeError("smtp")
     monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", boom)
     assert guardian_link.send_link(world.profile) is False
+
+
+def test_the_guardian_on_record_is_kept_without_a_lookup(monkeypatch):
+    """F2: a linked guardian who left the space made a phone correction answer 404."""
+    from rest_framework.exceptions import NotFound
+    child, guardian, saved = SimpleNamespace(pk=40), SimpleNamespace(pk=5), {}
+
+    def person(actor, space, user_id=None, email=None):
+        if user_id == 5:
+            raise NotFound("No account matches that person.")
+        return child
+
+    monkeypatch.setattr(views_community_minors, "staff_space", lambda *args: SPACE)
+    monkeypatch.setattr(views_community_minors, "_person", person)
+    monkeypatch.setattr(minors, "profile_for", lambda space, user: SimpleNamespace(guardian_user_id=5, guardian_user=guardian))
+    monkeypatch.setattr(minors, "record_minor", lambda actor, space, user, **values: saved.update(values))
+    monkeypatch.setattr(views_community_minors, "staff_minor_payload", lambda profile: {})
+    monkeypatch.setattr(guardian_link, "send_link", lambda profile: False)
+    request = SimpleNamespace(user=SimpleNamespace(pk=9), data={"user_id": 40, "guardian_user_id": 5, "guardian_phone": "555"})
+    response = views_community_minors.MinorProfileListView().post(request, 1)
+    assert response.status_code == 201
+    assert saved["guardian_user"] is guardian and saved["guardian_phone"] == "555"
+    request.data = {"user_id": 40, "guardian_user_id": 5}
+    monkeypatch.setattr(minors, "profile_for", lambda space, user: None)
+    with pytest.raises(NotFound):  # a NEW guardian is still looked up inside the staff member's reach
+        views_community_minors.MinorProfileListView().post(request, 1)

@@ -1,4 +1,4 @@
-"""screens-07 r2 F1 over HTTP: a guardian recorded by e-mail gets a link, connects their account and signs."""
+"""screens-07 r2 F1 and F2 over HTTP: a guardian recorded by e-mail gets a link, connects their account and signs."""
 from urllib.parse import unquote
 
 import pytest
@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.makerspaces import guardian_link, minors
-from apps.makerspaces.models import MinorProfile
+from apps.makerspaces.models import MakerspaceMembership, MinorProfile
 from tests.makerspaces.test_flow_member_minors_http_gmem3 import _staff, _url
 from tests.makerspaces.test_membership_j1 import user
 from tests.makerspaces.test_minors_consent import _born, _connect, _setup
@@ -57,3 +57,14 @@ def test_a_later_staff_change_ends_the_link(mails):
     minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_phone="+14155550123")
     late = _staff(_account("gl-late", "pat@example.org")).post(_url("member-guardian-consents", space), {"token": token}, format="json")
     assert (late.status_code, str(late.data["code"])) == (404, "guardian_link_invalid")
+
+
+def test_a_guardian_who_left_the_space_stays_on_a_phone_correction(mails):
+    space, staff, child = _setup("guardian-kept")
+    _connect(space, child)
+    guardian = user("gl-gone")
+    minors.record_minor(staff, space, child, date_of_birth=_born(12), guardian_user=guardian)
+    assert not MakerspaceMembership.objects.filter(user=guardian, makerspace=space).exists()
+    saved = _staff(staff).post(_url("admin-minors", space), {
+        "user_id": child.pk, "date_of_birth": _born(12), "guardian_user_id": guardian.pk, "guardian_phone": "+14155550123"}, format="json")
+    assert saved.status_code == 201 and saved.data["guardian_user_id"] == guardian.pk and mails == []

@@ -60,12 +60,10 @@ def _connected_to_space(users, space):
         | Q(pk__in=PresenceSession.objects.filter(makerspace=space).values("account_id")))
 
 
-def _person(actor, space, user_id=None, email=None, on_record=None):
-    """`on_record` is the guardian already named on the minor: keeping them is not a new lookup."""
+def _person(actor, space, user_id=None, email=None):
     users = _connected_to_space(User.objects.filter(
         account_kind="member", is_active=True, retired_at__isnull=True, merged_into__isnull=True), space)
-    if not (user_id and user_id == on_record):  # unit scope: out of scope answers like no such account
-        users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)
+    users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)  # out of scope answers like no such account
     user = users.filter(pk=user_id).first() if user_id else users.filter(email__iexact=email).first()
     if user is None:
         raise NotFound(gettext("No account matches that person."))
@@ -146,8 +144,9 @@ class MinorProfileListView(APIView):
                             status=status.HTTP_201_CREATED)
         guardian_id = values.pop("guardian_user_id", None)
         current = minors.profile_for(space, user)
-        guardian = _person(request.user, space, guardian_id,
-                           on_record=current.guardian_user_id if current else None) if guardian_id else None
+        # Keeping the guardian on record is not a lookup: they may have left the space since (screens-07 r2 F2).
+        kept = bool(guardian_id and current and current.guardian_user_id == guardian_id)
+        guardian = current.guardian_user if kept else _person(request.user, space, guardian_id) if guardian_id else None
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, **values)
         return Response({**staff_minor_payload(profile), "guardian_link_sent": guardian_link.send_link(profile)},
                         status=status.HTTP_201_CREATED)

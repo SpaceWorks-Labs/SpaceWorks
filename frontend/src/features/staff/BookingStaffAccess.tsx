@@ -10,9 +10,14 @@ import { eventErrorText } from "./eventUi";
 import { staffGrantName, staffGrantTitle } from "./staffGrantActions";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
-export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
+export function BookingStaffAccess({ target, makerspaceId }: { target: StaffGrantTarget; makerspaceId: number }) {
+  const limited = useUnitLimited(makerspaceId);
   const [email, setEmail] = useState("");
+  useUnsavedWork(email !== "");
   const [sendEmail, setSendEmail] = useState(true);
   const [permissions, setPermissions] = useState<BookingPermission[]>([]);
   const [grantPage, setGrantPage] = useState(1);
@@ -22,13 +27,15 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
   // UX-PRO K6: revoking an account or an invitation asks first.
   const [revoking, setRevoking] = useState<{ kind: "grant" | "invite"; id: number; name: string } | null>(null);
   const grants = useBookingStaffGrants(target, grantPage);
+  useStepBackPage(grants, grantPage, setGrantPage);
   const invites = useBookingStaffInvites(target, invitePage);
+  useStepBackPage(invites, invitePage, setInvitePage);
   const { invite, update, revoke, revokeInvite } = useBookingStaffGrantActions(target);
   const pending = invite.isPending || update.isPending || revoke.isPending || revokeInvite.isPending;
   const error = grants.error || invites.error || invite.error || update.error || revoke.error || revokeInvite.error;
 
   return <SettingsSection title={t`Staff access`} description={t`Delegate selected operations for this resource. Invitations expire after seven days. Recipients need a matching verified email.`}>
-    <form className="grid gap-4 py-5" aria-label={t`Invite resource staff`} onSubmit={(event) => {
+    {limited ? <div className="py-5"><AccessLimitNote /></div> : <form className="grid gap-4 py-5" aria-label={t`Invite resource staff`} onSubmit={(event) => {
       event.preventDefault();
       if (pending || !permissions.length) return;
       invite.mutate({ email, send_email: sendEmail, permissions }, { onSuccess: (row) => {
@@ -44,7 +51,7 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
       <BookingPermissionFields value={permissions} onChange={setPermissions} disabled={pending} />
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={sendEmail} disabled={pending} onChange={(event) => setSendEmail(event.target.checked)} />{t`Email the invitation link`}</label>
       <button className="desk-button-primary justify-self-start" type="submit" disabled={pending || !permissions.length}>{invite.isPending ? <><BoxArt size={16} mono />{t`Creating invitation...`}</> : t`Invite staff`}</button>
-    </form>
+    </form>}
     {invitation ? <div className="grid gap-3 py-5">
       {invitation.emailFailed ? <ErrorText message={t`The invitation was created, but its email could not be sent. Copy the link below and share it with the recipient.`} /> : null}
       <Field label={t`Invitation link (shown once)`}><input className="desk-input code-text w-full min-w-0 text-xs" readOnly value={invitation.link} onFocus={(event) => event.target.select()} /></Field>
@@ -58,12 +65,12 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
         <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-ink">{staffGrantTitle(grant)}</p>{grant.revoked_at ? <StatusPill label={t`Revoked`} tone="neutral" /> : null}</div>
         {editing?.id === grant.id ? <form className="grid gap-3" onSubmit={(event) => {
           event.preventDefault(); update.mutate({ id: grant.id, permissions: editing.permissions }, { onSuccess: () => setEditing(null) });
-        }}><BookingPermissionFields legend={t`Permissions for ${ph({ name: staffGrantName(grant) })}`} value={editing.permissions} disabled={pending} onChange={(next) => setEditing({ ...editing, permissions: next })} />
+        }}><BookingPermissionFields legend={t`Permissions for ${ph({ name: staffGrantName(grant) })}`} value={editing.permissions} disabled={pending} addable={limited ? grant.permissions : undefined} onChange={(next) => setEditing({ ...editing, permissions: next })} />
           <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !editing.permissions.length}>{t`Save permissions`}</button><button className="desk-button" type="button" onClick={() => setEditing(null)}>{t`Cancel`}</button></div>
         </form> : <p className="text-sm text-muted">{grant.permissions.map(bookingPermissionLabel).join(", ")}</p>}
         {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit ${ph({ name: staffGrantName(grant) })}`}</button><button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "grant", id: grant.id, name: staffGrantName(grant) })}>{t`Revoke ${ph({ name: staffGrantName(grant) })}`}</button></div> : null}
       </li>)}</ul>
-      <PageControls page={grantPage} previous={grants.data?.previous} next={grants.data?.next} onPage={setGrantPage} label={t`Staff grants`} />
+      <PageControls page={grantPage} previous={grants.data?.previous} count={grants.data?.count} next={grants.data?.next} onPage={setGrantPage} label={t`Staff grants`} />
     </div>
     <div className="py-5"><h3 className="title-section">{t`Invitations`}</h3>
       {invites.data?.results.length === 0 ? <p className="mt-2 text-sm text-muted">{t`No invitations yet.`}</p> : null}
@@ -76,7 +83,7 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
           {state === "Pending" ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "invite", id: row.id, name: t`invitation #${ph({ id: row.id })}` })}>{t`Revoke invitation #${ph({ id: row.id })}`}</button> : null}
         </li>;
       })}</ul>
-      <PageControls page={invitePage} previous={invites.data?.previous} next={invites.data?.next} onPage={setInvitePage} label={t`Invitations`} />
+      <PageControls page={invitePage} previous={invites.data?.previous} count={invites.data?.count} next={invites.data?.next} onPage={setInvitePage} label={t`Invitations`} />
     </div>
     <ConfirmDialog open={revoking !== null} tone="danger" title={t`Revoke ${ph({ revokingName: revoking?.name ?? "" })}?`}
       message={revoking?.kind === "invite" ? t`The invitation link stops working. You can send a new invitation later.`
@@ -90,8 +97,8 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
   </SettingsSection>;
 }
 
-function PageControls({ page, next, onPage }: {
-  page: number; previous?: string | null; next?: string | null; onPage: (page: number) => void; label: string;
+function PageControls({ page, count, next, onPage }: {
+  page: number; count: number | undefined; previous?: string | null; next?: string | null; onPage: (page: number) => void; label: string;
 }) {
-  return <div className="mt-3"><PagePager page={page} setPage={onPage} next={next} /></div>;
+  return <div className="mt-3"><PagePager page={page} setPage={onPage} count={count} next={next} /></div>;
 }

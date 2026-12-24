@@ -17,7 +17,7 @@ let refuse = false;
 
 function show(myLimit: { track_ids: number[]; valid_from: string | null; valid_until: string | null } | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><EventHelperInvites eventId={5} held={["manage_team", "judge"]} myLimit={myLimit} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><EventHelperInvites makerspaceId={2} eventId={5} held={["manage_team", "judge"]} myLimit={myLimit} /></QueryClientProvider>);
 }
 
 beforeEach(() => {

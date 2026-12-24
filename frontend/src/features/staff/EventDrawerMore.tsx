@@ -72,8 +72,8 @@ export function EventDrawerMore({ event, makerspaceId, access, surfaces, section
     {access.manager ? <>
       <EventOrganizers visible={section === "team"} event={event} makerspaceId={makerspaceId} disabled={readOnly} />
       <EventCollaborators visible={section === "team"} makerspaceId={makerspaceId} eventId={eventId} />
-      {section === "team" ? <EventStaffAccess target={{ kind: "event", id: eventId }} /> : null}
-    </> : section === "team" && access.teams ? <EventHelperInvites eventId={eventId} held={event.staff_permissions ?? []} myLimit={event.my_limit} /> : null}
+      {section === "team" ? <EventStaffAccess target={{ kind: "event", id: eventId }} makerspaceId={makerspaceId} /> : null}
+    </> : section === "team" && access.teams ? <EventHelperInvites eventId={eventId} makerspaceId={makerspaceId} held={event.staff_permissions ?? []} myLimit={event.my_limit} /> : null}
     {sections.settings && section === "settings" ? <>
       {event.can_duplicate === true ? <div className="flex flex-wrap gap-2"><EventDuplicateAction event={event} makerspaceId={makerspaceId} /></div> : null}
       <EventSettings event={event} makerspaceId={makerspaceId} {...settings} />

@@ -5,10 +5,12 @@ export const ROLE_LABELS = [["speaker", () => t`Speaker`], ["volunteer", () => t
 export type RoleLabel = typeof ROLE_LABELS[number][0] | "";
 export const roleLabelText = (value?: string | null) => ROLE_LABELS.find(([key]) => key === value)?.[1]() ?? null;
 
-export function EventPermissionFields({ value, onChange, disabled = false, legend = t`Permissions`, onSpeakerPreset }: {
+export function EventPermissionFields({ value, onChange, disabled = false, legend = t`Permissions`, onSpeakerPreset, addable }: {
   value: EventPermission[]; onChange: (next: EventPermission[]) => void; disabled?: boolean; legend?: string;
   /** Speakers only need the door: check-in, which also shows who has arrived. */
   onSpeakerPreset?: () => void;
+  /** Set for staff who may only take permissions away: the boxes they may still tick. */
+  addable?: readonly EventPermission[];
 }) {
   return <fieldset disabled={disabled} className="grid min-w-0 gap-x-4 sm:grid-cols-2">
     <legend className="mb-1 text-sm font-semibold text-ink">{legend}</legend>
@@ -17,7 +19,7 @@ export function EventPermissionFields({ value, onChange, disabled = false, legen
       <span className="text-sm text-muted">{t`Check in attendees only.`}</span>
     </div> : null}
     {EVENT_PERMISSIONS.map(([permission, label]) => <label key={permission} className="flex min-h-11 items-center gap-3 text-sm text-ink">
-      <input type="checkbox" checked={value.includes(permission)} onChange={(event) => onChange(
+      <input type="checkbox" checked={value.includes(permission)} disabled={addable !== undefined && !addable.includes(permission)} onChange={(event) => onChange(
         event.target.checked ? [...value, permission] : value.filter((entry) => entry !== permission),
       )} />{label()}
     </label>)}

@@ -12,6 +12,7 @@ import {
 } from "./EventInviteLimitFields";
 import type { StaffEvent } from "./eventsApiTypes";
 import { EventTimeZone } from "../events/EventTimeInput";
+import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -36,8 +37,9 @@ const permissionLabel = (permission: string) => EVENT_PERMISSIONS.find(([key]) =
  * Decision 15: a co-organizer (manage_team, not a full manager) invites helpers within its own
  * permissions. The API lists only the rows they issued and re-checks every write.
  */
-export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number; held: readonly string[]; myLimit?: StaffEvent["my_limit"] }) {
+export function EventHelperInvites({ eventId, makerspaceId, held, myLimit }: { eventId: number; makerspaceId: number; held: readonly string[]; myLimit?: StaffEvent["my_limit"] }) {
   const target = { kind: "event" as const, id: eventId };
+  const limited = useUnitLimited(makerspaceId);
   const roles = delegableHelperRoles(held);
   const [role, setRole] = useState<HelperRole | "">(roles[0]?.role ?? "");
   const [permissions, setPermissions] = useState<EventPermission[]>(roles[0]?.permissions ?? []);
@@ -64,7 +66,7 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
     <div><h3 className="title-section">{t`Helper invitations`}</h3>
       <p className="mt-1 text-sm text-muted">{t`Invite volunteers, mentors and judges with permissions you hold for this event, within your own track and time limit. Invitations expire after seven days.`}</p>
     </div>
-    {roles.length === 0 ? <p className="text-sm text-muted">{t`You hold no helper permissions you can pass on.`}</p> : <Card><form className="grid gap-4" onSubmit={(event) => {
+    {limited ? <AccessLimitNote /> : roles.length === 0 ? <p className="text-sm text-muted">{t`You hold no helper permissions you can pass on.`}</p> : <Card><form className="grid gap-4" onSubmit={(event) => {
       event.preventDefault(); setLink("");
       const invalid = validateInviteLimit(limit);
       setProblem(invalid ?? "");

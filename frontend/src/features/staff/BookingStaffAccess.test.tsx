@@ -10,7 +10,7 @@ const grant = { id: 7, user: 42, permissions: ["check_in"], revoked_at: null };
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><BookingStaffAccess target={{ id: 5 }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><BookingStaffAccess makerspaceId={2} target={{ id: 5 }} /></QueryClientProvider>);
   return client;
 }
 describe("booking staff access management", () => {

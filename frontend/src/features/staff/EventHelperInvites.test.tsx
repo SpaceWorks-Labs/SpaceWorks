@@ -44,7 +44,7 @@ describe("co-organizer helper invitations", () => {
   });
 
   it("invites a helper with one held role's permissions and shows the link once", async () => {
-    wrap(<EventHelperInvites eventId={5} held={HELD} />);
+    wrap(<EventHelperInvites makerspaceId={2} eventId={5} held={HELD} />);
     await screen.findByText(/Invitation #3/);
     const permissions = screen.getByRole("group", { name: "Permissions" });
     expect(within(permissions).getAllByRole("checkbox").map((box) => box.parentElement?.textContent)).toEqual(["Check in attendees"]);
@@ -58,7 +58,7 @@ describe("co-organizer helper invitations", () => {
   });
 
   it("revokes the co-organizer's own helper and invitation", async () => {
-    wrap(<EventHelperInvites eventId={5} held={HELD} />);
+    wrap(<EventHelperInvites makerspaceId={2} eventId={5} held={HELD} />);
     fireEvent.click(await screen.findByRole("button", { name: "Revoke account #42" }));
     fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
@@ -74,7 +74,7 @@ describe("co-organizer helper invitations", () => {
       { ...ownInvite, id: 6, revoked_at: "2026-01-01T00:00:00Z" },
     ];
     request.mockImplementation(async (path: string) => page(path.includes("staff-grants") ? [] : closed));
-    wrap(<EventHelperInvites eventId={5} held={HELD} />);
+    wrap(<EventHelperInvites makerspaceId={2} eventId={5} held={HELD} />);
     await screen.findByText(/Invitation #4/);
     expect(screen.getByText("Expired")).toBeInTheDocument();
     expect(screen.getByText("Accepted")).toBeInTheDocument();

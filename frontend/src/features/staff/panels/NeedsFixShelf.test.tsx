@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { NeedsFixShelf } from "./NeedsFixShelf";
 import type { Makerspace } from "./shared";
@@ -43,4 +43,16 @@ it("marks archived products that still have stock on the repair shelf", async ()
  request.mockResolvedValue({ results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5, is_archived: true }] });
  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
  expect(await screen.findByText("Archived")).toBeInTheDocument();
+});
+
+it("shows a refused scrap inside the dialog and forgets it on the next one (screens-02a F12)", async () => {
+ request.mockImplementation(async (_path, init) => { if (init?.method === "POST") throw new Error("Stock changed. Reload."); return { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5 }] }; });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ const open = async () => { fireEvent.click(await screen.findByRole("button", { name: "Actions for Multimeter" })); fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" })); return screen.getByRole("dialog"); };
+ let dialog = await open();
+ fireEvent.click(within(dialog).getByRole("button", { name: "Scrap" }));
+ expect(await within(dialog).findByText("Stock changed. Reload.")).toBeInTheDocument();
+ fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+ dialog = await open();
+ expect(within(dialog).queryByText("Stock changed. Reload.")).toBeNull();
 });

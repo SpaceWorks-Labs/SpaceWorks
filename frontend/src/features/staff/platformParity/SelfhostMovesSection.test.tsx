@@ -6,6 +6,8 @@ import { SelfhostMovesSection } from "./SelfhostMovesSection";
 
 vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../../lib/api")>()), staffRequest: vi.fn() }));
 const request = vi.mocked(staffRequest);
+const pii = vi.hoisted(() => ({ getPiiAccess: vi.fn(), openPiiAccess: vi.fn() }));
+vi.mock("../../../lib/api/piiAccess", async importOriginal => ({ ...(await importOriginal<object>()), ...pii }));
 
 const base = { makerspace: 1, note: "", requested_at: "2026-11-01T10:00:00Z", decided_at: null, decision_note: "",
   recipient_fingerprint: "", exported_at: null, artifact_sha256: "", failure_code: "", has_file: false };
@@ -24,6 +26,7 @@ function renderSection() {
 describe("SelfhostMovesSection", () => {
   beforeEach(() => {
     request.mockReset();
+    pii.getPiiAccess.mockReset().mockResolvedValue({ makerspace_id: 1, viewer_is_superadmin: true, pii_visible: true, active: null, space_grants: [], recent: [] });
     request.mockImplementation(async (_path, init) => (init?.method ? moves[1] : { count: 3, next: null, previous: null, results: moves }) as never);
   });
 
@@ -40,6 +43,7 @@ describe("SelfhostMovesSection", () => {
       export_interrupted: "export interrupted; run it again",
       platform_key_retired: "platform key rotated out; configure the new key",
       platform_key_missing: "platform key not configured",
+      pii_access_required: "personal data access closed before the export began; open it and export again",
     };
     const failed = Object.keys(labels).map((code, index) => ({
       ...base, id: `f${index}`, makerspace_name: `Lab ${index}`, status: "failed", status_label: "Failed", failure_code: code }));
@@ -79,6 +83,24 @@ describe("SelfhostMovesSection", () => {
     fireEvent.click(start);
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/selfhost-moves/b2/export",
       { method: "POST", body: JSON.stringify({ recipient: AGE }) }, "platform"));
+  });
+
+  it("asks for a personal-data window before an export, and shows the form once it is open", async () => {
+    const access = { makerspace_id: 1, viewer_is_superadmin: true, pii_visible: false, active: null, space_grants: [], recent: [] };
+    const grant = { id: "g1", scope: "space", reason: "Exporting for the move", opened_by: "root", opened_at: "2026-11-01T10:00:00Z",
+      expires_at: "2026-11-01T10:30:00Z", closed_at: null, close_reason: "", is_own: true };
+    pii.getPiiAccess.mockResolvedValue(access);
+    pii.openPiiAccess.mockResolvedValue({ ...access, pii_visible: true, active: grant });
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Export… South Lab" }));
+    expect(await screen.findByText(/Open personal data access for South Lab first/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start export" })).not.toBeInTheDocument();
+    pii.getPiiAccess.mockResolvedValue({ ...access, pii_visible: true, active: grant });
+    fireEvent.click(await screen.findByRole("button", { name: /Open personal data access/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Reason" }), { target: { value: "Exporting for the move" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open for 30 minutes" }));
+    expect(await screen.findByRole("button", { name: "Start export" })).toBeInTheDocument();
+    expect(pii.openPiiAccess).toHaveBeenCalledWith(1, "Exporting for the move");
   });
 
   it("filters by status", async () => {

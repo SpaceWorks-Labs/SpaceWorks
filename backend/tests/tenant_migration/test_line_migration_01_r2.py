@@ -125,6 +125,7 @@ def test_the_export_and_the_interrupted_sweep_name_one_output_path(settings, tmp
 
 @pytest.fixture
 def move_world(settings, monkeypatch, tmp_path):
+    from apps.accounts import pii_access
     from apps.makerspaces.models import Makerspace
     from apps.tenant_migration import selfhost_move_notifications
     from tests.tenant_migration.protocol_helpers import superadmin
@@ -135,7 +136,9 @@ def move_world(settings, monkeypatch, tmp_path):
     monkeypatch.setattr(selfhost_move_notifications, "notify_status", lambda move: None)
     monkeypatch.setattr(selfhost_move, "_dispatch", lambda *args: None)
     space = Makerspace.objects.create(name="Moving", slug=f"moving-{uuid.uuid4().hex[:8]}")
-    return SimpleNamespace(actor=superadmin(f"move-root-{uuid.uuid4().hex[:6]}"), space=space, tmp=tmp_path)
+    actor = superadmin(f"move-root-{uuid.uuid4().hex[:6]}")
+    pii_access.open_grant(actor, space, "Exporting the space for its move")
+    return SimpleNamespace(actor=actor, space=space, tmp=tmp_path)
 
 
 def _age(move, hours):

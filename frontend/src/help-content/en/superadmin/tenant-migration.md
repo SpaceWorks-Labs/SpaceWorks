@@ -10,7 +10,7 @@ Open **Move a space** on both servers and work through the steps in order:
 
 1. **Review disclosure** (source): approve exactly whose personal details travel.
 2. **Pin deployments**: compare fingerprints with the other operator outside the app.
-3. **Encrypt export** (source).
+3. **Encrypt export** (source). The archive holds everyone's personal data, so open **personal data access** for the space first (top of the page).
 4. **Import & resolve** (target): decide each person: link to an existing account, keep as a walk-in, or withhold.
 5. **Verify & materialise** (target).
 6. **Cut over**: the source stops taking changes and the target goes live.
@@ -26,11 +26,13 @@ It's one-way. The source space is archived, not deleted, and only one server is 
 A Space Manager asks from **Backup & restore**, **Move to your own server**.
 
 1. In `/control/`, **Self-host move requests**, approve the request (or reject it).
-2. Open it, paste the new server's public key and press **Run export**.
+2. Open **personal data access** for the space, then open the request, paste the new server's public key and press **Run export**.
 3. Download the encrypted archive and give it, with its checksum, to the new server's operator.
 4. Delete the file from this server, and archive the space once the move is confirmed.
 
 If the import stops on the new server, its operator runs the same command again with `--retry` and the import number. That never changes the old server. If the space was reopened after the export, make a new export first.
+
+Personal data access lasts 30 minutes. If it closes before the export begins, the move is marked failed, the space keeps working, and you can open it and export again.
 
 Every step needs you to confirm your identity again. The space is read-only while the export runs.
 

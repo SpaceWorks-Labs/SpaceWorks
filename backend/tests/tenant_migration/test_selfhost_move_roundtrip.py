@@ -12,6 +12,7 @@ from django.contrib.auth.hashers import check_password
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from apps.accounts import pii_access
 from apps.accounts.mfa_crypto import new_secret
 from apps.accounts.models import User
 from apps.accounts.models_mfa import UserMFA
@@ -81,6 +82,7 @@ def test_a_space_moves_to_a_fresh_server_and_its_staff_sign_in_there(move_keys):
         other = make_staff(make_space("selfhost-other"), username="selfhost-other-manager")
         assert _client(other).get(url).status_code in (403, 404)
         move = SelfHostMoveRequest.objects.get()
+        pii_access.open_grant(root, space, "Exporting the space for its move")
         with pytest.raises(moves.MoveConflict):
             moves.start_export(root, move, move_keys["target"][1])
         moves.decide(root, move, approve=True)

@@ -10,6 +10,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.accounts import pii_access
 from apps.audit.models import AuditLog
 from apps.data_export.models import DataExportJob
 from apps.tenant_migration import admission
@@ -78,6 +79,7 @@ def test_an_export_is_refused_for_a_foreign_a_revoked_or_an_unknown_approval(tmp
                                text=True).stdout.strip()
     lab, other = space("adm-export"), space("adm-export-other")
     root = superadmin()
+    pii_access.open_grant(root, lab, "Exporting the space for its move")
     client = api(root)
     url = f"{BASE}/{lab.pk}/tenant-migration/exports"
     foreign = _approve(other, root)

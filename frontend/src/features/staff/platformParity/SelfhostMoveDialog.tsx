@@ -1,8 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Field } from "../../../components/ui";
+import { Field, Modal } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
+import { PiiAccessBanner } from "../PiiAccessBanner";
+import { useMoveWindowClosed } from "../useMoveWindowClosed";
 import { useMoveAction, type MoveAction, type SelfhostMove } from "./selfhostMovesApi";
 
 type Copy = { title: string; confirm: string; done: string; danger?: boolean; message: (space: string) => string };
@@ -23,11 +25,20 @@ const AGE_KEY = /^age1\S{20,}$/i;
 export function SelfhostMoveDialog({ move, action, onClose }: { move: SelfhostMove; action: MoveAction; onClose: () => void }) {
   const copy = getCopy()[action];
   const mutation = useMoveAction(move.id, action);
+  const windowClosed = useMoveWindowClosed(move.makerspace, action === "export");
   const [note, setNote] = useState("");
   const [recipient, setRecipient] = useState("");
   const key = recipient.trim();
   const keyError = key && !AGE_KEY.test(key) ? t`This is not a valid encryption key. It starts with age1.` : undefined;
   const body: Record<string, string> = action === "export" ? { recipient: key } : action === "discard" ? {} : { note: note.trim() };
+  // Opening the window here switches this dialog to the export form.
+  if (windowClosed) return <Modal open title={copy.title} onClose={onClose}
+    footer={<button type="button" className="desk-button w-full sm:w-auto" onClick={onClose}>{t`Cancel`}</button>}>
+    <div className="grid gap-4">
+      <p className="text-sm text-muted">{t`The export holds everyone's personal data. Open personal data access for ${ph({ space: move.makerspace_name })} first, then start the export.`}</p>
+      <PiiAccessBanner makerspaceId={move.makerspace} compact />
+    </div>
+  </Modal>;
   return <ActionDialog title={copy.title} confirmLabel={copy.confirm} tone={copy.danger ? "danger" : "default"}
     message={copy.message(move.makerspace_name)} pending={mutation.isPending} error={mutation.error} onCancel={onClose}
     canSubmit={action !== "export" || Boolean(key && !keyError)}

@@ -64,7 +64,7 @@ def test_move_export_run_refuses_a_retired_platform_key_before_approving_or_writ
 ):
     settings.BACKUP_OPS_DIR = str(tmp_path)
     move = SimpleNamespace(pk=uuid.uuid4(), status=SelfHostMoveRequest.Status.EXPORTING, makerspace=object(),
-                           export_attempt=None)
+                           makerspace_id=7, export_attempt=None)
     rows = Mock()
     rows.select_related.return_value.filter.return_value.first.return_value = move
     monkeypatch.setattr(SelfHostMoveRequest, "objects", rows)

@@ -28,6 +28,7 @@ from .gate_errors import SourceMigrationOwnershipError
 from .gate_locks import acquire_exclusive
 from .models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
 from .models_source_gate import SourceMigrationGate
+from .move_window import MoveWindowClosed, require_window_still_open
 from .protocol_errors import (
     ClosureAdmissionError,
     ClosureChangedError,
@@ -95,6 +96,7 @@ def run_migration_export_job(job_id):
     output = os.path.join(tempdir.name, "tenant-migration.tar.age")
     claimed = []
     try:
+        require_window_still_open(job.requested_by, job.makerspace_id)  # before the space is frozen
         path, manifest, digest = build_tenant_migration_archive(
             job.makerspace,
             output,
@@ -110,6 +112,8 @@ def run_migration_export_job(job_id):
         )
         storage.upload_archive(job.object_key, path, "application/octet-stream")
         export_services._finalize_job(job.pk, manifest, size)
+    except MoveWindowClosed as exc:
+        _fail_and_reopen(job, DataExportJob.FailureCode.PII_ACCESS_REQUIRED, str(exc), claimed)
     except ClosureAdmissionError as exc:
         _fail_and_reopen(job, DataExportJob.FailureCode.INTEGRITY_ERROR, str(exc), claimed)
     except Exception:

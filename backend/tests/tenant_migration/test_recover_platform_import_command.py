@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
+from apps.accounts import pii_access
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.encryption.models import PiiMakerspaceWriteFence
@@ -37,6 +38,7 @@ def test_the_import_command_imports_a_move_archive_and_activates_the_new_space(m
         manager = make_staff(space, username="cmd-import-manager", email="manager@cmd-import.test")
         move = moves.request_move(manager, space, "We are going self-hosted.")
         moves.decide(root, move, approve=True)
+        pii_access.open_grant(root, space, "Exporting the space for its move")
         moves.start_export(root, move, move_keys["target"][1])
         User.objects.exclude(pk=root.pk).update(email="")  # same database: no email may clash
         done = moves.run_export(move.pk, move_keys["target"][1], root.pk)

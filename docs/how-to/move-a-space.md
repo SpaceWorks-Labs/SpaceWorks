@@ -31,7 +31,7 @@ sequenceDiagram
 ## Steps
 
 1. **Request.** The Space Manager opens **Backup & restore > Move to your own server** and asks the platform operator to move the space.
-2. **Approve and export.** On the source server the superadmin approves the request (**Platform > Data & recovery > Self-host moves**) and runs the export using the **destination server's** `TENANT_MIGRATION_AGE_RECIPIENT` as the one-shot key. The space is frozen for writes while the move is prepared; clients see HTTP 423 for it. The host form of the export is:
+2. **Approve and export.** On the source server the superadmin approves the request (**Platform > Data & recovery > Self-host moves**), opens **personal data access** for the space (the archive holds everyone's data; the export dialog asks for it), and runs the export using the **destination server's** `TENANT_MIGRATION_AGE_RECIPIENT` as the one-shot key. The space is frozen for writes while the move is prepared; clients see HTTP 423 for it. The host form of the export is:
 
 ```bash
 python manage.py export_portable_tenant_dump --makerspace <slug> --actor-id <superadmin id> \

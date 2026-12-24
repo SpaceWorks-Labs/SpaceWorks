@@ -31,6 +31,7 @@ from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_rel
 from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
+from .move_window import require_move_window, require_window_still_open
 
 Status = SelfHostMoveRequest.Status
 
@@ -130,6 +131,7 @@ def canonical_one_shot_recipient(raw):
 def start_export(actor, move, recipient):
     """Claim the export (approved -> exporting) and hand it to the worker."""
     _require_superadmin(actor)
+    require_move_window(actor, move)
     value, fingerprint = canonical_one_shot_recipient(recipient)
     try:
         with transaction.atomic():
@@ -177,6 +179,7 @@ def run_export(move_id, recipient, actor_id, attempt=None):
     try:
         actor = User.objects.get(pk=actor_id)
         _require_superadmin(actor)
+        require_window_still_open(actor, move.makerspace_id)  # before the space is frozen
         # Refuse a retired platform key before approving the closure or writing anything.
         platform = platform_move_recipient()
         output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

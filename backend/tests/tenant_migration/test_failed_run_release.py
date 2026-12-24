@@ -7,6 +7,7 @@ import pytest
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts import pii_access
 from apps.audit.models import AuditLog
 from apps.data_export.models import DataExportJob
 from apps.tenant_migration import services_export_job, source_gate
@@ -41,6 +42,7 @@ def _export(space, actor, **values):
 def test_a_failed_upload_reopens_the_space_with_the_recorded_failure(monkeypatch):
     space, actor = make_space("failed-upload"), make_actor()
     job = _export(space, actor)
+    pii_access.open_grant(actor, space, "Exporting the space for its move")
 
     def build(makerspace, output, *, actor, gate_owner_id, on_claim, **_kwargs):
         with source_gate.quiesced_snapshot(makerspace, actor, owner_id=gate_owner_id, on_claim=on_claim):

@@ -12,6 +12,7 @@ from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.data_export import services as export_services
 from apps.data_export.models import DataExportJob
+from apps.data_export.pii_window import require_export_window
 from apps.data_export.serializers import DataExportDownloadUrlSerializer
 from apps.makerspaces.models import Makerspace
 
@@ -23,10 +24,13 @@ from .serializers import (
     MigrationExportCreateSerializer,
     MigrationExportJobSerializer,
     PendingClosureSerializer,
+    TypedErrorSerializer,
 )
 from .services_export_job import create_migration_export_job
 from .tasks import run_migration_export_job_task
 from .views_common import AUTH_ERRORS, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
+
+PII_REQUIRED = "pii_access_required"
 
 
 class MigrationAPIView(APIView):
@@ -64,7 +68,7 @@ class MigrationAPIView(APIView):
         ):
             response.data = {
                 "detail": str(response.data["detail"]),
-                "code": codes[response.status_code],
+                "code": PII_REQUIRED if response.data.get("code") == PII_REQUIRED else codes[response.status_code],
             }
         return response
 
@@ -139,11 +143,12 @@ class MigrationExportListCreateView(MigrationAPIView):
         )
         return Response(MigrationExportJobSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Tenant migration"], summary="Create a target-recipient-encrypted PORTABLE export", request=MigrationExportCreateSerializer, responses={202: MigrationExportJobSerializer, 400: FIELD_ERRORS, 409: CONFLICT, 503: OpenApiResponse(description="Migration worker unavailable."), **AUTH_ERRORS})
+    @extend_schema(tags=["Tenant migration"], summary="Create a target-recipient-encrypted PORTABLE export", request=MigrationExportCreateSerializer, responses={202: MigrationExportJobSerializer, 400: FIELD_ERRORS, 409: CONFLICT, 503: OpenApiResponse(description="Migration worker unavailable."), **AUTH_ERRORS, 403: OpenApiResponse(response=TypedErrorSerializer, description="Superadmin access and an open PII window on this makerspace (`pii_access_required`) are required.")})
     def post(self, request, makerspace_id):
         serializer = MigrationExportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         space = self.makerspace
+        require_export_window(request.user, space, "move")
         approval = get_object_or_404(
             DisclosureClosureApproval,
             pk=serializer.validated_data["approval_id"], makerspace=space,

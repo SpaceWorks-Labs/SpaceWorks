@@ -20,6 +20,7 @@ function failureLabel(code: string): string {
     export_failed: t`export failed`, not_superadmin: t`superadmin only`,
     export_interrupted: t`export interrupted; run it again`,
     platform_key_retired: t`platform key rotated out; configure the new key`,
+    pii_access_required: t`personal data access closed before the export began; open it and export again`,
     platform_key_missing: t`platform key not configured`,
   };
   return labels[code] ?? code;

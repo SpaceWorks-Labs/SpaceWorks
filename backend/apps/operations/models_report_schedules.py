@@ -127,6 +127,8 @@ class ReportDelivery(models.Model):
     error = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    #: The member reach the file was built with (`report_schedule_reach.member_reach`); empty on older rows.
+    reach = models.CharField(max_length=64, blank=True, default="", db_default="")
 
     class Meta:
         indexes = [

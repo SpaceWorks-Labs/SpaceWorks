@@ -197,4 +197,4 @@ class ReportScheduleRunNowView(APIView):
                 {"detail": gettext("Schedule is inactive or was skipped."), "code": "report_schedule_skipped"},
                 status=status.HTTP_409_CONFLICT,
             )
-        return Response(ReportDeliverySerializer(delivery).data)
+        return Response(ReportDeliverySerializer(delivery, context={"request": request}).data)

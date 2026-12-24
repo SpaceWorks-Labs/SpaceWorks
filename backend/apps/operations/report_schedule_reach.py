@@ -14,6 +14,9 @@ someone else's file. Two rules follow (API role-scoping audit, release 0.12.0):
   least as wide. Grant- and coverage-narrowed keys go to the creator and Space Manager only.
 """
 
+import hashlib
+import json
+
 from django.db.models import Q
 
 from apps.accounts import rbac
@@ -59,22 +62,25 @@ def manager_reaches(user, schedule, definition):
     return definition is not None and recipient_reaches(user, schedule, definition)
 
 
-def built_before_limit(user, schedule, definition, built_at):
-    """A limited reader never gets a file built before their own limit, or its creator's, was last set.
+def member_reach(user, makerspace_id, action):
+    """Which members `user` sees here for `action`: "all", or a digest of their unit and grouping limits."""
+    from apps.groupings.scope import rules_for
+    from apps.makerspaces.member_unit_scope import unit_paths_for
 
-    The file carries the reach of the day it was built, which may be wider than either has now.
+    units, groups = unit_paths_for(user, makerspace_id, action), rules_for(user, makerspace_id, action)
+    if units is None and groups is None:
+        return "all"
+    return hashlib.sha256(json.dumps([units, groups], sort_keys=True).encode()).hexdigest()
+
+
+def reach_matches(user, delivery, definition):
+    """A limited reader gets only a file built with the reach they have now.
+
+    A file with no recorded reach (built before it was recorded) is withheld from them and can be built again.
     """
-    from apps.groupings.models import StaffGroupingScope
-    from apps.makerspaces.member_unit_scope import allowed_user_ids
-    from apps.makerspaces.models_member_units import StaffUnitScope
-
     action = definition.required_action if definition else rbac.Action.MANAGE_MAKERSPACE
-    if allowed_user_ids(user, schedule.makerspace_id, action) is None:
-        return False
-    people = [pk for pk in (user.pk, schedule.created_by_id) if pk]
-    return any(model.objects.filter(makerspace_id=schedule.makerspace_id, membership__user_id__in=people,
-                                    updated_at__gt=built_at).exists()
-               for model in (StaffUnitScope, StaffGroupingScope))
+    own = member_reach(user, delivery.schedule.makerspace_id, action)
+    return own == "all" or delivery.reach == own
 
 
 def _machine_reach_covers(user, creator, makerspace_id):

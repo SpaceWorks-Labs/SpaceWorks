@@ -20,6 +20,7 @@ from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
 from apps.operations.report_delivery_mail import INTERRUPTED, SOURCE, settle, stored_mail
 from apps.operations.report_delivery_retention import queue_report_file, sweep_report_files
+from apps.operations.report_schedule_reach import member_reach
 from apps.operations.report_delivery_storage import (
     delete_report_object,
     report_object_key,
@@ -180,7 +181,7 @@ def schedule_inputs(schedule, now):
 
 def _build_and_deliver(schedule, definition, now, actor):
     makerspace = schedule.makerspace
-    errors, object_key, built = [], "", False
+    errors, object_key, built, reach = [], "", False, ""
     try:
         from .cloud_jobs.admission import assert_report
         assert_report(schedule)
@@ -192,6 +193,8 @@ def _build_and_deliver(schedule, definition, now, actor):
                 date_range=date_range, report_filters=report_filters, grain=schedule.grain,
             ),
         )
+        creator_reach = lambda: member_reach(schedule.created_by, makerspace.id, definition.required_action)
+        before = creator_reach()
         rows = reports.report_rows(
             definition.key, makerspace.id, date_range=date_range,
             limit=501 if settings.SPACEWORKS_DEPLOYMENT_PROFILE == "free" else None,
@@ -212,6 +215,7 @@ def _build_and_deliver(schedule, definition, now, actor):
         object_key = key
         signed_download_url(key, now.date())  # a store that cannot make links fails the run here, in sight
         built = True
+        reach = before if creator_reach() == before else ""  # a limit changed while it was built: no record
     except Exception as exc:  # noqa: BLE001 - recorded on the delivery row instead
         logger.error("report_schedule_build_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
         errors.append(f"build:{type(exc).__name__}")
@@ -223,7 +227,7 @@ def _build_and_deliver(schedule, definition, now, actor):
                 audit.record(actor, "report_schedule.file_cleanup_queued", makerspace=makerspace, target=schedule)
             return None
         delivery = ReportDelivery.objects.create(
-            schedule=schedule, object_key=object_key,
+            schedule=schedule, object_key=object_key, reach=reach,
             status=ReportDelivery.Status.FAILED, error="; ".join(errors)[:2000] or INTERRUPTED,
             expires_at=(
                 now + timedelta(seconds=settings.REPORT_DELIVERY_URL_TTL_SECONDS) if object_key else None

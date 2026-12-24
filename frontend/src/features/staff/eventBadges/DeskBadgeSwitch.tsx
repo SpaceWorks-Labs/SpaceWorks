@@ -9,13 +9,13 @@ import { sessionScope } from "../eventProgramme/sessionScope";
 import { BulkBadgesPanel } from "./BulkBadgesPanel";
 import { deskKey, fetchDesk } from "./deskBadgeApi";
 
-export function DeskBadgeSwitch({ eventId, eventVersion, registrationIds, canEdit, canPrint }: {
-  eventId: number; eventVersion?: number; registrationIds: number[]; canEdit: boolean; canPrint: boolean;
+export function DeskBadgeSwitch({ makerspaceId, eventId, eventVersion, registrationIds, canEdit, canPrint }: {
+  makerspaceId: number; eventId: number; eventVersion?: number; registrationIds: number[]; canEdit: boolean; canPrint: boolean;
 }) {
   const probe = useQuery({ queryKey: [...deskKey(eventId), "probe", ...sessionScope()], enabled: canPrint || canEdit, retry: false, staleTime: 60_000,
     queryFn: () => fetchDesk(eventId) });
   if (probe.isPending && (canPrint || canEdit)) return null;
   const off = probe.error instanceof StructuredApiError && probe.error.status === 404;
-  if (probe.data || (probe.error && !off && !canEdit)) return <BulkBadgesPanel eventId={eventId} canPrint={canPrint} />;
+  if (probe.data || (probe.error && !off && !canEdit)) return <BulkBadgesPanel makerspaceId={makerspaceId} eventId={eventId} canPrint={canPrint} />;
   return <DeskBadgePanel eventId={eventId} eventVersion={eventVersion} registrationIds={registrationIds} canEdit={canEdit} canPrint={canPrint} />;
 }

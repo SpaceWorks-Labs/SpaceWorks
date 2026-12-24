@@ -59,7 +59,7 @@ export function EventProgrammePanel({ event, makerspaceId, section, access, feat
   if (section === 'certificates') return <div className="grid gap-6">
     {credentials.certificates ? <>
       {access.edit ? <EventCertificateDesigner makerspaceId={makerspaceId} eventId={event.id} /> : access.manager ? <BulkCertificates eventId={event.id} /> : null}
-      <DeskBadgeSwitch eventId={event.id} registrationIds={[]} canEdit={access.edit} canPrint={access.checkIn && ["published", "completed"].includes(event.status)} />
+      <DeskBadgeSwitch makerspaceId={makerspaceId} eventId={event.id} registrationIds={[]} canEdit={access.edit} canPrint={access.checkIn && ["published", "completed"].includes(event.status)} />
     </> : null}
     {credentials.cards || credentials.tickets ? <EventCardsPanel eventId={event.id} eventStatus={event.status} features={features} makerspaceId={makerspaceId} /> : null}
   </div>

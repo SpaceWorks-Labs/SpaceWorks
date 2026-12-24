@@ -39,7 +39,7 @@ it("stops at the desk when the code cannot be drawn, and records no print (F11)"
 
 it("stops a bulk print with missing codes and says how many (F11)", async () => {
   staffRequest.mockImplementation(async (path: string) => path.includes("/badges/desk?") ? { ...bundle, badges: [badge] } : []);
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel eventId={9} canPrint /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel makerspaceId={3} eventId={9} canPrint /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Print from this browser" }));
   await act(() => vi.advanceTimersByTimeAsync(9000));
   expect(screen.getByRole("alert")).toHaveTextContent("The check-in code of 1 badge could not be drawn, so nothing was printed.");
@@ -48,7 +48,7 @@ it("stops a bulk print with missing codes and says how many (F11)", async () => 
 
 it("says when no design is published instead of printing nothing (F11)", async () => {
   staffRequest.mockImplementation(async (path: string) => path.includes("/badges/desk?") ? { roles: {}, designs: {}, logos: {}, badges: [badge] } : []);
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel eventId={9} canPrint /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel makerspaceId={3} eventId={9} canPrint /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Print from this browser" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("No badge design is published for this event yet.");
 });

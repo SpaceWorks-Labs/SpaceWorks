@@ -13,7 +13,7 @@ vi.mock("./DeskBadgeFace", () => ({ deskSize: (design: { document: { front: { pa
 import { BulkBadgesPanel } from "./BulkBadgesPanel";
 
 function mount(canPrint = true) {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel eventId={9} canPrint={canPrint} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkBadgesPanel makerspaceId={3} eventId={9} canPrint={canPrint} /></QueryClientProvider>);
 }
 
 it("starts a PDF job with the chosen status set and one badge per page", async () => {
@@ -48,4 +48,10 @@ it("prints each badge stock size in its own job", async () => {
 it("shows nothing without check-in permission", () => {
   staffRequest.mockResolvedValue([]);
   expect(mount(false).container).toBeEmptyDOMElement();
+});
+
+it("tells a role limited to one unit whose badges this prints (unit-scope-wider-1 F4)", async () => {
+  staffRequest.mockImplementation(async (path: string) => path.includes("member-units") || path.includes("units") ? { scoped: true, units: [] } : []);
+  mount();
+  expect(await screen.findByRole("note")).toHaveTextContent("scan their check-in code at the desk");
 });

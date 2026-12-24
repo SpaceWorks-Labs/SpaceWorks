@@ -69,7 +69,7 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
   const generationDisabled = !selectedIds.length || generate.isPending || !eventAllowsPrinting;
 
   return <div className="my-4 rounded-md border border-line p-4">
-    <DeskBadgeSwitch key={event.id} eventId={event.id} eventVersion={(event as StaffEvent & { version?: number }).version}
+    <DeskBadgeSwitch key={event.id} makerspaceId={makerspaceId} eventId={event.id} eventVersion={(event as StaffEvent & { version?: number }).version}
       registrationIds={selectedIds} canEdit={canEdit} canPrint={canPrint && eventAllowsPrinting} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h4 className="font-semibold text-ink">{t`Attendee badges`}</h4><p className="text-xs text-muted">{t`Print display fields only. Badges contain no contact details or check-in credentials.`}</p></div>

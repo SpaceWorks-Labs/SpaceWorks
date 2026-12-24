@@ -42,7 +42,8 @@ export default function EventCheckInScanner({
   // A desk bookmarked for a list (`?list=7`) must never fall back to recording entry while that list is missing.
   const [deskBlocked, setDeskBlocked] = useState(() => new URLSearchParams(window.location.search).has("list"));
   const [overrideFor, setOverrideFor] = useState<{ id: number; name: string } | null>(null);
-  const [quickPrint, setQuickPrint] = useState<{ id: number; name: string } | null>(null);
+  const [quickPrint, setQuickPrint] = useState<{ id: number; name: string; code?: string } | null>(null);
+  const scannedCode = useRef("");
   const reducedMotion = useReducedMotion();
   const [resolved, setResolved] = useState<EventCheckInResolution | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export default function EventCheckInScanner({
     setOverrideFor(null);
     try {
       const found = await resolve.mutateAsync(value.trim());
+      scannedCode.current = value.trim();
       if (deskList) { await handleListCollect(found.registration_id, found.name); return; }
       setResolved(found);
     } catch (cause) {
@@ -122,7 +124,7 @@ export default function EventCheckInScanner({
       await attend.mutateAsync(resolved.registration_id);
       setConfirmed(t`${ph({ name: resolved.name })} checked in.`);
       setAttendedId(resolved.registration_id);
-      setQuickPrint({ id: resolved.registration_id, name: resolved.name });
+      setQuickPrint({ id: resolved.registration_id, name: resolved.name, code: scannedCode.current });
       setResolved(null);
     } catch (cause) {
       const readiness = stageReadinessErrorText(cause);
@@ -215,6 +217,6 @@ export default function EventCheckInScanner({
       } : error ? { title: t`Couldn’t check in`, tone: "danger", summary: error, next: { label: t`Scan another`, onClick: () => { setError(null); setResolved(null); } } } : confirmed ? { title: confirmed, tone: "success", next: { label: t`Scan another`, onClick: () => { setConfirmed(null); setAttendedId(null); } } } : undefined}
       controls={resolved || attendanceTools ? <>{resolved ? <button className="desk-button" type="button" onClick={() => setResolved(null)}>{t`Scan another`}</button> : null}{attendanceTools}</> : undefined}
       recent={confirmed ? [{ key: "latest", label: confirmed, tone: "success" }] : []} recentTitle={t`Recent check-ins`} />}
-    {quickPrint ? <QuickBadgePrint key={quickPrint.id} eventId={eventId} registrationId={quickPrint.id} name={quickPrint.name} onClose={() => setQuickPrint(null)} /> : null}
+    {quickPrint ? <QuickBadgePrint key={quickPrint.id} eventId={eventId} registrationId={quickPrint.id} name={quickPrint.name} code={quickPrint.code} onClose={() => setQuickPrint(null)} /> : null}
   </section>;
 }

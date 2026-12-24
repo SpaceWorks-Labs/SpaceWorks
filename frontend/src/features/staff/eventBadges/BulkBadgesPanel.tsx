@@ -11,6 +11,7 @@ import { qrCodesReady } from "./BadgeCanvas";
 import { deskSize } from "./DeskBadgeFace";
 import { DeskBadgeFaces } from "./DeskBadgeFaces";
 import { designFor, fetchDesk, sendDeskReceipts, STATUS_SETS, type BadgeReceipt, type DeskBadge, type DeskResponse, type StatusSet } from "./deskBadgeApi";
+import { useUnitLimited } from "../units/unitLimit";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 export function statusSetLabels(): Record<StatusSet, string> {
@@ -22,7 +23,7 @@ export function statusSetLabels(): Record<StatusSet, string> {
 
 type PrintJob = { size: ReturnType<typeof deskSize>; faces: HTMLElement[]; badges: DeskBadge[] };
 
-export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPrint: boolean }) {
+export function BulkBadgesPanel({ makerspaceId, eventId, canPrint }: { makerspaceId: number; eventId: number; canPrint: boolean }) {
   const jobsPath = `/admin/events/${eventId}/card-jobs`;
   const start = useStartCardJob(jobsPath);
   const [statusSet, setStatusSet] = useState<StatusSet>("confirmed");
@@ -34,6 +35,7 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
   const [remaining, setRemaining] = useState<PrintJob[]>([]);
   const pages = useRef<HTMLDivElement>(null);
   const labels = statusSetLabels();
+  const unitLimited = useUnitLimited(makerspaceId, canPrint);
   if (!canPrint) return null;
 
   // One receipt per badge (method bulk), sent in batches of 200; what cannot be sent waits in the persistent queue.
@@ -95,6 +97,7 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
 
   return <section className="grid gap-3 rounded-md border border-line p-4" aria-labelledby="bulk-badges-title">
     <h4 id="bulk-badges-title" className="font-semibold text-ink">{t`Print many badges`}</h4>
+    {unitLimited ? <p role="note" className="text-sm text-muted">{t({ id: "events.badge.unitOnly", message: "Your role is limited to one unit, so this prints badges for your unit's people only. For anyone else, scan their check-in code at the desk." })}</p> : null}
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="grid gap-1 text-sm text-ink">{t`Who`}
         <select className="desk-input" value={statusSet} onChange={(event) => setStatusSet(event.target.value as StatusSet)}>

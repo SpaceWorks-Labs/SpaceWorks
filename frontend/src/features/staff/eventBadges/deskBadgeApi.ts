@@ -2,6 +2,7 @@
 // logos as data URLs and the badge row(s) to print. The same shape is carried inside the offline roster, so a
 // desk with no network prints from the encrypted copy. Receipts are idempotent by operation_id.
 import { staffRequest } from "../../../lib/api";
+import { checkInInput } from "../eventsApi";
 import type { BadgeSettings } from "./badgeNormalize";
 
 export type DeskLayer = { id: string; kind: string; x_mm: number; y_mm: number; w_mm: number; h_mm: number } & Record<string, unknown>;
@@ -17,7 +18,9 @@ export type DeskDesign = {
 };
 export type DeskBadge = {
   registration_id: number; card_id: number | null; name: string; role: string; role_label: string; team: string; crew_kind: string;
-  email?: string; answers: Record<string, string>; photo_card_id: number | null; provisional: boolean; status: string;
+  email?: string; answers: Record<string, string>; photo_card_id: number | null; provisional: boolean;
+  /** Absent after a scan: that answer holds only what the design prints. */
+  status?: string;
   checkin_payload: string | null;
   /** The consented photo as a data URL; only on desk reads and only when the design shows a photo. */
   photo?: string | null;
@@ -36,6 +39,11 @@ export const deskKey = (eventId: number, registrationId?: number) => ["event-bad
 export function fetchDesk(eventId: number, registrationId?: number, statusSet?: StatusSet): Promise<DeskResponse> {
   const query = registrationId ? `?registration_id=${registrationId}` : statusSet ? `?status_set=${statusSet}` : "";
   return staffRequest<DeskResponse>(`/admin/events/${eventId}/badges/desk${query}`);
+}
+
+/** One badge by the check-in code scanned at the desk: the only way to print for someone outside a limited role's unit. */
+export function fetchScannedBadge(eventId: number, code: string): Promise<DeskResponse> {
+  return staffRequest<DeskResponse>(`/admin/events/${eventId}/badges/desk`, { method: "POST", body: JSON.stringify(checkInInput(code)) });
 }
 
 export function sendDeskReceipts(eventId: number, receipts: BadgeReceipt[]) {

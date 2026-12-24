@@ -26,7 +26,9 @@ FIELD_NAMES = {
         "closed_at".split()),
 }
 EXTRA_FIELDS = {
-    "inventory.InventoryProduct": frozenset({"is_consumable", "public_show_expected_back", "event_only"}),
+    "inventory.InventoryProduct": frozenset({"is_consumable", "public_show_expected_back", "event_only", "restock_declined"}),
+    "machines.MachineConsumable": frozenset({"restock_declined"}),
+    "machines.MachineConsumablePool": frozenset({"restock_declined"}),
     "procurement.ToBuyItem": frozenset({"source_consumable", "vendor"}),
     "warranty.Warranty": frozenset({"vendor"}),
     "hardware_requests.HardwareRequest": frozenset({"pickup_from", "pickup_until"}),
@@ -44,8 +46,10 @@ def authority_entries(authority, disposition):
 
     keep = disposition.PRESERVE
     return (
-        *same("inventory.InventoryProduct", "is_consumable public_show_expected_back event_only", keep,
-              "Item configuration is the space's own catalogue data."),
+        *same("inventory.InventoryProduct", "is_consumable public_show_expected_back event_only restock_declined",
+              keep, "Item configuration is the space's own catalogue data."),
+        *same("machines.MachineConsumable", "restock_declined", keep, "A declined restock travels with its stock."),
+        *same("machines.MachineConsumablePool", "restock_declined", keep, "A declined restock travels with its stock."),
         *same("hardware_requests.HardwareRequest", "pickup_from pickup_until", keep,
               "A request's pickup window is part of its own workflow history."),
         *same("procurement.Vendor", "name contact_name email phone website notes is_archived created_at updated_at",

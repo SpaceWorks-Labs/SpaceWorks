@@ -5,6 +5,7 @@ from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_makerspaces
 from .models import InventoryProduct
+from .restock_mark import rearm
 from apps.integrations.notifications_research import safe_adapter
 
 
@@ -54,6 +55,7 @@ def save_stock_change(product, *, update_fields):
             if product.available_quantity < linked_held(product.makerspace_id, product.pk):
                 raise InsufficientStock(gettext("Quantity adjustment cannot consume stock held for shop checkout."))
     product.save(update_fields=update_fields)
+    rearm(product, previous, product.available_quantity, point)
     from .notify_me import availability_rose
     availability_rose(product, previous)
     if not product.is_archived and point > 0 and previous > point >= product.available_quantity:

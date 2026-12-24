@@ -34,6 +34,8 @@ class MachineConsumablePool(models.Model):
     initial_grams = models.DecimalField(max_digits=12, decimal_places=2)
     remaining_grams = models.DecimalField(max_digits=12, decimal_places=2)
     low_threshold_grams = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
+    restock_declined = models.BooleanField(default=False, editable=False)
     is_active = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
     opened_at = models.DateTimeField(null=True, blank=True)

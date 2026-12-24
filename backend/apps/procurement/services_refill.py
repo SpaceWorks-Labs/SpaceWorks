@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
+from apps.inventory.restock_mark import rearm
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 
@@ -57,6 +58,7 @@ def refill_consumable(actor, item, amount):
     amount = _amount(amount)
     row.remaining = _validated_remaining(row, amount)
     row.save(update_fields=["remaining"])
+    rearm(row, row.remaining - amount, row.remaining, row.low_threshold)
     locked.moved_to_inventory_at = timezone.now()
     locked.save(update_fields=["moved_to_inventory_at", "updated_at"])
     audit.record(actor, "procurement.consumable_refilled", makerspace=locked.makerspace, target=locked,

@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.inventory.restock_mark import rearm
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.models import (
     Machine,
@@ -108,6 +109,7 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
     )
     pool.remaining_grams = after
     pool.save(update_fields=["remaining_grams", "updated_at"])
+    rearm(pool, after - delta, after, pool.low_threshold_grams)
     _audit(actor, f"machine_consumable_pool.{kind}", pool, target=row, pool_id=pool.pk,
            adjustment_id=row.pk, quantity_delta=str(delta), remaining_grams=str(after),
            request_id=getattr(service_request, "pk", None), usage_entry_id=getattr(usage_entry, "pk", None))

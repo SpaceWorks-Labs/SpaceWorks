@@ -205,6 +205,8 @@ class MachineConsumable(models.Model):
     low_threshold = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True
     )
+    # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
+    restock_declined = models.BooleanField(default=False, editable=False)
     note = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

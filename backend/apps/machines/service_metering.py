@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.inventory.restock_mark import rearm
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.metering import MeteringUnit, metering_unit_for_pool, pool_unit_for_metering
 from apps.machines.models import MachineConsumableAdjustment, MachineServiceRequest
@@ -52,6 +53,7 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
                     quantity=-delta, measurement_unit=pool.unit, price_source=pool, actor=actor)
     pool.remaining_grams = after
     pool.save(update_fields=["remaining_grams", "updated_at"])
+    rearm(pool, after - delta, after, pool.low_threshold_grams)
     audit.record(actor, f"machine_consumable_pool.{kind}", makerspace=pool.makerspace, target=row,
                  meta={"pool_id": pool.pk, "adjustment_id": row.pk, "quantity_delta": str(delta),
                        "remaining_grams": str(after), "request_id": getattr(service_request, "pk", None),

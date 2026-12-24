@@ -43,7 +43,7 @@ def maybe_flag_low_stock(actor, pool):
             # tenant row. An unlocked check can race a disable.
             require_capability_locked(locked.makerspace, MACHINES_TOBUY)
             threshold = locked.low_threshold_grams
-            if threshold is None or threshold <= 0 or not locked.is_active or locked.remaining_grams > threshold:
+            if threshold is None or threshold <= 0 or not locked.is_active or locked.restock_declined or locked.remaining_grams > threshold:
                 return None
             name = f"{_RESTOCK.get(locked.unit, 'Material')} restock: {locked.material} {locked.color}".strip()
             name = name[:ToBuyItem._meta.get_field("name").max_length]

@@ -8,6 +8,7 @@ from apps.audit import services as audit
 from apps.core.ascii_int import MAX_BIGINT, ascii_int
 from apps.inventory import availability
 from apps.inventory.availability import InsufficientStock
+from apps.inventory.restock_mark import rearm
 from apps.machines.models import MachineConsumable, ServiceRequestConsumption
 from apps.machines.service_errors import (
     ServiceConsumptionInvalid,
@@ -143,3 +144,4 @@ def _debit_grams(row, quantity):
         raise ServiceInsufficientStock(f"Only {row.remaining} grams remain.")
     row.remaining -= quantity
     row.save(update_fields=["remaining"])
+    rearm(row, row.remaining + quantity, row.remaining, row.low_threshold)

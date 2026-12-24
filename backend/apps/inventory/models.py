@@ -96,6 +96,8 @@ class InventoryProduct(models.Model):
     # Decision 221b: lendable only through an event context (an event-linked contextual
     # request); ordinary requests, self-checkout and direct handouts refuse it.
     event_only = models.BooleanField(default=False)
+    # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
+    restock_declined = models.BooleanField(default=False, editable=False)
     kit_components = models.JSONField(default=list, blank=True, validators=[validate_kit_definition])
     description = models.TextField(blank=True)
     image_key = models.CharField(max_length=300, blank=True, default="")

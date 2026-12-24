@@ -30,7 +30,9 @@ EXPORTED_FIELDS = {
                              "created_at updated_at started_at closed_at",
 }
 FIELD_ADDITIONS = {
-    "inventory.InventoryProduct": "is_consumable public_show_expected_back event_only",
+    "inventory.InventoryProduct": "is_consumable public_show_expected_back event_only restock_declined",
+    "machines.MachineConsumable": "restock_declined",
+    "machines.MachineConsumablePool": "restock_declined",
     "procurement.ToBuyItem": "source_consumable vendor",
     "warranty.Warranty": "vendor",
     "hardware_requests.HardwareRequest": "pickup_from pickup_until",

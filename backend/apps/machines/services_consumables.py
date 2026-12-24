@@ -11,6 +11,7 @@ from apps.core.lock_order import lock_related_makerspaces
 from apps.audit.services import record
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct, TrackingMode
+from apps.inventory.restock_mark import rearm
 from apps.machines import access
 from apps.machines.models import Machine, MachineConsumable
 from apps.machines.service_errors import ConsumableProductUnavailable
@@ -198,6 +199,7 @@ def log_consumption(machine, actor, consumable, quantity):
             raise ValidationError({"quantity": gettext('Only {remaining} grams remain.').format(remaining=row.remaining)})
         row.remaining -= quantity
         row.save(update_fields=["remaining"])
+        rearm(row, row.remaining + quantity, row.remaining, row.low_threshold)
         from apps.separability.registry import runtime_active
         if runtime_active("procurement"):
             from apps.procurement.auto_drafts import schedule_consumable

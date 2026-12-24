@@ -10,6 +10,8 @@ which is why both hooks run after commit and swallow every error.
   module; this only reads the committed counts.
 - A per-machine GRAMS `MachineConsumable` whose `remaining` falls to `low_threshold`.
   Every machine-origin row is a machines row (`kind=printing`, `machines.tobuy`).
+A draft staff cancelled does not return until its stock was above the point again
+(`restock_declined`, decision 2234).
 Kernel consumable pools keep their own hook (`machines/low_stock.py`).
 """
 
@@ -85,7 +87,7 @@ def draft_for_product(product_id):
             product = InventoryProduct.objects.select_for_update().get(pk=product_id)
             point = product.reorder_point
             if (not product.is_consumable or product.is_archived or point <= 0
-                    or product.available_quantity > point or _open(source_product=product)):
+                    or product.restock_declined or product.available_quantity > point or _open(source_product=product)):
                 return None
             item = ToBuyItem.objects.create(
                 makerspace=space, kind=ToBuyItem.Kind.HARDWARE, status=ToBuyItem.Status.REQUESTED,
@@ -117,7 +119,7 @@ def draft_for_consumable(consumable_id):
                 "machine__machine_type").get(pk=consumable_id)
             threshold = row.low_threshold
             if (row.measurement != MachineConsumable.Measurement.GRAMS or threshold is None
-                    or threshold <= 0 or row.remaining > threshold or not row.machine.is_active
+                    or threshold <= 0 or row.restock_declined or row.remaining > threshold or not row.machine.is_active
                     or _open(source_consumable=row)):
                 return None
             item = ToBuyItem.objects.create(
@@ -143,11 +145,11 @@ def sweep_auto_drafts(space, *, limit):
 
     variants = (
         (INVENTORY_TOBUY, InventoryProduct.objects.filter(
-            makerspace=space, is_consumable=True, is_archived=False, reorder_point__gt=0,
+            makerspace=space, is_consumable=True, is_archived=False, reorder_point__gt=0, restock_declined=False,
             available_quantity__lte=F("reorder_point")), "source_product_id", draft_for_product),
         (MACHINES_TOBUY, MachineConsumable.objects.filter(
             machine__makerspace=space, machine__is_active=True, measurement=MachineConsumable.Measurement.GRAMS,
-            low_threshold__gt=0, remaining__lte=F("low_threshold")), "source_consumable_id", draft_for_consumable),
+            low_threshold__gt=0, restock_declined=False, remaining__lte=F("low_threshold")), "source_consumable_id", draft_for_consumable),
     )
     cutoff = timezone.now() - timedelta(minutes=15)
     for key, rows, origin, run in variants:

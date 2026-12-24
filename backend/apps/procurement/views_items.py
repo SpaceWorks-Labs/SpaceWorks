@@ -19,6 +19,7 @@ from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
+from apps.procurement.restock_declines import decline, is_open
 from apps.procurement.services_bought import (
     OPEN, cost_currencies, purchase_entries, purchase_recorded, stamp_progress,
 )
@@ -246,6 +247,8 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         previous_status = item.status
         item = serializer.save(**cost_currencies(item, changes))
         stamp_progress(item, self.request.user, previous_status)
+        if item.status == ToBuyItem.Status.CANCELLED != previous_status:
+            decline(item)
         audit.record(self.request.user, "procurement.item_updated", makerspace=item.makerspace, target=item, meta={
             "previous_status": previous_status, "status": item.status, "quantity": item.quantity,
             "estimated_unit_cost": str(item.estimated_unit_cost) if item.estimated_unit_cost is not None else None,
@@ -272,6 +275,8 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
             # Receipts are evidence of money spent: a bought purchase is never deleted with them.
             _refuse_if_settled(instance, "purchase_received_cannot_delete", "received", force=True)
         audit.record(actor, "procurement.item_removed", makerspace=instance.makerspace, target=instance)
+        if is_open(instance):
+            decline(instance)
         instance.delete()
 
 

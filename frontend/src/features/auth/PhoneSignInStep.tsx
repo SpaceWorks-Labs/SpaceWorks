@@ -35,6 +35,8 @@ export function PhoneSignInStep({ onSignedIn, onMfaChallenge, onBack, embedded =
   const captchaStep = useRef<"send" | "confirm">("send");
   const send = useMutation({
     mutationFn: (token?: string) => startPhoneCode(phone.trim(), token),
+    // Cleared first, so "send again" announces the new code's notice even when its words are the same (aud-a11y-r2 F11).
+    onMutate: () => setNotice(""),
     onSuccess: result => { setSent(true); setNotice(result.detail); cooldown.restart(); captcha.reset(); },
     onError: error => { captchaStep.current = "send"; if (!captcha.catchError(error)) captcha.reset(); },
   });

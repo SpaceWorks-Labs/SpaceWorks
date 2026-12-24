@@ -79,7 +79,9 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
           <div className="sw-doc-callout-body"><p>{t`Check your connection and try again.`}</p>
             <button type="button" className="desk-button mt-3" onClick={() => setAttempt(value => value + 1)}>{t`Try again`}</button></div>
         </div>
-        : <LiveStatus as="div" className="grid gap-3 py-6" aria-label={t`Loading page`}>
+        : <LiveStatus as="div" className="grid gap-3 py-6">
+          {/* Spoken text, not only a label: the announcer reads text (aud-a11y-r2 F11). */}
+          <span className="sr-only">{t`Loading page`}</span>
           {[80, 95, 70, 88].map(width => <span key={width} className="block h-4 rounded bg-surface" style={{ width: `${width}%` }} />)}
         </LiveStatus>}
       <nav aria-label={t`Previous and next pages`} className="sw-doc-pager">

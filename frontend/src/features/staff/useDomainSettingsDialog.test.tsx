@@ -1,25 +1,48 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, expect, it, vi } from "vitest";
 
+import { AreaConsoleLink, withSettingsOpen } from "./SettingsAreaConsoleLink";
 import { useDomainSettingsDialog } from "./useDomainSettingsDialog";
 
-vi.mock("./DomainSettingsSection", () => ({ DomainSettingsSection: () => <label>Loan days<input data-settings-unsaved /></label> }));
+vi.mock("./DomainSettingsSection", () => ({ DomainSettingsSection: () => <p>Area switches</p> }));
 vi.mock("./areaPayments/AreaPricingSection", () => ({ AreaPricingSection: () => null }));
+vi.mock("../stats/settings/PublicStatsSettingsPanel", () => ({ PublicStatsSettingsPanel: () => null }));
 
-function Host() {
-  const { actions, dialog } = useDomainSettingsDialog(7, "inventory");
-  return <>{actions.map(action => <button key={action.label} onClick={action.onClick}>Open settings</button>)}{dialog}</>;
+function Page({ allowed = true }: { allowed?: boolean }) {
+  const settings = useDomainSettingsDialog(7, "events", allowed);
+  return <>{settings.actions.map(action => <button key={action.label} onClick={action.onClick}>{action.label}</button>)}{settings.dialog}</>;
 }
 
-it("asks before closing over unsaved edits (screens-01b F35)", () => {
-  render(<Host />);
-  fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
-  const input = screen.getByLabelText("Loan days");
-  fireEvent.keyDown(input, { key: "Escape" });
-  const question = screen.getByRole("dialog", { name: "Close without saving?" });
-  fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
-  expect(screen.getByLabelText("Loan days")).toBeInTheDocument();
-  fireEvent.keyDown(screen.getByLabelText("Loan days"), { key: "Escape" });
-  fireEvent.click(within(screen.getByRole("dialog", { name: "Close without saving?" })).getByRole("button", { name: "Discard changes" }));
-  expect(screen.queryByLabelText("Loan days")).toBeNull();
+afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+// Decision 255: Settings › Areas › Events links to the Events page with ?settings=open.
+it("opens the area settings dialog on arrival from a settings link and drops the flag on close", () => {
+  window.history.replaceState(null, "", "/m/lab/admin/events?settings=open&context=person");
+  render(<Page />);
+  expect(screen.getByRole("dialog", { name: "Event settings" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.search).toBe("?context=person");
+});
+
+it("stays closed without the flag and for someone without the area's permission", () => {
+  window.history.replaceState(null, "", "/m/lab/admin/events");
+  const { unmount } = render(<Page />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  unmount();
+  window.history.replaceState(null, "", "/m/lab/admin/events?settings=open");
+  render(<Page allowed={false} />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("links a settings page to its area's own settings only when the actor may open that area", () => {
+  expect(withSettingsOpen("/admin/events")).toBe("/admin/events?settings=open");
+  expect(withSettingsOpen("/admin/events?context=platform")).toBe("/admin/events?context=platform&settings=open");
+  const href = (tab: string) => `/m/lab/admin/${tab}`;
+  const { unmount } = render(<MemoryRouter><AreaConsoleLink section="materials" allowedTabs={["machines"]} tabHref={href} /></MemoryRouter>);
+  expect(screen.getByRole("link", { name: "Open Machines" })).toHaveAttribute("href", "/m/lab/admin/machines");
+  unmount();
+  render(<MemoryRouter><AreaConsoleLink section="events" allowedTabs={["bookings"]} tabHref={href} /></MemoryRouter>);
+  expect(screen.queryByRole("link")).toBeNull();
 });

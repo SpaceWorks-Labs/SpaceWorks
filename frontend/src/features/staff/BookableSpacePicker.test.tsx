@@ -30,6 +30,9 @@ it("screens-01a F10: New booking finds a space past the first page by server sea
   fireEvent.focus(box);
   expect(await dialog.findByRole("option", { name: "Hall" })).toBeInTheDocument();
   expect(dialog.queryByRole("option", { name: "Old hall" })).toBeNull();
+  // screens-01a-r2 F5: the server leaves inactive spaces out, so 24 retired ones cannot hide the one in use.
+  expect(staffRequest).toHaveBeenCalledWith(expect.stringContaining("is_active=true"));
+  expect(dialog.getByText(/More spaces match than are listed/)).toBeInTheDocument();
   fireEvent.change(box, { target: { value: "Laser" } });
   fireEvent.mouseDown(await dialog.findByRole("option", { name: "Laser room" }));
   expect(await screen.findByText("Space 40 opened")).toBeInTheDocument();

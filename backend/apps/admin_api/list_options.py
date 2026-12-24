@@ -69,6 +69,16 @@ def choice_filter(params, name, choices):
     return value
 
 
+def boolean_filter(params, name):
+    """True, False, or None when the caller did not ask."""
+    raw = params.get(name, "")
+    if not raw:
+        return None
+    if raw not in {"true", "false"}:
+        raise ValidationError({name: gettext("Unsupported filter value.")})
+    return raw == "true"
+
+
 def paginated_response(request, view, rows, serialize):
     """The standard `{count, next, previous, results}` page of ``rows`` (line-operations-03-r2, decision 2096).
 

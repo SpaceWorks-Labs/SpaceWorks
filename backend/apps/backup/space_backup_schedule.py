@@ -28,9 +28,12 @@ FAILURE_ALERT_THRESHOLD = 3
 
 def due_spaces(now=None, limit=SPACES_PER_TICK):
     now = now or timezone.now()
+    since = now - NIGHTLY_INTERVAL
+    # An archive may wait a night before it is built, so its own age says nothing.
     recent = BackupArchive.objects.filter(
+        Q(created_at__gte=since) | Q(started_at__gte=since) | Q(completed_at__gte=since),
         scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace__isnull=False,
-        created_at__gte=now - NIGHTLY_INTERVAL, status__in=_COOLDOWN_STATES,
+        status__in=_COOLDOWN_STATES,
     ).values("makerspace_id")
     nightly = Q(backup_archives__trigger=BackupArchive.Trigger.NIGHTLY,
                 backup_archives__scope=BackupArchive.Scope.MAKERSPACE)

@@ -3,7 +3,8 @@
 * `raise_pledges_task` -- a bounded batch of pledges whose period is due raises its gift and
   charge (idempotent per period) and reminds the giver.
 * `remind_perks_task` -- sponsor perks due within a week and not fulfilled tell staff once.
-Both skip spaces whose switch is off, so switching off stops the jobs and keeps the data.
+Both skip spaces whose switch is off, so switching off stops the jobs and keeps the data, and
+closed (archived or paused) spaces, whose rows wait for reopening without filling the batch.
 """
 
 import logging
@@ -52,9 +53,12 @@ def _local_candidates(source, finder, limit):
     """Keep discovery and execution on the same tenant day, with one batch budget."""
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.makerspaces.servability import servable_queryset
 
     now, days = timezone.now(), {}
-    spaces = Makerspace.objects.filter(pk__in=live_space_ids(source)).only("pk", "timezone").order_by("pk")
+    # A closed space refuses the write, so its oldest due rows would come back and fill every batch.
+    spaces = servable_queryset(Makerspace.objects.filter(pk__in=live_space_ids(source))).only(
+        "pk", "timezone").order_by("pk")
     for space in spaces.iterator():
         bounded.check()
         today = to_local(space, now).date()

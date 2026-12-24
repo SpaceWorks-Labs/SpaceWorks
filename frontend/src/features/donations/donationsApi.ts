@@ -5,6 +5,7 @@ import type {
   GiftStatus as GiftStatusWire, Nonprofit as NonprofitWire, Offline as OfflineWire, OwnClaim,
   PledgeAction as PledgeActionWire, PledgeCreate, PledgeStatus as PledgeStatusWire,
 } from "../../generated/api";
+import { readSuccessBody } from "../../lib/api/responseBody";
 import type { Refine } from "../../lib/wireTypes";
 
 // The wire types of `apps/payments/donations/serializers_public.py`, taken from the generated schema (P2-F18).
@@ -51,10 +52,8 @@ export async function giverRequest<T>(path: string, init: RequestInit = {}): Pro
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
   const response = await fetch(`${API_V1_URL}${path}`, { ...init, headers });
-  if (response.status === 202 || response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new StructuredApiError(response.status, body, response.headers);
-  return body as T;
+  if (!response.ok) throw new StructuredApiError(response.status, await response.json().catch(() => ({})), response.headers);
+  return readSuccessBody<T>(response, init.method);
 }
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });

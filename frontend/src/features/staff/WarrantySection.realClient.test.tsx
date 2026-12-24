@@ -8,7 +8,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 it("an item without a warranty shows the empty form, not an error", async () => {
   // DRF renders `Response(None)` as a 200 with an empty body (user-journeys F5).
-  const fetcher = vi.fn(async () => new Response("", { status: 200 }));
+  const fetcher = vi.fn(async () => new Response("", { status: 200, headers: { "X-Request-ID": "ref-1234" } }));
   vi.stubGlobal("fetch", fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><WarrantySection hostKind="asset" hostId={5} /></QueryClientProvider>);

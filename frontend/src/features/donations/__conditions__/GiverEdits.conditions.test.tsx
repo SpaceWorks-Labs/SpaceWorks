@@ -29,7 +29,7 @@ vi.mock("../../members/calendarFeeds/MemberCalendarLinks", () => ({
   useSpaceSwitches: () => Object.assign((key: string) => ["finance.donations", "finance.recurring_donations"].includes(key), { known: true }) }));
 
 const fetchMock = vi.fn();
-const reply = (status: number, body: unknown) => Promise.resolve(new Response(status === 202 ? null : JSON.stringify(body), { status }));
+const reply = (status: number, body: unknown) => Promise.resolve(new Response(status === 202 ? null : JSON.stringify(body), { status, headers: { "X-Request-ID": "ref-1234" } }));
 const wrap = (node: ReactNode, path = "/x/tok", route = "/x/:token") => render(<MemoryRouter initialEntries={[path]}>
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
     <Routes><Route path={route} element={node} /></Routes></QueryClientProvider></MemoryRouter>);

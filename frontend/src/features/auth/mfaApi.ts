@@ -4,6 +4,7 @@ import type { FactorsEnum, LoginCodeResent, MFAChallengeResponse } from "../../g
 import { API_V1_URL } from "../../lib/api";
 import type { PasswordLoginResponse, StaffAuthUser } from "../../lib/api";
 import { apiError } from "../../lib/api/errors";
+import { readSuccessBody } from "../../lib/api/responseBody";
 
 /** The frozen `factors[]` vocabulary (`login_security_contract.FACTORS`), in the server's order. */
 export type MfaFactor = FactorsEnum;
@@ -26,12 +27,12 @@ export async function mfaRequest<T>(path: string, body: object, headers: Record<
     method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
     throw apiError(response.status, typeof data?.detail === "string" ? data : { ...data, detail: t`Unable to verify. Try again.` },
       response.headers);
   }
-  return data as T;
+  return readSuccessBody<T>(response, "POST");
 }
 
 /** `POST auth/login-code/resend` (S-B). */

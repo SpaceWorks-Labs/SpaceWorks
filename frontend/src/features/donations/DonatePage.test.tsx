@@ -39,7 +39,7 @@ function show(data: DonationPage = page) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<MemoryRouter><QueryClientProvider client={client}><DonatePage /></QueryClientProvider></MemoryRouter>);
 }
-const reply = (status: number, body: unknown) => Promise.resolve(new Response(status === 202 ? null : JSON.stringify(body), { status }));
+const reply = (status: number, body: unknown) => Promise.resolve(new Response(status === 202 ? null : JSON.stringify(body), { status, headers: { "X-Request-ID": "ref-1234" } }));
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);

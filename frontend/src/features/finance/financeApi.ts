@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 
 
 import { API_V1_URL, StructuredApiError, staffRequest } from "../../lib/api";
+import { readSuccessBody } from "../../lib/api/responseBody";
 import { paymentMethodLabel } from "../../lib/money";
 import { uploadToStorage } from "../../lib/storageUpload";
 import type { Paginated } from "../../lib/usePaginatedQuery";
@@ -149,9 +150,8 @@ export async function payLinkRequest<T>(path: string, init?: RequestInit): Promi
   const response = await fetch(`${API_V1_URL}/public/pay/${path}`, {
     ...init, headers: { "Content-Type": "application/json" },
   });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new StructuredApiError(response.status, body, response.headers);
-  return body as T;
+  if (!response.ok) throw new StructuredApiError(response.status, await response.json().catch(() => ({})), response.headers);
+  return readSuccessBody<T>(response, init?.method);
 }
 
 export function financeError(error: unknown) {

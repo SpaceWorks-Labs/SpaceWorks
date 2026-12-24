@@ -20,7 +20,7 @@ function Borrow() {
 }
 
 it("borrowing without an account says the code was sent after an empty 202", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 202 })));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 202, headers: { "X-Request-ID": "ref-1234" } })));
   show(<Borrow />);
   fireEvent.change(screen.getByLabelText("Email (staff only)"), { target: { value: "asha@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));

@@ -1,6 +1,16 @@
 {
     email "{$TLS_EMAIL}"
     skip_install_trust
+    # A request address can be a bearer link or hold a signed query: the error log never keeps it.
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>uri delete
+                request>headers>Referer delete
+            }
+        }
+    }
     import /etc/caddy/edge-trust/*.caddy
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}

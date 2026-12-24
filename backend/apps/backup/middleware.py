@@ -104,7 +104,19 @@ class DeploymentRecoveryGateMiddleware:
                 )
             )
             response = JsonResponse({"detail": detail, "code": f"deployment_{mode}"}, status=503)
-            return finalize_response(response)
+            response = finalize_response(response)
+        _redact_request_line(request)
+        return response
+
+
+def _redact_request_line(request):
+    """This gate answers before the middleware that keeps bearer paths out of the access log."""
+    from config.log_redaction import redact
+
+    for key in ("RAW_URI", "PATH_INFO"):
+        if request.META.get(key):
+            request.META[key] = redact(request.META[key])
+    request.path, request.path_info = redact(request.path), redact(request.path_info)
 
 
 def _managed_stream(content):

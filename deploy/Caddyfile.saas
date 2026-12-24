@@ -1,4 +1,14 @@
 {
+    # A request address can be a bearer link or hold a signed query: the error log never keeps it.
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>uri delete
+                request>headers>Referer delete
+            }
+        }
+    }
     # Permit certificates only for custom domains approved by the backend.
     on_demand_tls {
         ask http://backend:8000/api/v1/internal/tls-check

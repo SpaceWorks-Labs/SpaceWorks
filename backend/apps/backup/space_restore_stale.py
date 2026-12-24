@@ -17,6 +17,8 @@ from django.apps import apps
 from django.utils import timezone
 
 LIVE_REGISTRATION = ("pending_approval", "registered", "waitlisted")
+UNSENT = ("scheduled", "queued", "sending")
+CAMPAIGNS = {"events.EventBroadcast": ("event", "title"), "bookings.BookingBroadcast": ("space", "name")}
 
 
 @dataclass
@@ -24,15 +26,18 @@ class StaleRows:
     changes: dict = field(default_factory=lambda: defaultdict(dict))  # label -> pk -> fields
     tickets_cancelled: list = field(default_factory=list)
     promo_uses_kept: list = field(default_factory=list)
+    broadcasts_cancelled: list = field(default_factory=list)
 
     def report(self):
-        return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept}
+        return {"tickets_cancelled": self.tickets_cancelled, "promo_uses_kept": self.promo_uses_kept,
+                "broadcasts_cancelled": self.broadcasts_cancelled}
 
 
 def stale_rows(makerspace, archive):
     found = StaleRows()
     _refunded_tickets(makerspace, archive, found)
     _spent_codes(makerspace, archive, found)
+    _sent_broadcasts(makerspace, archive, found)
     return found
 
 
@@ -82,4 +87,26 @@ def _spent_codes(makerspace, archive, found):
                                       "uses": code.uses, "limit": limit})
 
 
-__all__ = ("StaleRows", "stale_rows")
+def _sent_broadcasts(makerspace, archive, found):
+    """The deliveries made since go with the live row, so nothing else would stop a second send."""
+    for label, (place, name) in CAMPAIGNS.items():
+        model = apps.get_model(label)
+        archived = {pk: row for pk, row in _fields(archive, label).items() if row["status"] in UNSENT}
+        if not archived:
+            continue
+        live = {row.pk: row for row in model._base_manager.filter(
+            makerspace_id=makerspace.pk, pk__in=list(archived)).select_related(place)}
+        for pk, row in sorted(archived.items()):
+            now = live.get(pk)
+            if row["status"] == "scheduled" and now and now.status == "scheduled" and now.version == int(row["version"]):
+                continue  # still waiting for its time, unchanged: nothing was sent
+            change = {"status": "cancelled", "completed_at": timezone.now().isoformat()}
+            if "available_at" in row:
+                change["available_at"] = None
+            found.changes[label][pk] = change
+            found.broadcasts_cancelled.append({
+                "pk": pk, "name": getattr(getattr(now, place), name) if now else "",
+                "written_at": row.get("created_at") or "", "backup": row["status"], "now": now.status if now else ""})
+
+
+__all__ = ("CAMPAIGNS", "StaleRows", "stale_rows")

@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.backup import space_restore_skips as skips
 from apps.backup import space_restore_stale as stale
-from apps.backup.space_restore_plan import SpaceArchive, file_name
+from apps.backup.space_restore_plan import SpaceArchive, file_name, restorable_labels
 
 SPACE = SimpleNamespace(pk=1)
 
@@ -76,6 +76,38 @@ def test_a_spent_promo_code_stays_spent(restore):
         (1, 0, 1, 1), (2, 2, 0, 5), (3, 1, 4, 4)]
 
 
+@pytest.mark.parametrize("label", sorted(stale.CAMPAIGNS))
+def test_a_broadcast_is_never_sent_twice(restore, label):
+    place, name = stale.CAMPAIGNS[label]
+
+    def live(pk, status, version=2):
+        return SimpleNamespace(pk=pk, status=status, version=version,
+                               **{place: SimpleNamespace(**{name: "Room"})})
+
+    fields = {"version": 2, "available_at": "2026-12-01T00:00:00Z"} if label == "events.EventBroadcast" else {}
+    archived = {pk: {"status": status, "created_at": "2026-11-30", **fields} for pk, status in
+                {1: "queued", 2: "sending", 3: "sent", 4: "draft", 5: "sending"}.items()}
+    rows = [live(1, "sent"), live(2, "sending"), live(3, "sent"), live(4, "sent")]  # 5 was deleted live
+    if fields:
+        archived.update({6: {"status": "scheduled", **fields}, 7: {"status": "scheduled", **fields},
+                         8: {"status": "scheduled", **fields}})
+        rows += [live(6, "sent", 3), live(7, "scheduled"), live(8, "scheduled", 4)]
+    report, back = restore(label, archived, rows)
+    stopped = [1, 2, 5, 6, 8] if fields else [1, 2, 5]
+    assert [pk for pk in archived if back[pk]["status"] == "cancelled"] == stopped
+    assert [row["pk"] for row in report["broadcasts_cancelled"]] == stopped
+    assert report["broadcasts_cancelled"][0] == {"pk": 1, "name": "Room", "written_at": "2026-11-30", "backup": "queued", "now": "sent"}
+    assert all(back[pk].get("available_at") is None for pk in stopped)
+
+
+def test_every_kind_of_campaign_is_covered():
+    """A model with a campaign's delivery cursor would send again after a restore."""
+    from apps.integrations.broadcasts_models import BroadcastCampaign
+
+    kinds = {model._meta.label for model in apps.get_models() if issubclass(model, BroadcastCampaign)}
+    assert kinds == set(stale.CAMPAIGNS) and kinds <= set(restorable_labels())
+
+
 @pytest.fixture
 def world(tmp_path):
     from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
@@ -116,3 +148,24 @@ def test_a_pause_stays_with_the_term_it_moves(world, ended):
     term.refresh_from_db()
     assert freeze.status == ("resumed" if ended else "active") and freeze.term_id == term.pk
     assert term.ends_at == now + timedelta(days=15 if ended else 10)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_spent_code_and_a_sent_booking_message_survive_the_round_trip(world):
+    from apps.events.models import Event, EventPromoCode
+    from tests.backup.test_person_projection import _restore
+
+    event = Event.objects.get(makerspace=world.space)
+    code = EventPromoCode.objects.create(makerspace=world.space, event=event, percent_off=50, max_uses=1)
+    space = apps.get_model("bookings.BookableSpace").objects.create(makerspace=world.space, name="Room")
+    message = apps.get_model("bookings.BookingBroadcast").objects.create(
+        makerspace=world.space, space=space, created_by=world.person, subject="Hi", body="Text", status="sending",
+        window_start=timezone.now(), window_end=timezone.now() + timedelta(hours=1))
+    archive = world.archive()
+    EventPromoCode.objects.filter(pk=code.pk).update(uses=1)
+    type(message).objects.filter(pk=message.pk).update(status="sent")
+    report = _restore(world.space, archive)
+    code.refresh_from_db()
+    message.refresh_from_db()
+    assert code.uses == 1 and message.status == "cancelled"
+    assert len(report["promo_uses_kept"]) == len(report["broadcasts_cancelled"]) == 1

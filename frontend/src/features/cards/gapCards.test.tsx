@@ -94,11 +94,11 @@ describe("JoinPage Saved-details prefill (P24)", () => {
     api.memberRequest.mockResolvedValue({ values: { college: "College of Engineering" } });
     renderAt("/o/guild/ids/student-id", "/o/:organizationSlug/ids/:programmeSlug", <JoinPage />);
     const button = await screen.findByRole("button", { name: "Fill from my Saved details" });
-    expect(api.memberRequest).not.toHaveBeenCalled();
+    expect(api.memberRequest.mock.calls.filter(([path]) => String(path).endsWith("/prefill"))).toEqual([]);
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByLabelText("College")).toHaveValue("College of Engineering"));
     expect(api.memberRequest).toHaveBeenCalledWith("/public/organizations/guild/id-programmes/student-id/prefill");
-    expect(screen.getByText(/Filled 1 answer/)).toBeVisible();
+    expect(screen.getByText(/Filled 1 answer/, { selector: "[role=status]:not(.sr-only)" })).toBeVisible();
   });
 
   it("hides the button when no question can be prefilled", async () => {

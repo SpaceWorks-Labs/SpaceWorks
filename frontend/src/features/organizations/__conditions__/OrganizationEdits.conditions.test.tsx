@@ -28,9 +28,10 @@ describe("asking to join an ID programme (JoinPage)", () => {
   };
   it("a required answer keeps Ask to join off until it is filled", async () => {
     show();
-    expect(await screen.findByRole("button", { name: "Ask to join" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Ask to join" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Ask to join" })).toHaveAccessibleDescription("Answer every question that isn't optional.");
     fireEvent.change(screen.getByLabelText(/Your school/), { target: { value: "Greenfield" } });
-    expect(screen.getByRole("button", { name: "Ask to join" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Ask to join" })).not.toHaveAttribute("aria-disabled", "true");
   });
   it("a refused request shows the server's sentence and keeps the typed answer", async () => {
     api.memberRequest.mockRejectedValue(apiError(409, { detail: "You already have a card in this programme." }));
@@ -46,7 +47,7 @@ describe("asking to join an ID programme (JoinPage)", () => {
     fireEvent.change(await screen.findByLabelText(/Your school/), { target: { value: "Greenfield" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask to join" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeDisabled());
-    expect(api.memberRequest).toHaveBeenCalledTimes(1);
+    expect(api.memberRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1); // the other call reads the account
   });
   it("a waiting, approved or closed state shows its own sentence and no form", async () => {
     show(programme({ state: "waiting" }));

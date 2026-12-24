@@ -6,7 +6,7 @@ import { activatePseudoLocale, pseudo } from '../../../test/pseudoLocale'
 
 const api = vi.hoisted(() => ({ getAccessToken: vi.fn(), refreshAccessToken: vi.fn(), publicV1Request: vi.fn(), memberRequest: vi.fn() }))
 vi.mock('../../../lib/api', async original => ({ ...await original<typeof import('../../../lib/api')>(), ...api }))
-vi.mock('../../members/MemberAuthPanel', () => ({ MemberAuthPanel: () => <p>Programme member sign-in panel</p> }))
+vi.mock('../../members/MemberAuthPanel', () => ({ MemberAuthPanel: ({ eyebrow, context }: { eyebrow?: string; context?: React.ReactNode }) => <div><p>Programme member sign-in panel</p><p>{eyebrow}</p>{context}</div> }))
 vi.mock('../../../components/photo-crop/PhotoPicker', () => ({ PhotoPicker: () => null }))
 import { JoinPage } from './JoinPage'
 import { StructuredApiError } from '../../../lib/api/errors'
@@ -74,12 +74,13 @@ it('joins once when the same form is submitted twice in one render', async () =>
   api.getAccessToken.mockReturnValue('person-session');
   api.publicV1Request.mockResolvedValueOnce({ ...programme, state: 'open' })
     .mockResolvedValue({ ...programme, state: 'waiting' });
-  api.memberRequest.mockResolvedValue({ state: 'waiting' });
+  api.memberRequest.mockImplementation(async (path: string) => path === '/auth/me' ? { email: 'asha@example.test' } : { state: 'waiting' });
   show();
-  const form = (await screen.findByRole('button', { name: 'Ask to join' })).closest('form')!;
+  await screen.findByRole('button', { name: 'Ask to join' });
+  const form = document.getElementById('programme-join-form')!;
   act(() => { fireEvent.submit(form); fireEvent.submit(form); });
   expect(await screen.findByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
-  expect(api.memberRequest).toHaveBeenCalledTimes(1);
+  expect(api.memberRequest.mock.calls.filter(([path]) => String(path).endsWith('/join'))).toHaveLength(1);
 });
 
 it('drops a cached join form when the programme becomes unavailable during submission', async () => {
@@ -91,4 +92,28 @@ it('drops a cached join form when the programme becomes unavailable during submi
   fireEvent.click(await screen.findByRole('button', { name: 'Ask to join' }));
   expect(await screen.findByRole('heading', { name: "We can't find this programme" })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Ask to join' })).toBeNull();
+});
+
+it('tells a signed-out person whose programme it is before they sign in (screens-08 F8)', async () => {
+  api.refreshAccessToken.mockResolvedValue(false);
+  api.publicV1Request.mockResolvedValue({ ...programme, description: 'Cards for the robotics lab', state: 'signed_out' });
+  show();
+  expect(await screen.findByText('Synthetic organization')).toBeVisible();
+  expect(screen.getByText('Synthetic programme')).toBeVisible();
+  expect(screen.getByText('Cards for the robotics lab')).toBeVisible();
+});
+
+it('names the account and says why the request cannot be sent yet (screens-08 F8)', async () => {
+  api.getAccessToken.mockReturnValue('person-session');
+  api.publicV1Request.mockResolvedValue({ ...programme, state: 'open',
+    questions: [{ key: 'year', label: 'Year', type: 'text', required: true }] });
+  api.memberRequest.mockImplementation(async (path: string) => path === '/auth/me' ? { email: 'asha@example.test' } : { state: 'waiting' });
+  show();
+  expect(await screen.findByText('Signed in as asha@example.test')).toBeVisible();
+  const ask = screen.getByRole('button', { name: 'Ask to join' });
+  expect(ask).toHaveAttribute('aria-disabled', 'true');
+  expect(ask).toHaveAccessibleDescription("Answer every question that isn't optional.");
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2' } });
+  fireEvent.click(ask);
+  await waitFor(() => expect(api.memberRequest.mock.calls.filter(([path]) => String(path).endsWith('/join'))).toHaveLength(1));
 });

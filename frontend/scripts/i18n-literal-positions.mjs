@@ -163,6 +163,7 @@ const isToken = (text) => /^\{[^}]*\}+$/.test(text.trim());
 /**
  * line-web-placeholders-r2 F4: words written straight into a `ph()` value reach every language in English. The
  * enclosing `t` marks the sentence, not the value. Text in a nested message, a comparison or a lookup is not shown.
+ * r3 F3: a value named first (a `const` holding "3 left", then a `t` that uses it) is followed one step to its `const`.
  */
 export function placeholderWords(sourceFile) {
   const found = [];
@@ -176,12 +177,39 @@ export function placeholderWords(sourceFile) {
     if (ts.isTemplateExpression(node) && words([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("0"))) found.push(node);
     ts.forEachChild(node, value);
   };
+  /** The strings an expression can turn into: both sides of a choice or a join, never what a call was given. */
+  const shown = (node) => {
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) shown(node.expression);
+    else if (ts.isConditionalExpression(node)) { shown(node.whenTrue); shown(node.whenFalse); }
+    else if (ts.isBinaryExpression(node) && ["+", "||", "??", "&&"].includes(node.operatorToken.getText(sourceFile))) { shown(node.left); shown(node.right); }
+    else if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) value(node);
+  };
+  const local = (expr) => {
+    while (ts.isParenthesizedExpression(expr) || ts.isNonNullExpression(expr)) expr = expr.expression;
+    if (!ts.isIdentifier(expr)) return;
+    for (let scope = expr.parent; scope; scope = scope.parent) {
+      if (ts.isFunctionLike(scope) && scope.parameters.some((parameter) => parameter.name.getText(sourceFile) === expr.text)) return;
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+      const declared = scope.statements.filter(ts.isVariableStatement).flatMap((statement) => [...statement.declarationList.declarations])
+        .find((declaration) => name(declaration.name) === expr.text);
+      if (declared) { if (declared.initializer) shown(declared.initializer); return; }
+    }
+  };
   const visit = (node) => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "ph" && node.arguments[0]) value(node.arguments[0]);
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "ph" && node.arguments[0]) {
+      value(node.arguments[0]);
+      if (ts.isObjectLiteralExpression(node.arguments[0])) node.arguments[0].properties.forEach((property) => {
+        if (ts.isPropertyAssignment(property)) local(property.initializer);
+        else if (ts.isShorthandPropertyAssignment(property)) local(property.name);
+      });
+    }
+    if (ts.isTaggedTemplateExpression(node) && MARKER_TAGS.has(name(node.tag)) && ts.isTemplateExpression(node.template)) {
+      node.template.templateSpans.forEach((span) => local(span.expression));
+    }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return found;
+  return [...new Set(found)];
 }
 
 /** Findings for one file: `[{ line, category }]` of unmarked, unignored copy. */

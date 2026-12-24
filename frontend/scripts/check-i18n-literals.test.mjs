@@ -75,6 +75,17 @@ test("English words handed in as a placeholder value are found (line-web-placeho
   assert.deepEqual(found, [1, 2, 3, 3].map(line => ({ line, category: "placeholder" })));
 });
 
+test("English words that reach a sentence through a local are found (line-web-placeholders-r3 F3)", () => {
+  const found = scan(`function label(v) {
+      const count = v.n ? \` · ${"${v.n}"} left\` : "";
+      const who = v.name || "One item";
+      const key = v.kind === "Space Fee" ? v.a : v.b;
+      const safe = v.name || t\`Someone\`;
+      return [t\`Low${"${count}"}\`, t\`${"${ph({ who })}"} is gone\`, t\`${"${key}"} by ${"${safe}"}\`, rows.map((who) => t\`Hello ${"${who}"}\`)];
+    }`);
+  assert.deepEqual(found, [2, 3].map(line => ({ line, category: "placeholder" })));
+});
+
 test("marked, code-like and reasoned literals pass", () => {
   const found = scan(`import { t } from "@lingui/core/macro";
     export const A = () => <div aria-label={t\`Close dialog\`} className="flex gap-2"><p>{t\`Save\`}</p></div>;

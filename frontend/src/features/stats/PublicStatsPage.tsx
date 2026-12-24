@@ -29,7 +29,7 @@ export function PublicStatsPage() {
     bootstrap?.branding.display_name ||
     bootstrap?.makerspace.name ||
     formatSlug(makerspaceSlug) ||
-    "Makerspace";
+    t`Makerspace`;
   const stats = statsQuery.data;
   const stale = refreshFailedCallout(statsQuery);
 

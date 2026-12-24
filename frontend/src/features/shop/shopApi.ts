@@ -1,5 +1,5 @@
 import { formatMoney } from "../../lib/money";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type {
   ShopBuyerOrder as GeneratedBuyerOrder, ShopLineInput, ShopOrderCreate, ShopOrderPlaced, ShopPublicProduct, ShopPublicVariant, ShopQuote,
   ShopCheckoutRestart, ShopSummary,
@@ -82,9 +82,10 @@ type Tone = "success" | "warn" | "danger" | "neutral" | "info";
 /** "In stock / Low / Sold out"; an exact count only when the product opted in and the server sent one. */
 export function stockLabel(variant: Pick<ShopPublicVariant, "sold_out" | "stock_label" | "stock_count">): { label: string; tone: Tone } | null {
   if (variant.sold_out || variant.stock_label === "sold_out") return { label: t`Sold out`, tone: "danger" };
-  const count = variant.stock_count !== null && variant.stock_count !== undefined ? ` · ${variant.stock_count} left` : "";
-  if (variant.stock_label === "low") return { label: t`Low${count}`, tone: "warn" };
-  if (variant.stock_label === "in_stock") return { label: t`In stock${count}`, tone: "success" };
+  const stockCount = variant.stock_count;
+  const counted = stockCount !== null && stockCount !== undefined;
+  if (variant.stock_label === "low") return { label: counted ? t`Low · ${ph({ stockCount })} left` : t`Low`, tone: "warn" };
+  if (variant.stock_label === "in_stock") return { label: counted ? t`In stock · ${ph({ stockCount })} left` : t`In stock`, tone: "success" };
   return null;
 }
 
@@ -123,7 +124,8 @@ export function shopErrorMessage(error: unknown, labelFor?: (variantId: number) 
   }
   if (error.code === "out_of_stock") {
     const available = Number(error.body.available ?? 0);
-    const name = labelFor?.(Number(error.body.variant_id)) || "One item";
+    const name = labelFor?.(Number(error.body.variant_id));
+    if (!name) return available > 0 ? t`One item: only ${available} left. Lower the quantity and try again.` : t`One item has just sold out.`;
     return available > 0 ? t`${name}: only ${available} left. Lower the quantity and try again.` : t`${name} has just sold out.`;
   }
   return (error.code && MESSAGES[error.code]) || error.detail || error.message;

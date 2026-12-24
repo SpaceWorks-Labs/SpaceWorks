@@ -33,7 +33,7 @@ export function PublicStatsTvPage() {
   const bootstrapQuery = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
-  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
+  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
   const logo = bootstrap?.branding.logo_url || bootstrap?.makerspace.logo_url;
   const stats = query.data;
   useEffect(() => { setRefresh(stats ? (stats.tv.enabled ? stats.tv.refresh_seconds : undefined) : 60); }, [stats]);

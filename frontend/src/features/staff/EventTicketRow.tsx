@@ -47,7 +47,7 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
     update.mutate({ id: row.id, patch }, { onSuccess: () => setEditing(false) });
   };
   const deactivate = () => update.mutate({ id: row.id, patch: { is_active: false } }, { onSuccess: () => remove.reset() });
-  const name = row.name || `Ticket ${row.id}`;
+  const name = row.name || t`Ticket ${ph({ ticketId: row.id })}`;
   return <li className="grid min-w-0 gap-3 rounded-2xl border border-line bg-panel p-4">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><p className="title-section break-words">{row.name}</p>

@@ -4,8 +4,9 @@ from django.utils import timezone
 from django.db.models import Q
 from datetime import timedelta
 from apps.audit.services import record
-from apps.events.tasks_retention import _retention_event
+from apps.events.tasks_retention import _retention_event, require_retention_ready
 from apps.makerspaces.limits_usage import release_storage_locked
+from apps.tenant_migration.gate_locks import shared_boundary
 from .print_models import BadgePrintJob, BadgePrintResource
 from . import print_storage
 
@@ -26,11 +27,13 @@ def cleanup_job(job_id, *, force=False):
     # Repeat deletion on later passes to catch a bounded storage write which was
     # already in flight when cancellation won. Quota is still freed only once.
     rows = list(job.resources.all())
-    for row in rows:
-        if row.object_key:
-            print_storage.delete(row.object_key)
-    if job.object_key:
-        print_storage.delete(job.object_key)
+    with shared_boundary(event.makerspace_id):  # a backup or move never starts while bytes go
+        require_retention_ready(event.makerspace_id)
+        for row in rows:
+            if row.object_key:
+                print_storage.delete(row.object_key)
+        if job.object_key:
+            print_storage.delete(job.object_key)
     with _retention_event(job.event_id) as event:
         locked = BadgePrintJob.objects.select_for_update().get(pk=job.pk)
         for resource in BadgePrintResource.objects.select_for_update().filter(job=locked, cleaned_at__isnull=True):

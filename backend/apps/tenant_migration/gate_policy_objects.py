@@ -12,7 +12,27 @@ LIFECYCLE_EXEMPTIONS = {
 
 OBJECT_MUTATION_PARTICIPANTS = {
     "apps.bookings.services_gallery.presign_photo": "Called by the tenant-resolved gallery upload route behind the authenticated source-gate assertion.",
-    "apps.bookings.services_gallery.cleanup_unattached": "Failed gallery attachment cleanup runs inside the tenant-resolved photo route's source-gate boundary.",
+    "apps.bookings.services_images.cleanup_unattached_space_image": (
+        "Failed image and gallery attachment cleanup runs only in the space image and photo routes, "
+        "whose tenant write boundary the middleware holds for the whole request."
+    ),
+    "apps.bookings.services_images.set_space_image": "Runs inside the tenant-resolved space image route; the replaced image is released after commit.",
+    "apps.bookings.services_images.remove_space_image": "Runs inside the tenant-resolved space image route; the image is released after commit.",
+    "apps.inventory.public_image_promotion._discard_staging": (
+        "Part of the public image finalize primitive: drops the staging copy it just promoted or refused, for the image routes and jobs declared here."
+    ),
+    "apps.makerspaces.resource_clone.AssetCopies.copy_image": "Runs only inside a domain clone command, which holds its tenants' boundary around the copies.",
+    "apps.admin_api.bulk_import_apply._account_for_image": (
+        "Runs only inside apply_import: the tenant-resolved import route, the import job under its space's gate, and the control-plane import under the unscoped writer gate."
+    ),
+    "apps.accounts.profile_photo_sweep.sweep_staged_profile_uploads": (
+        "Account-global staging uploads older than a day; the account namespace is never part of a tenant copy."
+    ),
+    "apps.evidence.receipt_recovery.settle_stuck_receipts": "Runs only inside the retention sweep, which holds one space's gate at a time.",
+    "apps.evidence.receipt_recovery._file_is_there": "Runs only inside settle_stuck_receipts, under the retention sweep's gate for that space.",
+    "apps.events.submissions.storage_cleanup.delete_keys": (
+        "Every caller holds the space's shared boundary around it: submission jobs and receipts, staged-form retention, and certificate print cleanup and custody."
+    ),
     "apps.bookings.services_gallery.delete_photo": "Photo removal and post-commit storage release run through the tenant-resolved gallery route.",
     "apps.makerspaces.website_assets.delete_object": "Private website rollback/replacement cleanup belongs to the tenant-resolved durable website transaction or post-commit cleanup.",
     "apps.makerspaces.website_assets.copy_object": "Called only by an authorized domain clone/COW adapter inside clone_transaction and its tenant source gate.",

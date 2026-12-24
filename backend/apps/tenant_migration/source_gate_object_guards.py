@@ -17,6 +17,7 @@ from .source_gate_ast import (
     parents as _parents,
     relative as _relative,
     storage_imports as _storage_imports,
+    storage_parameters as _storage_parameters,
     trees as _trees,
 )
 
@@ -56,7 +57,8 @@ def discover_object_mutations(apps_dir=APPS_DIR):
         storage_aliases, direct_names = _storage_imports(tree)
         parents = _parents(tree)
         for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
-            if not _is_object_mutation(call, storage_aliases, direct_names):
+            injected = _storage_parameters(call, parents)
+            if not _is_object_mutation(call, storage_aliases | injected, direct_names):
                 continue
             owner = _owner(call, parents)
             if owner is None:

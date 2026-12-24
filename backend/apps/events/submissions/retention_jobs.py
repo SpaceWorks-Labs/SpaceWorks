@@ -5,7 +5,8 @@ from uuid import uuid4
 from django.utils import timezone
 
 from apps.audit.services import record
-from apps.events.tasks_retention import _retention_event
+from apps.events.tasks_retention import _retention_event, require_retention_ready
+from apps.tenant_migration.gate_locks import shared_boundary
 from .asset_workflow import model_for
 from .errors import SubmissionError
 from .models_assets import SubmissionAssetWork, EventAssetObligation
@@ -44,7 +45,11 @@ def cleanup_asset(*, asset_id, participant, storage):
         keys = [asset.staging_key, asset.verification_key]
         if not temporary:
             keys.append(asset.object_key)
-        tallies = delete_keys(storage, keys) or {}
+        # The row steps above and below each take the source gate; the bytes need it too, or a backup or move that
+        # starts in between would copy a space whose files are disappearing.
+        with shared_boundary(event.makerspace_id):
+            require_retention_ready(event.makerspace_id)
+            tallies = delete_keys(storage, keys) or {}
     except SubmissionError:
         code = "storage_cleanup_pending"
     with _retention_event(original.event_id) as event:

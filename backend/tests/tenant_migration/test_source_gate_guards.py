@@ -194,3 +194,55 @@ def test_http_guard_rejects_mutating_custom_authenticator(tmp_path):
 
     with pytest.raises(SourceGateCoverageError, match="overrides"):
         validate_authenticated_http_boundary(tmp_path, SourceGateCoverageError)
+
+
+def test_unattached_space_image_cleanup_runs_only_inside_tenant_resolved_routes():
+    """The object registry vouches for this function, so its callers must stay behind the middleware's boundary."""
+    from apps.makerspaces.origin_scope_routes_catalog import MODEL_LOOKUPS
+    from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS
+    from apps.tenant_migration.middleware import SELF_LOCKING_HTTP_ROUTES
+    from apps.tenant_migration.source_gate_ast import APPS_DIR
+
+    callers = {
+        path.relative_to(APPS_DIR).as_posix() for path in Path(APPS_DIR).rglob("*.py")
+        if "cleanup_unattached_space_image(" in path.read_text(encoding="utf-8-sig")
+    }
+    assert callers == {
+        "bookings/services_images.py", "bookings/views_admin_space_detail.py", "bookings/views_gallery.py",
+    }
+    for route in ("admin-bookable-space-image-finalize", "admin-bookable-space-photos"):
+        assert MODEL_LOOKUPS[route] == ("bookings.BookableSpace", "makerspace_id")
+        assert route not in HTTP_EXEMPTIONS and route not in SELF_LOCKING_HTTP_ROUTES
+
+
+def test_a_storage_module_handed_in_as_an_argument_is_still_seen(tmp_path):
+    """The clean-up of a refused space image takes its storage as an argument, and the guard could not see it."""
+    module = tmp_path / "demo"
+    module.mkdir()
+    (module / "services.py").write_text(
+        "def seen(key, *, storage):\n    storage.delete_object(key)\n\n\n"
+        "def nested(storage):\n    def run(key):\n        storage.delete_object(key)\n    return run\n\n\n"
+        "def unrelated(key, *, basket):\n    basket.delete_object(key)\n", encoding="utf-8")
+    from apps.tenant_migration.source_gate_object_guards import discover_object_mutations
+
+    found = {entry.target.rsplit("services.", 1)[-1] for entry in discover_object_mutations(tmp_path)}
+    assert found == {"seen", "nested.run"}
+
+
+@pytest.mark.parametrize("module", ["retention_jobs", "asset_jobs", "print_cleanup"])
+def test_a_clean_up_between_two_row_steps_holds_the_gate_around_the_bytes(module):
+    """Rows are locked before and after the storage call, not during it: a freeze could start in between."""
+    import ast
+    import inspect
+    from importlib import import_module
+
+    package = "certificates" if module == "print_cleanup" else "submissions"
+    tree = ast.parse(inspect.getsource(import_module(f"apps.events.{package}.{module}")))
+
+    def deletes(node):
+        return [call for call in ast.walk(node) if isinstance(call, ast.Call)
+                and ast.unparse(call.func) in {"delete_keys", "print_storage.delete"}]
+
+    held = [call for block in ast.walk(tree) if isinstance(block, ast.With)
+            and any("shared_boundary(" in ast.unparse(item.context_expr) for item in block.items) for call in deletes(block)]
+    assert deletes(tree) and len(held) == len(deletes(tree))

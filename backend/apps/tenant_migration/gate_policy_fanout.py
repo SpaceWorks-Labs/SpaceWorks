@@ -5,6 +5,8 @@ from .gate_policy_replay import REPLAY_FANOUT_PARTICIPANTS
 
 
 FANOUT_GATE_PARTICIPANTS = {
+    "apps.accounts.repeating_ends.end_for_deleted_accounts": "Ends a deleted account's pledges and schedules per tenant.",
+    "apps.card_designs.erasure_backfill.clean_erased_accounts": "Removes an erased account's card details per tenant.",
     "apps.admin_api.tasks.purge_expired_import_payloads": "Expired bulk-import payloads are cleared per tenant.",
     "apps.card_designs.staff_card_hooks.retry_staff_card_revocations": "Resume failed staff-card revocations per tenant.",
     "apps.card_designs.tasks.resume_card_jobs": "Resume batches and expire card-job output per tenant.",

@@ -204,7 +204,11 @@ class AssetJob:
         # A staging POST can recreate bytes until its final signature expires.
         if timezone.now() < asset.last_activity_at + timedelta(minutes=16):
             raise SubmissionError("write_grant_still_live", 503)
-        delete_keys(self.storage, keys)
+        from apps.events.tasks_retention import require_retention_ready
+        from apps.tenant_migration.gate_locks import shared_boundary
+        with shared_boundary(asset.event.makerspace_id):  # a backup or move never starts while bytes go
+            require_retention_ready(asset.event.makerspace_id)
+            delete_keys(self.storage, keys)
         def cleaned(a, w, ctx):
             usage = usage_locked(ctx)
             released = a.reserved_bytes + (a.charged_bytes if not temporary_only else 0)

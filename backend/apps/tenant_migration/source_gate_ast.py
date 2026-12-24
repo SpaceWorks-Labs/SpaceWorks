@@ -141,6 +141,20 @@ def all_functions(apps_dir):
     return result
 
 
+STORAGE_MODULE_NAMES = frozenset({"storage", "public_image_storage", "service_storage"})
+
+
+def storage_parameters(node, parent_map):
+    """Storage modules a caller hands to the enclosing function(s): a mutation through one counts the same."""
+    found = set()
+    while node in parent_map:
+        node = parent_map[node]
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            arguments = node.args
+            found |= {item.arg for item in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)}
+    return found & STORAGE_MODULE_NAMES
+
+
 def storage_imports(tree):
     modules, direct = set(), set()
     for node in ast.walk(tree):
@@ -148,7 +162,7 @@ def storage_imports(tree):
             source = node.module or ""
             for item in node.names:
                 local = item.asname or item.name
-                if item.name in {"storage", "public_image_storage", "service_storage"}:
+                if item.name in STORAGE_MODULE_NAMES:
                     modules.add(local)
                 if "storage" in source and item.name in OBJECT_MUTATION_NAMES:
                     direct.add(local)

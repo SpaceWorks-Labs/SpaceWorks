@@ -5,6 +5,7 @@ import logging
 from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.events import unit_scope
 from apps.audit.services import record
 from apps.events.credentials.errors import ProgrammeConflict
 
@@ -19,7 +20,7 @@ def _locked(event, actor):
     return design_lock(event, actor)
 
 
-def _member(event, member_id):
+def _member(event, member_id, actor):
     if member_id is None:
         return None
     from apps.accounts.models import User
@@ -30,6 +31,7 @@ def _member(event, member_id):
     if user is None or not MakerspaceMembership.objects.filter(
             user=user, makerspace_id=event.makerspace_id, status="active").exists():
         raise ValidationError({"member_id": gettext("Choose an active account of this space.")})
+    unit_scope.require(actor, event.makerspace_id, user.pk)  # decision 2237
     return user
 
 
@@ -47,7 +49,7 @@ def _signature(event, artwork_id):
 def save_signatory(event, *, actor, slot, name, title="", member_id=None, signature_artwork_id=None):
     from .signatory_models import EventCertificateSignatory
     event = _locked(event, actor)
-    member, signature = _member(event, member_id), _signature(event, signature_artwork_id)
+    member, signature = _member(event, member_id, actor), _signature(event, signature_artwork_id)
     row = EventCertificateSignatory.objects.select_for_update().filter(event=event, slot=slot).first()
     values = {"name": name.strip(), "title": title.strip(), "member_id": member.pk if member else None,
               "signature_id": signature.pk if signature else None}

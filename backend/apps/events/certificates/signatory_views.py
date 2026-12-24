@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.events.judging.people_names import with_people
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.credentials.views import ERRORS
 from apps.events.profile_photos.views import private
@@ -32,15 +33,17 @@ def _event(request, pk):
     return event
 
 
-def state(event):
+def state(event, actor):
     from .signatory_models import EventCertificateSignatory
     rows = EventCertificateSignatory.objects.select_related("member").filter(event=event)
     designs = [design for design in current_designs(event) if design_status(event, design)]
-    return {"approval_required": approval_required(event), "signatories": [{
+    signatories = [{
         "id": row.pk, "slot": row.slot, "name": row.name, "title": row.title, "member_id": row.member_id,
-        "member_name": (row.member.display_name or row.member.get_full_name() or row.member.username)
-        if row.member_id else None, "signature_artwork_id": row.signature_id, "version": row.version}
-        for row in rows], "designs": [{
+        "signature_artwork_id": row.signature_id, "version": row.version} for row in rows]
+    with_people(signatories, actor=actor, event=event, fields={"member_id": "member_name"})  # blank outside the unit
+    for value in signatories:
+        value["member_name"] = value["member_name"] if value["member_id"] else None
+    return {"approval_required": approval_required(event), "signatories": signatories, "designs": [{
         "template_revision_id": design.pk, "certificate_kind": design.certificate_kind,
         "slots": design_status(event, design), "released": released(event, design)} for design in designs]}
 
@@ -50,7 +53,7 @@ class SignatoryListView(APIView):
 
     def _respond(self, request, event, status=200):
         context = {"request": request, "makerspace_id": event.makerspace_id}
-        return private(Response(CertificateSignatoryStateSerializer(state(event), context=context).data, status=status))
+        return private(Response(CertificateSignatoryStateSerializer(state(event, request.user), context=context).data, status=status))
 
     @extend_schema(summary="List certificate signatories and approvals",
                    tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS},

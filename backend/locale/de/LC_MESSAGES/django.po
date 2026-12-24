@@ -28865,3 +28865,12 @@ msgstr "Der Bildspeicher ist vorübergehend nicht verfügbar."
 
 msgid "The image is missing or exceeds the allowed size."
 msgstr "Das Bild fehlt oder überschreitet die erlaubte Größe."
+
+msgid "{makerspace.name}: your consent as a guardian is needed. Please sign in to read and sign it."
+msgstr "{makerspace.name}: Deine Zustimmung als Erziehungsberechtigte Person wird benötigt. Bitte melde dich an, um sie zu lesen und zu unterschreiben."
+
+msgid "Member report"
+msgstr "Angabe des Mitglieds"
+
+msgid "Waiting to be sent"
+msgstr "Wartet auf den Versand"

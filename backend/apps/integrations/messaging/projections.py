@@ -144,6 +144,9 @@ SMS_GENERIC_UPDATE = gettext_noop("{makerspace.name}: there is an update. Please
 SMS_EVENT_TEXTS = {
     ("hardware_requests", "accepted"): gettext_noop("{makerspace.name}: hardware requests accepted. Please check your account."),
     ("bookings", "confirmed"): gettext_noop("{makerspace.name}: bookings confirmed. Please check your account."),
+    # A guardian may know nothing else of the space: the text says why it reached them (never the minor).
+    ("members", "guardian_consent_requested"): gettext_noop(
+        "{makerspace.name}: your consent as a guardian is needed. Please sign in to read and sign it."),
 }
 SMS_DEFAULT_TEXTS = {
     key: SMS_EVENT_TEXTS.get(key[:2], SMS_UPDATE if key[0] in SMS_FAMILY_LABELS else SMS_GENERIC_UPDATE)

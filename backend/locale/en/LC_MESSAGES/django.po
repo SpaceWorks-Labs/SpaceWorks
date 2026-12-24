@@ -31693,6 +31693,9 @@ msgstr ""
 msgid "Sign in once"
 msgstr ""
 
+msgid "{makerspace.name}: your consent as a guardian is needed. Please sign in to read and sign it."
+msgstr ""
+
 msgid "Member report"
 msgstr ""
 

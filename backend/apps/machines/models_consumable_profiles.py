@@ -13,6 +13,7 @@ No user FKs: who wrote what is in the audit log, so account merges have nothing 
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext_lazy
 
 from apps.payments.money_model import MoneyDecimalField
 
@@ -75,7 +76,7 @@ class ServiceRequestConsumableUsage(models.Model):
         ESTIMATE = "estimate", "Estimate"
         ACTUAL = "actual", "Actual"
         # Decision 2193: what a member says they used; draws no stock and sets no price.
-        CLAIM = "claim", "Member report"
+        CLAIM = "claim", gettext_lazy("Member report")
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.PROTECT, related_name="+")
     service_request = models.ForeignKey("machines.MachineServiceRequest", on_delete=models.PROTECT,

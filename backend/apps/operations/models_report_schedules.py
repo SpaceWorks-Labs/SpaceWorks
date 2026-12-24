@@ -7,7 +7,7 @@ every channel accepted the link, and when the link (and the object) expire. Deli
 carry bytes into chat channels; they carry a short-lived signed download URL.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 import calendar
 from datetime import timedelta
 
@@ -115,7 +115,7 @@ class ReportSchedule(models.Model):
 
 class ReportDelivery(models.Model):
     class Status(models.TextChoices):
-        WAITING = "waiting", "Waiting to be sent"  # a mail has no answer yet, e.g. held for quiet hours
+        WAITING = "waiting", gettext_lazy("Waiting to be sent")  # a mail has no answer yet, e.g. held for quiet hours
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
 

@@ -160,11 +160,17 @@ def _require_unit(actor, event, prepared, subjects):
         raise NotFound()
 
 
-def attended_subjects(event_id, member_ids=None):
+def attended_rows(event_id, member_ids=None):
+    """Attended registrations a certificate can name, narrowed to `member_ids` when the actor has a unit limit."""
     from apps.events.models_registration import EventRegistration
     rows = EventRegistration.objects.filter(event_id=event_id, status="attended", member__isnull=False)
     if member_ids is not None:
         rows = rows.filter(member_id__in=member_ids)
+    return rows
+
+
+def attended_subjects(event_id, member_ids=None):
+    rows = attended_rows(event_id, member_ids)
     return [{"subject_kind": "registration", "subject_id": pk, "kind": "attendance"}
             for pk in rows.order_by("pk").values_list("pk", flat=True)[:MAX_BATCH+1]]
 

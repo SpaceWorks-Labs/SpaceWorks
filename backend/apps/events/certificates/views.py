@@ -29,9 +29,8 @@ class CertificateEligibilityView(APIView):
     @extend_schema(summary="Count eligible event attendees",
                    tags=["Event certificates"], responses={200: CertificateEligibilitySerializer, **ERRORS})
     def get(self, request, pk):
-        from apps.events.models_registration import EventRegistration
         event = event_authority.get_event(request.user, pk, None)
-        count = EventRegistration.objects.filter(event=event, status="attended", member__isnull=False).count()
+        count = batches.attended_rows(event.pk, unit_scope.allowed_ids(request.user, event.makerspace_id)).count()
         return private(Response({"eligible_count": count, "event_version": event.version,
             "disclosure": "Public verification publishes only the event title, date and valid or revoked status."}))
 

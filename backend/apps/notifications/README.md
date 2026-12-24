@@ -15,24 +15,25 @@ Entry points for other apps: `emit.emit_notification`.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/notifications/inbox/{makerspace_id}/{pk}` | 4 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | `MANAGE_MEMBERS` |
-| `/api/v1/member/makerspaces/{makerspace_id}/space-notices` | 3 | no staff action named in the view |
-| `/api/v1/public/{makerspace_slug}/notices` | 2 | no staff action named in the view |
-| `/api/v1/notifications/announcements/{makerspace_id}` | 1 | no staff action named in the view |
-| `/api/v1/notifications/broadcasts/{makerspace_id}` | 1 | `MANAGE_MEMBERS` |
-| `/api/v1/notifications/broadcasts/{makerspace_id}/history` | 1 | `MANAGE_MEMBERS` |
-| `/api/v1/notifications/broadcasts/{makerspace_id}/recipient-preview` | 1 | `MANAGE_MEMBERS` |
-| `/api/v1/notifications/browser-alerts` | 1 | no staff action named in the view |
-| `/api/v1/notifications/browser-alerts/{makerspace_id}` | 1 | no staff action named in the view |
-| `/api/v1/notifications/browser-firebase` | 1 | no staff action named in the view |
-| `/api/v1/notifications/browser-firebase/{makerspace_id}/challenge` | 1 | no staff action named in the view |
+| `/api/v1/notifications/inbox/{makerspace_id}/{pk}` | 4 | signed-in person |
+| `/api/v1/admin/makerspaces/{makerspace_id}/space-notices` | 3 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/space-notices` | 3 | signed-in person |
+| `/api/v1/public/{makerspace_slug}/notices` | 2 | public |
+| `/api/v1/notifications/announcements/{makerspace_id}` | 1 | signed-in person |
+| `/api/v1/notifications/broadcasts/{makerspace_id}` | 1 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/notifications/broadcasts/{makerspace_id}/history` | 1 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/notifications/broadcasts/{makerspace_id}/recipient-preview` | 1 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/notifications/browser-alerts` | 1 | signed-in person |
+| `/api/v1/notifications/browser-alerts/{makerspace_id}` | 1 | signed-in person |
+| `/api/v1/notifications/browser-firebase` | 1 | signed-in person |
+| `/api/v1/notifications/browser-firebase/{makerspace_id}/challenge` | 1 | signed-in person |
 
 13 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

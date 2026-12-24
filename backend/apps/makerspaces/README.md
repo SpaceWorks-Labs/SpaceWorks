@@ -16,24 +16,25 @@ models in all; these are the ones other tables refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/makerspaces/{makerspace_id}/admission` | 10 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{pk}/public-page` | 9 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}/public-page` | 9 | no staff action named in the view |
-| `/api/v1/member/makerspaces/{makerspace_id}/profile` | 8 | no staff action named in the view |
-| `/api/v1/member/profile` | 6 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/lost-found` | 5 | `MANAGE_MEMBERS` |
-| `/api/v1/member/makerspaces/{makerspace_id}/account` | 5 | `MANAGE_MAKERSPACE` |
-| `/api/v1/public/profiles` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/member-cards` | 4 | `MANAGE_MEMBER_CARDS`, `SCAN_MEMBER_CARDS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/showcase` | 4 | no staff action named in the view |
-| `/api/v1/member/makerspaces/{makerspace_id}/guest-passes` | 4 | no staff action named in the view |
-| `/api/v1/member/makerspaces/{makerspace_id}/member-card` | 4 | no staff action named in the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/admission` | 10 | signed-in person |
+| `/api/v1/admin/makerspaces/{pk}/public-page` | 9 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/public-page` | 9 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/profile` | 8 | signed-in person |
+| `/api/v1/member/profile` | 6 | signed-in person |
+| `/api/v1/admin/makerspaces/{makerspace_id}/lost-found` | 5 | staff with `MANAGE_MEMBERS` |
+| `/api/v1/member/makerspaces/{makerspace_id}/account` | 5 | signed-in person |
+| `/api/v1/public/profiles` | 5 | public |
+| `/api/v1/admin/makerspaces/{makerspace_id}/member-cards` | 4 | staff with `MANAGE_MEMBER_CARDS`, `SCAN_MEMBER_CARDS` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/showcase` | 4 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/guest-passes` | 4 | signed-in person |
+| `/api/v1/member/makerspaces/{makerspace_id}/member-card` | 4 | signed-in person |
 
 104 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

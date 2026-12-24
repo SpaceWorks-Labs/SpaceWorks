@@ -15,24 +15,25 @@ The app has 31 models in all; these are the ones other tables refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/device/adapter` | 16 | no staff action named in the view |
-| `/api/v1/device/adapter/v1/kiosk/sessions` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/shelf-pointer` | 4 | no staff action named in the view |
-| `/api/v1/device/adapter/v1/jobs` | 4 | no staff action named in the view |
-| `/api/v1/admin/adapters/{pk}/webhook` | 3 | `MANAGE_DEVICES` |
-| `/api/v1/admin/makerspace/{makerspace_id}/machine-types` | 3 | `MANAGE_DEVICES` |
-| `/api/v1/device/adapter/v1/media` | 3 | no staff action named in the view |
-| `/api/v1/admin/adapter-artifacts/{pk}/url` | 1 | no staff action named in the view |
-| `/api/v1/admin/adapter-bindings/{pk}` | 1 | `MANAGE_DEVICES` |
-| `/api/v1/admin/adapter-bindings/{pk}/aim` | 1 | `MANAGE_DEVICES` |
-| `/api/v1/admin/adapter-bindings/{pk}/artifacts` | 1 | no staff action named in the view |
-| `/api/v1/admin/adapter-bindings/{pk}/commands` | 1 | `MANAGE_DEVICES` |
+| `/api/v1/device/adapter` | 16 | a device's key |
+| `/api/v1/device/adapter/v1/kiosk/sessions` | 5 | a device's key |
+| `/api/v1/admin/makerspace/{makerspace_id}/shelf-pointer` | 4 | staff action, per route: see the view |
+| `/api/v1/device/adapter/v1/jobs` | 4 | a device's key |
+| `/api/v1/admin/adapters/{pk}/webhook` | 3 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/machine-types` | 3 | staff action, per route: see the view |
+| `/api/v1/device/adapter/v1/media` | 3 | a device's key |
+| `/api/v1/admin/adapter-artifacts/{pk}/url` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/adapter-bindings/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/adapter-bindings/{pk}/aim` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/adapter-bindings/{pk}/artifacts` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/adapter-bindings/{pk}/commands` | 1 | staff action, per route: see the view |
 
 57 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

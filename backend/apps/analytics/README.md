@@ -13,18 +13,18 @@ Entry points for other apps: `telemetry_service`.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/platform` | 10 | `VIEW_ANALYTICS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/grafana` | 7 | `VIEW_ANALYTICS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/metabase` | 5 | `VIEW_ANALYTICS` |
-| `/api/v1/admin/platform/grafana/dashboards` | 2 | `VIEW_ANALYTICS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/telemetry` | 1 | `VIEW_ANALYTICS` |
-| `/api/v1/admin/platform/metabase/dashboards` | 1 | `VIEW_ANALYTICS` |
+| `/api/v1/admin/platform` | 10 | superadmin |
+| `/api/v1/admin/makerspaces/{makerspace_id}/grafana` | 7 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/metabase` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/platform/grafana/dashboards` | 2 | superadmin |
+| `/api/v1/admin/makerspaces/{makerspace_id}/telemetry` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/platform/metabase/dashboards` | 1 | superadmin |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -17,24 +17,25 @@ Entry points for other apps: `notification_outbox.emit`, `notification_sources.r
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/platform` | 9 | no staff action named in the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | no staff action named in the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | `MANAGE_MAKERSPACE` |
-| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | no staff action named in the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | no staff action named in the view |
-| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | no staff action named in the view |
-| `/api/v1/integrations/messaging` | 3 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/chat-templates` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/reminder-messaging` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/chat-templates` | 2 | no staff action named in the view |
+| `/api/v1/admin/platform` | 9 | superadmin |
+| `/api/v1/integrations/makerspace/{makerspace_id}/personal` | 6 | signed-in person |
+| `/api/v1/integrations/makerspace/{makerspace_id}/whatsapp` | 4 | public; signed-in person |
+| `/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates` | 3 | staff action, per route: see the view |
+| `/api/v1/integrations/makerspace/{makerspace_id}/discord` | 3 | public; signed-in person |
+| `/api/v1/integrations/makerspace/{makerspace_id}/mattermost` | 3 | public; signed-in person |
+| `/api/v1/integrations/makerspace/{makerspace_id}/slack` | 3 | public; signed-in person |
+| `/api/v1/integrations/messaging` | 3 | public |
+| `/api/v1/admin/makerspace/{makerspace_id}/chat-templates` | 2 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/messaging-settings` | 2 | staff with `MANAGE_MAKERSPACE`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/reminder-messaging` | 2 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/chat-templates` | 2 | superadmin |
 
 21 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

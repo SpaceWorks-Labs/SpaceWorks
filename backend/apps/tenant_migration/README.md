@@ -16,19 +16,19 @@ other tables refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/tenant-migration` | 9 | no staff action named in the view |
-| `/api/v1/admin/platform/tenant-migrations/imports` | 8 | no staff action named in the view |
-| `/api/v1/admin/platform` | 5 | no staff action named in the view |
-| `/api/v1/admin/platform/selfhost-moves` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/selfhost-move-request` | 1 | `MANAGE_MAKERSPACE` |
-| `/api/v1/backups/selfhost-moves/{pk}/{token}` | 1 | no staff action named in the view |
-| `/control/tenant_migration/selfhostmoverequest/{pk}/run` | 1 | no staff action named in the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/tenant-migration` | 11 | superadmin |
+| `/api/v1/admin/platform/tenant-migrations/imports` | 9 | superadmin |
+| `/api/v1/admin/platform` | 6 | superadmin |
+| `/api/v1/admin/platform/selfhost-moves` | 5 | superadmin |
+| `/api/v1/admin/makerspace/{makerspace_id}/selfhost-move-request` | 1 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/backups/selfhost-moves/{pk}/{token}` | 1 | public |
+| `/control/tenant_migration/selfhostmoverequest/{pk}/run` | 1 | superadmin, in the Django admin |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

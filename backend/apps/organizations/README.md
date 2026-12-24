@@ -16,24 +16,25 @@ Entry points for other apps: the governance and membership services.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/organizations/{pk}/makerspaces` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/organizations/{pk}/memberships` | 2 | no staff action named in the view |
-| `/api/v1/admin/organization-invitations/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/organization-reviews` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}/invitations` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}/member-rollup` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}/resubmit` | 1 | no staff action named in the view |
-| `/api/v1/admin/organizations/{pk}/review` | 1 | no staff action named in the view |
-| `/api/v1/auth/organization-invitations` | 1 | no staff action named in the view |
-| `/api/v1/auth/organizations` | 1 | no staff action named in the view |
+| `/api/v1/admin/organizations/{pk}/makerspaces` | 2 | superadmin |
+| `/api/v1/admin/organizations/{pk}/memberships` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/organization-invitations/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organization-reviews` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/invitations` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/member-rollup` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/resubmit` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/review` | 1 | staff action, per route: see the view |
+| `/api/v1/auth/organization-invitations` | 1 | signed-in person |
+| `/api/v1/auth/organizations` | 1 | staff action, per route: see the view |
 
 6 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

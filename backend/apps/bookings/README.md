@@ -17,24 +17,25 @@ ones other tables refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/public/{makerspace_slug}/my-bookings` | 10 | no staff action named in the view |
-| `/api/v1/public/{makerspace_slug}/spaces` | 6 | no staff action named in the view |
-| `/api/v1/admin/spaces/{pk}/arrival` | 5 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/spaces/{pk}/bookings` | 4 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/spaces/{pk}/photos` | 4 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/spaces/{pk}/website` | 4 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/spaces/{pk}/broadcasts` | 3 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/spaces/{pk}/image` | 3 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/organizations` | 2 | `MANAGE_BOOKINGS`, `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/spaces` | 2 | `MANAGE_BOOKINGS` |
-| `/api/v1/admin/organizations/{pk}/hours-bank` | 2 | no staff action named in the view |
-| `/api/v1/admin/spaces/{pk}/organization-bookings` | 2 | `MANAGE_BOOKINGS` |
+| `/api/v1/public/{makerspace_slug}/my-bookings` | 10 | signed-in person |
+| `/api/v1/public/{makerspace_slug}/spaces` | 6 | public; signed-in person |
+| `/api/v1/admin/spaces/{pk}/arrival` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/spaces/{pk}/bookings` | 4 | staff with `MANAGE_BOOKINGS`; some routes check deeper, see the view |
+| `/api/v1/admin/spaces/{pk}/photos` | 4 | staff action, per route: see the view |
+| `/api/v1/admin/spaces/{pk}/website` | 4 | staff action, per route: see the view |
+| `/api/v1/admin/spaces/{pk}/broadcasts` | 3 | staff action, per route: see the view |
+| `/api/v1/admin/spaces/{pk}/image` | 3 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/organizations` | 2 | staff with `MANAGE_BOOKINGS`, `MANAGE_MEMBERS` |
+| `/api/v1/admin/makerspace/{makerspace_id}/spaces` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/hours-bank` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/spaces/{pk}/organization-bookings` | 2 | staff with `MANAGE_BOOKINGS`; some routes check deeper, see the view |
 
 40 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

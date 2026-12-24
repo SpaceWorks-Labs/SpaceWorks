@@ -13,24 +13,25 @@ Entry points for other apps: the join and card services.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/public/organizations/{slug}/id-programmes` | 5 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/card-jobs` | 2 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/cards` | 2 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/imports` | 2 | no staff action named in the view |
-| `/api/v1/admin/id-programme-cards/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programme-cards/{pk}/download` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programme-cards/{pk}/email` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programme-cards/{pk}/photo-request` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/approval` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/archive` | 1 | no staff action named in the view |
-| `/api/v1/admin/id-programmes/{pk}/design` | 1 | no staff action named in the view |
+| `/api/v1/public/organizations/{slug}/id-programmes` | 5 | public; signed-in person |
+| `/api/v1/admin/id-programmes/{pk}/card-jobs` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}/cards` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}/imports` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/id-programme-cards/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programme-cards/{pk}/download` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programme-cards/{pk}/email` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programme-cards/{pk}/photo-request` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}/approval` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}/archive` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/id-programmes/{pk}/design` | 1 | staff action, per route: see the view |
 
 3 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

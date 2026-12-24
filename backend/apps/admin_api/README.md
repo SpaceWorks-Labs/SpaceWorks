@@ -14,24 +14,25 @@ Entry points for other apps: none; other apps reuse its permission classes `IsAc
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/machine-service/requests` | 19 | `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES` |
-| `/api/v1/admin/platform` | 13 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | `EDIT_INVENTORY`, `MANAGE_QR`, `VIEW_INVENTORY` |
-| `/api/v1/admin/makerspace/{makerspace_id}/email-templates` | 6 | `EDIT_INVENTORY`, `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES`, `MANAGE_PRINTING` |
-| `/api/v1/admin/users` | 6 | `MANAGE_MAKERSPACE`, `MANAGE_STAFF` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/member-units` | 5 | `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | `MANAGE_MEMBERS`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 4 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `SCAN_MEMBER_CARDS`, `VIEW_FINANCE` |
+| `/api/v1/admin/machine-service/requests` | 19 | staff action, per route: see the view |
+| `/api/v1/admin/platform` | 13 | superadmin |
+| `/api/v1/admin/makerspace/{makerspace_id}/inventory` | 7 | staff with `EDIT_INVENTORY`, `VIEW_INVENTORY`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/email-templates` | 6 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machine-service` | 6 | staff with `COLLECT_SERVICE_REQUEST`, `MANAGE_MACHINES`, `MANAGE_PRINTING`; some routes check deeper, see the view |
+| `/api/v1/admin/users` | 6 | staff with `MANAGE_MAKERSPACE`, `MANAGE_STAFF` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/member-units` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-roles` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/guest-passes` | 4 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/join-requests` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/members` | 4 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 4 | staff with `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `SCAN_MEMBER_CARDS`, `VIEW_FINANCE`; some routes check deeper, see the view |
 
 201 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -18,24 +18,25 @@ most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/auth/social` | 11 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING`, `VIEW_INVENTORY` |
-| `/api/v1/auth/reauth` | 10 | no staff action named in the view |
-| `/api/v1/auth/device` | 9 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING`, `VIEW_INVENTORY` |
-| `/api/v1/auth/account-merge` | 7 | no staff action named in the view |
-| `/api/v1/auth/mfa` | 7 | no staff action named in the view |
-| `/api/v1/admin/platform` | 6 | no staff action named in the view |
-| `/api/v1/auth/passkeys` | 6 | no staff action named in the view |
-| `/api/v1/auth/account` | 5 | no staff action named in the view |
-| `/api/v1/auth/phone` | 5 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_PRINTING`, `VIEW_INVENTORY` |
-| `/api/v1/member/saved-details` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff-invitations` | 3 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/platform/accounts` | 3 | no staff action named in the view |
+| `/api/v1/auth/social` | 11 | public; signed-in person |
+| `/api/v1/auth/reauth` | 10 | signed-in person |
+| `/api/v1/auth/device` | 9 | public; signed-in person in the native app; signed-in person |
+| `/api/v1/auth/account-merge` | 7 | signed-in person |
+| `/api/v1/auth/mfa` | 7 | signed-in person; public |
+| `/api/v1/admin/platform` | 6 | superadmin |
+| `/api/v1/auth/passkeys` | 6 | signed-in person; public |
+| `/api/v1/auth/account` | 5 | signed-in person; public |
+| `/api/v1/auth/phone` | 5 | signed-in person; public |
+| `/api/v1/member/saved-details` | 5 | signed-in person |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff-invitations` | 3 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/platform/accounts` | 3 | superadmin |
 
 84 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

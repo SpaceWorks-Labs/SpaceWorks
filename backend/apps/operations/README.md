@@ -16,24 +16,25 @@ refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/analytics` | 18 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/reports` | 7 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `VIEW_AUDIT`, `VIEW_FINANCE`, `VIEW_INVENTORY` |
-| `/api/v1/admin/platform/analytics/makerspaces/{makerspace_id}/reports` | 7 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `VIEW_AUDIT`, `VIEW_FINANCE`, `VIEW_INVENTORY` |
-| `/api/v1/admin/reports` | 7 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `VIEW_AUDIT`, `VIEW_FINANCE`, `VIEW_INVENTORY` |
-| `/api/v1/admin/platform` | 4 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/problem-reports` | 3 | `EDIT_INVENTORY` |
-| `/api/v1/admin/ledger` | 2 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/dashboard` | 2 | `COLLECT_SERVICE_REQUEST`, `EDIT_INVENTORY`, `MANAGE_BOOKINGS`, `MANAGE_EVENTS`, `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `MANAGE_PRINTING`, `MANAGE_SHOP`, `RECORD_PAYMENT`, `VIEW_FINANCE`, `VIEW_INVENTORY`, `WORK_REPAIRS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/ledger` | 2 | `VIEW_INVENTORY` |
-| `/api/v1/admin/makerspace/{makerspace_id}/related-facts` | 2 | `MANAGE_MACHINES`, `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/stocktake-schedules` | 2 | `EDIT_INVENTORY`, `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/saved-report-views` | 2 | `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/analytics` | 18 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/reports` | 7 | staff with `VIEW_AUDIT`; some routes check deeper, see the view |
+| `/api/v1/admin/platform/analytics/makerspaces/{makerspace_id}/reports` | 7 | superadmin |
+| `/api/v1/admin/reports` | 7 | superadmin |
+| `/api/v1/admin/platform` | 4 | superadmin |
+| `/api/v1/admin/makerspace/{makerspace_id}/problem-reports` | 3 | staff with `EDIT_INVENTORY` |
+| `/api/v1/admin/ledger` | 2 | superadmin |
+| `/api/v1/admin/makerspace/{makerspace_id}/dashboard` | 2 | staff with `COLLECT_SERVICE_REQUEST`, `MANAGE_BOOKINGS`, `MANAGE_EVENTS`, `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `MANAGE_PRINTING`, `MANAGE_SHOP`, `RECORD_PAYMENT`, `VIEW_FINANCE`, `VIEW_INVENTORY`, `WORK_REPAIRS`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/ledger` | 2 | staff with `VIEW_INVENTORY` |
+| `/api/v1/admin/makerspace/{makerspace_id}/related-facts` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/stocktake-schedules` | 2 | staff with `EDIT_INVENTORY`, `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/saved-report-views` | 2 | staff action, per route: see the view |
 
 49 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

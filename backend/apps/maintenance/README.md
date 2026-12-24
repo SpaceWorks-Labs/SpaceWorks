@@ -15,24 +15,25 @@ Entry points for other apps: `repairs.service_state.set_state`, `repairs.room_ou
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/maintenance/schedules` | 3 | `RUN_MAINTENANCE`, `WORK_REPAIRS` |
-| `/api/v1/member/issues` | 3 | no staff action named in the view |
-| `/api/v1/admin/maintenance/log-documents` | 2 | no staff action named in the view |
-| `/api/v1/admin/maintenance/logs` | 2 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/issues` | 2 | `EDIT_INVENTORY`, `MANAGE_BOOKINGS`, `MANAGE_MACHINES`, `WORK_REPAIRS` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/machines` | 2 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/maintenance` | 2 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/room-outages` | 2 | `MANAGE_BOOKINGS`, `MANAGE_MACHINES`, `SET_SERVICE_STATE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/technicians` | 2 | `MANAGE_MAKERSPACE`, `WORK_REPAIRS` |
-| `/api/v1/public/{makerspace_slug}/issues` | 2 | no staff action named in the view |
-| `/api/v1/admin/incident-actions/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/incidents/{pk}` | 1 | no staff action named in the view |
+| `/api/v1/admin/maintenance/schedules` | 3 | staff with `RUN_MAINTENANCE`; some routes check deeper, see the view |
+| `/api/v1/member/issues` | 3 | signed-in person |
+| `/api/v1/admin/maintenance/log-documents` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/maintenance/logs` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/issues` | 2 | staff with `WORK_REPAIRS`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/machines` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/maintenance` | 2 | staff action, per route: see the view; public |
+| `/api/v1/admin/makerspaces/{makerspace_id}/room-outages` | 2 | staff with `MANAGE_BOOKINGS`, `SET_SERVICE_STATE` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/technicians` | 2 | staff with `WORK_REPAIRS`; some routes check deeper, see the view |
+| `/api/v1/public/{makerspace_slug}/issues` | 2 | public |
+| `/api/v1/admin/incident-actions/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/incidents/{pk}` | 1 | staff action, per route: see the view |
 
 34 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

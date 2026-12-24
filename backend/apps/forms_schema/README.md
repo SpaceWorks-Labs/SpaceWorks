@@ -5,7 +5,8 @@
 The shared custom form engine: question types, conditions, validation, saved-detail prefill and version differences.
 It stores nothing. Not an installed Django app.
 
-Entry points for other apps: `submission.validate_submission`, `CustomFormSchemaField`.
+Entry points for other apps: `submission.validate_submission`, `CustomFormSchemaField`, `StoredFormField` and
+`questions.form_questions` / `badge_questions` (the question list of either form version).
 
 ## Main models
 

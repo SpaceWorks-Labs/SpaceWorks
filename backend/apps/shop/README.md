@@ -14,20 +14,20 @@ Entry points for other apps: the order and till services.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/shop` | 11 | `MANAGE_MEMBERS` |
-| `/api/v1/public/m/{makerspace_slug}/shop` | 9 | no staff action named in the view |
-| `/api/v1/admin/shop/orders` | 8 | no staff action named in the view |
-| `/api/v1/admin/shop/cash-sessions` | 2 | no staff action named in the view |
-| `/api/v1/admin/shop/products` | 2 | no staff action named in the view |
-| `/api/v1/admin/shop/variants` | 2 | no staff action named in the view |
-| `/api/v1/member/shop/orders` | 2 | no staff action named in the view |
-| `/api/v1/member/shop` | 1 | no staff action named in the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/shop` | 11 | staff with `MANAGE_MEMBERS`; some routes check deeper, see the view |
+| `/api/v1/public/m/{makerspace_slug}/shop` | 9 | public |
+| `/api/v1/admin/shop/orders` | 8 | staff action, per route: see the view |
+| `/api/v1/admin/shop/cash-sessions` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/shop/products` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/shop/variants` | 2 | staff action, per route: see the view |
+| `/api/v1/member/shop/orders` | 2 | signed-in person |
+| `/api/v1/member/shop` | 1 | signed-in person |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

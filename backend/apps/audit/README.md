@@ -14,14 +14,14 @@ Entry points for other apps: `services.record`, which every state change must ca
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/audit-verifications` | 2 | `VIEW_AUDIT` |
-| `/api/v1/admin/makerspace/{makerspace_id}/activity` | 1 | `MANAGE_MEMBERS`, `VIEW_AUDIT` |
+| `/api/v1/admin/makerspace/{makerspace_id}/audit-verifications` | 2 | staff with `VIEW_AUDIT` |
+| `/api/v1/admin/makerspace/{makerspace_id}/activity` | 1 | staff action, per route: see the view |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

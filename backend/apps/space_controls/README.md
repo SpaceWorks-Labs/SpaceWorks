@@ -13,24 +13,25 @@ Entry points for other apps: `write_policy.assert_space_writable`.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/platform/hosting-requests` | 4 | no staff action named in the view |
-| `/api/v1/admin/platform` | 3 | no staff action named in the view |
-| `/api/v1/admin/platform/announcements` | 3 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/read-only` | 2 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/schedule` | 2 | no staff action named in the view |
-| `/api/v1/admin/platform/space-health/{makerspace_id}` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/archive` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/purge` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/suspend` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/transfer-ownership` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/unarchive` | 1 | no staff action named in the view |
-| `/api/v1/admin/platform/spaces/{makerspace_id}/unsuspend` | 1 | no staff action named in the view |
+| `/api/v1/admin/platform/hosting-requests` | 4 | superadmin |
+| `/api/v1/admin/platform` | 3 | superadmin |
+| `/api/v1/admin/platform/announcements` | 3 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/read-only` | 2 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/schedule` | 2 | superadmin |
+| `/api/v1/admin/platform/space-health/{makerspace_id}` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/archive` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/purge` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/suspend` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/transfer-ownership` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/unarchive` | 1 | superadmin |
+| `/api/v1/admin/platform/spaces/{makerspace_id}/unsuspend` | 1 | superadmin |
 
 2 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

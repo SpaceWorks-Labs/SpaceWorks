@@ -13,16 +13,20 @@ None.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/member/makerspaces/{makerspace_id}/payments` | 2 | no staff action named in the view |
-| `/api/v1/payments/connect` | 1 | `MANAGE_MAKERSPACE` |
-| `/api/v1/public/pay` | 1 | no staff action named in the view |
-| `/api/v1/webhooks/stripe` | 1 | no staff action named in the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/checkout` | 1 | signed-in person |
+| `/api/v1/member/makerspaces/{makerspace_id}/payments/{payment_id}/mobile-intent` | 1 | signed-in person in the native app |
+| `/api/v1/public/pay/{token}/checkout` | 1 | public |
+| `/api/v1/admin/makerspace/{makerspace_id}/payments/{payment_id}/refund` | 1 | staff action, per route: see the view |
+| `/api/v1/payments/connect/callback` | 1 | public |
+| `/api/v1/webhooks/stripe/connect` | 1 | the provider |
+| `/api/v1/webhooks/stripe/{public_code}` | 1 | the provider |
+| `/api/v1/webhooks/razorpay/{public_code}` | 1 | the provider |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The refund view and the two per-space webhook views live in `payments`; the rail mounts them (`config/urls.py` and
+`urls.py`), so they go when the rail is left out. A webhook is accepted only with the provider's valid signature, and
+the connect callback only with the one-time state a Space Manager's own request created.
 
 ## Background tasks and schedules
 
@@ -53,10 +57,16 @@ Its limits: `REFUND_PAGE_SIZE` (100).
 
 ## When its module is off
 
-With `payments` off for a space, the matching routes answer 404 with the code `module_disabled` and the screens
-disappear. Stored rows stay and come back when the module is switched on again. A deployment can leave the app out
-completely by naming `payments_rail` in `TOMBSTONED_APPS`: routes, admin pages and schema entries go, while tables,
-migrations and purge plans stay.
+Stored rows stay and come back when the module is switched on again. With `payments` off for a space:
+
+- the two member checkout routes answer 404 with the code `module_disabled`;
+- the pay-link checkout answers 503 with the code `payments_unavailable`;
+- the three webhooks keep settling, because money already taken must never be stranded by a switch;
+- the staff refund still works, so money taken earlier can be sent back;
+- the connect callback still finishes an onboarding that a Space Manager started.
+
+A deployment can leave the app out completely by naming `payments_rail` in `TOMBSTONED_APPS`: every route above goes,
+with its admin pages and schema entries, while tables, migrations and purge plans stay.
 
 ## Tests
 

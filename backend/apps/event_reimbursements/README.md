@@ -15,14 +15,14 @@ Entry points for other apps: the claim and award services.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/events/{pk}/reimbursements` | 14 | `VIEW_FINANCE` |
-| `/api/v1/member/makerspaces/{makerspace_id}/events` | 11 | `VIEW_FINANCE` |
+| `/api/v1/admin/events/{pk}/reimbursements` | 14 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/events` | 11 | signed-in person |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

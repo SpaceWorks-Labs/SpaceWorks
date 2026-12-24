@@ -14,19 +14,19 @@ Entry points for other apps: `scope.narrow`, `scope.value_in_scope`, `scope.rule
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspaces/{makerspace_id}/grouping-dimensions` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/smart-groups` | 5 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/grouping-values` | 3 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/eligibility` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 1 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/staff` | 1 | `MANAGE_MEMBER_UNITS` |
-| `/api/v1/member/makerspaces/{makerspace_id}/my-groupings` | 1 | no staff action named in the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/grouping-dimensions` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/smart-groups` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/grouping-values` | 3 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/eligibility` | 2 | staff with `MANAGE_MAKERSPACE` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/memberships` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/staff` | 1 | staff action, per route: see the view |
+| `/api/v1/member/makerspaces/{makerspace_id}/my-groupings` | 1 | signed-in person |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

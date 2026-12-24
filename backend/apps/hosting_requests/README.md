@@ -13,17 +13,17 @@ Entry points for other apps: `availability.require_applications_open`.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/public/hosting` | 6 | no staff action named in the view |
-| `/api/v1/admin/makerspaces/{makerspace_id}/hosting-invitations` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/organizations/{pk}/hosting-invitations` | 2 | `MANAGE_MAKERSPACE` |
-| `/api/v1/admin/platform/hosting-requests` | 1 | no staff action named in the view |
-| `/control/hosting_requests/hostingrequest/{pk}/create-makerspace` | 1 | no staff action named in the view |
+| `/api/v1/public/hosting` | 6 | public |
+| `/api/v1/admin/makerspaces/{makerspace_id}/hosting-invitations` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/organizations/{pk}/hosting-invitations` | 2 | staff action, per route: see the view |
+| `/api/v1/admin/platform/hosting-requests` | 1 | superadmin |
+| `/control/hosting_requests/hostingrequest/{pk}/create-makerspace` | 1 | superadmin, in the Django admin |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -16,24 +16,25 @@ Entry points for other apps: `workflow.submit_request`, `workflow.accept_request
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/kiosk-stations` | 5 | `ASSIGN_BOX`, `ISSUE_REQUEST`, `RETURN_REQUEST`, `UPLOAD_EVIDENCE` |
-| `/api/v1/public/{makerspace_slug}/tools` | 4 | `ISSUE_DIRECT_LOAN` |
-| `/api/v1/public/{makerspace_slug}/requests` | 3 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 2 | `ACCEPT_REQUEST`, `RETURN_REQUEST` |
-| `/api/v1/member/makerspaces/{makerspace_id}/waitlist` | 2 | no staff action named in the view |
-| `/api/v1/admin/direct-loans/{pk}/return` | 1 | `RETURN_REQUEST` |
-| `/api/v1/admin/inventory/{pk}/chain-of-custody` | 1 | `VIEW_AUDIT` |
-| `/api/v1/admin/kiosk-replays/{pk}` | 1 | no staff action named in the view |
-| `/api/v1/admin/kiosk-replays/{pk}/resolve` | 1 | no staff action named in the view |
-| `/api/v1/admin/makerspace/{makerspace_id}/accepted-requests` | 1 | `ISSUE_REQUEST` |
-| `/api/v1/admin/makerspace/{makerspace_id}/active-loans` | 1 | `ISSUE_REQUEST`, `RETURN_REQUEST` |
-| `/api/v1/admin/makerspace/{makerspace_id}/direct-loan-members` | 1 | `ISSUE_DIRECT_LOAN`, `MANAGE_MEMBERS` |
+| `/api/v1/kiosk-stations` | 5 | signed-in person; public |
+| `/api/v1/public/{makerspace_slug}/tools` | 4 | public |
+| `/api/v1/public/{makerspace_slug}/requests` | 3 | public; signed-in person |
+| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 2 | staff with `ACCEPT_REQUEST`, `RETURN_REQUEST` |
+| `/api/v1/member/makerspaces/{makerspace_id}/waitlist` | 2 | signed-in person |
+| `/api/v1/admin/direct-loans/{pk}/return` | 1 | staff with `RETURN_REQUEST` |
+| `/api/v1/admin/inventory/{pk}/chain-of-custody` | 1 | staff with `VIEW_AUDIT` |
+| `/api/v1/admin/kiosk-replays/{pk}` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/kiosk-replays/{pk}/resolve` | 1 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/accepted-requests` | 1 | staff with `ISSUE_REQUEST` |
+| `/api/v1/admin/makerspace/{makerspace_id}/active-loans` | 1 | staff with `ISSUE_REQUEST`, `RETURN_REQUEST` |
+| `/api/v1/admin/makerspace/{makerspace_id}/direct-loan-members` | 1 | staff with `ISSUE_DIRECT_LOAN`, `MANAGE_MEMBERS` |
 
 25 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

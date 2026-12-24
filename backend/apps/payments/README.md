@@ -17,24 +17,25 @@ all; these are the ones other tables refer to most.
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/payments` | 18 | `ISSUE_REQUEST`, `MANAGE_EVENTS`, `MANAGE_MEMBERS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/sponsors` | 15 | `MANAGE_DONATIONS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspaces/{makerspace_id}/event-payouts` | 15 | `RECORD_REIMBURSEMENT_PAYOUT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/donations` | 14 | `MANAGE_DONATIONS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/finance` | 12 | `MANAGE_EVENTS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/pricing` | 8 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `VIEW_FINANCE` |
-| `/api/v1/member/event-payouts` | 7 | `RECORD_REIMBURSEMENT_PAYOUT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/billing` | 6 | `RECORD_PAYMENT`, `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/refund-cases` | 4 | `VIEW_FINANCE` |
-| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 4 | `RETURN_REQUEST` |
-| `/api/v1/public/donation-links` | 4 | no staff action named in the view |
-| `/api/v1/public/{makerspace_slug}/donations` | 4 | no staff action named in the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/payments` | 18 | staff with `ISSUE_REQUEST`, `MANAGE_MEMBERS`, `RECORD_PAYMENT`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/sponsors` | 15 | staff action, per route: see the view |
+| `/api/v1/admin/makerspaces/{makerspace_id}/event-payouts` | 15 | staff with `VIEW_FINANCE`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/donations` | 14 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/finance` | 12 | staff with `VIEW_FINANCE`; some routes check deeper, see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/pricing` | 8 | staff with `MANAGE_MAKERSPACE`, `VIEW_FINANCE`; some routes check deeper, see the view |
+| `/api/v1/member/event-payouts` | 7 | signed-in person |
+| `/api/v1/admin/makerspace/{makerspace_id}/billing` | 6 | staff with `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/refund-cases` | 4 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 4 | staff with `RETURN_REQUEST`; some routes check deeper, see the view |
+| `/api/v1/public/donation-links` | 4 | public |
+| `/api/v1/public/{makerspace_slug}/donations` | 4 | public |
 
 37 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
-`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
-its authority deeper in a service: read the view.
+`/schema/`. The actions are the ones the view itself names; a service may check more. "Public" means no sign-in; such
+a route may still need a signed link, a code or a key. "Public" means no sign-in; such a route may still need a signed
+link, a code or a key.
 
 ## Background tasks and schedules
 

@@ -14,22 +14,22 @@ Entry points for other apps: `guard.require_active_member_presence`, `services.s
 
 ## API routes and permission actions
 
-| Route group | Routes | Actions its views check |
+| Route group | Routes | Who may call it |
 | --- | --- | --- |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-sessions` | 7 | `MANAGE_MACHINES`, `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS` |
-| `/api/v1/public/{makerspace_slug}/presence-sessions` | 6 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-displays` | 5 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/anthias-players` | 4 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS` |
-| `/api/v1/public/makerspaces/{makerspace_slug}/presence` | 3 | `MANAGE_MEMBERS` |
-| `/api/v1/admin/makerspace/{makerspace_id}/presence-now-config` | 1 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS` |
-| `/api/v1/public/makerspaces/{makerspace_slug}/machines` | 1 | no staff action named in the view |
-| `/api/v1/space-displays` | 1 | no staff action named in the view |
-| `/api/v1/space-displays/register` | 1 | no staff action named in the view |
-| `/api/v1/space-displays/state` | 1 | no staff action named in the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-sessions` | 7 | staff with `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`; some routes check deeper, see the view |
+| `/api/v1/public/{makerspace_slug}/presence-sessions` | 6 | signed-in person |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-displays` | 5 | staff action, per route: see the view |
+| `/api/v1/admin/makerspace/{makerspace_id}/anthias-players` | 4 | staff action, per route: see the view |
+| `/api/v1/public/makerspaces/{makerspace_slug}/presence` | 3 | public |
+| `/api/v1/admin/makerspace/{makerspace_id}/presence-now-config` | 1 | staff action, per route: see the view |
+| `/api/v1/public/makerspaces/{makerspace_slug}/machines` | 1 | public |
+| `/api/v1/space-displays` | 1 | public |
+| `/api/v1/space-displays/register` | 1 | public |
+| `/api/v1/space-displays/state` | 1 | public |
 
-The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
-is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
-view.
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. The actions are the ones the
+view itself names; a service may check more. "Public" means no sign-in; such a route may still need a signed link, a
+code or a key. "Public" means no sign-in; such a route may still need a signed link, a code or a key.
 
 ## Background tasks and schedules
 

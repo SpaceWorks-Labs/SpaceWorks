@@ -8,6 +8,7 @@ import { useApplyBookingDefaults, useSaveTypeSetup, useTypeSetup, type ApprovalM
 import { useReportUnsaved } from "./unsavedStep";
 import type { StepProps } from "./wizardTypes";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
+import { draftAfterSave } from "../../../../../lib/keepTyped";
 
 type Form = { slot: string; before: string; after: string; mode: ApprovalMode };
 
@@ -24,29 +25,34 @@ const noDefaults = (setup: TypeSetup) => setup.booking_slot_minutes === null && 
 function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
   const typeId = ctx.machineType!.id;
   const suggested = ctx.prefill?.bookings ?? ctx.spec?.bookings;
-  const fresh = noDefaults(setup);
+  // Blank defaults that were just saved are the answer, not a reason to suggest again.
+  const [answered, setAnswered] = useState(false);
+  const fresh = noDefaults(setup) && !answered;
   const saved: Form = fresh
     ? { slot: num(suggested?.slot_minutes), before: num(suggested?.buffer_minutes), after: num(suggested?.buffer_minutes),
       mode: suggested?.requires_approval === undefined ? "" : suggested.requires_approval ? "approve" : "instant" }
     : { slot: num(setup.booking_slot_minutes), before: num(setup.booking_buffer_before_minutes), after: num(setup.booking_buffer_after_minutes), mode: setup.booking_approval_mode };
-  const [draft, setDraft] = useState<Form | null>(null);
+  const [draft, setDraft] = useState<Partial<Form> | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const form = draft ?? saved;
+  // Only what was typed: every other field follows a reload (screens-02b-r2 F3).
+  const form: Form = { ...saved, ...draft };
   const save = useSaveTypeSetup(ctx.makerspaceId, typeId);
   const apply = useApplyBookingDefaults(ctx.makerspaceId, typeId);
   const slot = whole(form.slot, 1); const before = whole(form.before, 0); const after = whole(form.after, 0);
   const invalid = slot === null || before === null || after === null;
-  const dirty = draft !== null || fresh && (saved.slot !== "" || saved.before !== "" || saved.mode !== "");
-  useReportUnsaved(draft !== null);
-  const set = (patch: Partial<Form>) => { save.reset(); apply.reset(); setDraft({ ...form, ...patch }); };
+  const suggesting = fresh && (saved.slot !== "" || saved.before !== "" || saved.mode !== "");
+  const dirty = draft !== null || suggesting;
+  // A suggestion on screen is not stored either, so leaving asks (screens-02b-r2 F4).
+  useReportUnsaved(dirty);
+  const set = (patch: Partial<Form>) => { save.reset(); apply.reset(); setDraft(now => ({ ...now, ...patch })); };
   const field = (label: string, key: "slot" | "before" | "after", hint: string, bad: boolean) => <label className="grid gap-1 text-sm">{label}
     <input className="desk-input tabular-nums" inputMode="numeric" value={form[key]} placeholder={t`No default`} onChange={event => set({ [key]: event.target.value })} />
     {bad ? <span className="text-xs text-danger">{hint}</span> : null}</label>;
   return <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (invalid) return;
     save.mutate({ booking_slot_minutes: slot === "" ? null : slot, booking_buffer_before_minutes: before === "" ? null : before,
-      booking_buffer_after_minutes: after === "" ? null : after, booking_approval_mode: form.mode }, { onSuccess: () => setDraft(null) }); }}>
+      booking_buffer_after_minutes: after === "" ? null : after, booking_approval_mode: form.mode }, { onSuccess: () => { setAnswered(true); setDraft(now => draftAfterSave(now, draft)); } }); }}>
     <p className="text-sm text-muted">{t`A new bookable space for this machine type, or for one of its machines, starts with these values. Leave a value empty for no default.`}</p>
-    {fresh && suggested && (saved.slot !== "" || saved.before !== "" || saved.mode !== "") ? <p className="text-sm text-muted">{t`These are the template's suggestions. Save to keep them.`}</p> : null}
+    {suggesting ? <p className="text-sm text-muted">{t`These are the template's suggestions. Save to keep them.`}</p> : null}
     <div className="grid gap-3 sm:grid-cols-3">
       {field(t`Slot length (minutes)`, "slot", t`Use a whole number from 1 to 1440.`, slot === null)}
       {field(t`Buffer before (minutes)`, "before", t`Use a whole number from 0 to 1440.`, before === null)}
@@ -60,7 +66,7 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
     <div className="flex flex-wrap gap-2">
       <button type="submit" className="desk-button-primary min-h-11" disabled={invalid || save.isPending || !dirty}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save booking defaults`}</button>
-      <button type="button" className="desk-button min-h-11" disabled={dirty || fresh || apply.isPending} onClick={() => { apply.reset(); setConfirming(true); }}>{t`Apply to existing spaces`}</button></div>
+      <button type="button" className="desk-button min-h-11" disabled={dirty || noDefaults(setup) || apply.isPending} onClick={() => { apply.reset(); setConfirming(true); }}>{t`Apply to existing spaces`}</button></div>
     {dirty ? <p className="text-xs text-muted">{t`Save before applying to existing spaces.`}</p> : null}
     {apply.isSuccess ? <LiveStatus className="text-sm text-success-ink">{apply.data.spaces.length
       ? plural(ph({ spacesCount: apply.data.spaces.length }), { one: "Updated # existing bookable space.", other: "Updated # existing bookable spaces." }) : t`This type has no bookable spaces to update.`}</LiveStatus> : null}
@@ -74,5 +80,5 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
 /** Step 7: booking defaults new bookable spaces of this type start with, and a one-time apply to the existing ones. */
 export function StepBookings({ ctx }: StepProps) {
   const setup = useTypeSetup(ctx.makerspaceId, ctx.machineType!.id);
-  return <LoadedForm query={setup}>{saved => <BookingsForm key={saved.updated_at ?? "new"} ctx={ctx} setup={saved} />}</LoadedForm>;
+  return <LoadedForm query={setup}>{saved => <BookingsForm ctx={ctx} setup={saved} />}</LoadedForm>;
 }

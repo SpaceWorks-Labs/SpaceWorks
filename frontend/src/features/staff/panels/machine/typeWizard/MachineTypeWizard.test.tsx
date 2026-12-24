@@ -118,3 +118,19 @@ describe("MachineTypeWizard", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
+
+it("Next asks before template safety values that were never saved are left behind (screens-02b-r2 F4)", async () => {
+  const guarded = { ...template, spec: { ...spec, safety: { area_clear_required: true } } };
+  staffRequest.mockReset().mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/machine-type-templates") ? [guarded]
+    : path.endsWith("/apply") ? { ...applied, prefill: { ...applied.prefill, safety: guarded.spec.safety } }
+      : path.endsWith("/adapter-profile") ? { machine_type_id: 9, config: {}, updated_at: null } : route(path, init));
+  show({ printerAdapter: true });
+  fireEvent.click(await screen.findByRole("radio", { name: /Laser cutter/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Next: Basics/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Create type and continue" }));
+  await screen.findByText("Acrylic sheet");
+  fireEvent.change(screen.getByLabelText("Go to step"), { target: { value: "safety" } });
+  expect(await screen.findByLabelText(/Work area must/)).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: /Next: Maintenance/ }));
+  expect(await screen.findByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+});

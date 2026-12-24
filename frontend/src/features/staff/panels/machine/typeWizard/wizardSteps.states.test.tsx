@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,9 @@ import { StructuredApiError } from "../../../../../lib/api/errors";
 import { IntakeFieldsEditor, intakeProblem, toRow } from "./IntakeFieldsEditor";
 import { StepAccess } from "./StepAccess";
 import { StepBasics } from "./StepBasics";
+import { StepBookings } from "./StepBookings";
+import { StepDocuments } from "./StepDocuments";
+import { UnsavedStepProvider } from "./unsavedStep";
 import { StepMaintenance } from "./StepMaintenance";
 import { StepPricing } from "./StepPricing";
 import { StepSafety } from "./StepSafety";
@@ -281,4 +284,53 @@ describe("a failed machine list (screens-02b F19)", () => {
     expect(screen.queryByText(/No machines of this type yet/)).toBeNull();
     expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeVisible();
   });
+});
+
+describe("template suggestions are not stored values (screens-02b-r2 F4)", () => {
+  beforeEach(() => { staffRequest.mockReset(); });
+  const report = vi.fn();
+  const inWizard = (step: ReactNode) => renderWithQuery(<UnsavedStepProvider report={(_id, dirty) => report(dirty)}>{step}</UnsavedStepProvider>);
+  const setup = { booking_slot_minutes: null, booking_buffer_before_minutes: null, booking_buffer_after_minutes: null, booking_approval_mode: "", training_notes: "", notes_at_session_start: false, notes_at_job_request: false, updated_at: null };
+  const spec = { ...baseSpec, safety: { area_clear_required: true }, bookings: { bookable: true, slot_minutes: 60 } } as never;
+
+  it.each([
+    ["safety", () => <StepSafety ctx={context({ printerAdapter: true, spec })} />, /These are the template's suggestions. Save to keep them./, { machine_type_id: 9, config: {}, updated_at: null }],
+    ["bookings", () => <StepBookings ctx={context({ spec })} />, /These are the template's suggestions. Save to keep them./, setup],
+    ["documents", () => <StepDocuments ctx={context({ spec })} />, /This is the template's training note. Save to keep it./, setup],
+  ] as const)("%s says so and counts as unsaved", async (_name, ui, sentence, loaded) => {
+    report.mockReset();
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/documents") ? [] : loaded);
+    inWizard(ui());
+    expect(await screen.findByText(sentence)).toBeVisible();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith(true));
+  });
+
+  it("safety: once saved, the sentence goes and nothing is unsaved", async () => {
+    report.mockReset();
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => ({ machine_type_id: 9, config: init?.method === "PUT" ? JSON.parse(String(init.body)) : {}, updated_at: init?.method === "PUT" ? "y" : null }));
+    inWizard(<StepSafety ctx={context({ printerAdapter: true, spec })} />);
+    expect(await screen.findByLabelText(/Work area must/)).toBeChecked();
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "PUT" ? { machine_type_id: 9, config: JSON.parse(String(init.body)), updated_at: "y" } : new Promise(() => undefined));
+    fireEvent.click(screen.getByRole("button", { name: "Save safety defaults" }));
+    expect(await screen.findByText("Saved.")).toBeVisible();
+    expect(screen.queryByText(/Save to keep them/)).toBeNull();
+    expect(screen.getByLabelText(/Work area must/)).toBeChecked();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith(false));
+  });
+});
+
+it("pricing: the saved price stays on screen when the reload never answers (screens-02b-r2 F2)", async () => {
+  staffRequest.mockReset();
+  const row = { machine_type_id: 9, rate_per_unit: "1.00", flat_fee: "0.00", payment_enabled: false };
+  let gets = 0;
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "PUT") return { ...row, ...JSON.parse(String(init.body)) };
+    if (String(path).endsWith("/machine-type-pricing")) return ++gets > 1 ? new Promise(() => undefined) : { currency: "USD", results: [row] };
+    return {};
+  });
+  renderWithQuery(<StepPricing ctx={context()} />);
+  fireEvent.change(await screen.findByLabelText(/Rate per unit/), { target: { value: "4" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save pricing" }));
+  expect(await screen.findByText("Pricing saved.")).toBeVisible();
+  expect(screen.getByLabelText(/Rate per unit/)).toHaveValue(4);
 });

@@ -61,11 +61,11 @@ it("retains the draft and reloads on a stale saved detail", async () => {
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: savedDetailsKey(actorId) });
   reload({ ...initial, version: 2, value: "Changed college" });
   expect(field()).toHaveValue("Draft college");
-  expect(save()).toBeDisabled();
+  expect(save()).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Review current saved value" }));
   expect(field()).toHaveValue("Changed college");
-  expect(save()).toBeEnabled();
+  expect(save()).not.toHaveAttribute("aria-disabled", "true");
   expect(request).toHaveBeenCalledOnce();
 });
 

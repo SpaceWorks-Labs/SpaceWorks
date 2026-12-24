@@ -20,7 +20,11 @@ const initial: SavedField = { field_key: "institution", value: "Saved college", 
 it("keeps sensitive save choices off and other choices on", () => {
   const result = render(wrapper(<SavedDetailEditor actorId={17} presentation={fields.find(f => f.key === "date_of_birth")!} version={0} />));
   expect(screen.getByRole("checkbox")).not.toBeChecked();
-  expect(screen.getByRole("button", { name: "Save “Date of birth”" })).toBeDisabled();
+  const save = screen.getByRole("button", { name: "Save “Date of birth”" });
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  expect(save).toHaveAccessibleDescription("Tick “Save to my private details” first.");
+  fireEvent.click(save);
+  expect(saveDetail).not.toHaveBeenCalled();
   result.unmount();
   render(wrapper(<SavedDetailEditor actorId={17} presentation={institution} version={0} />));
   expect(screen.getByRole("checkbox")).toBeChecked();

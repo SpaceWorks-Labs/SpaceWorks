@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ConfirmDialog, Field } from "../../components/ui";
+import { ActionControl, ConfirmDialog, Field } from "../../components/ui";
 import { isVersionConflict, StructuredApiError } from "../../lib/api/errors";
 import { deleteDetail, saveDetail } from "./api";
 import { fields, textValue, typedValue } from "./fieldPresentation";
@@ -48,7 +48,8 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
         {presentation.multiline ? <textarea className="desk-input" value={text} disabled={pending} onChange={e => { setText(e.target.value); changed(); }} /> : <input className="desk-input" type={presentation.type || "text"} value={text} disabled={pending} onChange={e => { setText(e.target.value); changed(); }} />}
       </Field>}
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={consent} disabled={pending} onChange={e => { setConsent(e.target.checked); changed(); }} />{t`Save to my private details`}</label>
-    <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !consent || stale} type="submit">{t`Save “${label}”`}</button>
+    <div className="flex flex-wrap gap-2"><ActionControl primary submit action={{ label: t`Save “${label}”`, disabled: pending || !consent || stale,
+      disabledReason: pending ? undefined : stale ? t`Review the current saved value first.` : t`Tick “Save to my private details” first.` }} />
       {saved?.value != null ? <button className="desk-button-danger-outline" disabled={pending || stale} type="button" onClick={() => setConfirmDelete(true)}>{t`Delete “${label}”…`}</button> : null}</div>
     {generalError ? <p role="alert" className="text-danger">{generalError.message}</p> : null}
     {/* UX-PRO M2: a saved detail is deleted only after a confirm that names it. */}

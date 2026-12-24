@@ -4,6 +4,18 @@ from apps.makerspaces.models import MembershipRequest
 from apps.makerspaces.models_roles import OPEN_REQUEST_STATES
 
 
+def withdraw_moved_invitation(actor, makerspace, email, person):
+    """Caller holds the makerspace lock and is about to invite `person` at `email`. Their open invitation to an
+    address that is no longer theirs can never be accepted, and one open row per person would refuse the new one
+    and so tell staff that both addresses are one person. A request the person made themselves is left alone."""
+    from apps.makerspaces.membership_admission import transition
+    if person is None:
+        return
+    for row in MembershipRequest.objects.select_for_update().filter(
+            makerspace=makerspace, user=person, state=MembershipRequest.State.INVITED).exclude(invite_email=email):
+        transition(actor, row, "canceled")
+
+
 def release_moved_address(actor, makerspace, email, applicant):
     """Caller holds the makerspace lock and is about to insert a request carrying `email`. A linked row whose
     account no longer has that address stays open for its owner, but stops claiming the address."""

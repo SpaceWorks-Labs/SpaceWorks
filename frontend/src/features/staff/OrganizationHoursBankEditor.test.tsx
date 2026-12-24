@@ -104,3 +104,20 @@ it("a server fault offers Retry (screens-01b F22)", async () => {
   wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
   expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
 });
+
+it("keeps an allowance typed while the previous one is being saved (screens-01b F23)", async () => {
+  let answer!: (value: unknown) => void;
+  const normal = mock.request.getMockImplementation()!;
+  mock.request.mockImplementation((path: string, init?: { method?: string }) => init?.method === "PATCH"
+    ? new Promise(resolve => { answer = resolve; }) : normal(path, init));
+  wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
+  const allowance = await screen.findByLabelText("Allowance (hours per period)");
+  fireEvent.change(allowance, { target: { value: "12" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save allowance" }));
+  await waitFor(() => expect(answer).toBeDefined());
+  fireEvent.change(allowance, { target: { value: "13" } });
+  mock.request.mockClear();
+  answer({ ...bank, allowance_minutes: 720 });
+  await waitFor(() => expect(mock.request).toHaveBeenCalledWith("/admin/makerspace/2/organizations/5/hours-bank/"));
+  await waitFor(() => expect(allowance).toHaveValue(13));
+});

@@ -41,14 +41,14 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   const adjustReady = validHours(delta) && toMinutes(delta) !== 0 && reason.trim().length > 0;
   const saveSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (allowanceReady) saveAllowance.mutate({ allowance_minutes: toMinutes(hours), period }, { onSuccess: allowance.reset });
+    if (allowanceReady) saveAllowance.mutate({ allowance_minutes: toMinutes(hours), period }, { onSuccess: () => allowance.saved(allowance.value) });
   };
   const adjustSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!adjustReady) return;
     const minutes = toMinutes(delta);
     adjust.mutate({ entry: minutes > 0 ? "grant" : "adjust", minutes, reason: reason.trim() },
-      { onSuccess: () => { setDelta(""); setReason(""); setPage(1); } });
+      { onSuccess: () => { setDelta(now => now === delta ? "" : now); setReason(now => now === reason ? "" : now); setPage(1); } });
   };
   const left = minutesToHours(data.remaining_minutes);
   const pool = minutesToHours(data.pool_minutes);
@@ -90,6 +90,6 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
     {ledger.isLoading ? <LogoLoader label={t`Loading the hours ledger…`} size={48} className="min-h-16 py-3" /> : null}
     {ledger.isError ? <ErrorBlock error={ledger.error} resource={t`the hours ledger`} onRetry={() => { void ledger.refetch(); }} /> : null}
     {ledger.data ? <OrganizationHoursLedgerTable rows={ledger.data.results} showActor /> : null}
-    {ledger.data ? <PagePager page={page} setPage={setPage} next={ledger.data.next} /> : null}
+    {ledger.data ? <PagePager page={page} setPage={setPage} count={ledger.data.count} next={ledger.data.next} /> : null}
   </section>;
 }

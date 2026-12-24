@@ -52,13 +52,15 @@ flowchart LR
 
 6. When the installer finishes, copy the final block: the address to open, the admin login, and the install log location.
 
-   > **Warning** Quick setup makes the admin password for you. It is saved in `/opt/spaceworks/.spaceworks-bootstrap-credential.json` on the server. Copy it to a safe place. Then [copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server): without `age-identity.txt` and `.env`, nobody can open your backups if this server dies.
+   > **Warning** Quick setup makes the admin password for you. It is saved in `/opt/spaceworks/.spaceworks-bootstrap-credential.json` on the server. Copy it to a safe place. Then [copy the keys off the server](../hosting/backups.md#copy-the-keys-off-the-server): the platform key (`age-identity.txt`), the restore key (`restore-key/identity.txt`) and your settings (`.env`). Without them nobody can open your backups if this server dies.
 
 ## Part 2: Sign in and run the guided setup
 
-7. Open the staff console address from the final block. It ends in `/admin`. Sign in with the admin login.
+7. Open the staff console address from the final block. It ends in `/admin`. Sign in with the admin login. The next screen is **Set a new password**: type the password from the file once more, choose your own, and press **Update password**.
 
    **Expected:** you land in the console as the platform administrator. If you see a **Find a makerspace** picker, choose your space under **Your makerspaces**. A banner says you are working in the space as the platform superadmin and that every change is audited.
+
+   > **Tip** Nothing forces the platform administrator to set up two-step sign-in, and you can do it later. Do it today anyway: this account can open every space. Open `/mfa` on the same address, scan the code with an authenticator app and save the recovery codes. For everyone with a staff role it is required.
 
    > **Note** The platform administrator account is separate from a Space Manager account. In step 14 you give someone the Space Manager role so day-to-day work does not need the platform login.
 
@@ -92,7 +94,7 @@ flowchart LR
 
 ## Part 4: Add your first staff member
 
-14. Open **Staff & roles** (listed under **People** in Settings, and in the console menu as **Users**) and press **Add staff**.
+14. Open **Staff & roles** (in the console menu, and under **People** in Settings) and press **Add staff**.
 
 15. Under **Add by**, choose **A member of this space** to pick someone who already has an account, or **Invite by email**. Tick their roles. For a first helper, **Inventory Manager** or **Handover** is a safe choice. Press **Grant roles** or **Send invitation**.
 

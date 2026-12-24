@@ -111,6 +111,8 @@ fi
 if [[ -f "$INSTALL_DIR/.spaceworks-bootstrap-credential.json" ]]; then
   echo "  Admin password: in $INSTALL_DIR/.spaceworks-bootstrap-credential.json"
 fi
+echo '  Keys: copy your 3 key files off this server today (they are listed above). Step by step:'
+echo '     docs/hosting/backups.md, "Copy the keys off the server".'
 [[ -z "${SPACEWORKS_INSTALL_LOG:-}" ]] || echo "  Install log: $INSTALL_DIR/install.log"
 source "$STAGE_DIR/scripts/installer/operator-commands.sh"
 print_operator_commands "$INSTALL_DIR" "$(env_value SPACEWORKS_OPS_HOST_DIR)"

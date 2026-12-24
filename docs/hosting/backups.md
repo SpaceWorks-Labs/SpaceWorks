@@ -19,7 +19,7 @@ A backup you have not restored is a hope. This page is the short version; the fu
 | Pre-update dump | A SQL dump of the active database | Every update, into `backups/` |
 | Offsite copy | A verified copy of any archive on an S3-compatible destination you own | Every five minutes while a destination is enabled |
 
-Nightly archives keep 7 daily and 4 weekly copies. The newest good backup of the platform and of each space is kept past its expiry until a newer one exists, and you are emailed when a nightly backup fails. If no backup has succeeded for 36 hours, or no scheduled job has run for 2 hours, every superadmin sees a warning on every console page and gets one e-mail a day. The web server checks this, so a stopped scheduler is still noticed; it also writes to the address you gave the installer before that address is verified. A server that is down altogether cannot warn you: watch it from outside too. The newest verified offsite copy is never pruned.
+Nightly archives keep 7 daily and 4 weekly copies. The newest good backup of the platform and of each space is kept past its expiry until a newer one exists, and you are emailed when a nightly backup fails. If no backup has succeeded for 36 hours, or no scheduled job has run for 2 hours, every superadmin sees a warning on every console page and gets one e-mail a day. After a start or a restore both periods are counted from that moment, so a server that was switched off is not reported at once. The web server checks this, so a stopped scheduler is still noticed; it also writes to the address you gave the installer before that address is verified. The console warning works without mail; the e-mail needs outgoing mail to be set up, and is tried again every hour until it could be handed over. To stop the e-mail, open **Notifications**, then **My notification channels**, and untick **Deployment backup failed** under **Account and hosting notices** (this also stops the e-mail about a failed nightly backup). A server that is down altogether cannot warn you: watch it from outside too. The newest verified offsite copy is never pruned.
 
 ```mermaid
 flowchart LR
@@ -91,7 +91,8 @@ cat /opt/spaceworks/.spaceworks-version
    ```
 
    **You should see** the same three codes as in step 3. On a Mac the second command is `shasum -a 256`; in Windows
-   PowerShell it is `Get-FileHash`. If a code differs, copy again.
+   PowerShell it is `Get-FileHash spaceworks-*.txt`, which prints the same codes in capital letters: that makes no
+   difference. If a code differs in anything else, copy again.
 
 5. Open `spaceworks-age-identity.txt`. It has a line that starts with `# public key: age1` and a line that starts with
    `AGE-SECRET-KEY-`. The public key must be the same as `BACKUP_AGE_RECIPIENT` in `spaceworks-env.txt`.
@@ -105,7 +106,7 @@ cat /opt/spaceworks/.spaceworks-version
    rm ~/spaceworks-age-identity.txt ~/spaceworks-restore-key.txt ~/spaceworks-env.txt
    ```
 
-8. In the staff console, open **Platform overview** and press **Confirm the copy**. Until you do, a reminder stays there.
+8. In the staff console, open **Platform overview**, tick **I copied every file to a safe place away from this server and checked each copy.** and press **Confirm the copy**. Until you do, a reminder stays there.
 
 **What about the original on the server?** Backups only need the public half, which is in `.env`, so they keep working
 without the file. Once two checked copies are stored, you can remove it, so that someone who breaks into the server

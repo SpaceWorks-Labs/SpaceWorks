@@ -47,6 +47,8 @@ describe("record-only payout form", () => {
     view.unmount();
     render(<PayoutRecording scope={scope} payout={payout} />); fill();
     fireEvent.change(screen.getByLabelText("Amount (INR)"), { target: { value: "2.505" } }); confirm();
+    // screens-01b-r3 F6: the box says what is wrong and which form it expects.
+    expect(screen.getByLabelText("Amount (INR)")).toHaveAccessibleDescription(/^Enter the amount like 1500\.00/);
     expect(screen.getByRole("button", { name: "Record completed payout" })).toBeDisabled();
   });
   it("fails closed without server actions, including on amendment tips", () => {

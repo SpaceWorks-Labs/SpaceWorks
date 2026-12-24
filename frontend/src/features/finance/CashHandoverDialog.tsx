@@ -4,7 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { currencyExponent, decimalToMinor, formatMoney } from "../../lib/money";
+import { amountProblem, typedAmount, typedToMinor } from "../../lib/decimalAmount";
+import { currencyExponent, formatMoney, minorToDecimal } from "../../lib/money";
 import { collectionApi, type CashHandoverResult } from "./collectionApi";
 import { localToday } from "./collectionSheetRows";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -34,16 +35,16 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, time
 }) {
   const today = localToday(undefined, timeZone);
   const held = Number(holder.cash_in_hand);
-  const [amount, setAmount] = useState(held > 0 ? held.toFixed(currencyExponent(holder.currency)) : "");
+  const [amount, setAmount] = useState(held > 0 ? typedAmount(held.toFixed(currencyExponent(holder.currency)), currencyExponent(holder.currency)) : "");
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   useUnsavedWork(note !== "");
-  const minor = decimalToMinor(amount, holder.currency);
-  const amountError = amount.trim() && (minor === null || minor <= 0)
+  const minor = typedToMinor(amount, holder.currency);
+  const amountError = !amount.trim() ? undefined : minor === null ? amountProblem(holder.currency) : minor <= 0
     ? t`Enter an amount above zero with at most ${ph({ currencyExponent: currencyExponent(holder.currency) })} decimals.` : undefined;
   const dateError = date > today ? t`A hand-over can't be dated in the future.` : undefined;
   const save = useMutation({
-    mutationFn: () => collectionApi.handover(makerspaceId, { collector_id: holder.collector_id, amount: amount.trim(),
+    mutationFn: () => collectionApi.handover(makerspaceId, { collector_id: holder.collector_id, amount: minorToDecimal(minor, holder.currency),
       currency: holder.currency, entry_date: date || undefined, note: note.trim() }),
     onSuccess: onDone,
   });
@@ -55,7 +56,7 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, time
         : t`On record they hold ${ph({ held: formatMoney(holder.cash_in_hand, holder.currency) })}. The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers their cash in hand.`}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={amountLabel(holder.currency)} error={amountError}
-          hint={minor && holder.cash_in_hand !== "" && Number(amount) > held ? t`More than they hold on record; their figure will go below zero.` : undefined}>
+          hint={minor && holder.cash_in_hand !== "" && Number(minorToDecimal(minor, holder.currency)) > held ? t`More than they hold on record; their figure will go below zero.` : undefined}>
           <input className="desk-input tabular-nums" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
         <Field label={t`Handed over on`} error={dateError}>

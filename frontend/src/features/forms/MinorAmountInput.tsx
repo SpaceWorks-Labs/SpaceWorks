@@ -1,6 +1,6 @@
 import { useState, type InputHTMLAttributes } from "react";
 
-import { currencyExponent, decimalToMinor, minorToDecimal } from "../../lib/money";
+import { amountProblem, minorToTyped, typedToMinor } from "../../lib/decimalAmount";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "pattern" | "inputMode"> & {
   /** The stored amount in the currency's minor units (cents, paise); null/NaN shows an empty box. */
@@ -17,20 +17,24 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
  */
 export function MinorAmountInput({ value, currency, onChange, allowNegative, className, ...rest }: Props) {
   const stored = typeof value === "number" && Number.isSafeInteger(value) ? value : null;
-  const [text, setText] = useState(() => minorToDecimal(stored, currency));
+  const [text, setText] = useState(() => minorToTyped(stored, currency));
   // Re-sync only when the parent's value or currency itself changes and no longer matches the typed text.
   const [seen, setSeen] = useState({ value: stored, currency });
   if (seen.value !== stored || seen.currency !== currency) {
     setSeen({ value: stored, currency });
-    if (seen.currency !== currency || decimalToMinor(text, currency) !== stored) setText(minorToDecimal(stored, currency));
+    if (seen.currency !== currency || typedToMinor(text, currency) !== stored) setText(minorToTyped(stored, currency));
   }
-  const exponent = currencyExponent(currency);
-  const pattern = `${allowNegative ? "-?" : ""}[0-9]+${exponent ? `(\\.[0-9]{0,${exponent}})?` : ""}`;
-  return <input {...rest} className={className ?? "desk-input"} type="text" inputMode="decimal" pattern={pattern}
+  const read = (typed: string) => {
+    const minor = typedToMinor(typed, currency);
+    return minor !== null && (allowNegative || minor >= 0) ? minor : null;
+  };
+  // The browser says it when the form is sent; without this an unclear amount would count as an empty box.
+  const problem = text.trim() && read(text) === null ? amountProblem(currency) : "";
+  return <input {...rest} className={className ?? "desk-input"} type="text" inputMode="decimal"
+    ref={box => { box?.setCustomValidity(problem); }} aria-invalid={rest["aria-invalid"] ?? (problem ? true : undefined)}
     value={text} onChange={event => {
       const next = event.target.value;
-      const minor = decimalToMinor(next, currency);
       setText(next);
-      onChange(minor !== null && (allowNegative || minor >= 0) ? minor : null);
+      onChange(read(next));
     }} />;
 }

@@ -3,8 +3,8 @@
 ``UserMFA.failed_attempts`` counts consecutive wrong codes across challenges and any
 correct factor resets it. At the limit authenticator codes are refused for ``HOLD`` and
 the lockout alert is sent; recovery codes and passkeys (not guessable) keep working, so
-nobody is locked out for good. The count stays at the limit, so each later wrong code
-starts a new hold. Callers hold the ``UserMFA`` row lock and commit a refusal.
+nobody is locked out for good. After a hold has run out the count goes on from
+``RESUME``: one mistyped code does not start another, ten more do. Callers hold the ``UserMFA`` row lock and commit a refusal.
 """
 
 from datetime import timedelta
@@ -18,6 +18,7 @@ from apps.accounts import audit_events
 
 FAILURE_LIMIT = 100
 HOLD = timedelta(hours=24)
+RESUME = FAILURE_LIMIT - 10  # decision 2244: about ten guesses a day, each new hold alerting the owner
 
 
 def held(row):
@@ -51,6 +52,8 @@ def counted(row, valid):
         return valid
     if held(row):
         return valid
+    if row.held_until:  # a hold that ran out
+        row.failed_attempts, row.held_until = min(row.failed_attempts, RESUME), None
     row.failed_attempts = min(row.failed_attempts + 1, FAILURE_LIMIT)
     if row.failed_attempts >= FAILURE_LIMIT:
         row.held_until = timezone.now() + HOLD

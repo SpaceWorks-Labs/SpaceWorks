@@ -35,11 +35,16 @@ def test_the_limit_starts_a_temporary_hold_with_one_alert(effects):
     assert row.held_until == until and len(effects["alerts"]) == 1
 
 
-def test_after_the_hold_one_wrong_code_holds_again_and_a_correct_one_resets(effects):
+def test_after_the_hold_ten_wrong_codes_hold_again_and_a_correct_one_resets(effects):
     row = credential()
     row.failed_attempts, row.held_until = mfa_hold.FAILURE_LIMIT, timezone.now() - timedelta(seconds=1)
     assert not mfa_hold.held(row)
     mfa_hold.counted(row, False)
-    assert mfa_hold.held(row) and row.failed_attempts == mfa_hold.FAILURE_LIMIT
+    assert not mfa_hold.held(row) and not effects["alerts"]  # one mistyped code (decision 2244)
+    for _ in range(8):
+        mfa_hold.counted(row, False)
+    assert not mfa_hold.held(row)
+    mfa_hold.counted(row, False)
+    assert mfa_hold.held(row) and len(effects["alerts"]) == 1
     assert mfa_hold.counted(row, True) is True
     assert row.failed_attempts == 0 and row.held_until is None

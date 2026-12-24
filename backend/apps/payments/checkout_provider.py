@@ -14,6 +14,7 @@ def _create_checkout_via_provider(payment, source, label, member_url):
     Called with the Payment row already locked by `_create_checkout_url_atomic`, so the
     lock ordering (platform settings -> makerspace settings -> Payment) is unchanged.
     """
+    from apps.payments.pay_links import checkout_return_url
     from apps.payments.providers import CheckoutRequest, PaymentsUnavailable, get_provider
 
     try:
@@ -31,8 +32,8 @@ def _create_checkout_via_provider(payment, source, label, member_url):
             currency=payment.currency,
             description=label,
             reference=str(payment.pk),
-            success_url=f"{member_url}?checkout=success",
-            cancel_url=f"{member_url}?checkout=cancelled",
+            success_url=checkout_return_url(member_url, "success"),
+            cancel_url=checkout_return_url(member_url, "cancelled"),
             metadata={"payment_id": payment.pk, "makerspace_id": payment.makerspace_id},
             idempotency_key=_checkout_idempotency_key(payment),
         ),

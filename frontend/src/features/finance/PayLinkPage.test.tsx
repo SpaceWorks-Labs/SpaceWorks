@@ -94,8 +94,8 @@ describe("persona-fx-public r2 F4", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.example.test/s"));
     vi.unstubAllGlobals();
     cleanup();
-    finance.payLinkRequest.mockResolvedValue({ ...link, status: "paid_online", makerspace_slug: "lab", reference: "#42" });
-    mount("/pay/complete?checkout=success");
+    finance.payLinkRequest.mockResolvedValue({ ...link, status: "paid_online", makerspace_slug: "lab", reference: "#42", attempt: "att-tok" });
+    mount("/pay/complete?attempt=att-tok&checkout=success");
     expect(await screen.findByText("Reference #42")).toBeVisible();
     expect(screen.getByRole("link", { name: "Go to Lab" })).toHaveAttribute("href", "/m/lab");
     expect(finance.payLinkRequest).toHaveBeenLastCalledWith("tok");
@@ -103,17 +103,17 @@ describe("persona-fx-public r2 F4", () => {
 
   it("while the provider is still confirming, offers Refresh and the way back", async () => {
     window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
-    finance.payLinkRequest.mockResolvedValue({ ...link, makerspace_slug: "lab" });
-    mount("/pay/complete?checkout=success");
+    finance.payLinkRequest.mockResolvedValue({ ...link, makerspace_slug: "lab", attempt: "att-tok" });
+    mount("/pay/complete?attempt=att-tok&checkout=success");
     expect(await screen.findByRole("button", { name: "Refresh" })).toBeInTheDocument();
     expect(screen.getByText("Your payment is being confirmed by the provider. You can close this page.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Go to Lab" })).toBeInTheDocument();
   });
 
-  it("after a cancelled checkout, offers the way back to the payment", () => {
+  it("after a cancelled checkout, offers the way back to the payment", async () => {
     window.sessionStorage.setItem("spaceworks.payLink.checkout", "tok");
-    mount("/pay/complete?checkout=cancelled");
-    expect(screen.getByRole("link", { name: "Back to the payment" })).toHaveAttribute("href", "/pay/tok");
-    expect(finance.payLinkRequest).not.toHaveBeenCalled();
+    finance.payLinkRequest.mockResolvedValue({ ...link, attempt: "att-tok" });
+    mount("/pay/complete?attempt=att-tok&checkout=cancelled");
+    expect(await screen.findByRole("link", { name: "Back to the payment" })).toHaveAttribute("href", "/pay/tok");
   });
 });

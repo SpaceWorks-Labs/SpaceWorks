@@ -97,3 +97,18 @@ def test_settled_pay_link_returns_no_payment_instructions():
     settled = APIClient().get(f"/api/v1/public/pay/{token}")
     assert settled.status_code == 200, settled.data
     assert settled.data["instructions"] == "" and settled.data["upi"] is None
+
+
+def test_pay_link_read_names_the_checkout_attempt_of_its_charge():
+    """persona-fx-public r3 F1: the return page matches this value against the one in the return address."""
+    from apps.payments.pay_links import checkout_attempt, completion_url, create_link
+    from tests.l5_local.helpers import accountless, setup
+
+    space, manager, _ = setup("fx-public-attempt", "billing.pay_links")
+    payment = accountless(space, manager)
+    _link, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
+    read = APIClient().get(f"/api/v1/public/pay/{token}")
+    assert read.status_code == 200, read.data
+    assert read.data["attempt"] == checkout_attempt(payment.pk)
+    assert completion_url(payment.pk).endswith(f"/pay/complete?attempt={read.data['attempt']}")
+    assert str(payment.pk) != read.data["attempt"]

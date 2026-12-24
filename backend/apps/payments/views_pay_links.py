@@ -53,6 +53,8 @@ class PublicPayLinkSerializer(serializers.Serializer):
     # persona-fx-public F10: where to go afterwards, and the number staff find the charge by once it is settled.
     makerspace_slug = serializers.CharField()
     reference = serializers.CharField(allow_null=True)
+    # persona-fx-public r3 F1: matches the `attempt` in this charge's checkout return address.
+    attempt = serializers.CharField(help_text="Opaque id of this charge's checkout; the return page shows a receipt only when it matches the return address.")
 
 
 class StaffPayLinkView(APIView):
@@ -114,7 +116,8 @@ class PublicPayLinkView(APIView):
             "instructions": offline["instructions"] if payment.status == "pending" else "",
             "claimable": offline["claimable"],
             "makerspace_slug": payment.makerspace.slug,
-            "reference": f"#{payment.pk}" if payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES else None})
+            "reference": f"#{payment.pk}" if payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES else None,
+            "attempt": pay_links.checkout_attempt(payment.pk)})
 
 
 class PublicPayLinkClaimView(APIView):

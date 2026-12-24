@@ -20,6 +20,8 @@ export type PayLink = OfflineCollection & {
   online_available: boolean;
   /** persona-fx-public F10: the space's home, and the number staff find a settled charge by. */
   makerspace_slug?: string; reference?: string | null;
+  /** persona-fx-public r3 F1: matches the `attempt` in this charge's checkout return address. */
+  attempt?: string;
 };
 
 /** A pay link: what is owed and to whom, never who owes it. Pay online or tell the space you paid. */
@@ -52,7 +54,7 @@ export function PayLinkPage() {
     onSuccess: () => { void link.refetch(); },
   });
   // The provider returns BOTH outcomes to /pay/complete; a cancelled checkout must not read as paid.
-  if (token === "complete") return <PayLinkComplete cancelled={search.get("checkout") === "cancelled"} />;
+  if (token === "complete") return <PayLinkComplete cancelled={search.get("checkout") === "cancelled"} attempt={search.get("attempt") ?? ""} />;
   const gone = link.error instanceof StructuredApiError && link.error.status === 404;
   if (gone) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`This payment link has expired`}

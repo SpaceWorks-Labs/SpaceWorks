@@ -15,6 +15,7 @@ from apps.payments.availability import online_payments_enabled_for
 from apps.payments.checkout_expiry import live_checkout_url
 from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
+from apps.payments.pay_links import checkout_return_url, completion_url
 from apps.payments.connect import restrict_account_status
 from apps.payments.models import (
     MakerspacePaymentSettings,
@@ -242,8 +243,7 @@ def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
         if payment.member_id is None:
             # An account-less payer reached this through a pay link (lane L5) and has no
             # member area to return to.
-            from apps.payments.pay_links import completion_url
-            member_url = completion_url()
+            member_url = completion_url(payment.pk)
         if not member_url:
             logger.warning("payment_checkout_return_url_unavailable", extra={"payment_id": payment_id})
             raise compatibility.stripe_client.PaymentsUnavailable("A payment return URL is not configured.")
@@ -260,8 +260,8 @@ def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
         checkout_params = {
             "mode": "payment",
             "client_reference_id": str(payment.pk),
-            "success_url": f"{member_url}?checkout=success",
-            "cancel_url": f"{member_url}?checkout=cancelled",
+            "success_url": checkout_return_url(member_url, "success"),
+            "cancel_url": checkout_return_url(member_url, "cancelled"),
             "metadata": {"payment_id": str(payment.pk), "makerspace_id": str(payment.makerspace_id)},
             "line_items": [{"price_data": {"currency": payment.currency, "unit_amount": _stripe_minor(payment), "product_data": {"name": label}}, "quantity": 1}],
         }

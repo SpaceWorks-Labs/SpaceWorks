@@ -43,9 +43,28 @@ def link_url(token):
     return f"{base}/pay/{token}"
 
 
-def completion_url():
+def checkout_attempt(payment_id):
+    """persona-fx-public r3 F1: an opaque, non-secret id of ONE account-less checkout's charge.
+
+    It rides in the provider's return address, and the pay-link read returns the same value, so the
+    return page shows a receipt only for the charge that was just paid, never an earlier one left in
+    the tab. It reveals nothing (an HMAC under SECRET_KEY) and cannot be derived from the charge number.
+    """
+    from django.utils.crypto import salted_hmac
+
+    return salted_hmac("payments.pay-complete-attempt", str(payment_id)).hexdigest()[:24]
+
+
+def completion_url(payment_id=None):
     base = (settings.PUBLIC_APP_BASE_URL or "http://localhost:5000").rstrip("/")
-    return f"{base}/pay/complete"
+    if payment_id is None:
+        return f"{base}/pay/complete"
+    return f"{base}/pay/complete?attempt={checkout_attempt(payment_id)}"
+
+
+def checkout_return_url(url, outcome):
+    """The provider's success/cancel address: `outcome` joined to `url`, which may already carry a query."""
+    return f"{url}{'&' if '?' in url else '?'}checkout={outcome}"
 
 
 def _raised_by_staff(payment):

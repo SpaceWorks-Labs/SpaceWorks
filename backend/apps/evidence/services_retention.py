@@ -22,7 +22,7 @@ from apps.evidence.models import (
     EvidencePhoto,
     EvidenceUploadFinalization,
 )
-from apps.evidence.receipt_recovery import settle_stuck_receipts
+from apps.evidence.receipt_recovery import recover_interrupted_expiries
 from apps.evidence.retention_policy import lock_eligible_object, object_candidates, preview_object_expiry
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
@@ -30,7 +30,6 @@ from apps.space_controls.write_policy import retention_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.storage_capabilities.chunks import FreeSweep
 from apps.storage_capabilities.budget import checkpoint, error_text, log_traceback, raise_if_fenced
-
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +57,8 @@ def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor
         "bytes_removed": 0,
         "continuation_required": False,
     }
+    if not dry_run:
+        recover_interrupted_expiries(now=now)
     if not settings.EVIDENCE_OBJECT_EXPIRY_ENABLED and not dry_run:
         return _logged_summary(summary, dry_run=dry_run, disabled=True)
     if not DeploymentRecoveryState.objects.filter(
@@ -112,7 +113,6 @@ def _logged_summary(summary, *, dry_run, **context):
 
 
 def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
-    settle_stuck_receipts(makerspace, now=now, run_id=run_id)
     queryset, _, _ = object_candidates(makerspace, as_of=now, pk_cursor=window.enabled)
     queryset = window.candidates(queryset, makerspace.pk)
     candidate_ids = list(queryset.values_list("pk", flat=True)[: batch_size + 1])

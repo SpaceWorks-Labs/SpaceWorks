@@ -1,0 +1,193 @@
+"""backend-B24-r3 F1 F2 (decision 2284): an expiry that did not finish is settled everywhere, and never by deleting."""
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from botocore.exceptions import ClientError
+from django.utils import timezone
+
+from apps.evidence import receipt_recovery, services_retention, storage
+from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+
+FINAL = "evidence/1/issue/abc"
+STAGED = "staging/" + FINAL
+
+
+class Bucket:
+    """Only reads and writes exist: any delete call is an AttributeError."""
+
+    def __init__(self, current=(), versions=(), listing=True):
+        self.current, self.versions, self.listing, self.copies = set(current), list(versions), listing, []
+
+    def list_object_versions(self, *, Prefix, **_):
+        if not self.listing:
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "ListObjectVersions")
+        return {"Versions": [row for row in self.versions if row["Key"].startswith(Prefix)],
+                "DeleteMarkers": [{"Key": Prefix, "VersionId": "marker"}]}
+
+
+def _use(monkeypatch, bucket):
+    monkeypatch.setattr(storage, "_client", lambda: bucket)
+    monkeypatch.setattr(storage, "deletion_contract", lambda client, name: False)
+    monkeypatch.setattr(storage, "object_exists", lambda key: key in bucket.current)
+    monkeypatch.setattr(storage, "copy_object",
+                        lambda source, dest, version_id=None: bucket.copies.append((source, dest, version_id)))
+
+
+def _version(key, version, day):
+    return {"Key": key, "VersionId": version, "LastModified": datetime(2026, 12, day)}
+
+
+def _photo(state="consumed"):
+    return SimpleNamespace(object_key=FINAL, consumption_state=state)
+
+
+@pytest.mark.parametrize("bucket,state,kept,copies", [
+    (Bucket({FINAL}), "consumed", True, []),
+    (Bucket({STAGED}), "consumed", True, [(STAGED, FINAL, None)]),
+    (Bucket({STAGED}), "unconsumed", True, []),  # nobody attached it: its later promotion must stay possible
+    (Bucket(versions=[_version(FINAL, "old", 1), _version(FINAL, "new", 2), _version(FINAL + "x", "other", 3)]),
+     "legacy_unknown", True, [(FINAL, FINAL, "new")]),
+    (Bucket(versions=[_version(STAGED, "s", 1)]), "consumed", True, [(STAGED, FINAL, "s")]),
+    (Bucket(versions=[_version(STAGED, "s", 1)]), "unconsumed", True, [(STAGED, STAGED, "s")]),
+    (Bucket(), "consumed", False, []),
+])
+def test_any_file_left_is_kept_or_copied_back(monkeypatch, bucket, state, kept, copies):
+    _use(monkeypatch, bucket)
+    assert receipt_recovery._file_is_there(_photo(state)) is kept
+    assert bucket.copies == copies
+
+
+def test_an_unreadable_history_is_never_taken_for_an_empty_one(monkeypatch):
+    _use(monkeypatch, Bucket(listing=False))
+    with pytest.raises(storage.StorageUnavailable):
+        receipt_recovery._file_is_there(_photo())
+
+
+def test_a_never_versioned_bucket_needs_no_listing(monkeypatch):
+    _use(monkeypatch, Bucket(listing=False))
+    monkeypatch.setattr(storage, "deletion_contract", lambda client, name: True)
+    assert receipt_recovery._file_is_there(_photo()) is False
+
+
+def test_the_chosen_version_is_the_one_that_is_read(monkeypatch):
+    from apps.storage_capabilities import promotion
+    asked = []
+
+    class Client:
+        def head_object(self, **params):
+            asked.append(params)
+            return {"ContentLength": 3, "VersionId": "newer"}
+
+        def get_object(self, **params):
+            asked.append(params)
+            raise ClientError({"Error": {"Code": "stop"}}, "GetObject")
+
+    monkeypatch.setattr(promotion, "require_capability", lambda *args: None)
+    with pytest.raises(ClientError):
+        promotion.promote(Client(), source_bucket="b", source_key=FINAL, destination_bucket="b",
+                          destination_key=FINAL, max_bytes=9, source_version="v1")
+    assert asked == [{"Bucket": "b", "Key": FINAL, "VersionId": "v1"}] * 2
+
+
+@pytest.mark.parametrize("enabled,dry_run,called", [(False, False, 1), (True, False, 1), (False, True, 0)])
+def test_the_sweep_settles_first_whatever_the_switch_says(monkeypatch, settings, enabled, dry_run, called):
+    class Stop(Exception):
+        pass
+
+    def stop(**_):
+        raise Stop
+
+    calls = []
+    settings.EVIDENCE_OBJECT_EXPIRY_ENABLED = enabled
+    monkeypatch.setattr(services_retention, "recover_interrupted_expiries", lambda *, now: calls.append(now))
+    monkeypatch.setattr(services_retention.DeploymentRecoveryState.objects, "filter", stop)
+    try:
+        services_retention.sweep_evidence_retention(dry_run=dry_run)
+    except Stop:
+        pass
+    assert len(calls) == called
+
+
+@pytest.fixture
+def lab(settings, monkeypatch):
+    from apps.backup.models import DeploymentRecoveryState
+    from tests.evidence.test_object_retention import make_manager, make_space
+    settings.EVIDENCE_OBJECT_EXPIRY_ENABLED = False
+    settings.EVIDENCE_OBJECT_RETENTION_DAYS = 30
+    DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": DeploymentRecoveryState.Mode.NORMAL})
+    monkeypatch.setattr(storage, "delete_object_strict", lambda *a, **k: pytest.fail("the recovery deleted a file"))
+    space = make_space("b24-recovery")
+    return space, make_manager("b24-recovery-manager", space)
+
+
+def _stuck(lab, name):
+    from tests.evidence.test_object_retention import make_photo
+    photo = make_photo(*lab, key=f"evidence/{lab[0].pk}/issue/{name}")
+    EvidenceObjectRetentionState.objects.create(evidence=photo, status="expiring")
+    return photo
+
+
+def _collect(space):
+    from apps.backup.archive_objects import _collect_evidence_objects
+    _collect_evidence_objects(EvidencePhoto.objects.filter(makerspace=space), {"private": {}}, space.pk)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("archived", [False, True])
+def test_a_backup_is_possible_again_with_expiry_off(lab, monkeypatch, archived):
+    from apps.audit.models import AuditLog
+    from apps.backup.storage import BackupStorageError
+    from apps.makerspaces.models import Makerspace
+    kept, gone = _stuck(lab, "kept"), _stuck(lab, "gone")
+    if archived:
+        Makerspace.objects.filter(pk=lab[0].pk).update(archived_at=timezone.now())
+    bucket = Bucket({kept.object_key})
+    _use(monkeypatch, bucket)
+    with pytest.raises(BackupStorageError):
+        _collect(lab[0])
+    services_retention.sweep_evidence_retention(dry_run=True)
+    assert EvidenceObjectRetentionState.objects.filter(status="expiring").count() == 2
+    services_retention.sweep_evidence_retention()
+    assert not EvidenceObjectRetentionState.objects.filter(evidence=kept).exists()
+    assert EvidenceObjectRetentionState.objects.get(evidence=gone).status == "expired"
+    assert EvidencePhoto.objects.filter(pk__in=[kept.pk, gone.pk]).count() == 2
+    assert AuditLog.objects.filter(action="evidence.receipt_expiry_cancelled", target_id=str(kept.pk)).count() == 1
+    _collect(lab[0])
+
+
+@pytest.mark.django_db
+def test_a_photo_the_running_sweep_may_expire_is_left_to_it(lab, monkeypatch, settings):
+    settings.EVIDENCE_OBJECT_EXPIRY_ENABLED = True
+    photo = _stuck(lab, "due")
+    _use(monkeypatch, Bucket({photo.object_key}))
+    now = timezone.now()
+    assert receipt_recovery.recover_interrupted_expiries(now=now + timedelta(days=31)) == 0
+    assert receipt_recovery.recover_interrupted_expiries(now=now) == 1  # not due any more: it lives on
+
+
+@pytest.mark.django_db
+def test_a_failing_release_does_not_stop_the_next_file(lab, monkeypatch):
+    broken, fine = _stuck(lab, "broken"), _stuck(lab, "fine")
+    _use(monkeypatch, Bucket({fine.object_key}))
+
+    def exists(key):
+        if key == broken.object_key:
+            raise storage.StorageUnavailable
+        return key == fine.object_key
+
+    def release(claim, exc):
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(storage, "object_exists", exists)
+    monkeypatch.setattr(services_retention, "_release", release)
+    assert receipt_recovery.recover_interrupted_expiries(now=timezone.now()) == 1
+    assert list(EvidenceObjectRetentionState.objects.values_list("evidence_id", flat=True)) == [broken.pk]
+
+
+@pytest.mark.django_db
+def test_a_photo_abandoned_cleanup_owns_is_not_touched(lab, monkeypatch):
+    photo = _stuck(lab, "cleaning")
+    EvidenceObjectRetentionState.objects.update(status="cleaning")
+    _use(monkeypatch, Bucket({photo.object_key}))
+    assert receipt_recovery.recover_interrupted_expiries(now=timezone.now()) == 0

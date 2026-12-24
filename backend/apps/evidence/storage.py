@@ -12,9 +12,10 @@ from django.conf import settings
 from django.db import transaction
 
 from apps.evidence.image_validation import allowed_mime_for_key, detect_mime_for_key
-from apps.object_storage import delete_all_versions
+from apps.object_storage import delete_all_versions, deletion_contract
 from apps.storage_capabilities import CapabilityError, capabilities_for
 from apps.storage_capabilities.budget import checkpoint, client_options
+from apps.storage_capabilities.deletion import version_pages
 from apps.storage_capabilities.presigning import presign_upload
 from apps.storage_capabilities.runtime import configured_contracts
 from apps.storage_capabilities.promotion import promote
@@ -99,7 +100,20 @@ def delete_object_strict(object_key, *, operation_key=None):
     return "deleted" if existed else "absent_or_version_only"
 
 
-def copy_object(source_key, dest_key):
+def newest_version(object_key):
+    """The newest stored version of a key a delete marker hides, or None when nothing is left."""
+    try:
+        client, bucket = _client(), settings.AWS_STORAGE_BUCKET_NAME
+        if deletion_contract(client, bucket):
+            return None  # a never-versioned bucket keeps no history
+        found = [row for page in version_pages(client, bucket=bucket, prefix=object_key)
+                 for row in page.get("Versions", ()) if row.get("Key") == object_key]
+        return max(found, key=lambda row: row["LastModified"])["VersionId"] if found else None
+    except (BotoCoreError, ClientError, OSError, ResponseParserError, KeyError, TypeError) as exc:
+        raise StorageUnavailable from exc
+
+
+def copy_object(source_key, dest_key, *, version_id=None):
     def validate(snapshot, size):
         mime = detect_mime_for_key(dest_key, snapshot.read(settings.EVIDENCE_MAX_BYTES + 1))
         if mime not in allowed_mime_for_key(dest_key, settings.EVIDENCE_ALLOWED_MIME):
@@ -111,7 +125,7 @@ def copy_object(source_key, dest_key):
             _client(), source_bucket=settings.AWS_STORAGE_BUCKET_NAME,
             source_key=source_key, destination_bucket=settings.AWS_STORAGE_BUCKET_NAME,
             destination_key=dest_key, max_bytes=settings.EVIDENCE_MAX_BYTES,
-            validate=validate,
+            validate=validate, source_version=version_id,
         )
     except (BotoCoreError, ClientError, OSError, ResponseParserError, KeyError, TypeError) as exc:
         raise StorageUnavailable from exc

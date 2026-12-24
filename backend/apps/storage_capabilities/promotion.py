@@ -13,7 +13,7 @@ from apps.storage_capabilities.constants import OBJECT_STREAM_CHUNK_BYTES
 
 
 def promote(client, *, source_bucket, source_key, destination_bucket, destination_key,
-            max_bytes, content_type=None, validate=None, expected_etag=None):
+            max_bytes, content_type=None, validate=None, expected_etag=None, source_version=None):
     """Spool privately, validate that snapshot, then atomically create the final.
 
     Caller supplies scratch admission/lease fencing before invoking this helper.
@@ -24,13 +24,17 @@ def promote(client, *, source_bucket, source_key, destination_bucket, destinatio
         raise CapabilityError("storage_promotion_limit_invalid")
     require_capability(client, destination_bucket, "conditional_create")
     params = {"Bucket": source_bucket, "Key": source_key}
+    if source_version is not None:
+        params["VersionId"] = source_version
     checkpoint()
     head = client.head_object(**params)
     if not 1 <= head["ContentLength"] <= max_bytes:
         raise CapabilityError("storage_promotion_size_invalid")
     if expected_etag is not None and head.get("ETag") != expected_etag:
         raise CapabilityError("storage_staging_changed")
-    if head.get("VersionId") and head["VersionId"] != "null":
+    if source_version is not None:
+        pass  # a stored version never changes
+    elif head.get("VersionId") and head["VersionId"] != "null":
         params["VersionId"] = head["VersionId"]
     elif head.get("ETag"):
         params["IfMatch"] = head["ETag"]

@@ -168,7 +168,7 @@ class ReceiptUrlView(APIView):
                               503: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id, entry_id):
         from apps.evidence.models import EvidenceObjectRetentionState
-        from apps.evidence.storage import StorageUnavailable, object_exists, presigned_get_url
+        from apps.evidence.storage import StorageUnavailable, object_exists, presigned_get_url, staging_key
 
         _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
@@ -180,13 +180,16 @@ class ReceiptUrlView(APIView):
         state = EvidenceObjectRetentionState.objects.filter(
             evidence_id=entry.receipt_id, status__in=(S.EXPIRED, S.EXPIRING)).first()
         try:
-            if state is not None and (state.status == S.EXPIRED or not object_exists(entry.receipt.object_key)):
+            key = entry.receipt.object_key
+            if state is not None and state.status == S.EXPIRING and not object_exists(key):
+                key = staging_key(key) if object_exists(staging_key(key)) else None
+            if key is None or (state is not None and state.status == S.EXPIRED):
                 return Response(EvidenceExpiredResponseSerializer({
                     "code": "evidence_expired", "object_expired_at": state.object_expired_at or state.updated_at,
                     "detail": gettext("This receipt's file was removed under the evidence retention policy."),
                 }).data, status=410)
             return Response({"url": presigned_get_url(
-                entry.receipt.object_key, filename=f"receipt-{entry.pk}", content_type=entry.receipt.content_type,
+                key, filename=f"receipt-{entry.pk}", content_type=entry.receipt.content_type,
             )})
         except StorageUnavailable:
             return Response({"detail": gettext("File storage is unavailable."), "code": "storage_unavailable"}, status=503)

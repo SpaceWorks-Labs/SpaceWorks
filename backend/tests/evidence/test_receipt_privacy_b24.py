@@ -81,41 +81,17 @@ def test_a_receipt_that_already_expired_answers_410(monkeypatch):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("there", [True, False])
-def test_a_receipt_left_expiring_is_settled(monkeypatch, settings, there):
-    """backend-B24-r2: an older sweep crashed half-way; the receipt lives on, or ends as expired."""
-    from apps.audit.models import AuditLog
-    from apps.backup.models import DeploymentRecoveryState
-    from apps.evidence.services_retention import sweep_evidence_retention
-
-    settings.EVIDENCE_OBJECT_EXPIRY_ENABLED = True
-    DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": DeploymentRecoveryState.Mode.NORMAL})
-    space, manager, _ = setup(f"b24-receipt-stuck-{there}".lower())
+@pytest.mark.parametrize("where,status", [("", 200), ("staging/", 200), (None, 410)])
+def test_a_receipt_left_expiring_is_served_from_wherever_it_is(monkeypatch, where, status):
+    """backend-B24-r3 F2: the first upload still counts as the file until the next sweep copies it back."""
+    space, manager, _ = setup("b24-receipt-stuck")
     photo = _receipt(space, manager)
     entry = _entry(monkeypatch, space, manager, photo)
     EvidenceObjectRetentionState.objects.create(evidence=photo, status="expiring")
-    monkeypatch.setattr("apps.evidence.storage.object_exists", lambda key: there and key == photo.object_key)
-    monkeypatch.setattr("apps.evidence.storage.delete_object_strict", lambda key, **_: "absent_or_version_only"
-                        if not there else pytest.fail("a kept receipt is never deleted"))
-    monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda *a, **k: "https://files.example.test/r")
-    path = f"/api/v1/admin/makerspace/{space.pk}/finance/entries/{entry.pk}/receipt-url"
-    expected = 200 if there else 410
-    assert client(manager).get(path).status_code == expected
-    sweep_evidence_retention()
-    state = EvidenceObjectRetentionState.objects.filter(evidence=photo).first()
-    assert (state is None) if there else (state.status == "expired" and state.object_expired_at)
-    assert AuditLog.objects.filter(makerspace=space, action="evidence.receipt_expiry_cancelled").exists() is there
-    assert client(manager).get(path).status_code == expected
-
-
-@pytest.mark.parametrize("present,kept,copied", [
-    ({"final"}, True, False), ({"staging"}, True, True), (set(), False, False)])
-def test_a_half_deleted_receipt_is_restored_from_its_first_upload(monkeypatch, present, kept, copied):
-    from apps.evidence import receipt_recovery
-
-    copies = []
-    monkeypatch.setattr(receipt_recovery.storage, "staging_key", lambda key: "staging")
-    monkeypatch.setattr(receipt_recovery.storage, "object_exists", lambda key: key in present)
-    monkeypatch.setattr(receipt_recovery.storage, "copy_object", lambda *keys: copies.append(keys))
-    assert receipt_recovery._file_is_there("final") is kept
-    assert copies == ([("staging", "final")] if copied else [])
+    there = None if where is None else where + photo.object_key
+    monkeypatch.setattr("apps.evidence.storage.object_exists", lambda key: key == there)
+    monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda key, **_: f"https://files.example.test/{key}")
+    reply = client(manager).get(f"/api/v1/admin/makerspace/{space.pk}/finance/entries/{entry.pk}/receipt-url")
+    assert reply.status_code == status
+    if status == 200:
+        assert reply.json()["url"].endswith("/" + there)

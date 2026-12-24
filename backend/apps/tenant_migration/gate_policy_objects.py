@@ -28,8 +28,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.accounts.profile_photo_sweep.sweep_staged_profile_uploads": (
         "Account-global staging uploads older than a day; the account namespace is never part of a tenant copy."
     ),
-    "apps.evidence.receipt_recovery.settle_stuck_receipts": "Runs only inside the retention sweep, which holds one space's gate at a time.",
-    "apps.evidence.receipt_recovery._file_is_there": "Runs only inside settle_stuck_receipts, under the retention sweep's gate for that space.",
+    "apps.evidence.receipt_recovery._file_is_there": "Runs only inside recover_interrupted_expiries, which holds one space's gate at a time.",
     "apps.events.submissions.storage_cleanup.delete_keys": (
         "Every caller holds the space's shared boundary around it: submission jobs and receipts, staged-form retention, and certificate print cleanup and custody."
     ),

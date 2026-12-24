@@ -65,6 +65,9 @@ FANOUT_GATE_PARTICIPANTS = {
     "apps.evidence.abandoned_upload_cleanup.sweep_abandoned_evidence_uploads": (
         "Abandoned evidence-upload cleanup."
     ),
+    "apps.evidence.receipt_recovery.recover_interrupted_expiries": (
+        "Settling of interrupted evidence expiry."
+    ),
     "apps.evidence.services_retention.sweep_evidence_retention": (
         "Evidence object expiry."
     ),

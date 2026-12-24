@@ -21,7 +21,9 @@ it("shows the bootstrap failure with a Retry that refetches", async () => {
     .mockResolvedValueOnce({ makerspace: { id: 7, name: "Lab" }, branding: {}, modules: [], features: [] } as never);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>
     <PublicDeskKioskPage slug="lab" /></MemoryRouter></QueryClientProvider>);
-  expect(await screen.findByText("Space did not load.")).toBeInTheDocument();
+  // persona-fx-public r2 F10: the outage reads as translated copy; the server's own sentence is not shown.
+  expect(await screen.findByText("Couldn't load this space. Try again.")).toBeInTheDocument();
+  expect(screen.queryByText("Space did not load.")).toBeNull();
   expect(screen.queryByText("Catalogue")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("Catalogue")).toBeInTheDocument();

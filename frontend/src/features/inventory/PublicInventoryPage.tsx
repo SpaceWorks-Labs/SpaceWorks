@@ -1,4 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
+import { refusalText } from "./publicErrorState";
 import { PublicLayout } from "../../components/layouts";
 import type { PublicActionCardProps } from "../../components/layouts/PublicActionCard";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
@@ -106,7 +107,7 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
 
   // A catalogue refresh must not hide search or an already-composed request.
   const state = inventoryQuery.isLoading ? { status: "loading" as const } : inventoryQuery.isError
-    ? { status: "error" as const, error: isRetryable(inventoryQuery.error) ? (t`Couldn't load inventory. Try again.`) : (inventoryQuery.error instanceof Error ? inventoryQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(inventoryQuery.error) ? () => { void inventoryQuery.refetch(); } : undefined } : { status: "ready" as const };
+    ? { status: "error" as const, error: isRetryable(inventoryQuery.error) ? (t`Couldn't load inventory. Try again.`) : refusalText(inventoryQuery.error), onRetry: isRetryable(inventoryQuery.error) ? () => { void inventoryQuery.refetch(); } : undefined } : { status: "ready" as const };
   const body = <div className="grid min-w-0 gap-6">
     {categoriesQuery.error ? <ErrorBlock error={categoriesQuery.error} onRetry={isRetryable(categoriesQuery.error) ? () => { void categoriesQuery.refetch(); } : undefined} /> : null}
     <CatalogSidebar categories={categories} view={view} onSelect={selectView} />

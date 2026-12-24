@@ -1,6 +1,7 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { formatCalendarDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
+import { refusalText } from "../../inventory/publicErrorState";
 import { useState } from "react";
 import { Award, BadgeCheck, Download, FileText, Image as ImageIcon, Share2 } from "lucide-react";
 import { EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
@@ -55,7 +56,7 @@ export function MyCertificates({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const query = useMyCertificates(makerspaceId, page);
   if (query.isLoading) return <LogoLoader label={t`Loading your certificates…`} />;
-  if (query.isError) return <p role="alert" className="text-sm text-danger">{isRetryable(query.error) ? t`Your certificates could not be loaded. ` : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`)}{isRetryable(query.error) ? <button type="button" className="desk-button-ghost" onClick={() => { void query.refetch(); }}>{t`Try again`}</button> : null}</p>;
+  if (query.isError) return <p role="alert" className="text-sm text-danger">{isRetryable(query.error) ? t`Your certificates could not be loaded. ` : refusalText(query.error)}{isRetryable(query.error) ? <button type="button" className="desk-button-ghost" onClick={() => { void query.refetch(); }}>{t`Try again`}</button> : null}</p>;
   if (!query.data?.results.length) return <EmptyState message={t`No certificates yet. They appear here once organisers issue them.`} />;
   return <div className="grid gap-3">
     <ul className="grid gap-3" aria-label={t`My certificates`}>{query.data.results.map((row) => <CertificateCard key={row.id} row={row} makerspaceId={makerspaceId} />)}</ul>

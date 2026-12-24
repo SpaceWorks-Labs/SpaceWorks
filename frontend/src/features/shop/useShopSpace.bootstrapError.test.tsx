@@ -29,8 +29,10 @@ it("shows the bootstrap failure with a Retry that refetches", async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={["/m/lab/shop"]}><Routes><Route path="/m/:slug/shop" element={<PublicShopPage />} /></Routes></MemoryRouter>
   </QueryClientProvider>);
-  expect(await screen.findByText("Space did not load.")).toBeInTheDocument();
+  // persona-fx-public r2 F10: the outage reads as translated copy; the server's own sentence is not shown.
+  expect(await screen.findByText("Couldn't load this space. Try again.")).toBeInTheDocument();
+  expect(screen.queryByText("Space did not load.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(bootstrapTenant).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect(screen.queryByText("Space did not load.")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Couldn't load this space. Try again.")).toBeNull());
 });

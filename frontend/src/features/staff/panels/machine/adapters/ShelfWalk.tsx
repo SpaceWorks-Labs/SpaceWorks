@@ -8,6 +8,7 @@ import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type IndicateMode, type TargetType } from "./adaptersApi";
 import { useTargetOptions } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
+import { StopFailed } from "./StopFailed";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -31,27 +32,36 @@ export function ShelfWalk({ makerspaceId, binding }: { makerspaceId: number; bin
     const timer = window.setTimeout(() => { setLit(null); setOut(true); }, seconds * 1000);
     return () => window.clearTimeout(timer);
   }, [lit, seconds]);
-  const point = useMutation({ mutationFn: (value: { mode: IndicateMode; id: string }) =>
+  /** A stop that failed stays on screen until a stop, or a new light in its place, gets through. */
+  const [stopError, setStopError] = useState<unknown>(null);
+  const end = () => { setLast(null); setLit(null); setOut(false); setIndex(null); };
+  // "always": offline, a command must fail now, not wait and move the light when the connection returns.
+  const point = useMutation({ networkMode: "always", mutationFn: (value: { mode: IndicateMode; id: string }) =>
     adaptersApi.indicate(binding.id, { mode: value.mode, target_type: "storage_location", target_id: value.id, duration_seconds: SECONDS }),
-    onSuccess: (_sent, value) => { if (value.mode === "point") setLit(value.id); } });
+    onMutate: value => { const before = last; if (value.mode === "point") setLast(value.id); return before; },
+    onError: (error, value, before) => { if (value.mode === "clear") setStopError(error); else if (!isRetryable(error)) setLast(before ?? null); },
+    onSuccess: (_sent, value) => { setStopError(null); if (value.mode === "point") setLit(value.id); else end(); } });
+  const stopping = point.isPending && point.variables.mode === "clear";
   const calibrated = new Set((poses.data ?? []).filter(row => row.target_type === "storage_location").map(row => row.target_id));
   const current = index === null ? null : options[index];
-  const go = (next: number) => { const row = options[next]; if (!row) return; setIndex(next); setLit(null); setOut(false); if (calibrated.has(row.value)) { setLast(row.value); point.mutate({ mode: "point", id: row.value }); } else point.reset(); };
-  const stop = () => { if (last) point.mutate({ mode: "clear", id: last }); setLast(null); setLit(null); setOut(false); setIndex(null); };
+  const go = (next: number) => { const row = options[next]; if (!row) return; setIndex(next); setLit(null); setOut(false); if (calibrated.has(row.value)) { point.mutate({ mode: "point", id: row.value }); } else point.reset(); };
+  // The walk ends only when the light is known to be off (screens-02b-r2 F5).
+  const stop = () => { if (last) point.mutate({ mode: "clear", id: last }); else end(); };
   if (loading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
   if (!options.length) return <p className="text-sm text-muted">{t`No storage locations yet. Give inventory items a storage location first.`}</p>;
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{t`The pointer lights one storage location at a time, for up to ${seconds} seconds. Choose Next location when you are ready. Locations without a saved position are skipped with a note.`}</p>
-    {current ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-live="polite">
-      <p className="text-sm text-muted">{t`Location ${ph({ number: (index ?? 0) + 1 })} of ${ph({ count: options.length })}`}</p>
-      <p className="title-section break-words">{current.label}</p>
+    {current ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
+      <LiveStatus as="div" className="grid gap-3"><p className="text-sm text-muted">{t`Location ${ph({ number: (index ?? 0) + 1 })} of ${ph({ count: options.length })}`}</p>
+      <p className="title-section break-words">{current.label}</p></LiveStatus>
       {calibrated.has(current.value) ? lit === current.value ? <StatusPill label={t`Pointing now`} tone="success" />
-        : point.isPending ? <StatusPill label={t`Sending…`} tone="neutral" /> : out ? <StatusPill label={t`The light went out`} tone="neutral" /> : null
+        : point.isPending ? <StatusPill label={stopping ? t`Stopping…` : t`Sending…`} tone="neutral" /> : out ? <StatusPill label={t`The light went out`} tone="neutral" /> : null
         : <StatusPill label={t`No saved position. Calibrate it first.`} tone="warn" />}
-      {point.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(point.error)}</p> : null}
+      {stopError ? <StopFailed what="pointer" error={stopError} /> : null}
+      {point.isError && point.variables.mode !== "clear" ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(point.error)}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button" disabled={(index ?? 0) === 0} onClick={() => go((index ?? 0) - 1)}>{t`Previous`}</button>
-        <button type="button" className="desk-button-primary" disabled={(index ?? 0) >= options.length - 1} onClick={() => go((index ?? 0) + 1)}>{t`Next location`}</button>
+        <button type="button" className="desk-button" disabled={stopping || (index ?? 0) === 0} onClick={() => go((index ?? 0) - 1)}>{t`Previous`}</button>
+        <button type="button" className="desk-button-primary" disabled={stopping || (index ?? 0) >= options.length - 1} onClick={() => go((index ?? 0) + 1)}>{t`Next location`}</button>
         {out || point.isError ? <button type="button" className="desk-button" onClick={() => go(index ?? 0)}>{t`Point again`}</button> : null}
         <button type="button" className="desk-button" onClick={stop}>{t`Stop`}</button>
       </div>
@@ -68,12 +78,13 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
   const [done, setDone] = useState("");
   // What may still be lit. It outlives a change of type or target, so Stop always reaches it (screens-02b F16).
   const [pointed, setPointed] = useState<Aim | null>(null);
-  const run = useMutation({ mutationFn: ({ next, at }: { next: IndicateMode; at: Aim }) => adaptersApi.indicate(binding.id,
+  const [stopError, setStopError] = useState<unknown>(null);
+  const run = useMutation({ networkMode: "always", mutationFn: ({ next, at }: { next: IndicateMode; at: Aim }) => adaptersApi.indicate(binding.id,
     { mode: next, ...at, ...(next === "clear" ? {} : { duration_seconds: seconds }) }),
   onMutate: ({ next, at }) => { const before = pointed; if (next !== "clear") setPointed(at); return before; },
   // A refusal means nothing was sent; after a lost connection the command may still have arrived.
-  onError: (error, _sent, before) => { if (!isRetryable(error)) setPointed(before ?? null); },
-  onSuccess: (_row, { next }) => { if (next === "clear") setPointed(null); setDone(next === "clear" ? t`Stopped.` : t`Sent. The pointer should be pointing now.`); } });
+  onError: (error, { next }, before) => { if (next === "clear") setStopError(error); if (!isRetryable(error)) setPointed(before ?? null); },
+  onSuccess: (_row, { next }) => { setStopError(null); if (next === "clear") setPointed(null); setDone(next === "clear" ? t`Stopped.` : t`Sent. The pointer should be pointing now.`); } });
   const stopAt = pointed ?? (target ? { target_type: type, target_id: target } : null);
   return <section className="grid gap-4 rounded-2xl border border-line bg-panel p-4" aria-label={t`Indicate`}>
     <h3 className="title-section">{t`Indicate`}</h3>
@@ -83,7 +94,8 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
         <option value="point">{t`Point at it`}</option><option value="light">{t`Light it up`}</option></select></Field>
       <Field label={t`For how long (seconds)`}><input className="desk-input" type="number" min={1} max={600} value={seconds} onChange={event => setSeconds(Math.min(600, Math.max(1, Number(event.target.value) || 1)))} /></Field>
     </div>
-    {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
+    {stopError ? <StopFailed what="pointer" error={stopError} /> : null}
+    {run.isError && run.variables.next !== "clear" ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
     {done && !run.isError ? <LiveStatus className="text-sm text-muted">{done}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-primary" disabled={!target || run.isPending} onClick={() => { setDone(""); run.mutate({ next: mode, at: { target_type: type, target_id: target } }); }}>{t`Indicate`}</button>

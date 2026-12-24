@@ -5,10 +5,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
+import { StopFailed } from "./StopFailed";
 import { useOperationId } from "../../../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 type Pending = { capability: string; command: string; params: Record<string, unknown>; label: string; danger?: boolean };
+/** Commands people use to make a machine stop. */
+const stops = (action: Pending) => action.command === "pause" || action.command === "cancel" || (action.command === "power" && action.params.on === false);
 const UNLOCK_SECONDS = [5, 10, 30, 60];
 
 /** Pause, resume, cancel and power for a `control` target, and unlock for a door. Each asks first; the server audits it with the staff actor. */
@@ -20,7 +23,8 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const [sent, setSent] = useState("");
   const [seconds, setSeconds] = useState(10);
   const operationId = useOperationId();
-  const run = useMutation({ mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
+  // "always": offline, a command must fail now, not wait and act on the machine when the connection returns.
+  const run = useMutation({ networkMode: "always", mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
     binding.id, capability, command, params, operationId({ binding: binding.id, capability, command, params }),
   ),
     onSuccess: (_row, action) => { operationId(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
@@ -44,7 +48,7 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
             {UNLOCK_SECONDS.map(value => <option key={value} value={value}>{t`${value} seconds`}</option>)}</select></label>
         <button type="button" className="desk-button" disabled={disabled || run.isPending} onClick={() => { setSent(""); setPending(unlock); }}>{unlock.label}</button></> : null}
     </div>
-    {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
+    {run.isError ? stops(run.variables) ? <StopFailed what="machine" error={run.error} /> : <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
     {sent ? <LiveStatus className="text-sm text-muted">{sent}</LiveStatus> : null}
     <ConfirmDialog open={pending !== null} tone={pending?.danger ? "danger" : "default"} pending={run.isPending}
       title={t`${ph({ pendingLabel: pending?.label ?? "" })}: ${name}?`} confirmLabel={pending?.label ?? t`Confirm`}

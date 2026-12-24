@@ -10,8 +10,7 @@ import {
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
-export const WAIVE_SUMMARY = "Pending charges become waived. Paid charges are not reversed: each opens a refund "
-  + "case for staff approval. The refundable deposit is never waived.";
+export const WAIVE_SUMMARY = t`Pending charges become waived. Paid charges are not reversed: each opens a refund case for staff approval. The refundable deposit is never waived.`;
 
 /** What the chosen fees touch today, so staff see the effect before they confirm. */
 export function waiverPreview(charges: LoanCharge[], chosen: WaiverComponent[]) {

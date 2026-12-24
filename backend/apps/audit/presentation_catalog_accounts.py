@@ -72,8 +72,7 @@ ENTRIES = (
     P("member.walk_in_created", gettext_noop("Member walk in created"), ("has_email", "has_phone")),
     P("member.walk_in_transitioned", gettext_noop("Member walk in transitioned")),
     P("native_app.revoked", gettext_noop("Native app revoked"), ("grants_revoked",)),
-    P("staff.created", gettext_noop("Staff created")),
-    P("staff.membership_updated", gettext_noop("Staff membership updated")),
+    P("staff.created", gettext_noop("Staff created"), ("role_ids", "role_slugs")),
     P("staff.roles_changed", gettext_noop("Staff roles changed"),
       ("membership_id", "before", "after", "removed_machine_type_ids", "removed_machine_ids")),
     P("staff.machine_scope_changed", gettext_noop("Staff machine scope changed")),
@@ -85,5 +84,6 @@ ENTRIES = (
     P("user.access_restricted", gettext_noop("User access restricted")),
     P("user.password_changed", gettext_noop("User password changed")),
     P("user.password_reset", gettext_noop("User password reset")),
+    P("user.password_reset_link_sent", gettext_noop("Password reset e-mail sent by staff")),
     P("user.password_reset_via_email", gettext_noop("User password reset via email"), ("method",)),
 )

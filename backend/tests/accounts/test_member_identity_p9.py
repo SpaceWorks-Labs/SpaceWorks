@@ -201,15 +201,13 @@ def test_two_walk_ins_with_the_same_name_both_get_a_record():
     assert first.user.username != second.user.username
 
 
-def test_a_known_email_is_refused_and_never_binds_to_the_account():
+def test_a_known_email_never_binds_to_the_account_and_is_not_disclosed():
     """The form names strangers. Attaching a real account is a membership decision.
 
     It sits behind `ISSUE_DIRECT_LOAN`, so binding here would let anyone who can hand
     out a tool add an existing account to the roster -- and silently reactivate a
     membership someone deliberately revoked.
     """
-    from rest_framework.exceptions import ValidationError
-
     space = make_space()
     staff = front_desk(space)
     known = User.objects.create_user(
@@ -222,18 +220,19 @@ def test_a_known_email_is_refused_and_never_binds_to_the_account():
         status="revoked",
     )
 
-    with pytest.raises(ValidationError):
-        create_walk_in_member(staff, space, display_name="Known", email="known@example.test")
+    # Decision 2255: never bound, and the answer does not tell that the address has an account.
+    first = create_walk_in_member(staff, space, display_name="Known", email="known@example.test")
+    assert first.user_id != known.pk and first.user.email == ""
     assert MakerspaceMembership.objects.get(user=known, makerspace=space).status == "revoked"
 
-    # Also refused for an account this makerspace has never seen.
+    # The same for an account this makerspace has never seen.
     stranger = make_space("other-space")
     outside = User.objects.create_user(
         username="outside-member", email="outside@example.test",
         access_status=User.AccessStatus.ACTIVE,
     )
-    with pytest.raises(ValidationError):
-        create_walk_in_member(staff, space, display_name="Outside", email="outside@example.test")
+    second = create_walk_in_member(staff, space, display_name="Outside", email="outside@example.test")
+    assert second.user_id != outside.pk and second.user.email == ""
     assert not MakerspaceMembership.objects.filter(user=outside).exists()
     assert not MakerspaceMembership.objects.filter(makerspace=stranger).exists()
 

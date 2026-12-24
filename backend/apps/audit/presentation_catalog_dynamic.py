@@ -169,8 +169,6 @@ DYNAMIC_EXACT_ACTIONS = frozenset({
     "qr.tool_reused",
     "report_schedule.delivered",
     "report_schedule.failed",
-    "staff.created",
-    "staff.membership_updated",
     "warranty.created",
     "warranty.updated",
 })

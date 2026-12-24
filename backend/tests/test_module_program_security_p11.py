@@ -940,9 +940,15 @@ def test_an_ordinary_member_can_still_have_their_password_reset():
     """The refusal must be narrow, or it breaks the staff recovery path it sits on."""
     from apps.admin_api.services_user_access import reset_user_password
 
+    from apps.admin_api.services_staff import attach_staff_membership
+    from apps.audit import services as audit
+
     space = make_space("ordinary-staff-reset")
     manager_user = staffer(space, slug="space_manager", username="reset-manager")
-    membership = member_of(space, "ordinary")
+    # Decision 2255: a temporary password is only for an account this space created and nobody used yet.
+    membership, _ = attach_staff_membership(actor=manager_user, makerspace=space, username="ordinary",
+                                            role=space.roles.get(slug="member"))
+    audit.record(manager_user, "staff.created", makerspace=space, target=membership.user)
 
     result = reset_user_password(manager_user, membership.user_id)
     assert result.temporary_password

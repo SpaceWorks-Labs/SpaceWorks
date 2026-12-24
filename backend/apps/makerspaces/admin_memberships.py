@@ -23,13 +23,6 @@ class MakerspaceMembershipAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, M
         "revoked_actor_snapshot", "witnessed_actor_snapshot",
     )
 
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "user":
-            from apps.accounts.models import User
-            from apps.accounts.staff_identity import person_q
-            kwargs["queryset"] = User.objects.filter(person_q())
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
-
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         if db_field.name == "role":
             kwargs["choices"] = [("custom", "Member")]
@@ -54,8 +47,10 @@ class MakerspaceMembershipAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, M
     list_display = ("user", "makerspace", "role", "created_at")
     list_filter = ("makerspace", "role")
     search_fields = ("user__username", "user__email")
-    autocomplete_fields = ("user", "makerspace")
     readonly_fields = (
+        # Whose membership it is and whether it runs change through the member services: an account joins
+        # only when its owner accepts (decision 2255).
+        "user", "makerspace", "status",
         "assigned_role", "additional_role_names",  # Written by role_membership_writes.
         "can_refer", "can_verify", "verified_at", "verified_by", "verified_actor_snapshot",
         "activated_actor_snapshot", "revoked_actor_snapshot",

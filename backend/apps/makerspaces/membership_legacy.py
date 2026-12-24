@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
@@ -182,7 +183,7 @@ def legacy_approve_request(actor, request, assigned_role, plan=None):
     approval instead of leaving an active member the 400 told staff was not created.
     """
     with transaction.atomic():
-        membership = _approve_request(actor, request, assigned_role)
+        membership = _approve_request(actor, request, assigned_role, plan)
         if plan is not None:
             from apps.makerspaces.membership_plan_services import create_term
             from apps.makerspaces.membership_term_charges import raise_term_start
@@ -191,7 +192,7 @@ def legacy_approve_request(actor, request, assigned_role, plan=None):
     return membership
 
 
-def _approve_request(actor, request, assigned_role):
+def _approve_request(actor, request, assigned_role, plan=None):
     if assigned_role.slug != "member":
         raise ValidationError({"role_id": gettext("Grant staff roles through the staff roles screen.")})
     request = MembershipRequest.objects.select_related("makerspace", "user").get(pk=request.pk)
@@ -203,12 +204,16 @@ def _approve_request(actor, request, assigned_role):
             raise PermissionDenied(gettext("Managing staff invitations requires makerspace administration."))
         if request.state not in (MembershipRequest.State.REQUESTED, MembershipRequest.State.INVITED):
             raise ValidationError({"detail": gettext("This membership request is no longer open.")})
-        if not _approvable_user(request.user):
-            raise ValidationError({"detail": gettext("The invited member needs an active account.")})
-        if request.state == MembershipRequest.State.INVITED and request.user.email_verified_at:
+        # Decision 2255: an account joins only when its owner accepts. Asked before anything about the
+        # invited account, so the answer never tells staff whether one exists. The platform admin may
+        # still admit an account whose address could not be confirmed (an instance without e-mail).
+        if request.state == MembershipRequest.State.INVITED and not (
+                is_platform_superadmin(actor) and _approvable_user(request.user) and not request.user.email_verified_at):
             from apps.makerspaces.membership_admission_settings import AdmissionError
 
             raise AdmissionError("invitation_not_accepted", gettext("The invitee must accept the invitation first."))
+        if not _approvable_user(request.user):
+            raise ValidationError({"detail": gettext("The invited member needs an active account.")})
         if assigned_role.makerspace_id != makerspace.pk:
             raise ValidationError({"role_id": gettext("Role must belong to this makerspace.")})
         existing = MakerspaceMembership.objects.select_for_update().filter(
@@ -216,5 +221,5 @@ def _approve_request(actor, request, assigned_role):
         ).first()
         role_services.can_assign_role(actor, makerspace, assigned_role, target_membership=existing)
         return _activate_membership(actor, makerspace, request.user, assigned_role,
-                                    request=request, source="approval")
+                                    request=request, source="approval", plan=plan)
 

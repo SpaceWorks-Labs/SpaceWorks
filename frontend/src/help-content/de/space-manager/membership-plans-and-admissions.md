@@ -27,7 +27,9 @@ actions: manage_members
 2. Öffne einen Antrag und lies die Antworten im Antrag sowie alle Bürgschaften.
 3. Wähle **Genehmigen** oder **Ablehnen**.
 
-Mit **Mitglied einladen** lädst du jemanden direkt ein.
+Mit **Mitglied einladen** schickst du eine Einladung an eine E-Mail-Adresse. Die Person wird Mitglied, sobald sie annimmt, auch wenn sie schon ein Konto hat oder früher Mitglied war. Der Bildschirm sagt nie, ob zu einer Adresse ein Konto gehört.
+
+Du kannst das Passwort eines Mitglieds weder festlegen noch lesen. Wer es vergessen hat, öffnet `/reset-password` und bekommt einen Code an die eigene E-Mail-Adresse. Ohne funktionierende E-Mail-Adresse hilft die Plattformverwaltung.
 
 ## Wie ein Tarif bezahlt wird und was eine Verlängerung braucht
 

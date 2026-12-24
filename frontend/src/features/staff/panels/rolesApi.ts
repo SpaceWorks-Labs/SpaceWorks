@@ -50,7 +50,7 @@ export function setMemberMachineScope(msId: number, membershipId: number, machin
 }
 
 export function createMembership(msId: number, body: {
-  username: string; email?: string; first_name?: string; last_name?: string; password?: string; role_ids: number[];
+  username: string; email?: string; first_name?: string; last_name?: string; role_ids: number[];
 }) {
   return staffRequest<StaffMembershipRow>(`/admin/makerspaces/${msId}/memberships`, { method: "POST", body: JSON.stringify(body) });
 }

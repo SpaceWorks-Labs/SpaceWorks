@@ -420,7 +420,18 @@ decides for the API, invitations and `/control/`:
 Space Managers no longer set staff passwords, reactivate accounts or reset factors (Q9, #66): an MFA
 reset follows S-A's rule (`mfa_reset.rule_for`, `admin-staff-roles-mfa-reset`), and
 `admin_api.services_user_access.reset_user_password` refuses a person with elevated authority unless
-the caller is the superadmin. Turning a whole ACCOUNT off is the superadmin's `/control/` "Disable
+the caller is the superadmin. **A manager never holds another person's password (decision 2255).** They
+cannot choose one. A temporary password is shown only when `admin_api/temporary_password.py` allows it on
+the LOCKED account row: a manager of this space created the account (`staff.created`), nobody signed in, no
+contact is confirmed, and no row referring to it names anything but this space. The scan walks every relation
+the merge registry discovers and fails closed, so a new model needs no entry. Everyone else gets the normal
+reset e-mail (`user.password_reset_link_sent`), and the answer says nothing about other spaces.
+
+**An existing account joins a space only when its owner accepts (decision 2255).** `POST .../memberships`
+with an email invites; without one it creates a NEW account whose username always gets its own ending. It
+never looks an account up. An unclaimed invitation cannot be approved (only the platform admin may admit an
+account whose address was never confirmed), its row shows no account to staff, and the request search does not
+match one. A walk-in whose typed email belongs to an account is stored without the email, with the same answer. Turning a whole ACCOUNT off is the superadmin's `/control/` "Disable
 account" action (`staff_account_lifecycle.disable_account`, control step-up and a reason): every
 session and device grant and every staff row is revoked, audited `account.disabled`; it outranks
 the last-manager rule. "Re-enable account" undoes it; staff rows stay revoked until restored.
@@ -3277,7 +3288,11 @@ from the address the checkout used (`anonymous_payload_fingerprint` holds the pe
 fingerprint, which also scopes borrow limits to the person). The kit contents preview works on this path too
 (#104, `kit_contact_preview.py`): it CHECKS the email code without spending it (a wrong guess still burns
 an attempt and is audited), the checkout or return then spends it, and a return preview only finds a loan
-checked out under the same confirmed email. `membership` requires `member_accounts` (#91): installing it pulls member accounts in, and
+checked out under the same confirmed email. A photo upload checks the code without spending it, and one proven address
+holds at most 6 open photos (429 `open_photo_limit`; the repair route shares the count, a new code does not reset it).
+Open photos of people without an account are a debt of their own (`StorageQuotaReservation.proven_address`, cleared once
+used or released): only their own next photo counts them, so they never take the room staff evidence needs (decision
+2278). `membership` requires `member_accounts` (#91): installing it pulls member accounts in, and
 `makerspaces/0108` turned member accounts on, audited, for spaces that had membership without them.
 Staff handout is unchanged.
 
@@ -3847,7 +3862,13 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   password, or steps up with a code, carries `SecretGuessThrottle`: 20 wrong guesses an hour per signed-in account
   across all step-ups, 100 per account at the password doors from any network (the account's own remembered device
   still signs in), 5 per target account while linking accounts (then an ordinary `proof_failed`), and 300 per
-  client network. Failures arrive by `user_login_failed` and `login_refused`, so the IP guard and the unusual
+  client network. The view's `guess_kind` picks the budget, never an access token sent along, and `sign_in_target.
+  FIELD_BY_ROUTE` names the one body field each guarded route reads, so an extra field cannot point the
+  remembered-device bypass at the caller's own account; a guarded route that is not listed gets no bypass. The
+  network count slows down only unknown sign-ins and account linking (decision 2275): a signed-in person's step-up,
+  the named account's own remembered device and a network under an ALLOW rule go on, and on a CAPTCHA route with
+  Turnstile set up the CAPTCHA is asked first and lets a solver through. The per-account limits always stay. The
+  doors' scoped rate limits (`DoorRateThrottle`) count the client network even when a token is sent. Failures arrive by `user_login_failed` and `login_refused`, so the IP guard and the unusual
   sign-in check see step-up and linking guesses too. `test_secret_guess_aud_security.py` lists the routes and
   refuses a new password comparison that is not on its list.
 - **Privacy.** Counters, audit metadata and `IPAutoBlock.ip_key` are keyed HMACs; the raw network lives only
@@ -4047,8 +4068,11 @@ makerspace's rows. Code lives in `apps/tenant_rls/`.
   a new place that embeds envelopes outside a mapped column belongs in its `HISTORY_FIELDS`.
 - **A retired DEK version is normal (decision 2245):** readiness, health and restore validation skip a disabled version
   unless a stored value names it. A kept one-space backup does not keep a version enabled: its row is never deleted and
-  is re-wrapped, `key_references.versions_named_in` says which versions the backup needs, and the restore sets those
-  back to rotated (`encryption.dek_reopened`) or refuses in the preview (`archive_key_unavailable`).
+  is re-wrapped. Before the preview answers and before a restore writes, every archived value that comes back
+  (`key_references.envelopes_in`) is opened with the live key of its version (decision 2281): a version number is not
+  proof, since an older full restore can reuse it. Retired versions then go back to rotated
+  (`encryption.dek_reopened`); a wrapping that does not open is `archive_key_unavailable`, a missing or different key
+  `archive_key_mismatch`.
 - **Rotation and emergency re-key** (`encryption/rotation.py`): `rotate_dek` makes a NEW DEK version the write key
   at once (every process reads the ACTIVE row before encrypting), then a `KeyRotationJob` re-encrypts the space's
   envelopes to it in the background and disables each old version once nothing references it
@@ -5100,7 +5124,9 @@ events, the events adapter calls the services.
   is revoked, over, converted or unpaid. Never add it to the sponsor or staff shapes.
 - **Privacy.** The holder sees their own passes; a sponsor sees only guest display name, date, status and an
   items-outstanding flag; staff (`manage_members`) see the roster. The sponsor route answers the same 202 whether or
-  not the e-mail has an account (no enumeration). Audit entries hold ids, kinds and the waiver VERSION, never the
+  not the e-mail has an account (no enumeration). Its side effects are equal too (decision 2278,
+  `guest_pass_invites.py`): a guest is listed, and can be withdrawn, only after they accept or check in; the guest limit
+  counts every address invited that day; a reused operation id is matched by a fingerprint of the address. Audit entries hold ids, kinds and the waiver VERSION, never the
   waiver body, a revocation reason or a price.
 - **Waiver.** The acceptance triple (`accepted_waiver`, `waiver_version`, `waiver_accepted_at`) is all-or-none and
   stamped by the holder (explicit `accepted: true`) or by staff at the desk (`at_desk`). `require_waiver` re-asks
@@ -7773,6 +7799,11 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   report. The frozen 80G receipt is insert-once (model guard).
 - **Pledges raise at most one charge per period** (unique `donation_one_per_pledge_period`), skip
   missed periods, and stop while `finance.recurring_donations` is off. No card is ever stored.
+- **What repeats in a person's name ends with the account** (decision 2264, `accounts/repeating_ends.py`):
+  deletion cancels pledges and switches off report schedules in its own transaction, whatever the switches say;
+  the daily purge job catches up accounts deleted earlier and restored rows. A model with a repeating column must
+  be listed there (`tests/accounts/test_repeating_ends.py`). A subscription held by a payment provider, which
+  nothing uses today, would have to be cancelled after the commit, with a retry.
 - **The sponsor wall is public fields only**: name, tier name, logo, website, blurb of sponsors shown
   on the wall, not archived and inside their window. Contacts, amounts, perks and charges never
   leave the staff console. Event-level sponsors stay `events.EventSponsor`; `SponsorEventLink` points
@@ -8946,7 +8977,9 @@ share sitemap, linked spaces, events), the audience predicate, new links and inv
 `review_status == "approved"`. Only a superadmin decides, behind recent re-authentication; decline
 sets `is_active=False` and the declined row holds the slug 30 days (released lazily by
 `services_review.assert_slug_available`). `suspended` is NOT `is_active=False`: members keep their
-data rights. The public directory needs the deployment switch AND `is_discoverable` AND
+data rights. **Staff rights held through an organization exist only while it is `approved`**
+(decision 2250): suspending pauses them and reactivating brings them back. Staff given directly by a
+space keep theirs, and the organization's governance pages stay open. The public directory needs the deployment switch AND `is_discoverable` AND
 `public_profile_enabled` AND approved AND active. Review rows are global platform data, never in a
 tenant dump.
 
@@ -9202,7 +9235,10 @@ object key or purge ownership is introduced by these adapters.
   `/control/` routes and on credential/security console routes. Staff scopes bind to exactly one space
   and reach only routes whose resolved targets are that space. Creating a token or consenting to an
   app needs a recent re-authentication; PKCE is mandatory and refresh tokens rotate with reuse
-  protection. Platform (superadmin) accounts cannot hold either. They end with the person:
+  protection. What a token may never create or change is listed in
+  `apiclients/person_credential_routes.py` (staff credentials and the person's own bearer links), and
+  `tests/apiclients/test_token_secret_schema_b23.py` reads the whole schema to keep it complete.
+  Platform (superadmin) accounts cannot hold either. They end with the person:
   `revoke_authentication` (logout-all, password change/reset, not-me, account lifecycle) calls
   `credential_revocation_helpers.revoke_person_credentials`, which revokes live PATs and deletes the
   person's `OAuthConsent` and library-owned OAuth rows (refresh, access, ID tokens, grants, device
@@ -10552,6 +10588,10 @@ change and delete. The D09/D11 guards credit a mount only when its generated con
 - The activity feed (`audit/views_activity.py`) reuses the audit reader tenant and area scope and, for a scoped viewer, shows only entries about in-scope members (via `membership_id` meta or the membership target) plus their own actions; anything with no resolvable member subject is hidden (fail closed).
 - Every audit action is a literal string at its call site (no ternary action names: `DYNAMIC_EXACT_ACTIONS` guard).
 - **One rule for every surface that names a PERSON (decision 963).** Any staff endpoint that returns or acts on a member goes through `member_unit_scope`: `narrow_memberships` / `narrow_user_queryset(qs, actor, space_id, user_lookup, action)` for lists and pickers, `require_member_in_scope` / `require_user_in_scope(actor, space_id, user_id, action)` for one person (a 404, identical to not-found: no existence oracle). A person with no membership (guest, account-only borrower) belongs to no scope, so a scoped actor never reaches them. Pass the surface's own concrete action (an organization grant of THAT action lifts the scope). Aggregates take `actor` and compute over the scoped members only, labelled with `meta.scope = in_scope_members` (`operations/report_member_scope.py`; the runner passes the actor for `SCOPED_MEMBER_REPORT_KEYS` and `COMPLETENESS_ACTOR_REPORT_KEYS`). Area workflow lists (loans, bookings, shop orders, repairs, incidents) stay area-scoped by their area role: the member scope applies to the member register, person pickers, person-naming exports, aggregates and acts on a member. Adding a new member-returning staff route means calling this rule; a route that skips it leaks a scoped lead's out-of-scope members.
+- **What belongs to no unit belongs to whole-space staff (decision 2242).** Discounts, prices, rental timing, tax, refund rules, currency, gateway settings, the public card check, donor lists and receipts, sponsor payments, ID programmes, staff cards and event budgets answer 403 `unit_scope_forbids` to a role limited to one unit. The gate is shared: `settings_authority.decide` for settings (`is_whole_space_setting`), `require_space_wide` / `require_space_wide_any` elsewhere. A limited role still reads discounts for everyone and for its own members. Waiving a loan fee or raising a damage charge needs the borrower in the unit (checked in the service, under the lock); reading a loan stays with the area role (963).
+- **A notice is for the whole space or for one unit (decision 2242).** `SpaceNotice.unit` null means everyone; staff limited to one unit post only to it, never publicly, and see whole-space notices read-only (`can_edit`). Members see their unit's notices and those of the units above it (`notifications/notice_units.py`). A unit's notices are purged with its unit data, so they never turn into whole-space ones.
+- **Nobody hands out more access than they hold (decision 2240).** `makerspaces/staff_limits.py` is the one place: a manager limited to a unit or grouping sees and changes only staff rows limited inside it, and every staff row or invitation they create carries their own limits (`StaffInvitation.limits_snapshot`, frozen at sending). They set nobody's limits and reset nobody's MFA.
+- **A machine's records follow the person, the machine does not (decision 2240).** Cards, PINs, access logs, printer jobs and their files go through `devices/member_scope.py` or `require_user_in_scope`; a job whose request is gone is hidden. Live watch and machine state stay open and carry no name, title or file name. A space export and the 3D-printer money report need a whole-space role (403 `unit_scope_forbids`), an export again in the worker and at download.
 
 ## Who can use (eligibility policy, decision 977)
 

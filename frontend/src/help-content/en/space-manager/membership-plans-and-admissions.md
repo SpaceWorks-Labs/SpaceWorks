@@ -27,7 +27,9 @@ actions: manage_members
 2. Open a request and read the application answers and any vouches.
 3. Press **Approve** or **Decline**.
 
-**Invite member** invites someone straight in.
+**Invite member** sends an invitation to an email address. The person joins when they accept it, also when they already have an account or were a member before. The screen never says whether an address has an account.
+
+You cannot choose or read a member's password. Someone who forgot theirs opens `/reset-password`, where a code is sent to their own email. If they have no working email, ask the platform administrator.
 
 ## How a plan is paid, and what a renewal needs
 

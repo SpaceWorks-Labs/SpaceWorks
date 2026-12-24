@@ -5,7 +5,9 @@ from apps.admin_api.serializers_role_sets import MembershipRoleSetMixin
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field, inline_serializer
 from apps.accounts import rbac
+from apps.accounts.platform_authority import is_platform_superadmin
 
+from apps.admin_api.member_request_filters import is_unclaimed_invitation
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
 from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
@@ -168,7 +170,8 @@ class MembershipRequestSerializer(serializers.ModelSerializer):
         "email": serializers.EmailField(),
     }, allow_null=True))
     def get_user(self, obj):
-        if not obj.user_id:
+        # The platform admin sees it: only they may admit an account that could not confirm its address.
+        if not obj.user_id or (is_unclaimed_invitation(obj) and not is_platform_superadmin(self.context.get("actor"))):
             return None
         return {"id": obj.user_id, "username": obj.user.username, "email": obj.user.email}
 

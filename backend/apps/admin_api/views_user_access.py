@@ -71,8 +71,13 @@ class ResetUserPasswordView(UserAccessMutationView):
     @extend_schema(
         tags=["Admin users"],
         summary="Reset a person's password",
+        description="Requires manage_makerspace. A manager never chooses the password (400 `password`). "
+        "`outcome` is `temporary_password` only for an account a manager of this space created that nobody signed "
+        "in to, that has no confirmed contact and no record in another space. For everyone else it is `email_sent`: "
+        "the person receives the normal reset e-mail and `temporary_password` is null. 409 "
+        "`password_reset_unavailable`: no mail can be sent; the platform administrator helps.",
         request=ResetPasswordRequestSerializer,
-        responses={200: ResetPasswordResponseSerializer, **errors(400, 401, 403, 404)},
+        responses={200: ResetPasswordResponseSerializer, **errors(400, 401, 403, 404, 409)},
     )
     def post(self, request, pk, *args, **kwargs):
         result = reset_user_password(
@@ -84,6 +89,7 @@ class ResetUserPasswordView(UserAccessMutationView):
             ResetPasswordResponseSerializer(
                 {
                     "username": result.user.username,
+                    "outcome": "temporary_password" if result.temporary_password else "email_sent",
                     "temporary_password": result.temporary_password,
                 }
             ).data,

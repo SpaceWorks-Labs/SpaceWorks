@@ -1,6 +1,5 @@
 from apps.admin_api.serializers_role_sets import MembershipRoleSetMixin, RoleSetInputSerializer
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -49,21 +48,12 @@ class MembershipCreateSerializer(RoleSetInputSerializer):
     last_name = serializers.CharField(
         required=False, allow_blank=True, max_length=User._meta.get_field("last_name").max_length
     )
-    password = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096)
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096,
+                                     help_text="Refused: nobody chooses another person's password.")
 
     def validate_password(self, value):
-        if not value:
-            return value
-        candidate_user = User(
-            username=self.initial_data.get("username", "") or "",
-            email=self.initial_data.get("email", "") or "",
-            first_name=self.initial_data.get("first_name", "") or "",
-            last_name=self.initial_data.get("last_name", "") or "",
-        )
-        try:
-            validate_password(value, user=candidate_user)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages)
+        if value:
+            raise serializers.ValidationError(gettext("You cannot choose another person's password."))
         return value
 
 

@@ -28,21 +28,22 @@ def _walk_in(membership):
 def test_membership_create_by_membership_state_role_families_and_tenancy():
     space, actor, client, foreign, (live, _other) = setup(False)
     url = reverse("admin-membership-list-create", kwargs={"makerspace_id": space.pk})
-    body = {"username": "fsd-created", "email": "fsd-created@example.test", "role_id": role(space).pk}
+    body = {"username": "fsd-created", "role_id": role(space).pk}
     created = client.post(url, body, format="json")
     assert created.status_code == 201, created.data  # a new person
-    assert client.post(url, body, format="json").status_code == 201  # active: attaching again changes nothing
     row = MakerspaceMembership.objects.get(pk=created.data["id"])
-    MakerspaceMembership.objects.filter(pk=row.pk).update(status="revoked")
-    again = client.post(url, body, format="json")
-    assert again.status_code == 201, again.data  # revoked: re-attached through the same audited writer
-    assert MakerspaceMembership.objects.get(pk=row.pk).status == "active"
+    for state in ("active", "revoked"):  # decision 2255: the same username never touches the earlier person
+        MakerspaceMembership.objects.filter(pk=row.pk).update(status=state)
+        again = client.post(url, {**body, "username": row.user.username}, format="json")
+        assert again.status_code == 201, again.data
+        assert again.data["user"]["id"] != row.user_id
+        assert MakerspaceMembership.objects.get(pk=row.pk).status == state
     staff_role = {"username": "fsd-staffish", "role_id": role(space, "inventory_manager").pk}
     assert client.post(url, staff_role, format="json").status_code == 400  # staff roles never come through here
     for api in _staff_clients(space, "machine_manager", "handover", "inventory_manager"):
         assert api.post(url, {**body, "username": "fsd-nope"}, format="json").status_code == 403
     assert foreign.post(url, {**body, "username": "fsd-nope"}, format="json").status_code == 404
-    assert not model("User", "accounts").objects.filter(username__in=["fsd-nope", "fsd-staffish"]).exists()
+    assert not model("User", "accounts").objects.filter(username__regex=r"^fsd[-_](nope|staffish)").exists()
 
 
 def test_walk_in_create_role_families_and_tenancy():

@@ -11,6 +11,7 @@ from tests.accounts.account_factories import make_staff
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.makerspaces import limits, membership_services
+from apps.makerspaces.membership_admission_settings import AdmissionError
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole, MembershipRequest
 
 
@@ -121,7 +122,12 @@ def test_manager_invitation_claim_remains_approval_gated_and_unverified_escape_h
 
     unverified = user("manual-invitee", verified=False)
     manual = membership_services.invite_membership(actor, makerspace, unverified.email, member_role(makerspace))
-    assert membership_services.approve_request(actor, manual, member_role(makerspace)).user_id == unverified.id
+    # Decision 2255: only the platform admin may admit an account that never confirmed its address.
+    with pytest.raises(AdmissionError) as refused:
+        membership_services.approve_request(actor, manual, member_role(makerspace))
+    assert refused.value.detail["code"] == "invitation_not_accepted"
+    root = User.objects.create_superuser(username="j1-escape-root")
+    assert membership_services.approve_request(root, manual, member_role(makerspace)).user_id == unverified.id
 
 
 def test_capability_toggles_verification_scope_revocation_and_audit():

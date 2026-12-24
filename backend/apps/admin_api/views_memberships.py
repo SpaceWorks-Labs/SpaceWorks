@@ -20,6 +20,7 @@ from apps.admin_api.serializers_memberships import (
     MembershipListSerializer,
     MembershipRoleAssignSerializer,
 )
+from apps.admin_api.serializers_member_memberships import MembershipRequestSerializer
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.admin_api.serializers_role_sets import ROLE_SET_VALIDATION_ERROR, resolve_role_set
 from apps.admin_api.services_staff import attach_staff_membership
@@ -92,9 +93,12 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
     @extend_schema(
         summary="Add a makerspace member",
         tags=["Admin memberships"],
-        description="Requires manage_makerspace. Create or reattach staff with exactly one of role_id or role_ids (the complete set). Space Manager and Member are exclusive; unknown or foreign IDs return 404.",
+        description="Requires manage_makerspace and the Member role. With an email the person is invited and joins "
+        "when they accept (202, the invitation). Without one a new account is created (201): `username` is a wish, "
+        "the account gets it with its own ending. An existing account is never looked up, added or reactivated, and "
+        "the answer never tells that one exists. Unknown or foreign role IDs return 404.",
         request=MembershipCreateSerializer,
-        responses={201: MembershipListSerializer, **ERRORS, 400: ROLE_SET_VALIDATION_ERROR},
+        responses={201: MembershipListSerializer, 202: MembershipRequestSerializer, **ERRORS, 400: ROLE_SET_VALIDATION_ERROR},
     )
     def post(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id)
@@ -105,24 +109,28 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
         if any(role.slug != "member" for role in roles):
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"roles": gettext("Use the staff-accounts lifecycle API to create staff.")})
+        if email := data.get("email"):
+            # Decision 2255: an address may belong to someone, so it is only ever invited.
+            from apps.makerspaces.membership_services import invite_membership
+            invitation = invite_membership(request.user, makerspace, email, roles[0])
+            return Response(MembershipRequestSerializer(invitation, context={"actor": request.user}).data,
+                            status=status.HTTP_202_ACCEPTED)
         with transaction.atomic():
             # Authority checks lock the actor membership; acquire its makerspace
             # first, matching assignment and lifecycle writers' lock order.
             makerspace = lock_makerspace(makerspace.pk, role="write")
             role_services.can_assign_roles(request.user, makerspace, roles)
-            membership, created = attach_staff_membership(
+            membership, _created = attach_staff_membership(
                 actor=request.user,
                 makerspace=makerspace,
                 roles=roles,
                 username=data["username"],
-                email=data.get("email", ""),
                 first_name=data.get("first_name", ""),
                 last_name=data.get("last_name", ""),
-                password=data.get("password", ""),
             )
             audit.record(
                 request.user,
-                "staff.created" if created else "staff.membership_updated",
+                "staff.created",
                 makerspace=makerspace,
                 target=membership.user,
                 meta={"role_ids": [role.pk for role in roles],

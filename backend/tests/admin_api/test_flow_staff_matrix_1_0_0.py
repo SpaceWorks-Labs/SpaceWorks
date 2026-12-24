@@ -230,7 +230,7 @@ def test_access_routes_by_account_state_and_role_families(space):
     assert person.access_status == User.AccessStatus.ACTIVE
 
 
-def test_reset_password_by_account_state_and_tenancy(space):
+def test_reset_password_by_account_state_and_tenancy(space, monkeypatch):
     from django.urls import reverse as rev
 
     manager = make_staff(space, username="fsm-rp-manager", password=PASSWORD)
@@ -238,10 +238,13 @@ def test_reset_password_by_account_state_and_tenancy(space):
     other = _other_space()
     foreign_person = member(other, "fsm-rp-foreign-person")
     api = client_for(manager)
-    assert api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json").status_code == 200
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
+    sent = api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json")
+    assert (sent.status_code, sent.data["outcome"]) == (200, "email_sent"), sent.data
     person.access_status = User.AccessStatus.RESTRICTED
     person.save(update_fields=["access_status"])
-    assert api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json").status_code == 200
+    refused = api.post(rev("admin-user-reset-password", args=[person.pk]), {}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (409, "password_reset_unavailable")
     assert api.post(rev("admin-user-reset-password", args=[foreign_person.pk]), {}, format="json").status_code == 404
 
 

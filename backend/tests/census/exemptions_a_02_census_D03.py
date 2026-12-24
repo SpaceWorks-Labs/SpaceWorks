@@ -69,12 +69,9 @@ EXEMPTIONS = {
     'apps/admin_api/cloud_work.py::chunk::update#1': (
         '279b45090d87c8c7037fb9d0f0b014fb63041eee1bb7934f21ef5b08779784d9',
         'single conditional UPDATE ... WHERE pk=job.pk AND status=job.status (cloud_work.py:31) is a database-side compare-and-set that matches nothing if another worker already moved the job, and it writes only constants; the quoted lock at line 52 is on a later path'),
-    'apps/admin_api/services_staff.py::attach_staff_membership::get_or_create#1': (
-        '8bee119e7fb9470a05bdd0cd8e0fe07abbc9f2789db7291fddbf22b49d314955',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/admin_api/services_staff.py::attach_staff_membership::update_or_create#1': (
-        '8bee119e7fb9470a05bdd0cd8e0fe07abbc9f2789db7291fddbf22b49d314955',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    'apps/admin_api/services_staff.py::attach_staff_membership::create#1': (
+        '189b194d731e1e65776975d460057235df472147adb8d9983fbd8b5b37822045',
+        'Inside atomic after lock_makerspace(write); the membership belongs to an account inserted in this same transaction, so no other writer can hold a row for it'),
     'apps/admin_api/views_makerspace_profile.py::MakerspaceProfileView._locked_rows::get_or_create#1': (
         'f1910f754fa77fe6bf5fe41217e0ee71f5a161b5e1fdca9ecb7f5f7dfb57c735',
         'MakerspacePaymentSettings.makerspace is a OneToOneField (payments/models_settings.py:34) so concurrent creators converge on one row; lines 68-72 re-check exists() after a validation error; the root locks come after the insert on purpose (comments at lines 55-63) to keep the settings-first lock order'),

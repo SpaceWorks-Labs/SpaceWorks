@@ -56,8 +56,7 @@ def test_core_admin_route_keeps_authorized_effect_on_off_and_restored(case, swit
         elif name == "admin-makerspace-waiver" and method == "put":
             body = {"version": f"desk-{i}", "body": f"Retained waiver text {i}"}
         elif name == "admin-membership-list-create" and method == "post":
-            body, status = {"username": f"a1-created-person-{i}", "email": f"a1-created-{i}@example.test",
-                            "role_id": member_role.pk}, 201
+            body, status = {"username": f"a1-created-person-{i}", "role_id": member_role.pk}, 201
         elif name in {"admin-membership-role-assign", "admin-membership-role-m2", "admin-membership-machine-scope"}:
             staff = make_staff(space, username=f"a1-role-target-{i}", role_slug="machine_manager", access_status="active")
             target = model("MakerspaceMembership").staff_tracks.get(user=staff, makerspace=space)
@@ -117,8 +116,8 @@ def test_core_admin_route_keeps_authorized_effect_on_off_and_restored(case, swit
                     assert data["count"] == len(data["results"]) == 3
                 else:
                     saved = model("MakerspaceMembership").objects.get(pk=data["id"])
-                    assert (saved.user.username, saved.assigned_role_id, saved.status, saved.track) == (
-                        body["username"], member_role.pk, "active", "community")
+                    assert (saved.user.username.rsplit("_", 1)[0], saved.assigned_role_id, saved.status, saved.track) == (
+                        body["username"].replace("-", "_"), member_role.pk, "active", "community")
             elif name in {"admin-membership-role-assign", "admin-membership-role-m2"}:
                 target.refresh_from_db()
                 assert (data["id"], target.assigned_role_id, target.track) == (target.pk, body["role_id"], "staff")

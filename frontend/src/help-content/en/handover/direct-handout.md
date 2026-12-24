@@ -22,6 +22,8 @@ actions: issue_direct_loan
 2. **Check items**, then take the photo and scan the tool's QR where it needs one.
 3. Add return notes and press **Submit return**.
 
+**Add a walk-in** makes a record for someone without an account. If the email you type already belongs to an account, the record is saved without it; ask the members team to invite that person instead.
+
 **Claim codes** lists codes borrowers can use to link a handout to their account later.
 
 > **Who can do this:** staff who can make direct handouts (Handover, Inventory Manager, Space Manager). A handout needs a photo and an eligible tool; a return needs a photo and notes.

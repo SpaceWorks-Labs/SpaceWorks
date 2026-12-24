@@ -226,11 +226,11 @@ def test_configured_core_creation_keeps_the_existing_space_manager_protection():
     from tests.makerspaces.test_membership_j1 import manager
     space, original, _, _, _ = _setup("open")
     actor = manager(space, "another-admission-manager")
-    # Decision 63 (one account per person): the Space Manager's authority is a STAFF-track row, so a
-    # community Member attach for the same person lands on a separate community row and can never
-    # overwrite it; the protection is now structural rather than a refusal.
+    # Decision 2255: the username of an existing person makes a new account; the Space Manager's own
+    # row and account are never reached.
     membership, _ = attach_staff_membership(actor=actor, makerspace=space, username=original.username,
                                             role=member_role(space))
     assert membership.track == MakerspaceMembership.Track.COMMUNITY
+    assert membership.user_id != original.pk
     original_membership = MakerspaceMembership.staff_tracks.get(user=original, makerspace=space)
     assert original_membership.assigned_role.slug == "space_manager"

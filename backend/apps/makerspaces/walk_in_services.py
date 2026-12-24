@@ -92,18 +92,13 @@ def _create_walk_in_guest(actor, makerspace, display_name, email, phone):
 def _new_user(display_name, email, phone):
     """A fresh person record. This path NEVER binds to an existing account.
 
-    A typed email that already belongs to someone is refused rather than attached, and
-    that refusal is the security boundary of this endpoint. Binding an account to a
-    roster is a membership decision -- it belongs to the members list under
-    `MANAGE_MAKERSPACE`, not to a front-desk form held by anyone with
-    `ISSUE_DIRECT_LOAN`. Attaching instead would also silently reactivate a membership
-    someone deliberately revoked, through the one form whose entire purpose is naming a
-    stranger.
+    Binding an account to a roster is the account owner's decision: they accept an
+    invitation (decision 2255). A typed email that already belongs to someone is left
+    off the new record, because one address belongs to one account, and the answer is
+    the same as for any other address: a front-desk form must not tell who has an account.
     """
     if email and User.objects.filter(person_q(), email__iexact=email).exists():
-        raise ValidationError(
-            {"email": gettext("An account already uses that email. Add them from the members list.")}
-        )
+        email = ""
 
     def create(username):
         user = User(

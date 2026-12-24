@@ -22,6 +22,8 @@ actions: issue_direct_loan
 2. **Artikel prüfen**, dann mache das Foto und scanne den QR-Code des Werkzeugs, wo einer nötig ist.
 3. Füge Rückgabenotizen hinzu und drücke **Rückgabe absenden**.
 
+**Einen Gast ohne Konto hinzufügen** legt einen Eintrag für jemanden ohne Konto an. Gehört die eingegebene E-Mail-Adresse schon zu einem Konto, wird der Eintrag ohne sie gespeichert; bitte dann das Mitglieder-Team, die Person einzuladen.
+
 **Einlösecodes** listet Codes auf, mit denen Ausleihende eine Ausgabe später mit ihrem Konto verknüpfen können.
 
 > **Wer das tun kann:** Team-Mitglieder, die direkte Ausgaben vornehmen dürfen (Übergabe, Inventarverwaltung, Space-Leitung). Eine Ausgabe braucht ein Foto und ein geeignetes Werkzeug; eine Rückgabe braucht ein Foto und Notizen.

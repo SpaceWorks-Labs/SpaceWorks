@@ -16,7 +16,7 @@ class UsernameAllocationError(RuntimeError):
     """The bounded username namespace could not be allocated."""
 
 
-def allocate_username(stem: str, *, create: Callable[[str], Created]) -> Created:
+def allocate_username(stem: str, *, create: Callable[[str], Created], prefix: str = "walkin_") -> Created:
     """Create one row with a migration-compatible, collision-safe username.
 
     ``create`` performs the insert and receives the candidate username.  Each insert
@@ -26,7 +26,7 @@ def allocate_username(stem: str, *, create: Callable[[str], Created]) -> Created
     normalized = _normalize_stem(stem)
     with transaction.atomic():
         for _attempt in range(MAX_ATTEMPTS):
-            username = f"walkin_{normalized}_{get_random_string(6, ALPHABET)}"
+            username = f"{prefix}{normalized}_{get_random_string(6, ALPHABET)}"
             try:
                 with transaction.atomic():
                     return create(username)

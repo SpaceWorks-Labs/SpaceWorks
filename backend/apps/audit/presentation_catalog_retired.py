@@ -12,6 +12,8 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 RETIRED_ENTRIES = (
+    # Decision 2255: adding a member never changes an existing membership any more.
+    P("staff.membership_updated", gettext_noop("Staff membership updated"), ("role_ids", "role_slugs")),
     # line-messages-02-r3: the notice sweep now announces as the space instead of skipping.
     P("notice.announce_skipped", gettext_noop("Pinned notice not announced: its poster can no longer manage members"),
       ("notice_id",)),

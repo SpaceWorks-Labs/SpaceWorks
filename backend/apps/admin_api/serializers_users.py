@@ -114,4 +114,5 @@ class ResetPasswordRequestSerializer(serializers.Serializer):
 
 class ResetPasswordResponseSerializer(serializers.Serializer):
     username = serializers.CharField()
-    temporary_password = serializers.CharField()
+    outcome = serializers.ChoiceField(choices=["temporary_password", "email_sent"])
+    temporary_password = serializers.CharField(allow_null=True)

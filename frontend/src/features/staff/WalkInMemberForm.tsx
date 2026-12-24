@@ -46,6 +46,7 @@ export function WalkInMemberForm({
   const [guestPass, setGuestPass] = useState<WalkInGuestPass | null>(null);
   const admission = useQuery({ queryKey: ["walk-in-admission", makerspaceId], queryFn: () => staffRequest<PublicAdmission>(`/admin/makerspaces/${makerspaceId}/walk-in-members`), enabled: open, retry: false });
   const chargesOn = useStaffChargesOn("membership", makerspaceId); // #184: free membership shows no plan price or fee
+  const planClosed = admission.data?.default_plan?.join_mode === "closed";
 
   const create = useMutation({
     mutationFn: () =>
@@ -111,7 +112,7 @@ export function WalkInMemberForm({
         {t`Creates a person record for the handover trail. It is not an account and cannot sign in.`}</p>
       {admission.isPending ? <LogoLoader label={t`Loading admission conditions…`} size={48} className="min-h-16 py-3" /> : null}
       {admission.error ? <p className="mt-2 text-sm text-danger" role="alert">{admission.error.message}</p> : null}
-      {admission.data?.join_mode === "closed" ? <p className="mt-2 text-sm text-muted">{t`Membership applications are closed.`}</p> : null}
+      {admission.data?.join_mode === "closed" ? <p className="mt-2 text-sm text-muted">{t`Membership applications are closed.`}</p> : planClosed ? <p className="mt-2 text-sm text-muted">{t`The default plan is closed to new members. Someone who manages this makerspace's settings can open it.`}</p> : null}
       {admission.data && (admission.data.default_plan?.join_mode ?? admission.data.join_mode) === "vouch" ? <p className="mt-2 text-sm text-muted">{plural(ph({ vouchesRequired: admission.data.vouches_required }), { one: "This application needs a vouch from # member.", other: "This application needs vouches from # members." })}</p> : null}
       {admission.data?.default_plan ? <p className="mt-2 text-sm text-ink">{t`Default plan: ${ph({ defaultPlanName: admission.data.default_plan.name })}${ph({ chargesOn: chargesOn ? ` · ${formatPrice(admission.data.default_plan.amount, admission.data.default_plan.currency)}` : "" })}`}</p> : null}
       {chargesOn && admission.data && Number(admission.data.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(admission.data.joining_fee, admission.data.joining_fee_currency ?? "") })}`}</p> : null}
@@ -123,7 +124,7 @@ export function WalkInMemberForm({
           onChange={(event) => setDisplayName(event.target.value)} />
       </Field>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <Field label={t`Email`} optional error={errors.email}>
+        <Field label={t`Email`} optional error={errors.email} hint={t({ id: "walkIn.email.accountHint", message: "If this address already belongs to an account, the record is saved without it. To add that account, invite the person instead." })}>
           <input id="walk-in-email" className="desk-input w-full" type="email" autoComplete="off" value={email}
             onChange={(event) => setEmail(event.target.value)} />
         </Field>
@@ -142,7 +143,7 @@ export function WalkInMemberForm({
         <button
           className="desk-button-primary"
           type="button"
-          disabled={!displayName.trim() || create.isPending || !admission.isSuccess || admission.data?.join_mode === "closed"}
+          disabled={!displayName.trim() || create.isPending || !admission.isSuccess || admission.data?.join_mode === "closed" || planClosed}
           onClick={() => {
             const errors = validateCustomAnswers(admission.data?.application_schema ?? null, answers);
             setAnswerErrors(errors);

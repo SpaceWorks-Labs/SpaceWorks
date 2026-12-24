@@ -6,12 +6,14 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.crypto import get_random_string
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import status
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_credential
 from apps.accounts.staff_identity import has_elevated_authority, is_person
+from apps.admin_api.temporary_password import may_show_temporary_password
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models import MakerspaceMembership
@@ -21,7 +23,7 @@ from apps.makerspaces.servability import servable_queryset
 @dataclass(frozen=True)
 class PasswordResetResult:
     user: User
-    temporary_password: str
+    temporary_password: str | None  # None: the person was sent a reset e-mail instead (decision 2255)
 
 
 def reset_user_password(actor, target_pk, password=None, data=None):
@@ -52,6 +54,7 @@ def reset_user_password(actor, target_pk, password=None, data=None):
         )
 
     audit_spaces = _reset_audit_spaces(actor, target, is_superadmin)
+    space_ids = [space.pk for space in audit_spaces]
 
     if data is not None:
         from apps.admin_api.serializers_users import ResetPasswordRequestSerializer
@@ -59,10 +62,12 @@ def reset_user_password(actor, target_pk, password=None, data=None):
         serializer = ResetPasswordRequestSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         password = serializer.validated_data.get("password")
+    if password and not is_superadmin:
+        raise ValidationError({"password": gettext("You cannot choose another person's password.")})
 
     temporary_password = _validated_or_generated_password(password, target)
     with transaction.atomic():
-        lock_makerspaces((space.pk for space in audit_spaces), role="write")
+        lock_makerspaces(space_ids, role="write")
         # Close the stale-read interleaving where the walk-in migration marks this
         # user after the check above but before this password write.
         target = User.objects.select_for_update().get(pk=target.pk)
@@ -71,6 +76,15 @@ def reset_user_password(actor, target_pk, password=None, data=None):
             raise PermissionDenied(
                 gettext("This is a walk-in record, not an account. It has no password to reset.")
             )
+        # Decided on the locked row: a sign-in, a confirmed address or a record in another space that
+        # arrived since the page was opened turns this into the person's own reset e-mail.
+        by_email = not is_superadmin and (
+            has_elevated_authority(target) or not may_show_temporary_password(target, space_ids))
+        if by_email:
+            _send_reset_email(target)
+            for space in audit_spaces:
+                audit.record(actor, "user.password_reset_link_sent", makerspace=space, target=target)
+            return PasswordResetResult(user=target, temporary_password=None)
         target.set_password(temporary_password)
         target.must_change_password = True
         target.save(update_fields=["password", "must_change_password"])
@@ -86,6 +100,29 @@ def reset_user_password(actor, target_pk, password=None, data=None):
     from apps.accounts import security_alerts
     security_alerts.password_changed(target)  # S-B: the person learns their password was set
     return PasswordResetResult(user=target, temporary_password=temporary_password)
+
+
+class PasswordResetUnavailable(APIException):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self):
+        detail = gettext("No reset e-mail can be sent to this person. Ask the platform administrator to help them.")
+        super().__init__({"code": "password_reset_unavailable", "detail": detail}, code="password_reset_unavailable")
+
+
+def _send_reset_email(target):
+    """The same mail as "Forgot password", to the account's own address. Its sessions stay as they are."""
+    from apps.accounts.services_password_reset import PasswordResetCooldown, request_password_reset
+    from apps.integrations.email import email_enabled
+
+    if not target.email or not email_enabled():
+        raise PasswordResetUnavailable()
+    try:
+        envelope = request_password_reset(target.email)
+    except PasswordResetCooldown:
+        return  # the same mail left less than a minute ago
+    if envelope is None:
+        raise PasswordResetUnavailable()
 
 
 def _target_for_reset(actor, pk, is_superadmin):
@@ -105,16 +142,14 @@ def _reset_audit_spaces(actor, target, is_superadmin):
     if is_superadmin:
         ids = MakerspaceMembership.all_tracks.filter(user=target).values("makerspace_id")
         return list(servable_queryset().filter(pk__in=ids).order_by("pk"))
-    memberships = list(MakerspaceMembership.objects.filter(user=target).select_related("makerspace"))
-    if not memberships:
-        raise PermissionDenied(gettext("You can only reset staff in your makerspaces."))
+    # Only the actor's own spaces: that the person belongs anywhere else is not theirs to learn.
+    memberships = MakerspaceMembership.objects.filter(user=target).select_related("makerspace")
     scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
     if scope is not rbac.ALL:
-        target_ms = {membership.makerspace_id for membership in memberships}
-        if not target_ms.issubset(scope):
-            raise PermissionDenied(
-                gettext("This user also belongs to a makerspace outside your authority.")
-            )
+        memberships = memberships.filter(makerspace_id__in=scope)
+    memberships = list(memberships)
+    if not memberships:
+        raise PermissionDenied(gettext("You can only reset staff in your makerspaces."))
     for membership in memberships:
         if rbac.can(
             target, rbac.Action.MANAGE_MAKERSPACE, membership.makerspace_id

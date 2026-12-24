@@ -28,7 +28,7 @@ describe("walk-in admission gates", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add walk-in" }));
     const summary = (await screen.findByText("Check the highlighted fields")).parentElement!;
     await waitFor(() => expect(summary).toHaveFocus());
-    expect(screen.getByLabelText("Email (optional)")).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(screen.getByLabelText("Email (optional)")).toHaveAccessibleDescription(expect.stringContaining("Enter a valid email address."));
     expect(screen.getByLabelText("Phone (optional)")).toHaveAttribute("aria-invalid", "true");
     fireEvent.click(screen.getByRole("link", { name: "Phone: Enter a valid phone number." }));
     expect(screen.getByLabelText("Phone (optional)")).toHaveFocus();

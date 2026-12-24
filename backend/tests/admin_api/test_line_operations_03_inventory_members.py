@@ -193,17 +193,18 @@ def test_roster_vouch_queries_do_not_grow_with_members():
     assert queries[0] == queries[1] == 1
 
 
-def test_password_reset_is_visible_in_the_space_audit_and_is_private():
+def test_password_reset_is_visible_in_the_space_audit_and_is_private(monkeypatch):
     space = make_space("ops03-reset")
     manager = make_member("ops03-reset-manager", space)
     member = make_member("ops03-reset-member", space, "member", User.Role.REQUESTER)
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
     client = authenticated_client(manager)
     response = client.post(reverse("admin-user-reset-password", args=[member.pk]), {}, format="json")
     assert outcome(response) == (200, None), response.data
     assert response["Cache-Control"] == "private, no-store"
-    audit = AuditLog.objects.get(action="user.password_reset", target_id=str(member.pk))
+    audit = AuditLog.objects.get(action="user.password_reset_link_sent", target_id=str(member.pk))
     assert audit.makerspace_id == space.pk
-    rows = client.get(reverse("admin-audit-logs"), {"action": "user.password_reset"})
+    rows = client.get(reverse("admin-audit-logs"), {"action": "user.password_reset_link_sent"})
     assert outcome(rows) == (200, None), rows.data
     assert audit.pk in [row["id"] for row in rows.data["results"]]
 

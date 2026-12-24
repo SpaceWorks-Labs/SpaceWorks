@@ -144,17 +144,35 @@ it("opens the one record a notice links to and can show everyone again", async (
 });
 
 // screens-07 r3 F2: without a recorded name the contact says who the guardian is.
-it.each([["e-mail", { guardian_phone: "" }], ["phone", { guardian_email: "" }]])("lets staff name a guardian known by %s without ending the consent", async (_by, contact) => {
-  const dialog = await openEdit({ guardian_name: "", ...contact });
+it("lets staff name a guardian known by e-mail without ending the consent", async () => {
+  const dialog = await openEdit({ guardian_name: "", guardian_phone: "" });
   fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Pat Young" } });
   expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
   expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
-it("warns when the only contact of an unnamed guardian changes", async () => {
-  const dialog = await openEdit({ guardian_name: "", guardian_email: "" });
-  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
-  expect(within(dialog).getByText("Saving ends the consent on file.")).toBeVisible();
+// screens-07 r4 F4: a family shares a phone, so a new number or a name next to only a phone is asked about.
+const byPhone = { guardian_name: "", guardian_email: "" };
+it.each([["Guardian's phone", "555 0199", "guardian_phone"], ["Guardian's name", "Lee Other", "guardian_name"]])(
+  "asks whose change it is when only a phone is on record (%s)", async (label, value, field) => {
+    const dialog = await openEdit(byPhone);
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    expect(save).toBeDisabled();
+    fireEvent.click(within(dialog).getByLabelText("No, this is another person"));
+    expect(within(dialog).getByText("Saving ends any consent on file.")).toBeVisible();
+    fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
+    expect(within(dialog).queryByText(/Saving ends/)).toBeNull();
+    fireEvent.click(save);
+    expect(await posted()).toEqual(expect.objectContaining({ user_id: 40, [field]: value, guardian_change: "correction" }));
+  });
+
+it("does not ask when the same number is written otherwise", async () => {
+  const dialog = await openEdit(byPhone);
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555-0100" } });
+  expect(within(dialog).queryByText("Is this the same guardian?")).toBeNull();
+  expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
 it("asks who an unnamed guardian's new e-mail belongs to before saving", async () => {

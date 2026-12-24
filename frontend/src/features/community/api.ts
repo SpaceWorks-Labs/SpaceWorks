@@ -28,7 +28,7 @@ export type MinorProfile = {
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;
   guardian_user_id?: number; guardian_name?: string; guardian_email?: string; guardian_phone?: string;
-  /** The answer to a new e-mail: the same guardian's right address, or somebody else (decision 2291). */
+  /** The answer to a new e-mail (or a new number or name next to only a phone): the same guardian, or somebody else (decision 2291). */
   guardian_change?: "correction" | "another_person";
   /** Takes the guardian off and ends the consent; sent on its own. */
   remove_guardian?: boolean;

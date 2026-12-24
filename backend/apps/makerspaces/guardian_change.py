@@ -46,6 +46,12 @@ def _folded(value):
     return (value or "").strip().casefold()
 
 
+def _dialled(phone):
+    """The digits of a number, so "+1 555-0100" and "001 5550100" are one phone."""
+    digits = "".join(char for char in phone or "" if char.isdigit())
+    return digits[2:] if digits.startswith("00") else digits
+
+
 def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phone=None, change=None):
     """The (account, name, email, phone) a save leaves on `profile` (screens-07 F1, decision 2206).
 
@@ -77,9 +83,9 @@ def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phon
 def same_guardian(profile, guardian, change=None):
     """Is the guardian after this save the person on record, whose consents then stay? (screens-07 r3 F2)
 
-    A connected account is the guardian. Without one it is the recorded name, else the e-mail, else the phone: adding
-    a name while that contact stays completes the record, and changing the contact of an unnamed guardian names
-    somebody else unless staff say it is a correction.
+    A connected account is the guardian. Without one it is the recorded name, else the e-mail, else the phone. Adding
+    a name while the e-mail stays completes the record; a phone is often a family's, so a name next to only a phone may
+    be the other parent's (r4 F4). Changing the contact, or naming a phone, is somebody else unless staff say `correction`.
     """
     account, name, email, phone = guardian
     if account is not None or profile.guardian_user_id is not None:
@@ -91,7 +97,7 @@ def same_guardian(profile, guardian, change=None):
     if profile.guardian_email:
         return _folded(email) == _folded(profile.guardian_email)
     if profile.guardian_phone:
-        return phone == profile.guardian_phone
+        return _dialled(phone) == _dialled(profile.guardian_phone) and not name
     return not name  # nobody was on record: contact details alone name no one new
 
 

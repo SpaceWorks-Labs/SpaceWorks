@@ -62,8 +62,9 @@ class MinorRecordInputSerializer(serializers.Serializer):
     guardian_change = serializers.ChoiceField(
         choices=GUARDIAN_CHANGES, required=False,
         help_text="Is the new guardian e-mail a correction of the same guardian's address, or another person? Needed "
-                  "when the guardian's account is connected and the address is not the account's. A correction "
-                  "disconnects that account and ends the consents it signed; another person ends every consent.")
+                  "when the guardian's account is connected and the address is not the account's. For a guardian "
+                  "recorded by phone only it says the same about a new number or a name. A correction "
+                  "disconnects a connected account and ends the consents it signed; another person ends every consent.")
     remove_guardian = serializers.BooleanField(
         required=False, default=False,
         help_text="Take the guardian off an existing record. Ends every live consent. Send no other change with it.")

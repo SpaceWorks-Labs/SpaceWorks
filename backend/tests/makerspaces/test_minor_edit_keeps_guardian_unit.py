@@ -171,9 +171,11 @@ def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
 # screens-07 r3 F2: naming a guardian recorded without a name ended the consent, and swapping their e-mail did not.
 @pytest.mark.parametrize("contact, sent", [
     ({"guardian_phone": ""}, {"guardian_name": "Pat Young"}),
-    ({"guardian_email": ""}, {"guardian_name": "Pat Young", "guardian_email": "pat@example.org"}),
+    ({"guardian_email": ""}, {"guardian_name": "Pat Young", "guardian_change": "correction"}),
+    ({"guardian_email": ""}, {"guardian_phone": "001 (555) 01-00"}),
+    ({"guardian_email": ""}, {"guardian_phone": "+1 555 0199", "guardian_change": "correction"}),
     ({"guardian_phone": ""}, {"guardian_email": "pat.l@example.org", "guardian_change": "correction"}),
-], ids=["same-email", "same-phone", "said-to-be-a-correction"])
+], ids=["same-email", "same-person-named", "same-number-written-otherwise", "number-corrected", "said-to-be-a-correction"])
 def test_completing_an_unnamed_guardian_keeps_the_consent(world, contact, sent):
     world.profile = _profile(guardian_name="", **contact)
     world.save(**sent)
@@ -184,7 +186,8 @@ def test_completing_an_unnamed_guardian_keeps_the_consent(world, contact, sent):
     ({}, {"guardian_email": "lee@example.org"}),
     ({}, {"guardian_name": "Lee Other", "guardian_email": "lee@example.org"}),
     ({"guardian_email": ""}, {"guardian_phone": "+1 555 0199"}),
-], ids=["other-email", "other-email-and-name", "other-phone"])
+    ({"guardian_email": ""}, {"guardian_name": "Lee Other"}),
+], ids=["other-email", "other-email-and-name", "other-phone", "a-name-on-a-shared-phone"])
 def test_changing_the_only_contact_of_an_unnamed_guardian_ends_the_consent(world, contact, sent):
     world.profile = _profile(guardian_name="", **contact)
     world.save(**sent)

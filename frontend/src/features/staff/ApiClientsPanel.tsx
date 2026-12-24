@@ -25,11 +25,15 @@ import {
 } from "./apiClientsApi";
 import { ApiClientsAccessSummary } from "./ApiClientsAccessSummary";
 import { SettingsLayout } from "../../components/layouts";
-import { Modal } from "../../components/ui";
+import { Modal, PagePager } from "../../components/ui";
 import { ApiClientSecretReveal } from "./ApiClientSecretReveal";
 import { OAuthAppsSection } from "./OAuthAppsSection";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { isRetryable } from "../../lib/api/errors";
+import { useStepBackPage } from "../../lib/useStepBackPage";
+
+type ApiPage<T> = { count?: number; next?: string | null; results: T[] };
+const pagedKey = (key: readonly unknown[], page: number) => page > 1 ? [...key, page] : [...key];
 
 export function ApiClientsPanel({
   makerspace,
@@ -51,16 +55,21 @@ export function ApiClientsPanel({
   // A rotated secret opens over the list, next to the action, rather than in the create
   // section above it where a show-once secret could appear off-screen.
   const [rotatedSecret, setRotatedSecret] = useState<ApiClientCreateResponse | null>(null);
-  const requests = useStaffGet<{ results: ApiKeyRequest[] }>(
-    apiKeyRequestsQueryKey(makerspace.id),
-    `/admin/api-key-requests?makerspace=${makerspace.id}`,
+  // screens-01a F5: both lists are paginated; a client past the first page must still be rotated or revoked.
+  const [requestPage, setRequestPage] = useState(1);
+  const [clientPage, setClientPage] = useState(1);
+  const requests = useStaffGet<ApiPage<ApiKeyRequest>>(
+    pagedKey(apiKeyRequestsQueryKey(makerspace.id), requestPage),
+    `/admin/api-key-requests?makerspace=${makerspace.id}${requestPage > 1 ? `&page=${requestPage}` : ""}`,
     !canManageMakerspace,
   );
-  const apiClients = useStaffGet<{ results: ApiClient[] }>(
-    apiClientsQueryKey(makerspace.id),
-    `/admin/makerspace/${makerspace.id}/api-clients`,
+  const apiClients = useStaffGet<ApiPage<ApiClient>>(
+    pagedKey(apiClientsQueryKey(makerspace.id), clientPage),
+    `/admin/makerspace/${makerspace.id}/api-clients${clientPage > 1 ? `?page=${clientPage}` : ""}`,
     canManageMakerspace,
   );
+  const leavingRequests = useStepBackPage(requests, requestPage, setRequestPage);
+  const leavingClients = useStepBackPage(apiClients, clientPage, setClientPage);
   const scopeOptions = useStaffGet<ApiClientScopeCatalog>(
     apiClientScopesQueryKey(makerspace.id),
     `/admin/makerspace/${makerspace.id}/api-client-scopes`,
@@ -175,12 +184,12 @@ export function ApiClientsPanel({
           <ApiClientListCard
             canManageMakerspace={canManageMakerspace}
             clients={apiClients.data?.results}
-            clientsLoading={apiClients.isLoading}
-            clientsError={apiClients.error}
+            clientsLoading={apiClients.isLoading || leavingClients}
+            clientsError={leavingClients ? null : apiClients.error}
             onRetry={[apiClients.error, requests.error].filter(Boolean).some(isRetryable) ? () => { void (canManageMakerspace ? apiClients.refetch() : requests.refetch()); } : undefined}
             requests={requests.data?.results}
-            requestsLoading={requests.isLoading}
-            requestsError={requests.error}
+            requestsLoading={requests.isLoading || leavingRequests}
+            requestsError={leavingRequests ? null : requests.error}
             deletePending={deleteClient.isPending}
             deleteError={deleteClient.error}
             rotatePending={rotateClient.isPending}
@@ -201,6 +210,9 @@ export function ApiClientsPanel({
             }}
             onScopesUpdate={(clientId, nextScopes) => updateScopes.mutate({ clientId, nextScopes })}
           />
+          {canManageMakerspace
+            ? <PagePager page={clientPage} setPage={setClientPage} count={apiClients.data?.count} next={apiClients.data?.next} disabled={apiClients.isFetching} />
+            : <PagePager page={requestPage} setPage={setRequestPage} count={requests.data?.count} next={requests.data?.next} disabled={requests.isFetching} />}
           </>) }, ...(canManageMakerspace ? [{ id: "oauth-apps", title: t`App connections (OAuth)`,
             rows: <OAuthAppsSection makerspaceId={makerspace.id} /> }] : []), { id: "developer-reference", title: t`Developer reference`, rows: <ApiClientsAccessSummary makerspace={makerspace} isSuperadmin={isSuperadmin} settings={settings.data} loading={isSuperadmin && settings.isLoading} error={isSuperadmin ? settings.error : null} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} /> }]} />
   </>);

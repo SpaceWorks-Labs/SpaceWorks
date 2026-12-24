@@ -218,3 +218,13 @@ it("discards scope edits without calling the API", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(staffRequest).not.toHaveBeenCalled();
 });
+
+it("screens-01a F5: API clients past the first page can be reached", async () => {
+  configureQueries();
+  const first = query.getMockImplementation()!;
+  query.mockImplementation((key: unknown[], ...rest: unknown[]) => key[0] === "api-clients"
+    ? { data: { count: 30, next: "?page=2", results: [legacyClient] }, isLoading: false, error: null } : first(key, ...rest));
+  renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: /Next/ }));
+  await waitFor(() => expect(query).toHaveBeenCalledWith(expect.anything(), "/admin/makerspace/7/api-clients?page=2", true));
+});

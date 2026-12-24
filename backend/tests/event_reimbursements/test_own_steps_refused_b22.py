@@ -1,5 +1,6 @@
 """backend-B22-r2 F4 F5: each staff step refuses the person whose money it is (PostgreSQL)."""
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -123,6 +124,6 @@ def test_a_colleague_still_takes_the_step_and_only_the_colleague_is_offered_it(a
     assert claim_detail(approved.claim, finance=True)["allowed_actions"] == ["correct_decision"]
     assert claim_detail(approved.claim, finance=True, own_ids={approved.owner.pk})["allowed_actions"] == []
     data = cmd(approved.obligation.version, eligibility_revision=approved.obligation.eligibility_revision,
-               kind="retention", reason_code="finance_review", hold_until=timezone.now() + timezone.timedelta(days=3))
+               kind="retention", reason_code="finance_review", hold_until=timezone.now() + timedelta(days=3))
     held = eligibility_workflow.hold(request=keyed(colleague, data), obligation_id=approved.obligation.pk, data=data)
     assert held["hold_id"]

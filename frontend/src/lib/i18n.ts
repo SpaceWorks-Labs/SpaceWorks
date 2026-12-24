@@ -9,16 +9,17 @@
 // This module activates Lingui when it is first imported, so `main.tsx` imports it before
 // anything that renders text. Copy evaluated at module load (labels in a constant) keeps the
 // locale it loaded in; a change of effective locale therefore reloads the page once, and the
-// last effective locale is remembered so the next load starts in it (no reload loop).
+// last effective locale is remembered so the next load starts in it. `reloadMay` prevents a reload loop.
 //
 // English, the source locale, ships no catalogue: the macros keep each message beside its
 // id (vite.config.ts `descriptorFields: "message"`), so English renders from the code that is
 // already in each lazy chunk, compiled once per message. Any other locale's compiled
-// catalogue is bundled eagerly (none exists today), so activation stays synchronous.
+// catalogue (German today) is bundled eagerly, so activation stays synchronous. A text without a
+// translation shows in English.
 import { i18n, type Messages } from "@lingui/core";
 import { compileMessage } from "@lingui/message-utils/compileMessage";
 import { SUPPORTED_LOCALES, SYSTEM_LOCALE, type LocaleCode } from "../generated/locales";
-import { readStorage, removeStorage, writeStorage } from "./safeStorage";
+import { readSession, readStorage, removeStorage, writeSession, writeStorage } from "./safeStorage";
 
 export type LocaleSource = "explicit" | "user" | "makerspace" | "system";
 
@@ -27,6 +28,10 @@ const CATALOGS = import.meta.glob<{ messages: Messages }>(
 );
 const EXPLICIT_KEY = "spaceworks.locale";
 const EFFECTIVE_KEY = "spaceworks.locale.effective";
+/** "user" when the remembered locale was the account's: the space's default, which answers first, must not undo it. */
+const EFFECTIVE_SOURCE_KEY = "spaceworks.locale.effective-source";
+const RELOADED_KEY = "spaceworks.locale.reloaded-at";
+const RELOAD_PAUSE_MS = 10_000;
 const CODES: readonly string[] = SUPPORTED_LOCALES.map((locale) => locale.code);
 
 /** The registry code for a case/underscore/region variant, else null (mirrors the backend). */
@@ -49,7 +54,7 @@ function urlLocale(): LocaleCode | null {
 
 let explicit: LocaleCode | null = urlLocale() ?? canonicalLocale(readStorage(EXPLICIT_KEY));
 if (explicit && urlLocale()) writeStorage(EXPLICIT_KEY, explicit);
-let userLocale: LocaleCode | null = null;
+let userLocale: LocaleCode | null = readStorage(EFFECTIVE_SOURCE_KEY) === "user" ? canonicalLocale(readStorage(EFFECTIVE_KEY)) : null;
 let makerspaceLocale: LocaleCode | null = null;
 const listeners = new Set<() => void>();
 
@@ -83,16 +88,31 @@ function applyDocumentLocale(code: LocaleCode) {
   document.documentElement.dir = new Set(["ar", "fa", "he", "ur"]).has(code.split("-")[0]) ? "rtl" : "ltr";
 }
 
+/**
+ * Reload only when the next load is sure to start in the new locale (screens-07 r2 F10). With storage blocked or full it
+ * would start in the old one and reload for ever, so the page stays and a few labels keep the old language. The same
+ * goes for two answers that keep disagreeing: at most one automatic reload in ten seconds. A person's own choice is
+ * read before everything else at the next load, so it cannot loop.
+ */
+function reloadMay(next: { code: LocaleCode; source: LocaleSource }): boolean {
+  if (readStorage(next.source === "explicit" ? EXPLICIT_KEY : EFFECTIVE_KEY) !== next.code) return false;
+  if (next.source === "explicit") return true;
+  const since = Date.now() - Number(readSession(RELOADED_KEY) ?? 0);
+  if (since >= 0 && since < RELOAD_PAUSE_MS) return false;
+  return writeSession(RELOADED_KEY, String(Date.now()));
+}
+
 function recompute() {
   const next = resolveLocale();
   const changed = next.code !== current.code || next.source !== current.source;
   current = next;
   if (!changed) return;
   writeStorage(EFFECTIVE_KEY, next.code);
+  writeStorage(EFFECTIVE_SOURCE_KEY, next.source);
   if (next.code !== i18n.locale) {
     i18n.activate(next.code);
     applyDocumentLocale(next.code);
-    if (next.code !== startup && typeof window !== "undefined" && import.meta.env.MODE !== "test") window.location.reload();
+    if (next.code !== startup && typeof window !== "undefined" && import.meta.env.MODE !== "test" && reloadMay(next)) window.location.reload();
   }
   listeners.forEach((listener) => listener());
 }

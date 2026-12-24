@@ -60,7 +60,7 @@ Per-person member accounts are always installed. Staff two-step sign-in is manda
 
 ## 3. Sign in and run the guided setup
 
-Open the address you chose and sign in with the admin account. As Space Manager, the console opens a **guided setup** with five skippable steps: name your space, add a logo, set opening hours, choose what the space runs, and invite staff. A **Next steps** card on Home tracks progress from your real records.
+Open the address you chose and sign in with the admin account. It is the **platform administrator** account, not a Space Manager account: give the people who run the space their own accounts later. The console opens a **guided setup** with five skippable steps: name your space, add a logo, set opening hours, choose what the space runs, and invite staff. A **Next steps** card on Home tracks progress from your real records.
 
 Settings has a **Overview** checklist too. A sensible order: choose [modules and features](../choosing-modules.md), set up the public site, add your team, then choose how people are notified.
 

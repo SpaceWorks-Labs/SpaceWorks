@@ -59,6 +59,24 @@ def manager_reaches(user, schedule, definition):
     return definition is not None and recipient_reaches(user, schedule, definition)
 
 
+def built_before_limit(user, schedule, definition, built_at):
+    """A limited reader never gets a file built before their own limit, or its creator's, was last set.
+
+    The file carries the reach of the day it was built, which may be wider than either has now.
+    """
+    from apps.groupings.models import StaffGroupingScope
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
+    from apps.makerspaces.models_member_units import StaffUnitScope
+
+    action = definition.required_action if definition else rbac.Action.MANAGE_MAKERSPACE
+    if allowed_user_ids(user, schedule.makerspace_id, action) is None:
+        return False
+    people = [pk for pk in (user.pk, schedule.created_by_id) if pk]
+    return any(model.objects.filter(makerspace_id=schedule.makerspace_id, membership__user_id__in=people,
+                                    updated_at__gt=built_at).exists()
+               for model in (StaffUnitScope, StaffGroupingScope))
+
+
 def _machine_reach_covers(user, creator, makerspace_id):
     from apps.machines import role_scope
     wide, narrow = role_scope.manage_scope_for(user, makerspace_id), role_scope.manage_scope_for(creator, makerspace_id)

@@ -6,6 +6,7 @@ from rest_framework import serializers
 from apps.accounts import rbac
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
+from apps.operations.report_schedule_reach import built_before_limit
 from apps.operations.report_schedule_rules import ReportConditionField, validate_condition, validate_roles
 
 from apps.evidence.storage import StorageUnavailable
@@ -78,6 +79,8 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
         definition = REPORT_REGISTRY.get(delivery.schedule.report_key)
         if request is not None and definition is not None and is_payout_report(definition) and not full_session(request):
             return None  # 224(c): no presigned payout file for a token or OAuth client
+        if request is not None and built_before_limit(request.user, delivery.schedule, definition, delivery.created_at):
+            return None  # the file is wider than this reader's reach today
         try:
             return signed_download_url(delivery.object_key, delivery.created_at.date())
         except StorageUnavailable:

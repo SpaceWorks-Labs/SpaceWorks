@@ -86,17 +86,19 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   const readAll = useMutation({ mutationFn: (family: string) => send(`${path}/read-all${family ? `?${new URLSearchParams({ feature: family })}` : ""}`, { method: "POST" }), onSuccess: refresh });
   const writesPending = read.isPending || readAll.isPending;
   const markRead = (id: number) => { if (!writesPending) read.mutate(id); };
-  const unreadCount = count.data?.count ?? 0;
+  // Undefined while the count is unknown: no number is shown, and "Mark all read" stays usable (screens-08-r2 F3).
+  const unreadCount = count.data?.count;
   // Only the list itself decides the page: a failed unread count or family list never hides rows that loaded.
   const state = opsQueryState({ isLoading: rows.isLoading, error: blockingError(rows),
     refetch: () => Promise.all([rows, count, present].filter(query => query.error).map(query => query.refetch())) }, "notifications");
   let previousGroup = "";
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
-      meta: count.data === undefined ? undefined : <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
+      meta: unreadCount === undefined ? undefined : <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
       primary: { label: feature ? t`Mark ${ph({ familyLabel: familyLabel(feature, families) })} read` : t`Mark all read`, onClick: () => readAll.mutate(feature), pending: readAll.isPending, pendingLabel: t`Marking read…`,
-        disabled: !unreadCount || writesPending, disabledReason: count.data && !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
-      callout={refreshFailedCallout(rows)}
+        disabled: unreadCount === 0 || writesPending, disabledReason: unreadCount === 0 ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
+      callout={refreshFailedCallout({ data: rows.data, error: rows.error ?? count.error,
+        refetch: () => Promise.all([rows, count].filter(query => query.error).map(query => query.refetch())) })}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
         {["", ...familyKeys].map(key => <button key={key || "all"} type="button" aria-pressed={feature === key}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api/errors";
@@ -18,4 +18,10 @@ it("shows the messages when only the counts or families failed (screens-08 F13)"
     <PersonalInbox makerspaceId={7} member /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("Your booking")).toBeVisible();
   expect(screen.queryByText(/\(0 unread\)/)).toBeNull();
+  // r2 F3: an unknown count is no number, blocks nothing and can be asked for again.
+  expect(await screen.findByText("Couldn't refresh.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  expect(screen.getByRole("link", { name: /^Unread/ })).toHaveTextContent(/^Unread$/);
+  fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+  await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/notifications/inbox/7/read-all", { method: "POST" }));
 });

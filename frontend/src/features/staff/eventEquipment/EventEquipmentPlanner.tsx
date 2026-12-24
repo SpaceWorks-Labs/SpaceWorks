@@ -1,6 +1,7 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 import { capabilityOn } from "../../../lib/features";
 import { StaffListContext } from "../StaffListContext";
 import { eventErrorText } from "../eventUi";
@@ -43,6 +44,8 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
   const windowQuery = useWindowAvailability(makerspaceId, eventId, open ? rows.map((row) => row.id) : []);
   const plan = useEquipmentPlan(makerspaceId, eventId);
   const eligible = participants.filter((row) => ["registered", "attended"].includes(row.status));
+  const elsewhere = people.filter((id) => !eligible.some((row) => row.id === id));
+  const everyone = eligible.length > 0 && eligible.every((row) => people.includes(row.id));
   const names = Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, line.name]));
   const personNames = Object.fromEntries(participants.map((row) => [row.id, row.name]));
   const chosen = Object.keys(lines).length;
@@ -85,9 +88,8 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
           {row.event_only || figure?.event_only ? <EventsOnlyBadge /> : null}
           {figure ? windowStatusPill(figure) : null}
           {figure && windowCounts(figure) ? <span className="text-sm tabular-nums text-muted">{windowCounts(figure)}</span> : null}
-          {line ? <label className="flex items-center gap-1 text-sm">{t`Each`}<input className="desk-input w-20" type="number" min={1} max={99} value={line.quantity}
-            aria-label={t`Quantity of ${ph({ name: row.name })} per person`} onChange={(event) => {
-              const quantity = Math.min(99, Math.max(1, Math.trunc(Number(event.target.value) || 1)));
+          {line ? <label className="flex items-center gap-1 text-sm">{t`Each`}<CommitNumberBox live className="desk-input w-20" min={1} max={99} value={line.quantity}
+            aria-label={t`Quantity of ${ph({ name: row.name })} per person`} onCommit={(quantity) => {
               changed(); setLines((current) => ({ ...current, [row.id]: { ...line, quantity } }));
             }} /></label> : null}
         </li>;
@@ -97,8 +99,8 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
     <fieldset className="grid min-w-0 gap-1" disabled={plan.isPending}>
       <legend className="mb-1 text-sm font-semibold text-ink">{t`People on this page`}</legend>
       {!eligible.length ? <p className="text-sm text-muted">{t`No registered or attended people on this page of the roster.`}</p> : <>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={people.length === eligible.length}
-          onChange={(event) => { changed(); setPeople(event.target.checked ? eligible.map((row) => row.id) : []); }} />{t`Everyone listed`}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={everyone}
+          onChange={(event) => { changed(); setPeople(event.target.checked ? [...elsewhere, ...eligible.map((row) => row.id)] : elsewhere); }} />{t`Everyone listed`}</label>
         {eligible.map((row) => <div key={row.id} className="grid">
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={people.includes(row.id)}
             onChange={(event) => { changed(); setPeople((ids) => event.target.checked ? [...ids, row.id] : ids.filter((id) => id !== row.id)); }} />
@@ -109,6 +111,9 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
         </div>)}
       </>}
     </fieldset>
+    {elsewhere.length ? <div className="flex flex-wrap items-center gap-2 text-sm text-ink"><p>{plural(ph({ otherPeople: elsewhere.length }), {
+      one: "# person ticked on another page of the roster is included too.", other: "# people ticked on other pages of the roster are included too." })}</p>
+      <button type="button" className="desk-button min-h-11" disabled={plan.isPending} onClick={() => { changed(); setPeople((ids) => ids.filter((id) => !elsewhere.includes(id))); }}>{t`Leave them out`}</button></div> : null}
     <label className="grid gap-1 text-sm">{t`Purpose`}<input className="desk-input" maxLength={500} value={purpose} disabled={plan.isPending}
       onChange={(event) => { changed(); setPurpose(event.target.value); }} /></label>
     {preview ? <PlanPreview preview={preview} names={names} /> : null}

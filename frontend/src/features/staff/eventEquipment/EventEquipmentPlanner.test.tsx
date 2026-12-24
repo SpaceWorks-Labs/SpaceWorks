@@ -129,3 +129,23 @@ it("lets an event editor set the return window from the planner", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Plan equipment for several people" }));
   expect(await screen.findByLabelText(/Items due N hours after the event ends/)).toHaveValue(2);
 });
+
+it("says when people ticked on another roster page are included, and lets staff leave them out (F38)", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const page = (participants: typeof people) => <QueryClientProvider client={client}>
+    <StaffListContext.Provider value={{ ownerName: "", canShare: false, actorId: 1, makerspace: { id: 3, enabled_modules: ["events", "request_workflow", "staff_admin"], enabled_features: ["loans.enabled"] } }}>
+      <EventEquipmentPlanner makerspaceId={3} eventId={9} participants={participants} canEditWindow={false} />
+    </StaffListContext.Provider></QueryClientProvider>;
+  const { rerender } = render(page(people));
+  fireEvent.click(screen.getByRole("button", { name: "Plan equipment for several people" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Soldering iron" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Everyone listed" }));
+  rerender(page([{ id: 201, name: "Dev", status: "registered" }, { id: 202, name: "Esha", status: "registered" }]));
+  expect(screen.getByRole("checkbox", { name: "Everyone listed" })).not.toBeChecked();
+  expect(screen.getByText("2 people ticked on other pages of the roster are included too.")).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Dev" }));
+  fireEvent.click(screen.getByRole("button", { name: "Leave them out" }));
+  fireEvent.click(screen.getByRole("button", { name: "Preview plan" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].participants).toEqual([{ registration_id: 201 }]);
+});

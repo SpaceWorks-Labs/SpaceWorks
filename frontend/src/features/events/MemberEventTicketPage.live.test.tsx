@@ -102,3 +102,31 @@ describe("live member ticket", () => {
     expect(ticketReads()).toBe(after);
   });
 });
+
+describe("weak reception at the door (screens-05-r2 F1)", () => {
+  it("keeps the ticket and its code after a failed refresh, says so, and drops the notice once a refresh works", async () => {
+    serve({}, new TypeError("Failed to fetch"), new StructuredApiError(503, { detail: "down" }), {});
+    show();
+    expect(await screen.findByRole("img", { name: /^Check-in QR code/ })).toBeVisible();
+    await advance(5100);
+    expect(await screen.findByText("We couldn't refresh your ticket. This is your ticket as last loaded.")).toBeVisible();
+    expect(screen.getByRole("img", { name: /^Check-in QR code/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Download ticket PNG" })).toBeVisible();
+    expect(screen.queryByText("This ticket is not available right now.")).toBeNull();
+    await advance(15100); // the 503
+    expect(screen.getByText(/as last loaded/)).toBeVisible();
+    await advance(15100);
+    expect(screen.queryByText(/as last loaded/)).toBeNull();
+    expect(screen.getByRole("img", { name: /^Check-in QR code/ })).toBeVisible();
+  });
+
+  it("still takes the ticket away on a refusal that follows an outage", async () => {
+    serve({}, new TypeError("Failed to fetch"), new StructuredApiError(403, { detail: "Not yours." }));
+    show();
+    expect(await screen.findByRole("img", { name: /^Check-in QR code/ })).toBeVisible();
+    await advance(5100);
+    await advance(15100);
+    expect(screen.queryByRole("img", { name: /^Check-in QR code/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download ticket PNG" })).toBeNull();
+  });
+});

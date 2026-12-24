@@ -64,10 +64,12 @@ export function MemberEventTicketPage() {
   const ticket = useQuery({
     queryKey: ["event-ticket", makerspaceId, identity.data?.id, registrationId],
     queryFn: () => memberRequest<MemberEventTicket>(`${base}/ticket/`),
-    enabled: !restoring && !identity.error && Boolean(identity.data?.id && makerspaceId) && /^\d+$/.test(registrationId),
+    enabled: !restoring && !(identity.error && !isRetryable(identity.error)) && Boolean(identity.data?.id && makerspaceId) && /^\d+$/.test(registrationId),
     retry: false, staleTime: 0, gcTime: 0, refetchOnMount: "always",
+    // A lost answer at the door is no refusal: the loaded ticket stays and the page asks again, more slowly (screens-05-r2 F1).
     // An attended ticket keeps polling: the desk can undo a check-in (checkin_lists.undo), and the ticket must follow it back.
-    refetchInterval: (query) => !query.state.error && query.state.data && confirmed(query.state.data.status) && query.state.data.event.status === "published" ? 5000 : false,
+    refetchInterval: (query) => (!query.state.error || isRetryable(query.state.error)) && query.state.data && confirmed(query.state.data.status)
+      && query.state.data.event.status === "published" ? (query.state.error ? 15_000 : 5000) : false,
     refetchOnWindowFocus: true,
   });
   const download = useMutation({ mutationFn: async () => {
@@ -86,7 +88,11 @@ export function MemberEventTicketPage() {
     const blob = await memberRequestBlob(`${base}/calendar.ics`);
     saveCalendarBlob(blob, ticket.data?.event.title ?? "", ticket.data?.event.id);
   } });
-  const authError = identity.error || ticket.error;
+  const failures = [identity.error, ticket.error];
+  // Only a refusal takes a loaded ticket away; after an outage it stays, marked as last loaded.
+  const refused = failures.find(error => error && !isRetryable(error)) ?? null;
+  const authError = refused ?? (ticket.data ? null : failures.find(Boolean) ?? null);
+  const stale = !authError && Boolean(ticket.error);
   const unauthenticated = authError instanceof StructuredApiError && authError.status === 401;
   const current = authError ? undefined : ticket.data;
   // The central portal's /member/events/:id/ticket has no selected space: say where tickets live (signing in won't help).
@@ -124,6 +130,7 @@ export function MemberEventTicketPage() {
       : canDownload ? t`Download your ticket and bring it to event check-in.` : t`A ticket download is available once your registration is confirmed.`}
     content={<div className="grid gap-4">
       {authError ? <ErrorText message={authError instanceof StructuredApiError && authError.status === 404 ? t`Ticket not found.` : isRetryable(authError) ? t`Couldn't load this ticket. Try again.` : refusalText(authError)} onRetry={isRetryable(authError) ? () => { void (identity.error ? identity.refetch() : ticket.refetch()); } : undefined} /> : null}
+      {stale ? <ErrorText announcement="status" message={t`We couldn't refresh your ticket. This is your ticket as last loaded.`} onRetry={() => { void ticket.refetch(); }} /> : null}
       {/* Decision 588: Retry only for an outage; "Ticket not found." and other refusals keep the nav and All events way out. */}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : refusalText(bootstrap.error)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {current ? <>

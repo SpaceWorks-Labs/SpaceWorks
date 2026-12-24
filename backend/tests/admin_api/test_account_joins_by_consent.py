@@ -186,6 +186,56 @@ def test_a_used_account_gets_an_email(world, used):
     assert _reset(api, person).data["outcome"] == "email_sent"
 
 
+def test_an_account_used_long_ago_still_gets_an_email(world, client):
+    """Only the audit row with the person as actor is left of the sign-in (F9-r2 F6)."""
+    from apps.accounts import models as accounts
+    from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+    space, _other, _manager, api = world
+    person = _created(api, space)
+    password = _reset(api, person).data["temporary_password"]
+    signed_in = client.post(reverse("auth-login"), {"username": person.username, "password": password},
+                            content_type="application/json")
+    assert signed_in.status_code == 200, signed_in.content
+    OutstandingToken.objects.filter(user=person).delete()
+    for model in (accounts.KnownDevice, accounts.KnownNetwork, accounts.SecurityAlert):
+        model.objects.filter(user=person).delete()
+    assert AuditLog.objects.filter(actor=person).exists()
+    answer = _reset(api, person)
+    assert answer.status_code != 200 or not answer.data["temporary_password"]
+
+
+@pytest.mark.parametrize("elsewhere", ["staff", "superadmin"])
+def test_the_refusal_says_nothing_about_a_role_elsewhere(world, elsewhere):
+    space, other, _manager, api = world
+    person = _outsider(f"consent-{elsewhere}")
+    make_membership(person, space)
+    if elsewhere == "staff":
+        grant_staff_role(person, other)
+    else:
+        User.objects.filter(pk=person.pk).update(role=User.Role.SUPERADMIN)
+    refused = _reset(api, person)
+    assert refused.status_code == 403
+    text = str(refused.data).lower()
+    assert "staff" not in text and "superadmin" not in text
+    here = make_staff(space, username=f"consent-here-{elsewhere}", role_slug="inventory_manager")
+    make_membership(here, space)
+    assert "staff authority" in str(_reset(api, here).data)
+
+
+def test_a_person_who_changed_address_can_be_invited_again(world):
+    space, _other, _manager, api = world
+    person = _outsider("consent-moved")
+    _confirmed(person)
+    own = MembershipRequest.objects
+    first = _add(api, space, username="x", email=person.email)
+    User.objects.filter(pk=person.pk).update(email="moved@example.test")
+    second = _add(api, space, username="x", email="moved@example.test")
+    assert (first.status_code, second.status_code) == (202, 202), second.data
+    assert own.get(pk=first.data["id"]).state == "canceled" and own.get(pk=second.data["id"]).state == "invited"
+    person.refresh_from_db()
+    membership_services.claim_invitation(person, second.data["id"])
+
+
 def test_a_member_this_space_did_not_create_gets_an_email_and_keeps_the_password(world):
     space, _other, _manager, api = world
     member = _outsider("consent-member")

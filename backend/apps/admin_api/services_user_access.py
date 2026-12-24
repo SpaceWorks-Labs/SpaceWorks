@@ -37,8 +37,7 @@ def reset_user_password(actor, target_pk, password=None, data=None):
     # holding staff roles or other elevated authority resets their own password; only the
     # superadmin may reset it for them.
     if not is_superadmin and has_elevated_authority(target):
-        raise PermissionDenied(gettext("This person holds staff authority. They reset their own password "
-                               "(Forgot password), or the platform administrator resets it."))
+        raise PermissionDenied(_staff_refusal(actor, target))
     if target.is_superuser or target.role == User.Role.SUPERADMIN:
         raise PermissionDenied(gettext("Cannot reset a superadmin's password here."))
     refuse_anonymous_requester_credential(target)
@@ -102,6 +101,19 @@ def reset_user_password(actor, target_pk, password=None, data=None):
     from apps.accounts import security_alerts
     security_alerts.password_changed(target)  # S-B: the person learns their password was set
     return PasswordResetResult(user=target, temporary_password=temporary_password)
+
+
+def _staff_refusal(actor, target):
+    """Name the staff role only when it is in a space this manager runs; anything else stays untold (F9-r2 F3)."""
+    here = MakerspaceMembership.staff_tracks.filter(user=target, status="active")
+    scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
+    if scope is not rbac.ALL:
+        here = here.filter(makerspace_id__in=scope)
+    if here.exists():
+        return gettext("This person holds staff authority. They reset their own password "
+                       "(Forgot password), or the platform administrator resets it.")
+    return gettext("You cannot reset this person's password. They can use Forgot password, "
+                   "or the platform administrator can help.")
 
 
 class PasswordResetUnavailable(APIException):

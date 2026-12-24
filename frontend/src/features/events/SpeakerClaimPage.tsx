@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { CenteredCardLayout } from "../../components/layouts";
+import { ErrorBlock } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { memberRequest, refreshAccessToken, StructuredApiError } from "../../lib/api";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
@@ -39,7 +41,10 @@ export function SpeakerClaimPage() {
   const [account, setAccount] = useState<{ username?: string } | null>(null);
   const [restoring, setRestoring] = useState(true);
   const forget = () => { try { window.sessionStorage.removeItem(CLAIM_STORAGE_KEY); } catch { /* Storage may be unavailable. */ } };
-  const loadAccount = () => memberRequest<{ username?: string }>("/auth/me").then(setAccount);
+  // A refusal means "signed out" and opens the sign-in panel; an outage must say so and offer Retry (screens-05 F31).
+  const [accountError, setAccountError] = useState<unknown>(null);
+  const accountFailed = (error: unknown) => setAccountError(isRetryable(error) ? error : null);
+  const loadAccount = () => { setAccountError(null); return memberRequest<{ username?: string }>("/auth/me").then(setAccount).catch(accountFailed); };
   useEffect(() => {
     let active = true;
     try { if (token) window.sessionStorage.setItem(CLAIM_STORAGE_KEY, token); } catch { /* OIDC sign-in also needs storage. */ }
@@ -48,7 +53,7 @@ export function SpeakerClaimPage() {
     if (oidcCallback) { setRestoring(false); return; }
     refreshAccessToken().then((refreshed) => refreshed ? memberRequest<{ username?: string }>("/auth/me") : null)
       .then((current) => { if (active) setAccount(current); })
-      .catch(() => {})
+      .catch((error) => { if (active) setAccountError(isRetryable(error) ? error : null); })
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, [oidcCallback, token]);
@@ -58,10 +63,10 @@ export function SpeakerClaimPage() {
     onError: (error) => { if (error instanceof StructuredApiError && error.status === 404) forget(); },
   });
   const cancel = () => { forget(); navigate(tenantPath(""), { replace: true }); };
-  if (!restoring && !account && (token || oidcCallback)) return <MemberAuthPanel eyebrow={t`Speaker invitation`}
+  if (!restoring && !account && !accountError && (token || oidcCallback)) return <MemberAuthPanel eyebrow={t`Speaker invitation`}
     context={<p className="text-sm text-muted">{t`Sign in or create an account to be listed as a speaker.`}</p>}
     footer={<button className="desk-button w-full" type="button" onClick={cancel}>{t`Not now`}</button>}
-    onAuthenticated={() => { void loadAccount().catch(() => {}); }} />;
+    onAuthenticated={() => { void loadAccount(); }} />;
   const done = claim.data;
   return <CenteredCardLayout state={{ status: "ready" }} width={480} media={{ icon: "Calendar", tone: "accent" }}
     title={done ? t`You're listed as a speaker` : t`Speaker invitation`}
@@ -71,10 +76,11 @@ export function SpeakerClaimPage() {
       {restoring ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {!token && !done ? <p className="text-sm text-danger" role="alert">{t`The speaker link is missing its token. Open the original link again.`}</p> : null}
       {account && !done ? <p className="text-sm text-ink">{account.username ? t`Signed in as ${ph({ username: account.username })}.` : t`Signed in.`}</p> : null}
+      {!account && accountError ? <ErrorBlock error={accountError as Error} onRetry={() => void loadAccount()} /> : null}
       {claim.error ? <p className="text-sm text-danger" role="alert">{claimError(claim.error)}</p> : null}
     </div>}
     primary={done ? { label: t`View your event history`, href: tenantPath("member/events/history") }
       : { label: t`Claim speaker invitation`, pending: claim.isPending, pendingLabel: t`Claiming…`, disabled: !token || !account,
-        disabledReason: !token ? t`The speaker link is missing its token.` : !account ? t`Sign in first.` : undefined, onClick: () => claim.mutate() }}
+        disabledReason: !token ? t`The speaker link is missing its token.` : accountError ? t`Your account could not be loaded.` : !account ? t`Sign in first.` : undefined, onClick: () => claim.mutate() }}
     escape={done ? undefined : { label: t`Not now`, onClick: cancel }} />;
 }

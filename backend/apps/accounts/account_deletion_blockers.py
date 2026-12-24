@@ -30,6 +30,7 @@ def blocker(code, *, makerspace_id=None, organization_id=None, count=1, detail):
     space = Makerspace.objects.filter(pk=makerspace_id).first() if makerspace_id else None
     return {"code": code, "makerspace_id": makerspace_id, "organization_id": organization_id,
             "makerspace_slug": space.slug if space else None,
+            "makerspace_name": space.name if space else None,
             "makerspace_member_url": public_url(space, "member", "").rstrip("/") if space else None,
             "organization_url": f"{settings.PUBLIC_APP_BASE_URL.rstrip('/')}/admin/organizations" if organization_id else None,
             "count": count, "detail": detail}

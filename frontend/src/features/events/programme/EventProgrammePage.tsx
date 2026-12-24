@@ -38,7 +38,10 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
   const scope = { accountId, eventId: current.event.id, makerspaceId: current.makerspace.id }
   const choices = availableJourneys(current)
   const active = location.pathname.split('/programme/')[1]?.split('/')[0] || 'application'
-  if (!current.eligibility.eligible) return <p>{t`This account does not currently meet the event admission requirements.`}</p>
+  if (!current.eligibility.eligible) return <div className="grid justify-items-start gap-3">
+    <p>{t`This account does not currently meet the event admission requirements.`}</p>
+    <p className="text-sm text-muted">{t`The event page lists who can take part. If you think this is a mistake, ask the organisers.`}</p>
+    <a className="desk-button" href={tenantPath(mode, current.makerspace.slug, `events/${publicToken}`)}>{t`Back to the event`}</a></div>
   return <div className="grid gap-6">
     <Tabs label={t`Event programme`} tabs={choices.map(row => ({ key: row.suffix, label: row.label, href: `${base}/${row.suffix}` })).concat([
         { key: 'history', label: t`Tickets and certificates`, href: tenantPath(mode, current.makerspace.slug, 'member/events/history') },

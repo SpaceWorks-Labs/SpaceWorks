@@ -32,6 +32,17 @@ beforeEach(() => {
 });
 
 describe("speaker claim", () => {
+  it("says so and offers Retry when the account cannot be read (screens-05 F31)", async () => {
+    let down = true;
+    mocks.request.mockImplementation((path: string) => path !== "/auth/me" ? claimResult() : down
+      ? Promise.reject(new StructuredApiError(500, { detail: "Broken" })) : Promise.resolve({ username: "ada" }));
+    show();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(screen.queryByText("Speaker account sign in")).toBeNull();
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByText("Signed in as ada.")).toBeVisible();
+  });
   it("reads the token from the fragment, clears it, and claims only on request", async () => {
     show();
     await screen.findByText("Signed in as ada.");

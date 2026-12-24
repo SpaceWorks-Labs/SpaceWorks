@@ -20,7 +20,7 @@ it("renders personal loan, machine, booking, event and per-currency payment summ
     events: { attended_count: 2, chart: series }, payments: money }));
   const { client, container } = renderAnalytics(<MemberUsagePanel makerspaceId={11} />);
   await screen.findByText("2 loans, 1 returned, 1 currently out.");
-  expect(screen.getByText(/4.5 recorded manual machine hours/)).toBeInTheDocument();
+  expect(screen.getByText(/4.5 hours recorded on machines/)).toBeInTheDocument();
   expect(screen.getByText("2 events attended.")).toBeInTheDocument();
   expect(screen.getByText("USD: 10 paid, 3 outstanding.")).toBeInTheDocument();
   expect(screen.getByText("INR: 200 paid, 25 outstanding.")).toBeInTheDocument();

@@ -7,6 +7,7 @@ class AccountDeletionBlockerSerializer(serializers.Serializer):
     code = serializers.CharField()
     makerspace_id = serializers.IntegerField(allow_null=True)
     makerspace_slug = serializers.CharField(allow_null=True)
+    makerspace_name = serializers.CharField(allow_null=True)
     makerspace_member_url = serializers.CharField(allow_null=True)
     organization_url = serializers.CharField(allow_null=True)
     organization_id = serializers.IntegerField(allow_null=True)

@@ -51,7 +51,7 @@ it.each([
   expect(client.getQueryState(identityKey)?.error).toMatchObject({ status: 503, code: "service_unavailable" });
   expect(request).toHaveBeenCalledExactlyOnceWith("/auth/me");
   if (screenName === "invite acceptance") {
-    expect(screen.getByRole("button", { name: "Accept the invite" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Accept the invite" })).toHaveAttribute("aria-disabled", "true");
   }
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   if (screenName === "wallet") {

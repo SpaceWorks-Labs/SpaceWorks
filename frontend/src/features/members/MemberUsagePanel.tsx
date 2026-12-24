@@ -15,7 +15,7 @@ export function MemberUsagePanel({ makerspaceId }: { makerspaceId: number }) {
       {data.usage_available && data.loans ? <Usage title={t`Loans`} series={data.loans.monthly}
         summary={t`${ph({ loansCount: data.loans.count })} loans, ${ph({ returnedCount: data.loans.returned_count })} returned, ${ph({ currentlyOut: data.loans.currently_out })} currently out.`} /> : null}
       {data.usage_available && data.machines ? <>
-        <Usage title={t`Machine hours`} series={data.machines.monthly} summary={t`${ph({ machinesHours: data.machines.hours })} recorded manual machine hours. Historical usage without member attribution is excluded.`} />
+        <Usage title={t`Machine hours`} series={data.machines.monthly} summary={t`${ph({ machinesHours: data.machines.hours })} hours recorded on machines. Older use that was not linked to a member is not counted.`} />
         <Usage title={t`Your most used machines`} series={data.machines.top_machines} />
       </> : null}
       {data.usage_available && data.bookings ? <Usage title={t`Bookings`} series={data.bookings.monthly} summary={t`${ph({ bookingsCount: data.bookings.count })} bookings, excluding cancellations.`} /> : null}

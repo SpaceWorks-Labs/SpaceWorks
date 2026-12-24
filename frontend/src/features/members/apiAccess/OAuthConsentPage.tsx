@@ -46,7 +46,7 @@ export function OAuthConsentPage() {
       {decide.error ? <ErrorText message={decide.error.message}
         onRetry={isRetryable(decide.error) && decide.variables !== undefined ? () => submit(decide.variables!) : undefined} /> : null}
     </>}
-    primary={{ label: t`Allow`, onClick: () => submit(true), pending: decide.isPending, pendingLabel: t`Connecting…`,
+    primary={preview.error && !app ? { label: t`Go to your account`, href: "/member" } : { label: t`Allow`, onClick: () => submit(true), pending: decide.isPending, pendingLabel: t`Connecting…`,
       disabled: !app, disabledReason: t`The app request is not valid.` }}
     escape={app ? { label: t`Deny`, onClick: () => submit(false), disabled: decide.isPending } : undefined} />;
 }

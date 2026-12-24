@@ -39,7 +39,8 @@ function ShopOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
   if (orderId && /^\d+$/.test(orderId)) return <MemberShopOrderDetail orderId={Number(orderId)} backHref={tenantPath("member/shop-orders")} />;
   // The central list has no selected space (a detail opens by its account-owned ID above): never "no orders yet".
   if (!space.loading && !space.makerspaceSlug) return <OrdersUnavailableHere />;
-  if (shopOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This shop is not available.`}</p></LayoutFrame>;
+  if (shopOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This shop is not available.`}</p>
+    <RouteLink className="desk-button mt-4" href={tenantPath("member")}>{t`Member area`}</RouteLink></LayoutFrame>;
   const rows = orders.data?.results ?? [];
   return <ListLayout standalone header={{ eyebrow: t`Shop`, title: t`My shop orders`,
     // A standalone page outside the member shell: give the way back and on to the shop.

@@ -1,7 +1,7 @@
 import { formatDate } from "../../lib/format";
 import { Trans } from "@lingui/react/macro";
 import { ph, t } from "@lingui/core/macro";
-import { EmptyState, ListRow, Pagination, StatusPill, RelativeTime } from "../../components/ui";
+import { EmptyState, ErrorBlock, ListRow, Pagination, StatusPill, RelativeTime } from "../../components/ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
@@ -15,7 +15,7 @@ export function MemberCertifications({ makerspaceId }: { makerspaceId: number })
   return <section className="desk-panel p-5" aria-label={t`Your certifications`}>
     <h2 className="title-panel">{t`Your certifications`}</h2>
     {query.isLoading ? <LogoLoader label={t`Loading certifications…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.error instanceof Error ? <p role="alert" className="text-danger">{query.error.message}</p> : null}
+    <ErrorBlock error={query.error} onRetry={() => void query.refetch()} />
     {query.isSuccess && !query.data.count ? <EmptyState message={t`No training records yet. Ask staff about a machine induction.`} /> : null}
     <ul className="mt-3 grid gap-3">{query.data?.results.map(row => <li key={row.id}><ListRow title={row.name}
       identity={{ kind: "icon", icon: "Wrench", tone: row.is_live ? "success" : "neutral" }}

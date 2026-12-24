@@ -1,5 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { IconButton } from "../../../components/ui";
 import { ImageUploader } from "../../staff/ImageUploader";
 import { memberRequest } from "../../../lib/api";
 import { profileToneForIdentity, tagsToText, textToTags } from "./helpers";
@@ -86,11 +88,9 @@ export function ProjectEditor({
       )}
       <div className="mt-2 space-y-2">
         {project.links.map((link, index) => (
-          <div key={index} className={`flex flex-col gap-2 border-l-2 ${profileToneForIdentity(`${link.label}|${link.url}`)} p-2 sm:flex-row`}>
-            <input
+          <div key={index} className={`flex flex-col gap-2 border-l-2 ${profileToneForIdentity(`${link.label}|${link.url}`)} p-2 sm:flex-row sm:items-end`}>
+            <label className="grid gap-1 text-sm font-medium text-ink">{t`Link label`}<input
               className="desk-input w-full sm:w-40"
-              placeholder={t`Label`}
-              aria-label={t`Link label`}
               value={link.label}
               onChange={(event) =>
                 onChange({
@@ -100,11 +100,10 @@ export function ProjectEditor({
                   ),
                 })
               }
-            />
-            <input
+            /></label>
+            <label className="grid min-w-0 grow gap-1 text-sm font-medium text-ink">{t`Link URL`}<input
               className="desk-input w-full"
               placeholder="https://…"
-              aria-label={t`Link URL`}
               value={link.url}
               onChange={(event) =>
                 onChange({
@@ -114,7 +113,9 @@ export function ProjectEditor({
                   ),
                 })
               }
-            />
+            /></label>
+            <IconButton label={t`Remove link ${ph({ number: index + 1 })}`}
+              onClick={() => onChange({ ...project, links: project.links.filter((_, position) => position !== index) })}><X aria-hidden="true" className="h-4 w-4" /></IconButton>
           </div>
         ))}
       </div>

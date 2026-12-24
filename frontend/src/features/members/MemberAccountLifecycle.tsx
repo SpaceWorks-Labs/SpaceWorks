@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, ErrorText, Field, StatusPill } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
-import { StructuredApiError, memberRequest } from "../../lib/api";
+import { memberRequest } from "../../lib/api";
 import { MembershipTimeline } from "../staff/membershipLifecycle/MembershipTimeline";
 import type { ConsentRow, TimelineEntry } from "../staff/membershipLifecycleApi";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -22,14 +22,13 @@ const erasureStatusLabel = (status: string) => {
   }
 };
 const base = (id: number) => `/member/makerspaces/${id}`;
-const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work. Try again.`);
 
 /** X28: your membership history in words. */
 export function MemberHistory({ makerspaceId }: { makerspaceId: number }) {
   const history = useQuery({ queryKey: ["member", "account", makerspaceId, "history"],
     queryFn: () => memberRequest<TimelineEntry[]>(`${base(makerspaceId)}/membership-history`) });
   if (history.isLoading) return <LogoLoader label={t`Loading your history…`} size={48} className="min-h-16 py-3" />;
-  if (history.isError) return <p role="alert" className="text-sm text-danger">{errorText(history.error)}</p>;
+  if (history.isError) return <ErrorBlock error={history.error} onRetry={() => void history.refetch()} />;
   return <MembershipTimeline entries={history.data ?? []} />;
 }
 

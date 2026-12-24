@@ -26,7 +26,10 @@ export function CardHolderSettings({ card }: { card: MyCard }) {
   useEffect(() => { if (settings.data) setDraft(settings.data); }, [settings.data]);
   if (settings.error) return <ErrorBlock error={settings.error} onRetry={() => void settings.refetch()} />;
   if (!draft) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
-  const set = <K extends keyof CardSettings>(key: K, value: CardSettings[K]) => setDraft({ ...draft, [key]: value });
+  const set = <K extends keyof CardSettings>(key: K, value: CardSettings[K]) => {
+    if (!save.isPending) save.reset(); // "Saved." is about the last save, not about this edit
+    setDraft({ ...draft, [key]: value });
+  };
   const saveSettings = () => {
     const { public_check_on: _ignored, ...patch } = draft;
     save.mutate(patch, { onSuccess: () => { void client.invalidateQueries({ queryKey: ["member", "card-image"] });

@@ -28,7 +28,8 @@ export function InviteAcceptPage() {
     content={identity.error ? <ErrorBlock error={identity.error} onRetry={() => void identity.refetch()} />
       : <ErrorBlock error={accept.error} onRetry={valid && !accept.isPending ? redeem : undefined} />}
     primary={accept.isSuccess ? { label: t`Open My cards`, href: "/member/cards" }
+      : !valid ? { label: t`Open My cards`, href: "/member/cards" }
       : { label: t`Accept the invite`, onClick: redeem, pending: accept.isPending,
-        pendingLabel: t`Accepting…`, disabled: !valid || Boolean(identity.error),
-        disabledReason: !valid ? t`The invite link is incomplete.` : undefined }} />;
+        pendingLabel: t`Accepting…`, disabled: Boolean(identity.error),
+        disabledReason: t`Your account could not be loaded.` }} />;
 }

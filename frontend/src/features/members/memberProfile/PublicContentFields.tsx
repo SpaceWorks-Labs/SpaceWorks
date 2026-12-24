@@ -16,7 +16,7 @@ export function isPublicLink(url: string) {
 
 export function SkillsField({ skills, onChange }: { skills: ProfileSkill[]; onChange: (next: ProfileSkill[]) => void }) {
   const update = (index: number, changes: Partial<ProfileSkill>) => onChange(skills.map((row, position) => position === index ? { ...row, ...changes } : row));
-  return <Field id="profile-skill-0" label={t`Skills and languages`} hint={t`Rate yourself: familiar, comfortable or fluent.`}>
+  return <Field id={skills.length ? "profile-skill-0" : undefined} label={t`Skills and languages`} hint={t`Rate yourself: familiar, comfortable or fluent.`}>
     <div className="grid gap-2">
       {skills.map((skill, index) => <div key={index} className="flex flex-wrap gap-2">
         <input id={`profile-skill-${index}`} aria-label={t`Skill ${ph({ number: index + 1 })}`} className="desk-input min-w-0 grow basis-40" maxLength={60}
@@ -38,7 +38,7 @@ const linkKinds = () => ({ Website: t`Website`, GitHub: t`GitHub`, X: t`X`, Link
 export function LinksField({ links, onChange }: { links: ProfileLink[]; onChange: (next: ProfileLink[]) => void }) {
   const labels = linkKinds();
   const update = (index: number, changes: Partial<ProfileLink>) => onChange(links.map((row, position) => position === index ? { ...row, ...changes } : row));
-  return <Field id="profile-link-0" label={t`Links`} hint={t`Shown as buttons on your public page. HTTPS links only.`}>
+  return <Field id={links.length ? "profile-link-0" : undefined} label={t`Links`} hint={t`Shown as buttons on your public page. HTTPS links only.`}>
     <div className="grid gap-2">
       {links.map((link, index) => {
         const bad = link.url.trim() !== "" && !isPublicLink(link.url.trim());

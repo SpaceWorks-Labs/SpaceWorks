@@ -9,6 +9,7 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { confirmRenewal, ownRenewal, renewalKey, uploadRenewalPhoto } from "./memberRenewalApi";
+import { MEMBER_PHOTO_MAX_BYTES } from "./memberCard/api";
 import { photoConsentText } from "./memberCard/photoConsentVersion";
 
 /**
@@ -65,8 +66,9 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
       {data.asks_photo ? <div className="grid gap-2">
         <Field label={t`Current photo`} error={photoError || fields.on("photo") || fields.on("content_type") || fields.on("size")}><input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
           const file = event.target.files?.[0];
-          const invalid = Boolean(file && !["image/jpeg", "image/png", "image/webp"].includes(file.type));
-          setPhoto(invalid ? null : file ?? null); setPhotoError(invalid ? t`Choose a JPEG, PNG or WebP photo.` : "");
+          const invalid = !file ? "" : !["image/jpeg", "image/png", "image/webp"].includes(file.type) ? t`Choose a JPEG, PNG or WebP photo.`
+            : file.size > MEMBER_PHOTO_MAX_BYTES ? t`This photo is larger than 8 MB. Choose a smaller one.` : "";
+          setPhoto(invalid ? null : file ?? null); setPhotoError(invalid);
           if (invalid) event.target.value = "";
         }} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{photoConsentText("renewal")}</label>

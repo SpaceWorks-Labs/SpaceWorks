@@ -34,6 +34,8 @@ DEFERRED_POINTERS = {
 # A gallery shows only what its frozen snapshot holds.
 SNAPSHOT_CONTENT = ("events.SnapshotAsset", "events.SnapshotLink")
 INSERT_AFTER = {
+    # A correction names the last check-in it cancels by number, not by foreign key.
+    "events.EventAttendanceCorrection": ("events.EventCheckInEvent",),
     "events.GalleryConsentItem": SNAPSHOT_CONTENT,
     "events.GalleryEntryAsset": SNAPSHOT_CONTENT,
     "events.GalleryEntryLink": SNAPSHOT_CONTENT,

@@ -7,7 +7,8 @@ from django.apps import apps
 from django.conf import settings
 
 from apps.backup import space_restore_guards as guards
-from tests.backup.restore_insert_guards import HONOURS_RESTORE
+from tests.backup.migration_guards import before_insert_guards, tables_read
+from tests.backup.restore_insert_guards import HONOURS_RESTORE, POINTER_SET_AFTERWARDS, READS_A_LATER_TABLE, decided
 
 SQL = import_module("apps.backup.migrations._space_restore_insert_guards")
 
@@ -75,12 +76,44 @@ def test_a_long_or_circular_chain_still_yields_every_row_once():
     assert {row["pk"] for row in guards.parents_first(model, loop)} == {1, 2}
 
 
-def test_gallery_rows_go_in_after_the_snapshot_content_their_guard_reads():
+def _models_in_insert_order():
     from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
     from apps.tenant_migration.dependency_order import topologically_sort_models
     by_key = topologically_sort_models([apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)])
     ordered = guards.insert_order(by_key)
     assert sorted(m._meta.label for m in ordered) == sorted(m._meta.label for m in by_key)
-    position = {model._meta.label: index for index, model in enumerate(ordered)}
+    return ordered
+
+
+def test_rows_go_in_after_the_tables_their_guard_reads_without_a_foreign_key():
+    position = {model._meta.label: index for index, model in enumerate(_models_in_insert_order())}
+    assert position["events.EventAttendanceCorrection"] > position["events.EventCheckInEvent"]
     for label, first in guards.INSERT_AFTER.items():
         assert all(position[label] > position[other] for other in first), label
+
+
+def test_a_table_moved_back_is_still_ahead_of_every_table_that_points_at_it():
+    ordered = _models_in_insert_order()
+    position = {model: index for index, model in enumerate(ordered)}
+    for model in ordered:
+        for field in model._meta.concrete_fields:
+            target = field.related_model if field.is_relation else None
+            if target in position and target is not model and target._meta.label in guards.INSERT_AFTER:
+                assert position[target] < position[model], (model._meta.label, field.name)
+
+
+def test_walk_every_insert_guard_in_the_migrations_is_decided():
+    tables = {model._meta.db_table for model in _models_in_insert_order()}
+    functions = {function for table, function in before_insert_guards() if table in tables}
+    # The replay itself must see the guards, also those a Python step installs.
+    assert len(functions) > 150 and HONOURS_RESTORE | POINTER_SET_AFTERWARDS <= functions
+    undecided = sorted(function for function in functions if not decided(function))
+    assert not undecided, f"decide in restore_insert_guards.py how a restore passes: {undecided}"
+
+
+def test_walk_no_insert_guard_in_the_migrations_reads_a_table_restored_later():
+    position = {model._meta.db_table: index for index, model in enumerate(_models_in_insert_order())}
+    early = {(table, function, read) for (table, function), body in before_insert_guards().items()
+             if table in position and function not in READS_A_LATER_TABLE
+             for read in tables_read(body) if position.get(read, -1) > position[table]}
+    assert not early, f"order these in space_restore_guards.INSERT_AFTER, or review the guard: {sorted(early)}"

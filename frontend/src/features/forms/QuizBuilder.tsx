@@ -6,6 +6,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { ConfirmDialog } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { useServerDraft } from "../../lib/useServerDraft";
+import { UnitLimitNote } from "../staff/units/unitLimit";
 import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 import { guestErrorText } from "../guestPasses/api";
 import { FormBuilderV2 } from "./FormBuilderV2";
@@ -22,7 +23,9 @@ const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved
  * pass mark and attempts, a member preview (the answer-key-free view the server would send) and version history.
  * Saving writes a new immutable revision when the schema changed; attempts are always graded on the revision taken.
  */
-export function QuizBuilder({ makerspaceId, quizId, onClose }: { makerspaceId: number; quizId: number | null; onClose: (savedId?: number) => void }) {
+export function QuizBuilder({ makerspaceId, quizId, onClose, readOnly = false }: {
+  makerspaceId: number; quizId: number | null; onClose: (savedId?: number) => void; readOnly?: boolean;
+}) {
   const client = useQueryClient();
   const existing = useQuery({ queryKey: quizKeys.one(makerspaceId, quizId ?? 0), enabled: quizId !== null, queryFn: () => quizStaffApi.get(makerspaceId, quizId as number) });
   const [blank] = useState(newQuizSchema);
@@ -58,13 +61,16 @@ export function QuizBuilder({ makerspaceId, quizId, onClose }: { makerspaceId: n
       confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`} onCancel={() => setLeaving(false)} onConfirm={() => onClose()} />
     <form className="grid gap-4" aria-label={t`Test builder`} onSubmit={e => { e.preventDefault(); save.mutate(); }}>
     <QueryErrors queries={[existing]} />
+    {readOnly ? <UnitLimitNote /> : null}
+    <fieldset disabled={readOnly} className="m-0 grid min-w-0 gap-4 border-0 p-0">
     <label className="grid gap-1 text-sm">{t`Test title`}<input className="desk-input" required maxLength={200} value={title} onChange={e => setDraft(current => ({ ...current, title: e.target.value }))} /></label>
     <label className="grid gap-1 text-sm">{t`Description (optional)`}<textarea className="desk-input min-h-16" maxLength={2000} value={description} onChange={e => setDraft(current => ({ ...current, description: e.target.value }))} /></label>
     {schema.quiz ? <QuizSettingsEditor value={schema.quiz} onChange={quiz => setSchema({ ...schema, quiz })} /> : null}
     <p className="text-sm text-muted" role="status">{t`Total points: ${totalPoints}. Passing a test is only a recorded result; it grants nothing else.`}</p>
     <FormBuilderV2 quiz value={schema} onChange={setSchema} />
+    </fieldset>
     <div className="flex flex-wrap items-center gap-3">
-      <button className="desk-button-primary min-h-11" type="submit" disabled={save.isPending || !title.trim() || !schema.questions.length}>{quizId === null ? t`Create test` : t`Save changes`}</button>
+      {readOnly ? null : <button className="desk-button-primary min-h-11" type="submit" disabled={save.isPending || !title.trim() || !schema.questions.length}>{quizId === null ? t`Create test` : t`Save changes`}</button>}
       <button className="desk-button min-h-11" type="button" disabled={show.isPending || !schema.questions.length} onClick={() => show.mutate()}>{t`Preview as a member`}</button>
       <button className="desk-button min-h-11" type="button" onClick={() => { if (dirty) setLeaving(true); else onClose(); }}>{t`Close`}</button>
     </div>

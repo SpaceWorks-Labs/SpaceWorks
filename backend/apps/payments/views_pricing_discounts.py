@@ -1,10 +1,12 @@
 """Member discount rules: list, create, change, archive (lane L15, A3/A4).
 
 Space Manager only for writes (space-wide money policy, never delegable); finance staff
-may read. 404 while `charges.pricing` or `charges.discounts` is off. Rules are archived,
+may read. Staff limited to one unit read the rules for everyone and for their own unit's members, and change
+none (decision 2242: 403 `unit_scope_forbids`). 404 while `charges.pricing` or `charges.discounts` is off. Rules are archived,
 never deleted.
 """
 
+from django.db.models import Q
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -13,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.member_unit_scope import allowed_user_ids, require_space_wide
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi_errors import errors
 from apps.payments.models_pricing_rules import PriceDiscount
@@ -23,7 +26,8 @@ from apps.payments.pricing.http import require_pricing, space_for
 from apps.payments.pricing.serializers_rules import PriceDiscountSerializer
 
 TAGS = ["Pricing"]
-WRITE_ERRORS = errors(400, 401, 403, 404, 423, e403="Space Manager only (`setting_not_delegated`).",
+WRITE_ERRORS = errors(400, 401, 403, 404, 423, e403="Space Manager only (`setting_not_delegated`), and never limited to one unit "
+                           "(`unit_scope_forbids`).",
                       e400="`discount_invalid` or a field error.")
 
 
@@ -40,6 +44,13 @@ def _space(request, makerspace_id):
     return space
 
 
+def _write_space(request, makerspace_id):
+    """Refused before the rule or its member is looked up, so neither can be probed."""
+    space = _space(request, makerspace_id)
+    require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)
+    return space
+
+
 def _context(request):
     return {"request": request}
 
@@ -53,6 +64,9 @@ class DiscountListView(APIView):
     def get(self, request, makerspace_id):
         space = _space(request, makerspace_id)
         rules = PriceDiscount.objects.filter(makerspace=space).select_related("plan", "member")
+        allowed = allowed_user_ids(request.user, space.pk, rbac.Action.VIEW_FINANCE)
+        if allowed is not None:  # rules that name nobody stay; a rule for another unit's member does not exist here
+            rules = rules.filter(Q(member__isnull=True) | Q(member_id__in=allowed))
         if request.query_params.get("archived") not in ("1", "true"):
             rules = rules.filter(archived_at__isnull=True)
         return Response(PriceDiscountSerializer(rules, many=True, context=_context(request)).data)
@@ -63,7 +77,7 @@ class DiscountListView(APIView):
                                "Deposits, late, damage and lost fees are never discounted unless named.",
                    request=PriceDiscountSerializer, responses={201: PriceDiscountSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id):
-        space = _space(request, makerspace_id)
+        space = _write_space(request, makerspace_id)
         body = PriceDiscountSerializer(data=request.data, context={"makerspace": space})
         body.is_valid(raise_exception=True)
         rule = discount_services.create_discount(request.user, space, body.validated_data)
@@ -74,7 +88,7 @@ class DiscountDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _rule(self, request, makerspace_id, discount_id):
-        space = _space(request, makerspace_id)
+        space = _write_space(request, makerspace_id)
         return get_object_or_404(PriceDiscount.objects.select_related("plan", "member"), pk=discount_id,
                                  makerspace=space)
 
@@ -95,7 +109,7 @@ class DiscountArchiveView(APIView):
                    description="Archived rules stop applying; quotes already frozen keep naming them.",
                    responses={200: PriceDiscountSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, discount_id):
-        space = _space(request, makerspace_id)
+        space = _write_space(request, makerspace_id)
         rule = get_object_or_404(PriceDiscount, pk=discount_id, makerspace=space)
         rule = discount_services.archive_discount(request.user, rule)
         return Response(PriceDiscountSerializer(rule, context=_context(request)).data)

@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 from codecs import BOM_UTF8
+from datetime import date, datetime, time
 from unicodedata import normalize
 from xml.parsers import expat
 
@@ -169,7 +170,7 @@ def _xlsx_rows(workbook):
     parsed_rows = []
     for row in rows:
         parsed = {
-            headers[index]: value
+            headers[index]: _typed(value)
             for index, value in enumerate(row)
             if index < len(headers)
         }
@@ -181,6 +182,17 @@ def _xlsx_rows(workbook):
                 f"Bulk import is limited to {MAX_IMPORT_ROWS} rows."
             )
     return parsed_rows
+
+
+def _typed(value):
+    """A date or number cell as the text the same CSV would hold: every importer reads text."""
+    if isinstance(value, datetime):
+        return value.date().isoformat() if value.time() == time.min else value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, float) and value.is_integer():
+        return int(value)  # a phone or member number Excel kept as 9.87E9, not "9870000000.0"
+    return value
 
 
 def validate_row_count(rows):

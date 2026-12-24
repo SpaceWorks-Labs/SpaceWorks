@@ -7,7 +7,7 @@
 // literal typed `Record<string, string>` whatever its name); a toast,
 // confirm, alert or `new Error(...)` message; a message setter (`setError("...")`); or a
 // return value of a function named like a label (`statusLabel`, `emptyText`, ...); or the
-// default of a display prop (`{ title = "..." }`).
+// default of a display prop (`{ title = "..." }`); or a whole sentence any function returns, whatever its name.
 // Copy inside `t`/`msg`/`plural`/`select` or a `<Trans>` element is marked. A reviewed
 // technical exception carries `i18n-ignore: <reason>` on its line or the line above.
 import ts from "typescript";
@@ -54,6 +54,10 @@ export function isMarked(node) {
   }
   return false;
 }
+
+/** "Give the plan a name.": a capital, a space and an end mark. Nothing but copy looks like this when returned. */
+const isSentence = (node) => /^[A-Z].*\s.*[.?!…]$/s.test((ts.isTemplateExpression(node)
+  ? [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("0") : node.text).trim());
 
 const lineCache = new WeakMap();
 
@@ -122,6 +126,11 @@ function copyMapName(node) {
  * `onLiteral(literal, category)` for string/template literals.
  */
 export function visitPositions(sourceFile, { onText, onLiteral }) {
+  /** screens-01b-r2 F6: `validatePlanForm` returned English and its name says nothing about copy. */
+  const returned = (expr, node) => {
+    const all = LABEL_FUNCTION.test(enclosingFunctionName(node));
+    proseLiterals(expr).filter((item) => all || isSentence(item)).forEach((item) => onLiteral(item, "label-function"));
+  };
   const literal = (expr, category) => proseLiterals(expr).forEach((node) => onLiteral(node, category));
   const visit = (node) => {
     if (ts.isJsxText(node)) {
@@ -147,10 +156,10 @@ export function visitPositions(sourceFile, { onText, onLiteral }) {
       const callee = name(node.expression);
       const owner = ts.isPropertyAccessExpression(node.expression) ? name(node.expression.expression) : "";
       if (TOAST_CALL.test(callee) || owner === "toast" || MESSAGE_SETTER.test(callee)) literal(node.arguments[0], "message");
-    } else if (ts.isReturnStatement(node) && node.expression && LABEL_FUNCTION.test(enclosingFunctionName(node))) {
-      literal(node.expression, "label-function");
-    } else if (ts.isArrowFunction(node) && !ts.isBlock(node.body) && LABEL_FUNCTION.test(enclosingFunctionName(node.body))) {
-      literal(node.body, "label-function");
+    } else if (ts.isReturnStatement(node) && node.expression) {
+      returned(node.expression, node);
+    } else if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) {
+      returned(node.body, node.body);
     }
     ts.forEachChild(node, visit);
   };

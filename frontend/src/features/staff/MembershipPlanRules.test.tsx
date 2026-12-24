@@ -26,7 +26,7 @@ describe("plan rules (G16, X5)", () => {
   it("validates fixed dates, money and the lapse days", () => {
     expect(validateRules({ ...emptyRules, plan_type: "fixed_end" })).toMatch(/end date/);
     // 1.0.0: three decimals are allowed (KWD, BHD); a fourth is not.
-    expect(validateRules({ ...emptyRules, renewal_amount: "1.2345" })).toMatch(/renewal price/);
+    expect(validateRules({ ...emptyRules, renewal_amount: "1.2345" })).toMatch(/^Renewal price: Enter the amount like 1500\.00/);
     expect(validateRules({ ...emptyRules, rejoin_rule: "after_lapse" })).toMatch(/lapse/);
     expect(validateRules({ ...emptyRules, slug: "Bad Slug" })).toMatch(/link name/);
     expect(validateRules(emptyRules)).toBeNull();

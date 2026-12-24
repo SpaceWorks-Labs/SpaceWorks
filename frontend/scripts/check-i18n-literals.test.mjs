@@ -86,6 +86,15 @@ test("English words that reach a sentence through a local are found (line-web-pl
   assert.deepEqual(found, [2, 3].map(line => ({ line, category: "placeholder" })));
 });
 
+test("a sentence returned by any function is display copy (screens-01b-r2 F6)", () => {
+  const found = scan(`import { t } from "@lingui/core/macro";
+    export function validatePlanForm(name: string) { if (!name) return "Give the plan a name."; return null; }
+    export const validateDays = (max: number) => \`Use a number up to \${max}.\`;
+    export function validateCode(code: string) { return code ? "invalid_code" : t\`Enter the code.\`; }
+    export function kind() { return "Primary action"; }`);
+  assert.deepEqual(found.map(({ line, category }) => [line, category]), [[2, "label-function"], [3, "label-function"]]);
+});
+
 test("marked, code-like and reasoned literals pass", () => {
   const found = scan(`import { t } from "@lingui/core/macro";
     export const A = () => <div aria-label={t\`Close dialog\`} className="flex gap-2"><p>{t\`Save\`}</p></div>;

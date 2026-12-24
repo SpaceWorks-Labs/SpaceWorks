@@ -1,4 +1,6 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
+import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../lib/decimalAmount";
+import { currencyExponent } from "../../lib/money";
 import { Field, SegmentedControl } from "../../components/ui";
 import type { MembershipPlan, PlanType } from "./membershipPlansApi";
 
@@ -23,19 +25,20 @@ const TYPES: { value: PlanType; label: string; explain: string }[] = [
 export function rulesFromPlan(plan: MembershipPlan): PlanRules {
   const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
   return {
-    plan_type: plan.plan_type ?? "rolling", fixed_end_date: text(plan.fixed_end_date), renewal_amount: text(plan.renewal_amount),
-    joining_fee: text(plan.joining_fee), rejoin_rule: text(plan.rejoin_rule), rejoin_after_days: text(plan.rejoin_after_days),
+    plan_type: plan.plan_type ?? "rolling", fixed_end_date: text(plan.fixed_end_date), renewal_amount: typedAmount(text(plan.renewal_amount)),
+    joining_fee: typedAmount(text(plan.joining_fee)), rejoin_rule: text(plan.rejoin_rule), rejoin_after_days: text(plan.rejoin_after_days),
     payment_timing: text(plan.payment_timing), join_mode: text(plan.join_mode), late_renewal: plan.late_renewal ?? "backdate",
     is_public: Boolean(plan.is_public), slug: plan.slug ?? "", description: plan.description ?? "", sort_order: text(plan.sort_order ?? 0),
   };
 }
 
-const money = /^\d+(\.\d{1,3})?$/;
-export function validateRules(rules: PlanRules): string | null {
+/** A typed plan price as the dot decimal the server takes, read in the plan's own currency. */
+export const planAmount = (typed: string, currency: string) => normalizeDecimalAmount(typed, currencyExponent(currency.trim()));
+
+export function validateRules(rules: PlanRules, currency = "usd"): string | null {
   if (rules.plan_type === "fixed_end" && !rules.fixed_end_date) return t`A fixed-end plan needs its end date.`;
-  for (const [value, problem] of [[rules.renewal_amount, t`Enter the renewal price as a non-negative amount with no more decimals than the currency has.`],
-    [rules.joining_fee, t`Enter the joining fee as a non-negative amount with no more decimals than the currency has.`]] as const) {
-    if (value && !money.test(value)) return problem;
+  for (const [value, label] of [[rules.renewal_amount, t`Renewal price`], [rules.joining_fee, t`Joining fee`]] as const) {
+    if (value && planAmount(value, currency) === null) return t`${ph({ fieldLabel: label })}: ${ph({ problem: amountProblem(currency.trim()) })}`;
   }
   if (rules.rejoin_rule === "after_lapse" && !/^[1-9]\d*$/.test(rules.rejoin_after_days)) return t`Say how many days away count as a lapse.`;
   if (rules.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rules.slug)) return t`Use lowercase letters, digits and single hyphens in the link name.`;
@@ -43,13 +46,14 @@ export function validateRules(rules: PlanRules): string | null {
 }
 
 /** Only the fields whose switch is on are sent, so a switched-off space never writes them. */
-export function rulesInput(rules: PlanRules, planRulesOn: boolean, publicPlansOn: boolean) {
+export function rulesInput(rules: PlanRules, planRulesOn: boolean, publicPlansOn: boolean, currency = "usd") {
   const nullable = (value: string) => (value === "" ? null : value);
+  const price = (value: string) => planAmount(value, currency) ?? nullable(value);
   return {
     sort_order: Number(rules.sort_order) || 0,
     ...(planRulesOn ? {
       plan_type: rules.plan_type, fixed_end_date: rules.plan_type === "fixed_end" ? rules.fixed_end_date : null,
-      renewal_amount: nullable(rules.renewal_amount), joining_fee: nullable(rules.joining_fee),
+      renewal_amount: price(rules.renewal_amount), joining_fee: price(rules.joining_fee),
       rejoin_rule: nullable(rules.rejoin_rule), rejoin_after_days: rules.rejoin_rule === "after_lapse" ? Number(rules.rejoin_after_days) : null,
       payment_timing: nullable(rules.payment_timing), join_mode: nullable(rules.join_mode), late_renewal: rules.late_renewal,
       ...(rules.plan_type === "lifetime" ? { auto_renew: false } : {}),

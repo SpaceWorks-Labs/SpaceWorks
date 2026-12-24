@@ -66,6 +66,26 @@ describe("MembershipPlansSection", () => {
     await expectNoA11yViolations(container);
   });
 
+  // screens-01b-r2 F6 and decision 2272.
+  it("takes a decimal comma and refuses a thousands separator in every plan price", async () => {
+    wrap(<MembershipPlansSection makerspaceId={7} features={["membership.plan_rules"]} />);
+    await screen.findByRole("textbox", { name: "Plan name" });
+    const box = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
+    fireEvent.change(box("Plan name"), { target: { value: "Yearly" } });
+    fireEvent.change(box("Currency"), { target: { value: "eur" } });
+    fireEvent.change(box("Amount"), { target: { value: "1,500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create plan" }));
+    expect(await screen.findByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();
+    fireEvent.change(box("Amount"), { target: { value: "12,50" } });
+    fireEvent.change(box("Renewal price"), { target: { value: "10,5" } });
+    fireEvent.change(box("Joining fee"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create plan" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([, options]) => options?.method === "POST")).toBe(true));
+    const posts = staffRequest.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(posts[0][1].body))).toMatchObject({ amount: "12.50", renewal_amount: "10.5", joining_fee: "3", currency: "eur" });
+  });
+
   it("edits an existing plan through PATCH and toggles activity", async () => {
     wrap(<MembershipPlansSection makerspaceId={7} />);
     await screen.findByText("Monthly maker");

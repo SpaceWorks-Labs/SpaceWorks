@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { MembershipPlan } from "./membershipPlansApi";
 
 export type RenewalForm = { auto_renew: boolean; renewal_open_days: string; renewal_grace_days: string; renewal_retries: string; reminder_days_before: string; reminder_days_after: string };
@@ -12,11 +12,11 @@ export function renewalInput(form: RenewalForm) {
 }
 export function validateRenewal(form: RenewalForm): string | null {
   for (const [name, max] of [["renewal_open_days", 365], ["renewal_grace_days", 365], ["renewal_retries", 3]] as const) {
-    if (!/^\d+$/.test(form[name]) || Number(form[name]) > max) return `Enter a whole number between 0 and ${max} for renewal timing.`;
+    if (!/^\d+$/.test(form[name]) || Number(form[name]) > max) return t`Enter a whole number between 0 and ${ph({ max })} for renewal timing.`;
   }
   for (const value of [form.reminder_days_before, form.reminder_days_after]) {
     const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
-    if (parts.length > 10 || parts.some((part) => !/^\d+$/.test(part) || Number(part) < 1 || Number(part) > 365)) return "Use up to ten reminder day offsets between 1 and 365, separated by commas.";
+    if (parts.length > 10 || parts.some((part) => !/^\d+$/.test(part) || Number(part) < 1 || Number(part) > 365)) return t`Use up to ten reminder day offsets between 1 and 365, separated by commas.`;
   }
   return null;
 }

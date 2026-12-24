@@ -56,6 +56,7 @@ export type Makerspace = {
   // Separable apps this deployment does not ship. Empty unless TOMBSTONED_APPS is set,
   // and only meaningful for tabs no module key describes (see TAB_APPS in staffTabs).
   unavailable_apps?: string[];
+  staff_limited?: boolean;
   resource_limit_overrides?: Record<string, unknown>;
   branding_config?: {
     display_name?: string;

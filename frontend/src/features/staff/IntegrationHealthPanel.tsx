@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { useMemberUnits } from "./units/unitsApi";
+import { useUnitLimited } from "./units/unitLimit";
 import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { ModuleAnalytics } from "./panels/ModuleAnalytics";
@@ -71,7 +71,7 @@ type IntegrationHealth = {
 const integrationHealthPath: ApiPath = "/api/v1/admin/makerspace/{makerspace_id}/integration-health";
 
 export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { makerspace: Makerspace; isSuperadmin?: boolean }) {
-  const unitLimited = useMemberUnits(makerspace.id).data?.scoped === true;
+  const unitLimited = useUnitLimited(makerspace.id);
   const health = useQuery({
     queryKey: ["integration-health", makerspace.id],
     queryFn: () =>

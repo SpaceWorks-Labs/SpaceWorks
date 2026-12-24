@@ -14,6 +14,7 @@ from config.locale_registry import django_languages
 from apps.admin_api.serializers_makerspace_aux import (
     MakerspaceSwitcherSerializer,
     ReturnPolicySerializer,
+    StaffLimitedField,
 )
 from apps.admin_api.serializers_makerspace_mutations import (
     MakerspaceMutationMixin,
@@ -166,6 +167,7 @@ class MakerspaceSerializer(
     space_noun = serializers.SerializerMethodField(
         help_text="Wording key for the UI: makerspace or organization (follows kind).")
     unavailable_apps = serializers.SerializerMethodField()
+    staff_limited = StaffLimitedField()
 
     def get_space_noun(self, obj) -> str:
         from apps.makerspaces.space_kind import space_noun
@@ -180,7 +182,7 @@ class MakerspaceSerializer(
         fields = [
             "organization_id", "organization_name", "kind", "space_noun",
             "creation_setup", "creation_invitation",
-            "install_profile_id",
+            "install_profile_id", "staff_limited",
             "id",
             "name",
             "public_code",

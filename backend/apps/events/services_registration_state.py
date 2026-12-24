@@ -20,6 +20,7 @@ from .registration_locks import _boundary, _lock_registration
 from .services_registration_fences import _fence
 from .services_write_boundary import event_write
 from .hackathons.admission_bridge import require_ordinary_transition, requires_admission
+from .orders_context import filling
 
 
 def _decision_is_open(event):
@@ -50,7 +51,7 @@ def _promote(event, actor, waiters, count=None, *, mode):
                 continue
             raise
         available = registration_spots_left(event, registration.ticket_type)
-        if available is not None and available <= 0:
+        if available is not None and available <= 0 and not filling(event):  # a sold place never waits again
             continue
         selected.append(registration)
         registration.event = event

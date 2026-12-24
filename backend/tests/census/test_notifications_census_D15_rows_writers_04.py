@@ -70,7 +70,7 @@ WRITERS = (
     ('apps/events/services_registration.py::register', 'deac0d640f1e957d1aa6bc42b96d1495715a267e89195bd6868a950544c90e02'),
     ('apps/events/services_registration_admission.py::create_pending_locked', '4d448be7048c6db9fae060bb93f8c2eb8cb41f291d77df5ae4d8a7804c853e75'),
     ('apps/events/services_registration_admission.py::transition_locked', '79d463cce9fcbf7a3a3bf00148aa4d123711e2b4e0b0a275da7b7652cf5cc666'),
-    ('apps/events/services_registration_state.py::_promote', '1363efbc68fdf99fbea4887b9811aa3e06c4cdddaee9c60d47162dee6c99f3ec'),
+    ('apps/events/services_registration_state.py::_promote', '6b69682c267e98db52b51110f600b7a88bab4de0154d86bc199755319542ddf0'),
     ('apps/events/services_registration_state.py::approve_registration', 'b20ab8c20ce5254f8dce16d6d5ba0ef6f7c9ffa1ce677901b50641f7b122289d'),
     ('apps/events/services_registration_state.py::cancel_registration', 'd5846b803d13c15fce51545b6a11716f6a85cbeb59951177649ad66183678d53'),
     ('apps/events/services_registration_state.py::reaccept_registration', '9adfd2ea9aa6ebcbe90cee3a133749ad3e5a5e68d569e4fcb792b8c53661e830'),

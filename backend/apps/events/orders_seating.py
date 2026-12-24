@@ -4,8 +4,9 @@ The buyer has paid, so a refusal while their place becomes a registration is nev
 log line: the reason stays on the seat as a code, the buyer reads it in My orders and the
 desk in the event's orders, and the order sweep tries again until the event ends. A place
 sold before 1.0.0 has never been examined (`seating_checked_at` is null), so the same sweep
-seats the people who paid and got nothing. Trying again is safe: `fill_seat` locks the seat
-and refuses one that is already claimed.
+seats the people who paid and got nothing, confirms a paid registration that was left waiting,
+and says so where the event is over. Trying again is safe: `fill_seat` locks the seat and
+refuses one that is already claimed.
 """
 
 import logging
@@ -15,12 +16,12 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.audit.services import record
 
 from .exceptions import DuplicateRegistration, EventInvalidTransition, RegistrationClosed, RegistrationRejected
-from .models import Event, EventOrder, EventOrderSeat
+from .models import Event, EventOrder, EventOrderSeat, EventRegistration
 from .services_write_boundary import event_write
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,9 @@ PROBLEMS = (
 )
 #: The link itself was wrong, so nothing is known about the place.
 _NOT_ABOUT_THE_PLACE = {"claim_invalid", "claim_email_mismatch"}
+#: Nothing more happens by itself to a place of an event that is over.
+_FINAL = ("closed", "refunded")
+_WAITING = (EventRegistration.Status.WAITLISTED, EventRegistration.Status.PENDING_APPROVAL)
 _FORM_CODES = {"operation_required", "form_preparation_required", "invalid_form_input", "host_waiver_required"}
 
 
@@ -139,20 +143,77 @@ def due_seats(limit):
     # Someone who already has a place names another person for this one; trying again cannot help.
     again = Q(buyer_seat=True, seating_checked_at__lte=now - RETRY_AFTER) & ~Q(
         seating_problem__in=("", "already_registered"))
+    unseen = Q(seating_checked_at__isnull=True)
+    coming = Q(event__status=Event.Status.PUBLISHED, event__ends_at__gt=now)
+    empty = Q(status=EventOrderSeat.Status.UNCLAIMED)
+    # Paid, but approval, a smaller event or a full one left the registration waiting before 1.0.0.
+    waiting = Q(status=EventOrderSeat.Status.CLAIMED, registration__status__in=_WAITING) & (
+        unseen | Q(seating_checked_at__lte=now - RETRY_AFTER))
+    over = empty & ~coming & (unseen | Q(buyer_seat=True) & ~Q(seating_problem__in=_FINAL))
     return take_ids("order-seats", EventOrderSeat.objects.filter(
-        Q(seating_checked_at__isnull=True) | again, status=EventOrderSeat.Status.UNCLAIMED,
-        order__status=EventOrder.Status.PAID, event__status=Event.Status.PUBLISHED, event__ends_at__gt=now,
+        coming & (empty & (unseen | again) | waiting) | over, order__status=EventOrder.Status.PAID,
         makerspace_id__in=live_space_ids("events")), limit=limit)
 
 
 def retry_seat(seat_id):
     from apps.accounts.models import User
     # Ids only: the seat's address is private until the boundary admits the read.
-    ids = EventOrderSeat.objects.filter(pk=seat_id).values_list("event_id", "order__buyer_id").first()
+    ids = EventOrderSeat.objects.filter(pk=seat_id).values_list("event_id", "order__buyer_id", "status").first()
     if ids is None:
         return False
+    event = Event.objects.get(pk=ids[0])
+    if ids[2] == EventOrderSeat.Status.CLAIMED:
+        return _confirm_waiting(event, actor=None, seat_id=seat_id)
+    if event.status != Event.Status.PUBLISHED or event.ends_at <= timezone.now():
+        return _keep_reason(event, actor=None, seat_id=seat_id, problem="closed")
     buyer = User.objects.get(pk=ids[1])
-    return _retry(Event.objects.get(pk=ids[0]), member=buyer, actor=buyer, seat_id=seat_id)
+    try:
+        return _retry(event, member=buyer, actor=buyer, seat_id=seat_id)
+    except Exception as exc:  # refused before the place was reached, for example an account that is switched off
+        logger.warning("event_order_seat_retry_refused", extra={"seat_id": seat_id, "failure_type": type(exc).__name__})
+        problem = "not_allowed" if isinstance(exc, PermissionDenied) else "try_again"
+    return _keep_reason(event, actor=None, seat_id=seat_id, problem=problem)
+
+
+@event_write
+def _keep_reason(event, *, actor, seat_id, problem):
+    """Say on the buyer's own place why it stays empty, as the system and not as the buyer. Registers nobody."""
+    from .orders_attendees import is_buyer_seat
+    from .orders_money_back import money_back
+    seat = _open_seat(event, seat_id)
+    if seat is None:
+        return False
+    if is_buyer_seat(seat):
+        mark(seat, "refunded" if money_back(seat.order, partly=True) else problem, actor=actor, buyers=True)
+    else:
+        mark(seat, seat.seating_problem, actor=actor)
+    return False
+
+
+@event_write
+def _confirm_waiting(event, *, actor, seat_id):
+    """A paid place whose registration still waits for approval or room: confirm it, or keep why not."""
+    from .orders_context import filling_seat
+    from .orders_money_back import money_back
+    from .registration_locks import _lock_registration
+    from .services_registration_state import _promote
+    seat = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "event", "makerspace", "registration")
+            .filter(pk=seat_id, event=event, status=EventOrderSeat.Status.CLAIMED, order__status=EventOrder.Status.PAID,
+                    registration__status__in=_WAITING).first())
+    if seat is None:
+        return False
+    problem = "refunded" if money_back(seat.order, partly=True) else ""
+    if not problem:
+        try:
+            with transaction.atomic(), filling_seat(seat):
+                registration = _lock_registration(event, seat.registration_id)
+                _promote(event, actor, [registration], 1, mode="paid_place")
+        except Exception as exc:
+            problem = problem_code(exc, seat, seat.registration) or "try_again"
+            logger.warning("event_order_place_not_confirmed", extra={"seat_id": seat.pk, "reason": problem,
+                                                                    "failure_type": type(exc).__name__})
+    mark(seat, problem, actor=actor)
+    return not problem
 
 
 @event_write

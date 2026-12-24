@@ -16,6 +16,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import APIException, NotFound
 
+from apps.events import unit_scope
 from apps.accounts import rbac
 from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
@@ -150,8 +151,9 @@ def plan_for_participants(actor, event, *, operation_id, requested_for, lines, p
         return result
     from .models import EventRegistration
     # Only this event's registrations: a guest pass is never issued, nor a request bound, for another event's id.
-    own = set(EventRegistration.objects.filter(
-        event=event, pk__in=[person["registration_id"] for person in participants]).values_list("pk", flat=True))
+    own = set(unit_scope.narrow(EventRegistration.objects.filter(
+        event=event, pk__in=[person["registration_id"] for person in participants]),
+        actor, event.makerspace_id, "member_id").values_list("pk", flat=True))
     # The tenant key is minted before any savepoint: preparing one inside a transaction is refused, and every
     # per-person savepoint below would otherwise turn the whole plan into a 503.
     from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context

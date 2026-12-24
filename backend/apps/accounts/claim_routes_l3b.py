@@ -4,7 +4,7 @@ from django.utils.translation import gettext_noop
 from apps.accounts.claim_route_types import AnonymousRead, Refused
 
 _MEMBER = (
-    ("member-guardian-consents", ("GET", "HEAD")),
+    ("member-guardian-consents", ("GET", "HEAD", "POST")),
     ("member-guardian-consent-sign", ("POST",)),
     ("member-guardian-consent-revoke", ("POST",)),
     ("member-volunteer-hours", ("GET", "HEAD", "POST")),

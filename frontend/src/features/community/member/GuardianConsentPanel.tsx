@@ -9,6 +9,7 @@ import { ConfirmDialog, ErrorText, Field, StatusPill } from "../../../components
 import { formatDate } from "../../../lib/format";
 import { guestErrorText, operationId } from "../../guestPasses/api";
 import { communityKeys, communityMemberApi, type Consent, type Dependent, type GuardianTerms } from "../api";
+import { GuardianLinkCard } from "./GuardianLinkCard";
 
 /**
  * Guardian consent e-signature (decision 223 k): for each minor who names THIS account as guardian,
@@ -16,6 +17,10 @@ import { communityKeys, communityMemberApi, type Consent, type Dependent, type G
  * nobody's guardian, or when the feature is off.
  */
 export function GuardianConsentPanel({ makerspaceId }: { makerspaceId: number }) {
+  return <><GuardianLinkCard makerspaceId={makerspaceId} /><GuardianConsents makerspaceId={makerspaceId} /></>;
+}
+
+function GuardianConsents({ makerspaceId }: { makerspaceId: number }) {
   const page = useQuery({ queryKey: communityKeys.guardian(makerspaceId), queryFn: () => communityMemberApi.guardian(makerspaceId), retry: false });
   if (page.isLoading) return <LogoLoader label={t`Loading guardian consent…`} />;
   if (page.error && isRetryable(page.error)) return <QueryErrors queries={[page]} />;

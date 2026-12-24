@@ -15,12 +15,13 @@ from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
-from apps.makerspaces import join_funnel, minors, volunteer_hours
+from apps.makerspaces import guardian_link, join_funnel, minors, volunteer_hours
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.core.ascii_int import ascii_int
 from apps.makerspaces.models import GuardianConsent, MinorProfile, VolunteerCredit, VolunteerHourEntry
 from apps.makerspaces.serializers_community import (
-    ConsentInputSerializer, ConsentSerializer, GuardianConsentPageSerializer, JoinPrefillSerializer,
+    ConsentInputSerializer, ConsentSerializer, GuardianConsentPageSerializer, GuardianLinkInputSerializer,
+    JoinPrefillSerializer,
     VolunteerCreditSerializer, VolunteerEntrySerializer, VolunteerLogInputSerializer, dependent_payload,
 )
 from apps.makerspaces.servability import servable_queryset
@@ -41,6 +42,13 @@ def _dependent(user, space, profile_id):
                              pk=profile_id, makerspace=space, guardian_user=user, cleared_at__isnull=True)
 
 
+def _guardian_page(user, space):
+    profiles = (MinorProfile.objects.filter(makerspace=space, guardian_user=user, cleared_at__isnull=True)
+                .select_related("user").prefetch_related("consents"))
+    return Response(GuardianConsentPageSerializer({
+        "terms": minors.active_terms(space), "dependents": [dependent_payload(p) for p in profiles]}).data)
+
+
 class GuardianConsentPageView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -49,11 +57,21 @@ class GuardianConsentPageView(APIView):
                                "whether a consent stands and the history. Needs membership.minors.",
                    responses={200: GuardianConsentPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
+        return _guardian_page(request.user, _space(request.user, makerspace_id, "minors"))
+
+    @extend_schema(tags=[TAG], summary="Use the e-mailed guardian link",
+                   description="Connects your account as the guardian the link was sent to; it signs nothing. The "
+                               "link works once, for 14 days, and only for an account whose verified e-mail is the "
+                               "recorded one. 404 `guardian_link_invalid` (used, expired or replaced), 403 "
+                               "`guardian_link_other_email` or `guardian_is_minor`. Repeating a finished call answers "
+                               "the same page. Audited as membership.minor_guardian_linked.",
+                   request=GuardianLinkInputSerializer, responses={200: GuardianConsentPageSerializer, **ERRORS})
+    def post(self, request, makerspace_id):
         space = _space(request.user, makerspace_id, "minors")
-        profiles = (MinorProfile.objects.filter(makerspace=space, guardian_user=request.user, cleared_at__isnull=True)
-                    .select_related("user").prefetch_related("consents"))
-        return Response(GuardianConsentPageSerializer({
-            "terms": minors.active_terms(space), "dependents": [dependent_payload(p) for p in profiles]}).data)
+        data = GuardianLinkInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        guardian_link.claim(request.user, space, data.validated_data["token"])
+        return _guardian_page(request.user, space)
 
 
 class GuardianConsentSignView(APIView):

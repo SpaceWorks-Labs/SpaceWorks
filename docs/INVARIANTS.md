@@ -10145,6 +10145,10 @@ articles. A text with no German translation shows in English. The contributor ho
 - **An edit never drops the guardian** (decision 2206). A blank or unsent guardian field keeps the stored guardian and the live consent;
   removing one takes the explicit `remove_guardian` (audited as `membership.minor_guardian_removed`), and naming a different guardian
   revokes the consents the previous one signed.
+- **A guardian known only by e-mail signs through a single-use link** (`makerspaces/guardian_link.py`). Saving the record mails it; the
+  answer to staff says only that a link went out, never whether an account exists. The link is bound to the saved state of the record, so using it
+  or any later staff change ends it, and it connects only an account whose VERIFIED e-mail is the recorded one and which is not a minor here. It
+  never signs: the guardian signs in their own account like any other.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is

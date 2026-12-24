@@ -23,7 +23,7 @@ function guardianChanges(draft: GuardianDraft, saved: GuardianDraft, linkedAccou
 
 /** Record a person as a minor, with a birth date or an "under age" declaration, or correct the record of `minor`. */
 export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
-  makerspaceId: number; minor?: MinorProfile; onClose: () => void; onSaved: () => void;
+  makerspaceId: number; minor?: MinorProfile; onClose: () => void; onSaved: (profile: MinorProfile) => void;
 }) {
   const saved: GuardianDraft = { guardian_name: minor?.guardian_name || minor?.guardian_account_name || "",
     guardian_email: minor?.guardian_email ?? "", guardian_phone: minor?.guardian_phone ?? "" };
@@ -66,7 +66,7 @@ export function RecordMinorDialog({ makerspaceId, minor, onClose, onSaved }: {
       <fieldset className="grid gap-3"><legend className="text-sm font-semibold text-ink">{t`Guardian`}</legend>
         <Field label={t`Guardian's name`} error={nameCleared ? t`Type a name, or use "Remove guardian" to take the guardian off this record.` : errors.on("guardian_name")}><input className="desk-input" value={guardian.guardian_name} onChange={(event) => setGuardian({ ...guardian, guardian_name: event.target.value })} /></Field>
         {endsConsent ? <Callout size="inline" tone="warn" lead={t`Saving ends the consent on file.`} body={t`A new guardian has to sign again. Check the e-mail and phone below too.`} /> : null}
-        <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={t`With an account under this e-mail they can sign the consent online.`}>
+        <Field label={t`Guardian's e-mail`} error={errors.on("guardian_email")} hint={minor?.guardian_user_id ? t`This guardian signs in their own account.` : t`We send a link to this address. After signing in with it they can sign the consent online.`}>
           <input className="desk-input" type="email" value={guardian.guardian_email} onChange={(event) => setGuardian({ ...guardian, guardian_email: event.target.value })} /></Field>
         <Field label={t`Guardian's phone`} error={errors.on("guardian_phone")}><input className="desk-input" type="tel" value={guardian.guardian_phone} onChange={(event) => setGuardian({ ...guardian, guardian_phone: event.target.value })} /></Field>
         {minor && (minor.guardian_user_id !== null || GUARDIAN_FIELDS.some((name) => saved[name])) ? <button type="button" className="desk-button-danger-outline min-h-11 justify-self-start" disabled={save.isPending}

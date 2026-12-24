@@ -1,4 +1,5 @@
 import { renderHook } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useMemberReturn } from "./useMemberReturn";
@@ -8,7 +9,7 @@ afterEach(() => { window.sessionStorage.clear(); });
 const render = (next: string, unauthenticated = true) => {
   const openSignIn = vi.fn();
   const search = new URLSearchParams({ next });
-  const { result } = renderHook(() => useMemberReturn(search, { unauthenticated, signedIn: false, openSignIn }));
+  const { result } = renderHook(() => useMemberReturn(search, { unauthenticated, signedIn: false, openSignIn }), { wrapper: MemoryRouter });
   return { result, openSignIn };
 };
 

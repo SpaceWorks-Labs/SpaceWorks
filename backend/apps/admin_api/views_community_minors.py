@@ -27,7 +27,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
-from apps.makerspaces import community_policy, minors
+from apps.makerspaces import community_policy, guardian_link, minors
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
@@ -131,7 +131,8 @@ class MinorProfileListView(APIView):
                                "the guardian (an account, or name and contact). Updates the record when one "
                                "exists: a field left out keeps its value, and a blank guardian field never removes "
                                "the guardian or ends a consent. Naming a different guardian ends the live consents. "
-                               "`remove_guardian` alone takes the guardian off and ends the consents. Audited as "
+                               "`remove_guardian` alone takes the guardian off and ends the consents. A guardian known "
+                               "only by e-mail is sent a single-use link to sign online. Audited as "
                                "membership.minor_recorded or membership.minor_guardian_removed.",
                    request=MinorRecordInputSerializer, responses={201: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id):
@@ -148,7 +149,8 @@ class MinorProfileListView(APIView):
         guardian = _person(request.user, space, guardian_id,
                            on_record=current.guardian_user_id if current else None) if guardian_id else None
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, **values)
-        return Response(staff_minor_payload(profile), status=status.HTTP_201_CREATED)
+        return Response({**staff_minor_payload(profile), "guardian_link_sent": guardian_link.send_link(profile)},
+                        status=status.HTTP_201_CREATED)
 
 
 class MinorClearView(APIView):

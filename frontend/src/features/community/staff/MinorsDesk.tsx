@@ -22,6 +22,13 @@ function minorSummaryText({ age, guardian_name, guardian_account_name, guardian_
   return guardian ? t`Declared under age · Guardian: ${guardian}` : t`Declared under age · No guardian recorded`;
 }
 
+/** After a save: can the guardian sign online, or only at the desk? Never says whether an account exists. */
+function guardianNextStep({ guardian_link_sent, guardian_user_id, guardian_email, consent_state, user_name: name }: MinorProfile) {
+  if (guardian_user_id !== null || !guardian_email || consent_state === "valid") return null;
+  return guardian_link_sent ? t`${name} is saved. We sent ${guardian_email} a link to sign the consent online.`
+    : t`${name} is saved, but no link could be sent to ${guardian_email}. Record the guardian's signature at the desk.`;
+}
+
 /**
  * Members › Minors (decision 223 k): who is recorded as under age, their guardian, and whether a
  * current consent is on file. Never the birth date. manage_members; publishing the consent text
@@ -40,11 +47,13 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
   const [revoking, setRevoking] = useState<{ minor: MinorProfile; consentId: number } | null>(null);
   const minors = useQuery({ queryKey: communityKeys.minors(makerspaceId, page), queryFn: () => communityStaffApi.minors(makerspaceId, page) });
   const leaving = useStepBackPage(minors, page, setPage);
+  const [recorded, setRecorded] = useState<MinorProfile | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
   const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: () => { setClearing(null); return refresh(); } });
   const revoke = useMutation({ mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
     onSuccess: () => { setLastConsent(null); setRevoking(null); void refresh(); } });
   const confirmRevoke = (minor: MinorProfile, consentId: number) => { revoke.reset(); setRevoking({ minor, consentId }); };
+  const nextStep = recorded ? guardianNextStep(recorded) : null;
   const rows = minors.isError ? [] : minors.data?.results ?? [];
   return <div className="grid gap-5">
     <section aria-label={t`Minors`} className="grid gap-3">
@@ -52,6 +61,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
         <p className="max-w-prose text-sm text-muted">{t`People under the adult age need a current guardian consent. Staff see an age or an "under age" declaration, never a birth date.`}</p>
         {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
+      {nextStep ? <LiveStatus className={`text-sm [overflow-wrap:anywhere] ${recorded?.guardian_link_sent ? "text-success-ink" : "text-warn-ink"}`}>{nextStep}</LiveStatus> : null}
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}
       {minors.isError && !leaving ? <ErrorText message={guestErrorText(minors.error)}
         onRetry={isRetryable(minors.error) ? () => void minors.refetch() : undefined} /> : null}
@@ -97,8 +107,8 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
       confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Revoke consent`} pending={revoke.isPending} error={revoke.error}
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}
       onCancel={() => { revoke.reset(); setRevoking(null); }} onConfirm={() => { if (revoking) revoke.mutate(revoking.consentId); }} />
-    {minors.isSuccess && recording ? <RecordMinorDialog makerspaceId={makerspaceId} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); void refresh(); }} /> : null}
-    {minors.isSuccess && editing ? <RecordMinorDialog makerspaceId={makerspaceId} minor={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} /> : null}
+    {minors.isSuccess && recording ? <RecordMinorDialog makerspaceId={makerspaceId} onClose={() => setRecording(false)} onSaved={(profile) => { setRecording(false); setRecorded(profile); void refresh(); }} /> : null}
+    {minors.isSuccess && editing ? <RecordMinorDialog makerspaceId={makerspaceId} minor={editing} onClose={() => setEditing(null)} onSaved={(profile) => { setEditing(null); setRecorded(profile); void refresh(); }} /> : null}
     {minors.isSuccess && consentFor ? <DeskConsentDialog makerspaceId={makerspaceId} minor={consentFor} onClose={() => setConsentFor(null)}
       onSaved={(consent) => { setLastConsent({ profile: consentFor.id, consent }); setConsentFor(null); void refresh(); }} /> : null}
   </div>;

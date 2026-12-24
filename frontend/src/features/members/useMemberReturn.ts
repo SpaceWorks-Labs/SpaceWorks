@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
+import { pendingGuardianLink, useGuardianLinkArrival } from "../community/member/guardianLink";
 import { takeSocialReturnPath } from "../auth/socialSdk";
 import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
 
@@ -19,7 +20,9 @@ export function useMemberReturn(search: URLSearchParams, { unauthenticated, sign
   // first, so a signed-out arrival opens the panel at once. Once per arrival: signing out later does not reopen it.
   const arrived = useRef(false);
   const { hash } = useLocation();
-  const wantsAccount = search.get("mode") === "signup" || hash === "#day-passes";
+  // The e-mailed guardian link needs an account too (screens-07 r2 F1).
+  useGuardianLinkArrival();
+  const wantsAccount = search.get("mode") === "signup" || hash === "#day-passes" || hash.startsWith("#guardian=") || pendingGuardianLink() !== null;
   useEffect(() => {
     if (!unauthenticated || !wantsAccount || arrived.current) return;
     arrived.current = true;

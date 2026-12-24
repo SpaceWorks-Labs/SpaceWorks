@@ -61,3 +61,15 @@ it("removes a guardian only through its own confirmed action", async () => {
   fireEvent.click(within(confirm).getByRole("button", { name: "Remove guardian" }));
   expect(await posted()).toEqual({ user_id: 40, remove_guardian: true });
 });
+
+// screens-07 r2 F1: the dialog promised online signing and nothing ever happened.
+it.each([[true, /We sent new@example.org a link to sign the consent online/], [false, /no link could be sent to new@example.org/]])(
+  "says after saving whether the guardian got a link (%s)", async (sent, text) => {
+    const dialog = await openEdit({ consent_state: "none", current_consent_id: null as unknown as number });
+    const list = vi.mocked(staffRequest).getMockImplementation()!;
+    vi.mocked(staffRequest).mockImplementation(async (path, options) => options?.method === "POST"
+      ? { ...minor, consent_state: "none", guardian_email: "new@example.org", guardian_link_sent: sent } : list(path, options));
+    fireEvent.change(within(dialog).getByLabelText("Guardian's e-mail"), { target: { value: "new@example.org" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(text)).toBeVisible();
+  });

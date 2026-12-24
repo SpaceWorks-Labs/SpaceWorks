@@ -28,6 +28,8 @@ def _age_recipients(command):
     return tuple(command[index + 1] for index, value in enumerate(command) if value == "-r")
 
 
+# Choosing the outer recipients reads the rotated-out keys (`assert_not_retired`), so it needs the database.
+@pytest.mark.django_db
 def test_actual_age_arguments_keep_outer_and_tenant_dek_recipients_separate(tmp_path):
     tenant_one, tenant_two, platform = _recipient(41), _recipient(42), _recipient(43)
     capture = SimpleNamespace(tenant_recipients=[

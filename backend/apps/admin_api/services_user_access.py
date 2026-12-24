@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.crypto import get_random_string
 from rest_framework import status
@@ -16,6 +17,7 @@ from apps.accounts.staff_identity import has_elevated_authority, is_person
 from apps.admin_api.temporary_password import may_show_temporary_password
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.makerspaces.member_unit_scope import user_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
@@ -135,7 +137,22 @@ def _target_for_reset(actor, pk, is_superadmin):
     base = User.objects.all()
     if scope is not rbac.ALL:
         base = base.filter(makerspace_memberships__makerspace_id__in=scope).distinct()
-    return get_object_or_404(base, pk=pk)
+    target = get_object_or_404(base, pk=pk)
+    # Decision 2253: staff limited to a unit help its people only; anyone else answers like a missing account.
+    memberships = _memberships_managed_by(actor, target)
+    if memberships and not any(_within_reach(actor, membership) for membership in memberships):
+        raise Http404()
+    return target
+
+
+def _memberships_managed_by(actor, target):
+    memberships = MakerspaceMembership.objects.filter(user=target).select_related("makerspace")
+    scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
+    return list(memberships if scope is rbac.ALL else memberships.filter(makerspace_id__in=scope))
+
+
+def _within_reach(actor, membership):
+    return user_in_scope(actor, membership.makerspace_id, membership.user_id, rbac.Action.MANAGE_MAKERSPACE)
 
 
 def _reset_audit_spaces(actor, target, is_superadmin):
@@ -143,11 +160,7 @@ def _reset_audit_spaces(actor, target, is_superadmin):
         ids = MakerspaceMembership.all_tracks.filter(user=target).values("makerspace_id")
         return list(servable_queryset().filter(pk__in=ids).order_by("pk"))
     # Only the actor's own spaces: that the person belongs anywhere else is not theirs to learn.
-    memberships = MakerspaceMembership.objects.filter(user=target).select_related("makerspace")
-    scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
-    if scope is not rbac.ALL:
-        memberships = memberships.filter(makerspace_id__in=scope)
-    memberships = list(memberships)
+    memberships = _memberships_managed_by(actor, target)
     if not memberships:
         raise PermissionDenied(gettext("You can only reset staff in your makerspaces."))
     for membership in memberships:
@@ -155,7 +168,7 @@ def _reset_audit_spaces(actor, target, is_superadmin):
             target, rbac.Action.MANAGE_MAKERSPACE, membership.makerspace_id
         ):
             raise PermissionDenied(gettext("Cannot reset another Space Manager's password."))
-    return [membership.makerspace for membership in memberships]
+    return [membership.makerspace for membership in memberships if _within_reach(actor, membership)]
 
 
 def _validated_or_generated_password(password, target):

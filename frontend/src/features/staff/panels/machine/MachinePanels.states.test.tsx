@@ -217,17 +217,13 @@ describe("MaterialCataloguePanel states", () => {
     expect(sent("GET", "/admin/makerspaces/1/machine-materials")).toHaveLength(0);
   });
 
-  it("refuses invalid intake JSON before sending, and offers the schema only for a custom type with intake on", async () => {
+  it("offers the member questions only for a custom type with intake on", async () => {
     respond({ "GET /admin/makerspaces/1/machine-types/3/intake": { intake_schema: {} } });
     const { unmount } = panel();
-    await waitFor(() => expect(screen.getByLabelText("Intake schema")).toBeEnabled());
-    fireEvent.change(screen.getByLabelText("Intake schema"), { target: { value: "{nope" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save intake schema" }));
-    expect(await screen.findByText("Enter valid JSON.")).toBeVisible();
-    expect(sent("PUT", "/admin/makerspaces/1/machine-types/3/intake")).toHaveLength(0);
+    expect(await screen.findByRole("button", { name: "Save intake fields" })).toBeEnabled();
     unmount();
     panel({ custom: false });
-    expect(screen.queryByLabelText("Intake schema")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Intake fields" })).toBeNull();
   });
 
   it("shows a refused material", async () => {

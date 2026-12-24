@@ -288,6 +288,7 @@ class RazorpayProvider:
             refund_amount_minor=int(refund.get("amount") or 0),
             refund_metadata=refund.get("notes") if isinstance(refund.get("notes"), dict) else None,
             method_label=razorpay_label(payment),
+            occurred_at=int(payment.get("created_at") or 0),
             dispute_id=dispute.get("id") or "",
             dispute_status=str(dispute.get("status") or event_type.rpartition(".")[2] or "")[:32],
             dispute_reason=str(dispute.get("reason_code") or dispute.get("reason_description") or "")[:64],

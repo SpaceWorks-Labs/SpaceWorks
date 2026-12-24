@@ -227,7 +227,10 @@ def reconcile_payments(
         raise PaymentConflict(terminal_ids)
 
     if target_status == Payment.Status.PAID_OFFLINE:
+        from apps.payments.checkout_subject import require_recordable_subject
         from apps.payments.maker_checker import propose, requires_confirmation
+        for payment in locked:  # before a proposal is recorded, not only when it is confirmed
+            require_recordable_subject(payment, (settlement or {}).get("received_at"))
         if requires_confirmation(locked[0].makerspace):
             # Maker-checker (lane L5): record the proposal; the charge stays pending
             # until a second person with RECORD_PAYMENT confirms it.
@@ -261,6 +264,9 @@ def _close_rail_after_commit(payment_id, actor=None, *, report_failure=False):
 def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):
     """Flip one LOCKED pending charge, writing its receipt in the same transaction."""
     action = PAYMENT_PAID_OFFLINE_ACTION if target_status == Payment.Status.PAID_OFFLINE else PAYMENT_WAIVED_ACTION
+    if target_status == Payment.Status.PAID_OFFLINE:
+        from apps.payments.checkout_subject import require_recordable_subject
+        require_recordable_subject(payment, (settlement or {}).get("received_at"))
     payment.status = target_status
     payment.save(update_fields=["status", "updated_at"])
     meta = None

@@ -5,7 +5,9 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.audit import services as audit
 from apps.makerspaces.membership_admission import approve_request, request_membership
+from apps.makerspaces.membership_plan_promise import promise_holds
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
 from apps.payments.checkout_subject import PaymentPlanClosed, cancelled_pending_payment_ids, require_payable_subject
 from apps.payments.models import Payment
@@ -46,7 +48,11 @@ def _pay(row):
 def test_the_promise_lasts_the_later_of_fourteen_days_and_the_due_day(monkeypatch, terms, day, joins):
     makerspace, applicant, row = _charged_then_closed(terms)
     _later(monkeypatch, days=day, minutes=1)
-    _pay(row)
+    if joins:
+        _pay(row)
+    else:  # the desk refuses before any money is recorded
+        with pytest.raises(PaymentPlanClosed):
+            _pay(row)
     assert MakerspaceMembership.objects.filter(makerspace=makerspace, user=applicant, status="active").exists() is joins
 
 
@@ -66,6 +72,29 @@ def test_a_lapsed_charge_is_not_payable_until_the_plan_reopens(monkeypatch):
 def test_a_charge_inside_the_promise_stays_payable():
     _, _, row = _charged_then_closed()
     require_payable_subject(Payment.objects.get(pk=row.admission_payment_id))
+
+
+def test_a_desk_entry_is_judged_by_the_received_date_not_by_when_it_is_recorded(monkeypatch):
+    makerspace, applicant, row = _charged_then_closed()
+    received = timezone.now()
+    _later(monkeypatch, days=20)
+    manager = MakerspaceMembership.objects.get(makerspace=makerspace, user__username="manager").user
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    with pytest.raises(PaymentPlanClosed):
+        mark_offline(payment, manager, settlement=settlement_details())
+    mark_offline(payment, manager, settlement={**settlement_details(), "received_at": received})
+    assert MakerspaceMembership.objects.filter(makerspace=makerspace, user=applicant, status="active").exists()
+
+
+def test_an_online_payment_counts_at_the_providers_time(monkeypatch):
+    _, _, row = _charged_then_closed()
+    made = int(timezone.now().timestamp())
+    _later(monkeypatch, days=20)
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    audit.record(None, "payment.paid_online", makerspace=row.makerspace, target=payment, meta={"paid_at": made})
+    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_ONLINE)
+    payment.refresh_from_db()
+    assert promise_holds(row, payment)
 
 
 def test_staff_see_who_has_not_paid_and_may_cancel_those_charges(monkeypatch):

@@ -20,7 +20,7 @@ def flags_on(payment):
 
 
 def settle_capture(payment, *, provider, capture_id="", event_id="", polled=False, minor=0, currency="",
-                   method_label=""):
+                   method_label="", paid_at=0):
     """Pending -> paid_online. A capture that differs from the charge is held, not refused."""
     payment.status = Payment.Status.PAID_ONLINE
     fields = ["status", "updated_at"]
@@ -39,6 +39,8 @@ def settle_capture(payment, *, provider, capture_id="", event_id="", polled=Fals
     # settlement's audit entry, so it stays visible even with `billing.capture_flags` off.
     extra = {"capture_mismatch": True, "captured_minor": int(minor or 0),
              "captured_currency": (currency or "").lower()} if mismatch else {}
+    if paid_at:  # the provider's own time: a late delivery must not make a payment late
+        extra["paid_at"] = int(paid_at)
     if polled:
         audit.record(None, "payment.paid_online", makerspace=payment.makerspace, target=payment,
                      meta={"provider": provider, "event_id": event_id, "polled": True, **extra})

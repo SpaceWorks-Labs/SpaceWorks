@@ -122,6 +122,8 @@ class WebhookEvent:
     currency: str = ""
     #: Display label for how it was paid ("Visa ••4242"); never card data (lane L5).
     method_label: str = ""
+    #: When the provider says the money moved (epoch seconds); 0 when it did not say.
+    occurred_at: int = 0
     #: Dispute notifications (lane L5). Non-empty `dispute_id` marks a dispute event;
     #: `dispute_status` is the provider's raw status or phase.
     dispute_id: str = ""

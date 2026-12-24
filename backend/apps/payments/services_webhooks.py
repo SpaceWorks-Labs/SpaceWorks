@@ -160,7 +160,8 @@ def apply_webhook_event(
         if session_id and newer and newer != session_id:  # late success of an earlier page
             close_superseded_checkout(payment, newer)
         return settle_capture(payment, provider=Payment.Provider.STRIPE, capture_id=intent_id,
-                              event_id=event_id, minor=minor, currency=currency, method_label=stripe_label(obj))
+                              event_id=event_id, minor=minor, currency=currency, method_label=stripe_label(obj),
+                              paid_at=_value(event, "created") or 0)
 
 
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
@@ -222,7 +223,7 @@ def apply_razorpay_webhook_event(makerspace, event):
             )
         return settle_capture(payment, provider=Payment.Provider.RAZORPAY, capture_id=provider_payment_id,
                               event_id=event.event_id, minor=event.amount_minor, currency=event.currency,
-                              method_label=event.method_label)
+                              method_label=event.method_label, paid_at=event.occurred_at)
 
 
 # Explicit compatibility exports; callers keep the existing webhook import paths.

@@ -1,9 +1,7 @@
 """Money for a closed plan that bought no membership is explained to the applicant (backend-B05-r5 F2)."""
-from datetime import timedelta
-
 import pytest
-from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.makerspaces.membership_admission import approve_request, request_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipRequest
 from apps.makerspaces.serializers_admission import AdmissionRequestSerializer
@@ -31,10 +29,9 @@ def _pay(row):
     mark_offline(Payment.objects.get(pk=row.admission_payment_id), manager, settlement=settlement_details())
 
 
-def test_a_payment_after_the_time_has_passed_tells_the_applicant_it_will_be_refunded(monkeypatch):
-    makerspace, _, row = _charged_then_closed()
-    later = timezone.now() + timedelta(days=15)
-    monkeypatch.setattr(timezone, "now", lambda: later)
+def test_a_payment_that_buys_no_membership_tells_the_applicant_it_will_be_refunded(monkeypatch):
+    makerspace, applicant, row = _charged_then_closed()
+    User.objects.filter(pk=applicant.pk).update(access_status="restricted")
     sent = []
     monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
                         lambda target, event: sent.append((target.pk, event)))

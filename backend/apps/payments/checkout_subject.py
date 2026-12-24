@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
@@ -76,6 +77,16 @@ def cancelled_pending_payment_ids(payments):
             closed = set(cancelled.filter(pk__in=keys).values_list("pk", flat=True))
             result.update(row.pk for row in rows if row.subject_id in closed)
     return result
+
+
+def require_recordable_subject(payment, received_at=None):
+    """A desk entry is judged by when the money was received, not by when it is typed in."""
+    if payment.subject_type != Payment.SubjectType.MEMBERSHIP_REQUEST:
+        return
+    from apps.makerspaces.membership_plan_promise import lapsed_for
+
+    if lapsed_for(payment, received_at or timezone.now()):
+        raise PaymentPlanClosed()
 
 
 def require_payable_subject(payment):

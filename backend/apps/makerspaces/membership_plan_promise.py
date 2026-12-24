@@ -4,7 +4,7 @@ Closing a plan stops new requests, not charges already raised: the applicant may
 until the later of 14 days after the charge was raised and the end of its due day on the space's
 clock (decision 2314). A closed space keeps its own rule.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db.models import Q
 from django.utils import timezone
@@ -32,8 +32,36 @@ def promise_holds(row, payment=None, *, now=None):
         return False
     at = now or timezone.now()
     if payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
-        at = min(at, payment.updated_at)  # paid in time, even when activation runs later
+        at = paid_at(payment, at)  # paid in time, even when it is recorded or activated later
     return at < deadline(payment)
+
+
+def paid_at(payment, fallback):
+    """When the money was paid: a desk entry's received date, the provider's time, else when the
+    charge was first recorded as settled. Never the row's last write."""
+    from apps.audit.models import AuditLog
+    from apps.operations.notifications_p2 import scoped
+
+    receipt = payment.manual_settlements.filter(amended_by__isnull=True).first()
+    if receipt is not None:
+        return receipt.received_at
+    entry = scoped(AuditLog, payment.makerspace_id).filter(
+        action__in=("payment.paid_online", "payment.waived"), target_type=payment._meta.label_lower,
+        target_id=str(payment.pk)).order_by("pk").first()
+    if entry is None:
+        return fallback
+    provider_time = (entry.meta or {}).get("paid_at")
+    return datetime.fromtimestamp(provider_time, dt_timezone.utc) if provider_time else entry.created_at
+
+
+def lapsed_for(payment, at):
+    """Whether `payment` is an admission charge of a closed plan whose time had passed at `at`."""
+    from apps.makerspaces.models import MembershipRequest
+
+    closed = MembershipRequest.objects.filter(
+        admission_payment=payment, makerspace_id=payment.makerspace_id, state="awaiting_payment",
+        selected_plan__join_mode="closed").exists()
+    return closed and at >= deadline(payment)
 
 
 def lapsed_admissions(makerspace_id):

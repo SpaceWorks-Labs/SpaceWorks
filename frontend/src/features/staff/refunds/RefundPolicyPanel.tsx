@@ -7,12 +7,15 @@ import { RefundMembershipPolicies } from "./RefundMembershipPolicies";
 import {
   listRefundPolicies, refundPolicyKey, removeRefundPolicy, saveRefundPolicy, type PolicyBody, type RefundPolicy,
 } from "./refundsApi";
+import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 import { LogoLoader } from "../../../components/LogoLoader";
 
 const AREA_TITLES: Record<RefundPolicy["area"], string> = { events: t`Events`, bookings: t`Bookings`, membership: t`Memberships` };
 
 /** Read-only for anyone without manage_makerspace; the API enforces it either way. */
-export function RefundPolicyPanel({ makerspaceId, canEdit }: { makerspaceId: number; canEdit: boolean }) {
+export function RefundPolicyPanel({ makerspaceId, canEdit: managesSpace }: { makerspaceId: number; canEdit: boolean }) {
+  const unitLimited = useUnitLimited(makerspaceId);
+  const canEdit = managesSpace && !unitLimited;
   const policies = useQuery({ queryKey: refundPolicyKey(makerspaceId), queryFn: () => listRefundPolicies(makerspaceId) });
   if (policies.isLoading) return <LogoLoader label={t`Loading refund policy…`} size={48} className="min-h-16 py-3" />;
   if (policies.error || !policies.data) return <Callout size="inline" tone="danger" lead={t`Couldn't load the refund policy.`}
@@ -21,6 +24,7 @@ export function RefundPolicyPanel({ makerspaceId, canEdit }: { makerspaceId: num
   const timed = defaults.filter((row) => row.area !== "membership");
   const membership = defaults.find((row) => row.area === "membership");
   return <div className="grid gap-4">
+    {managesSpace && unitLimited ? <UnitLimitNote /> : null}
     {timed.map((policy) => <AreaCard key={policy.area} makerspaceId={makerspaceId} policy={policy} canEdit={canEdit} />)}
     {membership ? <RefundMembershipPolicies makerspaceId={makerspaceId} canEdit={canEdit}
       defaultCard={<AreaCard makerspaceId={makerspaceId} policy={membership} canEdit={canEdit} title={t`All plans`} />}

@@ -5,7 +5,7 @@ import { workflowLabel } from "../../../lib/moduleLabels";
 import { ModuleFeatureRows } from "./ModuleFeatureRows";
 import { cardState, type CardModel, type FeatureModel } from "./moduleModel";
 
-export type CardActions = { busy: boolean; onToggle: (card: CardModel, on: boolean) => void; onFeature: (card: CardModel, feature: FeatureModel, on: boolean) => void };
+export type CardActions = { busy: boolean; /** Limited to one unit: every switch answers 403 (decision 2252). */ unitLimited?: boolean; onToggle: (card: CardModel, on: boolean) => void; onFeature: (card: CardModel, feature: FeatureModel, on: boolean) => void };
 
 function lockText(card: CardModel): string | null {
   if (card.lock === "core") return t`Always on. This is part of the core system and cannot be switched off.`;
@@ -44,7 +44,7 @@ export function ModuleCard({ card, open, onOpen, actions, names }: { card: CardM
       <div className="flex shrink-0 items-center gap-3">
         <StatusPill tone={state === "on" ? "success" : "neutral"} label={state === "locked" ? t`Locked` : state === "on" ? t`On` : t`Off`} />
         {card.row ? <input type="checkbox" role="switch" className="h-6 w-6 accent-accent" aria-label={card.label} aria-describedby={lines.length ? `${id}-notes` : undefined}
-          checked={card.on} disabled={actions.busy || state === "locked"} onChange={event => actions.onToggle(card, event.target.checked)} /> : null}
+          checked={card.on} disabled={actions.busy || actions.unitLimited || state === "locked"} onChange={event => actions.onToggle(card, event.target.checked)} /> : null}
       </div>
     </div>
     {lines.length ? <div id={`${id}-notes`} className="mt-3 grid gap-1">{lines.map(line => <p key={line} className="text-sm text-muted">{line}</p>)}</div> : null}
@@ -54,7 +54,7 @@ export function ModuleCard({ card, open, onOpen, actions, names }: { card: CardM
         <span>{t`Features: ${featuresOn} of ${ph({ featuresCount: card.features.length })} on`}</span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 ${open ? "rotate-180" : ""}`} />
       </button>
-      {open ? <ModuleFeatureRows card={card} id={`${id}-features`} busy={actions.busy} onToggle={(feature, on) => actions.onFeature(card, feature, on)} /> : null}
+      {open ? <ModuleFeatureRows card={card} id={`${id}-features`} busy={actions.busy} unitLimited={actions.unitLimited} onToggle={(feature, on) => actions.onFeature(card, feature, on)} /> : null}
     </> : null}
   </article>;
 }

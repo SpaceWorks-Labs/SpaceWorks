@@ -87,6 +87,7 @@ export const pricingApi = {
 export const REFUSALS: Record<string, string> = {
   setting_not_delegated: t`Only the Space Manager, or a manager they have handed these settings to, can change them.`,
   setting_locked: t`The Space Manager has locked these prices, so only they can change them.`,
+  unit_scope_forbids: t`Your role is limited to one unit, so you can't change this.`,
   component_not_allowed: t`One of these prices does not apply to this area.`,
   discount_invalid: t`The discount is not valid.`,
 };

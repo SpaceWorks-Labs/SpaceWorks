@@ -6,6 +6,8 @@ import { LimitedPeopleTab } from "./LimitedPeoplePages";
 
 vi.mock("../units/MembersUnitsTab", () => ({ MembersUnitsTab: ({ canManageUnits }: { canManageUnits: boolean }) => <p>units:{String(canManageUnits)}</p> }));
 vi.mock("../../organizations/idProgrammes/ProgrammesTab", () => ({ ProgrammesTab: () => <p>programmes</p> }));
+// The unit limit itself is covered in units/unitLimit.test.tsx.
+vi.mock("../units/unitLimit", () => ({ useUnitLimited: () => false }));
 vi.mock("./memberCards/DesignTab", () => ({ DesignTab: () => <p>design</p> }));
 vi.mock("../opsPresentation", () => ({
   useOpsTabs: (_key: string, choices: { key: string; label: string }[], fallback: string) =>

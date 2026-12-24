@@ -9,6 +9,7 @@ import { formatMoney } from "../staff/paymentsApi";
 import { financeApi, financeError, type FinanceAccess } from "./financeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { FinanceEventPicker } from "./FinanceEventPicker";
+import { UnitLimitNote, useUnitLimited } from "../staff/units/unitLimit";
 
 /** The budget line as one message with named amounts, not "Budget " glued to a value (line-web-02-r2 F7). */
 function budgetText(budget: string | null, budgetLeft: string | null, currency: string) {
@@ -36,6 +37,7 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
     mutationFn: () => financeApi.setBudget(makerspaceId, id, currency, budget.amount),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["finance-event", makerspaceId, id] }); setBudget({ ...budget, amount: "" }); },
   });
+  const unitLimited = useUnitLimited(makerspaceId);
   const canBudget = access.record_everything || access.record_domains.includes("events");
   return <div className="grid min-w-0 gap-4">
     <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} />
@@ -53,7 +55,8 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
     {money.data ? <button type="button" className="desk-button-ghost justify-self-start"
       disabled={download.isPending} onClick={() => download.mutate(id)}>
       {t`Download money CSV`}</button> : null}
-    {money.data && canBudget ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+    {money.data && canBudget && unitLimited ? <UnitLimitNote /> : null}
+    {money.data && canBudget && !unitLimited ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <Field label={t`Budget currency`}><input className="desk-input w-24" maxLength={3} required pattern="[a-z]{3}" value={currency}
         onChange={event => setBudget({ ...budget, currency: event.target.value.toLowerCase() })} /></Field>
       <Field label={t`Budget amount`}><input className="desk-input" inputMode="decimal" required pattern={amountPattern} value={budget.amount}

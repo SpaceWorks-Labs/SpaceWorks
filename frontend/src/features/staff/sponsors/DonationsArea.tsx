@@ -16,6 +16,7 @@ import { GiftsList } from "./GiftsList";
 import { PledgesList } from "./PledgesList";
 import { SponsorsSection } from "./SponsorsSection";
 import { donationStaffApi, donationStaffKeys, type StaffCampaign } from "./staffDonationsApi";
+import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { RefundCaseRow } from "../refunds/RefundCaseRow";
 import { RefundDecisionDialog } from "../refunds/RefundDecisionDialog";
@@ -81,7 +82,10 @@ export function DonationsArea({ makerspace, actions, isSuperadmin = false }: {
   const canRecord = has("manage_donations") || has("record_payment");
   const canEditProfile = isSuperadmin || has("manage_makerspace");
   const taxOn = capabilityOn(makerspace, "finance.tax_exempt_receipts");
-  const donationsOn = capabilityOn(makerspace, "finance.donations");
+  // Gifts, donors, pledges and tax receipts belong to no unit, so a role limited to one sees sponsors only (2242).
+  const donationsSwitch = capabilityOn(makerspace, "finance.donations");
+  const unitLimited = useUnitLimited(makerspace.id, donationsSwitch);
+  const donationsOn = donationsSwitch && !unitLimited;
   // #184 G10: gifts and sponsor money are recorded only while `charges.enabled` and `charges.donations` are on.
   const moneyOn = staffChargesOn(makerspace, "donations");
   const campaigns = useQuery({ queryKey: donationStaffKeys.campaigns(makerspace.id),
@@ -104,7 +108,8 @@ export function DonationsArea({ makerspace, actions, isSuperadmin = false }: {
       <h2 id="donations-heading" className="title-page">{t`Fundraising`}</h2>
       <p className="text-sm text-muted">{t`Campaigns, gifts, regular givers, sponsors and receipts. Nothing here moves money by itself.`}</p>
     </header>
-    {!sections.length ? <p className="rounded-lg border border-line bg-panel p-4 text-sm text-muted">
+    {unitLimited ? <UnitLimitNote /> : null}
+    {!sections.length && !unitLimited ? <p className="rounded-lg border border-line bg-panel p-4 text-sm text-muted">
       {t`Donations are switched off for this space. A Space Manager turns them on under Features.`}</p> : null}
     {sections.length ? <Tabs tabs={sections} activeKey={active ?? ""} label={t`Donation sections`} onChange={route.select} /> : null}
     {needsCampaigns && campaigns.error ? <ErrorBlock error={campaigns.error} resource={t`campaigns`} onRetry={isRetryable(campaigns.error) ? () => void campaigns.refetch() : undefined} /> : null}

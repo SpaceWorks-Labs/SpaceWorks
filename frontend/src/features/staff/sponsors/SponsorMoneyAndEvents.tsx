@@ -12,6 +12,7 @@ import type { Settlement } from "../paymentsApi";
 import { donationStaffApi, invalidateFundraising } from "./staffDonationsApi";
 import { fundraisingError, sponsorApi, sponsorPaymentStatusLabel, sponsorKeys, type Charge, type ChargeInput } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { UnitLimitNote, useUnitLimited } from "../units/unitLimit";
 
 /** Hack-money G8: the body for "record as owed"; a prize-pool earmark always names its event. */
 export function chargeBody(amount: string, description: string, eventId: string, prizePool: boolean): ChargeInput {
@@ -19,8 +20,17 @@ export function chargeBody(amount: string, description: string, eventId: string,
   return { amount, description, event_id, earmark: event_id && prizePool ? "prize_pool" : "general" };
 }
 
+type SponsorChargesProps = Parameters<typeof SponsorChargeList>[0];
+
+/** Sponsor payments belong to the whole space: a role limited to one unit is told so instead (decision 2242). */
+export function SponsorCharges(props: SponsorChargesProps) {
+  if (useUnitLimited(props.makerspaceId)) return <section className="grid gap-3" aria-label={t`Sponsorship money`}>
+    <h3 className="title-section">{t`Sponsorship money`}</h3><UnitLimitNote /></section>;
+  return <SponsorChargeList {...props} />;
+}
+
 /** What the sponsor agreed to pay: each is an account-less charge, settled offline or by a pay link. */
-export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = true }: {
+function SponsorChargeList({ makerspaceId, sponsorId, canRecord, moneyOn = true }: {
   makerspaceId: number; sponsorId: number; canRecord: boolean;
   /** #184 G10: off, the server records no sponsor money (`charges_off`), so the form is not offered. */
   moneyOn?: boolean;

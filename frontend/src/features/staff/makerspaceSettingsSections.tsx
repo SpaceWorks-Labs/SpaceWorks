@@ -56,6 +56,7 @@ import { PublicPageBuilder } from "../publicPages/PublicPageBuilder";
 import { useHostingAvailability } from "../hosting/hostingApi";
 import { HostingInvitations } from "./HostingInvitations";
 import { communitySettingsSections } from "../community/settings/communitySettingsSections";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 import { unitsSettingsSections } from "./units/unitsSettingsSection";
 import { groupingsSettingsSections } from "./groupings/groupingsSettingsSection";
 import { eligibilitySettingsSections } from "./eligibility/eligibilitySettingsSection";
@@ -63,6 +64,9 @@ import { joinRegisterSettingsSections } from "./membershipLifecycle/joinRegister
 import { WALLET_SWITCHES, walletSettingsSections } from "../walletCredentials/walletSettingsSection";
 import { eraserSettingsSections } from "../cardEraser/eraserSettingsSection";
 import { LegalPagesEditor } from "../legal/LegalPagesEditor";
+
+/** Sections that ask about the unit limit in their own editors, or hold no setting of the space. */
+const ASKS_ITSELF = new Set(["public-page", "pricing", "units", "hosting", "health"]);
 
 type Input = { makerspace: Makerspace; settings?: Makerspace; loading: boolean; isSuperadmin: boolean; canManageMakerspace: boolean };
 
@@ -142,7 +146,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       {updatePrintStatusLookupPolicy.error ? <p role="alert" className="text-sm text-danger">{updatePrintStatusLookupPolicy.error.message}</p> : null}
     </div>
   </SettingsRow>;
-  return [
+  const sections: SettingsLayoutSection[] = [
     // This makerspace's local Space Manager or the platform superadmin (#115) edits the page.
     ...(canManageMakerspace ? [{ id: "public-page", title: t`Public page`, rows: <PublicPageBuilder owner={{ kind: "makerspace", id: makerspace.id }} /> }] : []),
     { id: "general", title: t`Profile & location`, rows: <>
@@ -234,6 +238,9 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       rows: <><EvidenceRetentionPanel makerspaceId={makerspace.id} />
         {capabilityOn(settings ?? makerspace, "legal.space_pages") ? <LegalPagesEditor scope={{ kind: "space", makerspaceId: makerspace.id }} /> : null}</> }] : []),
   ];
+  // Decision 2252: a role limited to one unit reads the space's settings and changes none.
+  return sections.map(section => ASKS_ITSELF.has(section.id) ? section
+    : { ...section, rows: <WholeSpaceFieldset makerspaceId={makerspace.id}>{section.rows}</WholeSpaceFieldset> });
 }
 
 function statusLookupLabel(policy: Makerspace["public_print_status_lookup_policy"]) {

@@ -14,11 +14,15 @@ export type StaffNotice = Omit<SpaceNotice, "label"> & {
   starts_local?: string; ends_local?: string | null;
   audience: NoticeAudience; status: NoticeStatus; removed_at: string | null; announced_at: string | null;
   created_at: string; updated_at: string; created_by_name: string; dismissed_count: number;
+  /** The unit it is for (null: the whole space), and whether this staff member may change it (decision 2242). */
+  unit?: number | null; unit_name?: string; can_edit?: boolean;
 };
 export type NoticeInput = {
   title: string; body: string; link_url: string; link_label: string; pinned: boolean; audience: NoticeAudience;
   /** Space wall clock, `YYYY-MM-DDTHH:MM` (no offset); the server reads it in the space's timezone. */
   starts_local?: string; starts_at?: string; ends_local?: string; ends_at?: null;
+  /** One unit's members only; null or absent means the whole space. */
+  unit?: number | null;
 };
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });

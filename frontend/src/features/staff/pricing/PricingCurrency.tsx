@@ -8,10 +8,12 @@ import { CurrencyChangeDialog, needsCurrencyConfirmation } from "../CurrencyChan
 import { isNotFound, pricingApi, pricingError, pricingKeys } from "./pricingApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnitLimited } from "../units/unitLimit";
 
 /** The currency new charges are raised in. A finance setting: the Space Manager edits it; a 404 hides it. */
 export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: number; canEdit: boolean }) {
   const client = useQueryClient();
+  const unitLimited = useUnitLimited(makerspaceId);
   const currency = useQuery({ queryKey: pricingKeys.currency(makerspaceId), queryFn: () => pricingApi.currency(makerspaceId),
     retry: false });
   const [value, setValue] = useState("");
@@ -39,7 +41,7 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
     </Field>
     {canEdit ? <button type="submit" className="desk-button" disabled={!valid || !dirty || save.isPending}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save currency`}</button>
-      : <p className="mb-3 text-xs text-muted">{t`Only the Space Manager changes the currency.`}</p>}
+      : <p className="mb-3 text-xs text-muted">{unitLimited ? t`Your role is limited to one unit, so you can't change this.` : t`Only the Space Manager changes the currency.`}</p>}
     {save.isSuccess ? <LiveStatus className="mb-3 text-xs text-muted">{t`Currency saved.`}</LiveStatus> : null}
     {save.error && !needsCurrencyConfirmation(save.error)
       ? <p role="alert" className="w-full text-sm text-danger">{pricingError(save.error)}</p> : null}

@@ -20,7 +20,7 @@ export type GrantCandidate = { id: number; name: string; email: string };
 export type GrantsResponse = { grants: SettingsGrant[]; candidates: Record<AuthorityModule, GrantCandidate[]> };
 
 export type EffectiveKey = { key: string; editable: boolean; via: string | null; locked: boolean;
-  code: "setting_not_delegated" | "setting_locked" | null; lock_note: string };
+  code: "setting_not_delegated" | "setting_locked" | "unit_scope_forbids" | null; lock_note: string };
 export type EffectiveResponse = { modules: { module: AuthorityModule | "shop"; space_manager: boolean;
   grant_id: number | null; keys: EffectiveKey[] }[] };
 

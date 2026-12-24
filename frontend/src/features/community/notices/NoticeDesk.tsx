@@ -11,6 +11,8 @@ import { isRetryable } from "../../../lib/api/errors";
 import { formatDateTime } from "../../../lib/format";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
+import { UnitLimitNote } from "../../staff/units/unitLimit";
+import { useMemberUnits } from "../../staff/units/unitsApi";
 import { noticeKeys, noticeStaffApi, type NoticeInput, type NoticeStatus, type StaffNotice } from "./api";
 import { NoticeForm } from "./NoticeForm";
 import { NoticeImageControls } from "./NoticeImageControls";
@@ -30,6 +32,9 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
   const [removing, setRemoving] = useState<StaffNotice | null>(null);
   const [editing, setEditing] = useState<StaffNotice | null>(null);
   const [page, setPage] = useState(1);
+  const units = useMemberUnits(makerspaceId);
+  const unitLimited = units.data?.scoped === true;
+  const unitChoices = { units: units.data?.units ?? [], unitLimited };
   const [formVersion, setFormVersion] = useState(0);
   const list = useQuery({ queryKey: noticeKeys.staff(makerspaceId, page), queryFn: () => noticeStaffApi.list(makerspaceId, page) });
   const leaving = useStepBackPage(list, page, setPage);
@@ -50,11 +55,12 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
   const outage = save.error && save.variables && isRetryable(save.error) ? <ErrorText message={guestErrorText(save.error)} onRetry={() => save.mutate(save.variables!)} /> : null;
   const rows = list.isError ? [] : list.data?.results ?? [];
   return <div className="grid gap-5">
-    {list.isSuccess ? <NoticeForm key={`new-${formVersion}`} editing={null} {...form} {...(editing ? { busy: false, error: null } : {})} /> : null}
+    {unitLimited ? <p role="note" className="text-sm text-muted">{t`Your role is limited to one unit, so your notices go to that unit's members only.`}</p> : null}
+    {list.isSuccess ? <NoticeForm key={`new-${formVersion}`} editing={null} {...form} {...unitChoices} {...(editing ? { busy: false, error: null } : {})} /> : null}
     {list.isSuccess && !editing ? outage : null}
     {/* screens-07 F4: editing opens over the row, never in a form far above it. */}
     {editing ? <Modal open size="xl" title={t`Edit notice`} busy={save.isPending} onClose={form.onCancel}>
-      <div className="grid gap-3"><NoticeForm key={editing.id} editing={editing} {...form} />{outage}</div></Modal> : null}
+      <div className="grid gap-3"><NoticeForm key={editing.id} editing={editing} {...form} {...unitChoices} />{outage}</div></Modal> : null}
     <section aria-label={t`Notice history`} className="grid gap-3">
       <h2 className="title-panel">{t`Notice history`}</h2>
       {publicHref ? <p className="text-sm text-muted"><Trans>Notices for everyone also show on <RouteLink href={publicHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">your public page</RouteLink>.</Trans></p> : null}
@@ -66,20 +72,21 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
           <div className="min-w-0 flex-1 basis-56">
             <p className="title-section break-words">{notice.title}</p>
             <p className="text-sm text-muted">
-              {notice.audience === "public" ? t`Everyone` : t`Members`}
+              {notice.unit ? t`Members of ${ph({ unitName: notice.unit_name ?? "" })}` : notice.audience === "public" ? t`Everyone` : t`Members`}
               {notice.pinned ? ` · ${t`Pinned`}` : ""} · {formatDateTime(notice.starts_at)}{notice.ends_at ? ` – ${formatDateTime(notice.ends_at)}` : ""}
             </p>
             <p className="text-xs text-muted">{postedText(notice)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill tone={tone(notice.status)} label={statusLabel(notice.status)} />
-            {notice.status !== "removed" ? <>
+            {notice.status !== "removed" && notice.can_edit !== false ? <>
               <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={() => { save.reset(); setEditing(notice); }}>{t`Edit`}</button>
               <button type="button" className="desk-button-ghost min-h-11" disabled={remove.isPending || save.isPending}
                 aria-label={t`Remove notice: ${ph({ title: notice.title })}`} onClick={() => { remove.reset(); setRemoving(notice); }}>{t`Remove`}</button>
             </> : null}
           </div>
-          {notice.status !== "removed" ? <NoticeImageControls makerspaceId={makerspaceId} notice={notice} onChanged={() => { void refresh(); }} /> : null}
+          {notice.status !== "removed" && notice.can_edit === false ? <div className="w-full"><UnitLimitNote /></div> : null}
+          {notice.status !== "removed" && notice.can_edit !== false ? <NoticeImageControls makerspaceId={makerspaceId} notice={notice} onChanged={() => { void refresh(); }} /> : null}
         </li>)}
       </ul>
       <PagePager page={page} setPage={setPage} count={list.data?.count} next={list.data?.next} disabled={list.isFetching} />

@@ -22,6 +22,7 @@ import { ScanCardBox } from "./memberCards/ScanCardBox";
 import { SettingsTab } from "./memberCards/SettingsTab";
 import type { CardStatus } from "./memberCards/types";
 import { StaffCardsTab } from "./staffCards/StaffCardsTab";
+import { useUnitLimited } from "../units/unitLimit";
 
 /** Member ID cards: issue, print, download, email, bulk jobs, the door scan, the card
  *  design and settings, and (when switched on) the ID programmes this space hosts.
@@ -47,8 +48,10 @@ export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { maker
   const startJob = useStartCardJob(jobsPath);
   const deskPrintOn = featureEnabled(enabledFeatures, "membership.card_desk_print");
   const row = useCardRowActions(makerspaceId, Boolean(settings.data?.email_available), deskPrintOn);
-  const programmesOn = featureEnabled(enabledFeatures, "membership.id_programmes");
-  const staffOn = featureEnabled(enabledFeatures, "membership.staff_cards");
+  // Staff cards and ID programmes belong to the whole space: the server refuses a role limited to one unit (2242).
+  const wholeSpace = !useUnitLimited(makerspaceId);
+  const programmesOn = wholeSpace && featureEnabled(enabledFeatures, "membership.id_programmes");
+  const staffOn = wholeSpace && featureEnabled(enabledFeatures, "membership.staff_cards");
 
   const rows = cards.data?.results ?? [];
   const cardedMembershipIds = (activeCards.data?.results ?? [])

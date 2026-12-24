@@ -93,6 +93,7 @@ function LoanChargesSection({ makerspaceId, requestId, inDisclosure = false }: {
       {data.can_waive ? <button className="desk-button inline-flex items-center gap-2" type="button" onClick={() => setWaiving(true)}>
         <HandCoins aria-hidden="true" size={16} />{t`Waive fees`}</button> : null}
     </div>
+    {data.borrower_outside_unit ? <p role="note" className="text-sm text-muted">{t`This borrower is outside your unit, so you can see these charges but not change them.`}</p> : null}
     {data.charges.length ? <ul className="grid gap-2">{data.charges.map(charge => <ChargeLine key={charge.id} charge={charge} makerspaceId={makerspaceId} requestId={requestId} />)}</ul>
       : <p className="text-sm text-muted">{t`No charges on this loan.`}</p>}
     {rows.length ? <section aria-label={t`Damaged and lost items`} className="grid gap-2">
@@ -107,8 +108,8 @@ function LoanChargesSection({ makerspaceId, requestId, inDisclosure = false }: {
             onDone={result => { setOpenRow(null); setNotice(result.free_reason === "waived" ? freeNotice("waived") : ""); }} />
           : <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
             <span className="text-ink">{rowTitle(row)} · <span className="text-muted">{row.no_charge_decided ? t`No charge (decided)` : t`no charge set`}</span></span>
-            <button className="desk-button" type="button" aria-label={t`Set charge for ${ph({ rowTitle: rowTitle(row) })}`}
-              onClick={() => setOpenRow(row.id)}>{t`Set charge`}</button>
+            {data.borrower_outside_unit ? null : <button className="desk-button" type="button" aria-label={t`Set charge for ${ph({ rowTitle: rowTitle(row) })}`}
+              onClick={() => setOpenRow(row.id)}>{t`Set charge`}</button>}
           </div>}
       </li>)}</ul>
       {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}

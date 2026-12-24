@@ -9,6 +9,7 @@ import {
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { WholeSpaceFieldset } from "./units/unitLimit";
 
 /**
  * "Who can change settings" (#101, #128 C-11): the Space Manager gives one person at a time
@@ -34,7 +35,7 @@ export function SettingsAuthorityCard({ makerspaceId }: { makerspaceId: number }
         <p className="text-sm text-muted">{t`You can change every setting. Give a module's manager control of that module's settings, one person at a time; without it they see the settings read-only. Inventory Managers always set loan length and renewals.`}</p>
       </div>
     </div>
-    <ul className="grid min-w-0 gap-3">{AUTHORITY_MODULES.map(module => {
+    <WholeSpaceFieldset makerspaceId={makerspaceId}><ul className="grid min-w-0 gap-3">{AUTHORITY_MODULES.map(module => {
       const current = holders(module);
       const ids = current.map(row => row.grantee).filter((id): id is number => id !== null);
       const options = (candidates[module] ?? []).filter(person => !ids.includes(person.id));
@@ -60,7 +61,7 @@ export function SettingsAuthorityCard({ makerspaceId }: { makerspaceId: number }
             {t`Give control`}</button>
         </div> : null}
       </li>;
-    })}</ul>
+    })}</ul></WholeSpaceFieldset>
     {update.error ? <p role="alert" className="text-sm text-danger">{update.error.message}</p> : null}
     {update.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Settings access updated.`}</LiveStatus> : null}
   </section>;

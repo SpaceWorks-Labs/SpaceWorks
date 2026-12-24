@@ -5,6 +5,7 @@ import { featureEnabled } from "../../../lib/features";
 import { ProgrammesTab } from "../../organizations/idProgrammes/ProgrammesTab";
 import { useOpsTabs } from "../opsPresentation";
 import { MembersUnitsTab } from "../units/MembersUnitsTab";
+import { useUnitLimited } from "../units/unitLimit";
 import { DesignTab } from "./memberCards/DesignTab";
 import type { Makerspace } from "./shared";
 
@@ -43,7 +44,8 @@ export function UnitsOnlyMembersPage({ makerspaceId, canManageUnits, enabledFeat
 export function CardProgrammesPage({ makerspaceId, enabledFeatures, canViewProgrammes, canApproveDesigns }: {
   makerspaceId: number; enabledFeatures: string[]; canViewProgrammes: boolean; canApproveDesigns: boolean;
 }) {
-  const programmesOn = canViewProgrammes && featureEnabled(enabledFeatures, "membership.id_programmes");
+  const unitLimited = useUnitLimited(makerspaceId);
+  const programmesOn = canViewProgrammes && !unitLimited && featureEnabled(enabledFeatures, "membership.id_programmes");
   const choices = [
     ...(programmesOn ? [{ key: "programmes", label: t`ID programmes` }] : []),
     ...(canApproveDesigns ? [{ key: "design", label: t`Card design` }] : []),
@@ -52,7 +54,8 @@ export function CardProgrammesPage({ makerspaceId, enabledFeatures, canViewProgr
   return <div onClickCapture={tabs.onClickCapture}>
     <ListLayout width={tabs.active === "design" ? "wide" : "default"} header={{ title: t`Member cards` }}
       tabs={choices.length > 1 ? tabs.tabs : undefined} activeTab={tabs.active} state={{ status: "ready" }}
-      isEmpty={choices.length === 0} empty={{ message: t`No card pages are switched on for your role in this space.` }}
+      isEmpty={choices.length === 0} empty={{ message: canViewProgrammes && unitLimited ? t`ID programmes cover the whole space, and your role is limited to one unit.`
+        : t`No card pages are switched on for your role in this space.` }}
       body={{ kind: "rows", rows: tabs.active === "design" && canApproveDesigns
         ? <DesignTab makerspaceId={makerspaceId} numberingOn={featureEnabled(enabledFeatures, "membership.card_numbering")} />
         : programmesOn ? <ProgrammesTab makerspaceId={makerspaceId}

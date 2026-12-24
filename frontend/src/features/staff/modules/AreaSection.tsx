@@ -19,7 +19,7 @@ export function AreaSection({ area, cards, opened, onOpen, actions, names, onBul
         <p className="break-words text-sm text-muted">{area.alwaysOn ? t`Always on. ${ph({ description: area.description })}` : area.description}</p>
         {switchable.length ? <p className="text-sm text-muted">{t`${on} of ${ph({ switchableCount: switchable.length })} switched on`}</p> : null}
       </div>
-      {onBulk && switchable.length > 1 ? <div className="flex flex-wrap gap-2">
+      {onBulk && !actions.unitLimited && switchable.length > 1 ? <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={actions.busy || on === switchable.length} aria-label={t`Switch on all of ${label}`} onClick={() => onBulk(area, true)}>{t`Switch on all`}</button>
         <button type="button" className="desk-button" disabled={actions.busy || on === 0} aria-label={t`Switch off all of ${label}`} onClick={() => onBulk(area, false)}>{t`Switch off all`}</button>
       </div> : null}

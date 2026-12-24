@@ -10,8 +10,9 @@ import { invalidatePaymentViews } from "../paymentsApi";
 
 export type { LoanAccountabilityChargeResult, LoanAccountabilityRow, LoanCharge, LoanFeeWaiver, LoanFeeWaiverResult };
 
-/** #184: `charges_enabled` is false when loan charges are off; absent on older backends (treated as on). */
-export type LoanCharges = GeneratedLoanCharges & { charges_enabled?: boolean };
+/** #184: `charges_enabled` is false when loan charges are off; absent on older backends (treated as on).
+ * `borrower_outside_unit`: this role is limited to one unit and the borrower is not in it (decision 2242). */
+export type LoanCharges = GeneratedLoanCharges & { charges_enabled?: boolean; borrower_outside_unit?: boolean };
 
 export function loanChargesOn(data: LoanCharges | undefined) {
   return data?.charges_enabled !== false;

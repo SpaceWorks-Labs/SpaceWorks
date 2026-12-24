@@ -1,28 +1,36 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { Field } from "../../../components/ui";
+import type { MemberUnit } from "../../staff/units/unitsApi";
 import type { NoticeAudience, NoticeInput, StaffNotice } from "./api";
 
-type Draft = { title: string; body: string; link_url: string; link_label: string; pinned: boolean; audience: NoticeAudience;
+type Draft = { title: string; body: string; link_url: string; link_label: string; pinned: boolean; audience: NoticeAudience; unit: string;
   starts: string; ends: string };
 
-const blank: Draft = { title: "", body: "", link_url: "", link_label: "", pinned: false, audience: "members", starts: "", ends: "" };
+const blank: Draft = { title: "", body: "", link_url: "", link_label: "", pinned: false, audience: "members", unit: "", starts: "", ends: "" };
 const fromNotice = (notice: StaffNotice): Draft => ({ title: notice.title, body: notice.body, link_url: notice.link_url,
-  link_label: notice.link_label, pinned: notice.pinned, audience: notice.audience, starts: notice.starts_local ?? "", ends: notice.ends_local ?? "" });
+  link_label: notice.link_label, pinned: notice.pinned, audience: notice.audience, unit: notice.unit ? String(notice.unit) : "", starts: notice.starts_local ?? "", ends: notice.ends_local ?? "" });
 
 /** Post a notice, or edit one: a blank start means "now", a blank end means "until removed". Mount with `key`. */
-export function NoticeForm({ editing, busy, error, onSubmit, onCancel }: {
+export function NoticeForm({ editing, busy, error, onSubmit, onCancel, units = [], unitLimited = false }: {
   editing: StaffNotice | null; busy: boolean; error: unknown; onSubmit: (input: NoticeInput) => void; onCancel: () => void;
+  /** The units this staff member may post to; `unitLimited` staff must pick one of them (decision 2242). */
+  units?: Pick<MemberUnit, "id" | "name">[]; unitLimited?: boolean;
 }) {
   const [draft, setDraft] = useState<Draft>(editing ? fromNotice(editing) : blank);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const errors = placeFieldErrors(error, ["title", "body", "link_url", "link_label", "starts_local", "starts_at", "ends_local", "ends_at"], error ? guestErrorText(error) : "");
+  const errors = placeFieldErrors(error, ["title", "body", "link_url", "link_label", "starts_local", "starts_at", "ends_local", "ends_at", "unit"], error ? guestErrorText(error) : "");
+  const unit = draft.unit || (unitLimited && units[0] ? String(units[0].id) : "");
+  // Who a notice is for is chosen once, when it is posted; an edit only moves a whole-space notice between its audiences.
+  const choices = !editing ? units : editing.unit ? [{ id: editing.unit, name: editing.unit_name ?? "" }] : [];
+  const wholeSpace = !unitLimited && !editing?.unit;
   const submit = () => onSubmit({
+    ...(!editing && units.length ? { unit: unit ? Number(unit) : null } : {}),
     title: draft.title.trim(), body: draft.body.trim(), link_url: draft.link_url.trim(), link_label: draft.link_label.trim(),
-    pinned: draft.pinned, audience: draft.audience,
+    pinned: draft.pinned, audience: unit ? "members" : draft.audience,
     // The server reads these as the space's own wall clock (decision 627), so they never depend on the browser's zone.
     ...(draft.starts ? { starts_local: draft.starts } : editing ? { starts_at: new Date().toISOString() } : {}),
     ...(draft.ends ? { ends_local: draft.ends } : { ends_at: null }),
@@ -36,9 +44,11 @@ export function NoticeForm({ editing, busy, error, onSubmit, onCancel }: {
       <Field label={t`Link label`} optional error={errors.on("link_label")}><input className="desk-input" maxLength={60} value={draft.link_label} onChange={(event) => set("link_label", event.target.value)} /></Field>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t`Who sees it`}>
-        <select className="desk-input" value={draft.audience} onChange={(event) => set("audience", event.target.value as NoticeAudience)}>
-          <option value="members">{t`Members`}</option><option value="public">{t`Everyone, including the public page`}</option>
+      <Field label={t`Who sees it`} error={errors.on("unit")}>
+        <select className="desk-input" value={unit ? `unit:${unit}` : draft.audience} onChange={(event) => { const value = event.target.value;
+          setDraft((current) => value.startsWith("unit:") ? { ...current, audience: "members", unit: value.slice(5) } : { ...current, audience: value as NoticeAudience, unit: "" }); }}>
+          {wholeSpace ? <><option value="members">{t`Members`}</option><option value="public">{t`Everyone, including the public page`}</option></> : null}
+          {choices.map((row) => <option key={row.id} value={`unit:${row.id}`}>{t`Members of ${ph({ unitName: row.name })}`}</option>)}
         </select>
       </Field>
       <label className="flex min-h-11 items-center gap-2 self-end text-sm font-semibold text-ink">

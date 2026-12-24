@@ -41,6 +41,16 @@ describe("member event history", () => {
     expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/event-history/?paged=1&list=registrations&page=1");
   });
 
+  it("opens the ticket of a live registration and of no cancelled one (screens-05 F3)", async () => {
+    historyResult = () => Promise.resolve({ counts: { registered: 1, attended: 0, cancelled: 1, speaking: 0 }, speaking: [],
+      registrations: [{ registration_id: 3, status: "registered", event: event(1, "Open night") },
+        { registration_id: 4, status: "cancelled", event: event(2, "Called off") }] });
+    show();
+    await screen.findByText("Called off");
+    const tickets = screen.getAllByRole("link").map(link => link.getAttribute("href")).filter(href => href?.includes("/ticket"));
+    expect(tickets).toEqual(["/m/lab/member/events/3/ticket"]);
+  });
+
   it("pages registrations past the first 24 (line-web-02-r3 F3)", async () => {
     const page = (path: string) => {
       const second = path.includes("list=registrations&page=2");
@@ -50,7 +60,7 @@ describe("member event history", () => {
         registrations: { count: 25, next: second ? null : "/n", previous: second ? "/p" : null, results: rows },
         speaking: { count: 0, next: null, previous: null, results: [] } };
     };
-    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 } : page(path)));
+    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 } : path.includes("event-history") ? page(path) : { count: 0, next: null, previous: null, results: [], certificates: [] }));
     show();
     expect(await screen.findByText("Night 1")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

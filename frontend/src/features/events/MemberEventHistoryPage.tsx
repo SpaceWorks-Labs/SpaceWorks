@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { refusalText } from "../inventory/publicErrorState";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -49,13 +50,13 @@ export function MemberEventHistoryPage() {
     content={<div className="grid gap-4">
       {/* 403: no registration or talk here yet, or this account can't see history in this space. */}
       {status === 403 ? <EmptyState message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
-      {error && status !== 403 ? <ErrorText message={error.message} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
-      {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
+      {error && status !== 403 ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.` : refusalText(error)} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
+      {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : refusalText(bootstrap.error)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {/* Decision 223 join funnel: an attendee who is not a member is offered a pre-filled membership request. */}
       {makerspaceId && attended && space?.features?.includes("membership.join_funnel") ? <section className="desk-panel grid gap-2 p-5" aria-label={t`Become a member`}>
         <h2 className="title-panel">{t`Become a member`}</h2><p className="text-sm text-muted">{t`Enjoyed the event? Join to use the space and borrow between events.`}</p>
         <JoinButton makerspaceId={makerspaceId} source={{ registration_id: attended.registration_id }} memberHref={tenantPath("member")} /></section> : null}
-      {history.data ? <EventHistoryLists history={history.data} paging={history.isFetching}
+      {history.data ? <EventHistoryLists history={history.data} ticketHref={id => tenantPath(`member/events/${id}/ticket`)} paging={history.isFetching}
         pages={{ registrations: cursor.list === "registrations" ? cursor.page : 1, speaking: cursor.list === "speaking" ? cursor.page : 1 }}
         onPage={(list, page) => setCursor({ list, page })} emptyMessage={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
       {/* persona-fx-public F3: an account-only guest's certificates live here, not only in the membership dashboard. */}

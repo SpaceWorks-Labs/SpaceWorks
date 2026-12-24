@@ -25,9 +25,11 @@ const pageOf = <T,>(list: T[] | Paginated<T> | undefined) => Array.isArray(list)
 
 /** Counts plus the registrations and talks behind them; shared by the member area and the staff member drawer.
  *  Given a paged body (F3) and `onPage`, each list gets its own pager. */
-export function EventHistoryLists({ history, emptyMessage, compact = false, pages, onPage, paging = false }: {
+export function EventHistoryLists({ history, emptyMessage, compact = false, pages, onPage, paging = false, ticketHref }: {
   history: EventHistory | EventHistoryPage; emptyMessage: string; compact?: boolean;
   pages?: Record<HistoryList, number>; onPage?: (list: HistoryList, page: number) => void; paging?: boolean;
+  /** The member's own page links each live registration to its ticket; the staff drawer passes nothing. */
+  ticketHref?: (registrationId: number) => string;
 }) {
   // Tolerate a partial body rather than crash the drawer or page that hosts this block.
   const registrations = rowsOf<EventHistory["registrations"][number]>(history.registrations);
@@ -51,6 +53,7 @@ export function EventHistoryLists({ history, emptyMessage, compact = false, page
       <h3 className="title-section">{compact ? t`Recent registrations` : t`Registrations`}</h3>
       {registrations.slice(0, shown).map((row) => <ListRow key={row.registration_id} title={row.event.title}
         identity={{ kind: "date", date: row.event.starts_at }} meta={when(row.event)}
+        href={ticketHref && !["cancelled", "rejected"].includes(row.status) ? ticketHref(row.registration_id) : undefined}
         right={<StatusBadge status={row.status} label={statusLabel(row.status)} />} />)}
       {compact && registrations.length > shown ? <p className="text-sm text-muted">{t`Showing the ${shown} most recent of ${ph({ length: registrations.length })}.`}</p> : null}
       {pager("registrations", pageOf(history.registrations))}

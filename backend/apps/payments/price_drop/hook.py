@@ -11,14 +11,38 @@ own transaction, so the finder re-prices items under the price just written:
   row names the cases. Each case also writes its own `payment.refund_case_opened`;
 * with the switch off a save opens nothing (the finder is not even run).
 
+* staff limited to one unit may not make such a save: its refunds, and the preview's
+  payment rows, would cover people of every unit (decision 2237). A price change that
+  refunds nobody stays open to them.
+
 No money moves here: every case waits for the Space Manager or a finance admin.
 """
 
+from django.utils.translation import gettext
+from rest_framework.exceptions import PermissionDenied
+
+from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import holds_space_wide, is_narrowed
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import RefundCase
 from apps.payments.price_drop import FEATURE
 from apps.payments.price_drop.preview import PreviewUnavailable, active_collector
+
+AREA_ACTIONS = {"bookings": rbac.Action.MANAGE_BOOKINGS, "machines": rbac.Action.MANAGE_MACHINES,
+                "events": rbac.Action.MANAGE_EVENTS, "membership": rbac.Action.MANAGE_MAKERSPACE}
+
+
+def require_refunds_for_everyone(actor, makerspace, area):
+    """403 `unit_scope_forbids` when a unit-limited actor's price save would refund people of any unit."""
+    actions = (AREA_ACTIONS[area], rbac.Action.MANAGE_MAKERSPACE)
+    if not is_narrowed(actor, makerspace.pk, actions[0]) or holds_space_wide(actor, makerspace.pk, actions):
+        return
+    error = PermissionDenied()
+    error.detail = {"code": "unit_scope_forbids", "detail": gettext(
+        "People who already paid would get money back. Your role is limited to one unit, so ask staff of the "
+        "whole space to lower this price.")}
+    raise error
 
 
 def open_share(affected, *, actor, reason_code, source):
@@ -35,13 +59,17 @@ def on_price_change(actor, makerspace, area, *, target, find):
     if collector is not None:
         if not enabled:
             raise PreviewUnavailable()
-        collector.items.extend(find())
+        items = list(find())
+        if items:
+            require_refunds_for_everyone(actor, makerspace, area)
+        collector.items.extend(items)
         return []
     if not enabled:
         return []
     items = list(find())
     if not items:
         return []
+    require_refunds_for_everyone(actor, makerspace, area)
     cases = []
     for affected in items:
         case = open_share(affected, actor=actor, reason_code=RefundCase.ReasonCode.PRICE_DROP, source="price_drop")

@@ -42,3 +42,7 @@ export function kitForReturn(components: KitExpectation[], counted: ReturnType<t
     return returned ? [{ ...row, quantity: (row.per_unit ?? 1) * returned }] : [];
   });
 }
+
+/** Tools tracked one by one each need their own label to be issued: no more and no fewer. */
+export const labelsNeededFor = (work: KioskWorkPackage | undefined) =>
+  (work?.lines ?? []).reduce((sum, line) => sum + (line.requires_asset_qr ? line.quantity : 0), 0);

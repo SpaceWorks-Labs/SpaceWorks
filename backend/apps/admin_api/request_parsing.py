@@ -13,3 +13,18 @@ def require_object(data, field, message=None):
     if not isinstance(data, dict):
         raise ValidationError({field: [message if message is not None else gettext("Expected an object.")]})
     return data
+
+
+def readable_data(request):
+    """The parsed body of an unsigned or not yet verified callback, or ``None`` when it cannot be read.
+
+    Every way a body can be unreadable (bad JSON, bad bytes, too many fields) is the sender's fault and must look
+    like a wrong signature; a different answer would tell which spaces have the channel set up (aud-security F8, R4).
+    """
+    from django.core.exceptions import SuspiciousOperation
+    from rest_framework.exceptions import APIException
+
+    try:
+        return request.data
+    except (APIException, SuspiciousOperation, ValueError):
+        return None

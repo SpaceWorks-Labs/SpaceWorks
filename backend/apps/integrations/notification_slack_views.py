@@ -6,7 +6,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.core import signing
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -117,11 +117,17 @@ class ChatOAuthCallbackView(APIView):
 def mattermost_token_valid(request, expected):
     """The shared token sits in the body, so an unreadable body is a wrong signature (decision 1119(c))."""
     from django.utils.crypto import constant_time_compare
-    try:
-        data = request.data
-    except (APIException, ValueError, UnicodeError):
+
+    from apps.admin_api.request_parsing import readable_data
+
+    data = readable_data(request)
+    token = data.get("token") if hasattr(data, "get") else None
+    if not isinstance(token, str) or not token or not expected:
         return False
-    return hasattr(data, "get") and bool(expected) and constant_time_compare(expected, data.get("token") or "")
+    try:
+        return constant_time_compare(expected, token)
+    except UnicodeEncodeError:  # JSON can carry half a character, which no token has
+        return False
 
 
 class ChatInboundView(APIView):

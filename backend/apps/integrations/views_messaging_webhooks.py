@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.request_parsing import request_media_type
+from apps.admin_api.request_parsing import readable_data, request_media_type
 from apps.openapi_errors import errors
 from .messaging.senders import callback_credentials
 from .messaging.webhook_payloads import meta_payloads, twilio_payload
@@ -59,12 +59,12 @@ class TwilioMessagingWebhookView(APIView):
         if request_media_type(request) != "application/x-www-form-urlencoded":
             return Response({"detail": gettext("Form encoding required.")}, status=415)
         try:
-            credential = None
-            for candidate in credentials("sms", makerspace_id):
+            credential, data = None, readable_data(request)
+            for candidate in credentials("sms", makerspace_id) if data is not None else ():
                 _, sid, number = candidate.identity.sender_key.split(":", 2)
                 binding = "To" if kind == "inbound" else "From"
                 # Refuse ambiguous identity fields even if the signature is otherwise valid.
-                if request.data.getlist("AccountSid") != [sid] or request.data.getlist(binding) != [number]:
+                if data.getlist("AccountSid") != [sid] or data.getlist(binding) != [number]:
                     continue
                 secret = verification_secret(candidate)
                 if secret and verify_twilio(request, secret):
@@ -73,7 +73,7 @@ class TwilioMessagingWebhookView(APIView):
             if credential is None:
                 logger.warning("messaging_webhook_signature_rejected", extra={"channel": "sms", "makerspace_id": makerspace_id})
                 return Response({"detail": gettext("Invalid callback signature or sender.")}, status=403)
-            normalized = twilio_payload(request.data, kind)
+            normalized = twilio_payload(data, kind)
             if normalized is None:
                 return Response({"detail": gettext("Invalid callback fields.")}, status=400)
             dedupe, payload = normalized

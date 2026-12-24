@@ -78,7 +78,9 @@ def test_discord_signed_ping(chat):
 
 
 @pytest.mark.parametrize("body,content_type", [
-    (b"{bad", "application/json"), (b"token=x", "text/plain"), (b'["token"]', "application/json"), (b"", "application/json")])
+    (b"{bad", "application/json"), (b"token=x", "text/plain"), (b'["token"]', "application/json"), (b"", "application/json"),
+    (b'{"token": "\\ud800"}', "application/json"), (b'{"token": 5}', "application/json"),
+    (b"&".join(b"a%d=1" % n for n in range(1100)), "application/x-www-form-urlencoded")])
 def test_an_unreadable_mattermost_body_reads_like_an_unconfigured_space(monkeypatch, body, content_type):
     """aud-security F8: a parse error may not tell a configured space from the rest."""
     from apps.integrations import notification_slack_views as views
@@ -89,5 +91,21 @@ def test_an_unreadable_mattermost_body_reads_like_an_unconfigured_space(monkeypa
         monkeypatch.setattr(views, "configuration", config)
         request = APIRequestFactory().post("/inbound", body, content_type=content_type)
         response = ChatInboundView.as_view(channel="mattermost")(request, makerspace_id=1)
+        answers.append((response.status_code, response.data))
+    assert answers[0] == answers[1] and answers[0][0] == 403
+
+
+@pytest.mark.parametrize("body", [
+    b"&".join(b"a%d=1" % n for n in range(1100)), b"AccountSid=AC1&To=%2B15550001", b"", b"AccountSid=%ff%fe"])
+def test_an_unreadable_sms_callback_reads_like_an_unconfigured_space(monkeypatch, body):
+    """aud-security R4: the body was read only when the space had an SMS account, so a broken one told."""
+    from apps.integrations import views_messaging_webhooks as views
+    configured = SimpleNamespace(pk=1, identity=SimpleNamespace(sender_key="twilio:AC1:+15550001"))
+    monkeypatch.setattr(views, "verification_secret", lambda _credential: "secret")
+    answers = []
+    for found in ([configured], []):
+        monkeypatch.setattr(views, "credentials", lambda *_args, found=found: found)
+        request = APIRequestFactory().post("/sms", body, content_type="application/x-www-form-urlencoded")
+        response = views.TwilioMessagingWebhookView.as_view()(request, kind="inbound", makerspace_id=1)
         answers.append((response.status_code, response.data))
     assert answers[0] == answers[1] and answers[0][0] == 403

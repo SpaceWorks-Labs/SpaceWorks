@@ -1,15 +1,17 @@
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { CenteredCardLayout } from "../../components/layouts";
 import { formatMoney } from "../../lib/money";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
+import { forgetGiftCheckout, giftAtCheckout, markGiftCheckoutCancelled } from "../donations/giftCheckout";
 import { payLinkRequest } from "./financeApi";
 import type { PayLink } from "./PayLinkPage";
 
 /** The link this tab left for checkout. sessionStorage, same tab only; never part of the provider's return address. */
 export const PAY_LINK_TOKEN_KEY = "spaceworks.payLink.checkout";
-export const rememberCheckoutToken = (token: string) => { try { window.sessionStorage.setItem(PAY_LINK_TOKEN_KEY, token); } catch { /* storage off */ } };
+export const rememberCheckoutToken = (token: string) => { forgetGiftCheckout(); try { window.sessionStorage.setItem(PAY_LINK_TOKEN_KEY, token); } catch { /* storage off */ } };
 const checkoutToken = () => { try { return window.sessionStorage.getItem(PAY_LINK_TOKEN_KEY) ?? ""; } catch { return ""; } };
 
 export const settledPayment = (status?: string) => status === "paid_online" || status === "paid_offline";
@@ -26,9 +28,18 @@ export function payLinkHome(data: PayLink, mode: "central" | "single") {
  */
 export function PayLinkComplete({ cancelled }: { cancelled: boolean }) {
   const mode = useOptionalTenant()?.mode ?? "central";
-  const token = checkoutToken();
+  const [gift] = useState(giftAtCheckout); // a gift's checkout comes back here too (screens-07 r2 F5)
+  const token = gift ? "" : checkoutToken();
+  useEffect(() => { if (cancelled) markGiftCheckoutCancelled(); }, [cancelled]);
   const link = useQuery({ queryKey: ["pay-link", token], queryFn: () => payLinkRequest<PayLink>(encodeURIComponent(token)),
     retry: false, enabled: Boolean(token) && !cancelled });
+  const backToGift = { label: t`Back to your gift`, href: `/donate/gift/${encodeURIComponent(gift)}` };
+  if (gift) {
+    return <CenteredCardLayout media={cancelled ? { icon: "CircleAlert", tone: "warn" } : { icon: "CheckCircle", tone: "success" }}
+      title={cancelled ? t`Payment cancelled` : t`Thank you`} primary={backToGift} state={{ status: "ready" }}
+      body={cancelled ? t`Nothing was charged. You can go back to your gift and try again, or pay the space another way.`
+        : t`Your payment is being confirmed by the provider. Your gift page shows when it has arrived.`} />;
+  }
   if (cancelled) {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`Payment cancelled`}
       body={token ? t`Nothing was charged. You can go back to the payment and try again, or pay the space another way.`

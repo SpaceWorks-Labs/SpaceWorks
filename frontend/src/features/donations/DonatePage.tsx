@@ -5,9 +5,10 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { Card, Field, SegmentedControl } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { normalizeDecimalAmount } from "../../lib/decimalAmount";
+import { amountProblem, normalizeDecimalAmount } from "../../lib/decimalAmount";
 import { currencyExponent } from "../../lib/money";
 import { safeExternalUrl } from "../../lib/urlSafety";
+import { rememberGiftCheckout } from "./giftCheckout";
 import { chargesOn } from "../../lib/charges";
 import { AmountPicker, CampaignHero, CampaignPicker } from "./AmountPicker";
 import { DonationShell, useDonationSpace } from "./DonationShell";
@@ -59,7 +60,7 @@ export function DonatePage() {
   const giftAttempt = useRef<{ signature: string; key: string } | null>(null);
   const give = useMutation({
     mutationFn: async (): Promise<GiftStatus | PledgeStatus> => {
-      if (normalizedAmount === null) throw new DonationClientError(t`Enter a valid amount for this currency.`);
+      if (normalizedAmount === null) throw new DonationClientError(amountProblem(page.data?.currency ?? "usd"));
       if (frequency === "once") {
         const body = { amount: normalizedAmount, campaign, note, ...identity, ...tax, ...(recognize && campaign ? { recognize_publicly: true } : {}) };
         const signature = JSON.stringify([slug, member, body]);
@@ -83,7 +84,7 @@ export function DonatePage() {
       }
       if (result.checkout_url) {
         const url = safeExternalUrl(result.checkout_url);
-        if (url) { window.location.assign(url); return; }
+        if (url) { rememberGiftCheckout(result.status_token); window.location.assign(url); return; }
         setBadCheckout(true);
         setDone(result);
         return;

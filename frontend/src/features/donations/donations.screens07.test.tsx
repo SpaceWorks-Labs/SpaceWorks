@@ -9,6 +9,8 @@ import { DonatePage } from "./DonatePage";
 import { giveError, type DonationPage, type GiftStatus } from "./donationsApi";
 import { GuestGiftPage } from "./GuestGiftPage";
 import { GuestPaidClaim } from "./GuestPaidClaim";
+import { PayLinkPage } from "../finance/PayLinkPage";
+import { rememberGiftCheckout } from "./giftCheckout";
 
 const api = vi.hoisted(() => ({ page: vi.fn(), sendCode: vi.fn(), give: vi.fn(), gift: vi.fn(), checkout: vi.fn(), claim: vi.fn(),
   taxReceiptUrl: () => "/tax.pdf" }));
@@ -34,6 +36,7 @@ const backFromCache = () => {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   Object.values(api).forEach(fn => { if ("mockReset" in fn) fn.mockReset(); });
   api.page.mockResolvedValue(page);
   api.sendCode.mockResolvedValue(undefined);
@@ -112,4 +115,43 @@ it("fills in tomorrow for a space that is already there", () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T22:30:00Z") });
   wrap(<GuestPaidClaim token="tok" timeZone="Asia/Tokyo" />);
   expect(screen.getByLabelText("Paid on")).toHaveValue("2026-12-25");
+});
+
+// screens-07 r2 F5: after the provider's checkout there was no way back to the gift, and it never updated.
+const at = (path: string) => wrap(<MemoryRouter initialEntries={[path]}><Routes><Route path="/pay/:token" element={<PayLinkPage />} />
+  <Route path="/donate/gift/:token" element={<GuestGiftPage />} /></Routes></MemoryRouter>);
+
+it.each(["cancelled", "success"])("leads back to the gift after a %s checkout", (outcome) => {
+  rememberGiftCheckout("tok:1");
+  at(`/pay/complete?checkout=${outcome}`);
+  expect(screen.getByRole("link", { name: "Back to your gift" })).toHaveAttribute("href", "/donate/gift/tok%3A1");
+});
+
+it("says the payment is being confirmed and shows the settled gift after Refresh", async () => {
+  rememberGiftCheckout("tok");
+  const claimable = { ...pending, offline: { instructions: "", upi: null, claim: null, claimable: true } };
+  api.gift.mockResolvedValueOnce(claimable).mockResolvedValue({ ...pending, status: "paid" });
+  at("/donate/gift/tok");
+  const refresh = await screen.findByRole("button", { name: "Refresh" });
+  expect(screen.queryByText("Already paid?")).toBeNull();
+  fireEvent.click(refresh);
+  expect(await screen.findByText("Thank you. Your gift has been received.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+});
+
+it("offers the offline report again to a giver who did not pay online", async () => {
+  rememberGiftCheckout("tok");
+  api.gift.mockResolvedValue({ ...pending, offline: { instructions: "", upi: null, claim: null, claimable: true } });
+  at("/donate/gift/tok");
+  fireEvent.click(await screen.findByRole("button", { name: "I didn't pay online" }));
+  expect(await screen.findByText("Already paid?")).toBeVisible();
+});
+
+it("does not speak of a confirmation after a cancelled checkout", async () => {
+  rememberGiftCheckout("tok");
+  at("/pay/complete?checkout=cancelled").unmount();
+  api.gift.mockResolvedValue(pending);
+  at("/donate/gift/tok");
+  expect(await screen.findByRole("button", { name: "Pay online" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
 });

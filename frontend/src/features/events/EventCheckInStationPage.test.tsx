@@ -35,6 +35,8 @@ it.each([
   [new TypeError("Failed to fetch"), "Can't reach the server. Check the connection and try again."],
   [new StructuredApiError(429, { code: "throttled" }), "Too many attempts. Wait a minute and try again."],
   [new StructuredApiError(423, { code: "tenant_migration_quiesced", detail: "Station writes are paused." }), "Station writes are paused."],
+  [new StructuredApiError(403, { code: "permission_denied", detail: "Invalid station request." }), /^That PIN did not unlock this station\. Check it with an organiser\./],
+  [new StructuredApiError(403, { code: "event_closed", detail: "Check-in for this event is over." }), "Check-in for this event is over."],
   [new StructuredApiError(503, { code: "storage_unavailable" }), "The station is temporarily unavailable. Try again in a moment."],
 ])("explains an unlock failure %s", async (failure, message) => {
   vi.mocked(startStationSession).mockRejectedValueOnce(failure);

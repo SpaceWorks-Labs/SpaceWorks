@@ -255,7 +255,7 @@ test("guessing the PIN is stopped, and the tablet says why, on a wide tablet", a
     if (status === 429) break;
     expect(status).toBe(403);
     // Soft: the wording must not hide whether guessing is stopped.
-    if (tries === 0) await expect.soft(alert).toContainText("The station credential is invalid or outside its event window.");
+    if (tries === 0) await expect.soft(alert).toContainText("That PIN did not unlock this station.");
   }
   expect(tries, "guessing is stopped after at most ten tries").toBeLessThan(11);
   await expect(alert).toContainText(TOO_MANY);

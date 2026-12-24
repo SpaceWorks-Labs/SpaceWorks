@@ -16,6 +16,10 @@ import {
 import { loadOfflineState, wipeOfflineState } from "../staff/eventCheckInOfflineStore";
 import { OfflineCheckInOperator } from "../staff/OfflineCheckInOperator";
 
+/** A refusal that names no reason of its own: the server hides on purpose whether PIN, link or time was wrong. */
+const plainRefusal = (failure: StructuredApiError) => [401, 403, 404].includes(failure.status)
+  && [undefined, "permission_denied", "not_authenticated", "authentication_failed", "not_found"].includes(failure.code);
+
 export function EventCheckInStationPage() {
   const { stationToken = "" } = useParams();
   return <Station key={stationToken} stationToken={stationToken} />;
@@ -63,8 +67,8 @@ function Station({ stationToken }: { stationToken: string }) {
       if (failure instanceof TypeError) setError(t`Can't reach the server. Check the connection and try again.`);
       else if (failure instanceof StructuredApiError && failure.status === 429) setError(t`Too many attempts. Wait a minute and try again.`);
       else if (failure instanceof StructuredApiError && failure.status >= 500) setError(t`The station is temporarily unavailable. Try again in a moment.`);
+      else if (failure instanceof StructuredApiError && plainRefusal(failure)) setError(t`That PIN did not unlock this station. Check it with an organiser. A station also opens only around its event's check-in times.`);
       else if (failure instanceof StructuredApiError && failure.code) setError(failure.detail ?? failure.message);
-      else if (failure instanceof StructuredApiError && [401, 403, 404].includes(failure.status)) setError(t`The station credential is invalid or outside its event window.`);
       else setError(t`Couldn’t unlock the station. Try again.`);
     }
     finally { setPending(false); }
@@ -124,5 +128,5 @@ function Station({ stationToken }: { stationToken: string }) {
         other: "# unsynced check-ins will be permanently removed from this device before they reach the server.",
       }), onDiscard: () => { void exit(); }, onKeep: () => setPendingCount(null) } : undefined}
     work={{ capture: <OfflineCheckInOperator scope={scope} autoDownload fetchBadge={(registrationId) => fetchStationBadge(stationToken, registrationId)} download={() => downloadStationRoster(stationToken)} synchronize={(roster, operations, receipts) => syncStationRoster(stationToken, roster, operations, receipts)} />,
-      panel: <div className="rounded-xl border border-line bg-panel p-6"><h2 className="title-panel">{t`Welcome them in`}</h2>{active && !revocationPending && error ? <p role="alert" className="mt-3 text-danger">{error}</p> : null}<p className="mt-3 text-muted">{t`Find a guest by name, email or ticket code. Check-ins saved on this device sync when you reconnect.`}</p></div> }} />;
+      panel: <div className="rounded-xl border border-line bg-panel p-6"><h2 className="title-panel">{t`Welcome them in`}</h2>{active && !revocationPending && error ? <p role="alert" className="mt-3 text-danger">{error}</p> : null}<p className="mt-3 text-muted">{t`Scan a guest's ticket or type its code. Check-ins saved on this device sync when you reconnect.`}</p></div> }} />;
 }

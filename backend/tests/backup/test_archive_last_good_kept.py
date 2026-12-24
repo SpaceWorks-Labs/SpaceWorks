@@ -162,6 +162,7 @@ def test_one_good_space_backup_does_not_silence_other_failures():
 def test_a_nightly_that_never_started_is_picked_up_by_the_next_tick(monkeypatch):
     space = _space("nightly-lost")
     PlatformBackupSettings.objects.update_or_create(pk=1, defaults={"automatic_backups_enabled": True})
+    monkeypatch.setattr("apps.backup.space_pause.needed", lambda: False)
     monkeypatch.setattr("apps.backup.services.run_archive", lambda pk: BackupArchive.objects.get(pk=pk))
     assert run_due_space_backups() == 0  # another backup holds the lock: the archive stays pending
     waiting = BackupArchive.objects.get(makerspace=space, status="pending")

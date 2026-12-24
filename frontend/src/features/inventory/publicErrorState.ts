@@ -25,7 +25,7 @@ export function knownReason(apiError: StructuredApiError | null): string {
   switch (apiError?.code) {
     case "space_paused": return t`This space is paused for now. Check back later.`;
     // persona-fx-public r3 F2: a space that is moving between servers refuses writes for a short while.
-    case "tenant_migration_quiesced": return t`This space is being moved and accepts no changes for a short while. Try again later.`;
+    case "tenant_migration_quiesced": return apiError.body.purpose === "backup" ? apiError.message : t`This space is being moved and accepts no changes for a short while. Try again later.`;
     case "space_suspended": case "space_read_only": return apiError.message;
     default: return "";
   }

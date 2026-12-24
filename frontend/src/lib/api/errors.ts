@@ -80,11 +80,22 @@ export function isVersionConflict(error: unknown): boolean {
   return error instanceof StructuredApiError && error.status === 409 && isVersionConflictCode(error.code);
 }
 const isVersionConflictCode = (code?: string) => Boolean(code && (/^stale_[a-z_]*version$/.test(code) || code === "stale_claim_revision"
-  || code === "stale_due_revision" || code === "revision_changed"));
+  || code === "stale_due_revision" || code === "revision_changed" || code === "answers_changed"));
 const VERSION_CONFLICT_MESSAGE = () => i18n._({ id: "api.error.version_conflict", message: "Someone changed this while you were editing, so it was not saved. The latest version is loaded now: check it, then save again." });
+
+/** The questions or the date of an event changed after its form was loaded (api-contract-r2 F5). `operation_required`
+ *  is what a version 2 event answers to the request of the version 1 form it replaced. The query client reloads. */
+export const isFormChanged = (error: unknown) => error instanceof StructuredApiError && isFormChangedCode(error.status, error.code);
+const isFormChangedCode = (status: number, code?: string) => status === 409 && (code === "form_revision_changed" || code === "event_date_changed")
+  || status === 400 && code === "operation_required";
+const FORM_CHANGED_MESSAGE = () => i18n._({ id: "api.error.form_changed", message: "The questions or the event date changed, so nothing was saved. The latest form is loaded now: check your answers, then send them again." });
+
+/** The same refusal code as a move, with its own reason: a one-space backup is being copied (aud-security r3 R2). */
+const BACKUP_RUNNING_MESSAGE = () => i18n._({ id: "api.error.space_backup_running", message: "A backup of this space is being made. You can save changes again in a few minutes." });
 
 function friendlyMessage(status: number, body: ApiErrorBody, code?: string) {
   if (status === 409 && isVersionConflictCode(code)) return VERSION_CONFLICT_MESSAGE();
+  if (isFormChangedCode(status, code)) return FORM_CHANGED_MESSAGE();
   if (status === 409 && code === "token_limit_reached") return i18n._({ id: "api.error.token_limit", message: "You have reached the limit for active tokens. Revoke an existing token before creating another." });
   if (status === 409 && code === "organization_not_approved") return i18n._({ id: "api.error.organization_not_approved", message: "This organization cannot currently grant access. Contact the organization for help." });
   if (status === 400 && code === "notification_channel_configuration_disabled") return i18n._({ id: "api.error.notification_channel_disabled", message: "Room notifications are switched off for this channel." });
@@ -93,6 +104,7 @@ function friendlyMessage(status: number, body: ApiErrorBody, code?: string) {
   // what it means in plain words. A typed module/feature-off 404 keeps its own code and copy (isSurfaceOff).
   if (isConcealedNotFound(status, body, code)) return CONCEALED_NOT_FOUND_MESSAGE();
   if (status === 400 && kitCountMessage(code)) return kitCountMessage(code);
+  if (status === 423 && code === "tenant_migration_quiesced" && body.purpose === "backup") return BACKUP_RUNNING_MESSAGE();
   if (status === 423 && code === "space_read_only") return SPACE_READ_ONLY_MESSAGE;
   if (status === 423 && code === "space_suspended") return SPACE_SUSPENDED_MESSAGE;
   // DRF may wrap the code in a list when the refusal is raised as a ValidationError.
@@ -176,7 +188,8 @@ export class StructuredApiError extends Error {
       || (status === 400 ? kitCountMessage(code) : "");
     // Screens that prefer `detail` get the plain not-found sentence too (F-12), never the bare server word.
     this.detail = quota || (isConcealedNotFound(status, body, code) ? CONCEALED_NOT_FOUND_MESSAGE()
-      : status === 409 && isVersionConflictCode(code) ? VERSION_CONFLICT_MESSAGE() : detail) || undefined;
+      : status === 409 && isVersionConflictCode(code) ? VERSION_CONFLICT_MESSAGE()
+      : isFormChangedCode(status, code) ? FORM_CHANGED_MESSAGE() : detail) || undefined;
     this.code = code;
     this.body = body;
     const retryAfter = Number(headers?.get("Retry-After") ?? Number.NaN);
@@ -189,6 +202,11 @@ export class StructuredApiError extends Error {
     }
   }
 }
+
+/** The server could not say whether this browser is still signed in (screens-08-r2 F1). Retryable, never a refusal. */
+export const SESSION_UNKNOWN = "session_unknown";
+export const sessionUnknownMessage = () => i18n._({ id: "api.error.session_unknown", message: "We couldn't check your sign-in. You may still be signed in. Try again." });
+export const sessionUnknownError = () => new StructuredApiError(503, { code: SESSION_UNKNOWN, detail: sessionUnknownMessage() });
 
 /** The answer was lost: the server may or may not have recorded what was sent. */
 export const outcomeUnknown = (error: unknown) => error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500;

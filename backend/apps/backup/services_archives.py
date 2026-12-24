@@ -4,6 +4,8 @@ from django.utils.translation import gettext
 import logging
 import os
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.db import transaction
 from django.utils import timezone
@@ -11,7 +13,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
-from apps.backup import storage
+from apps.backup import space_pause, storage
 from apps.backup.artifact_protocol import upload_verify_and_promote
 from apps.backup.archive_builder import build_archive
 from apps.backup.models import (
@@ -33,6 +35,7 @@ from apps.backup.space_restore_plan import FORMAT as SPACE_FORMAT
 
 
 logger = logging.getLogger(__name__)
+_operation_held = ContextVar("archives_together_operation", default=False)
 
 
 def create_archive(
@@ -101,17 +104,40 @@ def run_archive(archive_id):
         from .cloud_operations import require_deployment_archive
         scope = BackupArchive.objects.filter(pk=archive_id).values_list("scope", flat=True).first()
         require_deployment_archive(scope)
-        with deployment_operation_lock() as guard:
-            from .cloud_continuity import operation_guard
-            with operation_guard(guard):
-                return _run_guarded_archive(archive_id)
+        with _archive_operation():
+            return _run_guarded_archive(archive_id)
     except Exception:
         logger.exception("backup_archive_failed", extra={"archive_id": str(archive_id)})
         return BackupArchive.objects.filter(pk=archive_id).first()
 
 
+@contextmanager
+def archives_together(archives):
+    """Run several one-space archives under one lock; their spaces close together and wait once."""
+    with _archive_operation():
+        space_pause.reopen_abandoned()
+        token = _operation_held.set(True)
+        try:
+            with space_pause.together(archives):
+                yield
+        finally:
+            _operation_held.reset(token)
+
+
+@contextmanager
+def _archive_operation():
+    if _operation_held.get():
+        yield
+        return
+    with deployment_operation_lock() as guard:
+        from .cloud_continuity import operation_guard
+        with operation_guard(guard):
+            yield
+
+
 def _run_guarded_archive(archive_id):
     sweep_stale_promotions()
+    space_pause.reopen_abandoned()
     return _run_archive_locked(archive_id)
 
 

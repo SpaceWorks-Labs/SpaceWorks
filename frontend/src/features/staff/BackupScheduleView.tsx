@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText, RelativeTime } from "../../components/ui";
 import { getBackupSchedule } from "./spaceRestoreApi";
@@ -15,6 +15,10 @@ export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId
   return <div className="grid gap-3 text-sm">
     <p>{t`Automatic backups are `}<strong>{data.automatic_backups_enabled ? t`on` : t`off`}</strong>{t`. Whole platform: ${ph({ platformNightly: data.platform_nightly })}. Each space: ${ph({ spacesNightly: data.spaces_nightly })}. Nightly backups keep ${ph({ dailyKeepDays: data.daily_keep_days })} days plus ${ph({ weeklyKeepWeeks: data.weekly_keep_weeks })} weekly copies; “Back up now” keeps ${ph({ onDemandKeepDays: data.on_demand_keep_days })} days.`}</p>
     {!data.server_restore_key_configured ? <p className="text-danger">{t`This server has no restore key, so one-space backups cannot be restored in the app.`}</p> : null}
+    {data.spaces_missed ? <p className="text-danger">{plural(ph({ missed: data.spaces_missed }), {
+      one: "# space has no finished automatic backup from the last night. The table shows when each space was last backed up.",
+      other: "# spaces have no finished automatic backup from the last night. The table shows when each space was last backed up.",
+    })}</p> : null}
     <ScrollRegion label={t`Backups per space`}><table className="w-full text-left">
       <thead><tr><th scope="col" className="py-2">{t`Space`}</th><th scope="col">{t`Last nightly`}</th><th scope="col">{t`Last backup`}</th></tr></thead>
       <tbody>{(data.spaces ?? []).map(row => <tr key={row.makerspace_id} className="border-t border-line">

@@ -188,8 +188,10 @@ CELERY_BEAT_SCHEDULE = {
         # 20 hours ``_claim_scheduled_window`` asks for before the next night's second one.
         "schedule": crontab(hour="0-4", minute="5,35"),
     },
-    # Nightly one-space archives (#111 Q4): two due spaces per tick, oldest first, off
-    # the same automatic-backups switch; 01:00-07:50 covers 84 spaces a night.
+    # Nightly one-space archives (#111 Q4): oldest first, off the same automatic-backups
+    # switch. The 42 ticks of 01:00-07:50 reach 84 spaces a night: two per tick, and more per tick where a copy
+    # must wait first, because the ticks during that wait are lost (`space_backup_schedule.spaces_per_tick`).
+    # The schedule page counts the spaces a night did not reach.
     "scheduled-space-backups": {
         "task": "apps.backup.tasks.scheduled_space_backups_task",
         "schedule": crontab(hour="1-7", minute="*/10"),

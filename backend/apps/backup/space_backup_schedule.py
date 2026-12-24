@@ -1,29 +1,44 @@
 """Nightly one-space archives for every live makerspace (owner decision #111 Q4).
 
 The same "automatic backups" switch that runs the nightly whole-platform backup turns
-these on. Each beat tick builds at most ``SPACES_PER_TICK`` archives, oldest attempt
-first. Failed attempts use the same nightly cooldown as successful ones. An attempt that
+these on. Each beat tick builds at most ``spaces_per_tick()`` archives, oldest attempt
+first. Where the file storage keeps no versions, the spaces of one tick are closed to
+changes together and share one wait (``space_pause``). Failed attempts use the same nightly cooldown as successful ones. An attempt that
 never started (another backup held the lock, or the worker stopped) is picked up again by
 the next tick. Archives build one at a time under the deployment lease, exactly like a
 "Back up now".
 """
 
+import logging
+from contextlib import nullcontext
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import F, Max, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.backup import space_pause
 from apps.backup.models import BackupArchive, PlatformBackupSettings
 from apps.makerspaces.servability import servable_queryset
 
 NIGHTLY_INTERVAL = timedelta(hours=20)
 SPACES_PER_TICK = 2
+TICK_SECONDS = 600  # the beat entry "scheduled-space-backups"
+MISSED_AFTER = timedelta(hours=32)  # a night's last tick starts just under 31 hours after the first of the night before
+logger = logging.getLogger(__name__)
 _COOLDOWN_STATES = (
     BackupArchive.Status.RUNNING,
     BackupArchive.Status.PROMOTING, BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED,
 )
 FAILURE_ALERT_THRESHOLD = 3
+
+
+def spaces_per_tick(waits=False):
+    """How many spaces one tick takes: the ticks that pass during the wait are made up for in the same tick."""
+    lost = _pause_seconds() // TICK_SECONDS if waits else 0
+    return SPACES_PER_TICK * (1 + lost)
 
 
 def due_spaces(now=None, limit=SPACES_PER_TICK):
@@ -44,21 +59,45 @@ def due_spaces(now=None, limit=SPACES_PER_TICK):
     )
 
 
-def run_due_space_backups(limit=SPACES_PER_TICK):
+def run_due_space_backups(limit=None):
     """Build the next due spaces' nightly archives; returns how many completed."""
     if not PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists():
         return 0
-    from apps.backup.services import create_archive, run_archive
+    from apps.backup.build_errors import BackupBuildError
+    from apps.backup.operation_lock import OperationLockUnavailable
+    from apps.backup.services_archives import archives_together
+
+    if not due_spaces(limit=1):
+        return 0
+    waits = settings.SPACEWORKS_DEPLOYMENT_MODE != "managed" and bool(space_pause.needed())
+    archives = [_nightly_archive(space) for space in due_spaces(limit=limit or spaces_per_tick(waits))]
+    try:
+        with archives_together(archives) if waits else nullcontext():
+            return _run_nightlies(archives)
+    except (OperationLockUnavailable, BackupBuildError) as exc:
+        # Another backup or a restore is at work. The archives stay pending for the next tick.
+        logger.info("space_backups_postponed", extra={"reason": str(exc)})
+        return 0
+
+
+def _nightly_archive(space):
+    from apps.backup.services import create_archive
+
+    return BackupArchive.objects.filter(
+        scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace=space,
+        status=BackupArchive.Status.PENDING,
+    ).order_by("created_at").first() or create_archive(
+        None, scope=BackupArchive.Scope.MAKERSPACE, makerspace=space,
+        trigger=BackupArchive.Trigger.NIGHTLY,
+    )
+
+
+def _run_nightlies(archives):
+    from apps.backup.services import run_archive
 
     completed = 0
-    for space in due_spaces(limit=limit):
-        archive = BackupArchive.objects.filter(
-            scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace=space,
-            status=BackupArchive.Status.PENDING,
-        ).order_by("created_at").first() or create_archive(
-            None, scope=BackupArchive.Scope.MAKERSPACE, makerspace=space,
-            trigger=BackupArchive.Trigger.NIGHTLY,
-        )
+    for archive in archives:
+        space = archive.makerspace
         result = run_archive(archive.pk)
         completed += bool(result and result.status == BackupArchive.Status.AVAILABLE)
         if result and result.status == BackupArchive.Status.FAILED:
@@ -72,18 +111,31 @@ def run_due_space_backups(limit=SPACES_PER_TICK):
     return completed
 
 
-def upload_pause_minutes():
-    """How long a backup or a move may keep changes waiting before it copies, in minutes, rounded up."""
-    from django.conf import settings
+def _pause_seconds():
+    return max(settings.BACKUP_PRESIGN_DRAIN_SECONDS, settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS)
 
-    seconds = max(settings.BACKUP_PRESIGN_DRAIN_SECONDS, settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS)
-    return -(-seconds // 60)
+
+def upload_pause_minutes():
+    """How long a move, or a backup that has to wait, keeps changes waiting before it copies; rounded up."""
+    return -(-_pause_seconds() // 60)
+
+
+def backup_pause():
+    """What a backup on THIS server does to people's work: how many minutes, and what a one-space backup stops.
+
+    0 where both file stores keep versions. A storage that does not answer is shown as one that has to wait.
+    """
+    waits = cache.get("backup:copy-waits")
+    if waits is None:
+        waits = space_pause.needed() is not False
+        cache.set("backup:copy-waits", waits, 300)
+    managed = settings.SPACEWORKS_DEPLOYMENT_MODE == "managed"
+    return {"upload_pause_minutes": upload_pause_minutes() if waits else 0,
+            "one_space_pause": "none" if not waits else "server" if managed else "space"}
 
 
 def schedule_overview():
     """One schedule view: the whole-platform nightly backup and the per-space nightlies."""
-    from django.conf import settings
-
     from apps.backup.retention import DAILY_KEEP_DAYS, WEEKLY_KEEP_WEEKS
 
     row = PlatformBackupSettings.load()
@@ -92,18 +144,23 @@ def schedule_overview():
         last_nightly_at=Max("backup_archives__completed_at", filter=own & Q(backup_archives__trigger="nightly")),
         last_backup_at=Max("backup_archives__completed_at", filter=own),
     ).order_by("name")
+    pause, missed_since = backup_pause(), timezone.now() - MISSED_AFTER
     return {
         "automatic_backups_enabled": row.automatic_backups_enabled,
         "platform_nightly": "Every night from 00:05, tried again every half hour until 04:35 while another backup runs",
         "spaces_nightly": "Every night between 01:00 and 07:50, a few spaces at a time",
-        "spaces_per_tick": SPACES_PER_TICK,
+        "spaces_per_tick": spaces_per_tick(pause["one_space_pause"] == "space"),
         "daily_keep_days": DAILY_KEEP_DAYS,
         "weekly_keep_weeks": WEEKLY_KEEP_WEEKS,
         "on_demand_keep_days": row.retention_days,
         "server_restore_key_configured": bool(settings.TENANT_MIGRATION_AGE_RECIPIENT
                                               and settings.TENANT_MIGRATION_AGE_IDENTITY_FILE),
         "last_platform_success_at": row.last_success_at,
-        "upload_pause_minutes": upload_pause_minutes(),
+        **pause,
+        "move_pause_minutes": upload_pause_minutes(),
+        "spaces_missed": sum(
+            space.created_at < missed_since and (space.last_nightly_at is None or space.last_nightly_at < missed_since)
+            for space in spaces) if row.automatic_backups_enabled else 0,
         "spaces": [{"makerspace_id": space.pk, "slug": space.slug, "name": space.name,
                     "last_nightly_at": space.last_nightly_at, "last_backup_at": space.last_backup_at}
                    for space in spaces],

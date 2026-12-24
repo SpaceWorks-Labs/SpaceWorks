@@ -64,6 +64,7 @@ def test_p01_failed_nightlies_back_off_and_raise_repeated_failure_audit(monkeypa
         archive.refresh_from_db()
         return archive
 
+    monkeypatch.setattr("apps.backup.space_pause.needed", lambda: False)
     monkeypatch.setattr(services, "run_archive", run_archive)
     assert sum(run_due_space_backups() for _ in range(3)) == 1
     assert BackupArchive.objects.filter(makerspace=healthy, trigger="nightly", status="available").count() == 1

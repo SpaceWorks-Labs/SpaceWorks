@@ -83,6 +83,10 @@ PRODUCTION_ALLOWLIST = {
         "The source operator's exact-closure approval is deployment coordination omitted from the export.",
     ("tenant_migration/admission.py", "revoke_approval", "INSERT", AUDIT_TABLE):
         "Revoking a source-only disclosure approval records the operator decision in the same transaction.",
+    ("tenant_migration/source_gate_quiesce.py", "mark_quiesced", "UPDATE", "tenant_migration_sourcemigrationgate"):
+        "Transitions the drained gate under the exclusive source lock and verified fence.",
+    ("tenant_migration/source_gate_quiesce.py", "mark_quiesced", "INSERT", AUDIT_TABLE):
+        "Appends the exclusive-lock quiescence receipt.",
     ("tenant_migration/source_gate_release.py", "release_after_copy_capture", "INSERT", AUDIT_TABLE):
         "The copy-capture owner records release of its freeze under the exclusive source lock.",
     ("tenant_migration/source_gate_release.py", "release_failed_run", "INSERT", AUDIT_TABLE):
@@ -219,9 +223,6 @@ PRODUCTION_ALLOWLIST = {
             ("claim", "INSERT", AUDIT_TABLE, "Appends the exclusive source gate seizure receipt."),
             ("heartbeat", "UPDATE", "tenant_migration_sourcemigrationgate",
              "Renews the lease only after checking its owner and fencing token."),
-            ("quiesced_snapshot", "UPDATE", "tenant_migration_sourcemigrationgate",
-             "Transitions the drained gate under the exclusive source lock and verified fence."),
-            ("quiesced_snapshot", "INSERT", AUDIT_TABLE, "Appends the exclusive-lock quiescence receipt."),
             ("mark_migrated_out", "UPDATE", "tenant_migration_sourcemigrationgate",
              "Finalizes a quiesced gate under the exclusive source lock and verified fence."),
             ("mark_migrated_out", "INSERT", AUDIT_TABLE, "Appends the exclusive-lock cutover receipt."),

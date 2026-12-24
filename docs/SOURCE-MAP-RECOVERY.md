@@ -27,7 +27,7 @@ Update it with code moves; the repository tree remains authoritative.
   PostgreSQL role boundary. `cloud_environment.py` captures host-rendered Cloud Compose interpolation into
   durable static configuration without consulting later ambient shells; only the root-only
   `scripts/init-cloud-environment.py` renderer invokes Compose.
-  **Per-space backup and restore (P1b B2):** `space_backup_schedule.py` (nightly one-space archives and
+  **Per-space backup and restore (P1b B2):** `space_pause.py` (closes one space for a copy on storage without versions), `space_backup_schedule.py` (nightly one-space archives and
   the one schedule view); `space_restore_plan.py` (what a restore replaces/keeps, the archive reader,
   raw fixture rows), `space_restore_graph.py` (on_delete resolution of references into removed rows,
   #113 blocking), `space_restore_users.py` (account re-attribution and re-scrub),

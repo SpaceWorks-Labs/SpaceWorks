@@ -148,33 +148,9 @@ def quiesced_snapshot(
     if remaining:
         sleep(remaining)
 
-    # Stamp QUIESCED in a short row-locking transaction. Object storage and export
-    # work happen only after this commits, so no external I/O runs under this row lock.
-    with transaction.atomic():
-        acquire_exclusive(makerspace.pk)
-        gate = _gate_for_update(makerspace.pk).get()
-        _require_live_owner(
-            gate, lease.owner_id, lease.fencing_token, timezone.now()
-        )
-        if gate.state == SourceMigrationGate.State.DRAINING:
-            gate.state = SourceMigrationGate.State.QUIESCED
-            gate.quiesced_at = timezone.now()
-            gate.save(update_fields=("state", "quiesced_at", "updated_at"))
-            audit.record(
-                actor,
-                "tenant_migration.source_quiesced",
-                makerspace=makerspace,
-                target=gate,
-                meta={
-                    "owner_id": str(lease.owner_id),
-                    "fencing_token": lease.fencing_token,
-                    "purpose": purpose,
-                },
-            )
-        elif gate.state != SourceMigrationGate.State.QUIESCED:
-            raise SourceMigrationOwnershipError(
-                "The source gate is not resumable at the snapshot step."
-            )
+    from apps.tenant_migration.source_gate_quiesce import mark_quiesced
+
+    mark_quiesced(lease, actor=actor)
 
     # The persistent closed state refuses new writers between the two transactions.
     # Reacquiring exclusive before the first snapshot query proves the writer set is

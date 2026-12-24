@@ -17,6 +17,7 @@ class SourceMigrationGate(models.Model):
     class Purpose(models.TextChoices):
         MIGRATION = "migration", gettext_noop("Tenant migration")
         COPY_CAPTURE = "copy_capture", gettext_noop("Tenant exit copy capture")
+        BACKUP = "backup", gettext_noop("One-space backup")
 
     makerspace = models.OneToOneField(
         "makerspaces.Makerspace",

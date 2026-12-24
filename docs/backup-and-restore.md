@@ -49,10 +49,17 @@ flowchart LR
 ## How often, and where the copies go
 
 - Whole deployment: nightly. One space: nightly. Pre-update: on every update. Run one any time before risky changes.
-- **Changes wait while a backup starts.** An upload address that a browser already holds cannot be taken back, so the
-  backup first waits until the longest one has ended: about 15 minutes with the standard settings. During that time
-  nobody can save changes (a one-space backup pauses only that space). The Backup and restore page
-  shows the number that applies to your server.
+- **Whether anybody has to wait depends on the file storage.** Where both buckets keep versions, as the bundled
+  storage does, a backup stops nothing and nobody waits. On a bucket without versions (for example R2) an upload
+  address that a browser already holds could still change a file during the copy, so the backup first waits until the
+  longest one has ended: about 15 minutes with the standard settings.
+  - A **one-space backup** then stops only changes in that space. Reading goes on, and so do all other spaces.
+    The nightly one-space backups close a few spaces together and wait once for all of them.
+  - A **whole-platform backup** stops the whole server for that time, reading included. People are told that a
+    backup is running and when to try again.
+
+  The Backup and restore page shows what applies to your server, and it says when a night did not reach every space.
+  Versioning on both buckets (`mc version enable`, or your provider's setting) ends the wait.
 - Keep at least one copy **off this server**. Add a destination under Backup and restore, **Offsite copies**
   (any S3-compatible bucket: R2, B2, S3, Supabase Storage, MinIO elsewhere). Space Works uploads the encrypted archive,
   reads it back and checks its size and SHA-256 before it counts as a copy; verified copies are re-checked every

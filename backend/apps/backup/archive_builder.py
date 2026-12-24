@@ -86,7 +86,7 @@ def build_archive(archive):
                 )
             quiesced = "quiesced" in modes.values()
             managed_capture = settings.SPACEWORKS_DEPLOYMENT_MODE == "managed"
-            if quiesced and not managed_capture:
+            if quiesced and not managed_capture and compound_capture is not None:
                 _set_backup_quiescence(True)
                 quiescence_enabled = True
                 workers_paused = quiescence.pause_worker_consumers()
@@ -94,8 +94,11 @@ def build_archive(archive):
                 quiescence.assert_workers_drained()
             if compound_capture is None:
                 from contextlib import nullcontext
+                from . import space_pause
                 from .managed.capture import capture_pause
-                pause = capture_pause(archive.pk) if quiesced and managed_capture else nullcontext()
+                pause = nullcontext()  # versioned storage: the copy names exact versions, nothing has to wait
+                if quiesced:
+                    pause = capture_pause(archive.pk) if managed_capture else space_pause.copying(archive)
                 with pause:
                     manifest = _snapshot_payload(archive, root, modes, selected_recipients)
             else:

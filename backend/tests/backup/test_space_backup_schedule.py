@@ -14,6 +14,12 @@ from apps.makerspaces.models import Makerspace
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def versioned_storage(monkeypatch):
+    """The wait on storage without versions has its own tests (test_space_pause_aud_security)."""
+    monkeypatch.setattr("apps.backup.space_pause.needed", lambda: False)
+
+
 def _space(slug):
     return Makerspace.objects.create(name=slug.title(), slug=slug)
 

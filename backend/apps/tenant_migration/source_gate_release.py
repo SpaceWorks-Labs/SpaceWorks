@@ -12,7 +12,7 @@ from .source_gate import _gate_for_update, _require_live_owner
 
 
 def release_after_copy_capture(lease, *, actor=None):
-    """Reopen only the live owner of a completed `copy_capture` lease."""
+    """Reopen only the live owner of a completed copy: a `copy_capture` or a one-space `backup`."""
     with transaction.atomic():
         acquire_exclusive(lease.makerspace_id)
         gate = _gate_for_update(lease.makerspace_id).get()
@@ -26,7 +26,8 @@ def release_after_copy_capture(lease, *, actor=None):
             raise SourceMigrationOwnershipError(
                 "A copy capture can release only a quiesced source gate."
             )
-        if gate.purpose != SourceMigrationGate.Purpose.COPY_CAPTURE:
+        purpose = gate.purpose
+        if purpose not in (SourceMigrationGate.Purpose.COPY_CAPTURE, SourceMigrationGate.Purpose.BACKUP):
             raise SourceMigrationOwnershipError(
                 "The source gate is not owned for a copy capture."
             )
@@ -39,7 +40,7 @@ def release_after_copy_capture(lease, *, actor=None):
             meta={
                 "owner_id": str(lease.owner_id),
                 "fencing_token": lease.fencing_token,
-                "purpose": SourceMigrationGate.Purpose.COPY_CAPTURE,
+                "purpose": purpose,
             },
         )
         return gate.fencing_token

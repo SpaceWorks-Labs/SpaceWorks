@@ -51,5 +51,14 @@ class BackupScheduleSerializer(serializers.Serializer):
     server_restore_key_configured = serializers.BooleanField()
     last_platform_success_at = serializers.DateTimeField(allow_null=True)
     upload_pause_minutes = serializers.IntegerField(
-        help_text="How long a backup or a move keeps changes waiting for uploads already under way, in minutes.")
+        help_text="How long a backup keeps changes waiting for uploads already under way, in minutes; 0 where the "
+                  "file storage keeps versions, because nothing has to wait there.")
+    one_space_pause = serializers.ChoiceField(
+        choices=("none", "space", "server"),
+        help_text="What stands still during that wait of a one-space backup: nothing, changes in that space, or the "
+                  "whole server. A whole-platform backup always stops the whole server while it waits.")
+    move_pause_minutes = serializers.IntegerField(
+        help_text="How long a move or an export keeps changes in its space waiting, in minutes.")
+    spaces_missed = serializers.IntegerField(
+        help_text="Spaces without a finished automatic backup from the last night; 0 while automatic backups are off.")
     spaces = BackupScheduleSpaceSerializer(many=True)

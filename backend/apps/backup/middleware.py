@@ -93,6 +93,7 @@ class DeploymentRecoveryGateMiddleware:
     def _refused(mode, request):
         # This gate sits OUTSIDE the locale reset boundary (it must stay first), so its one
         # answer is rendered inside the same pre-auth resolution's scoped override.
+        retry_after = None
         with early_response_locale(request):
             detail = (
                 gettext("This deployment is in recovery quarantine. Only recovery routes are available.")
@@ -103,7 +104,12 @@ class DeploymentRecoveryGateMiddleware:
                     else gettext("This deployment is temporarily unavailable for restore.")
                 )
             )
+            if mode == DeploymentRecoveryState.Mode.QUIESCED:
+                from apps.backup.pause_answer import quiesced
+                detail, retry_after = quiesced()
             response = JsonResponse({"detail": detail, "code": f"deployment_{mode}"}, status=503)
+            if retry_after:
+                response["Retry-After"] = str(retry_after)
             response = finalize_response(response)
         _redact_request_line(request)
         return response

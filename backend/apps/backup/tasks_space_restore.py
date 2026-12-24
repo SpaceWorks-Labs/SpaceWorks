@@ -4,7 +4,7 @@ Requests dispatch the preview and apply steps straight away. The sweep picks up 
 step whose dispatch was lost (and runs them brokerless on the free profile), one
 operation per tick, and fails a step that was interrupted mid-way so the operator sees
 it instead of a restore that never moves. It also reopens a space whose restore worker was
-killed while the space was closed to writes.
+killed while the space was closed to writes, and one that a killed one-space backup left closed.
 """
 
 import logging
@@ -41,6 +41,8 @@ def resume_space_restores_task(self):
 
     now = timezone.now()
     _reopen_abandoned_spaces(now)
+    from .space_pause import reopen_abandoned_when_idle
+    reopen_abandoned_when_idle()
     for op in Op.objects.filter(stage=Op.Stage.STAGING, updated_at__lt=now - STALE_PREVIEW)[:10]:
         fail(op.pk, (Op.Stage.STAGING,), SpaceRestoreError("preview_interrupted", "The preview was interrupted."))
     for op in Op.objects.filter(stage=Op.Stage.APPLYING, applied_at__lt=now - STALE_APPLY)[:10]:

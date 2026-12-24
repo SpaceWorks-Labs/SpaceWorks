@@ -78,7 +78,7 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
         ...(isSuperadmin ? [{ id: "scope", title: t`What to back up or restore`, rows: <div className="grid gap-2"><label className="grid gap-2 text-sm">{t`Scope`}<select className="desk-input max-w-full" value={String(scope)} onChange={event => setScope(event.target.value === "platform" ? "platform" : Number(event.target.value))}>
             <option value="platform">{t`Whole platform`}</option>
             {(schedule.data?.spaces ?? []).map(space => <option key={space.makerspace_id} value={space.makerspace_id}>{t`One space: ${ph({ spaceName: space.name })}`}</option>)}
-          </select></label><UploadPauseNotice minutes={schedule.data?.upload_pause_minutes} /></div> }] : []),
+          </select></label><UploadPauseNotice minutes={schedule.data?.upload_pause_minutes} wholeServer={scope === "platform" || schedule.data?.one_space_pause === "server"} /></div> }] : []),
         ...(isSuperadmin && scope !== "platform" ? [{ id: "space", title: t`This space's restore points`, rows: <SpaceBackupSection key={scope} makerspaceId={scope} /> }] : []),
         ...(isSuperadmin ? [{ id: "schedule", title: t`Schedule`, rows: <BackupScheduleView onPickSpace={setScope} /> }] : []),
         ...(deploymentInfo?.mode === "managed" && scope === "platform" ? [{ id: "managed-deployment", title: t`Deployment recovery`, rows: <DeploymentNotices data={deploymentInfo} /> }] : []),

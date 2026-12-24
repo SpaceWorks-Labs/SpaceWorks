@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 from django.db import DatabaseError, transaction
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 from apps.tenant_migration.gate_locks import acquire_shared, is_tenant_lock_key, shared_boundary
@@ -47,7 +47,7 @@ def _assert_gate_state(makerspace_id):
 
 def _assert_source_gate_state(makerspace_id):
     gate = SourceMigrationGate.objects.only(
-        "state", "purpose", "owner_id", "fencing_token", "lease_expires_at"
+        "state", "purpose", "owner_id", "fencing_token", "lease_expires_at", "presign_drain_until"
     ).filter(makerspace_id=makerspace_id).first()
     if gate is None or gate.state == SourceMigrationGate.State.OPEN:
         return
@@ -59,10 +59,22 @@ def _assert_source_gate_state(makerspace_id):
     ):
         return
     raise SourceMigrationGateClosed(
-        "This makerspace is temporarily frozen for tenant migration.",
+        _closed_text(gate),
         purpose=gate.purpose,
         source_state=gate.state,
     )
+
+
+def _closed_text(gate):
+    if gate.purpose != SourceMigrationGate.Purpose.BACKUP:
+        return "This makerspace is temporarily frozen for tenant migration."
+    from apps.backup.pause_answer import minutes_left
+
+    minutes = minutes_left(gate.presign_drain_until or timezone.now())
+    return ngettext(
+        "A backup of this space is being made. You can save changes again in about %(minutes)s minute.",
+        "A backup of this space is being made. You can save changes again in about %(minutes)s minutes.", minutes,
+    ) % {"minutes": minutes}
 
 
 @contextmanager

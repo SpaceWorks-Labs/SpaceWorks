@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.account_names import refuse_reserved_text
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_roles import ERRORS as ROLE_ERRORS
 from apps.hardware_requests.direct_loan_serializers import DirectLoanMemberSerializer
@@ -33,11 +34,11 @@ ERRORS = {**ROLE_ERRORS, 423: ROLE_ERRORS[400], 503: ROLE_ERRORS[400]}
 
 
 class WalkInMemberCreateSerializer(serializers.Serializer):
-    display_name = serializers.CharField(max_length=200)
+    display_name = serializers.CharField(max_length=200, validators=[refuse_reserved_text])
     # Both optional: a walk-in may give only a name, and the record is worth having
     # anyway -- the Hard Rules need a named person on the handover, not a reachable one.
     email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
-    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="", validators=[refuse_reserved_text])
     application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
 
 

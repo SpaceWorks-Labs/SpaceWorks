@@ -6,6 +6,7 @@ from config.locale_registry import validate_supported_locale
 from .managers import UserManager
 from .account_constraints import user_constraints
 from .account_kind_guards import guard_account_identity
+from .account_names import settle_account_names
 from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
@@ -122,6 +123,7 @@ class User(AbstractUser):
         for field in cls._IDENTITY_SNAPSHOT_FIELDS:
             if field in loaded:
                 setattr(instance, f"_loaded_{field}", loaded[field])
+        settle_account_names(instance)
         return instance
 
     def _identity_baseline(self):
@@ -156,6 +158,7 @@ class User(AbstractUser):
 
     def save(self, *args, **kwargs):
         guard_account_identity(self, using=kwargs.get("using"))
+        settle_account_names(self)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None:
             update_fields = kwargs["update_fields"] = set(update_fields)

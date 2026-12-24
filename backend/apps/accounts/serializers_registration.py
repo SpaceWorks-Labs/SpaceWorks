@@ -1,11 +1,13 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.accounts.account_names import refuse_reserved_text
+
 
 class MemberSignUpSerializer(serializers.Serializer):
-    display_name = serializers.CharField(max_length=200, trim_whitespace=True)
+    display_name = serializers.CharField(max_length=200, trim_whitespace=True, validators=[refuse_reserved_text])
     email = serializers.EmailField(max_length=254)
-    phone = serializers.CharField(max_length=32, allow_blank=True, required=False, default="")
+    phone = serializers.CharField(max_length=32, allow_blank=True, required=False, default="", validators=[refuse_reserved_text])
     password = serializers.CharField(max_length=128, write_only=True)
     website = serializers.CharField(required=False, allow_blank=True, default="", max_length=200)
     # Decision 308: the username is asked for at sign-up (pre-filled by the client from

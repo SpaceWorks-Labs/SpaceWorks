@@ -13,6 +13,7 @@ import { publicShopOn } from "../inventory/PublicPageChrome";
 import { useShopSpace } from "./useShopSpace";
 import { isRetryable } from "../../lib/api/errors";
 import { useUrlListState } from "../../lib/useUrlListState";
+import { formatLocale } from "../../lib/format";
 
 const PAGE_SIZE = 24;
 
@@ -37,7 +38,7 @@ function ShopCatalogue({ space }: { space: ReturnType<typeof useShopSpace> }) {
   useEffect(() => {
     if (category || !products.data) return;
     const seen = products.data.results.map(row => row.category).filter(Boolean);
-    setCategories(current => [...new Set([...current, ...seen])].sort());
+    setCategories(current => [...new Set([...current, ...seen])]);
   }, [category, products.data]);
   if (shopOff) return <PublicLayout {...space.chrome} header={{ title: t`This shop is not available.` }} state={{ status: "ready" }}>{null}</PublicLayout>;
   const failed = !space.slug || shop.error || products.error;
@@ -47,7 +48,8 @@ function ShopCatalogue({ space }: { space: ReturnType<typeof useShopSpace> }) {
   const rows = products.data?.results ?? [];
   const currency = shop.data?.currency ?? "inr";
   const choose = (next: string) => setFilter("category", next);
-  const chipNames = allCategories ?? categories;
+  // In the reader's alphabet, so "apple" does not follow "Zines" as a code-unit sort puts it (line-web-04a-r2 F9).
+  const chipNames = [...(allCategories ?? categories)].sort((a, b) => a.localeCompare(b, formatLocale()));
   return <div style={space.brandStyle}>
     <PageMetadata title={t`Shop · ${ph({ spaceName: space.name })}`} description={t`Things to buy from ${ph({ spaceName: space.name })}, for pickup at the space.`} path={space.path("shop")} />
     <PublicLayout {...space.chrome} state={state} isEmpty={!rows.length}

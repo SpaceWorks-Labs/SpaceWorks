@@ -89,10 +89,15 @@ def shop_summary(space):
     }
 
 
+def public_category_rows(space):
+    """One row per category, deduplicated by PostgreSQL rather than one row per product (line-web-04a-r2 F9)."""
+    return (public_products(space).prefetch_related(None).exclude(category="").order_by()
+            .values_list("category", flat=True).distinct())
+
+
 def public_categories(space):
     """Every category a buyer can filter by, so the chips never depend on which page was read (line-web-04a)."""
-    rows = public_products(space).prefetch_related(None).exclude(category="").order_by()
-    return sorted(set(rows.values_list("category", flat=True)))
+    return sorted(public_category_rows(space))
 
 
 def pickup_events(space):

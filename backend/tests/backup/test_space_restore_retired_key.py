@@ -1,4 +1,4 @@
-"""backend-B22-r2 F2: a one-space backup made before its key was retired still restores.
+"""backend-B22 r2 F2, r3 F1: a one-space backup restores after its key was retired, never under another key.
 
 Needs PostgreSQL 16.
 """
@@ -14,8 +14,9 @@ from apps.encryption.cache import dek_cache
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.readiness import assert_ready
 from apps.encryption.rotation import start_dek_rotation
+from apps.encryption.services import broker_for_backend
 from apps.hardware_requests.models import HardwareRequest
-from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
+from tests.backup.space_restore_helpers import build_space_archive, fingerprint, make_user, seed_space
 from tests.encryption.conftest import enabled_encryption
 from tests.encryption.test_key_rotation import _run_to_completion, _superadmin
 
@@ -71,3 +72,27 @@ def test_a_key_nobody_can_open_refuses_the_preview_and_the_restore(tmp_path):
         assert HardwareRequest.objects.get(pk=request.pk).status == "rejected"
         assert _key(space).status == "disabled"
         assert not AuditLog.objects.filter(makerspace=space, action="encryption.dek_reopened").exists()
+
+
+def _replace_key(row):
+    """What an older full restore followed by a rotation leaves: the same number, a new random key."""
+    broker = broker_for_backend(row.broker_backend)
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE encryption_makerspaceencryptionkey SET wrapped_dek = %s WHERE id = %s",
+                       [broker.create_dek(row.makerspace_id, row.version).wrapped_dek, row.pk])
+    dek_cache.clear()
+
+
+def test_another_key_under_the_same_number_refuses_the_preview_and_the_restore(tmp_path):
+    with enabled_encryption():
+        space, _request, _old = _archived_then_rotated(tmp_path, "other-key")
+        archive = build_space_archive(space, tmp_path / "second")
+        _replace_key(MakerspaceEncryptionKey.objects.get(makerspace=space, version=2))
+        before = fingerprint(space.pk)
+        entries = AuditLog.objects.count()
+        for step in (compute_preview, _apply):
+            with pytest.raises(SpaceRestoreError) as refused:
+                step(space, archive)
+            assert refused.value.code == "archive_key_mismatch"
+        assert fingerprint(space.pk) == before and AuditLog.objects.count() == entries
+        assert _key(space).status == "disabled"

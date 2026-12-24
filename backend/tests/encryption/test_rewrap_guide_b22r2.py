@@ -28,7 +28,8 @@ def test_the_guide_backs_up_first_and_removes_the_old_key_last():
     section = re.split(r"\n## ", guide.split("## The key-encryption key", 1)[1])[0]
     _in_order(section, "scripts/backup-now.sh", "vault", "openssl rand", "Move the value of `PII_MASTER_KEY`",
               "--dry-run", "### 4. Check", "--dry-run", "### 5. Only then remove", "`PII_MASTER_KEY_PREVIOUS=`",
-              "--dry-run", "health/readiness", "### Restoring a backup made before the rotation")
+              "--dry-run", "health/readiness", "### Restoring a backup made before the rotation",
+              "`archive_key_unavailable`", "`archive_key_mismatch`")
     runbook = (DOCS / "scoped-pii-encryption.md").read_text(encoding="utf-8")
     _in_order(runbook.split("**Local KEK:**", 1)[1], "scripts/backup-now.sh", "configure new `PII_MASTER_KEY`",
               "Check with a last", "Remove the previous")

@@ -96,7 +96,8 @@ def test_a_reminder_that_only_reaches_staff_is_not_reported_as_queued():
     staff = make_member("remind-nobody-manager", space)
     loan = _overdue_loans(space, staff, 1)[0]
     loan.anonymous_idempotency_key_fingerprint = "remind-nobody-marker"
-    loan.save(update_fields=["anonymous_idempotency_key_fingerprint"])
+    loan.requester_contact_email = ""  # nowhere to receive it: only staff get a copy
+    loan.save(update_fields=["anonymous_idempotency_key_fingerprint", "requester_contact_email"])
 
     response = authenticated_client(staff).post(
         f"/api/v1/admin/makerspace/{space.pk}/requests/send-reminders", {"request_ids": [loan.pk]}, format="json")

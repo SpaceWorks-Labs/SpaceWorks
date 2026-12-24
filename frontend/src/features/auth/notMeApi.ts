@@ -16,8 +16,8 @@ export type NotMeResult = GeneratedResult & {
   sign_in_link?: "sent" | "failed" | null;
 };
 
-async function post<T>(body: Record<string, unknown>, credentials: RequestCredentials = "omit"): Promise<T> {
-  const response = await fetch(`${API_V1_URL}/auth/security-alerts/not-me`, {
+async function post<T>(body: Record<string, unknown>, route = "not-me", credentials: RequestCredentials = "omit"): Promise<T> {
+  const response = await fetch(`${API_V1_URL}/auth/security-alerts/${route}`, {
     method: "POST", credentials, referrerPolicy: "no-referrer",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -28,12 +28,16 @@ async function post<T>(body: Record<string, unknown>, credentials: RequestCreden
 
 /** What the link would remove. Reads only, so it may run before the person confirms. */
 export const previewNotMe = (token: string) =>
-  post<{ preview: boolean; removed: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean }>({ token, preview: true });
+  post<{ preview: boolean; removed?: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean; resend_link?: boolean }>({ token, preview: true });
+
+/** Ask for the one-time sign-in link of a used alert again. */
+export const resendSignInLink = (token: string) =>
+  post<{ sign_in_link: "sent" | "failed"; can_resend: boolean }>({ token, resend_link: true });
 
 /** Spend a one-time sign-in link. Cookies are included so the new session can be set. */
 export async function signInWithLink(signInToken: string): Promise<MfaChallenge | MfaCompleted> {
-  await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");
-  return post<MfaChallenge | MfaCompleted>({ sign_in_token: signInToken }, "include");
+  await freezeBeforeAuthMutation("/auth/security-alerts/sign-in", "POST");
+  return post<MfaChallenge | MfaCompleted>({ sign_in_token: signInToken }, "sign-in", "include");
 }
 
 export async function reportNotMe(token: string): Promise<NotMeResult> {

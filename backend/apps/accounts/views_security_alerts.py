@@ -1,8 +1,8 @@
 """'This wasn't me' (lane S-B). Token-only: no cookie or bearer is read, so the route is
 CSRF-exempt by construction and a signed-in browser adds no authority to it. The one-time sign-in link
-of decision 2244 posts here too; only that call sets a session."""
+of decision 2244 has its own route: only that call sets a session, so only it is behind the IP rules.
+Securing an account never is, so a person can always do it."""
 
-from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -17,19 +17,20 @@ from apps.openapi_errors import errors
 
 
 class NotMeRequestSerializer(serializers.Serializer):
-    token = serializers.CharField(max_length=512, write_only=True, required=False,
+    token = serializers.CharField(max_length=512, write_only=True,
                                   help_text="The value after `#token=` in the alert link.")
-    sign_in_token = serializers.CharField(
-        max_length=128, write_only=True, required=False,
-        help_text="The value after `#signin=` in the one-time sign-in link. Send this or `token`.")
     preview = serializers.BooleanField(
         required=False, default=False,
         help_text="Only list what using the link would remove (`preview` and `removed`); changes nothing.")
+    resend_link = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Send the one-time sign-in link of an already used alert again (at most three in all).")
 
-    def validate(self, attrs):
-        if ("token" in attrs) == ("sign_in_token" in attrs):
-            raise serializers.ValidationError({"token": gettext("This field is required.")})
-        return attrs
+
+class SignInLinkRequestSerializer(serializers.Serializer):
+    sign_in_token = serializers.CharField(
+        max_length=128, write_only=True,
+        help_text="The value after `#signin=` in the one-time sign-in link.")
 
 
 class MfaResetContactSerializer(serializers.Serializer):
@@ -65,10 +66,22 @@ class NotMeResultSerializer(serializers.Serializer):
         help_text="Set where password sign-in is off and nothing else was left: a one-time link was e-mailed.")
 
 
+class PreviewThrottle(ScopedRateThrottle):
+    """Opening the page asks what would go; that must not use up the action's small limit."""
+
+    def allow_request(self, request, view):
+        data = request.data if isinstance(request.data, dict) else {}
+        preview = data.get("preview") in (True, "true", "1", 1) and data.get("resend_link") in (None, False, "false")
+        self.scope = "security_alert_preview" if preview else view.throttle_scope
+        self.rate = self.get_rate()
+        self.num_requests, self.duration = self.parse_rate(self.rate)
+        return super(ScopedRateThrottle, self).allow_request(request, view)
+
+
 class SecurityAlertNotMeView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [PreviewThrottle]
     throttle_scope = "security_alert_action"
 
     @extend_schema(
@@ -80,8 +93,10 @@ class SecurityAlertNotMeView(APIView):
             "removes authenticators, passkeys and recovery codes added since the earliest alert of the person "
             "that is still unused and unexpired; older second factors are kept. With `preview: true` it only "
             "answers `{preview, removed, sign_in_link, email_restored}`. Where password sign-in is off and no way in would "
-            "be left, a one-time sign-in link (24 hours) is e-mailed; posting it as `sign_in_token` answers "
-            "like a sign-in: a session, or a second-factor challenge. The link works once; "
+            "be left, a one-time sign-in link (24 hours) is e-mailed (`auth/security-alerts/sign-in`). While it is "
+            "unused, `resend_link: true` with the same token sends a new one, ending the last, and answers "
+            "`{sign_in_link, can_resend}`; a preview of such a used alert answers `{preview, resend_link}`. "
+            "The alert link works once; "
             "using any alert, or completing a password reset, expires every other alert. Refusals are "
             "`security_alert_used` (400)."),
         responses={200: NotMeResultSerializer,
@@ -91,8 +106,10 @@ class SecurityAlertNotMeView(APIView):
     def post(self, request):
         serializer = NotMeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if "sign_in_token" in serializer.validated_data:
-            return self._sign_in(request, serializer.validated_data["sign_in_token"])
+        if serializer.validated_data["resend_link"]:
+            response = Response(security_not_me.resend_link(serializer.validated_data["token"]))
+            response["Cache-Control"] = "no-store"
+            return response
         if serializer.validated_data["preview"]:
             response = Response(security_not_me.preview(serializer.validated_data["token"]))
             response["Cache-Control"] = "no-store"
@@ -103,10 +120,27 @@ class SecurityAlertNotMeView(APIView):
         response["Cache-Control"] = "no-store"
         return response
 
-    @staticmethod
-    def _sign_in(request, raw):
+
+class SecurityAlertSignInView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "security_sign_in_link"
+    login_ip_guard = True  # it starts a session, like every other sign-in route
+
+    @extend_schema(
+        tags=["Auth"], auth=[], request=SignInLinkRequestSerializer, summary="Sign in with a one-time link",
+        description="Spends the e-mailed link: a session, or a second-factor challenge. It works once, for "
+                    "24 hours. Refusals are `security_alert_used` (400) and `ip_blocked`.",
+        responses={200: OpenApiResponse(description="A session or a second-factor challenge, as at sign-in."),
+                   400: OpenApiResponse(ErrorSerializer, description="`security_alert_used`."),
+                   **errors(403, 429)},
+    )
+    def post(self, request):
+        serializer = SignInLinkRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         assert_sign_in_origin(request)
-        result = security_sign_in_link.redeem(raw, request)
+        result = security_sign_in_link.redeem(serializer.validated_data["sign_in_token"], request)
         refresh = result.pop("refresh", None)
         response = Response(result)
         if refresh:

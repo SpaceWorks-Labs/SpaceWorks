@@ -202,7 +202,8 @@ and staff keep their passwords either way.
 - **"This wasn't me":** security emails carry a link that signs the account out everywhere, turns off the
   password, unlinks the phone number and every sign-in provider, and removes second factors added since
   the oldest alert still unused. The page lists what will go before you confirm. Where password sign-in
-  is off and nothing else would be left, a one-time sign-in link is emailed.
+  is off and nothing else would be left, a one-time sign-in link is emailed; "Send the link again" on that
+  page replaces a lost one (three in all).
 - **Wrong authenticator codes:** after 100 in a row, authenticator codes are paused for 24 hours. The
   person is told until when; recovery codes and passkeys keep working.
 - **If the cache is unavailable**, sign-in keeps working. Limits are then counted by each server process on

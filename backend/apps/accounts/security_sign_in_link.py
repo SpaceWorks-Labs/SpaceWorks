@@ -21,6 +21,7 @@ from apps.accounts import audit_events, mfa_challenges, mfa_policy, mfa_sessions
 logger = logging.getLogger(__name__)
 PURPOSE = "sign_in_link"
 TTL = timedelta(hours=24)
+MAX_LINKS = 3  # per used alert: a lost mail never locks the owner out, and the mailbox is not flooded
 EVENT = "security_sign_in_link"
 
 
@@ -35,7 +36,7 @@ def needed(user, found):
     return not (policy.passkeys_enabled and found["kept_passkeys"])
 
 
-def create(user):
+def create(user, alert_id=None):
     """A fresh link secret for a locked ``user``, made after their credentials have changed."""
     from apps.accounts.models_mfa import MFAChallenge, UserMFA
     from apps.accounts.password_reset_crypto import credential_fingerprint
@@ -47,7 +48,7 @@ def create(user):
         user=user, token_digest=mfa_challenges.digest(raw), mfa_version=row.version,
         credential_fingerprint=credential_fingerprint(user, user.email),
         auth_generation=current_auth_generation(),
-        context={"purpose": PURPOSE, "credential_generation": user.credential_generation},
+        context={"purpose": PURPOSE, "credential_generation": user.credential_generation, "alert": alert_id},
         expires_at=timezone.now() + TTL)
     return raw
 
@@ -79,16 +80,45 @@ def send(user, raw):
     return sent
 
 
+def _links(user, alert_id):
+    from apps.accounts.models_mfa import MFAChallenge
+
+    return MFAChallenge.objects.filter(
+        user=user, context__purpose=PURPOSE, context__alert=alert_id).order_by("-pk")
+
+
+def _unchanged(link, user):
+    """Whether the account's credentials are still those the link was made for."""
+    from apps.accounts.password_reset_crypto import credential_fingerprint
+    from apps.accounts.tokens import current_auth_generation
+
+    return (link.auth_generation == current_auth_generation()
+            and link.context.get("credential_generation") == user.credential_generation
+            and link.credential_fingerprint == credential_fingerprint(user, user.email))
+
+
+def renewable(user, alert_id):
+    """Whether another link may go out: the last one unused (run out or not) and under the cap."""
+    links = _links(user, alert_id)
+    latest = links.first()
+    return (latest is not None and latest.consumed_at is None and _unchanged(latest, user)
+            and links.count() < MAX_LINKS)
+
+
+def replace(user, alert_id):
+    """End the earlier links of this alert and make a new one; the caller holds the ``User`` row."""
+    _links(user, alert_id).filter(consumed_at__isnull=True).update(consumed_at=timezone.now())
+    return create(user, alert_id)
+
+
 @transaction.atomic
 def redeem(raw, request):
     """Spend the link: a session, or the second-factor challenge of a person who has one."""
     from apps.accounts.models import User
     from apps.accounts.models_mfa import MFAChallenge, UserMFA
-    from apps.accounts.password_reset_crypto import credential_fingerprint
     from apps.accounts.security_not_me import SecurityAlertUsed
     from apps.accounts.services_mfa import active
     from apps.accounts.surface_policy import token_kind
-    from apps.accounts.tokens import current_auth_generation
 
     found = MFAChallenge.objects.filter(
         token_digest=mfa_challenges.digest(raw), context__purpose=PURPOSE).values("pk", "user_id").first()
@@ -98,10 +128,7 @@ def redeem(raw, request):
     user = User.objects.select_for_update().get(pk=found["user_id"])
     UserMFA.objects.select_for_update().filter(user=user).first()
     link = MFAChallenge.objects.select_for_update().get(pk=found["pk"])
-    if (link.consumed_at is not None or link.expires_at <= timezone.now()
-            or link.auth_generation != current_auth_generation()
-            or link.context.get("credential_generation") != user.credential_generation
-            or link.credential_fingerprint != credential_fingerprint(user, user.email)):
+    if link.consumed_at is not None or link.expires_at <= timezone.now() or not _unchanged(link, user):
         raise SecurityAlertUsed()
     active(user)
     link.consumed_at = timezone.now()

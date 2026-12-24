@@ -129,6 +129,8 @@ AUTH_CLAIM_ROUTES = {
     ("auth-login-code-resend", "OPTIONS"): AnonymousRead(),
     ("auth-security-alerts-not-me", "POST"): ControlRoute(),
     ("auth-security-alerts-not-me", "OPTIONS"): AnonymousRead(),
+    ("auth-security-alerts-sign-in", "POST"): ControlRoute(),
+    ("auth-security-alerts-sign-in", "OPTIONS"): AnonymousRead(),
     # No authentication classes: reports cookie PRESENCE only, never reads a claim token.
     **{("auth-browser-state", method): AnonymousRead() for method in ("GET", "HEAD", "OPTIONS")},
 }

@@ -10,7 +10,9 @@ from apps.accounts import security_alerts, security_sign_in_link
 from apps.accounts.models import User
 from apps.accounts.models_login_methods import PlatformLoginMethods
 from apps.accounts.models_social import SocialIdentity
+from apps.accounts.mfa_crypto import totp
 from tests.accounts.login_risk_helpers import ORIGIN, mail, person  # noqa: F401
+from tests.accounts.mfa_helpers import enrolled
 
 NOT_ME = "/api/v1/auth/security-alerts/not-me"
 
@@ -46,18 +48,20 @@ def test_password_off_emails_a_link_that_signs_in_once(mail, django_capture_on_c
 
     assert used["sign_in_link"] == "sent" and used["password_reset_requested"] is False
     link = mail[-1]["text_body"].split("#signin=", 1)[1].split()[0]
-    first = client.post(NOT_ME, {"sign_in_token": link}, format="json", HTTP_ORIGIN=ORIGIN)
+    sign_in = NOT_ME.replace("not-me", "sign-in")
+    first = client.post(sign_in, {"sign_in_token": link}, format="json", HTTP_ORIGIN=ORIGIN)
     assert first.status_code == 200 and first.data["access"] and first.data["surface"] == "member"
-    again = client.post(NOT_ME, {"sign_in_token": link}, format="json", HTTP_ORIGIN=ORIGIN)
+    again = client.post(sign_in, {"sign_in_token": link}, format="json", HTTP_ORIGIN=ORIGIN)
     assert again.status_code == 400 and again.data["code"] == "security_alert_used"
 
 
 @pytest.mark.django_db
 def test_the_link_is_not_a_second_factor_challenge():
     user = person("b12-link-mfa")
+    secret = enrolled(user)[1]
     raw = security_sign_in_link.create(user)
 
-    refused = APIClient().post("/api/v1/auth/mfa/verify", {"challenge": raw, "code": "000000"},
+    refused = APIClient().post("/api/v1/auth/mfa/verify", {"challenge": raw, "code": totp(secret, int(timezone.now().timestamp() // 30))},
                                format="json", HTTP_ORIGIN=ORIGIN)
 
     assert refused.status_code in (400, 401, 403)

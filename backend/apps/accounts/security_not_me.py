@@ -56,6 +56,32 @@ def _payload(token):
     return data["a"], data["n"]
 
 
+def _spent(alert_id, nonce):
+    """A used, unexpired alert whose token is right: what a second sign-in link may be asked with."""
+    from apps.accounts.models import SecurityAlert
+    from apps.accounts.security_alerts import nonce_digest
+    row = SecurityAlert.objects.filter(pk=alert_id, used_at__isnull=False, expires_at__gt=timezone.now()).first()
+    if row is None or not hmac.compare_digest(row.nonce_digest, nonce_digest(nonce)):
+        raise SecurityAlertUsed()
+    return row
+
+
+def resend_link(token):
+    """Mail the one-time sign-in link of a used alert again (decision 2244)."""
+    from apps.accounts.models import User
+
+    row = _spent(*_payload(token))
+    link_sent = []
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(pk=row.user_id).first()
+        if user is None or not security_sign_in_link.renewable(user, row.pk):
+            raise SecurityAlertUsed()
+        raw = security_sign_in_link.replace(user, row.pk)
+        more = security_sign_in_link.renewable(user, row.pk)
+        transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(user, raw)))
+    return {"sign_in_link": "sent" if any(link_sent) else "failed", "can_resend": more}
+
+
 def _live(alert_id, nonce, *, lock=False):
     from apps.accounts.models import SecurityAlert
     from apps.accounts.security_alerts import nonce_digest
@@ -107,7 +133,14 @@ def preview(token):
     from apps.accounts.models import User
 
     alert_id, nonce = _payload(token)
-    row = _live(alert_id, nonce)
+    try:
+        row = _live(alert_id, nonce)
+    except SecurityAlertUsed:
+        spent = _spent(alert_id, nonce)
+        owner = User.objects.filter(pk=spent.user_id).first()
+        if owner is None or not security_sign_in_link.renewable(owner, spent.pk):
+            raise
+        return {"preview": True, "resend_link": True}
     user = User.objects.filter(pk=row.user_id).first()
     if user is None:
         raise SecurityAlertUsed()
@@ -150,7 +183,7 @@ def use(token, request):
         link_sent = []
         if link_needed and email:
             # A reset password would be refused here, so the link is what gets them back in.
-            raw = security_sign_in_link.create(locked)
+            raw = security_sign_in_link.create(locked, row.pk)
             transaction.on_commit(lambda: link_sent.append(security_sign_in_link.send(locked, raw)))
         else:
             transaction.on_commit(lambda: _request_reset(email, platform, request))

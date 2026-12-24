@@ -6,6 +6,7 @@ import { PageHelp } from "../help/PageHelp";
 import { previewNotMe, reportNotMe, type NotMeResult } from "./notMeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { SignInLinkPanel } from "./SignInLinkPanel";
+import { SendLinkAgain } from "./SendLinkAgain";
 import { useNoReferrer } from "./useNoReferrer";
 
 // The token survives a second render (React's strict mode runs state initialisers twice) but
@@ -69,16 +70,17 @@ export function NotMePage() {
   const [planned, setPlanned] = useState<NotMeResult["removed"]>();
   const [byLink, setByLink] = useState(false);
   const [restores, setRestores] = useState(false);
+  const [resendable, setResendable] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
     if (!token || asked.current) return;
     asked.current = true;
     // A refused or failed preview leaves the general list; the button then says why.
-    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored === true); }, () => undefined);
+    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored === true); setResendable(answer.resend_link === true); }, () => undefined);
   }, [token]);
   const send = async () => {
     setState("sending"); setError("");
-    try { setResult(await reportNotMe(token)); heldToken = ""; }
+    try { setResult(await reportNotMe(token)); }
     catch (failure) { setState("ready"); setError(authErrorMessage(failure, t`We couldn't secure your account just now. Try again, or reset your password.`)); }
   };
   if (signIn) return <SignInLinkPanel token={signIn} />;
@@ -92,7 +94,14 @@ export function NotMePage() {
           : result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
           : result.email_restored === false ? null : t`Choose a new password from the reset page to sign in again.`}</p>
         {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}<p>{resetRule(result)}</p></LiveStatus>}
+      content={result.sign_in_link ? <SendLinkAgain token={token} /> : undefined}
       primary={result.sign_in_link ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
+  }
+  if (resendable) {
+    return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "accent" }}
+      title={t({ id: "auth.notMe.resendTitle", message: "Your account is already secured" })}
+      body={t({ id: "auth.notMe.resendBody", message: "If the one-time sign-in link did not arrive or has run out, you can have it sent again." })}
+      content={<SendLinkAgain token={token} />} primary={{ label: t`Done`, href: "/" }} footer={help} />;
   }
   if (!token) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }} title={t`This link is incomplete`}

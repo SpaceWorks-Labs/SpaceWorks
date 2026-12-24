@@ -91,6 +91,7 @@ HTTP_EXEMPTIONS = {
     # Login security S-B: remembered devices, the unusual-login code and "this wasn't me".
     **dict.fromkeys((
         "auth-devices", "auth-device-detail", "auth-login-code-resend", "auth-security-alerts-not-me",
+        "auth-security-alerts-sign-in",
         "auth-email-change", "auth-email-change-confirm",
     ), "Global sign-in risk state and account-wide revocation are excluded from tenant quiescence."),
     "control-mfa": "Global MFA credential and control-session state is excluded from tenant quiescence.",
@@ -169,6 +170,7 @@ HTTP_ANONYMOUS_EXEMPTIONS = {
     "apps.accounts.views_security_alerts.SecurityAlertNotMeView.post": (
         "Global account-wide revocation; no tenant row or authority."
     ),
+    "apps.accounts.views_security_alerts.SecurityAlertSignInView.post": "Global sign-in link and session state.",
     "apps.payments_rail.views_connect.StripeConnectWebhookView.post": "Platform Connect routing state.",
     **{
         f"apps.hosting_requests.views_public.{view}.post": (

@@ -191,6 +191,52 @@ def test_account_scrub_streams_ingress_and_clears_account_bound_proof(monkeypatc
     assert receipt.get_payload() == {"proof_code": "", "proof_user_id": None, "destination": ""}
 
 
+REVIEWED_OPERATIONS = [
+    "DELETE /api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints/{id}",
+    "GET /api/v1/admin/makerspace/{makerspace_id}/messaging-settings",
+    "GET /api/v1/admin/makerspace/{makerspace_id}/reminder-messaging",
+    "GET /api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates",
+    "GET /api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/catalog",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/channels",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/channels/{channel}",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/discord/oauth/callback",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/mattermost/oauth/callback",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/personal/deliveries",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/personal/preferences",
+    "GET /api/v1/integrations/makerspace/{makerspace_id}/slack/oauth/callback",
+    "GET /api/v1/integrations/messaging/whatsapp/m/{makerspace_id}",
+    "GET /api/v1/integrations/messaging/whatsapp/platform",
+    "GET /api/v1/me/messaging",
+    "PATCH /api/v1/admin/makerspace/{makerspace_id}/messaging-settings",
+    "PATCH /api/v1/admin/makerspace/{makerspace_id}/reminder-messaging",
+    "PATCH /api/v1/integrations/makerspace/{makerspace_id}/channels/{channel}",
+    "POST /api/v1/admin/makerspace/{makerspace_id}/messaging-settings/test",
+    "POST /api/v1/admin/makerspace/{makerspace_id}/reminder-messaging/preview",
+    "POST /api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/channels-test",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/discord/inbound",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/discord/installation",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/discord/oauth/callback",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/mattermost/inbound",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/mattermost/installation",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/mattermost/oauth/callback",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/personal/challenges/{challenge_id}/verify",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints/start",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/slack/inbound",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/slack/install/start",
+    "POST /api/v1/integrations/makerspace/{makerspace_id}/slack/oauth/callback",
+    "POST /api/v1/integrations/messaging/twilio/m/{makerspace_id}/inbound",
+    "POST /api/v1/integrations/messaging/twilio/m/{makerspace_id}/status",
+    "POST /api/v1/integrations/messaging/twilio/platform/inbound",
+    "POST /api/v1/integrations/messaging/twilio/platform/status",
+    "POST /api/v1/integrations/messaging/whatsapp/m/{makerspace_id}",
+    "POST /api/v1/integrations/messaging/whatsapp/platform",
+    "POST /api/v1/me/messaging/consent",
+    "PUT /api/v1/integrations/makerspace/{makerspace_id}/personal/preferences",
+]
+
+
 def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_success():
     from apps.integrations.messaging.urls import member_urlpatterns, staff_urlpatterns
 
@@ -207,13 +253,11 @@ def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_succe
 
     reviewed = []
     for route, methods in paths.items():
-        for operation in methods.values():
-            reviewed.append(operation)
+        for method, operation in methods.items():
+            reviewed.append(f"{method.upper()} {route}")
             assert operation.get("summary"), operation["operationId"]
-    assert len(reviewed) >= 42  # 31 reviewed in round 1, 3 reminder-messaging, 8 messaging webhooks
-    assert any("/reminder-messaging" in route for route in paths)
-    assert any("/messaging/twilio/" in route for route in paths)
-    assert any("/messaging/whatsapp/" in route for route in paths)
+    # A new messaging route fails here by name until someone has reviewed it and listed it.
+    assert sorted(reviewed) == REVIEWED_OPERATIONS
 
     post = paths["/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates"]["post"]
     assert {"410", "503"} <= set(post["responses"])

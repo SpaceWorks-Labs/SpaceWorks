@@ -171,3 +171,19 @@ def test_someone_else_on_the_old_address(mail, django_capture_on_commit_callback
     else:  # an unproven sign-up cannot hold the address against its owner
         assert used.data["email_restored"] is True and user.email == old and resets == [old]
         assert squatter.email == "" and squatter.is_active is False
+
+
+def test_confirming_needs_the_persons_session_but_no_second_proof(mail, monkeypatch):  # noqa: F811
+    """The proof was given with the request; the link itself proves the new mailbox (journeys-leads-r2 F6)."""
+    from datetime import timedelta
+
+    from apps.accounts import reauthentication
+
+    user = person("ec-late-confirm")
+    client = _signed_in(user)
+    _ask(client)
+    now = timezone.now()
+    monkeypatch.setattr(reauthentication, "timezone", type("Later", (), {
+        "now": staticmethod(lambda: now + timedelta(minutes=30))}))
+    assert _ask(client, "other@example.test").data["code"] == "recent_reauth_required"
+    assert client.post(CONFIRM, {"token": _token(mail, "security_email_change")}, format="json").status_code == 200

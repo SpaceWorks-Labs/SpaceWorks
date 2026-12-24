@@ -62,7 +62,7 @@ This holds for every security alert, not only the one about the address. An aler
 
 | Attack | What stops it |
 |---|---|
-| A stolen or unattended session changes the address | Recent re-authentication on both the request and the confirmation; the old address is told and can undo it for 14 days. |
+| A stolen or unattended session changes the address | Recent re-authentication on the request; the confirmation needs the same signed-in person and the link from the new mailbox, but no second proof. The old address is told and can undo it for 14 days. |
 | Finding out who has an account | Taken and free addresses get the same status, text and audit row. The mail has the same subject and is sent through the same call. The confirmation has one refusal for every reason. |
 | Attaching a stranger's address, or a mail scanner opening the link | Opening the page changes nothing. The same signed-in person must press the button, so a link opened by its recipient alone is useless. |
 | Flooding a mailbox | 10 requests an hour per person, 5 an hour per target address, and the platform's mail quota. |
@@ -72,7 +72,7 @@ This holds for every security alert, not only the one about the address. An aler
 | A chain of changes (A to B to C) | Each proven address gets its own link. Using the link of A ends the later ones; using the link of B leaves A's alive. |
 | Holding an address without confirming it | An account that never confirmed an address gives it up to the person who does, in a change and in an undo. A confirmed holder and an account with staff authority keep it. |
 | Undoing from an address the account never proved | An unproven old address gets no link. |
-| A personal access token, app token or guest session | Refused: only the person's own browser session may do this. |
+| A personal access token, a connected app or a guest session | Refused on both routes. The person's own sessions may do it: the browser, and an approved phone app signed in as them. |
 | A manager changes somebody's address | There is no such route; only a superadmin can, in `/control/`. Platform, walk-in and anonymous accounts are refused. |
 
 ## Accepted trade-offs

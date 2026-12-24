@@ -5,11 +5,8 @@ code. Each switch off answers 404 `feature_disabled`. Nothing here returns anoth
 details, a hidden count or a PAN.
 """
 
-import json
 from decimal import Decimal
 
-from django.core.serializers.json import DjangoJSONEncoder
-from django.utils.crypto import constant_time_compare, salted_hmac
 
 from django.db.models import Q, Sum
 from django.utils import timezone
@@ -33,8 +30,9 @@ from apps.tenant_migration.gate_runtime import tenant_write
 
 from . import serializers_public as s
 from .gates import DONATIONS, PLEDGES, SPONSORS, DonationRefused, donation_write, public_space, require_feature, tax_key
-from .identity import PLEDGE_SALT, STATUS_SALT, _person, donor_for, link_token, send_code
+from .identity import STATUS_SALT, _person, donor_for, link_token, send_code
 from .models import DonationCampaign, DonationPledge, DonationSettings
+from .pledge_replay import _pledge_fingerprint, _pledge_response, _prior_pledge
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer),
@@ -242,33 +240,6 @@ class PledgeCreateView(_Give, APIView):
         if verification_error is not None:
             raise verification_error
         return _pledge_response(pledge, replay=replay)
-
-
-def _prior_pledge(space, key, fingerprint):
-    pledge = DonationPledge.objects.filter(makerspace=space, idempotency_key=key).first()
-    if pledge is not None and not constant_time_compare(pledge.request_fingerprint, fingerprint):
-        raise DonationRefused(gettext("This Idempotency-Key belongs to another pledge."), "idempotency_key_reused")
-    return pledge
-
-
-def _pledge_response(pledge, *, replay):
-    from .serializers_staff import pledge_status
-
-    token = link_token(pledge, "manage_secret", PLEDGE_SALT) if pledge.donor_id is None else ""
-    return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data,
-                    status=200 if replay else 201, headers=PRIVATE_NO_STORE_HEADERS)
-
-
-def _pledge_fingerprint(request, data, *, salt="donation-pledge-intent"):
-    # A replay by a guest must prove knowledge of the original code as well as the key.
-    # A keyed digest keeps that code and the tax details out of stored replay metadata.
-    person = _person(request.user)
-    values = dict(data)
-    if person:
-        for field in ("donor_name", "donor_email", "email_code"):
-            values.pop(field, None)
-    intent = json.dumps([getattr(person, "pk", None), values], cls=DjangoJSONEncoder, sort_keys=True)
-    return salted_hmac(salt, intent, algorithm="sha256").hexdigest()
 
 
 class SponsorWallView(_Read, APIView):

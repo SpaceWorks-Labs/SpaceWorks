@@ -3,6 +3,7 @@
 Real bash and static Compose YAML; no Docker daemon, no network.
 """
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -171,6 +172,18 @@ def test_the_owners_hybrid_example_writes_every_outside_setting_privately(tmp_pa
     assert "\"presign_methods\":[\"put\"]" in (tmp_path / "storage-config/capabilities.json").read_text(encoding="utf-8")
     for secret in ("r2-secret", "re_key", "tok@x.upstash", "pw@"):
         assert secret not in result.stdout, secret
+
+
+def test_a_storage_address_that_would_break_the_capabilities_file_is_asked_again(tmp_path):
+    answers = ["", "", "3", "api.example.org",
+               "2", "https://acc.example.org\\n", "https://acc.example.org", "", "auto", "sw-private", "sw-public", "AKIA",
+               "r2-secret", "https://img.example.org", "limited",
+               "y", "1", "1", "1", "", "", "Test Organization", "My Lab", "", ""] + question_tail()
+    result = questionnaire(tmp_path, answers, write=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "HTTPS websites require an https:// storage URL." in result.stdout
+    saved = json.loads((tmp_path / "storage-config/capabilities.json").read_text(encoding="utf-8"))
+    assert {bucket["endpoint"] for bucket in saved["buckets"].values()} == {"https://acc.example.org"}
 
 
 def test_a_transaction_pooler_is_refused_at_the_prompt_and_asked_again(tmp_path):

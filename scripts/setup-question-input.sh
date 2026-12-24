@@ -124,8 +124,8 @@ question() {
         value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
         ;;
       bucket) [[ "$value" =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ && ${#value} -le 63 && "$value" != *..* ]] || { echo 'Use a bucket name of 3-63 lowercase letters, digits, dots or hyphens.'; continue; } ;;
-      url) [[ "$value" =~ ^https?://[^[:space:]\'\"\$\`]+$ ]] || { echo 'Enter an http:// or https:// URL.'; continue; } ;;
-      secure_url) [[ "$value" =~ ^https://[^[:space:]\'\"\$\`]+$ ]] || { echo 'HTTPS websites require an https:// storage URL.'; continue; } ;;
+      url) [[ "$value" =~ ^https?://[^[:space:]\'\"\\\$\`]+$ ]] || { echo 'Enter an http:// or https:// URL.'; continue; } ;;
+      secure_url) [[ "$value" =~ ^https://[^[:space:]\'\"\\\$\`]+$ ]] || { echo 'HTTPS websites require an https:// storage URL.'; continue; } ;;
       google) [[ -z "$value" || "$value" == *.apps.googleusercontent.com ]] || { echo 'A Google client ID ends in .apps.googleusercontent.com.'; continue; } ;;
       currency) [[ "$value" =~ ^[a-z]{3}$ ]] || { echo 'Use a three-letter lowercase currency code.'; continue; } ;;
       region) [[ "$value" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Enter a region code without whitespace.'; continue; } ;;

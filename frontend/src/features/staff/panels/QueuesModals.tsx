@@ -52,7 +52,7 @@ export function ReturnDueModal({
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Set due for request #${ph({ id: row.id })}` : t`Set due`} formId="return-due-form" pending={pending} submitLabel={t`Save due date`}>
       <form id="return-due-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => onSubmit({ returnDueAt: returnDueAt ? wallTimeToIso(returnDueAt, knownZone(timeZone)) ?? "" : "" }))}>
         <label className="grid gap-1 text-sm">
-          <span className="font-medium text-ink">{knownZone(timeZone) ? t`Return due date and time (space time, ${ph({ timeZone })})` : t`Return due date and time`}</span>
+          <span className="font-medium text-ink">{timeZone && knownZone(timeZone) ? t`Return due date and time (space time, ${ph({ timeZone })})` : t`Return due date and time`}</span>
           <input className="desk-input" type="datetime-local" value={returnDueAt} disabled={pending} onChange={(event) => { setReturnDueAt(event.target.value); setEdited(true); }} />
         </label>
         {notice && !edited ? <LiveStatus className="text-sm text-warn-ink">{returnDueNoticeText(notice, timeZone)}</LiveStatus> : null}

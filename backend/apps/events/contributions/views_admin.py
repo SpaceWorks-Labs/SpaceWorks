@@ -18,6 +18,15 @@ def require_person(request, event, model, pk):
     unit_scope.require(request.user, event.makerspace_id, member_id)
 
 
+def require_mentor(request, event, payload, shift_id=None):
+    """Newly chosen office-hours mentors come from the organiser's own unit; the one already set may stay."""
+    chosen = payload.get("mentor_assignment_id")
+    if chosen is None or shift_id and EventShift.objects.filter(
+            event_id=event.pk, pk=shift_id, mentor_assignment_id=chosen).exists():
+        return
+    require_person(request, event, EventRoleAssignment, chosen)
+
+
 class RolesView(AdminView):
     permission = "manage_team"
     feature = None
@@ -35,9 +44,11 @@ class RolesView(AdminView):
     @extend_schema(summary="Create an event contributor role",
                    request=AdminRoleSerializer, responses={201: RoleSerializer, **ERRORS})
     def post(self, request, pk):
-        self.event(request, pk)
-        result = management_workflow.save_role(actor=request.user, event_id=pk,
-            payload=self.input(request, AdminRoleSerializer))
+        event = self.event(request, pk)
+        payload = self.input(request, AdminRoleSerializer)
+        if payload.get("member_id") is not None:
+            unit_scope.require(request.user, event.makerspace_id, payload["member_id"])
+        result = management_workflow.save_role(actor=request.user, event_id=pk, payload=payload)
         return Response(projections.role(result.row), status=result.status)
 
 
@@ -143,9 +154,10 @@ class ShiftsView(AdminView):
     @extend_schema(summary="Create an event shift",
                    request=ShiftWriteSerializer, responses={201: ShiftSerializer, **ERRORS})
     def post(self, request, pk):
-        self.event(request, pk)
-        result = management_workflow.save_shift(actor=request.user, event_id=pk,
-            payload=self.input(request, ShiftWriteSerializer))
+        event = self.event(request, pk)
+        payload = self.input(request, ShiftWriteSerializer)
+        require_mentor(request, event, payload)
+        result = management_workflow.save_shift(actor=request.user, event_id=pk, payload=payload)
         return Response(projections.shift(result.row), status=result.status)
 
 
@@ -167,9 +179,10 @@ class ShiftDetailView(ShiftsView):
     @extend_schema(summary="Update an event shift",
                    request=ShiftWriteSerializer, responses={200: ShiftSerializer, **ERRORS})
     def patch(self, request, pk, shift_id):
-        self.event(request, pk)
-        result = management_workflow.save_shift(actor=request.user, event_id=pk, shift_id=shift_id,
-            payload=self.input(request, ShiftWriteSerializer))
+        event = self.event(request, pk)
+        payload = self.input(request, ShiftWriteSerializer)
+        require_mentor(request, event, payload, shift_id)
+        result = management_workflow.save_shift(actor=request.user, event_id=pk, shift_id=shift_id, payload=payload)
         return Response(projections.shift(result.row))
 
 

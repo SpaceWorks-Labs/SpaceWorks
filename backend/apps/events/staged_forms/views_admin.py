@@ -97,6 +97,9 @@ class StageActivateView(PrivateView):
                    responses={200: result.StageActivationPreview, 202: result.StageActivationResult, **s.ERRORS})
     def post(self, request, pk, stage_form_id):
         data = authorized_body(request, pk, "edit_details", s.StageActivationCommand)
+        allowed = unit_scope.allowed_ids(request.user, Event.objects.only("makerspace_id").get(pk=pk).makerspace_id)
+        if allowed is not None and not set(data["participant_ids"]) <= allowed:
+            raise NotFound()
         return Response(stage_workflow.request_activation(event_id=pk, actor=request.user,
             stage_form_id=stage_form_id, data=data), status=200 if data["preview"] else 202)
 

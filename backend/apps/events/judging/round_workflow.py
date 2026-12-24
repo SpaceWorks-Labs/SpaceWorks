@@ -99,13 +99,14 @@ def assign(event_id, round_id, *, actor, data):
                 raise Http404
             if len({j.member_id for j in judges}) != len(judges):
                 invalid(gettext("Each judge must be a distinct member."))
-            from .round_settings import fresh_eyes_blocked, panel_ids, random_plan
+            from .round_settings import fresh_eyes_blocked, panel_ids, random_plan, require_unit_judges
             panel = panel_ids(round)
             if panel is not None and not {j.role_assignment_id for j in judges} <= panel:
                 invalid(gettext("Assign only judges on this round's panel."))
             snapshots = [runtime().snapshot(pk) for pk in round.projects.values_list("snapshot_id", flat=True)]
             snapshots = [s for s in snapshots if s.current and s.eligible and s.event_id == event_id]
             previous = list(round.assignments.all())
+            require_unit_judges(actor, event, judges, (panel or set()) | {r.judge_role_assignment_id for r in previous})
             blocked = {(s.id, j.role_assignment_id) for s in snapshots for j in judges if not eligible(j, s, round)
                        or (values["strategy"] == "room" and j.room != s.room)}
             blocked |= fresh_eyes_blocked(round, snapshots, judges)

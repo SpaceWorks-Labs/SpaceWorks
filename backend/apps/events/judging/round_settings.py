@@ -8,17 +8,27 @@ from hashlib import sha256
 
 from django.http import Http404
 
+from apps.events import unit_scope
+
 from .assignment_planner import AssignmentPlan
 from .models_definitions import JudgingPanelSeat
 from .models_scoring import JudgeAssignment
 from .ports import runtime
 
 
-def replace_panel(event, round, judge_ids):
+def require_unit_judges(actor, event, judges, seated):
+    """An organiser limited to one unit adds their own unit's judges only; judges already seated may stay."""
+    for judge in judges:
+        if judge.role_assignment_id not in seated and judge.member_id != actor.pk:
+            unit_scope.require(actor, event.makerspace_id, judge.member_id)
+
+
+def replace_panel(event, round, judge_ids, *, actor):
     """Rewrite a draft round's panel. Every seat must be a judge role of this event."""
     judges = [runtime().judge(pk) for pk in judge_ids]
     if any(judge.event_id != event.pk for judge in judges):
         raise Http404
+    require_unit_judges(actor, event, judges, panel_ids(round) or set())
     JudgingPanelSeat.objects.filter(round=round).delete()
     for pk in sorted(judge_ids):
         JudgingPanelSeat.objects.create(round=round, judge_role_assignment_id=pk)

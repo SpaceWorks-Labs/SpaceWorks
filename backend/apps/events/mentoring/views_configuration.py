@@ -7,6 +7,7 @@ from apps.events.contributions.serializers import AggregateSerializer, ERRORS
 from .serializers_configuration import (MentorProfileWriteSerializer, MentorProfileSerializer,
     HelpTypeWriteSerializer, HelpTypeSerializer, ConflictWriteSerializer, MuteSerializer,
     NominationSerializer, RenewHelpSerializer, ConflictSerializer, MuteResultSerializer)
+from apps.events.contributions.models_roles import EventRoleAssignment
 from .models_queue import MentorProfile, EventHelpType
 from . import configuration_workflow as workflow, help_workflow, projections
 
@@ -82,6 +83,10 @@ class ConflictView(AdminView):
         if not policy.queue_manager(request.user, event):
             mentor, _ = policy.mentor_for(request.user, event, on_shift=False)
             rows = rows.filter(mentor=mentor)
+        else:  # another unit's mentor and the reason they gave stay with that unit; your own rows are yours
+            allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+            if allowed is not None:
+                rows = rows.filter(mentor__member_id__in={*allowed, request.user.pk})
         return paginated(request, rows.order_by("pk"), self.project)
 
     @staticmethod
@@ -91,8 +96,12 @@ class ConflictView(AdminView):
 
     @extend_schema(summary="Record or clear a mentor conflict", request=ConflictWriteSerializer, responses={200: ConflictSerializer, **ERRORS})
     def post(self, request, pk):
-        self.event(request, pk)
-        result = workflow.conflict(actor=request.user, event_id=pk, payload=self.input(request, ConflictWriteSerializer))
+        event = self.event(request, pk)
+        payload = self.input(request, ConflictWriteSerializer)
+        mentor = EventRoleAssignment.objects.filter(event=event, pk=payload["mentor_assignment_id"]).first()
+        if mentor is None or mentor.member_id != request.user.pk:
+            unit_scope.require(request.user, event.makerspace_id, mentor and mentor.member_id)
+        result = workflow.conflict(actor=request.user, event_id=pk, payload=payload)
         return Response(self.project(result.row))
 
 

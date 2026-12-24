@@ -57,7 +57,7 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
                 audit(event, actor, "definition_created", row, version=row.version)
             if panel is not None:
                 from .round_settings import replace_panel
-                replace_panel(event, row, panel)
+                replace_panel(event, row, panel, actor=actor)
             if criteria is not None:
                 row.criteria.all().delete()
                 for priority, criterion in enumerate(criteria):

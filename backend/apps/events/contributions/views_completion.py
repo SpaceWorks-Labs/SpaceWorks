@@ -7,6 +7,7 @@ from .api_common import AdminView, ProgrammeView, envelope
 from .serializers import CommandSerializer, RoleSerializer, AggregateSerializer, ERRORS
 from . import role_workflow, projections, requirements_workflow, admission_adapter
 from .models_roles import EventRoleAssignment
+from .views_admin import require_person
 
 
 class RoleReasonSerializer(CommandSerializer):
@@ -33,7 +34,7 @@ class RoleCompletionView(AdminView):
     @extend_schema(summary="Complete a contributor role",
                    request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = role_workflow.transition(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, RoleReasonSerializer), action=self.action)
         return Response(projections.role(result.row))
@@ -92,7 +93,7 @@ class RequirementOverrideView(AdminView):
                    request=requirements_workflow.RequirementOverrideSerializer,
                    responses={201: AggregateSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = requirements_workflow.override(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, requirements_workflow.RequirementOverrideSerializer))
         return Response({**envelope(result.row), "state": "recorded"}, status=result.status)
@@ -105,7 +106,7 @@ class ContributorAdmissionView(AdminView):
     @extend_schema(summary="Admit a contributor to the event",
                    request=AdmissionSerializer, responses={201: AdmissionResultSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = admission_adapter.admit(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, AdmissionSerializer))
         row = result.row
@@ -121,7 +122,7 @@ class RequirementCompletionView(AdminView):
                    request=requirements_workflow.RequirementCompletionSerializer,
                    responses={201: AggregateSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = requirements_workflow.complete(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, requirements_workflow.RequirementCompletionSerializer))
         return Response({**envelope(result.row), "state": "recorded"}, status=result.status)

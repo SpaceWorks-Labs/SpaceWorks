@@ -5,6 +5,7 @@ import { staffRequest, tenantPublicRequest } from "../../lib/api";
 import { accountStatusRefusal } from "../../lib/api/errors";
 import { Field } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
+import { CommitNumberBox } from "../../components/ui/CommitNumber";
 
 export type KitComponent = { key: string; label: string; quantity: number };
 /** `per_unit` and `item_id` (null for the box) come only with a kiosk return, to recount the kit for a part return. */
@@ -91,8 +92,8 @@ export function KitDefinitionEditor({ value, onChange }: { value: KitComponent[]
     {value.map((row) => <div key={row.key} className="grid gap-2 sm:grid-cols-[1fr_6rem_auto]">
       <label className="grid gap-1 text-sm">{t`Component name`}<input className="desk-input" maxLength={200} value={row.label}
         onChange={(event) => onChange(value.map((entry) => entry.key === row.key ? { ...entry, label: event.target.value } : entry))} /></label>
-      <label className="grid gap-1 text-sm">{t`Quantity`}<input className="desk-input" type="number" min="1" max="999" step="1" value={row.quantity}
-        onChange={(event) => onChange(value.map((entry) => entry.key === row.key ? { ...entry, quantity: Number(event.target.value) } : entry))} /></label>
+      <label className="grid gap-1 text-sm">{t`Quantity`}<CommitNumberBox live className="desk-input" min={1} max={999} value={row.quantity}
+        onCommit={next => onChange(value.map((entry) => entry.key === row.key ? { ...entry, quantity: next } : entry))} /></label>
       <button className="desk-button-danger self-end" type="button" onClick={() => onChange(value.filter((entry) => entry.key !== row.key))}>{t`Remove`}</button>
     </div>)}
     <button className="desk-button-ghost" type="button" disabled={value.length >= 50}

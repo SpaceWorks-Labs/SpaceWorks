@@ -1,17 +1,17 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { StructuredApiError } from "../../../lib/api";
 import type { AnalyticsScope } from "./analyticsApi";
 import { useWebTelemetry, type WebTelemetryConfig } from "./telemetryApi";
 import { TelemetryDetails } from "./TelemetryDetails";
 import { TelemetryProviderHelp } from "./TelemetryProviderHelp";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { hasBlankNumber } from "../../../components/ui/NumberInput";
+import { useServerDraft } from "../../../lib/useServerDraft";
 
 export function WebTelemetrySettings({ scope }: { scope: AnalyticsScope }) {
   const { query, save } = useWebTelemetry(scope);
-  const [draft, setDraft] = useState<WebTelemetryConfig | null>(null);
-  useEffect(() => { if (query.data) setDraft(structuredClone(query.data.config)); }, [query.data]);
+  const { value: draft, set: setDraft, saved } = useServerDraft<WebTelemetryConfig | null>(query.data?.config ?? null);
   if (query.isPending) return <LogoLoader label={t`Loading web telemetry settings…`} />;
   if (query.error || !draft) return <p role="alert">{t`Web telemetry settings could not load.`}</p>;
   const providers: Record<string, string> = {
@@ -37,7 +37,7 @@ export function WebTelemetrySettings({ scope }: { scope: AnalyticsScope }) {
     <label>{t`Replay project ID`}<input value={draft.replay.site_id} onChange={e => replay({ site_id: e.target.value })} /></label>
     <label>{t`Replay endpoint`}<input type="url" value={draft.replay.endpoint} onChange={e => replay({ endpoint: e.target.value })} /></label>
     <TelemetryDetails value={draft} onChange={setDraft} />
-    <button type="button" disabled={save.isPending} onClick={() => save.mutate(draft)}>{t`Save web telemetry`}</button>
+    <button type="button" disabled={save.isPending || hasBlankNumber(draft)} onClick={() => save.mutate(draft, { onSuccess: () => saved(draft) })}>{t`Save web telemetry`}</button>
     {save.error ? <p role="alert">{save.error instanceof StructuredApiError ? save.error.message : t`Could not save web telemetry settings.`}</p> : null}
     {save.isSuccess ? <LiveStatus>{t`Web telemetry settings saved.`}</LiveStatus> : null}
   </section>;

@@ -8,6 +8,7 @@ import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { deviceQueryKeys } from "../deviceQueryKeys";
 import { adapterErrorMessage } from "./machine/adapters/adapterCopy";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
   makerspaceId: number; onGrant: (grant: EnrollmentGrant) => void; onPendingChange?: (pending: boolean) => void;
@@ -69,7 +70,7 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
       <form onSubmit={e => { e.preventDefault(); action.mutate("save"); }}>
         <SettingsRow label={t`Name`} htmlFor="device-name"><input id="device-name" className="desk-input w-full" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></SettingsRow>
         <SettingsRow label={t`Offline threshold (seconds)`} htmlFor="device-threshold" helper={t`Space Works marks the device offline when a heartbeat is late by this amount.`}>
-          <input id="device-threshold" className="desk-input w-full" required type="number" min={1} max={604800} value={threshold} onChange={e => setThreshold(Number(e.target.value))} />
+          <NumberInput id="device-threshold" className="desk-input w-full" required min={1} max={604800} value={threshold} onChange={next => setThreshold(next)} />
         </SettingsRow>
         {dirty || action.isPending ? <SettingsActions onDiscard={() => { setName(device.name); setThreshold(device.offline_threshold_seconds); }} pending={action.isPending} /> : null}
       </form>

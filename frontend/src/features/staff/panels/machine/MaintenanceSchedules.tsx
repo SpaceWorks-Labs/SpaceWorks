@@ -15,6 +15,7 @@ import {
   type ScheduleInput,
 } from "./maintenanceApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { NumberInput } from "../../../../components/ui/NumberInput";
 
 const emptySchedule = (): ScheduleInput => ({
   description: "",
@@ -68,12 +69,12 @@ export function MaintenanceSchedules({
       </label>
       {/* persona-fx-machines F9: a usage-only schedule is judged by its meter, so no date inputs. */}
       {value.trigger !== "usage" ? <label className="eyebrow grid gap-1">
-        {t`Interval (days)`}<input
+        {t`Interval (days)`}<NumberInput
           className="desk-input"
-          type="number"
+         
           min={1}
           value={value.interval_days}
-          onChange={(event) => change({ ...value, interval_days: Number(event.target.value) })}
+          onChange={next => change({ ...value, interval_days: next })}
           required
           {...wire("interval_days").control}
         />{wire("interval_days").message}

@@ -10,6 +10,8 @@ import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { ConfirmDialog, ErrorText, PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
+import { NumberInput } from "../../components/ui/NumberInput";
 
 function itemName(line: KitLine, names: Record<number, string>) {
   return names[line.product_id] ?? t`Item #${ph({ productId: line.product_id })}`;
@@ -52,6 +54,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
   // screens-01a F22: opening another kit never drops lines someone is still typing.
   const [asking, setAsking] = useState<KitSummary | null>(null);
   const unsaved = canEdit && (selected ? loadedId === selected.id && (name !== selected.name || JSON.stringify(lines) !== JSON.stringify(detail.data?.lines ?? lines)) : Boolean(name.trim() || lines.length));
+  useUnsavedWork(unsaved);
   function edit(row: KitSummary) { setSelected(row); setName(row.name); setLines([]); setLoadedId(null); setReview(false); }
   if (denied || (list.isError && refused(list.error)) || (detail.isError && refused(detail.error))) return <LiveStatus>{t`Kits are unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-3"><h2 className="title-panel">{t`Equipment kits`}</h2>
@@ -68,7 +71,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
     {canEdit ? <fieldset disabled={busy || review} className="grid min-w-0 gap-2"><legend className="text-sm font-semibold text-ink">{selected ? t`Create a new version` : t`Create a kit`}</legend>
       <label className="grid gap-1 text-sm">{t`Name`}<input className="desk-input" value={name} onChange={event => setName(event.target.value)} /></label>
       <KitProductPicker tenant={tenant} scope={scope} lines={lines} onChange={setLines} onNamed={(id, productName) => setNames(current => ({ ...current, [id]: productName }))} />
-      {lines.map(line => <div key={line.product_id} className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">{t`Quantity for ${ph({ item: itemName(line, names) })}`}<input className="desk-input w-24" type="number" min="1" max="99" value={line.quantity_per_person} onChange={event => setLines(current => current.map(item => item.product_id === line.product_id ? { ...item, quantity_per_person: Number(event.target.value) } : item))} /></label><button type="button" className="desk-button-ghost" onClick={() => setLines(current => current.filter(item => item.product_id !== line.product_id))}>{t`Remove ${ph({ item: itemName(line, names) })}`}</button></div>)}
+      {lines.map(line => <div key={line.product_id} className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">{t`Quantity for ${ph({ item: itemName(line, names) })}`}<NumberInput className="desk-input w-24" min="1" max="99" value={line.quantity_per_person} onChange={next => setLines(current => current.map(item => item.product_id === line.product_id ? { ...item, quantity_per_person: next } : item))} /></label><button type="button" className="desk-button-ghost" onClick={() => setLines(current => current.filter(item => item.product_id !== line.product_id))}>{t`Remove ${ph({ item: itemName(line, names) })}`}</button></div>)}
       <button type="button" className="desk-button-primary w-fit" disabled={Boolean(selected && loadedId !== selected.id) || !name.trim() || !lines.length || lines.length > 50 || lines.some(line => !Number.isInteger(line.quantity_per_person) || line.quantity_per_person < 1 || line.quantity_per_person > 99)} onClick={() => void perform(() => selected ? createKitVersion(tenant, selected.id, selected.revision, name.trim(), lines) : createKit(tenant, name.trim(), lines))}>{t`Save kit`}</button>
     </fieldset> : null}
     <ConfirmDialog open={asking !== null} tone="danger" title={t`Discard the kit you are editing?`} message={t`The name and items you typed are not saved yet.`}

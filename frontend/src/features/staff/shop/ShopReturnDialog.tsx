@@ -6,6 +6,7 @@ import { staffShopError } from "./staffShopApi";
 import type { ReturnRow, ShopStaffOrder } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useOperationId } from "../eventProgramme/useOperationId";
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 
 type Row = { quantity: number; disposition: ReturnRow["disposition"] };
 
@@ -40,8 +41,8 @@ export function ShopReturnDialog({ open, onClose, order, pending, error, onSubmi
           <legend className="sr-only">{line.label}</legend>
           <p className="min-w-0 break-words"><span className="font-semibold">{line.label}</span>
             <span className="block text-sm text-muted">{left > 0 ? t`${left} can be returned` : t`Already returned`}</span></p>
-          <label className="grid gap-1 text-sm font-semibold">{t`Quantity`}<input className="desk-input min-h-11 w-24 font-normal" type="number" min={0} max={left} value={row.quantity}
-              onChange={event => set(line.id, { quantity: Math.max(0, Math.min(left, Number(event.target.value) || 0)) })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">{t`Quantity`}<CommitNumberBox live className="desk-input min-h-11 w-24 font-normal" min={0} max={left} value={row.quantity}
+              onCommit={quantity => set(line.id, { quantity })} /></label>
           <label className="grid gap-1 text-sm font-semibold">{t`Goes to`}<select className="desk-input min-h-11 font-normal" value={row.disposition}
               onChange={event => set(line.id, { disposition: event.target.value as Row["disposition"] })}>
               <option value="restock">{t`Back to stock`}</option><option value="write_off">{t`Write off`}</option></select></label>

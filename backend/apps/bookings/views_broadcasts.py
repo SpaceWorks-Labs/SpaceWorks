@@ -22,7 +22,8 @@ from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 DESCRIPTION = ("Requires live resource manage_reservations authority, bookings.broadcasts, notifications and email. "
-               "Verified account email only; membership consent, preferences, requester toggle, matrix and quiet hours apply.")
+               "Verified account email only; membership consent, preferences, requester toggle, matrix and quiet hours apply. "
+               "A sender limited to one unit reaches the bookers of that unit only, and queues only their own drafts.")
 
 
 def private_response(campaign, status=200):

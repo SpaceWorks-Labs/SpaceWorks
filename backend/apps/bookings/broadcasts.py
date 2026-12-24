@@ -5,9 +5,11 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import User
+from apps.accounts.rbac import Action
 from apps.integrations.broadcasts_registry import BroadcastAdapter, register
 from apps.integrations.broadcasts_templates import render
 from apps.makerspaces.guards import require_feature, require_module
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.platform import member_area_url
 from . import booking_authority
 from .booking_permissions import MANAGE_RESERVATIONS
@@ -33,9 +35,13 @@ def authorize(campaign, actor):
 
 
 def bookings(campaign):
-    return Booking.objects.filter(space_id=campaign.space_id, space__makerspace_id=campaign.makerspace_id,
+    rows = Booking.objects.filter(space_id=campaign.space_id, space__makerspace_id=campaign.makerspace_id,
         status__in=campaign.statuses, starts_at__gte=campaign.window_start,
         starts_at__lt=campaign.window_end, starts_at__gt=timezone.now(), member__isnull=False)
+    if campaign.created_by_id:  # decision 2301: a unit-limited sender reaches the bookers of their own unit only
+        rows = narrow_user_queryset(rows, campaign.created_by, campaign.makerspace_id, "member_id",
+                                    Action.MANAGE_BOOKINGS)
+    return rows
 
 
 def recipients(campaign):

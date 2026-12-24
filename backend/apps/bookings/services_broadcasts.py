@@ -7,12 +7,14 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
 
+from apps.accounts.rbac import Action
 from apps.audit.services import record
 from apps.core.lock_order import lock_domain_parent
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.integrations.broadcasts_templates import validate_strings
 from apps.integrations.broadcasts_worker import enqueue
 from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .broadcasts import PLACEHOLDERS, authorize
 from .models import BookableSpace
@@ -60,6 +62,9 @@ def change(campaign, actor, action):
     if action == "queue":
         if campaign.status != "draft" or campaign.window_end <= now:
             raise ValidationError(gettext("Only drafts with a future window can be queued."))
+        if campaign.created_by_id != actor.pk:
+            # The audience follows the author, so unit-limited staff send only what they wrote (decision 2301).
+            require_space_wide(actor, space.makerspace_id, Action.MANAGE_BOOKINGS)
         if BookingBroadcast.objects.filter(makerspace=space.makerspace,
                 queued_at__gte=now - timedelta(hours=1)).count() >= 10:
             raise Throttled(detail=gettext("Limit of 10 broadcasts per hour for this makerspace."))

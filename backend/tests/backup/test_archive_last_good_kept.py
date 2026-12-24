@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.backup import services_runs, storage
-from apps.backup.models import BackupArchive, PlatformBackupSettings
+from apps.backup.models import BackupArchive, MakerspaceRestoreOperation, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable
 from apps.backup.restore_services import request_restore
 from apps.backup.services import purge_expired_archives
@@ -25,6 +25,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_backup]
 def no_bytes(monkeypatch):
     for name in ("delete_archive", "delete_archive_prefix"):
         monkeypatch.setattr(storage, name, lambda _key: True)
+    monkeypatch.setattr(storage, "stream_verify", lambda _key, **_expected: None)
 
 
 def _space(slug):
@@ -68,6 +69,45 @@ def test_a_newer_good_archive_releases_the_old_one():
     _archive(space, days=0)
     assert purge_expired_archives() == 1
     assert not BackupArchive.objects.filter(pk=old.pk).exists()
+
+
+@pytest.mark.parametrize("error_code, later_restore, purged", [
+    ("integrity_check_failed", False, 0), ("objects_incomplete", False, 0), ("objects_incomplete", True, 1)])
+def test_the_safety_copy_of_a_failed_restore_does_not_replace_the_backup(error_code, later_restore, purged):
+    space, actor = _space("last-good-safety"), make_user("last-good-safety-admin")
+    old = _archive(space, days=40)
+    _archive(space, days=0, trigger="safety")
+    if error_code == "objects_incomplete":
+        _archive(space, days=0)  # even a new backup does not hold the files the restore still misses
+    now = timezone.now()
+    failed = {"makerspace": space, "archive": old, "requested_by": actor, "stage": "failed", "snapshot_at": now}
+    MakerspaceRestoreOperation.objects.create(**failed, error_code=error_code, applied_at=now - timedelta(hours=1))
+    if later_restore:
+        MakerspaceRestoreOperation.objects.create(**failed, error_code="live_drift", applied_at=now)
+    assert purge_expired_archives() == purged
+
+
+def test_a_damaged_newer_backup_releases_nothing_and_alerts_once(monkeypatch):
+    space = _space("last-good-damaged")
+    old, newer = _archive(space, days=40), _archive(space, days=0)
+
+    def unreachable(_key, **_expected):
+        raise storage.BackupStorageError("no answer")
+
+    monkeypatch.setattr(storage, "stream_verify", unreachable)
+    assert purge_expired_archives() == 0 and _opened() == 0
+
+    def damaged(_key, **_expected):
+        raise storage.BackupVerificationError("not the recorded digest")
+
+    monkeypatch.setattr(storage, "stream_verify", damaged)
+    for _run in range(2):
+        assert purge_expired_archives() == 0
+    assert _opened() == 1
+    newer.refresh_from_db()
+    assert newer.status == "failed"
+    raw, _until = issue_download_token(old, make_user("last-good-damaged-admin"))
+    assert raw  # the older one is the last good backup again
 
 
 def test_a_deleted_space_keeps_no_archive():

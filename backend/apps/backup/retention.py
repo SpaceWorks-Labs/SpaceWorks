@@ -47,11 +47,15 @@ def is_weekly_copy(archive, completed_at):
     )
 
 
+# These never replace a real backup. One extracted from a whole-platform backup holds OLD
+# data under today's date; one made before a restore holds the damage being repaired.
+STAND_INS = ("extracted", "safety")
+
+
 def superseded_archives(archives):
     """The good archives in ``archives`` that a newer good one of the same platform/space replaces.
 
-    A restore point extracted from a whole-platform backup holds OLD data under today's date,
-    so it never replaces a real backup. A deleted space has nothing left to protect.
+    A deleted space has nothing left to protect.
     """
     from apps.backup.models import BackupArchive
 
@@ -60,11 +64,24 @@ def superseded_archives(archives):
         models.Q(scope=BackupArchive.Scope.DEPLOYMENT) | models.Q(makerspace_id=outer("makerspace_id")))
     newer = good.filter(models.Q(completed_at__gt=outer("completed_at"))
                         | models.Q(completed_at=outer("completed_at"), pk__gt=outer("pk")))
-    extracted = models.Q(trigger=BackupArchive.Trigger.EXTRACTED)
+    stand_in = models.Q(trigger__in=STAND_INS)
     return archives.filter(status=BackupArchive.Status.AVAILABLE).filter(
         models.Q(scope=BackupArchive.Scope.MAKERSPACE, makerspace__isnull=True)
-        | models.Exists(newer.exclude(extracted))
-        | (extracted & (models.Exists(good.exclude(extracted)) | models.Exists(newer))))
+        | models.Exists(newer.exclude(stand_in))
+        | (stand_in & (models.Exists(good.exclude(stand_in)) | models.Exists(newer))))
+
+
+def replacements(archive):
+    """The archives ``superseded_archives`` counts against ``archive``, newest first."""
+    from apps.backup.models import BackupArchive
+
+    good = BackupArchive.objects.filter(
+        status=BackupArchive.Status.AVAILABLE, scope=archive.scope, makerspace_id=archive.makerspace_id,
+    ).exclude(pk=archive.pk).order_by("-completed_at", "-pk")
+    newer = models.Q(completed_at__gt=archive.completed_at) | models.Q(completed_at=archive.completed_at, pk__gt=archive.pk)
+    if archive.trigger in STAND_INS:
+        return good.filter(newer | ~models.Q(trigger__in=STAND_INS))
+    return good.filter(newer).exclude(trigger__in=STAND_INS)
 
 
 def is_usable(archive, now=None):

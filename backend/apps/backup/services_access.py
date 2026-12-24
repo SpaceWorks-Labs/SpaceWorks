@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.backup import storage
+from apps.backup.archive_integrity import replacement_is_intact
 from apps.backup.artifact_ledger import mark_managed_bytes_deleted
 from apps.backup.models import (
     BackupArchive, BackupArtifactLedger, MakerspaceRestoreOperation, RestoreOperation,
@@ -113,7 +114,18 @@ def purge_expired_archives(limit=100):
     pruning forever. Non-terminal rows are never pruned underneath a running build.
     """
     archives = _prunable_archives().order_by("expires_at", "pk")[:limit]
-    return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives"))
+    checked = {}
+    return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives")
+               if _may_go(archive, checked))
+
+
+def _may_go(archive, checked):
+    """Outside every lock: read the newer backup back before the older one is deleted."""
+    if archive.status != BackupArchive.Status.AVAILABLE or (
+        archive.scope == BackupArchive.Scope.MAKERSPACE and archive.makerspace_id is None
+    ):
+        return True
+    return replacement_is_intact(archive, checked)
 
 
 def archives_without_active_restores():
@@ -123,8 +135,14 @@ def archives_without_active_restores():
     pending_space_restore = MakerspaceRestoreOperation.objects.filter(archive_id=OuterRef("pk")).exclude(
         stage__in=MakerspaceRestoreOperation.TERMINAL,
     )
+    # Its file restore can still be repeated from this archive, until a newer restore starts.
+    newer_restore = MakerspaceRestoreOperation.objects.filter(
+        makerspace_id=OuterRef("makerspace_id"), applied_at__gt=OuterRef("applied_at"))
+    files_missing = MakerspaceRestoreOperation.objects.filter(
+        ~Exists(newer_restore), archive_id=OuterRef("pk"), stage=MakerspaceRestoreOperation.Stage.FAILED,
+        error_code="objects_incomplete")
     return BackupArchive.objects.filter(
-        ~Exists(pending_restore), ~Exists(pending_space_restore),
+        ~Exists(pending_restore), ~Exists(pending_space_restore), ~Exists(files_missing),
     )
 
 

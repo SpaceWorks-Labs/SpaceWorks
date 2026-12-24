@@ -124,6 +124,7 @@ def test_archive_retention_skips_a_requested_restore_and_prunes_once_after_abort
     _archive(status="available", completed_at=timezone.now(), expires_at=timezone.now() + timedelta(days=1))
     restore = _restore(archive)
     deletions = []
+    monkeypatch.setattr(backup_storage, "stream_verify", lambda key, **expected: None)
     monkeypatch.setattr(backup_storage, "delete_archive", lambda key: deletions.append(key) or True)
     monkeypatch.setattr(backup_storage, "delete_archive_prefix", lambda key: True)
 
@@ -146,6 +147,7 @@ def test_archive_prune_skips_an_archive_claimed_by_another_connection(monkeypatc
                        expires_at=timezone.now() - timedelta(seconds=1))
     _archive(status="available", completed_at=timezone.now(), expires_at=timezone.now() + timedelta(days=1))
     deleted = []
+    monkeypatch.setattr(backup_storage, "stream_verify", lambda key, **expected: None)
     monkeypatch.setattr(backup_storage, "delete_archive", lambda key: deleted.append(key) or True)
     monkeypatch.setattr(backup_storage, "delete_archive_prefix", lambda key: True)
     with closing(psycopg2.connect(**connection.get_connection_params())) as claimant, claimant.cursor() as cursor:

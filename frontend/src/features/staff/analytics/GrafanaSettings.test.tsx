@@ -63,6 +63,26 @@ describe("GrafanaSettings", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
+  it("names a row without its UID instead of dropping it on save (screens-04-r2 F7)", async () => {
+    mockApi("/admin/makerspaces/7/grafana");
+    const form = await openSettings({ kind: "space", makerspaceId: 7 });
+    const patches = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    fireEvent.click(screen.getByRole("button", { name: "Add Grafana dashboard" }));
+    fireEvent.change(screen.getByLabelText("Grafana dashboard 2 title"), { target: { value: "Loans" } });
+    fireEvent.submit(form);
+    expect(await screen.findByText("Enter this dashboard's UID, or remove the row.")).toBeVisible();
+    expect(screen.getByLabelText("Grafana dashboard 2 UID")).toHaveAccessibleDescription(/Enter this dashboard's UID/);
+    expect(patches()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Grafana dashboard 2 title"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Grafana dashboard 2 public access token"), { target: { value: "abc" } });
+    fireEvent.submit(form);
+    expect(screen.getByText("Enter this dashboard's UID, or remove the row.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Grafana dashboard 2 UID"), { target: { value: "loans" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(JSON.parse(String(patches()[0][1].body)).dashboards.map((row: { uid: string }) => row.uid)).toEqual(["inv", "loans"]);
+  });
+
   it("saves the dashboard tool choice through the Grafana connection", async () => {
     mockApi("/admin/makerspaces/7/grafana");
     await openSettings({ kind: "space", makerspaceId: 7 });

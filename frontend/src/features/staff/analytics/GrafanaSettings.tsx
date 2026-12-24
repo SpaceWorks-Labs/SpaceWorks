@@ -5,7 +5,7 @@ import { Callout, ErrorText } from "../../../components/ui";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { wireFieldErrors } from "../fieldErrorWiring";
 import type { AnalyticsScope } from "./analyticsApi";
-import { GrafanaDashboardsEditor } from "./GrafanaDashboardsEditor";
+import { GrafanaDashboardsEditor, lacksUid } from "./GrafanaDashboardsEditor";
 import { GrafanaTokenCard } from "./GrafanaTokenCard";
 import { GrafanaToolsCard } from "./GrafanaToolsCard";
 import { type GrafanaDashboardEntry, useGrafanaConnection, useGrafanaMutations } from "./grafanaApi";
@@ -32,6 +32,7 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const { value: orgId, set: setOrgId, reset: resetOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
   const { value: dashboards, set: setDashboards, reset: resetDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
   const [submittedRows, setSubmittedRows] = useState<number[]>([]);
+  const [incomplete, setIncomplete] = useState(false);
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (!connection.data || (connection.error instanceof StructuredApiError && connection.error.status < 500)) {
@@ -48,6 +49,10 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (update.isPending) return;
+    // A row with content but no UID would vanish on save: it is named instead, and nothing is sent.
+    const unfinished = dashboards.some(lacksUid);
+    setIncomplete(unfinished);
+    if (unfinished) { update.reset(); return; }
     const submitted = dashboards.flatMap((row, index) => row.uid.trim() ? [{ row, index }] : []);
     setSubmittedRows(submitted.map(({ index }) => index));
     update.mutate({
@@ -83,7 +88,7 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
         {orgError.message}
         <GrafanaDashboardsEditor rows={dashboards} disabled={update.isPending}
           error={error instanceof StructuredApiError && error.status === 400 ? error.body.dashboards : undefined}
-          message={placed.on("dashboards")} submittedRows={submittedRows} onChange={setDashboards}
+          message={placed.on("dashboards")} submittedRows={submittedRows} incomplete={incomplete} onChange={setDashboards}
           onRowsChanged={() => { if (placed.on("dashboards")) update.reset(); }} />
         <ErrorText message={placed.general}
           onRetry={error && retryable && failedPatch ? () => update.mutate(failedPatch) : undefined} />

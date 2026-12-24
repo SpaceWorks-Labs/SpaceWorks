@@ -8,14 +8,20 @@ import type { GrafanaDashboardEntry } from "./grafanaApi";
 
 const blank = (): GrafanaDashboardEntry => ({ uid: "", title: "", mode: "public", public_token: "" });
 
+/** A row somebody started without its UID; an untouched row may still be dropped on save. */
+export const lacksUid = (row: GrafanaDashboardEntry) =>
+  !row.uid.trim() && Boolean(row.title.trim() || (row.mode === "public" && row.public_token.trim()));
+
 /** The Grafana dashboards to list in the console: uid, title, how to show it, and the
  *  public dashboard access token when shown as a public dashboard. */
-export function GrafanaDashboardsEditor({ rows, disabled, error, message, submittedRows, onChange, onRowsChanged }: {
+export function GrafanaDashboardsEditor({ rows, disabled, error, message, submittedRows, incomplete = false, onChange, onRowsChanged }: {
   rows: GrafanaDashboardEntry[];
   disabled: boolean;
   error: unknown;
   message?: string;
   submittedRows: readonly number[];
+  /** The last save was stopped because a row has no UID. */
+  incomplete?: boolean;
   onChange: (rows: GrafanaDashboardEntry[]) => void;
   onRowsChanged: () => void;
 }) {
@@ -38,9 +44,10 @@ export function GrafanaDashboardsEditor({ rows, disabled, error, message, submit
       {rows.map((row, index) => {
         const validation = rowErrors[submittedRows.indexOf(index)];
         const shown = row.mode === "public" ? ["uid", "title", "mode", "public_token"] : ["uid", "title", "mode"];
+        const missingUid = incomplete && lacksUid(row);
         const errors = placeFieldErrors(isRowError(validation) && Object.keys(validation).length
           ? new StructuredApiError(400, validation) : null, shown);
-        const wire = wireFieldErrors(errors.on, `${errorIds}-${index}`);
+        const wire = wireFieldErrors(field => missingUid && field === "uid" ? t`Enter this dashboard's UID, or remove the row.` : errors.on(field), `${errorIds}-${index}`);
         const uid = wire("uid");
         const title = wire("title");
         const mode = wire("mode");

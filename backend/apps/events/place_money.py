@@ -96,7 +96,7 @@ def _own_charge(payment):
     return Refund.counted_total(payment) - hand + waiting, hand, lost
 
 
-def _as_charged(payment, price):
+def as_charged(payment, price):
     """A price of this charge with the tax that was added on top of it."""
     snapshot = getattr(payment, "tax_snapshot", None) or {}
     figures = snapshot.get("figures") or {}
@@ -123,6 +123,16 @@ def _disputed(payment, *, lost, own, rest, unknown):
     return ZERO, unknown + lost
 
 
+def place_charged(seat, payment):
+    """`(price, charged)` of one place of an order. A pass is already split from the charged amount."""
+    from .models import EventOrder
+    from .orders_settlement import place_share
+
+    share = place_share(seat, payment)
+    is_pass = getattr(seat.order, "kind", None) == EventOrder.Kind.PASS
+    return share, share if is_pass else as_charged(payment, share)
+
+
 def place_money(registration=None, *, seat=None):
     """`[ChargeMoney]`, the first ticket's charge first, then each paid change, oldest first. A charge
     that was never paid (free, waived, still open) holds nothing and is left out."""
@@ -131,7 +141,7 @@ def place_money(registration=None, *, seat=None):
     from .models import EventOrder
     from .orders_pricing import _registration_payment
     from .orders_returned import returned
-    from .orders_settlement import order_payment, place_share
+    from .orders_settlement import order_payment
     from .service_payments import registration_amount
 
     seat = seat or getattr(registration, "order_seat", None)
@@ -154,14 +164,12 @@ def place_money(registration=None, *, seat=None):
             continue
         unknown = ZERO
         if index == 0 and seat is not None:
-            # A pass is already split from the charged amount.
-            part = place_share(seat, payment)
-            price, part = part, part if getattr(seat.order, "kind", None) == EventOrder.Kind.PASS else _as_charged(payment, part)
+            price, part = place_charged(seat, payment)
             back = returned(seat.order, payment)
             hand, case, unknown = back.by_hand(seat.pk), back.of(seat.pk) - back.by_hand(seat.pk), back.unknown
             lost = _own_charge(payment)[2]
         else:
-            price, part = part, _as_charged(payment, part)
+            price, part = part, as_charged(payment, part)
             case, hand, lost = _own_charge(payment)
         standing = (open_items.outstanding(payment, recorded[payment.pk], seat if index == 0 else None)
                     if payment.pk in recorded else open_items.Standing())

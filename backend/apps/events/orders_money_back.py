@@ -53,9 +53,10 @@ def place_is_back(seat_id, back, shares, void, fee, *, partly):
 
 
 def _shares(order, payment):
-    from .orders_settlement import place_share
+    """What was charged for every place (tax included, as the money given back is), and the ended places."""
+    from .place_money import place_charged
     seats = list(order.seats.select_related("order", "line__order"))
-    return ({row.pk: place_share(row, payment) for row in seats},
+    return ({row.pk: place_charged(row, payment)[1] for row in seats},
             {row.pk for row in seats if row.status == EventOrderSeat.Status.VOID})
 
 

@@ -96,6 +96,7 @@ CORE_AUDIT_META_REFERENCES = _merge_references(
     _reference(
         R, "boxes.QrCode", ("asset.issued", "qr_id"),
         ("public_tool.checked_out", "qr_id"), ("public_tool.returned", "qr_id"),
+        ("qr.box_recoded", "qr_id"),
         ("qr.external_assigned", "qr_id"),
         ("inventory.asset_retired", "qr_id"),
     ),

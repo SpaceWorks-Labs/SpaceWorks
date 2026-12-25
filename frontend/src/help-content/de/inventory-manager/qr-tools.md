@@ -25,6 +25,8 @@ Um viele Artikel auf einmal zu beschriften, wähle sie im **Inventar** aus und d
 
 Ein widerrufenes Etikett funktioniert überall gleichzeitig nicht mehr.
 
+Bei einer Box geht es genauso: Öffne **Behälter**, wähle die Box und drücke **Neuen Code vergeben**, dann drucke ihr neues Etikett. Das alte Etikett bleibt widerrufen und sagt das auch, wenn es jemand scannt.
+
 ## Vorhandene Etiketten nutzen
 
 Wenn deine Werkzeuge schon eindeutige QR-Etiketten aus einem anderen System tragen, musst du sie nicht neu drucken.

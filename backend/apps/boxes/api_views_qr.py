@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +12,8 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.boxes.access import (
-    inventory_qr_codes, makerspace_for_action, qr_for_action, require_labelable_asset, scanned_qr_for_action,
+    inventory_qr_codes, makerspace_for_action, qr_for_action, refuse_revoked_label, require_labelable_asset,
+    scanned_qr_for_action,
 )
 from apps.boxes.api_views_eligibility import _allowed_scanner_actions
 from apps.boxes.scanner_active_loan import active_loan_payload
@@ -24,6 +25,7 @@ from apps.boxes.serializers import (
     CreateBoxQrSerializer,
     CreateToolQrSerializer,
     QrCodeSerializer,
+    QrLabelSerializer,
     QrRebindResultSerializer,
     QrRebindTargetSerializer,
     QrResolveResultSerializer,
@@ -33,7 +35,7 @@ from apps.boxes.serializers import (
     qr_target_payload,
 )
 from apps.boxes.rebind import rebind_qr_target
-from apps.boxes.services import revoke_qr_code
+from apps.boxes.services import label_box, revoke_qr_code
 from apps.boxes.services_scans import record_scan
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces.guards import require_module, require_module_locked
@@ -91,7 +93,7 @@ class CreateBoxQrView(QrPermissionMixin, APIView):
 class CreateToolQrView(QrPermissionMixin, APIView):
     @extend_schema(
         tags=["QR assets"],
-        summary="Create or reuse a QR code for a product or asset",
+        summary="Create or reuse a QR code for a product, asset or box",
         request=CreateToolQrSerializer,
         responses={201: QrCodeSerializer, **errors(400, 401, 403, 404, 423, e400="Invalid input or asset_retired.")},
     )
@@ -103,6 +105,9 @@ class CreateToolQrView(QrPermissionMixin, APIView):
         makerspace = makerspace_for_action(request.user, rbac.Action.MANAGE_QR, data["makerspace_id"])
         self._require_qr(request.user, makerspace.id)
         makerspace = require_module_locked(makerspace, "qr_management")
+        if data.get("box_id"):
+            box = get_object_or_404(Box.objects.select_for_update(), pk=data["box_id"], makerspace=makerspace)
+            return Response(QrCodeSerializer(label_box(request.user, box)).data, status=status.HTTP_201_CREATED)
         if data.get("asset_id"):
             target = get_object_or_404(
                 InventoryAsset.objects.select_for_update(), pk=data["asset_id"], makerspace=makerspace,
@@ -146,6 +151,7 @@ class QrScanView(QrPermissionMixin, APIView):
         serializer = QrScanSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        refuse_revoked_label(request.user, rbac.Action.MANAGE_QR, data, "qr_management")
         qr = scanned_qr_for_action(
             request.user, rbac.Action.MANAGE_QR, data["payload"], makerspace_id=data.get("makerspace_id"),
         )
@@ -184,7 +190,7 @@ class QrResolveView(QrPermissionMixin, APIView):
             "value stored as `QrCode.payload` (and `Box.code` for boxes), not a URL or JSON. "
             "A label printed outside SpaceWorks and registered as an external code resolves "
             "by its raw value (trimmed, case-sensitive); send `makerspace_id` so a value held "
-            "by several of your spaces is not ambiguous. An unknown value is a 404. "
+            "by several of your spaces is not ambiguous. An unknown value is a 404; qr_revoked for a revoked label. "
             "Resolving a QR atomically records an immutable scanner-lookup scan event and its audit entry. "
             "`active_loan` names the loan holding a scanned box or unit (reviewed), or the self-checkout or direct "
             "loan holding a scanned tool QR (`source`, `loan_id`), only for staff who may take returns in that space "
@@ -210,6 +216,7 @@ class QrResolveView(QrPermissionMixin, APIView):
         serializer = QrResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        refuse_revoked_label(request.user, rbac.Action.VIEW_INVENTORY, data, "scanner")
         codes = inventory_qr_codes().filter(status=QrCode.Status.ACTIVE)
         lookup = {"payload": data["payload"]}
         if "makerspace_id" in data:
@@ -222,12 +229,6 @@ class QrResolveView(QrPermissionMixin, APIView):
         )
         require_module(qr.makerspace, "scanner")
         return qr, qr_target_payload(qr)
-
-
-class QrLabelSerializer(serializers.Serializer):
-    payload = serializers.CharField()
-    svg = serializers.CharField(help_text="The printable label as an SVG document.")
-    target = serializers.DictField(help_text="What the QR points at: type, id and a label.")
 
 
 class QrPrintView(QrPermissionMixin, APIView):

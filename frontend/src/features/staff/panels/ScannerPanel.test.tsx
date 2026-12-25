@@ -121,7 +121,7 @@ it("creates a new item for an unrecognized code and links the code when it is sa
  fireEvent.click(screen.getByRole("button", { name: "Save item and link code" }));
  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/qr/external", { method: "POST", body: JSON.stringify({ makerspace_id: 7, value: "opaque-possession-token", create_product: { name: "Drill", total_quantity: 2, available_quantity: 2, tracking_mode: "quantity" } }) }));
  expect(await screen.findByText("Product: Drill")).toBeInTheDocument();
- expect(screen.getByText("Code linked.")).toBeInTheDocument();
+ expect(screen.getByText("Code linked.", { selector: "p" })).toBeInTheDocument();
 });
 
 it("links an unrecognized code to an existing item only after confirmation", async () => {
@@ -177,4 +177,15 @@ it("never offers registration to staff without QR management", async () => {
  expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeInTheDocument();
  expect(screen.queryByText("Not found.")).toBeNull();
  expect(screen.queryByText("This QR code isn't linked to anything yet")).not.toBeInTheDocument();
+});
+
+it("says that a label was revoked and never offers to link it (journeys-leads-2 L1)", async () => {
+ request.mockImplementation(async path => {
+  if (path === "/auth/me") return me(["manage_qr", "edit_inventory"]);
+  throw new StructuredApiError(404, { detail: "This label was revoked and no longer works.", code: "qr_revoked" });
+ });
+ renderPanel(["scanner", "qr_management"]);
+ scan();
+ expect(await screen.findByText("This label was revoked and no longer works.")).toBeInTheDocument();
+ expect(screen.queryByText("This QR code isn't linked to anything yet")).toBeNull();
 });

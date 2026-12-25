@@ -81,7 +81,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
     tabs={["contents", "history", "details"].map(key => ({ key, label: ({ contents: t`Contents`, history: t`History`, details: t`Details` } as Record<string, string>)[key], href: href(key) }))} activeTab={panel}
     main={<div className="grid gap-4">
       <ShowOnShelf makerspaceId={makerspaceId} targetType="box" targetId={container.id} />
-      {container.qr_code_id ? <ContainerQrLabel qrId={container.qr_code_id} label={container.label} /> : null}
+      <ContainerQrLabel container={container} makerspaceId={makerspaceId} />
       {panel === "details" ? (
         <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
           <label className="eyebrow grid min-w-0 gap-1"><span>{t`Label`}</span><input className="desk-input min-w-0" value={label} onChange={(event) => setLabel(event.target.value)} /></label>

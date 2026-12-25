@@ -30,7 +30,10 @@ const cases = {
     body: '{"count":50,"name_prefix":"Unit parent","print_batch_id":3}' }]],
   downloadZip: [["/admin/qr-print-batches/3/download", "qr-batch-3.zip"]],
   addContainer: [["/admin/qr-print-batches/3/items", { method: "POST", body: '{"qr_code_id":44,"label_text":"Red bin"}' }]],
+  replaceLabel: [["/admin/qr/tools", { method: "POST", body: '{"makerspace_id":7,"box_id":9}' }],
+    ["/admin/qr-print-batches/3/items", { method: "POST", body: '{"qr_code_id":9,"label_text":"Red bin"}' }]],
 } as const;
+const revoked = { id: 6, qr_code: null, label_text: "Red bin", target_type: "box", target_id: 9 };
 type Operation = keyof typeof cases;
 const discovered = [...source.matchAll(/const\s+(\w+)\s*=\s*useMutation\(/g)].map(match => match[1]);
 
@@ -96,7 +99,7 @@ for (const operation of discovered as Operation[]) {
       const transport = operation === "downloadZip" ? mocks.download : mocks.request;
       transport.mockImplementationOnce(() => deferred);
       mocks.request.mockResolvedValue({ id: 9 });
-      act(() => result.current[operation].mutate());
+      act(() => operation === "replaceLabel" ? result.current.replaceLabel.mutate(revoked) : result.current[operation].mutate());
       await waitFor(() => expect(result.current[operation].isPending).toBe(true));
       expect(invalidated).not.toHaveBeenCalled();
       const refusal = new Error("The QR print batch is disabled.");

@@ -142,10 +142,13 @@ class CreateToolQrSerializer(serializers.Serializer):
     makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    box_id = serializers.IntegerField(
+        required=False, min_value=1, max_value=9223372036854775807,
+        help_text="A box (container). One whose code was revoked gets a new code; the old code stays revoked.")
 
     def validate(self, attrs):
-        if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):
-            raise serializers.ValidationError(gettext("Provide exactly one of product_id or asset_id."))
+        if len([key for key in ("product_id", "asset_id", "box_id") if attrs.get(key)]) != 1:
+            raise serializers.ValidationError(gettext("Provide exactly one of product_id, asset_id or box_id."))
         return attrs
 
 
@@ -194,6 +197,12 @@ class QrResolveResultSerializer(serializers.Serializer):
     target = serializers.DictField()
     allowed_actions = serializers.ListField(child=serializers.CharField())
     active_loan = QrActiveLoanSerializer(allow_null=True, required=False)
+
+
+class QrLabelSerializer(serializers.Serializer):
+    payload = serializers.CharField()
+    svg = serializers.CharField(help_text="The printable label as an SVG document.")
+    target = serializers.DictField(help_text="What the QR points at: type, id and a label.")
 
 
 class QrRebindTargetSerializer(serializers.Serializer):

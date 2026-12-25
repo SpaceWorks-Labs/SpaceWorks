@@ -2,7 +2,7 @@
 
 from django.utils.translation import gettext
 
-from apps.boxes.access import inventory_qr_codes
+from apps.boxes.access import inventory_qr_codes, revoked_label_text
 from apps.boxes.models import Box, BoxScan, QrCode
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.hardware_requests.workflow_errors import BoxUnavailable, RequestValidationError
@@ -34,6 +34,13 @@ def active_public_container_loan_exists(box):
     return PublicToolLoan.objects.filter(
         makerspace_id=box.makerspace_id, container=box, status=PublicToolLoan.Status.CHECKED_OUT,
     ).exists()
+
+
+def unmatched_box_text(space_id, code, otherwise):
+    """A box code that names no box here: an old label of a box says that it was revoked (journeys-leads-2 L1)."""
+    old = inventory_qr_codes().filter(makerspace_id=space_id, payload=code, target_type=QrCode.TargetType.BOX,
+                                      status=QrCode.Status.REVOKED).exists()
+    return revoked_label_text() if old else otherwise
 
 
 def check_box_label(box):

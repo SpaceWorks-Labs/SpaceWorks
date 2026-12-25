@@ -1,6 +1,6 @@
 from django.http import Http404
 from django.utils.translation import gettext
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from apps.accounts.bare_lookup import get_or_bare_404
 
 from apps.accounts import rbac
@@ -49,6 +49,23 @@ def qr_for_action(user, action, **filters):
     if not queryset.filter(**filters).exists():
         _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
     return get_or_bare_404(queryset, **filters)
+
+
+def refuse_revoked_label(user, action, scan, module):
+    """Tell staff who may use this scanner that the label was revoked; anyone else gets the plain 404 later."""
+    revoked = rbac.scope_by_action(user, action, inventory_qr_codes()).filter(status=QrCode.Status.REVOKED)
+    if scan.get("makerspace_id") is None:
+        qr = revoked.filter(payload=normalize_scanned(scan["payload"])).first()
+    else:
+        qr = pick_scanned(revoked.filter(makerspace_id=scan["makerspace_id"]), scan["payload"])
+    if qr is not None:
+        from apps.makerspaces.guards import require_module
+        require_module(qr.makerspace_id, module)
+        raise NotFound(revoked_label_text(), code="qr_revoked")
+
+
+def revoked_label_text():
+    return gettext("This label was revoked and no longer works. Scan the new label, or print one under QR labels.")
 
 
 def scanned_qr_for_action(user, action, value, *, makerspace_id=None):

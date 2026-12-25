@@ -25,6 +25,8 @@ To label many items at once, select them in **Inventory** and press **Add to lab
 
 A revoked label stops working everywhere at once.
 
+A box works the same way: open **Containers**, choose the box and press **Give it a new code**, then print its new label. The old label stays revoked, and says so when someone scans it.
+
 ## Use labels you already have
 
 If your tools already carry unique QR labels from another system, you don't need to reprint them.

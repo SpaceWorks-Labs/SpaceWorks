@@ -227,7 +227,7 @@ WRITERS = (
     ('apps/hardware_requests/direct_loan_returns.py::return_direct_loan', '9ecee136519f194e490bd4204df5957d0988851ccab7cd47562fda2d4a9b371f'),
     ('apps/hardware_requests/direct_loan_workflow.py::issue_direct_loan', '3d3f0c380fc31eb3d5ceb6d4befd392522a44ac12b9cca0ea65469e75631e474'),
     ('apps/hardware_requests/handover_issue_helpers.py::record_issue_assets', 'acf98314dd3efd428c1eba04f9081aa935ac5647a029e4678907ec32fdf334fd'),
-    ('apps/hardware_requests/handover_workflow.py::assign_box', 'd3506c28d4a0901543b06cbd68fcbedabc115b3d3005dbd9f5596933afd94a9e'),
+    ('apps/hardware_requests/handover_workflow.py::assign_box', 'c1c5a6c83204f6280c04b15189977278a06c639f8489d75b406e08ba1d3f50a7'),
     ('apps/hardware_requests/handover_workflow.py::issue_request', 'c7fb939093f84067bed75420c9719ff69ed8a5c55023f040913a1076aa8ddd88'),
     ('apps/hardware_requests/handover_workflow.py::set_return_due', '8815c4e6a7131dc573237e7a693a8c289ac7c2b261a4be00c1868253bf69ab94'),
     ('apps/hardware_requests/kiosk_online_commands.py::execute', 'e0b902e4104293bd5f1dc1e1867fb946414b496a23f70e67ebc64b0e02af10de'),
@@ -260,5 +260,6 @@ WRITERS = (
     ('apps/hardware_requests/replay_prepare.py::prepare', '3ec09b57b5727367332226e221d850532c9fe7e36cd39b22c31a56a39ea7300d'),
     ('apps/hardware_requests/replay_recovery_service.py::resolve_replay', 'ee83da6418dda944e6f6e96f7205a64c1f955c898fa5d816d1ed2e5bbd81ad02'),
     ('apps/hardware_requests/request_lifecycle.py::_close', 'a4c79dce148535d71205efad9c164cf4ca1440cc3a80f5b588d6045895c8ce18'),
-    ('apps/events/orders_seating.py::mark', 'b56355e12ef32cfb92eb731cfc51aa8d0f8ee9b99b27efbba397f41a18047660'),
+    ('apps/events/orders_seating.py::mark', '18140041d74ec0779e920418a39a65dae301142983aa1b7b6329f88933fa19a0'),
+    ('apps/boxes/services.py::label_box', '81aafc912cd94b61a926cffcca95c24276abbc22d6a67c440c36f9ce3df5c0d3'),
 )

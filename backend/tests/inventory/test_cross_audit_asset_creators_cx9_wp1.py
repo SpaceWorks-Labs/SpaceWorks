@@ -79,7 +79,8 @@ def test_scanner_refuses_unusable_payload_without_scan_audit_or_quantity_write(n
     with no_domain_writes():
         response = client.post(reverse(route), {"makerspace_id": space.pk, "payload": payload,
                                                 "context": "issue"}, format="json")
-    assert response_pair(response) == (404, "not_found")
+    # A revoked label says so to staff of its space (journeys-leads-2 L1).
+    assert response_pair(response) == (404, "qr_revoked" if target == "revoked" else "not_found")
     assert snapshot() == before
 
 

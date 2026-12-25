@@ -107,7 +107,7 @@ WRITERS = (
     ('apps/boxes/api_views_external.py::_create_asset', '5023e59c313972e890b1774cb49b7a5d0ecb50a57c50294c689884f8b2e06d07'),
     ('apps/boxes/api_views_external.py::_create_product', 'b8203709bb8a7ac9394832b8e3b84f7bf2948178397212b5fedf93db6ea76683'),
     ('apps/boxes/api_views_qr.py::CreateBoxQrView.post', 'd779037edb1b8182de8f52acfb3bfded8485fa84c54f5e517e7313de7ba2dda4'),
-    ('apps/boxes/api_views_qr.py::CreateToolQrView.post', '8ff174d9f670c018315ade2c7db7a9466aa1314904ebcd59df117ada22f82de8'),
+    ('apps/boxes/api_views_qr.py::CreateToolQrView.post', 'dfd2c1583c26b6370a23c2cb8324cdd701d86c7b8f61b7e74ddd90b6f67b2dd4'),
     ('apps/boxes/asset_rebind.py::move_asset_across_makerspaces', '9207015b6444ff1a1cceef3f3890277cd271eb8222a05068b9bfe8efef8d05a9'),
     ('apps/boxes/external_qr.py::assign_external_qr', 'e39805f35e2032281779d67f392f9fb5969acb026e34c946458237e1d39f0939'),
     ('apps/boxes/rebind.py::_rename_target', 'c08933667523bac52fea9bc051eea63bb25294d13c34bc3ed209fb72ba0398bb'),

@@ -61,6 +61,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
             <button className="desk-button w-fit" type="button" disabled={!hasBatch || !container || addContainer.isPending} onClick={() => addContainer.mutate()}>
               {addContainer.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add container label`}
             </button>
+            {container && !container.qr_code_id ? <p className="text-xs text-muted">{t`The old code of this container was revoked. Adding its label gives it a new code.`}</p> : null}
             {addContainer.isError ? <ErrorText message={addContainer.error.message} /> : null}
           </div> : <ProductPicker products={productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual")}
             value={productId} disabled={!hasBatch || !products.isSuccess} onChange={selectProduct} />}
@@ -136,12 +137,11 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
 
 /** A label whose code was revoked: it says so in words, and a new code can take its place. */
 function RevokedLabel({ item, draft, pending, error, onReplace }: { item: BatchItem; draft: boolean; pending: boolean; error?: string; onReplace: () => void }) {
-  const canReplace = draft && item.target_type !== "box";
   return <div className="grid min-h-32 place-content-center justify-items-center gap-2 rounded-md border border-dashed border-line p-2">
     <StatusPill label={t`Revoked`} tone="danger" />
     <p className="text-xs text-muted">{!draft ? t`This batch was already printed. Put the new label in a new batch.`
-      : canReplace ? t`This label is not printed.` : t`This label is not printed. Once the container has a new code, add its label again.`}</p>
-    {canReplace ? <button type="button" className="desk-button" disabled={pending} aria-label={t`Replace the label of ${ph({ label: item.label_text })}`} onClick={onReplace}>{t`Replace`}</button> : null}
+      : t`This label is not printed.`}</p>
+    {draft ? <button type="button" className="desk-button" disabled={pending} aria-label={t`Replace the label of ${ph({ label: item.label_text })}`} onClick={onReplace}>{t`Replace`}</button> : null}
     <ErrorText message={error} />
   </div>;
 }

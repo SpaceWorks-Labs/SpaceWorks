@@ -145,7 +145,7 @@ def test_scan_status_census_never_records_a_revoked_label(native, operation, sta
     before = rows()
     response = send(client, operation[1], reverse(operation[0]), {
         "makerspace_id": space.pk, "payload": qr.payload, "context": "return"})
-    assert response_pair(response) == ((404, "not_found") if status == "revoked" else (
+    assert response_pair(response) == ((404, "qr_revoked") if status == "revoked" else (
         201 if operation[0] == "qr-scan" else 200, None))
     if status == "revoked":
         assert rows() == before

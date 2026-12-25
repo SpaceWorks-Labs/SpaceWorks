@@ -17,6 +17,7 @@ from apps.hardware_requests.handover_boxes import (
     check_box_label,
     lock_issue_box,
     require_reviewed_box_free,
+    unmatched_box_text,
 )
 from apps.hardware_requests.handover_issue_helpers import prepare_issue, record_issue_assets
 from apps.hardware_requests.due_policy import effective_due
@@ -55,7 +56,8 @@ def assign_box(actor, request, box_code):
             is_active=True,
         ).first()
         if box is None:
-            raise BoxValidationError(gettext("Unknown or inactive box."))
+            raise BoxValidationError(unmatched_box_text(
+                locked.makerspace_id, box_code, gettext("Unknown or inactive box.")))
 
         check_box_label(box)
         require_reviewed_box_free(box, excluding=locked.pk)

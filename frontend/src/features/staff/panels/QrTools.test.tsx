@@ -127,9 +127,12 @@ it("shows a revoked label in words and swaps in a new code", async () => {
     { id: 1, qr_code: null, label_text: "Screws", target_type: "product", target_id: 1 },
     { id: 2, qr_code: null, label_text: "Red bin", target_type: "box", target_id: 9 },
   ];
-  request.mockImplementation(async (path: string) => {
-    if (path === "/admin/qr/tools") return { id: 81 };
-    if (path.endsWith("/items")) { items = [{ ...items[0], qr_code: { id: 81 } }, items[1]]; return { id: 1 }; }
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/admin/qr/tools") return { id: JSON.parse(String(init?.body)).box_id === 9 ? 82 : 81 };
+    if (path.endsWith("/items")) {
+      const { qr_code_id: id } = JSON.parse(String(init?.body));
+      items = items.map((item, index) => index === id - 81 ? { ...item, qr_code: { id } } : item); return { id: 1 };
+    }
     if (path.endsWith("/print")) return { payload: "x", svg: "<svg/>" };
     return path === "/admin/qr-print-batches/3" ? { id: 3, title: "Workshop labels", status: "draft", items } : { results: [] };
   });
@@ -138,12 +141,15 @@ it("shows a revoked label in words and swaps in a new code", async () => {
   expect(await screen.findAllByText("Revoked")).toHaveLength(2);
   expect(screen.getByText("2 labels were revoked and are not printed.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Download all (ZIP)" })).toHaveAttribute("aria-disabled", "true");
-  expect(screen.queryByRole("button", { name: "Replace the label of Red bin" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Replace the label of Screws" }));
   expect(await screen.findByRole("img", { name: "Screws QR" })).toBeVisible();
   expect(request).toHaveBeenCalledWith("/admin/qr-print-batches/3/items", expect.objectContaining({ method: "POST",
     body: JSON.stringify({ qr_code_id: 81, label_text: "Screws" }) }));
   expect(screen.getByText("1 label was revoked and is not printed.")).toBeVisible();
+  // L1: a box gets a new code the same way.
+  fireEvent.click(screen.getByRole("button", { name: "Replace the label of Red bin" }));
+  expect(await screen.findByRole("img", { name: "Red bin QR" })).toBeVisible();
+  expect(request).toHaveBeenCalledWith("/admin/qr/tools", { method: "POST", body: JSON.stringify({ makerspace_id: 7, box_id: 9 }) });
 });
 
 it("does not offer a swap in a batch that was printed", async () => {

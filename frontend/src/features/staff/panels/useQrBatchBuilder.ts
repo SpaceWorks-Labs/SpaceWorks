@@ -13,6 +13,9 @@ type AssetRow = { id: number; asset_tag: string; serial_number: string; status: 
 type Batch = { id: number; title: string; status: string; created_at: string };
 /** `qr_code` is null once the code was revoked: that label is never printed. */
 export type BatchItem = { id: number; qr_code: QrCode | null; label_text: string; target_type: string; target_id: number };
+/** A box whose code was revoked gets a new one; the old code stays revoked (journeys-leads-2 L1). */
+export const newBoxCode = (makerspaceId: number, boxId: number) => staffRequest<QrCode>("/admin/qr/tools",
+  { method: "POST", body: JSON.stringify({ makerspace_id: makerspaceId, box_id: boxId }) });
 type BatchDetail = Batch & { items: BatchItem[] };
 
 export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
@@ -102,10 +105,10 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   // Container (box) labels join a batch by the box's active QR (persona-fx-lending F2).
   const addContainer = useMutation({
     mutationFn: async () => {
-      if (!container?.qr_code_id) throw new Error(t`This container has no active QR label.`);
-      await addItem(container.qr_code_id, container.label);
+      if (!container) return;
+      await addItem(container.qr_code_id ?? (await newBoxCode(makerspace.id, container.id)).id, container.label);
     },
-    onSuccess: refreshBatch,
+    onSuccess: () => { invalidateQrViews(queryClient, makerspace.id); refreshBatch(); },
   });
   const reprintAsset = useMutation({
     mutationFn: async () => {
@@ -129,6 +132,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
     mutationFn: async (item: BatchItem) => {
       const qr = item.target_type === "asset"
         ? await staffRequest<QrCode>(`/admin/assets/${item.target_id}/qr`, { method: "POST", body: JSON.stringify({}) })
+        : item.target_type === "box" ? await newBoxCode(makerspace.id, item.target_id)
         : await staffRequest<QrCode>("/admin/qr/tools", { method: "POST",
           body: JSON.stringify({ makerspace_id: makerspace.id, product_id: item.target_id }) });
       await addItem(qr.id, item.label_text);

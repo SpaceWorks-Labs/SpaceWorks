@@ -168,7 +168,7 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
     setSuccessNote(null);
     resolve.mutate(value, {
       onError: (error) => {
-        if (error instanceof StructuredApiError && error.status === 404 && !isSurfaceOff(error)) setUnknownValue(value.trim());
+        if (error instanceof StructuredApiError && error.status === 404 && error.code !== "qr_revoked" && !isSurfaceOff(error)) setUnknownValue(value.trim());
       },
     });
   };

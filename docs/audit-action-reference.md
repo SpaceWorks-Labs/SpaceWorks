@@ -1606,6 +1606,7 @@ wrapper actions that show a label built from the key. 739 of them show their met
 | `push.device_registered` | Push device registered | Withheld |
 | `qr.asset_created` | Asset QR code created | None declared |
 | `qr.box_created` | Qr box created | None declared |
+| `qr.box_recoded` | Container got a new QR code | Reviewed fields only |
 | `qr.external_assigned` | External QR code linked | Reviewed fields only |
 | `qr.rebound` | Qr rebound | Withheld |
 | `qr.revoked` | Qr revoked | None declared |

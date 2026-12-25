@@ -134,18 +134,19 @@ describe("one-space backup and restore", () => {
   it("lists payments, shop items and counts that the restore changes", async () => {
     flow({ preview: { ...PREVIEW, seats_reopened: 2, archive_references_cleared: { "a.B.c": 1 }, archive_rows_skipped: { "a.D": 4 },
       not_in_backup: [{ label: "events.EventStageForm", name: "Stage forms", live: 3 }],
-      payments_without_subject: { count: 1, rows: [{ kind: "Event", name: "Workshop", person: "Ada", amount: "5.00", currency: "usd", status: "paid", outcome: "removed" }] },
+      payments_without_subject: { count: 2, rows: [{ kind: "Laser job", name: "Sign", person: "Bo", amount: "7.00", currency: "usd", status: "paid", outcome: "refunded" }, { kind: "Event", name: "Workshop", person: "Ada", amount: "5.00", currency: "usd", status: "paid", outcome: "removed" }] },
       variants_unlinked: [{ pk: 1, name: "Filament - 1 kg", held: 2 }],
       shop_counts_to_check: [{ pk: 3, name: "Glue - big", items: ["PLA", "Tape"] }],
-      tickets_cancelled: [{ pk: 4, name: "Welding", person: "Mira" }],
+      tickets_cancelled: [{ pk: 4, kind: "Booking", name: "Welding", person: "Mira" }],
       promo_uses_kept: [{ pk: 5, name: "Open day", backup: 0, uses: 1, limit: 1 }],
       broadcasts_cancelled: [{ pk: 6, name: "Laser night", written_at: "", backup: "sending", now: "sent" }],
       shop_sales_reapplied: [{ pk: 1, name: "Screws", backup: 3, change: -5, after: 0, missing: 2 }] } });
     expect(await screen.findByText(/Workshop · Ada .*removed by the restore/)).toBeVisible();
     expect(screen.getByText(/Filament - 1 kg \(2 held/)).toBeVisible();
     expect(screen.getByText(/Screws: 3 in the backup → 0\. .*: 2/)).toBeVisible();
+    expect(screen.getByText(/Laser job · Sign · Bo .*was refunded, or has a refund waiting, and comes back as paid/)).toBeVisible();
     // B16-r3: what stays decides about what comes back, and each case is named.
-    for (const line of ["Glue - big: PLA, Tape", "Welding · Mira", "Open day: 1 of 1 used (0 in the backup)", "Laser night"])
+    for (const line of ["Glue - big: PLA, Tape", "Booking · Welding · Mira", "Open day: 1 of 1 used (0 in the backup)", "Laser night"])
       expect(screen.getByText(line)).toBeVisible();
     expect(screen.getByText(/1 come back without that link, 4 do not come back/)).toBeVisible();
     expect(screen.getByText(/open to be filled again: 2/)).toBeVisible();

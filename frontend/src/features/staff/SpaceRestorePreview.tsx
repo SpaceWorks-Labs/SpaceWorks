@@ -42,7 +42,8 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
       <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
       <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
         {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
-          ? t`removed by the restore` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
+          ? t`removed by the restore` : row.outcome === "refunded"
+            ? t`was refunded, or has a refund waiting, and comes back as paid` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
     {preview.seats_reopened ? <p>{t`Paid event places without their registration, open to be filled again: ${ph({ seats: preview.seats_reopened })}.`}</p> : null}
     {preview.variants_unlinked?.length ? <div><p>{t`Shop items that lose their stock link, because the stock is newer than the backup:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.variants_unlinked.map(row => <li key={row.pk} className="break-words">{row.held
@@ -53,8 +54,8 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
         : t`${ph({ name: row.name })}: ${ph({ backup: row.backup })} in the backup → ${ph({ after: row.after })}`}</li>)}</ul></div> : null}
     {preview.shop_counts_to_check?.length ? <div><p>{t`Shop items whose stock link changed after the backup. Their later sales are not taken off; count this stock by hand:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.shop_counts_to_check.map(row => <li key={row.pk} className="break-words">{row.name}: {row.items.join(", ")}</li>)}</ul></div> : null}
-    {preview.tickets_cancelled?.length ? <div><p>{t`Tickets cancelled after the backup, which stay cancelled. Nobody is told or refunded again:`}</p>
-      <ul className="grid list-disc gap-1 ps-5">{preview.tickets_cancelled.map(row => <li key={row.pk} className="break-words">{[row.name, row.person || `#${row.pk}`].filter(Boolean).join(" · ")}</li>)}</ul></div> : null}
+    {preview.tickets_cancelled?.length ? <div><p>{t`Ended after the backup with their money given back or a refund waiting. They stay ended, and nobody is told or refunded again:`}</p>
+      <ul className="grid list-disc gap-1 ps-5">{preview.tickets_cancelled.map(row => <li key={`${row.kind}-${row.pk}`} className="break-words">{[row.kind, row.name, row.person || `#${row.pk}`].filter(Boolean).join(" · ")}</li>)}</ul></div> : null}
     {preview.promo_uses_kept?.length ? <div><p>{t`Promo codes that keep their present number of uses. Raise the limit if uses by registrations this restore removes should be free again:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.promo_uses_kept.map(row => <li key={row.pk} className="break-words tabular-nums">{t`${ph({ name: row.name })}: ${ph({ uses: row.uses })} of ${ph({ limit: row.limit })} used (${ph({ backup: row.backup })} in the backup)`}</li>)}</ul></div> : null}
     {preview.broadcasts_cancelled?.length ? <div><p>{t`Messages that may already have been sent come back as cancelled. Write a new one if somebody still has to get it:`}</p>

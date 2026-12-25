@@ -25,15 +25,15 @@ export type SpaceRestorePreview = {
   inbound_relinked: number;
   /** Kept payments whose subject goes, or comes back as it was before the money moved. */
   payments_without_subject: { count: number; rows: Array<{ kind: string; name: string; person: string; amount: string;
-    currency: string; status: string; outcome: "removed" | "older" }> };
+    currency: string; status: string; outcome: "removed" | "older" | "refunded" }> };
   seats_reopened: number;
   variants_unlinked: Array<{ pk: number; name: string; held: number }>;
   shop_sales_reapplied: Array<{ pk: number; name: string; backup: number; change: number; after: number; missing: number }>;
   /** Shop items linked or unlinked since the backup: staff count these stock items by hand. */
   shop_counts_to_check: Array<{ pk: number; name: string; items: string[] }>;
-  /** Tickets given up since, which stay cancelled although the backup shows them as valid. */
+  /** Tickets, passes, bookings, memberships and loans ended since; they stay ended although the backup shows them as valid. */
   /** `person` is empty for a guest, whose name is stored sealed. */
-  tickets_cancelled: Array<{ pk: number; name: string; person: string }>;
+  tickets_cancelled: Array<{ pk: number; kind?: string; name: string; person: string }>;
   promo_uses_kept: Array<{ pk: number; name: string; backup: number; uses: number; limit: number }>;
   /** Messages that were waiting or being sent at the backup; they come back cancelled. */
   broadcasts_cancelled: Array<{ pk: number; name: string; written_at: string; backup: string; now: string }>;

@@ -41,6 +41,12 @@ describe("MemberRenewalPanel", () => {
     expect(await screen.findByText("Complete your details to renew.")).toBeVisible();
   });
 
+  it("sends a member without an application to staff instead of a form (persona-fx-membership-r2 F4)", async () => {
+    show({ ...base, waiting_for: "you", ask_staff: true });
+    expect(await screen.findByText("Ask staff to renew your membership.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Confirm my details" })).toBeNull();
+  });
+
   it("shows the hand-payment instructions only while a charge is pending", async () => {
     const { container } = show({ ...base, payment_mode: "hand_only", payment_instructions: "UPI maker@bank", renewal_payment_id: 9 });
     expect(await screen.findByText("UPI maker@bank")).toBeVisible();

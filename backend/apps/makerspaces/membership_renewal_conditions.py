@@ -20,6 +20,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.local_time import to_local
+from apps.makerspaces.membership_renewal_photo import apply_renewal_photo, presign_photo  # noqa: F401 - re-export
 
 HELD_APPROVAL, HELD_REASK = "approval", "reask"
 HELD_DETAILS = "details"  # join package (decision 10): a newly required question is unanswered
@@ -141,21 +142,34 @@ def current_term(membership):
             .order_by("-ends_at", "-pk").first())
 
 
+def renewal_ahead(membership, term):
+    """No renewal follows a term whose member cancelled it, or whose plan is never followed by another term."""
+    return membership.renewal_cancelled_at is None and term.plan.renews
+
+
 def reask_pending(membership, now):
     """Is this member's own re-confirmation what an upcoming renewal still waits for?"""
     term = current_term(membership)
-    if term is None or term.renewal_reasked_at is not None:
+    if term is None or term.renewal_reasked_at is not None or not renewal_ahead(membership, term):
         return False
     plan = term.plan
     return (plan.renewal_reask_answers or plan.renewal_reask_photo) and (
         term.ends_at - now <= timedelta(days=max(plan.renewal_open_days or 0, 14)))
 
 
-def _admission_row(membership):
+def _applications(membership):
     from apps.makerspaces.models import MembershipRequest
-    return (MembershipRequest.objects.select_for_update().filter(
-        makerspace_id=membership.makerspace_id, user_id=membership.user_id, state="active", admission_managed=True,
-    ).order_by("-decided_at", "-pk").first())
+    return MembershipRequest.objects.filter(
+        makerspace_id=membership.makerspace_id, user_id=membership.user_id, state="active", admission_managed=True)
+
+
+def _admission_row(membership):
+    return _applications(membership).select_for_update().order_by("-decided_at", "-pk").first()
+
+
+def has_application(membership):
+    """An imported member has none, so there is nothing they could confirm: staff open their next term."""
+    return _applications(membership).exists()
 
 
 def renewal_status(membership):
@@ -167,8 +181,11 @@ def renewal_status(membership):
     if term is None:
         return None
     plan, space = term.plan, membership.makerspace
-    open_ask = term.renewal_reasked_at is None
-    reason = hold_reason(term)
+    ahead = renewal_ahead(membership, term)
+    asked = ahead and term.renewal_reasked_at is None and (plan.renewal_reask_answers or plan.renewal_reask_photo)
+    ask_staff = bool(asked and not has_application(membership))
+    open_ask = bool(asked and not ask_staff)
+    reason = hold_reason(term) if ahead else None
     schema = None
     if plan.renewal_reask_answers and open_ask:
         schema = public_schema(application_schema_for(space, plan_policy(space, plan, settings_for(space))))
@@ -176,9 +193,10 @@ def renewal_status(membership):
     mode = mode_of(plan)
     return {
         "term_id": term.pk, "plan_name": plan.name, "ends_at": term.ends_at,
-        "target_plan_name": target_plan(term).name,
+        "target_plan_name": target_plan(term).name if ahead else plan.name,
         "waiting_for": {HELD_APPROVAL: "staff_approval", HELD_REASK: "you", HELD_DETAILS: "you"}.get(reason),
         "details_incomplete": reason == HELD_DETAILS,
+        "ask_staff": ask_staff,
         "asks_answers": plan.renewal_reask_answers and open_ask,
         "asks_photo": plan.renewal_reask_photo and open_ask,
         "application_schema": schema,
@@ -246,54 +264,3 @@ def confirm_renewal(user, membership, *, answers=None, photo=None):
                      meta={"membership_id": locked.pk, "term_id": term.pk,
                            "answers": bool(wants_answers), "photo": bool(photo)})
     return term
-
-
-def apply_renewal_photo(membership_id, user):
-    """REVIEW-960 F7: the re-asked photo becomes the member's card photo (replacing the old one, consent was
-    given with the upload). With no card yet it stays staged and `apply_join_photo` uses it at card issue. A
-    storage failure is logged and leaves the staged reference for a retry; it never undoes the renewal."""
-    import logging
-    from apps.core.lock_order import lock_makerspace
-    from apps.makerspaces import member_card_storage, membership_join_fields as join_fields
-    from apps.makerspaces.models import MakerspaceMembership, MemberCard
-    membership = MakerspaceMembership.objects.filter(pk=membership_id, user=user).first()
-    card = MemberCard.objects.filter(membership=membership, revoked_at__isnull=True).select_related(
-        "membership", "makerspace").first() if membership else None
-    if card is None:
-        return False
-    try:
-        with transaction.atomic():
-            lock_makerspace(membership.makerspace_id, role="write", no_key=True)
-            row = _admission_row(membership)
-            photo = join_fields.stored(row).get("photo") if row is not None else None
-            if not photo or photo.get("applied"):
-                return False
-            member_card_storage.finalize_photo(
-                user, card, object_key=photo["object_key"], content_type=photo["content_type"], consent=True,
-                consent_version=photo.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION),
-                consent_locale=photo.get("consent_locale", ""))
-            values = join_fields.stored(row)
-            values["photo"] = {**photo, "applied": True}
-            join_fields._save(row, values, actor=user)
-    except Exception:  # noqa: BLE001 -- a card photo must never undo a renewal
-        logging.getLogger(__name__).warning("membership_renewal_photo_failed", extra={"membership_id": membership_id},
-                                            exc_info=True)
-        return False
-    return True
-
-
-def presign_photo(space, content_type, size=None):
-    """A staging-only upload URL for the renewal photo (same bucket, MIME and size bounds as card photos)."""
-    from django.conf import settings
-    from apps.evidence import storage
-    from apps.makerspaces import member_card_storage
-    from apps.maker_formats import normalise_declared_mime
-    content_type = normalise_declared_mime(content_type)
-    if content_type not in settings.EVIDENCE_ALLOWED_MIME:
-        raise ValidationError({"content_type": gettext("Unsupported image type.")})
-    from apps.makerspaces.limits import check_upload_headroom
-    check_upload_headroom(space)
-    final_key = member_card_storage._final_key(space.pk)
-    return {"object_key": final_key, "content_type": content_type,
-            **storage.presigned_upload(final_key, content_type, max_bytes=member_card_storage.photo_max_bytes(),
-                                       **({"exact_bytes": size} if size is not None else {}))}

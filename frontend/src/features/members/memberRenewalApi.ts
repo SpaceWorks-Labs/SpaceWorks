@@ -14,6 +14,8 @@ export type RenewalStatus = {
   ends_at: string;
   target_plan_name: string;
   waiting_for: "staff_approval" | "you" | null;
+  /** The plan asks for details but no application is on file: only staff can renew this membership. */
+  ask_staff?: boolean;
   asks_answers: boolean;
   asks_photo: boolean;
   /** Join package (decision 10): a required question on the join form has no answer yet. */

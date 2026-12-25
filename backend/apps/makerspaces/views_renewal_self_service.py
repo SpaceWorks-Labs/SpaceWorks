@@ -25,6 +25,8 @@ STATUS = inline_serializer("MemberRenewalStatus", {
     "asks_answers": serializers.BooleanField(), "asks_photo": serializers.BooleanField(),
     "details_incomplete": serializers.BooleanField(
         help_text="A required question on the join form has no answer yet; complete your details first."),
+    "ask_staff": serializers.BooleanField(
+        help_text="The plan asks for details but no application is on file: only staff can renew this membership."),
     "application_schema": serializers.JSONField(allow_null=True),
     "payment_mode": serializers.ChoiceField(choices=["free", "online_or_hand", "hand_only"]),
     "payment_instructions": serializers.CharField(allow_blank=True),

@@ -38,7 +38,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
   const hand = data.payment_mode === "hand_only" && data.payment_instructions && data.renewal_payment_id !== null;
   const into = data.target_plan_name !== data.plan_name;
   const asks = data.asks_answers || data.asks_photo;
-  if (!hand && !into && !asks && !data.waiting_for && !data.details_incomplete) return null;
+  if (!hand && !into && !asks && !data.ask_staff && !data.waiting_for && !data.details_incomplete) return null;
   const submit = () => {
     if (send.isPending) return;
     const next = data.asks_answers ? validateCustomAnswers(data.application_schema, answers) : {};
@@ -54,6 +54,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
   ]);
   return <section className="grid gap-3" aria-label={t`Your renewal`}>
     {data.waiting_for === "staff_approval" ? <Callout size="panel" tone="warn" lead={t`Your renewal is waiting for the team.`} body={t`They approve each renewal of ${ph({ planName: data.plan_name })}. You will be told when it opens.`} /> : null}
+    {data.ask_staff ? <Callout size="panel" tone="warn" lead={t`Ask staff to renew your membership.`} body={t`They will open your next term.`} /> : null}
     {data.details_incomplete ? <Callout size="panel" tone="warn" lead={t`Complete your details to renew.`} body={t`Your renewal opens once the details your makerspace asks for are on file.`} /> : null}
     {into ? <p className="text-sm text-muted">{t`When you renew, you move from ${ph({ planName: data.plan_name })} to ${ph({ targetPlanName: data.target_plan_name })}.`}</p> : null}
     {hand ? <div className="rounded-md border border-line p-3"><h3 className="font-semibold">{t`How to pay`}</h3>

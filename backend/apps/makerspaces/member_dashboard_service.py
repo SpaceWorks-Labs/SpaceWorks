@@ -222,13 +222,18 @@ def notices(membership, activity):
             "body": gettext("You cannot borrow or check in until the current waiver is accepted."),
         })
     feed.extend(_term_notices(activity.get("membership_term"), now))
-    from apps.makerspaces.membership_renewal_conditions import reask_pending
+    from apps.makerspaces.membership_renewal_conditions import has_application, reask_pending
     if reask_pending(membership, now):
         feed.append({
             "level": "warning",
             "event": "renewal_reask_pending",
             "title": gettext("Confirm your details to renew"),
             "body": gettext("Open Account, then Membership, and confirm them so your renewal can open."),
+        } if has_application(membership) else {
+            "level": "warning",
+            "event": "renewal_reask_pending",
+            "title": gettext("Your membership ends soon"),
+            "body": gettext("Ask staff to renew your membership."),
         })
     from apps.makerspaces.membership_renewal_credit import has_pending_review
     if has_pending_review(membership):

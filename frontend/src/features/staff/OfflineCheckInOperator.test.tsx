@@ -7,11 +7,11 @@ import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInO
 import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 // The encrypted store is covered by its own tests; here it is a plain in-memory map keyed by scope.
-const { store, record, elsewhere } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 } }));
+const { store, record, elsewhere, fails } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 }, fails: { prune: false, remove: false, load: false } }));
 vi.mock("./eventCheckInOfflineStore", async () => ({
   ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
-  pruneExpiredOfflineStates: async () => undefined,
-  loadOfflineState: async (scope: string) => store.get(scope) ?? null,
+  pruneExpiredOfflineStates: async () => { if (fails.prune) throw new DOMException("full", "QuotaExceededError"); },
+  loadOfflineState: async (scope: string) => { if (fails.load) throw new Error("unreadable"); return store.get(scope) ?? null; },
   saveOfflineRoster: async (scope: string, roster: OfflineRoster, isCurrent: () => boolean) => { if (!isCurrent()) return null; const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
   queueOfflineCheckIn: async (scope: string, op: QueuedCheckIn) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, operations: [...s.operations, op] }; store.set(scope, n); return n; },
   queueBadgeReceipt: async (scope: string, receipt: unknown) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, badgeReceipts: [...(s.badgeReceipts ?? []), receipt] }; store.set(scope, n); return n; },
@@ -22,6 +22,7 @@ vi.mock("./eventCheckInOfflineStore", async () => ({
   wipeOfflineScopes: async () => undefined,
   wipeOfflineState: async (scope: string) => { store.delete(scope); },
   removeOfflineNames: async (scope: string) => {
+    if (fails.remove) throw new DOMException("full", "QuotaExceededError");
     const s = store.get(scope) as OfflineCheckInState | undefined;
     if (!s?.operations.length) store.delete(scope); else store.set(scope, { ...s, namesRemoved: true, roster: { ...s.roster, registrations: [] } }); },
   noteConflicts: async (scope: string) => { const s = store.get(scope) as OfflineCheckInState; if (s.namesRemoved && !s.operations.length) store.delete(scope); else store.set(scope, { ...s, conflicts: [] }); },
@@ -61,7 +62,7 @@ async function scan(value: string) {
 const setOnline = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value });
 
 beforeEach(() => {
-  elsewhere.count = 0; store.clear(); record.mockReset(); setOnline(true);
+  elsewhere.count = 0; Object.assign(fails, { prune: false, remove: false, load: false }); store.clear(); record.mockReset(); setOnline(true);
   download = vi.fn(async () => roster());
   synchronize = vi.fn(async (): Promise<SyncResponse> => ({ recorded_at: "2026-11-02T00:00:00Z", results: [] }));
 });
@@ -497,4 +498,40 @@ it("shows the station's own words instead of the server's, also in the kept reco
   expect(await screen.findByRole("alert")).toHaveTextContent("plain words for send");
   expect(screen.getByText("The server refused the last attempt: plain words for send")).toBeInTheDocument();
   expect(screen.queryByText(/Invalid station session/)).toBeNull();
+});
+
+describe("a clean-up that fails is said, and hides nothing (screens-01b-r4 F1)", () => {
+  const op: QueuedCheckIn = { operation_id: "left", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T10:00:00Z" };
+  const NAMES = /^Attendee names from offline check-in are still on this device/;
+  const NOTHING = "No attendee data is stored on this device.";
+
+  it("still shows the unsent check-in with Synchronize when names could not be removed", async () => {
+    fails.prune = true;
+    seed({ operations: [op] }, { expires_at: "2026-11-02T00:00:00Z" });
+    await mount();
+    expect(await screen.findByText(NAMES)).toBeVisible();
+    expect(screen.getByText("1 record on this device has not been sent yet.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Synchronize" })).toBeEnabled();
+  });
+  it("never says that nothing is stored while another event's names are still here", async () => {
+    fails.prune = true;
+    await mount();
+    expect(await screen.findByText(NAMES)).toBeVisible();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+  });
+  it("says so with offline check-in switched off too, and offers no scanning", async () => {
+    fails.remove = true;
+    seed();
+    await mount({ switchedOff: true });
+    expect(await screen.findByText(NAMES)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Scan offline" })).toBeNull();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+  });
+  it("says that the stored check-ins could not be read, not that there are none", async () => {
+    fails.load = true;
+    await mount({ autoDownload: true });
+    expect(await screen.findByText("The check-ins stored on this device could not be read. Reload the page to try again.")).toBeVisible();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(download).not.toHaveBeenCalled();
+  });
 });

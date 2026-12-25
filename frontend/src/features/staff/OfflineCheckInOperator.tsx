@@ -33,6 +33,8 @@ import {
   wipeOfflineState,
   type OfflineCheckInState,
 } from "./eventCheckInOfflineStore";
+import { hasLeftovers, withoutNames } from "./eventCheckInOfflineRecords";
+import { namesStillHere } from "./offlineAttendeeCleanup";
 import { RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -70,6 +72,7 @@ export function OfflineCheckInOperator({
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageProblem, setStorageProblem] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [autoAttempted, setAutoAttempted] = useState(false);
   // False until the stored state has been read once: auto-download must not mistake "not loaded yet" for "nothing stored".
@@ -89,11 +92,18 @@ export function OfflineCheckInOperator({
     ? offlineAccountScope(resourceScope) === scope : mounted.current, [resourceScope, scope]);
 
   const refresh = useCallback(async () => {
-    await pruneExpiredOfflineStates();
-    if (switchedOff) { setResolved(null); setScanning(false); await removeOfflineNames(scope); }
-    setState(await loadOfflineState(scope));
-    setLoaded(true);
-    setOthers(await countUnsentOfOtherAccounts(scope));
+    // A clean-up that fails is said on screen and never hides what is still stored (screens-01b-r4 F1).
+    let problem: string | null = null;
+    const namesStay = () => { problem = namesStillHere(); };
+    await pruneExpiredOfflineStates().catch(namesStay);
+    if (switchedOff) { setResolved(null); setScanning(false); await removeOfflineNames(scope).catch(namesStay); }
+    try {
+      const stored = await loadOfflineState(scope);
+      setState(!switchedOff || !stored ? stored : hasLeftovers(stored) ? withoutNames(stored) : null);
+      setLoaded(true);
+      setOthers(await countUnsentOfOtherAccounts(scope));
+    } catch { problem = t`The check-ins stored on this device could not be read. Reload the page to try again.`; }
+    setStorageProblem(problem);
   }, [scope, switchedOff]);
 
   const downloadNow = useCallback(async () => {
@@ -245,7 +255,7 @@ export function OfflineCheckInOperator({
   const unsent = unsentCount(state);
   const sendOnly = state !== null && isSendOnly(state);
   const tooLate = state !== null && isPastSyncDeadline(state);
-  if (switchedOff && !state && !others) return null;
+  if (switchedOff && !state && !others && !storageProblem) return null;
   return <section className="mt-3 rounded-lg border border-line bg-panel p-3" aria-labelledby={`${scope}-offline-title`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h4 id={`${scope}-offline-title`} className="font-semibold text-ink">{t`Offline-ready check-in`}</h4><p className="text-xs text-muted">{online ? t`Online · attendee names are encrypted on this device.` : t`Offline · attendee names are encrypted on this device.`}</p></div>
@@ -262,7 +272,8 @@ export function OfflineCheckInOperator({
       </div>
       <p aria-live="polite" className="sr-only">{plural(ph({ queuedCount: state.operations.length }), { one: "# queued check-in.", other: "# queued check-ins." })} {plural(ph({ conflictCount: state.conflicts.length }), { one: "# conflict.", other: "# conflicts." })}</p>
       {state.conflicts.length ? <RefusedCheckIns conflicts={state.conflicts} onNoted={() => { void noted(); }} /> : null}
-    </div> : <p className="mt-3 text-sm text-muted">{t`No attendee data is stored on this device.`}</p>}
+    </div> : storageProblem ? null : <p className="mt-3 text-sm text-muted">{t`No attendee data is stored on this device.`}</p>}
+    {storageProblem ? <p className="mt-3 text-sm text-danger" role="alert">{storageProblem}</p> : null}
     {others ? <p className="mt-3 rounded-md border border-warn bg-warn-soft p-2 text-sm text-warn-ink">{plural(ph({ othersCount: others }), {
       one: "# check-in recorded under another account is still on this device. Sign in with that account to send it.",
       other: "# check-ins recorded under another account are still on this device. Sign in with that account to send them." })}</p> : null}

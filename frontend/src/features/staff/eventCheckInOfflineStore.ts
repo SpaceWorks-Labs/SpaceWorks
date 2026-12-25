@@ -95,7 +95,8 @@ export async function loadOfflineState(scope: string): Promise<OfflineCheckInSta
   return withDatabase(async db => {
     const state = await assemble(db, await readRecords(db, scope));
     if (state && !isSendOnly(state)) return state;
-    await dropNames(db, scope);
+    // Names that cannot be removed must not hide the unsent work beside them; the clean-up before this reports them.
+    await dropNames(db, scope).catch(() => undefined);
     return await leftovers(db, scope) ?? await adoptUnsent(db, scope);
   });
 }

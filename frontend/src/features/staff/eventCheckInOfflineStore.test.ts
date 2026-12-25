@@ -235,6 +235,17 @@ describe("names always leave, unsent work never does (screens-01b-r3)", () => {
     expect((await everything()).join()).not.toContain("Person");
     expect(await ids(session("one", 7))).toEqual(["old"]);
   });
+  it("names that cannot be removed do not hide the unsent check-in beside them (screens-01b-r4 F1)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2999-01-02T00:00:00Z") });
+    try {
+      await storeOneRecord(session("one"));
+      fillStorage();
+      await expect(pruneExpiredOfflineStates()).rejects.toThrow();
+      const state = await loadOfflineState(session("one"));
+      expect(state?.operations).toEqual([op("old")]);
+      expect(JSON.stringify(state)).not.toContain("Person");
+    } finally { vi.useRealTimers(); }
+  });
   it("the app start splits a record from the version before, so a later sign-out needs no room (F2)", async () => {
     await storeOneRecord(session("one"));
     await pruneExpiredOfflineStates();

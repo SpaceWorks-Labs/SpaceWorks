@@ -3,6 +3,9 @@ import { toast, toastStore } from "../../components/ui/toastStore";
 import { offlineSessionPrefix, type SessionContext } from "../../lib/api/sessionContext";
 import { wipeOfflineScopes } from "./eventCheckInOfflineStore";
 
+export const namesStillHere = () =>
+  t`Attendee names from offline check-in are still on this device because they could not be removed. Sign in and sign out again before someone else uses it.`;
+
 let told: number | undefined;
 
 /**
@@ -13,6 +16,6 @@ export async function clearOfflineAttendees(context: SessionContext) {
   try { await wipeOfflineScopes(offlineSessionPrefix(context)); }
   catch {
     if (toastStore.snapshot().some(row => row.id === told)) return;
-    told = toast(t`Attendee names from offline check-in are still on this device because they could not be removed. Sign in and sign out again before someone else uses it.`, { tone: "error" });
+    told = toast(namesStillHere(), { tone: "error" });
   }
 }

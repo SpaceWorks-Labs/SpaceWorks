@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
+import { formInstant, formTime, twiceThatNight } from "./clockChange";
 import { EventTimeInput } from "./EventTimeInput";
 import { isoToWallTime } from "../../lib/format";
 
@@ -20,6 +21,17 @@ it("reads and shows the event's clock, not the browser's", () => {
   expect(onIso).toHaveBeenLastCalledWith(null);
   expect(screen.getByText(/Asia\/Kolkata/)).toBeInTheDocument();
 });
+
+it.each([["Europe/Berlin", "2027-10-31T00:30:00.000Z", "2027-10-31T01:30:00.000Z"], ["Australia/Lord_Howe", "2027-04-03T14:45:00.000Z", "2027-04-03T15:15:00.000Z"]])(
+  "says which of the two is saved when an hour comes twice in %s", (timeZone, first, second) => {
+    expect(twiceThatNight(first, timeZone)).toBe("first");
+    expect(twiceThatNight(second, timeZone)).toBe("second");
+    expect(twiceThatNight("2027-10-20T10:30:00.000Z", timeZone)).toBeNull();
+    expect(formInstant(formTime(second, timeZone), timeZone)).toBe(second);
+    expect(formTime(first, timeZone)).toBe(isoToWallTime(first, timeZone));
+    render(<EventTimeInput label="Closes" timeZone={timeZone} value={first} onChange={() => undefined} />);
+    expect(screen.getByText(/comes twice that night; the first one is saved\./)).toBeInTheDocument();
+  });
 
 it("keeps a year that is being typed", () => {
   render(<Host start={null} onIso={() => undefined} />);

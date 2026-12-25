@@ -77,6 +77,26 @@ describe("the event's own times", () => {
     type("Starts", "2027-03-28T04:30");
     expect(screen.queryByText(/does not exist/)).toBeNull();
   });
+
+  it("says that the first one is saved when the typed hour comes twice (screens-01a-r3 F3)", () => {
+    wrap(<Form zone="Europe/Berlin" />);
+    type("Starts", "2027-10-31T02:30");
+    expect(screen.getByText("Event time (Europe/Berlin). This time comes twice that night; the first one is saved.")).toBeVisible();
+    expect(payloadFor(latest).starts_at).toBe("2027-10-31T00:30:00.000Z");
+    type("Starts", "2027-10-31T03:30");
+    expect(screen.queryByText(/comes twice/)).toBeNull();
+  });
+
+  it("a stored second hour stays the second until it is typed over", () => {
+    const stored = valuesFor({ title: "Night", description: "", location: "", tags: [], timezone_name: "Europe/Berlin",
+      starts_at: "2027-10-31T01:30:00Z", ends_at: "2027-10-31T05:00:00Z", registration_cutoff_at: null } as unknown as StaffEvent);
+    expect(payloadFor(stored)).toMatchObject({ starts_at: "2027-10-31T01:30:00.000Z", ends_at: "2027-10-31T05:00:00.000Z" });
+    wrap(<Form zone="Europe/Berlin" initial={stored} />);
+    expect(screen.getByLabelText("Starts")).toHaveValue("2027-10-31T02:30");
+    expect(screen.getByText(/comes twice that night; the second one is saved/)).toBeVisible();
+    type("Starts", "2027-10-31T02:45");
+    expect(payloadFor(latest).starts_at).toBe("2027-10-31T00:45:00.000Z");
+  });
 });
 
 describe("changing the zone", () => {
@@ -100,6 +120,25 @@ describe("changing the zone", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep the moment" }));
     expect(latest).toMatchObject({ timezone_name: "Asia/Kolkata", starts_at: "2027-01-15T22:30", ends_at: "2027-01-16T00:30", registration_cutoff_at: "2027-01-15T14:30" });
     expect(payloadFor(latest).starts_at).toBe("2027-01-15T17:00:00.000Z");
+  });
+
+  it.each([["2027-10-31T05:30", "2027-10-31T00:00:00.000Z"], ["2027-10-31T06:00", "2027-10-31T00:30:00.000Z"], ["2027-10-31T07:00", "2027-10-31T01:30:00.000Z"]])(
+    "keeps the moment of %s in Kolkata when Berlin's hour comes twice (screens-01a-r3 F3)", (starts_at, instant) => {
+      wrap(<Form zone="Asia/Kolkata" canEditSchedule={false} initial={{ starts_at, ends_at: "2027-10-31T12:00" }} />);
+      expect(payloadFor(latest).starts_at).toBe(instant);
+      pickZone("Europe/Berlin");
+      fireEvent.click(screen.getByRole("button", { name: "Keep the moment" }));
+      expect(payloadFor(latest)).toMatchObject({ timezone_name: "Europe/Berlin", starts_at: instant, ends_at: "2027-10-31T06:30:00.000Z" });
+      pickZone("Asia/Kolkata");
+      fireEvent.click(screen.getByRole("button", { name: "Keep the moment" }));
+      expect(latest.starts_at).toBe(starts_at);
+    });
+
+  it("keeping the hours of a stored second hour keeps the hours", () => {
+    wrap(<Form zone="Europe/Berlin" initial={{ starts_at: "2027-10-31T01:30:00.000Z", ends_at: "2027-10-31T07:00" }} />);
+    pickZone("Asia/Kolkata");
+    fireEvent.click(screen.getByRole("button", { name: "Keep the hours" }));
+    expect(latest.starts_at).toBe("2027-10-31T02:30");
   });
 
   it("does not ask before a time is typed", () => {

@@ -39,7 +39,7 @@ import { toast } from "../../components/ui/toastStore";
 import { EventInsightsCard, spaceInsightsPath } from "./eventProgramme/EventInsightsCard";
 import { guestCounts } from "./guestCounts";
 import { EventTimeZone } from "../events/EventTimeInput";
-import { wallTimeToIso } from "../../lib/format";
+import { formInstant } from "../events/clockChange";
 
 export { EventDrawer };
 
@@ -179,7 +179,7 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
     back={{ label: t`All events`, onClick: () => setCreating(false) }} cancel={{ label: t`Cancel`, onClick: () => setCreating(false) }}
     form={<EventTimeZone.Provider value={newValues.timezone_name}><div data-create-event>{creationMode === "single" ? <><EventFields layout="split" organizationAudienceEnabled={organizationAudience} onlineEnabled={enabledFeatures.includes("events.online_delivery")} values={newValues} setValues={(next) => { if (next.registration_audience !== newValues.registration_audience) setAudienceEdited(true); setValues(next); }}
         moreExtras={<EventPartnersSection values={partners} setValues={setPartners} hostId={makerspaceId} audienceSelected={newValues.registration_audience === "participating_organizations"} />} />
-        {creationMode === "single" && enabledModules.includes("bookings") ? <div className="mt-4"><EventRoomStep makerspaceId={makerspaceId} start={wallTimeToIso(newValues.starts_at, newValues.timezone_name) ?? ""} end={wallTimeToIso(newValues.ends_at, newValues.timezone_name) ?? ""} capacity={Number(newValues.capacity) || 0} value={room} onChange={setRoom} /></div> : null}</>
+        {creationMode === "single" && enabledModules.includes("bookings") ? <div className="mt-4"><EventRoomStep makerspaceId={makerspaceId} start={formInstant(newValues.starts_at, newValues.timezone_name) ?? ""} end={formInstant(newValues.ends_at, newValues.timezone_name) ?? ""} capacity={Number(newValues.capacity) || 0} value={room} onChange={setRoom} /></div> : null}</>
       : <EventSeriesFields organizationAudienceEnabled={organizationAudience} values={newSeriesValues} error={createSeries.error} setValues={(next) => { if (next.registration_audience !== newSeriesValues.registration_audience) setSeriesAudienceEdited(true); setSeriesValues(next); }} />}
       {createErrorText ? <p className="mt-3 text-sm text-danger" role="alert">{createErrorText}</p> : null}</div></EventTimeZone.Provider>}
     preview={{ label: t`Event preview`, content: <EventCreatePreview values={creationMode === "single" ? newValues : newSeriesValues} currency={spaceCurrency.data?.default_currency ?? events.data?.results[0]?.currency} /> }}

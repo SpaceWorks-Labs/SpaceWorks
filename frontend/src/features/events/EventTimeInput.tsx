@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { createContext, useContext, useState, type ChangeEvent } from "react";
 import { Field } from "../../components/ui/Field";
 import { isoToWallTime, knownZone, wallTimeToIso } from "../../lib/format";
+import { twiceThatNight } from "./clockChange";
 import { formatEventDateTime } from "./formatEventDateTime";
 
 /** The time zone of the event whose screens are inside; every time input below reads it. */
@@ -36,8 +37,12 @@ export function useEventTime(value: string | null | undefined, onChange: (iso: s
   const zone = timeZone ? t`Event time (${ph({ timeZone })}).` : t`Your local time.`;
   // The hour the clocks skip in spring: say which time is really stored instead of moving it in silence.
   const skipped = typed && raw >= "1970" && raw.slice(0, 16) !== meant;
+  // The hour that comes twice in autumn: typed text means the first one (decision 2339), and staff are told which.
+  const twice = skipped ? null : twiceThatNight(current, timeZone);
   return {
-    hint: skipped ? `${zone} ${t`The clocks change that day, so this time does not exist. It is saved as ${ph({ time: meant.slice(11) })}.`}` : zone,
+    hint: skipped ? `${zone} ${t`The clocks change that day, so this time does not exist. It is saved as ${ph({ time: meant.slice(11) })}.`}`
+      : twice === "first" ? `${zone} ${t`This time comes twice that night; the first one is saved.`}`
+      : twice === "second" ? `${zone} ${t`This time comes twice that night; the second one is saved.`}` : zone,
     inputProps: { type: "datetime-local" as const, value: typed ? raw : meant,
       onChange: (event: ChangeEvent<HTMLInputElement>) => { setRaw(event.target.value); onChange(wallTimeToIso(event.target.value, timeZone) ?? null); } },
   };

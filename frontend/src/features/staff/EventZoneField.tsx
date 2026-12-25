@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Modal } from "../../components/ui";
-import { isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { formInstant, formTime, formWall } from "../events/clockChange";
 import { formatEventDateTime } from "../events/formatEventDateTime";
 import { EventField } from "./EventField";
 import type { EventFormValues } from "./EventFormFields";
@@ -13,7 +13,13 @@ type Times = Pick<EventFormValues, (typeof TIMES)[number]>;
 
 /** The same moments, written on the clock of `to`. */
 export function sameMoment(values: Times, from: string, to: string): Times {
-  const move = (wall: string) => isoToWallTime(wallTimeToIso(wall, from), to);
+  return moved(values, text => formTime(formInstant(text, from), to));
+}
+
+/** The same hours on the clock of `to`: other moments. */
+const sameHours = (values: Times, from: string): Times => moved(values, text => formWall(text, from));
+
+function moved(values: Times, move: (text: string) => string): Times {
   return { starts_at: move(values.starts_at), ends_at: move(values.ends_at),
     registration_cutoff_at: values.registration_cutoff_at ? move(values.registration_cutoff_at) : values.registration_cutoff_at };
 }
@@ -31,12 +37,12 @@ export function EventZoneField({ values, setValues, settings, disabled, canMoveT
   const zone = values.timezone_name;
   const apply = (next: string, times?: Times) => { setValues({ ...values, ...times, timezone_name: next }); setAsked(null); };
   const pick = (next: string) => {
-    const moves = TIMES.some(key => { const wall = values[key]; return wall && wallTimeToIso(wall, zone) !== wallTimeToIso(wall, next); });
+    const moves = TIMES.some(key => { const text = values[key]; return text && formInstant(text, zone) !== formInstant(formWall(text, zone), next); });
     if (moves) setAsked(next); else apply(next);
   };
   const first = values.starts_at || values.ends_at || values.registration_cutoff_at || "";
-  const moment = wallTimeToIso(first, zone);
-  const hours = asked ? wallTimeToIso(first, asked) : undefined;
+  const moment = formInstant(first, zone);
+  const hours = asked ? formInstant(formWall(first, zone), asked) : undefined;
   return <>
     <EventField label={t`Event time zone`} settings={settings} wide helper={t`The event's times are typed and shown on this clock, for you and for guests.`}>
       <select className="desk-input w-full min-w-0" value={zone} required disabled={disabled} onChange={event => pick(event.target.value)}>
@@ -47,7 +53,7 @@ export function EventZoneField({ values, setValues, settings, disabled, canMoveT
       footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <button className="desk-button" type="button" onClick={() => setAsked(null)}>{t`Keep ${ph({ zone })}`}</button>
         <button className="desk-button" type="button" onClick={() => { if (asked) apply(asked, sameMoment(values, zone, asked)); }}>{t`Keep the moment`}</button>
-        {canMoveTimes ? <button className="desk-button-primary" type="button" onClick={() => { if (asked) apply(asked); }}>{t`Keep the hours`}</button> : null}
+        {canMoveTimes ? <button className="desk-button-primary" type="button" onClick={() => { if (asked) apply(asked, sameHours(values, zone)); }}>{t`Keep the hours`}</button> : null}
       </div>}>
       {asked && moment && hours ? <div className="grid gap-3 text-sm">
         <p>{t`The first time in this form is now ${ph({ time: formatEventDateTime(moment, zone) })}. Choose what stays the same.`}</p>

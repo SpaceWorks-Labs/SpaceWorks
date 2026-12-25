@@ -2,6 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { Card, DateChip, StatusPill } from "../../components/ui";
 import type { EventFormValues } from "./EventFormFields";
 import type { SeriesFormValues } from "./EventSeriesForm";
+import { formWall } from "../events/clockChange";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { formatPrice } from "../../lib/money";
 
@@ -13,7 +14,7 @@ export function EventCreatePreview({ values, currency }: { values: EventFormValu
   // r3 F5: an emptied capacity box (NaN) is not "unlimited"; the places line waits for a number.
   const places = Number.isNaN(Number(capacity)) ? null : capacity ? plural(ph({ placeCount: Number(capacity) }), { one: "# place", other: "# places" }) : t`Unlimited places`;
   const price = currency ? formatPrice(values.payment_amount, currency) : Number(values.payment_amount) === 0 ? t`Free` : values.payment_amount;
-  const date = "starts_at" in values ? values.starts_at : values.dtstart_local_date;
+  const date = "starts_at" in values ? formWall(values.starts_at, values.timezone_name) : values.dtstart_local_date;
   return <Card>
     <div className="flex items-start gap-4">{date ? <DateChip date={date} draft /> : null}<div className="min-w-0"><StatusPill label={t`Draft`} tone="neutral" /><h2 className="title-panel mt-3 break-words">{values.title || t`Your event title`}</h2></div></div>
     <p className="mt-4 text-sm text-muted">{values.location || t`Location to be confirmed`}</p>

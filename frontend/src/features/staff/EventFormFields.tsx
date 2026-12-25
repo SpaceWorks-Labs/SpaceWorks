@@ -1,10 +1,11 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import type { EventPayload, StaffEvent } from "./eventsApi";
-import { isoToWallTime, wallTimeToIso } from "../../lib/format";
+import { formInstant, formTime } from "../events/clockChange";
 import { EventEssentialFields, EventMoreFields } from "./EventFieldGroups";
 
-/** The three times are wall-clock text on the clock of `timezone_name`, never the browser's (screens-01a-r2 F1). */
+/** The three times are wall-clock text on the clock of `timezone_name`, never the browser's (screens-01a-r2 F1).
+ *  A time that text cannot say is held as its instant (`formTime`). */
 export type EventFormValues = Omit<EventPayload, "starts_at" | "ends_at" | "registration_cutoff_at"> & {
   starts_at: string;
   ends_at: string;
@@ -26,12 +27,12 @@ export function valuesFor(event: StaffEvent): EventFormValues {
   const zone = event.timezone_name;
   return {
     accent_preset: event.accent_preset ?? "", title: event.title, description: event.description,
-    starts_at: isoToWallTime(event.starts_at, zone), ends_at: isoToWallTime(event.ends_at, zone),
+    starts_at: formTime(event.starts_at, zone), ends_at: formTime(event.ends_at, zone),
     timezone_name: zone,
     location: event.location, venue_address: event.venue_address ?? "", venue_map_url: event.venue_map_url ?? "", capacity: event.capacity,
     payment_amount: event.payment_amount,
     registration_requires_approval: event.registration_requires_approval,
-    registration_cutoff_at: event.registration_cutoff_at ? isoToWallTime(event.registration_cutoff_at, zone) : null,
+    registration_cutoff_at: event.registration_cutoff_at ? formTime(event.registration_cutoff_at, zone) : null,
     registration_cutoff_lead_minutes: event.registration_cutoff_lead_minutes,
     cancellation_cutoff_hours: event.cancellation_cutoff_hours ?? null,
     show_registration_count: event.show_registration_count ?? true,
@@ -44,7 +45,7 @@ export function valuesFor(event: StaffEvent): EventFormValues {
 }
 
 export function payloadFor(values: EventFormValues): EventPayload {
-  const instant = (wall: string) => wallTimeToIso(wall, values.timezone_name) ?? wall;
+  const instant = (text: string) => formInstant(text, values.timezone_name) ?? text;
   return {
     ...values, tags: (values.tags ?? []).map((tag) => tag.trim()).filter(Boolean), title: values.title.trim(), description: values.description.trim(),
     location: values.location.trim(), venue_address: (values.venue_address ?? "").trim(), venue_map_url: (values.venue_map_url ?? "").trim(), starts_at: instant(values.starts_at),

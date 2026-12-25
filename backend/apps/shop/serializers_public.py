@@ -174,6 +174,8 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
             return False
         from apps.payments.constants import PAYMENT_WAIVED
 
+        if hasattr(order, "payment_status_for_list"):  # annotated by the member list (line-web-04a-r5 F2)
+            return order.payment_status_for_list == PAYMENT_WAIVED
         from .orders_core import order_payment
         payment = order_payment(order)
         return payment is not None and payment.status == PAYMENT_WAIVED

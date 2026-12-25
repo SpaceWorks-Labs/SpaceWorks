@@ -34,11 +34,20 @@ class ShopBuyerOrderPageSerializer(serializers.Serializer):
 
 
 def my_orders(user):
+    from django.db.models import OuterRef, Subquery
+
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.servability import servable_queryset
+    from apps.payments.models import Payment
 
     spaces = servable_queryset(Makerspace.objects.filter(enabled_modules__contains=["shop"])).values("pk")
+    # The payment's status rides along, as on the staff list, so `payment_waived` needs no query per order
+    # (line-web-04a-r5 F2).
+    payment_status = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"),
+                                            subject_type=Payment.SubjectType.SHOP_ORDER,
+                                            subject_id=OuterRef("pk")).values("status")[:1]
     return (ShopOrder.objects.filter(buyer_id__in=actor_ids_for(user), makerspace_id__in=spaces)
+            .annotate(payment_status_for_list=Subquery(payment_status))
             .select_related("makerspace", "pickup_event").prefetch_related("lines", buyer_returns_prefetch()))
 
 

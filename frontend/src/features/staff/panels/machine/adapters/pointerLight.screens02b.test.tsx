@@ -19,7 +19,7 @@ vi.mock("../../../../../lib/api", async original => ({ ...(await original<object
 const binding = (over: Partial<Binding> = {}): Binding => ({ id: "b2", target_type: "storage_location", machine_id: null, target_id: "Shelf B2", external_ref: "", capabilities: ["locate.indicate", "locate.aim"], enabled: true, status: null, ...over });
 const pose = { id: "p1", binding: "b2", target_type: "storage_location", target_id: "Shelf B2", pose: {}, note: "", saved_by: 1, updated_at: "2026-12-10T09:00:00Z" };
 const stock = { count: 1, next: null, previous: null, results: [{ id: 1, name: "Drill", storage_location: "Shelf B2" }] };
-const POINTER = /The stop did not get through, so the pointer may still be on\./;
+const POINTER = /The stop (for .+ )?did not get through, so the pointer may still be on\./;
 const mode = (init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")).mode;
 const isStop = (path: string, init?: RequestInit) => init?.method === "POST" && (path.endsWith("/clear") || mode(init) === "clear" || path.endsWith("/commands"));
 const stops = () => staffRequest.mock.calls.filter(([path, init]) => isStop(String(path), init));
@@ -140,7 +140,7 @@ describe("leaving a screen while the pointer is on (screens-02b L3)", () => {
     await screen.findByText("The stop did not get through. The machine may still be on.");
     const before = stops().length;
     view.rerender(screenOf(<p>Another page</p>));
-    expect((await screen.findAllByText(/The stop did not get through, so the machine may still be on\./))[0]).toBeInTheDocument();
+    expect((await screen.findAllByText(/The stop for Laser did not get through, so the machine may still be on\./))[0]).toBeInTheDocument();
     expect(stops()).toHaveLength(before);
   });
 });

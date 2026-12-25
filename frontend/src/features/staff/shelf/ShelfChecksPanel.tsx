@@ -43,7 +43,7 @@ export function ShelfChecksPanel({ makerspaceId }: { makerspaceId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><strong className="text-ink [overflow-wrap:anywhere]">{row.location}</strong>
           <span className="ms-2 text-xs text-muted">{plural(ph({ count: row.item_count }), { one: "# item", other: "# items" })}</span></div>
           {current ? <StatusPill tone={current.status === "ok" ? "success" : "warn"} label={current.status === "ok" ? t`OK` : t`Needs attention`} /> : null}</div>
-        <ShowOnShelf makerspaceId={makerspaceId} targetType="storage_location" targetId={row.location} covered={row.covered} />
+        <ShowOnShelf makerspaceId={makerspaceId} targetType="storage_location" targetId={row.location} name={row.location} covered={row.covered} />
         <div className="flex flex-wrap gap-2" role="group" aria-label={t`Finding for ${ph({ location: row.location })}`}>
           <button type="button" className={current?.status === "ok" ? "desk-button-primary" : "desk-button"} aria-pressed={current?.status === "ok"} onClick={() => mark(row.location, current?.status === "ok" ? null : { status: "ok", note: "" })}>{t`OK`}</button>
           <button type="button" className={current?.status === "attention" ? "desk-button-primary" : "desk-button"} aria-pressed={current?.status === "attention"} onClick={() => mark(row.location, current?.status === "attention" ? null : { status: "attention", note: current?.note ?? "" })}>{t`Needs attention`}</button></div>

@@ -80,7 +80,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
     state={query ? inventoryQueryState(query, panel === "history" ? "scan history" : "container contents") : { status: "ready" }}
     tabs={["contents", "history", "details"].map(key => ({ key, label: ({ contents: t`Contents`, history: t`History`, details: t`Details` } as Record<string, string>)[key], href: href(key) }))} activeTab={panel}
     main={<div className="grid gap-4">
-      <ShowOnShelf makerspaceId={makerspaceId} targetType="box" targetId={container.id} />
+      <ShowOnShelf makerspaceId={makerspaceId} targetType="box" targetId={container.id} name={container.label} />
       <ContainerQrLabel container={container} makerspaceId={makerspaceId} />
       {panel === "details" ? (
         <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">

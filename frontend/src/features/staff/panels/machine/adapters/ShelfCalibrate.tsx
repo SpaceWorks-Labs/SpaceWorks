@@ -4,14 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, Field, RelativeTime } from "../../../../../components/ui";
 import { LoadedForm } from "../../../LoadedForm";
-import { adapterError, adapterErrorMessage, targetTypeLabel } from "./adapterCopy";
+import { UnitLimitNote, useUnitLimited } from "../../../units/unitLimit";
+import { adapterError, adapterErrorMessage, pointerName, targetTypeLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type Pose, type TargetType } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
-import { usePointerLight } from "./usePointerLight";
+import { StopFailed } from "./StopFailed";
+import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const STEPS = [1, 5, 20];
+/** The longest a move leaves the light on (`CALIBRATION_SECONDS` on the server). */
+const LIGHT_SECONDS = 60;
 type Axes = Record<string, string>;
 const asAxes = (pose: Pose["pose"]): Axes => Object.fromEntries(Object.entries(pose).map(([key, value]) => [key, String(value)]));
 const toPose = (axes: Axes): Pose["pose"] => Object.fromEntries(Object.entries(axes).filter(([, value]) => value.trim() !== "" && Number.isFinite(Number(value))).map(([key, value]) => [key, Number(value)]));
@@ -32,10 +37,11 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
   const reported = position.data?.pose;
   const axes: Axes = typed ?? (reported ? asAxes(reported) : { pan: "", tilt: "" });
   const refresh = () => { void client.invalidateQueries({ queryKey: adapterKeys.poses(makerspaceId, binding.id) }); };
-  const light = usePointerLight();
-  // Moving the pointer may leave its light on, with no time limit. Only a target that can also be pointed has a stop to send.
-  const move = (request: () => Promise<unknown>) => binding.capabilities.includes("locate.indicate")
-    ? light.turnOn(request, keepalive => adaptersApi.indicate(binding.id, { mode: "clear" }, keepalive)) : request();
+  // Moving the pointer switches its light on (screens-02b-r4 F5).
+  const light = usePointerLight(binding.id, pointerName(binding));
+  const off = (keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: "clear" }, keepalive);
+  const move = async (request: () => Promise<unknown>) => { await light.turnOn(request, off, LIGHT_SECONDS, COMMAND_WAIT_SECONDS); stop.reset(); };
+  const stop = useMutation({ networkMode: "always", mutationFn: () => light.turnOff(off) });
   const jog = useMutation({ networkMode: "always", mutationFn: (step: { dx?: number; dy?: number }) => move(() => adaptersApi.jog(binding.id, step)), onSuccess: () => setTyped(null) });
   const aim = useMutation({ networkMode: "always", mutationFn: (pose: Pose["pose"]) => move(() => adaptersApi.aim(binding.id, pose)) });
   const save = useMutation({ mutationFn: () => adaptersApi.savePose(binding.id, { target_type: type, target_id: target, pose: toPose(axes), ...(note.trim() ? { note: note.trim() } : {}) }),
@@ -43,6 +49,8 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
   const clear = useMutation({ mutationFn: (row: Pose) => adaptersApi.clearPose(binding.id, { target_type: row.target_type, target_id: row.target_id }),
     onSuccess: () => { setClearing(null); refresh(); } });
   const pose = toPose(axes);
+  // The shelves serve every unit: a role limited to one unit aims the pointer and reads the positions, but changes none.
+  const limited = useUnitLimited(makerspaceId);
   const error = jog.error ?? aim.error ?? save.error;
   const arrow = (text: string, name: string, move: { dx?: number; dy?: number }) =>
     <button type="button" className="desk-button min-h-11 min-w-11" aria-label={name} disabled={jog.isPending} onClick={() => jog.mutate(move)}>{text}</button>;
@@ -64,14 +72,17 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
         {Object.keys(axes).map(key => <Field key={key} label={key} className="w-32 min-w-0"><input className="desk-input w-full min-w-0" inputMode="decimal" value={axes[key]}
           onChange={event => setTyped({ ...axes, [key]: event.target.value })} /></Field>)}
         <button type="button" className="desk-button" disabled={!Object.keys(pose).length || aim.isPending} onClick={() => aim.mutate(pose)}>{t`Aim here`}</button>
+        <button type="button" className="desk-button" onClick={() => stop.mutate()}>{t`Stop pointing`}</button>
       </div>
+      {stop.isError ? <StopFailed what="pointer" error={stop.error} button={t`Stop pointing`} /> : null}
+      {stop.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Stopped.`}</LiveStatus> : null}
     </section>
     <section className="grid gap-4 rounded-2xl border border-line bg-panel p-4" aria-label={t`Save this position`}>
       <h3 className="title-section">{t`Save this position`}</h3>
-      <PointerTargetSelect makerspaceId={makerspaceId} type={type} onType={setType} value={target} onValue={setTarget} />
+      {limited ? <UnitLimitNote /> : <><PointerTargetSelect makerspaceId={makerspaceId} type={type} onType={setType} value={target} onValue={setTarget} />
       <Field label={t`Note (optional)`}><input className="desk-input" maxLength={80} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <button type="button" className="desk-button-primary justify-self-start" disabled={!target || !Object.keys(pose).length || save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save position`}</button>
+        {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save position`}</button></>}
     </section>
     {error ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(error)}</p> : null}
     <section className="grid gap-3" aria-label={t`Saved positions`}>
@@ -80,9 +91,9 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
         <div className="min-w-0 flex-1"><p className="font-semibold break-words">{label(row.target_type as TargetType, null, row.target_id)}</p>
           <p className="text-sm text-muted">{targetTypeLabel(row.target_type)} · {Object.entries(row.pose).map(([key, value]) => `${key} ${value}`).join(", ")}
             {row.note ? ` · ${row.note}` : ""} · <RelativeTime date={row.updated_at} /></p></div>
-        <button type="button" className="desk-button" onClick={() => { setType(row.target_type as TargetType); setTarget(row.target_id);
+        {limited ? null : <><button type="button" className="desk-button" onClick={() => { setType(row.target_type as TargetType); setTarget(row.target_id);
           setTyped(asAxes(row.pose)); aim.mutate(row.pose); }}>{t`Re-calibrate`}</button>
-        <button type="button" className="desk-button" aria-label={t`Clear ${ph({ label: label(row.target_type as TargetType, null, row.target_id) })}`} onClick={() => { clear.reset(); setClearing(row); }}>{t`Clear`}</button>
+        <button type="button" className="desk-button" aria-label={t`Clear ${ph({ label: label(row.target_type as TargetType, null, row.target_id) })}`} onClick={() => { clear.reset(); setClearing(row); }}>{t`Clear`}</button></>}
       </li>)}</ul> : <p className="text-sm text-muted">{t`No positions saved yet. Aim the pointer at a shelf, then save it.`}</p>}</LoadedForm>
     </section>
     <ConfirmDialog open={clearing !== null} tone="danger" title={clearing ? t`Clear the position of ${ph({ label: label(clearing.target_type as TargetType, null, clearing.target_id) })}?` : ""}

@@ -22,14 +22,16 @@ export function useShelfCovered(makerspaceId: number, targetType: ShelfTargetTyp
 }
 
 type Props = { makerspaceId: number; targetType: ShelfTargetType; targetId: string | number; label?: string;
+  /** What the pointer shows, for the warning when its stop fails after the screen was left. */
+  name?: string;
   /** The caller already knows the answer (a list that fetched coverage once): skip the per-target request. */
   covered?: boolean };
 
 /** "Show on shelf" and "Clear": appears only when a calibrated shelf pointer covers the target. Staff only; the position never reaches this screen. */
-export function ShowOnShelf({ makerspaceId, targetType, targetId, label, covered }: Props) {
+export function ShowOnShelf({ makerspaceId, targetType, targetId, label, name, covered }: Props) {
   const lookedUp = useShelfCovered(makerspaceId, targetType, targetId, covered === undefined);
   const target = { target_type: targetType, target_id: String(targetId) };
-  const light = usePointerLight(`${makerspaceId}:${targetType}:${targetId}`);
+  const light = usePointerLight(`${makerspaceId}:${targetType}:${targetId}`, name);
   const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, target, keepalive);
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
   const show = useMutation({ networkMode: "always", mutationFn: () => light.turnOn(() => shelfApi.show(makerspaceId, target), off, SHOW_SECONDS), onSuccess: () => { if (clear.isError) clear.reset(); } });

@@ -22,7 +22,7 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
   const [skipped, setSkipped] = useState<string[]>([]);
   const locations = useQuery({ queryKey: shelfKeys.locations(makerspaceId, ""), retry: false, staleTime: 30_000,
     queryFn: async () => { try { return await shelfApi.locations(makerspaceId, ""); } catch (error) { if (isShelfOff(error)) return null; throw error; } } });
-  const light = usePointerLight();
+  const light = usePointerLight(`guide:${makerspaceId}`);
   const off = (keepalive?: boolean) => shelfApi.clear(makerspaceId, undefined, keepalive);
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
   const point = useMutation({ networkMode: "always", mutationFn: (location: string) =>

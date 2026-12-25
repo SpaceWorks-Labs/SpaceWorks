@@ -4,12 +4,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { isRetryable } from "../../../../../lib/api/errors";
 import { Field, StatusPill } from "../../../../../components/ui";
-import { adapterErrorMessage } from "./adapterCopy";
+import { adapterErrorMessage, pointerName } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type IndicateMode, type TargetType } from "./adaptersApi";
 import { useTargetOptions } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
 import { StopFailed } from "./StopFailed";
-import { usePointerLight } from "./usePointerLight";
+import { COMMAND_WAIT_SECONDS, usePointerLight } from "./usePointerLight";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
@@ -37,11 +37,11 @@ export function ShelfWalk({ makerspaceId, binding }: { makerspaceId: number; bin
   const [stopError, setStopError] = useState<unknown>(null);
   const end = () => { setLast(null); setLit(null); setOut(false); setIndex(null); };
   // "always": offline, a command must fail now, not wait and move the light when the connection returns.
-  const light = usePointerLight();
+  const light = usePointerLight(binding.id, pointerName(binding));
   const point = useMutation({ networkMode: "always", mutationFn: ({ mode, id }: { mode: IndicateMode; id: string }): Promise<unknown> => {
     const send = (next: IndicateMode, keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: next, target_type: "storage_location", target_id: id, duration_seconds: SECONDS }, keepalive);
     const off = (keepalive?: boolean) => send("clear", keepalive);
-    return mode === "clear" ? light.turnOff(off) : light.turnOn(() => send(mode), off, SECONDS);
+    return mode === "clear" ? light.turnOff(off) : light.turnOn(() => send(mode), off, SECONDS, COMMAND_WAIT_SECONDS);
   },
     onMutate: value => { const before = last; if (value.mode === "point") setLast(value.id); return before; },
     onError: (error, value, before) => { if (value.mode === "clear") setStopError(error); else if (!isRetryable(error)) setLast(before ?? null); },
@@ -85,10 +85,10 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
   // What may still be lit. It outlives a change of type or target, so Stop always reaches it (screens-02b F16).
   const [pointed, setPointed] = useState<Aim | null>(null);
   const [stopError, setStopError] = useState<unknown>(null);
-  const light = usePointerLight();
+  const light = usePointerLight(binding.id, pointerName(binding));
   const run = useMutation({ networkMode: "always", mutationFn: ({ next, at }: { next: IndicateMode; at: Aim }): Promise<unknown> => {
     const off = (keepalive?: boolean) => adaptersApi.indicate(binding.id, { mode: "clear", ...at }, keepalive);
-    return next === "clear" ? light.turnOff(off) : light.turnOn(() => adaptersApi.indicate(binding.id, { mode: next, ...at, duration_seconds: seconds }), off, seconds);
+    return next === "clear" ? light.turnOff(off) : light.turnOn(() => adaptersApi.indicate(binding.id, { mode: next, ...at, duration_seconds: seconds }), off, seconds, COMMAND_WAIT_SECONDS);
   },
   onMutate: ({ next, at }) => { const before = pointed; if (next !== "clear") setPointed(at); return before; },
   // A refusal means nothing was sent; after a lost connection the command may still have arrived.

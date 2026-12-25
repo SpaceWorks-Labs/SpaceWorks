@@ -141,3 +141,6 @@ export const logNames = (): Record<string, string> => ({
   "safety.area_cleared": t`Work area confirmed clear`, "scan.reported": t`Code scanned`, "sensor.reading": t`Sensor reading`, "sensor.alarm": t`Sensor alarm`, "session.ending_soon": t`Session ending soon`,
 });
 export const logLabel = (code: string) => logNames()[code] ?? code.replace(/[._]/g, " ");
+
+/** What people call a pointer: the name of its target, "" when it has none. */
+export const pointerName = (binding: { external_ref: string; target_id: string }) => binding.external_ref || binding.target_id;

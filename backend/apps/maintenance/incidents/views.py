@@ -44,6 +44,8 @@ LINK_MODELS = {"guest_pass": GuestPass, "machine": Machine, "room": BookableSpac
 # Records are resolved inside the incident's space, so another space's id is a plain 404
 # (never a 400 that confirms it exists elsewhere). People go through `_person`.
 LINK_SPACE_FIELDS = {"booking": "space__makerspace"}
+# A member links their own loan or booking only; somebody else's number reads like one that does not exist.
+OWN_FIELDS = {"loan": "requester", "booking": "member"}
 PEOPLE = ("involved_user", "sponsor_user")
 
 
@@ -65,8 +67,9 @@ def _person(space, name, user_id, chooser=None, area=None):
     return row.user
 
 
-def _fields(data, space, chooser=None, current=None):
-    """Validated payload -> model fields: `<link>_id` becomes the row (a missing row is a 404)."""
+def _fields(data, space, chooser=None, current=None, member=None):
+    """Validated payload -> model fields: `<link>_id` becomes the row (a missing row is a 404). `member`: the reporter
+    of a member's own report."""
     out = {}
     for key, value in data.items():
         name = key[:-3] if key.endswith("_id") else key
@@ -77,6 +80,8 @@ def _fields(data, space, chooser=None, current=None):
         elif name in LINK_MODELS:
             field = LINK_SPACE_FIELDS.get(name, "makerspace")
             rows = LINK_MODELS[name].objects.filter(**{field: space})
+            if member is not None and name in OWN_FIELDS:
+                rows = rows.filter(**{OWN_FIELDS[name]: member})
             if name == "guest_pass":
                 rows = known_to_staff(rows)  # decision 2335
             out[name] = None if value is None else get_object_or_404(rows, pk=value)
@@ -247,5 +252,7 @@ class MemberIncidentView(APIView):
         space = self._space(makerspace_id)
         serializer = MemberIncidentReportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        incident = services.report(request.user, space, as_member=True, **_fields(serializer.validated_data, space))
+        services.require_reporting_member(request.user, space)  # before any number is looked up
+        incident = services.report(request.user, space, as_member=True,
+                                   **_fields(serializer.validated_data, space, member=request.user))
         return Response(MemberIncidentSerializer(incident).data, status=status.HTTP_201_CREATED)

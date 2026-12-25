@@ -929,6 +929,12 @@ every write, audited (`space_control.*`), the web console primary and `/control/
     `PAUSED_RETENTION_OPERATIONS` for `evidence_object_expiry`, `evidence_abandoned_upload_cleanup`
     and `expired_data_export_purge` on paused, unarchived tenants. These operations still pass source
     admission. `require_open_space()` disables the permit.
+  - **Stopping a machine is never refused for the state of the space (decision 2328).** `machine_stops` opens one
+    unsafe request for exactly the commands of `devices/stop_commands.is_stop` (pause, cancel, power off, pointer
+    `clear`), in a paused, read-only or backup-frozen space, for people who could send them otherwise; the console never
+    asks the superadmin first (`isMachineStop`). The adapter's lease and ack routes stay open there and `lease` hands
+    out stops only. `refuse_a_start` re-checks inside the service. A space frozen for a move stays closed. Queuing a stop
+    closes every earlier unconfirmed start of that binding (`supersede_starts`), at every place that queues commands.
   - READ-ONLY is enforced only where `enforcing_read_only()` is active: unsafe HTTP requests (exports,
     PII windows, opt-outs and the controls excepted) and fan-out sweeps not in `READ_ONLY_OPERATIONS`
     (renewals, bulk imports). Delivery, expiry, retention and settlement continue. New sweeps default

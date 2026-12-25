@@ -1,4 +1,4 @@
-"""Overdue backups and a silent scheduler, found by the web process (decision 2286).
+"""Overdue backups, a silent scheduler and a refused CAPTCHA key, found by the web process (decision 2286).
 
 Everything else that could report these runs on the scheduler, so a stopped one says nothing. The check
 runs when a superadmin's console asks for its notices and when the container asks whether it is ready,
@@ -16,6 +16,7 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.accounts.turnstile import refused_by_cloudflare
 from apps.operations.first_seen import first_seen
 from apps.operations.models_scheduling import PeriodicTaskRun
 
@@ -95,8 +96,10 @@ def check():
         state = cache.get(CACHE_KEY)
         if state is None:
             state = evaluate()
+            if refused_by_cloudflare():
+                state["captcha"] = "refused"
             cache.set(CACHE_KEY, state, CACHE_SECONDS)
-            if state["backup"] == "overdue" or state["scheduler"] == "silent":
+            if state["backup"] == "overdue" or state["scheduler"] == "silent" or "captcha" in state:
                 notify(state)
         return state
     except Exception as exc:  # noqa: BLE001 - a notice must not break readiness or the console
@@ -149,8 +152,14 @@ def _messages(state):
             if state["scheduler"] == "silent":
                 lines.append(gettext("Scheduled jobs have shown no sign of life: backups, reminders "
                                      "and other background work are not running."))
-            lines.append(gettext("Check that the scheduler and worker are running, then sign in to the "
-                                 "console. This reminder is sent once a day until it is fixed."))
+            if "captcha" in state:
+                lines.append(gettext("Cloudflare refuses the CAPTCHA key of this server, so everyone who is asked for "
+                                     "the CAPTCHA cannot sign in. Correct TURNSTILE_SECRET_KEY, or remove both "
+                                     "TURNSTILE keys, and restart the server. The sign-in page of the platform console "
+                                     "(/control/) never asks for it."))
+            if state["backup"] == "overdue" or state["scheduler"] == "silent":
+                lines.append(gettext("Check that the scheduler and worker are running, then sign in to the "
+                                     "console. This reminder is sent once a day until it is fixed."))
             if state["backup"] == "overdue":
                 lines.append(gettext('Automatic backups are set in the platform console, under "Backup & '
                                      'restore".'))

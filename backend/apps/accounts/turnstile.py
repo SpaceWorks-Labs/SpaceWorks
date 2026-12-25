@@ -20,8 +20,12 @@ sign-in, sign-up, password reset and emailed-code requests):
 
 The browser sends the token in the ``X-Turnstile-Token`` header (or the
 ``cf-turnstile-response`` form field). It is checked server-side with ``siteverify``
-(3 s): ``success``, the expected ``action`` and ``hostname``. When Cloudflare cannot be
-reached ``TURNSTILE_FAIL_MODE=open`` (default) lets the request through.
+(3 s): ``success``, the expected ``action`` and ``hostname``. Only a real outage (no answer, or a
+5xx) counts as unreachable, where ``TURNSTILE_FAIL_MODE=open`` (default) lets the request through.
+Any other answer decides: a 4xx, or a refused secret key, means that this server's own request or key
+is wrong, so the token is refused and the operator is told (``refused_by_cloudflare``: an error in the
+log, the platform console's Login methods page and the operator mail). Nobody is locked out for good:
+``/control/login/``, the phone apps, passkeys and sign-in providers never ask for the CAPTCHA.
 """
 
 import logging
@@ -29,6 +33,8 @@ from urllib.parse import urlsplit
 
 import httpx
 from django.conf import settings
+from django.core.cache import cache
+from django.utils.crypto import salted_hmac
 
 from apps.admin_api.request_parsing import request_media_type
 
@@ -38,6 +44,9 @@ TIMEOUT_SECONDS = 3
 TOKEN_HEADER = "X-Turnstile-Token"
 TOKEN_FIELD = "cf-turnstile-response"
 OK, MISSING, INVALID, UNAVAILABLE = "ok", "missing", "invalid", "unavailable"
+#: siteverify ``error-codes`` that speak about the visitor's token, never about our key or request.
+_TOKEN_ERRORS = frozenset({"missing-input-response", "invalid-input-response", "timeout-or-duplicate"})
+_REFUSED_KEY, _REFUSED_SECONDS = "sec:turnstile:refused", 6 * 3600
 # Route name -> the widget action the token must carry.
 CAPTCHA_ROUTES = {
     "auth-login": "login",
@@ -137,6 +146,38 @@ def _transport():
     return None
 
 
+def _key_mark():
+    """Names the secret key in use without showing it: a corrected key ends the report at once."""
+    return salted_hmac("accounts.turnstile", settings.TURNSTILE_SECRET_KEY, algorithm="sha256").hexdigest()[:16]
+
+
+def refused_by_cloudflare():
+    """True while Cloudflare's last word about this server's present key or request was a refusal."""
+    try:
+        return configured() and cache.get(_REFUSED_KEY) == _key_mark()
+    except Exception:
+        logger.warning("turnstile_state_unreadable", exc_info=True)
+        return False
+
+
+def _remember_refusal(refused):
+    try:
+        cache.set(_REFUSED_KEY, _key_mark(), _REFUSED_SECONDS) if refused else cache.delete(_REFUSED_KEY)
+    except Exception:
+        logger.warning("turnstile_state_unwritable", exc_info=True)
+
+
+def _report_our_fault(status, body):
+    """A refusal that is not about the visitor's token is ours to repair: say so, never with the token or the key."""
+    codes = body.get("error-codes") if isinstance(body, dict) else None
+    codes = {str(code)[:60] for code in codes} if isinstance(codes, list) else set()
+    if codes & _TOKEN_ERRORS or status == 200 and not codes or codes == {"internal-error"}:
+        return
+    logger.error("turnstile_refused_by_cloudflare", extra={"status": status, "error_codes": sorted(codes)[:5]})
+    if status != 429:  # too many checks for the moment: nothing the operator has to repair
+        _remember_refusal(True)
+
+
 def verify(request, action, hosts, remote_ip):
     """``OK``, ``MISSING``, ``INVALID`` or ``UNAVAILABLE`` for this request's token."""
     value = token(request)
@@ -148,14 +189,20 @@ def verify(request, action, hosts, remote_ip):
     try:
         with httpx.Client(timeout=TIMEOUT_SECONDS, transport=_transport()) as client:
             response = client.post(SITEVERIFY_URL, data=data)
-        body = response.json() if response.status_code == 200 else None
-    except (httpx.HTTPError, ValueError):
-        body = None
-    if body is None:
+    except httpx.HTTPError:
+        response = None
+    if response is None or response.status_code >= 500:
         logger.warning("turnstile_unavailable")
         return UNAVAILABLE
-    if not isinstance(body, dict) or body.get("success") is not True:
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if response.status_code != 200 or not isinstance(body, dict) or body.get("success") is not True:
+        _report_our_fault(response.status_code, body)
         return INVALID
+    if refused_by_cloudflare():
+        _remember_refusal(False)
     if body.get("action") != action or str(body.get("hostname", "")).lower() not in hosts:
         return INVALID
     return OK

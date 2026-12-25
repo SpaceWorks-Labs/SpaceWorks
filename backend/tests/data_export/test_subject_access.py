@@ -225,7 +225,7 @@ def test_disabled_export_returns_400_even_with_a_full_daily_throttle(subject_set
     assert DataExportJob.objects.filter(requested_by=member).count() == 1
 
 
-def test_leaving_while_job_is_queued_fails_without_storage_disclosure(subject_setup, monkeypatch):
+def test_leaving_while_job_is_queued_does_not_stop_the_own_export(subject_setup, monkeypatch):
     member, _other, local, _foreign, membership = subject_setup
     job = create_subject_export(member, local)
     MakerspaceMembership.objects.filter(pk=membership.pk).update(status="revoked")
@@ -234,7 +234,7 @@ def test_leaving_while_job_is_queued_fails_without_storage_disclosure(subject_se
     monkeypatch.setattr(storage, "delete_object", lambda *args: True)
     run_subject_export(job.pk)
     job.refresh_from_db()
-    assert job.status == "failed" and not calls
+    assert job.status == "available" and len(calls) == 1  # decision 2362: the right outlives the membership
 
 
 def test_expired_job_cannot_get_signed_download(subject_setup, monkeypatch):

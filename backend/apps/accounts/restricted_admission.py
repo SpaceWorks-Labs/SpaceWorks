@@ -12,6 +12,8 @@ The exception is deliberately narrow:
   may select on the phone), the signed receipt download, the outstanding-per-currency
   summary (`my-usage`, which answers a restricted account with its payments alone), and
   sign-out;
+* the person's own data export (`OWN_DATA_ROUTES`, decision 2362): the right to one's own data does not
+  depend on the account's standing; `makerspaces.own_data_access` decides whose data and in which space;
 * a restricted borrower can also return a held tool, presign its return evidence, and read current loans;
 * only for a person's browser session or a native MEMBER grant -- a staff or event grant of a
   restricted account stays refused, so no staff authority is ever exercised;
@@ -33,13 +35,17 @@ ACTIVE = "active"
 SIGN_OUT_ROUTES = frozenset({"auth-logout", "auth-logout-all", "device-logout"})
 RECEIPT_DOWNLOAD_ROUTES = frozenset({"payment-document-download"})
 OUTSTANDING_SUMMARY_ROUTES = frozenset({"member-my-usage"})
+OWN_DATA_ROUTES = frozenset({
+    "member-subject-export-list", "member-subject-export-detail", "member-subject-export-download",
+})
 
 
 def restricted_admitted_routes():
     """Routes shared by restricted and suspended sessions."""
     from apps.makerspaces.origin_scope_own_charges import OWN_CHARGE_ROUTES
 
-    return OWN_CHARGE_ROUTES | RECEIPT_DOWNLOAD_ROUTES | OUTSTANDING_SUMMARY_ROUTES | SIGN_OUT_ROUTES
+    return (OWN_CHARGE_ROUTES | RECEIPT_DOWNLOAD_ROUTES | OUTSTANDING_SUMMARY_ROUTES | OWN_DATA_ROUTES
+            | SIGN_OUT_ROUTES)
 
 
 def restricted_route_admitted(user, request):

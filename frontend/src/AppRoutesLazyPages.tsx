@@ -54,6 +54,8 @@ export const PublicSelfCheckoutPage = lazy(() => import("./features/inventory/Pu
 export const ArchivedPayments = lazy(() => import("./features/members/ArchivedPayments").then((m) => ({ default: m.ArchivedPayments })));
 export const MemberProfilePage = lazy(() => import("./features/profile/MemberProfilePage").then((m) => ({ default: m.MemberProfilePage })));
 export const ProfileByAccountPage = lazy(() => import("./features/profile/ProfileByAccountPage").then((m) => ({ default: m.ProfileByAccountPage })));
+export const PreparedCopyPage = lazy(() => import("./features/members/PreparedCopyPage").then((m) => ({ default: m.PreparedCopyPage })));
+export const OwnDataPage = lazy(() => import("./features/members/OwnDataPage").then((m) => ({ default: m.OwnDataPage })));
 export const MemberAccountPage = lazy(() => import("./features/members/MemberAccountPage").then((m) => ({ default: m.MemberAccountPage })));
 // `/print` is an alias now: tracking links open the status page, new requests the uniform job form (#140).
 export const PublicPrintRequestPage = lazy(() => import("./features/machine-jobs/PrintRequestAlias").then((m) => ({ default: m.PrintRequestAlias })));

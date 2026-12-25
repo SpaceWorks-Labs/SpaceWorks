@@ -18,6 +18,7 @@ ALLOWED_URL_NAMES = frozenset({
     # A new sign-up claims its username when the email is confirmed (M14), so verifying is open.
     "auth-email-verification-confirm", "auth-email-verification-resend",
     # Safety and erasure paths are never held hostage to a username (SECURITY-REVIEW M16).
+    "member-subject-export-list", "member-subject-export-download",  # one's own data (decision 2362)
     "auth-account-deletion", "auth-change-password", "auth-reset-password", "auth-forgot-password",
     "auth-email-change", "auth-email-change-confirm",
     "auth-mfa", "auth-mfa-confirm", "auth-mfa-disable", "auth-mfa-enroll", "auth-mfa-recovery", "auth-mfa-verify",

@@ -19,12 +19,13 @@ export function isRestrictedAccount(error: unknown) {
     && ["account_restricted", "account_suspended"].includes(error.code ?? "");
 }
 
-/** A limited session keeps access to its own charges and sign-out. Restricted borrowers can also return loans. */
+/** A limited session keeps access to its own charges, its own data and sign-out. Restricted borrowers can also return loans. */
 export function RestrictedPayments({ makerspaceId, name, slug, accessError }: {
   makerspaceId: number; name: string; slug?: string; accessError?: unknown;
 }) {
   const currentLoansHref = makerspaceId > 0 && accountStatusRefusal(accessError) === "restricted"
     ? `${slug ? `/m/${slug}` : ""}/member/loans/history` : undefined;
+  const ownDataHref = makerspaceId > 0 ? `${slug ? `/m/${encodeURIComponent(slug)}` : ""}/member/your-data` : undefined; // decision 2362
   const client = useQueryClient();
   const [signOutError, setSignOutError] = useState(false);
   const base = `/member/makerspaces/${makerspaceId}/payments`;
@@ -48,6 +49,7 @@ export function RestrictedPayments({ makerspaceId, name, slug, accessError }: {
     </header>
     <p className="text-sm text-muted">{eligibilityMessage(accessError) ?? t`You can view and pay your own charges. Contact the space for help with your access.`}</p>
     {currentLoansHref ? <RouteLink className="desk-button w-fit" href={currentLoansHref}>{t`View current loans`}</RouteLink> : null}
+    {ownDataHref ? <RouteLink className="desk-button w-fit" href={ownDataHref}>{t`Your data`}</RouteLink> : null}
     <MemberCheckoutReturn />
     {makerspaceId < 0 ? <div role="alert"><p>{t`Couldn't load your makerspace. Try again.`}</p>
       <button className="desk-button mt-3" onClick={() => window.location.reload()}>{t`Retry`}</button></div>

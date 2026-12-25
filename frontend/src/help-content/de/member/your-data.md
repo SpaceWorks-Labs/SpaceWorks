@@ -13,6 +13,8 @@ modules: membership
 
 Du kannst einmal am Tag danach fragen. Der Download enthält deine Datensätze als JSON; Fotos und hochgeladene Dateien sind ausgenommen, und der Link läuft ab. Hat der Space das ausgeschaltet, frag das Team: Es kann die Datei vorbereiten, und sie erscheint dann hier.
 
+Das geht auch, wenn dein Konto eingeschränkt oder gesperrt ist, wenn du den Space verlassen hast und wenn ein Space nur lesbar ist. Melde dich an, öffne den Mitgliederbereich dieses Spaces und wähle **Deine Daten**. Ein Space, der gerade umzieht, gesichert wird oder pausiert, kann in dieser Zeit keine Anfragen annehmen: Die Seite zeigt dann, wohin du schreiben kannst.
+
 ## Einwilligungen
 
 Öffne **Konto**, dann **Datenschutz**. Setze oder entferne unter **Einwilligungen** das Häkchen für jeden Zweck. Deine Wahl gilt sofort.
@@ -27,4 +29,4 @@ Du kannst einmal am Tag danach fragen. Der Download enthält deine Datensätze a
 
 Genehmigt das Team, endet deine Mitgliedschaft in diesem Space, und dein Datensatz, dein Profil und deine Antworten dort werden gelöscht. Zahlungsunterlagen und das Audit-Protokoll bleiben bestehen, wie es das Gesetz verlangt, und dein Konto selbst bleibt erhalten. Um dein gesamtes Konto zu entfernen, siehe [Anmelden, ein Konto erstellen und es verwalten](help:member/sign-in-and-account).
 
-> **Wer das tun kann:** aktive Mitglieder von Spaces, die diese Funktionen einschalten.
+> **Wer das tun kann:** Wer Mitglied ist oder war, kann seine Daten herunterladen. Einwilligungen und Löschen brauchen eine aktive Mitgliedschaft und einen Space, der diese Funktionen einschaltet.

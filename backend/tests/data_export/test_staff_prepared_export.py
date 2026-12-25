@@ -27,7 +27,7 @@ def gates(monkeypatch):
     seen = SimpleNamespace(features=[], modules=[], member=object())
     monkeypatch.setattr(subject_services, "require_feature", lambda _space, key: seen.features.append(key))
     monkeypatch.setattr(subject_services, "require_module", lambda _space, key: seen.modules.append(key))
-    monkeypatch.setattr(subject_services, "active_membership", lambda *_: seen.member)
+    monkeypatch.setattr(subject_services, "own_data_membership", lambda *_: seen.member)
     return seen
 
 

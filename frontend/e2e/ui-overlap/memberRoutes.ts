@@ -37,6 +37,7 @@ export const memberRoutes: readonly Screen[] = [
     { fixture: "crew", ready: "Join the crew" }),
   member("Archived payments entry", "/member/archived", { state: "utility" }),
   space("Account settings", "/member/account"),
+  space("Your data", "/member/your-data"),
   member("Profile editor", "/member/profile"),
   member("Account profile link", "/profiles/by-account/:accountId"),
   space("Saved details", "/member/account/saved-details"),
@@ -133,6 +134,9 @@ export const memberRoutes: readonly Screen[] = [
   }),
 ];
 
-export const memberExclusions: readonly Exclusion[] = [];
+export const memberExclusions: readonly Exclusion[] = [
+  { reason: "One finished file in a paused space, by the link the operator sends; a centred card with one button (decision 2365).",
+    paths: ["/member/your-data/:spaceId/:jobId", "/m/:slug/member/your-data/:spaceId/:jobId"] },
+];
 
 export const programmeExclusions: readonly Exclusion[] = [];

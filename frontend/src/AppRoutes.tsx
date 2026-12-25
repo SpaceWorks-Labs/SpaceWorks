@@ -22,7 +22,7 @@ import {
   ProgrammeRoutes, CardRoutes, MemberEventAddonRoutes, DonationRoutes, HelpPage, DocsPage,
   TechnicianOptInPage, MyMachineJobsPage, AttendanceReplyPage, CrewSignupPage, ApplicationReviewsPage,
   MachineJobPage, UseMachinePage, MySessionsPage, SupervisedSessionsPage, OAuthConsentPage, PersonalApiAccessPage,
-  SpeakerClaimPage, EventDiscoverPage, PublicSelfCheckoutPage, ArchivedPayments, MemberAccountPage, PublicPrintRequestPage, PublicMachineServiceStatusPage, JobRequestPage, UnsubscribePage, LegalPage,
+  SpeakerClaimPage, EventDiscoverPage, PublicSelfCheckoutPage, ArchivedPayments, MemberAccountPage, OwnDataPage, PreparedCopyPage, PublicPrintRequestPage, PublicMachineServiceStatusPage, JobRequestPage, UnsubscribePage, LegalPage,
   MemberProfilePage, ProfileByAccountPage, StaffApp, SuperadminPage, ScannerPage,
 } from "./AppRoutesLazyPages";
 // Every public surface below is its own chunk. The makerspace overview stays eager
@@ -154,7 +154,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/member/supervised-sessions" element={<SupervisedSessionsPage />} />
       <Route path="/member" element={<MemberArea />} />
       <Route path="/member/loans/history" element={<MemberBorrowingHistoryPage />} />
-      <Route path="/member/account" element={<MemberAccountPage />} />
+      <Route path="/member/account" element={<MemberAccountPage />} /><Route path="/member/your-data" element={<OwnDataPage />} /><Route path="/member/your-data/:spaceId/:jobId" element={<KeyedRoute><PreparedCopyPage /></KeyedRoute>} />
       <Route path="/member/profile" element={<MemberProfilePage />} />
       <Route path="/profiles/by-account/:accountId" element={<KeyedRoute><ProfileByAccountPage /></KeyedRoute>} />
       <Route path="/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />
@@ -234,6 +234,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/m/:slug/member" element={<KeyedRoute><MemberArea /></KeyedRoute>} />
       <Route path="/m/:slug/member/loans/history" element={<KeyedRoute><MemberBorrowingHistoryPage /></KeyedRoute>} />
       <Route path="/m/:slug/member/account" element={<KeyedRoute><MemberAccountPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/your-data" element={<KeyedRoute><OwnDataPage /></KeyedRoute>} /><Route path="/m/:slug/member/your-data/:spaceId/:jobId" element={<KeyedRoute><PreparedCopyPage /></KeyedRoute>} />
       <Route path="/m/:slug/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />
       <Route path="/m/:slug/member/events/history" element={<KeyedRoute><MemberEventHistoryPage /></KeyedRoute>} />
       <Route path="/m/:slug/member/events/:eventId/attendance" element={<KeyedRoute><AttendanceReplyPage /></KeyedRoute>} />
@@ -241,7 +242,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/m/:slug/member/application-reviews" element={<KeyedRoute><ApplicationReviewsPage /></KeyedRoute>} />
       <Route path="/m/:slug/member/speaker-claim" element={<KeyedRoute><SpeakerClaimPage /></KeyedRoute>} />
       <Route path="/member" element={<MemberArea />} />
-      <Route path="/member/account" element={<MemberAccountPage />} />
+      <Route path="/member/account" element={<MemberAccountPage />} /><Route path="/member/your-data" element={<OwnDataPage />} /><Route path="/member/your-data/:spaceId/:jobId" element={<KeyedRoute><PreparedCopyPage /></KeyedRoute>} />
       <Route path="/member/profile" element={<MemberProfilePage />} />
       <Route path="/profiles/by-account/:accountId" element={<KeyedRoute><ProfileByAccountPage /></KeyedRoute>} />
       <Route path="/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />

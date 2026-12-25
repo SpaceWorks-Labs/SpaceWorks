@@ -40,14 +40,14 @@ def test_missing_membership_refuses_creation_with_no_job_or_audit(subject):
     with pytest.raises(ValidationError) as error:
         create_subject_export(outsider, space)
     assert (error.value.status_code, error.value.get_codes()) == (400, {"detail": "invalid"})
-    assert str(error.value.detail["detail"]) == "An active membership is required."
+    assert str(error.value.detail["detail"]) == "This account is not and was not a member of this space."
     assert DataExportJob.objects.filter(requested_by=outsider).count() == 0
     assert AuditLog.objects.filter(action="subject_export.requested", actor=outsider).count() == 0
 
 
-@pytest.mark.parametrize("change", ["revoked", "feature_off", "member_accounts_off", "membership_off"])
+@pytest.mark.parametrize("change", ["account_closed", "feature_off", "member_accounts_off", "membership_off"])
 def test_queued_job_rechecks_access_and_replay_does_not_duplicate_failure(subject, change, monkeypatch):
-    owner, space, membership = subject
+    owner, space, _membership = subject
     deletions = []
 
     def delete(key):
@@ -60,9 +60,8 @@ def test_queued_job_rechecks_access_and_replay_does_not_duplicate_failure(subjec
     monkeypatch.setattr(storage, "delete_object", delete)
     monkeypatch.setattr(storage, "upload_archive", upload)
     job = create_subject_export(owner, space)
-    if change == "revoked":
-        membership.status = "revoked"
-        membership.save(update_fields=["status"])
+    if change == "account_closed":  # an ended membership no longer stops it (decision 2362); a closed account does
+        type(owner).objects.filter(pk=owner.pk).update(is_active=False)
     elif change == "feature_off":
         space.enabled_features = []
         space.save(update_fields=["enabled_features"])
@@ -83,8 +82,7 @@ def test_queued_job_rechecks_access_and_replay_does_not_duplicate_failure(subjec
     assert AuditLog.objects.get(action="subject_export.failed", target_id=str(job.pk)).meta == {"failure_code": "internal_error"}
     Makerspace.objects.filter(pk=space.pk).update(
         enabled_modules=["membership", "member_accounts"], enabled_features=["membership.self_export"])
-    membership.status = "active"
-    membership.save(update_fields=["status"])
+    type(owner).objects.filter(pk=owner.pk).update(is_active=True)
     assert run_subject_export(job.pk) is None
     assert deletions == [job.object_key]
     result.refresh_from_db()

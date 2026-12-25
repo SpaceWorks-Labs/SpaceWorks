@@ -9,7 +9,7 @@ eligibility at send time, like every Phase-2 adapter:
 * `membership.erasure` / `erasure_approved` | `erasure_rejected` -- the decision on a
   member's per-space erasure request, to that member only.
 * `membership.data_export` / `data_export_ready` -- the export staff prepared for this member
-  is in their own Your data (decision 2125).
+  is on their own Your data page (decisions 2125 and 2362: also after the membership has ended).
 """
 from django.utils import timezone
 
@@ -92,11 +92,15 @@ def notify_erasure_decision(row):
 
 
 def _data_export_body(membership):
+    from apps.data_export.paused_download import file_path, operator_files
+
     space = membership.makerspace
+    # A paused space has no Your data page for its members; the operator's file has a page of its own (decision 2365).
+    job = operator_files().filter(makerspace_id=space.pk, requested_by_id=membership.user_id, status="available").first()
     return template(space, "membership", "requester", "data_export_ready",
                     {"makerspace": bag(name=space.name), "event_name": "data_export_ready",
                      "subject": bag(id=membership.pk, status=membership.status)},
-                    link=f"{local_link(space, 'member')}/account?section=data")
+                    link=file_path(space.pk, job.pk) if job else f"{local_link(space, 'member')}/your-data")
 
 
 def _load_membership(envelope):
@@ -107,7 +111,7 @@ def _load_membership(envelope):
 def _data_export_eligible(envelope):
     from apps.data_export.models import DataExportJob
     membership = _load_membership(envelope)
-    if (membership is None or envelope.event != "data_export_ready" or membership.status != "active"
+    if (membership is None or envelope.event != "data_export_ready"
             or membership.user_id != envelope.recipient_id):
         return False
     ready = scoped(DataExportJob, envelope.makerspace_id).filter(

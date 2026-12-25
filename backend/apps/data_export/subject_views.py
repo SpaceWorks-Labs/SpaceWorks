@@ -6,6 +6,7 @@ from apps.constants import PRIVATE_NO_STORE
 
 import logging
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -15,16 +16,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module
-from apps.makerspaces.member_activity_service import active_membership
-from apps.makerspaces.models import Makerspace
-from apps.presence.guard import MemberPresenceRequired
+from apps.makerspaces.own_data_access import own_data_membership
 
 from . import storage
 from .models import DataExportJob
+from .paused_download import refuse_unless_operator_file
 from .serializers import DataExportDownloadUrlSerializer
 from .subject_services import SUBJECT_EXPORT_DAILY_ATTEMPTS, create_subject_export, own_jobs, signed_download, visible_own_jobs
 from .subject_tasks import run_subject_export_task
@@ -89,17 +88,17 @@ class SubjectExportBaseView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def makerspace(self, request, makerspace_id, *, creating=False):
-        space = get_object_or_404(
-            rbac.scope_by_makerspace(request.user, Makerspace.objects.all(), "id"),
-            pk=makerspace_id,
-        )
+        # Decision 2362: restricted, suspended and former members keep the way to their own data.
+        membership = own_data_membership(request.user, makerspace_id)
+        if membership is None:
+            raise Http404
+        space = membership.makerspace
+        refuse_unless_operator_file(request.user, space, self.kwargs.get("job_id"))  # decision 2365
         require_module(space, "membership")
         require_module(space, "member_accounts")
         # Decision 2125: an export staff prepared stays open to its owner where the space keeps the member's switch off.
         if creating or not own_jobs(request.user, makerspace_id).filter(prepared_by_staff=True).exists():
             require_feature(space, "membership.self_export")
-        if active_membership(request.user, makerspace_id) is None:
-            raise MemberPresenceRequired()
         return space
 
 

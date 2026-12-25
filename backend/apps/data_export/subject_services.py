@@ -15,8 +15,9 @@ from apps.audit import services as audit
 from apps.makerspaces import limits
 from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.guards import require_feature, require_module
-from apps.makerspaces.member_activity_service import active_membership
+from apps.makerspaces.own_data_access import own_data_membership
 from apps.makerspaces.platform import feature_enabled
+from apps.makerspaces.servability import servable_queryset
 
 from . import services, storage
 from .models import DataExportJob
@@ -34,9 +35,10 @@ RETRYABLE_FAILURES = (
 
 
 def own_jobs(user, makerspace_id):
-    return rbac.scope_by_makerspace(user, DataExportJob.objects.all()).filter(
+    """The person's own files. They belong to the person, so an ended membership does not hide them (decision 2362)."""
+    return servable_queryset(DataExportJob.objects.filter(
         makerspace_id=makerspace_id, requested_by=user, fidelity=SUBJECT_FIDELITY,
-    )
+    ), relation="makerspace")
 
 
 def subject_jobs(actor, user, makerspace_id):
@@ -53,14 +55,14 @@ def visible_own_jobs(user, space):
 
 
 def require_subject_access(user, space, *, prepared_by_staff=False):
-    """The person must be able to open the file: an active member with an account page. Staff hand a walk-in theirs."""
+    """The person must be able to open the file: they are or were a member here (2362). Staff hand a walk-in theirs."""
     if prepared_by_staff and user.is_walk_in:
         return
     if not prepared_by_staff:
         require_feature(space, "membership.self_export")
     require_module(space, "member_accounts")
-    if active_membership(user, space.pk) is None:
-        raise ValidationError({"detail": gettext("An active membership is required.")})
+    if own_data_membership(user, space.pk) is None:
+        raise ValidationError({"detail": gettext("This account is not and was not a member of this space.")})
 
 
 def create_subject_export(user, makerspace, *, prepared_by=None, reason=""):
@@ -107,8 +109,8 @@ def run_subject_export(job_id):
             return None
         tempdir = None
         try:
-            # Recheck access at execution; leaving while queued cannot create a fresh
-            # disclosure job after the account has lost its makerspace membership.
+            # Recheck access at execution: the space's switches, and that the account can still open the file.
+            # Leaving while it is queued does not stop it (decision 2362).
             require_subject_access(job.requested_by, job.makerspace, prepared_by_staff=job.prepared_by_staff)
             path, manifest, tempdir = build_subject_archive(job)
             storage.upload_archive(job.object_key, path)
@@ -141,8 +143,8 @@ def run_subject_export(job_id):
 
 
 def _tell_subject(job):
-    """A member hears that the file is ready. A walk-in has no sign-in: staff hand the file over."""
-    membership = active_membership(job.requested_by, job.makerspace_id)
+    """The person hears that the file is ready. A walk-in has no sign-in: staff hand the file over."""
+    membership = own_data_membership(job.requested_by, job.makerspace_id)
     if membership is None or job.requested_by.is_walk_in:
         return
     from apps.makerspaces.notifications_l4 import notify_data_export_ready

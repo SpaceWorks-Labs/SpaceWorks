@@ -6,6 +6,7 @@ import {
   isTopmost,
   popDialog,
   pushDialog,
+  trapDialogFocus,
 } from "./dialogFocus";
 
 const tokens: symbol[] = [];
@@ -149,4 +150,102 @@ describe("dialog focus store", () => {
 
     expect(bodyFocus).toHaveBeenCalledOnce();
   });
+});
+
+// screens-06-r3 F4: the focus never falls out of a dialog.
+describe("focus that would be lost", () => {
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  function openDialog(opener: HTMLElement | null = null) {
+    const layer = addLayer("10");
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "dialog");
+    panel.tabIndex = -1;
+    panel.innerHTML = "<button>First</button><p>Plain text</p><button>Last</button>";
+    layer.append(panel);
+    const token = pushDialog({ previousFocus: opener, getPanel: () => panel, getLayer: () => layer });
+    tokens.push(token);
+    const [first, last] = panel.querySelectorAll("button");
+    return { layer, panel, token, first, last };
+  }
+  function mainAndOpener() {
+    document.body.innerHTML = '<main id="main-content" tabindex="-1"><button>Archive</button></main>';
+    return { main: document.querySelector("main")!, opener: document.querySelector("button")! };
+  }
+  const tab = (panel: HTMLElement, shiftKey: boolean) => {
+    const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, cancelable: true });
+    trapDialogFocus(event, panel);
+    return event.defaultPrevented;
+  };
+
+  it.each([[true, "Last"], [false, "First"]])("Tab from the dialog itself stays inside (Shift %s)", (shift, name) => {
+    getSelection()?.removeAllRanges();
+    const { panel } = openDialog();
+    panel.focus();
+    expect(tab(panel, shift)).toBe(true);
+    expect(document.activeElement?.textContent).toBe(name);
+  });
+
+  it.each([[true, "First"], [false, "Last"]])("Tab after a press on plain text goes on from there (Shift %s)", (shift, name) => {
+    const { panel } = openDialog();
+    panel.focus(); // As in a browser: the press moves the focus first, then sets the caret.
+    getSelection()?.collapse(panel.querySelector("p")!.firstChild, 2);
+    tab(panel, shift);
+    expect(document.activeElement?.textContent).toBe(name);
+  });
+
+  it("takes the focus of a button that is switched off, and gives it back", async () => {
+    const { panel, last } = openDialog();
+    last.focus();
+    last.disabled = true;
+    await settle();
+    expect(document.activeElement).toBe(panel);
+    last.disabled = false;
+    await settle();
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("takes the focus of a button that is gone", async () => {
+    const { panel, last } = openDialog();
+    last.focus();
+    last.remove();
+    await settle();
+    expect(document.activeElement).toBe(panel);
+  });
+
+  it.each(["gone", "switched off"])("goes to the page's main part when the opener is %s", state => {
+    const { main, opener } = mainAndOpener();
+    const { token, layer } = openDialog(opener);
+    if (state === "gone") opener.remove(); else opener.disabled = true;
+    layer.remove();
+    popDialog(token);
+    expect(document.activeElement).toBe(main);
+  });
+
+  it("also when the opener goes a moment later, but never from where the person went on", async () => {
+    const { main, opener } = mainAndOpener();
+    const first = openDialog(opener);
+    first.layer.remove();
+    popDialog(first.token);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+    await settle();
+    expect(document.activeElement).toBe(main);
+
+    const other = document.createElement("input");
+    main.append(opener, other);
+    const second = openDialog(opener);
+    second.layer.remove();
+    popDialog(second.token);
+    other.focus();
+    opener.remove();
+    await settle();
+    expect(document.activeElement).toBe(other);
+  });
+});
+
+it.each([[2000, true], [600, false]])("keeps room for the scroll bar only on a page that scrolls: %i px (screens-06-r3 F6)", (height, scrolls) => {
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(700);
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(Math.max(700, height));
+  pushLayer(addLayer("10"));
+  expect(document.documentElement.classList.contains("sw-page-scrolls")).toBe(scrolls);
 });

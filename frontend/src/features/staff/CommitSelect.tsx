@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type SelectHTMLAttributes } from "r
 
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { focusIsLost } from "../../components/ui/dialogFocus";
 
 /**
  * A select whose choice takes effect at once when picked with a pointer, but waits for a button when the keyboard
@@ -21,7 +22,7 @@ export function CommitSelect({ value, onCommit, commitLabel, disabled, children,
   // Most callers disable the select while they save, which drops the focus: hand it back when the save is over.
   useEffect(() => {
     if (disabled || !refocus.current) return;
-    if (document.activeElement === document.body) select.current?.focus();
+    if (focusIsLost()) select.current?.focus();
   }, [disabled]);
   return <span className="flex min-w-0 flex-wrap items-center gap-2">
     <select {...rest} ref={select} aria-describedby={[rest["aria-describedby"], held !== null ? noteId : ""].filter(Boolean).join(" ") || undefined}

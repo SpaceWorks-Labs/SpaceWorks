@@ -70,6 +70,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
   const isDetectingRef = useRef(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const stopScanner = () => {
     if (intervalRef.current !== null) {
@@ -230,7 +231,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       cancelled = true;
       stopScanner();
     };
-  }, []);
+  }, [attempt]);
 
   const close = () => {
     stopScanner();
@@ -246,7 +247,10 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
         <LiveAnnouncer independent>{error ? (
           <div className="my-auto grid gap-3 sm:my-0">
             <p className="text-sm text-danger">{error}</p>
-            <button className="desk-button w-full" type="button" onClick={close}>
+            {navigator.mediaDevices ? <button className="desk-button w-full" type="button"
+              onClick={() => { setError(""); setReady(false); setAttempt((count) => count + 1); }}>{t`Try again`}</button> : null}
+            {/* "Done" had the focus and is gone: this button takes its place (screens-06-r3 F4). */}
+            <button className="desk-button w-full" type="button" autoFocus onClick={close}>
               {t`Close`}</button>
           </div>
         ) : (

@@ -33,6 +33,7 @@ def _sweepable(monkeypatch, event, offer):
     monkeypatch.setattr(admission_rsvp, "subject_applications_locked", lambda app: (None, []))
     monkeypatch.setattr(maintenance, "record", lambda *a, **kw: None)
     monkeypatch.setattr(maintenance, "notice", lambda *a: None)
+    monkeypatch.setattr(maintenance, "_return_frozen_time", lambda ctx: None)
 
 
 @pytest.mark.parametrize(("starts_in", "renewed_before", "count"), [(2, False, 1), (2, True, 0), (-1, False, 0)])

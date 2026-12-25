@@ -6,6 +6,7 @@ from celery import shared_task
 
 from apps.makerspaces.servability import servable_queryset
 from apps.separability.registry import runtime_active
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.operations.cloud_jobs import bounded
 
 logger = logging.getLogger(__name__)
@@ -19,6 +20,8 @@ def _close_offers(config, freeze, renew, expire):
     def run(name, step, **options):
         try:
             step(event_id=config.event_id, **options)
+        except SourceMigrationGateClosed:
+            raise  # a space being moved is not a failure: the sweep skips the event
         except Exception:
             logger.exception("programme offer %s failed", name, extra={"event_id": config.event_id})
             failed.add(name)
@@ -60,6 +63,8 @@ def sweep_admission_deadlines_task():
             _close_offers(config, freeze_closed_applications, renew_missed_offers, expire_due)
             resume_waitlist(event_id=config.event_id)
             processed += 1
+        except SourceMigrationGateClosed:  # no alert, and an open one stays open
+            logger.info("programme sweep skipped a closed source gate", extra={"event_id": config.event_id})
         except Exception:  # One frozen/unavailable tenant must not stop the sweep.
             logger.exception("programme admission sweep failed", extra={"event_id": config.event_id})
     return processed

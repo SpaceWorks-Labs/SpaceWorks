@@ -48,6 +48,7 @@ def test_a_missed_offer_gets_a_fresh_period_and_a_notice(monkeypatch):
     monkeypatch.setattr(maintenance, "record", lambda *a, **kw: None)
     monkeypatch.setattr(maintenance, "notice", lambda ctx, app, kind: told.append(kind))
     monkeypatch.setattr(maintenance, "_renewed_before", lambda ctx, app: False, raising=False)
+    monkeypatch.setattr(maintenance, "_return_frozen_time", lambda ctx: None)
     assert maintenance.renew_missed_offers(event_id=1) == 1
     assert offer.rsvp_due_at > now + timedelta(hours=47) and told == ["rsvp_extended"]
     assert asked["rsvp_due_at__lte"] < now - timedelta(minutes=55)

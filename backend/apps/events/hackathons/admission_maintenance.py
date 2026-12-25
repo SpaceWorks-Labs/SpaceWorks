@@ -10,6 +10,7 @@ from apps.core.lock_order import lock_makerspace_rows
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
+from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from .admission_errors import fail
 from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
@@ -92,6 +93,44 @@ def _renewed_before(ctx, app):
     return (rows.filter(created_at__gte=app.offered_at) if app.offered_at else rows).exists()
 
 
+def _return_frozen_time(ctx):
+    """A cancelled move gives an offer that was running the time the freeze took, once, up to the event's start.
+
+    A backup's short freeze gives nothing back.
+    """
+    from .admission_rsvp import subject_applications_locked
+    reopened = SourceMigrationGate.objects.filter(makerspace=ctx.event.makerspace, state="open",
+        reopened_at__isnull=False).values_list("reopened_at", flat=True).first()
+    if not reopened:
+        return
+    closed = AuditLog.objects.filter(makerspace=ctx.event.makerspace, action="tenant_migration.source_gate_closed",
+        created_at__lte=reopened).order_by("-created_at").values_list("created_at", "meta").first()
+    if not closed or closed[1].get("purpose") != "migration":
+        return
+    running = list(HackathonApplication.objects.filter(event=ctx.event, state="offered",
+        offered_at__lte=closed[0], rsvp_due_at__gt=closed[0]).order_by("rsvp_due_at", "pk"))
+    done = set()
+    for app in running:
+        if app.pk in done:
+            continue
+        cohort, applications = subject_applications_locked(app)
+        if not cohort:
+            applications = [HackathonApplication.objects.select_for_update().get(pk=app.pk)]
+        if any(a.state != "offered" for a in applications):
+            continue
+        for item in applications:
+            done.add(item.pk)
+            deadline = min(item.rsvp_due_at + (reopened - closed[0]), ctx.event.starts_at)
+            if deadline <= item.rsvp_due_at or AuditLog.objects.filter(makerspace=ctx.event.makerspace,
+                    action="event.hackathon.rsvp_extended", target_type=item._meta.label_lower,
+                    target_id=str(item.pk), meta__reason_code="move_cancelled", created_at__gte=reopened).exists():
+                continue
+            item.rsvp_due_at, item.version = deadline, item.version + 1
+            item.save()
+            record(ctx, "rsvp_extended", item, reason_code="move_cancelled", version=item.version)
+            notice(ctx, item, "rsvp_extended")
+
+
 def renew_missed_offers(*, event_id):
     """Decision 2316: an offer that ran out while nothing swept gets a fresh short period and a notice.
 
@@ -99,6 +138,7 @@ def renew_missed_offers(*, event_id):
     """
     from .admission_rsvp import subject_applications_locked
     with maintenance_boundary(event_id) as ctx:
+        _return_frozen_time(ctx)  # first: a returned offer is not a missed one
         now = timezone.now()
         deadline = min(now + FRESH_PERIOD, ctx.event.starts_at)
         if ctx.event.status != "published" or deadline <= now:

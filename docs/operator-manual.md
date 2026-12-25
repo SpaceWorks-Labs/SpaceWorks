@@ -51,6 +51,7 @@ In the web superadmin console, open **Platform → Spaces** and choose the space
 | Let people read while blocking changes | **Make read-only** | Members and ordinary staff keep their permitted read access. Superadmin bypasses are audited. |
 | Give someone else ownership | **Transfer ownership** | An existing member can become manager. A new person receives an invitation. |
 | Close a space | **Schedule archive & purge** | Confirm the exact slug and review the archive date and grace period. Export anything needed before the permanent purge. |
+| Someone cannot delete their account because of a closed or moved space | **Unarchive**, or **Purge** the copy a move left | Follow [When a closed space blocks a deletion](privacy-account-deletion.md#when-a-closed-space-blocks-a-deletion). |
 | Inspect a space | **Health** | Review service state, usage, backup and drill results, and open issues. |
 
 See the [space lifecycle guide](self-hosting.md#operating-your-spaces-superadmin-controls) for scheduling and reversals. Use the [own-domain guide](own-domain-and-frontend.md) for a Space Manager's DNS verification flow. Keep operator actions traceable through [logging and audit](logging-and-audit.md).

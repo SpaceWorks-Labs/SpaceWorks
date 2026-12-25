@@ -127,7 +127,7 @@ def test_the_purge_blanks_places_bookings_jobs_and_loans_made_without_signing_in
 
 
 def test_a_loan_still_out_blocks_and_is_left_alone_by_the_purge(monkeypatch):
-    loans = [Row(pk=1, makerspace_id=5), Row(pk=2, makerspace_id=5)]
+    loans = [Row(pk=pk, makerspace_id=5, requester_contact_verified=True) for pk in (1, 2)]
     monkeypatch.setattr(records, "OwnAddresses", lambda user: "ada@x.test")
     monkeypatch.setattr(records, "address_rows", lambda label, own, space=None, *, erasing=False:
                         loans[1:] if erasing else loans)

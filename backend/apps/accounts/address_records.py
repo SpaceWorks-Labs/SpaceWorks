@@ -66,6 +66,7 @@ def address_rows(label, own, makerspace_id=None, *, erasing=False):
         if erasing and kind.unfinished is not None:
             rows = rows.exclude(kind.unfinished)
         only = [kind.space, "created_at", kind.address] + (["tax_detail_id"] if label.startswith("payments.") else [])
+        only += [kind.proof] if kind.proof else []
         if "__" in kind.space:  # the key that opens the address hangs off the space
             rows = rows.select_related(kind.space.split("__")[0])
         own.found[key] = [row for row in rows.only(*only).order_by("pk").iterator()
@@ -141,12 +142,16 @@ def _mark(address):
 
 
 def unfinished_loans(user):
-    """``{makerspace id: loans still out}`` that were taken without signing in; they block deletion like any other."""
+    """``{makerspace id: loans still out}`` that were taken without signing in, by somebody who proved the address.
+
+    Anybody could type an address on the retired form without a mail code, so such a loan holds nobody up (2350).
+    """
     own, out = OwnAddresses(user), Counter()
     for label, kind in ADDRESS_ONLY.items():
         if kind.unfinished is not None:
             done = {row.pk for row in address_rows(label, own, erasing=True)}
-            out.update(space_id(label, row) for row in address_rows(label, own) if row.pk not in done)
+            out.update(space_id(label, row) for row in address_rows(label, own)
+                       if row.pk not in done and (not kind.proof or getattr(row, kind.proof)))
     return out
 
 

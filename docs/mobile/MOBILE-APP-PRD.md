@@ -588,12 +588,14 @@ one makerspace. `GET /auth/account/deletion` returns
 `{deletable,restorable,restore_reason,blockers:[Blocker],reauth:{required,methods:string[]}}`.
 Each Blocker contains `{code,makerspace_id:number|null,makerspace_slug:string|null,
 makerspace_member_url:string|null,organization_id:number|null,organization_url:string|null,
-count:number,detail:string}`. Display every blocker and its server message; use tenant IDs/slugs
+count:number,detail:string,makerspace_closed:boolean}`. Display every blocker and its server message; use tenant IDs/slugs
 for in-app fix navigation and offer the trusted deployment web console for organization fixes.
-Codes currently include `unpaid_charges`, `refund_in_progress`, `refund_under_review`, `deposit_held`, `active_loans`,
+Codes currently include `unpaid_charges`, `refund_in_progress`, `refund_under_review`, `deposit_held`, `active_loans`, `active_loans_without_account`
+(borrowed without signing in: offer the space's contact, not the loans screen),
 `open_requests`, `problem_report_open`, `access_restricted`, `open_service_jobs`,
 `upcoming_bookings`, `upcoming_registrations`, `last_manager`, `last_org_governor`,
 `makerspace_gated`, `superadmin`. Unknown codes still display `detail`.
+With `makerspace_closed` show `detail` without a link into the space (charges stay on the archived-payments screen).
 
 Before confirming, show `restorable` and `restore_reason`; do not promise recovery where the server
 says none. Deletion immediately archives the account and revokes sessions, memberships and push.

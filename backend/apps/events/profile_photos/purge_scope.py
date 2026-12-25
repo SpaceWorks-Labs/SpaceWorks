@@ -32,6 +32,14 @@ def _snapshot(tenant_id, profile_owners=None):
                  .values_list("pk", "member_id", "event_id", "event__makerspace_id", "event__series_id"))
 
 
+def _moved_out(tenant_id):
+    """The copy a move left behind takes no writes ever again, but a purge may delete it, as it may without
+    presentations. Its own row lock in the purge keeps a reopening out."""
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    return SourceMigrationGate.objects.filter(
+        makerspace_id=tenant_id, state=SourceMigrationGate.State.MIGRATED_OUT).exists()
+
+
 @contextmanager
 def presentation_purge_scope(tenant_id, *, include_hosted=False, profile_owners=None, purge_writers=None):
     """Lock source/host parents and yield cleanup to run after purge admission."""
@@ -73,7 +81,7 @@ def presentation_purge_scope(tenant_id, *, include_hosted=False, profile_owners=
             if pk in writers:
                 with require_open_space():
                     stack.enter_context(http_boundary_tenant_write(pk))
-            elif prepared:
+            elif prepared and not (purge_writers is not None and _moved_out(tenant_id)):
                 stack.enter_context(boundary_tenant_write(pk))
 
         for pk in tenants:

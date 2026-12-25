@@ -9,6 +9,7 @@ from django.apps import apps
 from django.db.models import Count, F, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_noop
 
 from apps.accounts import rbac
 from apps.accounts.models import User
@@ -34,20 +35,23 @@ def blocker(code, *, makerspace_id=None, organization_id=None, count=1, detail):
             "makerspace_name": space.name if space else None,
             "makerspace_member_url": public_url(space, "member", "").rstrip("/") if space else None,
             "organization_url": f"{settings.PUBLIC_APP_BASE_URL.rstrip('/')}/admin/organizations" if organization_id else None,
-            "count": count, "detail": detail}
+            "count": count, "detail": gettext(detail), "makerspace_closed": False}
 
 
 _DETAILS = {
-    "unpaid_charges": "Settle all outstanding charges.",
-    "refund_in_progress": "Wait for pending refunds to finish.",
-    "refund_under_review": "Wait for staff to decide your refund.",
-    "active_loans": "Return all borrowed hardware.",
-    "open_requests": "Close open hardware requests.",
-    "problem_report_open": "Ask staff to resolve open problem reports.",
-    "upcoming_bookings": "Cancel or finish upcoming bookings.",
-    "upcoming_registrations": "Cancel or finish upcoming event registrations.",
-    "open_service_jobs": "Finish and collect outstanding machine service jobs.",
-    "deposit_held": "Ask staff to return held loan deposits.",
+    "unpaid_charges": gettext_noop("Settle all outstanding charges."),
+    "refund_in_progress": gettext_noop("Wait for pending refunds to finish."),
+    "refund_under_review": gettext_noop("Wait for staff to decide your refund."),
+    "active_loans": gettext_noop("Return all borrowed hardware."),
+    "active_loans_without_account": gettext_noop(
+        "Equipment was borrowed with your e-mail address without signing in. "
+        "Return it, or ask the staff of this space to record the return or the loss."),
+    "open_requests": gettext_noop("Close open hardware requests."),
+    "problem_report_open": gettext_noop("Ask staff to resolve open problem reports."),
+    "upcoming_bookings": gettext_noop("Cancel or finish upcoming bookings."),
+    "upcoming_registrations": gettext_noop("Cancel or finish upcoming event registrations."),
+    "open_service_jobs": gettext_noop("Finish and collect outstanding machine service jobs."),
+    "deposit_held": gettext_noop("Ask staff to return held loan deposits."),
 }
 
 
@@ -126,19 +130,23 @@ def collect(user, *, now=None, gated=(), organizations=None):
     result, totals = [], Counter()
     for (code, tenant_id, _owner), count in open_obligations(sorted(actor_ids_for(user)), now).items():
         totals[code, tenant_id] += count
-    for tenant_id, count in unfinished_loans(user).items():  # taken without signing in (decision 2334)
-        totals["active_loans", tenant_id] += count
+    for tenant_id, count in unfinished_loans(user).items():  # taken without signing in (2334, 2350)
+        totals["active_loans_without_account", tenant_id] += count
     for (code, tenant_id), count in totals.items():
         result.append(blocker(code, makerspace_id=tenant_id, count=count, detail=_DETAILS[code]))
     if user.access_status != User.AccessStatus.ACTIVE:
-        result.append(blocker("access_restricted", detail="Ask staff to resolve the account restriction."))
+        result.append(blocker("access_restricted",
+                              detail=gettext_noop("Ask staff to resolve the account restriction.")))
     result.extend(_manager_blockers(user))
     result.extend(_governor_blockers(user, organizations))
-    result.extend(blocker("makerspace_gated", makerspace_id=pk,
-                          detail="This makerspace is temporarily unavailable for account changes.") for pk in sorted(gated))
+    waiting = gettext_noop("This makerspace is temporarily unavailable for account changes.")
+    result.extend(blocker("makerspace_gated", makerspace_id=pk, detail=waiting) for pk in sorted(gated))
     if user.is_superuser or user.role == User.Role.SUPERADMIN:
-        result.append(blocker("superadmin", detail="Superadmin accounts cannot request account deletion."))
-    return sorted(result, key=lambda row: (row["code"], row["makerspace_id"] or 0, row["organization_id"] or 0))
+        result.append(blocker("superadmin",
+                              detail=gettext_noop("Superadmin accounts cannot request account deletion.")))
+    from apps.accounts.account_deletion_closed import name_the_operator
+    return sorted(name_the_operator(result),
+                  key=lambda row: (row["code"], row["makerspace_id"] or 0, row["organization_id"] or 0))
 
 
 def _manager_blockers(user):
@@ -155,7 +163,7 @@ def _manager_blockers(user):
         ).exclude(pk=membership.pk).select_related("assigned_role").prefetch_related(additional_roles_prefetch())
         if not any(rbac.Action.MANAGE_MAKERSPACE in rbac.actions_for_membership(row) for row in others):
             yield blocker("last_manager", makerspace_id=membership.makerspace_id,
-                          detail="Assign another makerspace manager before deleting your account.")
+                          detail=gettext_noop("Assign another makerspace manager before deleting your account."))
 
 
 def _governor_blockers(user, organizations):
@@ -170,4 +178,4 @@ def _governor_blockers(user, organizations):
             assert_governor_remains(organization, replaced_id=target.pk, status="suspended")
         except OrganizationConflict:
             yield blocker("last_org_governor", organization_id=organization.pk,
-                          detail="Assign another organization governor before deleting your account.")
+                          detail=gettext_noop("Assign another organization governor before deleting your account."))

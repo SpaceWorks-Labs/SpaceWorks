@@ -1,6 +1,7 @@
 """aud-security-3-r3 F4, decision 2287: records made without signing in follow a confirmed address (PostgreSQL)."""
 from datetime import timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
@@ -8,16 +9,20 @@ from django.utils import timezone
 from apps.accounts import account_deletion
 from apps.accounts.account_deletion_discovery import tenant_ids
 from apps.accounts.address_records import address_counts
+from apps.accounts.late_returns import clear_late_returns
 from apps.accounts.models import User
 from apps.backup.space_restore_users import rescrub_deleted_accounts
 from apps.data_export.subject_selectors import subject_query
+from apps.hardware_requests.models import HardwareRequest
 from apps.integrations.models import EmailLog
 from apps.maintenance.models import IssueReport
+from apps.makerspaces import lifecycle
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 from apps.makerspaces.models import InvitationRequest
 from apps.operations.models import ReportSchedule
 from apps.payments.models import Donation, DonationPledge, DonorTaxDetail
 from apps.shop.models import ShopOrder
+from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from tests.accounts import deletion_factories as f
 from tests.accounts.account_factories import make_membership
 from tests.return_helpers import make_product
@@ -200,7 +205,38 @@ def test_a_loan_still_out_blocks_the_deletion_also_without_an_account():
     person, space = account(), f.space()
     _guest_rows(space, person.email, loan="issued")
     blockers = account_deletion.preview(proven(person))["blockers"]
-    assert [(row["code"], row["makerspace_id"], row["count"]) for row in blockers] == [("active_loans", space.pk, 1)]
+    assert [(row["code"], row["makerspace_id"], row["count"]) for row in blockers] == [
+        ("active_loans_without_account", space.pk, 1)]
+
+
+def test_a_loan_whose_address_nobody_proved_blocks_nothing():
+    """Decision 2350: the retired form took an address without a mail code."""
+    person, space = account(), f.space()
+    loan = _guest_rows(space, person.email, loan="issued")["loan"]
+    HardwareRequest.objects.filter(pk=loan.pk).update(requester_contact_verified=False)
+    assert account_deletion.preview(proven(person))["blockers"] == []
+
+
+def test_the_operator_ends_the_block_in_an_archived_and_in_a_moved_space():
+    """Decision 2350, docs/privacy-account-deletion.md: both ways, with the services the console calls."""
+    root = User.objects.create_superuser(username="closed-space-operator")
+    person, old, moved = account(), f.space(), f.space()
+    loan = _guest_rows(old, person.email, loan="issued")["loan"]
+    _guest_rows(moved, person.email, loan="issued")
+    lifecycle.archive(old, root)
+    lifecycle.archive(moved, root)
+    now = timezone.now()
+    SourceMigrationGate.objects.create(makerspace=moved, state="migrated_out", owner_id=uuid4(), heartbeat_at=now,
+                                       lease_expires_at=now)
+    blockers = account_deletion.preview(proven(person))["blockers"]
+    assert [(row["code"], row["makerspace_id"], row["makerspace_closed"]) for row in blockers] == [
+        ("active_loans_without_account", old.pk, True), ("makerspace_gated", moved.pk, True)]
+    lifecycle.purge(moved, root)
+    old.refresh_from_db()
+    old = lifecycle.unarchive(old, root)
+    HardwareRequest.objects.filter(pk=loan.pk).update(status="returned")  # what a recorded return leaves
+    lifecycle.archive(old, root)
+    assert account_deletion.preview(proven(person))["blockers"] == []
 
 
 def test_a_walk_in_with_the_same_typed_address_keeps_nothing_from_being_erased():
@@ -225,3 +261,34 @@ def test_an_unconfirmed_accounts_deletion_leaves_mails_that_name_no_account():
     assert purge(due(person))["purged"] == 1
     _fresh({"log": log})
     assert log.subject == "Another person's"
+
+
+def test_the_contact_of_a_loan_returned_after_the_erasure_goes_with_the_next_daily_run():
+    """aud-security-3-r5 F2."""
+    person, moved, space = account(), account(), f.space()
+    address, left = person.email, moved.email
+    loan = _guest_rows(space, address, loan="issued")["loan"]
+    f.moved_in_control(moved, "elsewhere@example.test")  # only changed address: nothing of theirs is cleared
+    kept = f.request(get_or_create_anonymous_requester(space), space, status="returned")
+    HardwareRequest.objects.filter(pk=kept.pk).update(created_at=timezone.now() - timedelta(days=1))
+    kept.refresh_from_db()
+    kept.requester_contact_email = left
+    kept.save()
+    assert purge(due(person))["purged"] == 1
+    counts = {"purged": 0, "skipped": 0, "failed": 0}
+    clear_late_returns(counts)
+    loan.refresh_from_db()
+    assert loan.requester_contact_email == address and loan.requester_name == "Private"
+    HardwareRequest.objects.filter(pk=loan.pk).update(status="returned")
+    later = account()
+    User.objects.filter(pk=later.pk).update(email=address)
+    theirs = f.request(get_or_create_anonymous_requester(space), space, status="returned")
+    theirs.requester_contact_email = address
+    theirs.save()
+    clear_late_returns(counts)
+    clear_late_returns(counts)
+    for row in (loan, theirs, kept):
+        row.refresh_from_db()
+    assert (loan.requester_contact_email, loan.requester_name, loan.anonymous_payload_fingerprint) == ("", "Deleted member", "")
+    assert (theirs.requester_contact_email, kept.requester_contact_email) == (address, left)
+    assert counts == {"purged": 0, "skipped": 0, "failed": 0}

@@ -12,6 +12,8 @@ const destinations = (): Record<string, [string, string]> => ({
   makerspace_gated: ["overview", t`View makerspace status`],
 });
 
+const stillPayable = new Set(["unpaid_charges", "refund_in_progress"]);
+
 export function AccountDeletionBlockers({ blockers, slug }: { blockers: DeletionBlocker[]; slug: string }) {
   return <ul className="grid gap-3">{blockers.map((row, index) => {
     const [screen, label] = destinations()[row.code] || ["account-portal", t`View account`];
@@ -22,10 +24,17 @@ export function AccountDeletionBlockers({ blockers, slug }: { blockers: Deletion
     const href = row.organization_id ? row.organization_url || "/admin/organizations"
       : row.code === "last_manager" ? base.replace(/\/member\/?$/, "/admin/members")
       : `${base}/${screen}`;
+    // A closed space has no pages of its own; only its charges can still be read and paid.
+    const link = row.makerspace_closed
+      ? stillPayable.has(row.code) ? { href: "/member/archived", label } : null
+      // Made without signing in, so the person's own loans page does not list it.
+      : row.code === "active_loans_without_account"
+        ? { href: `${base.replace(/\/member\/?$/, "")}/#contact`, label: t`Contact the space` }
+        : { href, label: row.organization_id ? t`Manage organization governors` : label };
     return <li key={`${row.code}-${row.makerspace_id}-${index}`} className="rounded-xl border border-line p-3">
       <p>{row.detail}{row.count > 1 ? ` (${row.count})` : ""}</p>
       {row.makerspace_name ? <p className="text-sm text-muted">{row.makerspace_name}</p> : null}
-      <a className="desk-button mt-2 inline-flex" href={href}>{row.organization_id ? t`Manage organization governors` : label}</a>
+      {link ? <a className="desk-button mt-2 inline-flex" href={link.href}>{link.label}</a> : null}
     </li>;
   })}</ul>;
 }

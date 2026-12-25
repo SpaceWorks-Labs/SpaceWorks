@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberAccountDeletion, AccountDeletionReceipt } from "./MemberAccountDeletion";
@@ -101,6 +101,27 @@ describe("account deletion", () => {
       organization_id: null, count: 1, detail: "Return borrowed hardware." }] };
     mount();
     expect(await screen.findByRole("link", { name: "View borrowed hardware" })).toHaveAttribute("href", "https://elsewhere.example.test/member/loans");
+  });
+
+  const blocked = (blocker: Partial<DeletionPreview["blockers"][number]>) => {
+    preview = { ...preview, deletable: false, blockers: [{ code: "active_loans", makerspace_id: 9, makerspace_slug: "elsewhere",
+      organization_id: null, count: 1, detail: "What to do.", ...blocker }] };
+    mount();
+    return screen.findByText("What to do.");
+  };
+
+  it("sends a loan made without signing in to the space's contact, because the loans page does not list it", async () => {
+    await blocked({ code: "active_loans_without_account" });
+    expect(screen.getByRole("link", { name: "Contact the space" })).toHaveAttribute("href", "/m/elsewhere/#contact");
+    expect(document.querySelector('a[href$="/loans"]')).toBeNull();
+  });
+
+  it("links nowhere into a closed space, except to charges that can still be paid", async () => {
+    await blocked({ makerspace_closed: true });
+    expect(document.querySelector('a[href*="/m/elsewhere"]')).toBeNull();
+    cleanup();
+    await blocked({ code: "unpaid_charges", makerspace_closed: true });
+    expect(screen.getByRole("link", { name: "View charges" })).toHaveAttribute("href", "/member/archived");
   });
 
   it("handles a server-side race by showing refreshed blockers", async () => {

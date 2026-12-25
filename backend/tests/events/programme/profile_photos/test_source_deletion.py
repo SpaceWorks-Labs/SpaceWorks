@@ -109,6 +109,24 @@ def test_admin_confirmed_purge_discovers_cross_space_event_before_delete_transac
     assert_cleared(row)
 
 
+def test_the_copy_a_move_left_can_be_purged_when_a_photo_was_chosen_from_it():
+    """Decision 2350: the operator's way out of a blocked account deletion. Its gate never opens again."""
+    from django.utils import timezone
+    from apps.makerspaces import lifecycle
+    from apps.makerspaces.models import Makerspace
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    from tests.governance.test_gov_lifecycle import platform
+
+    profile, row = selected()
+    space, now = profile.membership.makerspace, timezone.now()
+    Makerspace.objects.filter(pk=space.pk).update(archived_at=now)
+    SourceMigrationGate.objects.create(makerspace=space, state="migrated_out", owner_id=uuid4(), heartbeat_at=now,
+                                       lease_expires_at=now)
+    lifecycle.purge(space, platform())
+    assert not Makerspace.objects.filter(pk=space.pk).exists()
+    assert_cleared(row)
+
+
 def test_erased_account_cannot_reselect_a_photo():
     from apps.accounts.saved_details.lifecycle import erase_account_vault
     from apps.encryption.account_write_fence import AccountKeyChanged

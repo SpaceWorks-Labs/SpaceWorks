@@ -4,7 +4,9 @@ import { browserSessionIdentity } from "../../lib/api/reauthentication";
 import { reauthenticationKey } from "../auth/reauthenticationApi";
 import { forgetOfflineMemberData } from "./memberCard/offlineCard";
 
-export type DeletionBlocker = { code: string; makerspace_id: number | null; makerspace_slug: string | null; makerspace_name?: string | null; makerspace_member_url?: string | null; organization_url?: string | null; organization_id: number | null; count: number; detail: string };
+export type DeletionBlocker = { code: string; makerspace_id: number | null; makerspace_slug: string | null; makerspace_name?: string | null; makerspace_member_url?: string | null; organization_url?: string | null; organization_id: number | null; count: number; detail: string;
+  /** Archived, moved away or never opened: the space's own pages are gone, and `detail` names the platform operator. */
+  makerspace_closed?: boolean };
 export type DeletionPreview = { deletable: boolean; restorable: boolean; restore_reason: string; blockers: DeletionBlocker[];
   /** Records made without signing in, with the address this account confirmed (decision 2287). */
   /** How many records of each kind they made without signing in, by the server's name for the kind. */

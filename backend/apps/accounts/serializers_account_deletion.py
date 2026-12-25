@@ -13,6 +13,8 @@ class AccountDeletionBlockerSerializer(serializers.Serializer):
     organization_id = serializers.IntegerField(allow_null=True)
     count = serializers.IntegerField(min_value=1)
     detail = serializers.CharField()
+    makerspace_closed = serializers.BooleanField(
+        help_text="The space is archived, moved away or never opened: only the platform operator can end this.")
 
 
 class AccountDeletionReauthSerializer(serializers.Serializer):

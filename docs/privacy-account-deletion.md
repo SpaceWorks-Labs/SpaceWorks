@@ -1,5 +1,41 @@
 # Account deletion privacy note
 
+## When a closed space blocks a deletion
+
+For the operator of the platform (decision 2350). The deletion screen sends the person to you when neither they nor the
+staff can end what blocks them. All steps are in the web console under **Platform**, **Spaces**, **Health**, in the
+**Manage** menu of the space, unless they say otherwise. Deleting an account needs nothing open in any space.
+
+**The space is archived.** Its staff cannot record anything while it is closed.
+
+1. Note a planned purge date, if there is one: **Unarchive** cancels it.
+2. Choose **Unarchive**. The space is open again for its staff and members, but its public inventory stays off.
+3. Let its staff finish what is open, or open the console of the space and do it yourself. For equipment, record the return, or use
+   **Declare it lost** on the loan. A return needs a photo and a remark; a declared loss needs a reason and a remark.
+4. Choose **Archive now**, and **Schedule purge** again if there was a date.
+5. Ask the person to press **Refresh deletion check**.
+
+If saving is refused because the space is paused for a move, end the pause first: **Move a space**, last step, **Reopen**.
+Charges need none of this: the person can still pay them at `/member/archived`.
+
+A space you handed over as a file (self-host move) and archived here counts as archived too. When the new server has it, you can
+**Purge** the copy here instead; that is refused while the copy still has unsettled money.
+
+**The space moved to another server.** The copy here stays closed for good, so nothing can be recorded in it, and
+**Unarchive** is refused. What is open is settled on the new server.
+
+1. Check on the new server that the space works there.
+2. On this server choose **Purge** and type the exact slug. It deletes the copy and with it the block. Unsettled money in the
+   copy does not stop this purge, because it moved with the space. It cannot be undone.
+3. Ask the person to press **Refresh deletion check**. Their account on the new server is a separate one: they delete it there.
+
+Only when the new server is gone for good, open the space here again instead: **Data & recovery**, **Moved spaces**, **Reopen
+(space name) without a receipt**. Then go on as for an archived space, from step 3. See
+[If the move did not work out](how-to/move-a-space.md#if-the-move-did-not-work-out).
+
+**The move to this server was cancelled.** Choose **Purge** on the copy that is left here. It is refused as long as the old
+server could still switch over; stop the import for good first.
+
 ## Sign-in memory (devices, networks, alerts)
 
 To notice unusual sign-ins, Space Works remembers which devices and networks you signed in from. A device
@@ -80,7 +116,10 @@ The purge also blanks what you wrote or what identifies you on these records; th
 registrations and their ID cards, ticket places nobody claimed, room bookings, machine jobs and hardware requests that
 name no account are cleared by the same rules when their address is one the account has confirmed. The rows stay without
 the person: what was lent, booked or paid is still known, not by whom. A loan that is still out blocks deletion like one
-taken with the account, and one taken after the request keeps its contact until the equipment is back. A usage entry staff wrote down with a typed
+taken with the account, under its own code (`active_loans_without_account`), because the person's loans page does not list
+it. It blocks only when the address was proven with a mail code: a loan from the retired form without a code
+(`requester_contact_verified=False`) holds nobody up. A loan taken after the request keeps its contact until the equipment is back; the daily purge job
+then clears it (`apps/accounts/late_returns.py`), also when a restored backup brought the loan back as still out. A usage entry staff wrote down with a typed
 contact (`MachineUsageEntry`) cannot be changed; it is in the data export only. So are invitation requests cleared,
 and the address leaves report schedules. This also holds in a space the person has no other tie to. An address that was
 never confirmed changes nothing, because it may belong to somebody else: not as the account's own address, and not as

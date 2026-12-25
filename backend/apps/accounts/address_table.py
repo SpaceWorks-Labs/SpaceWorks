@@ -23,6 +23,7 @@ class ByAddress(NamedTuple):
     shared: bool = False           # rows without an account carry the space's own nameless requester instead of null
     extra: Q = Q()
     unfinished: Q | None = None    # equipment still out: blocks deletion, and the purge leaves the borrower on it
+    proof: str = ""                # column that says the address was proven; without it a loan out does not block
 
 
 ADDRESS_ONLY = {
@@ -41,7 +42,7 @@ ADDRESS_ONLY = {
                                             extra=Q(service_request__isnull=True)),
     "hardware_requests.HardwareRequest": ByAddress(
         "requester", "requester_contact_email", "hardware_requests", shared=True,
-        unfinished=Q(status__in=ACTIVE_LOAN_STATUSES)),
+        unfinished=Q(status__in=ACTIVE_LOAN_STATUSES), proof="requester_contact_verified"),
 }
 
 ELSEWHERE = {

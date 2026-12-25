@@ -1,7 +1,7 @@
 /** Selects the always-mounted region a `LiveAnnouncer` renders (decision 2178). */
 export const ANNOUNCER = "[data-live-announcer]";
 /** Testing Library `ignore` option that skips the announcer's copy of a message, for text queries. */
-export const IGNORE_ANNOUNCER = `script, style, ${ANNOUNCER}`;
+export const IGNORE_ANNOUNCER = `script, style, ${ANNOUNCER}, ${ANNOUNCER} *`;
 
 /** The innermost (last) announcer region under `root`. */
 export function announcerRegion(root: ParentNode = document.body): HTMLElement {

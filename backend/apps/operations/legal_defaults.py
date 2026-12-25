@@ -5,10 +5,43 @@ registrations and an audit trail on behalf of the space that runs it, and sends 
 space. The operator replaces them from the superadmin console; a space may add its own text on top.
 """
 
+import re
+
 from django.utils.translation import gettext as _
 
 
-def privacy_default() -> str:
+def _plain(text) -> str:
+    """A name or address as text: nothing in it may start Markdown formatting."""
+    return re.sub(r"([\\\\`*_\[\]<>#|])", r"\\\1", " ".join(str(text or "").split()))
+
+
+def _contact(space) -> str:
+    """Who answers for the information, by name (persona-fx-setup F11): a notice that names nobody helps no visitor."""
+    if space is None:
+        return _("Ask the space you use, or the operator of this installation, about any of this.")
+    email = support_email(space)
+    if email:
+        return _("{space} is responsible for your information here. Ask about any of this at {email}.").format(
+            space=_plain(space.name), email=email)
+    return _("{space} is responsible for your information here. Ask its staff, or the operator of this installation, "
+             "about any of this.").format(space=_plain(space.name))
+
+
+def support_email(space) -> str:
+    return str((space.branding_config or {}).get("support_email") or "").strip()
+
+
+def imprint_default(space=None) -> str:
+    """No shipped text: what the space itself has entered. Blank when there is no space or it gave no contact."""
+    if space is None:
+        return ""
+    address, email = _plain(space.location), support_email(space)
+    if not (address or email):
+        return ""
+    return "\n\n".join(["# " + _("Imprint"), f"**{_plain(space.name)}**", *filter(None, [address, email])])
+
+
+def privacy_default(space=None) -> str:
     return "\n\n".join([
         "# " + _("Privacy"),
         _("This site runs Space Works, a system used by makerspaces and community workshops to manage "
@@ -50,11 +83,11 @@ def privacy_default() -> str:
           "a handover happened is kept. You can ask to export or delete your account from your account page. After "
           "a deletion, records of money, handovers and signed consents stay without your contact details."),
         "## " + _("Contact"),
-        _("Ask the space you use, or the operator of this installation, about any of this."),
+        _contact(space),
     ])
 
 
-def terms_default() -> str:
+def terms_default(space=None) -> str:
     return "\n\n".join([
         "# " + _("Terms of use"),
         _("By using this site you agree to these terms. They are a plain-language summary; the space you use "
@@ -80,4 +113,4 @@ def terms_default() -> str:
     ])
 
 
-DEFAULTS = {"privacy": privacy_default, "terms": terms_default}
+DEFAULTS = {"privacy": privacy_default, "terms": terms_default, "imprint": imprint_default}

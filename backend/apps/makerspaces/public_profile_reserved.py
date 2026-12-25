@@ -78,6 +78,7 @@ RESERVED_SEGMENTS = frozenset({
     'technician-opt-in',
     # 0.12.0 parity A13: the privacy and terms pages.
     'privacy',
+    'imprint',
     'terms',
 }) | frozenset({
     # SECURITY-REVIEW L-P1: brand and operational names a member must never hold, because a profile

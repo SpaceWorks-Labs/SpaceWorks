@@ -12,6 +12,7 @@ class PlatformLegalPage(models.Model):
     class Slug(models.TextChoices):
         PRIVACY = "privacy", "Privacy"
         TERMS = "terms", "Terms"
+        IMPRINT = "imprint", "Imprint"
 
     slug = models.CharField(max_length=16, choices=Slug.choices)
     # "" = the page for every language the operator did not translate.

@@ -43,6 +43,7 @@ export function publicPageChrome(slug: string, name: string, path: (part?: strin
       ...(donate ? [{ label: t`Support this space`, href: path("donate") }] : []),
       { label: t`Privacy`, href: path("privacy") },
       { label: t`Terms`, href: path("terms") },
+      ...((bootstrap?.makerspace as { imprint?: boolean } | undefined)?.imprint ? [{ label: t`Imprint`, href: path("imprint") }] : []),
       { label: t`License`, href: LICENSE_URL, external: true },
       { label: t`Staff sign-in`, href: path("admin") },
       ...support,

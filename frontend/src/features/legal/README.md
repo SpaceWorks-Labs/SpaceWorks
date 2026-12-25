@@ -10,6 +10,7 @@ Privacy and terms pages, and their editor.
 
 - `/privacy`: `LegalPage`
 - `/terms`: `LegalPage`
+- `/imprint`: `LegalPage`
 
 ## API and query keys
 

@@ -142,6 +142,11 @@ def bootstrap_payload(makerspace):
     # persona-fx-public F7: present only when set, so a space without notes keeps its payload byte-identical.
     if makerspace.accessibility_notes.strip():
         makerspace_payload["accessibility_notes"] = makerspace.accessibility_notes.strip()
+    # persona-fx-setup F11: the footer links the imprint only while it has something to say.
+    from apps.operations.legal_pages import imprint_shown
+
+    if imprint_shown(makerspace):
+        makerspace_payload["imprint"] = True
     # Emitted ONLY for a space without member accounts (#80), so every other deployment
     # keeps a byte-for-byte identical payload; absent means "sign in to request". The
     # public form needs it to ask for name, phone, email and the email code instead.

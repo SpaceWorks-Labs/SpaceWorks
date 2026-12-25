@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { AnimatedLogoMark } from "../../components/brand/AnimatedLogoMark";
 import { isDirectoryOff, usePublicOrganizationDirectory } from "../organizations/publicDirectoryApi";
 import { useHostingConfig } from "../hosting/hostingApi";
+import { useLegalPage } from "../legal/legalApi";
 import { useLandingEnabled } from "./useLandingEnabled";
 import { ExternalLink } from "./ExternalLink";
 import { ANDROID_REPO_URL, DOCS_LINKS, GITHUB_URL, HUB_VERSION, IOS_REPO_URL, ISSUES_URL, LICENSE_SPDX, LICENSE_URL } from "./hubLinks";
@@ -11,7 +12,7 @@ import { ANDROID_REPO_URL, DOCS_LINKS, GITHUB_URL, HUB_VERSION, IOS_REPO_URL, IS
 /** `external` is the accessible name of a link that leaves the app (it starts with the visible label). */
 type FooterLink = { label: string; to: string; external?: string };
 
-function columns(directory: boolean, hosting: boolean, about: boolean): { title: string; links: FooterLink[] }[] {
+function columns(directory: boolean, hosting: boolean, about: boolean, imprint: boolean): { title: string; links: FooterLink[] }[] {
   return [
     { title: t`Use it`, links: [
       { label: t`Features`, to: "/features" }, { label: t`Find a space`, to: "/spaces" },
@@ -31,7 +32,7 @@ function columns(directory: boolean, hosting: boolean, about: boolean): { title:
       { label: t`Security policy`, to: DOCS_LINKS.securityPolicy }, { label: t`Contributing`, to: DOCS_LINKS.contributing },
       { label: t`Changelog`, to: DOCS_LINKS.changelog },
       // Parity A13: this installation's own privacy and terms pages.
-      { label: t`Privacy`, to: "/privacy" }, { label: t`Terms`, to: "/terms" },
+      { label: t`Privacy`, to: "/privacy" }, { label: t`Terms`, to: "/terms" }, ...(imprint ? [{ label: t`Imprint`, to: "/imprint" }] : []),
     ] },
     { title: t`GitHub`, links: [
       { label: t`Space Works on GitHub`, to: GITHUB_URL, external: t`Space Works on GitHub (opens in a new tab)` },
@@ -49,6 +50,8 @@ export function HubFooter() {
   const directoryQuery = usePublicOrganizationDirectory(1, "");
   const directory = directoryQuery.isSuccess;
   const hosting = useHostingConfig().data === true;
+  // Only when the operator wrote one: there is no shipped imprint text.
+  const imprint = Boolean(useLegalPage("imprint", "").data?.markdown);
   return <footer className="sw-hub-footer">
     {directoryQuery.error && !isDirectoryOff(directoryQuery.error) ? <QueryErrors queries={[directoryQuery]} /> : null}
     <div className="sw-hub-wrap grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-4 md:py-16 lg:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
@@ -58,7 +61,7 @@ export function HubFooter() {
         </Link>
         <p className="max-w-xs text-sm leading-6 text-muted">{t`Open-source software for makerspaces, fab labs and community workshops.`}</p>
       </div>
-      {columns(directory, hosting, !landing.loading && landing.enabled).map(column => <nav key={column.title} aria-label={t`Footer: ${ph({ columnTitle: column.title })}`} className="grid content-start gap-1">
+      {columns(directory, hosting, !landing.loading && landing.enabled, imprint).map(column => <nav key={column.title} aria-label={t`Footer: ${ph({ columnTitle: column.title })}`} className="grid content-start gap-1">
         <h2 className="title-section mb-2">{column.title}</h2>
         {column.links.map(link => link.external
           ? <ExternalLink key={link.label} href={link.to} label={link.external} iconSize={14} className="sw-hub-footer-link">{link.label}</ExternalLink>

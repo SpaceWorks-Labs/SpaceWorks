@@ -58,7 +58,7 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
         {row.seats.length ? <ul className="grid gap-1 text-sm">{row.seats.map(seat => <li key={seat.id} className="grid gap-0.5">
           <span className="flex justify-between gap-3"><span className="min-w-0 break-words text-ink">{seat.attendee_email || t`No email yet`}</span>
             <span className="text-muted">{SEAT_LABEL[seat.status] ?? seat.status}</span></span>
-          {seat.status === "unclaimed" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem)}</span> : null}
+          {seat.status !== "void" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem)}</span> : null}
           {seat.status === "unclaimed" && row.status === "paid" ? <button type="button" className="desk-button min-h-11 justify-self-start"
             aria-label={seat.attendee_email ? t`Give this place back: ${ph({ attendee: seat.attendee_email })}` : t`Give this place back`}
             onClick={() => { giveBack.reset(); setReturning(seat.id); }}>{t`Give this place back`}</button> : null}

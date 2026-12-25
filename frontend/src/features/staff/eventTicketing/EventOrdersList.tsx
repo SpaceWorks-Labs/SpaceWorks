@@ -40,7 +40,7 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
           <span className="text-sm text-muted">{[money(order.total, order.currency), plural(ph({ placeCount: order.seats.length }), { one: "# place", other: "# places" }),
             unclaimed.length ? t`${ph({ unclaimedCount: unclaimed.length })} not claimed yet` : ""].filter(Boolean).join(" · ")}</span>
           {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${ph({ unclaimed: unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ") })}`}</span> : null}
-          {unclaimed.filter(seat => seat.seating_problem).map(seat => <span key={seat.id} className="text-sm text-ink">{deskSeatProblem(seat.seating_problem)}</span>)}
+          {order.seats.filter(seat => seat.status !== "void" && seat.seating_problem).map(seat => <span key={seat.id} className="text-sm text-ink">{deskSeatProblem(seat.seating_problem)}</span>)}
         </div>
         <span className="flex flex-wrap gap-2">
           {order.payment_disputed ? <StatusPill label={t`Payment disputed`} tone="danger" /> : null}

@@ -76,3 +76,9 @@ it('says why a place could not be given back and offers nothing on an unpaid ord
   expect(await screen.findByText('guest@example.com')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Give this place back/ })).toBeNull()
 })
+
+it('says why a taken place is still not confirmed', async () => {
+  request.mockImplementation(async () => ({ ...twoPlaces, seats: [{ ...twoPlaces.seats[1], seating_problem: 'not_allowed' }] }))
+  showDetail()
+  expect(await screen.findByText(/The event does not admit this account/)).toBeInTheDocument()
+})

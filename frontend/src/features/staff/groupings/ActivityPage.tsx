@@ -44,10 +44,11 @@ function PersonFilter({ makerspaceId, label, by, value, onChange }: { makerspace
  * the viewer's audit areas and, for a unit- or grouping-scoped lead, to entries about members in their scope.
  * A row about a member links to that member's page (`?member=<account id>`), keeping the rest of the address so
  * closing it comes back to this feed and its filters.
+ * With `membershipId` it is one member's history, shown inside that member's page.
  */
-export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
+export function ActivityPage({ makerspaceId, membershipId }: { makerspaceId: number; membershipId?: number }) {
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<ActivityFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<ActivityFilters>(membershipId ? { ...NO_FILTERS, member: String(membershipId) } : NO_FILTERS);
   const [actor, setActor] = useState<PickerOption | null>(null);
   const [member, setMember] = useState<PickerOption | null>(null);
   const [params] = useSearchParams();
@@ -58,7 +59,7 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
   const day = (key: "start" | "end", label: string) =>
     <label className="grid min-w-0 content-start gap-1 text-sm">{label}
       <input className="desk-input w-full min-w-0" type="date" value={filters[key]} onChange={event => set(key, event.target.value)} /></label>;
-  return <section aria-label={t`Activity`} className="grid gap-4">
+  return <section aria-label={membershipId ? t`History` : t`Activity`} className="grid gap-4">
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <label className="grid min-w-0 content-start gap-1 text-sm">{t`Category`}
         <select className="desk-input max-w-full" value={filters.area} onChange={event => set("area", event.target.value)}>
@@ -69,8 +70,8 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
         </select></label>
       <PersonFilter makerspaceId={makerspaceId} label={t`Done by`} by="actor" value={actor}
         onChange={next => { setActor(next); set("actor", next ? String(next.id) : ""); }} />
-      <PersonFilter makerspaceId={makerspaceId} label={t`About member`} by="member" value={member}
-        onChange={next => { setMember(next); set("member", next ? String(next.id) : ""); }} />
+      {membershipId ? null : <PersonFilter makerspaceId={makerspaceId} label={t`About member`} by="member" value={member}
+        onChange={next => { setMember(next); set("member", next ? String(next.id) : ""); }} />}
       {day("start", t`From`)}
       {day("end", t`Up to and including`)}
     </div>
@@ -86,7 +87,7 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
         </div>
         <div className="mt-1 flex flex-wrap gap-x-4 text-muted">
           <span>{row.actor_display ?? t`The system`}</span>
-          {row.member_user_id ? <Link className="underline" to={memberHref(row.member_user_id)}>{t`Open member`}</Link> : null}
+          {row.member_user_id && !membershipId ? <Link className="underline" to={memberHref(row.member_user_id)}>{t`Open member`}</Link> : null}
           {row.target_link ? <Link className="underline" to={row.target_link.path}>{row.target_link.label}</Link> : null}
         </div>
       </li>)}

@@ -30,7 +30,7 @@ export function MemberActivitySection({ makerspaceId, userId, showPerson = true 
   const failed = activity.data?.errors ?? [];
   if (status === 403 || status === 404) return null;
   return <section className="grid min-w-0 gap-3 border-t border-line pt-4" aria-labelledby={`member-activity-${userId}`}>
-    {showPerson && activity.data?.person ? <MemberPersonHeader person={activity.data.person} userId={userId}
+    {showPerson && activity.data?.person ? <MemberPersonHeader makerspaceId={makerspaceId} person={activity.data.person} userId={userId}
       access={activity.data.access_status} isMember={activity.data.is_member} /> : null}
     <h2 id={`member-activity-${userId}`} className="title-panel">{t`Activity across the space`}</h2>
     {activity.isLoading ? <LogoLoader label={t`Loading activity…`} size={48} className="min-h-16 py-3" /> : null}

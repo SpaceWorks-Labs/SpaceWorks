@@ -1,9 +1,11 @@
 import { ph, t } from "@lingui/core/macro";
+import { useState } from "react";
 
 import { StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { formatDate } from "../../../lib/format";
 import { useCrossLink } from "../crossLinks/staffHref";
+import { ActivityPage } from "../groupings/ActivityPage";
 import type { MemberActivityPerson } from "./memberActivityApi";
 
 const MEMBERSHIP_STATUS: Record<string, () => string> = {
@@ -12,18 +14,18 @@ const MEMBERSHIP_STATUS: Record<string, () => string> = {
 
 /**
  * DEEP-UX-3: the member 360 starts with WHO it is about -- name, membership, standing -- and the
- * next places a manager goes from here (the roster row, this person's audit trail). Contact detail,
+ * next places a manager goes from here: the roster row and this member's history, which is every
+ * entry about them (their membership charges too, not only edits of the row). Contact detail,
  * roles and the restriction reason arrive only for a viewer who manages members.
  */
-export function MemberPersonHeader({ person, userId, access, isMember }: {
-  person: MemberActivityPerson; userId: number; access?: string; isMember?: boolean;
+export function MemberPersonHeader({ makerspaceId, person, userId, access, isMember }: {
+  makerspaceId: number; person: MemberActivityPerson; userId: number; access?: string; isMember?: boolean;
 }) {
   const link = useCrossLink();
   const membership = person.membership;
   const roster = membership?.roles ? link("members", { id: membership.id }) : undefined;
-  const audit = link("audit", membership
-    ? { targetType: "makerspaces.makerspacemembership", targetId: membership.id }
-    : { targetType: "accounts.user", targetId: userId });
+  const audit = membership ? undefined : link("audit", { targetType: "accounts.user", targetId: userId });
+  const [historyOpen, setHistoryOpen] = useState(false);
   const status = membership ? (MEMBERSHIP_STATUS[membership.status]?.() ?? membership.status) : "";
   const facts = [
     person.display_name !== person.username ? `@${person.username}` : "",
@@ -47,5 +49,10 @@ export function MemberPersonHeader({ person, userId, access, isMember }: {
       {roster ? <RouteLink className="underline" href={roster}>{t`Open in member roster`}</RouteLink> : null}
       {audit ? <RouteLink className="underline" href={audit}>{t`Audit trail`}</RouteLink> : null}
     </nav> : null}
+    {membership ? <div className="grid gap-3">
+      <button type="button" className="desk-button w-fit" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}>
+        {historyOpen ? t`Hide history` : t`Show history`}</button>
+      {historyOpen ? <ActivityPage key={membership.id} makerspaceId={makerspaceId} membershipId={membership.id} /> : null}
+    </div> : null}
   </header>;
 }

@@ -6,18 +6,23 @@ import { Callout } from "../../components/ui";
 import { memberRequest, StructuredApiError } from "../../lib/api";
 import type { IceServer, Signal, Watch } from "../staff/panels/machine/adapters/adaptersApi";
 import { WatchViewer, type WatchTransport } from "../staff/panels/machine/adapters/WatchViewer";
+import { useEndOnLeave } from "../staff/panels/machine/adapters/useEndOnLeave";
 import { watchAnnouncement, watchClock } from "../staff/panels/machine/adapters/watchAnnouncement";
 import { BoxArt } from "../../components/BoxSpinner";
 
 const post = (path: string, body?: unknown) => memberRequest<never>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+const endWatch = (id: string, keepalive = false) => memberRequest<Watch>(`/member/adapter-watch/${id}`, { method: "DELETE", ...(keepalive ? { keepalive } : {}) });
 
 /** "Watch my job": the member whose request is running may watch their own machine for five minutes. The server answers 404 when the machine has no camera. */
 export function MemberJobWatch({ jobId }: { jobId: number }) {
   const [watch, setWatch] = useState<Watch | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!watch) return; const timer = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(timer); }, [watch]);
-  const start = useMutation({ mutationFn: () => post(`/member/adapter-watch/requests/${jobId}`) as Promise<Watch>, onSuccess: row => setWatch(row) });
-  const stop = useMutation({ mutationFn: () => memberRequest<Watch>(`/member/adapter-watch/${watch!.id}`, { method: "DELETE" }), onSuccess: () => setWatch(null) });
+  const left = useEndOnLeave(watch, endWatch);
+  const start = useMutation({ mutationFn: () => post(`/member/adapter-watch/requests/${jobId}`) as Promise<Watch>,
+    onSuccess: row => { if (left.current) void endWatch(row.id).catch(() => undefined); else setWatch(row); } });
+  const stop = useMutation({ networkMode: "always", mutationFn: () => endWatch(watch!.id), onSuccess: () => setWatch(null) });
   const remaining = watch ? Math.max(0, Math.floor((new Date(watch.expires_at).getTime() - now) / 1_000)) : 0;
   const open = watch !== null && remaining > 0;
   const transport: WatchTransport | null = watch ? {

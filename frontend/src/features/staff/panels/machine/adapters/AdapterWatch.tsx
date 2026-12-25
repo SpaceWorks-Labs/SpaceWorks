@@ -7,6 +7,7 @@ import { adapterErrorMessage } from "./adapterCopy";
 import { AudioLive, AudioOptions } from "./AudioControls";
 import { adaptersApi, RECORDING_DAYS, type AdapterSummary, type AdapterSwitches, type Watch, type WatchAudio } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
+import { useEndOnLeave } from "./useEndOnLeave";
 import { WatchViewer, type WatchTransport } from "./WatchViewer";
 import { watchAnnouncement, watchClock } from "./watchAnnouncement";
 import { BoxArt } from "../../../../../components/BoxSpinner";
@@ -33,12 +34,13 @@ export function AdapterWatch({ makerspaceId, adapter, recordingEnabled, switches
   const canStart = adapter.status === "active" && camera?.enabled === true;
   const starting = useRef(false);
   const snapshotOperation = useOperationId();
+  const left = useEndOnLeave(watch, adaptersApi.endWatch);
   const start = useMutation({ mutationFn: (target: string) => adaptersApi.startWatch(target, reason.trim(), recordingEnabled && record, audio),
-    onSuccess: row => { setNow(Date.now()); setWatch(row); setAsked(""); },
+    onSuccess: row => { if (left.current) { void adaptersApi.endWatch(row.id).catch(() => undefined); return; } setNow(Date.now()); setWatch(row); setAsked(""); },
     onSettled: () => { starting.current = false; } });
   const still = useMutation({ mutationFn: (watchId: string) => adaptersApi.snapshot(watchId, snapshotOperation(watchId)),
     onSuccess: () => { snapshotOperation(null); setAsked(t`A fresh still was requested from the camera.`); } });
-  const stop = useMutation({ mutationFn: () => adaptersApi.endWatch(watch!.id), onSuccess: row => { setWatch(row.ended_at ? row : { ...watch!, ended_at: new Date().toISOString() }); } });
+  const stop = useMutation({ networkMode: "always", mutationFn: () => adaptersApi.endWatch(watch!.id), onSuccess: row => { setWatch(row.ended_at ? row : { ...watch!, ended_at: new Date().toISOString() }); } });
   if (!cameras.length) return <p className="text-sm text-muted">{t`No camera is bound to this adapter.`}</p>;
   const remaining = watch && !watch.ended_at ? Math.max(0, Math.floor((new Date(watch.expires_at).getTime() - now) / 1_000)) : 0;
   const open = Boolean(watch && !watch.ended_at && remaining > 0);

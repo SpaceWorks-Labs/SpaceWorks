@@ -112,7 +112,7 @@ export const adaptersApi = {
   snapshot: (watch: string, operation: string) => staffRequest<AdapterCommand>(`/admin/adapter-watches/${watch}/snapshot`, {
     ...send("POST"), headers: { "Idempotency-Key": operation },
   }),
-  endWatch: (watch: string) => staffRequest<Watch>(`/admin/adapter-watches/${watch}`, send("DELETE")),
+  endWatch: (watch: string, keepalive = false) => staffRequest<Watch>(`/admin/adapter-watches/${watch}`, { ...send("DELETE"), ...(keepalive ? { keepalive } : {}) }),
   // The viewer routes serve whoever opened the watch: staff here, a job owner on the member job page (`memberRequest`, see MemberJobWatch).
   webhook: (id: string) => staffRequest<Webhook>(`/admin/adapters/${id}/webhook`),
   setWebhook: (id: string, body: { url: string; include_data: boolean }) => staffRequest<Webhook>(`/admin/adapters/${id}/webhook`, send("PUT", body)),

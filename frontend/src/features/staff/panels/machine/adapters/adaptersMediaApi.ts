@@ -35,7 +35,7 @@ export const mediaApi = {
   requestLogBundle: (binding: string) => staffRequest<{ command_id: string; status: string }>(`/admin/adapter-bindings/${binding}/log-bundle`, send("POST")),
   configVersions: (adapter: string) => staffRequest<ConfigVersion[]>(`/admin/adapters/${adapter}/config-versions`),
   pushConfig: (adapter: string, config: Record<string, unknown>) => staffRequest<ConfigVersion>(`/admin/adapters/${adapter}/config-versions`, send("POST", { config })),
-  talk: (watch: string, active: boolean) => staffRequest<{ n: number; active: boolean }>(`/member/adapter-watch/${watch}/talk`, send("POST", { active })),
+  talk: (watch: string, active: boolean, keepalive = false) => staffRequest<{ n: number; active: boolean }>(`/member/adapter-watch/${watch}/talk`, { ...send("POST", { active }), ...(keepalive ? { keepalive } : {}) }),
   // The job owner's own routes (member session).
   jobArtifacts: (job: number) => memberRequest<Page<Artifact>>(`/member/adapter-artifacts/requests/${job}`),
   jobArtifactUrl: (id: string) => memberRequest<ArtifactUrl>(`/member/adapter-artifacts/${id}/url`),

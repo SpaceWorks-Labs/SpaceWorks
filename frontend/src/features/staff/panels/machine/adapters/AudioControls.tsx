@@ -31,23 +31,55 @@ export function AudioOptions({ canListen, canTalk, canRecord, record, value, onC
   </fieldset>;
 }
 
+/** A press that gets no answer holds its release back no longer than this. */
+const PRESS_WAIT_MS = 3_000;
+const pause = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms); });
+
 /** Mute and, where allowed, push-to-talk while a watch is open. The microphone is enabled only while the button is held. */
 export function AudioLive({ watchId, talk, muted, onMute, mic }: { watchId: string; talk: boolean; muted: boolean; onMute: (next: boolean) => void; mic: MutableRefObject<MediaStreamTrack | null> }) {
   const [holding, setHolding] = useState(false);
   const held = useRef(false);
-  const press = useMutation({ mutationFn: (active: boolean) => mediaApi.talk(watchId, active) });
+  const before = useRef<Promise<unknown>>(Promise.resolve());
+  // One after the other: a release that overtakes its press would leave the device listening (screens-02b-r4 F7).
+  const press = useMutation({ networkMode: "always", mutationFn: (active: boolean) => {
+    const job = Promise.race([before.current, pause(PRESS_WAIT_MS)]).then(() => mediaApi.talk(watchId, active));
+    before.current = job.catch(() => undefined);
+    return job;
+  } });
   const set = (active: boolean) => {
     if (held.current === active) return;
     held.current = active; setHolding(active);
     if (mic.current) mic.current.enabled = active;
     press.mutate(active);
   };
-  useEffect(() => () => { if (held.current && mic.current) mic.current.enabled = false; }, [mic]);
+  const latest = useRef(set);
+  latest.current = set;
+  // The key or the button can come up where this page does not see it, so losing the window or the page is a release too.
+  useEffect(() => {
+    const release = () => latest.current(false);
+    const hidden = () => { if (document.visibilityState === "hidden") release(); };
+    const closing = () => {
+      if (!held.current) return;
+      held.current = false; setHolding(false);
+      if (mic.current) mic.current.enabled = false;
+      void mediaApi.talk(watchId, false, true).catch(() => undefined);
+    };
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", closing);
+    return () => {
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", closing);
+      release();
+    };
+  }, [mic, watchId]);
   return <div className="grid gap-2" role="group" aria-label={t`Sound controls`}>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" aria-pressed={muted} onClick={() => onMute(!muted)}>{muted ? t`Unmute` : t`Mute`}</button>
       {talk ? <button type="button" className={holding ? "desk-button-danger" : "desk-button-primary"} aria-pressed={holding}
         onPointerDown={() => set(true)} onPointerUp={() => set(false)} onPointerLeave={() => set(false)} onPointerCancel={() => set(false)}
+        onBlur={() => set(false)}
         onKeyDown={event => { if ((event.key === " " || event.key === "Enter") && !event.repeat) { event.preventDefault(); set(true); } }}
         onKeyUp={event => { if (event.key === " " || event.key === "Enter") set(false); }}>{holding ? t`Talking… release to stop` : t`Hold to talk`}</button> : null}
     </div>

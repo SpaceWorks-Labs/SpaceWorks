@@ -246,3 +246,27 @@ def test_a_corrected_name_keeps_the_account_and_its_consent(mails, answer, kept)
     assert (saved.data["guardian_user_id"], saved.data["consent_state"]) == ((stranger.pk, "valid") if kept else (None, "none"))
     noted = AuditLog.objects.filter(makerspace=space, action="membership.minor_guardian_corrected")
     assert [row.meta["changed"] for row in noted] == ([["name"]] if kept else [])
+
+
+# screens-07 r5 F3
+@pytest.mark.parametrize("how", ["new-address", "merged"])
+def test_not_me_blocks_the_address_the_link_went_to(mails, how):
+    space, staff, child, profile, stranger = _connected(f"guardian-block-{how}")
+    people, leaving = type(stranger).objects, stranger
+    if how == "merged":
+        leaving = _account("gl-block-survivor", "survivor@example.org")
+        MinorProfile.objects.filter(pk=profile.pk).update(guardian_user=leaving)
+        people.filter(pk=stranger.pk).update(merged_into=leaving, merged_at=timezone.now(), is_active=False,
+                                             retired_at=timezone.now(), email="")
+    else:
+        people.filter(pk=stranger.pk).update(email="moved@example.org")
+        leaving = people.get(pk=stranger.pk)
+    assert _staff(leaving).post(_url("member-guardian-leave", space, profile.pk)).status_code == 200
+    client, url = _staff(staff), _url("admin-minors", space)
+    for email in ("pat.l@example.org", "pat@example.org"):
+        saved = _change(client, url, child, guardian_email=email, guardian_change="correction")
+    assert saved.data["guardian_link_sent"] is False and saved.data["guardian_refused"] is True
+    assert [mail["to_email"] for mail in mails] == ["pat.l@example.org"]
+    minors.clear_minor(staff, profile)
+    again = _change(client, url, child, date_of_birth=_born(12))
+    assert again.data["guardian_link_sent"] is False and len(mails) == 1

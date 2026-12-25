@@ -151,11 +151,13 @@ def disconnect(actor, profile, reason):
     Only a connected guardian signs in an account, and another guardian ends every consent, so a live one is this
     person's even when it names an account that was merged into theirs since (screens-07 r4 F3).
     """
+    from .guardian_link import connected_addresses
     from .minors import _revoke_live
     own = _folded(profile.guardian_email) == _folded(profile.guardian_user.email)  # the recorded address is this person's
     revoked = _revoke_live(actor, profile, reason, method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
     audit.record(actor, "membership.minor_guardian_disconnected", makerspace=profile.makerspace, target=profile,
-                 meta={"reason_code": reason, "consents_revoked": revoked, "own_address": own})
+                 meta={"reason_code": reason, "consents_revoked": revoked, "own_address": own,
+                       "address_digests": connected_addresses(profile)})
     return revoked
 
 

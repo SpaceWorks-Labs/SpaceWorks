@@ -7,7 +7,7 @@ from urllib.parse import unquote
 import pytest
 
 from apps.admin_api import views_community_minors
-from apps.makerspaces import guardian_link, minors, platform
+from apps.makerspaces import guardian_change, guardian_link, minors, platform
 from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.guardian_change import AlreadyRecorded
 
@@ -31,6 +31,9 @@ def _account(pk=5, email="Pat@Example.org", verified=True):
 
 class _Rows(list):
     """The few queryset calls the link makes, over the audit rows a test wrote."""
+    def exclude(self, pk__in):
+        return _Rows(row for row in self if row.pk not in pk__in)
+
     def order_by(self, name):
         return _Rows(sorted(self, key=lambda row: row.pk, reverse=name.startswith("-")))
 
@@ -71,7 +74,8 @@ def world(monkeypatch):
 
     monkeypatch.setattr("apps.audit.models.AuditLog.objects", SimpleNamespace(filter=logged))
     monkeypatch.setattr("apps.accounts.models.User", SimpleNamespace(_base_manager=SimpleNamespace(
-        filter=lambda pk__in: _Rows(row for row in state.people if row.pk in pk__in))))
+        filter=lambda pk__in=None, merged_into_id__in=(): _Rows(row for row in state.people if (
+            row.pk in pk__in if pk__in is not None else row.merged_into_id in merged_into_id__in)))))
     state.others = []
     monkeypatch.setattr(guardian_link, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(guardian_link, "lock_makerspace", lambda *args, **kw: None)
@@ -281,3 +285,71 @@ def test_a_phone_correction_keeps_the_link_that_was_sent(world):
     token = guardian_link.make_token(world.profile)
     world.profile.save()
     assert guardian_link.claim(_account(), SPACE, token).guardian_user_id == 5
+
+
+# screens-07 r5 F3: the block and the limit were worked out from present addresses, so changing one lifted them.
+def _connected(world, monkeypatch):
+    """Pat opened the link at pat@; the person row is what the account looks like now."""
+    monkeypatch.setattr(guardian_change, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
+        select_for_update=lambda: SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: world.profile)))))
+    monkeypatch.setattr(guardian_change, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(guardian_change, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(minors, "_revoke_live", lambda *args, **kw: 0)
+    monkeypatch.setattr("apps.makerspaces.notifications_guardian.notify_declined", lambda profile: None)
+    guardian_link.claim(_account(), SPACE, guardian_link.make_token(world.profile))
+    world.people.append(SimpleNamespace(pk=5, email="pat@example.org", merged_into_id=None))
+
+
+def _blocked(world):
+    world.profile.guardian_email = "pat@example.org"
+    return guardian_link.refuses(world.profile, "Pat@example.org") and not guardian_link.due_after_save(_account(pk=9), world.profile)
+
+
+def test_not_me_blocks_the_linked_address_after_the_account_changed_its_own(world, monkeypatch):
+    _connected(world, monkeypatch)
+    world.people[0].email = "new@example.org"
+    world.profile.guardian_user = _account(email="new@example.org")
+    guardian_change.leave(world.profile.guardian_user, SPACE, 6)
+    assert _blocked(world) and guardian_link.refuses(world.profile, "new@example.org")
+
+
+def test_not_me_blocks_the_linked_address_after_a_merge(world, monkeypatch):
+    _connected(world, monkeypatch)
+    world.people[0].email, world.people[0].merged_into_id = "", 8
+    world.people.append(SimpleNamespace(pk=8, email="survivor@example.org", merged_into_id=None))
+    world.profile.guardian_user = _account(8, "survivor@example.org")
+    guardian_change.leave(world.profile.guardian_user, SPACE, 6)
+    assert _blocked(world) and guardian_link.refuses(world.profile, "survivor@example.org")
+
+
+def test_not_me_outlives_a_deleted_account_and_a_record_made_again(world, monkeypatch):
+    _connected(world, monkeypatch)
+    guardian_change.leave(world.profile.guardian_user, SPACE, 6)
+    world.people.clear()
+    for _ in range(2):  # another address, then cleared and recorded again with the first one
+        guardian_link.audit.record(_account(pk=9), "membership.minor_recorded", target=world.profile, meta={"guardian_email_changed": True})
+    assert _blocked(world)
+
+
+def test_somebody_elses_link_is_not_blocked_by_a_later_not_me(world, monkeypatch):
+    _connected(world, monkeypatch)
+    world.people.append(SimpleNamespace(pk=8, email="lee@example.org", merged_into_id=None))
+    world.profile.guardian_user = _account(8, "lee@example.org")  # staff named another account meanwhile
+    guardian_change.leave(world.profile.guardian_user, SPACE, 6)
+    assert not guardian_link.refuses(world.profile, "pat@example.org") and guardian_link.refuses(world.profile, "lee@example.org")
+
+
+def test_a_changed_record_still_counts_the_mails_it_sent(world):
+    sibling = _Profile(pk=7, makerspace=SPACE, guardian_user=None, guardian_email="pat@example.org", cleared_at=None)
+    world.others = [sibling]
+    for _ in range(5):
+        assert guardian_link.due_after_save(_account(pk=9), sibling) is True
+    sibling.guardian_email = "someone@example.org"
+    assert guardian_link.due_after_save(_account(pk=9), world.profile) is False
+
+
+def test_no_plain_address_goes_into_the_audit_log(world, monkeypatch):
+    guardian_link.due_after_save(_account(pk=9), world.profile)
+    _connected(world, monkeypatch)
+    guardian_change.leave(world.profile.guardian_user, SPACE, 6)
+    assert len(world.log) == 3 and all("digest" in str(row.meta) and "@" not in str(row.meta) for row in world.log)

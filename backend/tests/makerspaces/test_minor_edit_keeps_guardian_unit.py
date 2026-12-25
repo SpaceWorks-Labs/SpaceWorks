@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from apps.makerspaces import guardian_change, minors, notifications_guardian
+from apps.makerspaces import guardian_change, guardian_link, minors, notifications_guardian
 from apps.makerspaces.serializers_community import MinorRecordInputSerializer
 
 
@@ -49,6 +49,7 @@ def world(monkeypatch):
     monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
     monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action) or state.metas.append(kw.get("meta")))
     monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
+    monkeypatch.setattr(guardian_link, "connected_addresses", lambda profile: ["digest"])
     state.mailed = []
     monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
     state.save = lambda **values: minors.record_minor(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40), **values)

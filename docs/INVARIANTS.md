@@ -10303,8 +10303,10 @@ articles. A text with no German translation shows in English. The contributor ho
   never signs: the guardian signs in their own account like any other. Staff send it again (`guardian_link.resend`) only while the guardian has an
   e-mail, no connected account and no current consent; the earlier link ends. A save mails it only when the address is new
   or changed, and the mail after a save and the resend share one limit of five a day, per record and per address in the space (decision 2313). An
-  address whose owner said "I'm not the guardian" is never mailed for that record again (`refused_addresses`, read from the audit rows and followed
-  through account merges; 409 `guardian_link_refused`, `guardian_refused` in the row): staff enter another address or take a desk signature.
+  address whose owner said "I'm not the guardian" is never mailed for that record again (`refused_addresses`). The audit entries for sending, connecting
+  and disconnecting hold a keyed digest of the address, never the address: "not me" blocks the account's own and every one it, or an account
+  merged into it, was connected through, whatever becomes of the account or the record, and the daily limit counts by digest. Where a digest cannot match
+  (older entries, a move to another installation, a changed secret key) the present addresses decide, followed through account merges (409 `guardian_link_refused`, `guardian_refused` in the row). Staff enter another address or take a desk signature.
 - **A wrongly connected guardian account can always leave** (decision 2291, `makerspaces/guardian_change.py`). Staff see whose account is
   connected (`guardian_account_name`, `guardian_account_email`; the address only as far as they may read that person's member data). A new
   address over a connected account needs `guardian_change`: a `correction` to an address that is not the account's disconnects it and ends the

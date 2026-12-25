@@ -28,8 +28,8 @@ SALT = "makerspaces.guardian_link.v1"
 MAX_AGE = 14 * 24 * 3600
 SENDS_PER_DAY = 5  # the mail after a save and "send again" together (decision 2313)
 SENDS = ("membership.minor_guardian_link_sent", "membership.minor_guardian_link_resent")
-DISCONNECTED = "membership.minor_guardian_disconnected"
-ENDS_LINKS = (*SENDS, DISCONNECTED, "membership.minor_guardian_linked", "membership.minor_guardian_removed")
+DISCONNECTED, LINKED = "membership.minor_guardian_disconnected", "membership.minor_guardian_linked"
+ENDS_LINKS = (*SENDS, DISCONNECTED, LINKED, "membership.minor_guardian_removed")
 
 
 def _state(profile):
@@ -37,7 +37,7 @@ def _state(profile):
     from apps.audit.models import AuditLog
     last = AuditLog.objects.filter(makerspace=profile.makerspace, action__in=ENDS_LINKS, target_id=str(profile.pk)
                                    ).order_by("-pk").values_list("pk", flat=True).first()
-    return [last, salted_hmac(SALT, address_key(profile.guardian_email)).hexdigest()[:16]]
+    return [last, address_digest(profile.guardian_email)[:16]]
 
 
 def make_token(profile):
@@ -48,21 +48,39 @@ def address_key(value):
     return (value or "").strip().casefold()
 
 
+def address_digest(value):
+    """Names an address in the audit log without storing it. Another installation has another key, so there it matches nothing."""
+    return salted_hmac(SALT, address_key(value)).hexdigest()
+
+
+def connected_addresses(profile):
+    """Digests of what the connected account answers for: its own address, and those it or an account merged into it
+    was connected through. Its address may have changed since, so the audited link decides (screens-07 r5 F3)."""
+    from apps.accounts.staff_identity import actor_ids_for
+    from apps.audit.models import AuditLog
+    people = actor_ids_for(profile.guardian_user)
+    rows = AuditLog.objects.filter(makerspace=profile.makerspace, action__in=(LINKED,), target_id=str(profile.pk)
+                                   ).order_by("pk").values_list("actor_id", "meta")
+    through = {meta.get("address_digest") for actor_id, meta in rows if actor_id in people} - {None}
+    return sorted(through | ({address_digest(profile.guardian_user.email)} if profile.guardian_user.email else set()))
+
+
 def _invalid():
     return CommunityError("guardian_link_invalid", gettext(
         "This link has been used or is no longer valid. Ask the space to send a new one."), 404)
 
 
 def refused_addresses(makerspace, profiles):
-    """{record id: addresses whose owner said "I'm not the guardian" of it}. They are never mailed for it again.
+    """{record id: digests of the addresses whose owner said "I'm not the guardian" of it}. They are never mailed for it again.
 
-    The owner is the account that said so, or the one it was merged into. An address that was that account's when it
-    left also counts while it stays on the record, so a changed or deleted account does not open it again.
+    The entry of that moment names them, whatever happened to the account since (screens-07 r5 F3). Older entries, and
+    those of another installation, name none that match: then it is the present address of the account that said so, or of the
+    one it was merged into, and the recorded address while it is still the one that was that account's when it left.
     """
     from apps.accounts.models import User
     from apps.audit.models import AuditLog
     wanted = {str(profile.pk): profile for profile in profiles}
-    said, unchanged = {}, set()
+    said, unchanged, named = {}, set(), {}
     rows = AuditLog.objects.filter(
         makerspace=makerspace, target_id__in=list(wanted),
         action__in=(DISCONNECTED, "membership.minor_recorded", "membership.minor_guardian_removed"),
@@ -71,6 +89,7 @@ def refused_addresses(makerspace, profiles):
         if action == DISCONNECTED:
             if meta.get("reason_code") == "not_the_guardian":
                 said.setdefault(target, set()).add(actor_id)
+                named.setdefault(target, set()).update(meta.get("address_digests", ()))
                 if meta.get("own_address"):
                     unchanged.add(target)
         elif action != "membership.minor_recorded" or meta.get("guardian_email_changed"):
@@ -89,12 +108,12 @@ def refused_addresses(makerspace, profiles):
                 addresses.add(email)
         if target in unchanged:
             addresses.add(address_key(wanted[target].guardian_email))
-        refused[wanted[target].pk] = addresses - {""}
+        refused[wanted[target].pk] = named[target] | {address_digest(address) for address in addresses - {""}}
     return refused
 
 
 def refuses(profile, email):
-    return address_key(email) in refused_addresses(profile.makerspace, [profile]).get(profile.pk, set())
+    return address_digest(email) in refused_addresses(profile.makerspace, [profile]).get(profile.pk, set())
 
 
 def _nobody_to_ask(profile):
@@ -104,21 +123,26 @@ def _nobody_to_ask(profile):
 
 
 def _limit_reached(profile):
-    """Five mails a day for one record, and for one address over all records of the space."""
+    """Five mails a day for one record, and for one address over all records of the space.
+
+    An entry names the address it went to; where that does not match, a record counts by the address it has now.
+    """
     from apps.audit.models import AuditLog
     own, address = str(profile.pk), address_key(profile.guardian_email)
+    digest = address_digest(address)
     sent = list(AuditLog.objects.filter(makerspace=profile.makerspace, action__in=SENDS,
-                                        created_at__gt=timezone.now() - timedelta(days=1)).values_list("target_id", flat=True))
-    others = MinorProfile.objects.filter(makerspace=profile.makerspace, pk__in={int(target) for target in sent if target != own})
+                                        created_at__gt=timezone.now() - timedelta(days=1)).values_list("target_id", "meta"))
+    others = MinorProfile.objects.filter(makerspace=profile.makerspace, pk__in={int(target) for target, _meta in sent if target != own})
     same = {own, *(str(row.pk) for row in others if address_key(row.guardian_email) == address)}
-    return sum(target in same for target in sent) >= SENDS_PER_DAY
+    return sum(target in same or meta.get("address_digest") == digest for target, meta in sent) >= SENDS_PER_DAY
 
 
 def due_after_save(actor, profile):
     """May the link go out for the new address just saved? Counts the sending; the caller holds the lock."""
     if _nobody_to_ask(profile) or refuses(profile, profile.guardian_email) or _limit_reached(profile):
         return False
-    audit.record(actor, "membership.minor_guardian_link_sent", makerspace=profile.makerspace, target=profile)
+    audit.record(actor, "membership.minor_guardian_link_sent", makerspace=profile.makerspace, target=profile,
+                 meta={"address_digest": address_digest(profile.guardian_email)})
     return True
 
 
@@ -171,7 +195,8 @@ def resend(actor, makerspace, profile_id, record_version=None):
         if _limit_reached(profile):
             raise CommunityError("guardian_link_limit", gettext(
                 "The link was sent several times today. Check the guardian's e-mail address, or try again tomorrow."), 429)
-        audit.record(actor, "membership.minor_guardian_link_resent", makerspace=makerspace, target=profile)
+        audit.record(actor, "membership.minor_guardian_link_resent", makerspace=makerspace, target=profile,
+                     meta={"address_digest": address_digest(profile.guardian_email)})
     return profile, send_link(profile)
 
 
@@ -202,5 +227,6 @@ def claim(user, makerspace, token):
             raise CommunityError("guardian_is_minor", gettext("A person recorded as a minor here cannot be a guardian."))
         profile.guardian_user = user
         profile.save(update_fields=["guardian_user", "updated_at"])
-        audit.record(user, "membership.minor_guardian_linked", makerspace=makerspace, target=profile)
+        audit.record(user, "membership.minor_guardian_linked", makerspace=makerspace, target=profile,
+                     meta={"address_digest": address_digest(user.email)})
     return profile

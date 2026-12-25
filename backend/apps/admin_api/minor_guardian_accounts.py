@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces.guardian_change import RecordChanged
-from apps.makerspaces.guardian_link import address_key, refused_addresses
+from apps.makerspaces.guardian_link import address_digest, refused_addresses
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.serializers_community import staff_minor_payload
 
@@ -37,6 +37,6 @@ def with_guardian_accounts(viewer, space, profiles):
         row = staff_minor_payload(profile)
         if profile.guardian_user_id in readable:
             row["guardian_account_email"] = profile.guardian_user.email
-        row["guardian_refused"] = address_key(profile.guardian_email) in refused.get(profile.pk, ())
+        row["guardian_refused"] = address_digest(profile.guardian_email) in refused.get(profile.pk, ())
         rows.append(row)
     return rows

@@ -59,11 +59,27 @@ describe("MembershipPlansSection", () => {
       {
         method: "POST",
         body: JSON.stringify({ name: "Yearly", interval: "yearly", custom_days: null, amount: "300", currency: "usd", is_active: true,
-          auto_renew: false, renewal_open_days: 7, renewal_grace_days: 0, renewal_retries: 0, reminder_days_before: [1, 7, 14], reminder_days_after: [], sort_order: 0 }),
+          auto_renew: true, renewal_open_days: 7, renewal_grace_days: 0, renewal_retries: 0, reminder_days_before: [1, 7, 14], reminder_days_after: [], sort_order: 0 }),
       },
     ));
 
     await expectNoA11yViolations(container);
+  });
+
+  // persona-fx-membership F1 and F7.
+  it("starts a new plan in the space's currency, set to charge renewals, and warns while the space switch is off", async () => {
+    staffRequest.mockImplementation((path: string, options?: RequestInit) =>
+      path.endsWith("/currency") ? Promise.resolve({ default_currency: "eur" }) : route(path, options));
+    wrap(<MembershipPlansSection makerspaceId={7} />);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Currency" })).toHaveValue("eur"));
+    expect(screen.getByRole("checkbox", { name: "Charge the renewal automatically before the term ends" })).toBeChecked();
+    expect(screen.getByText(/Automatic membership renewal is off in this space/)).toBeVisible();
+  });
+
+  it("shows no renewal warning while the space switch is on", async () => {
+    wrap(<MembershipPlansSection makerspaceId={7} features={["membership.auto_renew"]} />);
+    await screen.findByText("Monthly maker");
+    expect(screen.queryByText(/Automatic membership renewal is off/)).not.toBeInTheDocument();
   });
 
   // screens-01b-r2 F6 and decision 2272.
@@ -72,7 +88,7 @@ describe("MembershipPlansSection", () => {
     await screen.findByRole("textbox", { name: "Plan name" });
     const box = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
     fireEvent.change(box("Plan name"), { target: { value: "Yearly" } });
-    fireEvent.change(box("Currency"), { target: { value: "eur" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Currency" }), { target: { value: "eur" } });
     fireEvent.change(box("Amount"), { target: { value: "1,500" } });
     fireEvent.click(screen.getByRole("button", { name: "Create plan" }));
     expect(await screen.findByText(/^Enter the amount like 1500\.00, without a thousands separator/)).toBeVisible();

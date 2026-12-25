@@ -3,7 +3,7 @@ import { emptyRenewal, renewalInput, validateRenewal } from "./MembershipRenewal
 
 describe("Renewal policy fields", () => {
   it("keeps opt-in off and normalizes configured local-day reminders", () => {
-    expect(renewalInput(emptyRenewal)).toEqual({ auto_renew: false, renewal_open_days: 7, renewal_grace_days: 0, renewal_retries: 0, reminder_days_before: [1, 7, 14], reminder_days_after: [] });
+    expect(renewalInput(emptyRenewal)).toEqual({ auto_renew: true, renewal_open_days: 7, renewal_grace_days: 0, renewal_retries: 0, reminder_days_before: [1, 7, 14], reminder_days_after: [] });
     expect(renewalInput({ ...emptyRenewal, reminder_days_after: "7, 1, 7" }).reminder_days_after).toEqual([1, 7]);
   });
   it("bounds retries, grace and each reminder offset", () => {

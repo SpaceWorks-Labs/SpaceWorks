@@ -38,6 +38,8 @@ import { EMPTY_JOIN_FIELDS, JoinFieldsSection, joinPlanFields, joinPlanInput, ty
 import { LogoLoader } from "../../components/LogoLoader";
 import { amountProblem, typedAmount } from "../../lib/decimalAmount";
 import { currencyExponent } from "../../lib/money";
+import { currencyChoices } from "../../lib/currencies";
+import { pricingApi, pricingKeys } from "./pricing/pricingApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { UnpaidAdmissionsNotice } from "./UnpaidAdmissionsNotice";
 
@@ -52,7 +54,7 @@ type PlanForm = {
   join?: JoinPlanFields; // parity O-B2, each part sent only while its switch is on
 };
 
-const EMPTY: PlanForm = { name: "", interval: "monthly", custom_days: "", amount: "0.00", currency: "usd", is_active: true, sac_code: "", join: EMPTY_JOIN_FIELDS };
+const EMPTY: PlanForm = { name: "", interval: "monthly", custom_days: "", amount: "0.00", currency: "", is_active: true, sac_code: "", join: EMPTY_JOIN_FIELDS };
 
 /** Mirrors `MembershipPlanSerializer.validate`: custom days only with the custom interval. */
 export function validatePlanForm(form: PlanForm, plan?: MembershipPlan | null): string | null {
@@ -108,6 +110,9 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   const [editing, setEditing] = useState<MembershipPlan | null>(null);
   const [archiving, setArchiving] = useState<MembershipPlan | null>(null);
   const [form, setForm] = useState<PlanForm>(EMPTY);
+  // A new plan starts in the space's own currency; an empty value in the form means exactly that.
+  const spaceCurrency = useQuery({ queryKey: pricingKeys.currency(makerspaceId), queryFn: () => pricingApi.currency(makerspaceId), retry: false, staleTime: 300_000 });
+  const filled = { ...form, currency: form.currency || spaceCurrency.data?.default_currency || "usd" };
   const [problem, setProblem] = useState<string | null>(null);
   const [renewal, setRenewal] = useState(emptyRenewal);
   // What the open form started from: anything else is unsaved, and leaving it asks first (screens-01b F11).
@@ -115,7 +120,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   const unsaved = JSON.stringify([form, renewal, rules, paymentRenewal, hours]) !== pristine;
   const [replacing, setReplacing] = useState<MembershipPlan | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: membershipPlanKeys.plans(makerspaceId) });
-  const planInput = () => ({ ...toInput(form, editing), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn, form.currency, editing), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
+  const planInput = () => ({ ...toInput(filled, editing), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn, filled.currency, editing), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
   const save = useMutation({
     mutationFn: () => {
       const input = planInput();
@@ -140,7 +145,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   // #184: with membership charges off no price is asked for or shown (stored values stay as they are).
   const chargesOn = useStaffChargesOn("membership", makerspaceId);
   const submit = async () => {
-    const next = validatePlanForm(form, editing) ?? validateRenewal(renewal) ?? validateRules(rules, form.currency, editing) ?? (planRulesOn ? validatePaymentRenewal(paymentRenewal) : null) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
+    const next = validatePlanForm(filled, editing) ?? validateRenewal(renewal) ?? validateRules(rules, filled.currency, editing) ?? (planRulesOn ? validatePaymentRenewal(paymentRenewal) : null) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
     setProblem(next);
     if (next) return;
     if (editing && !(await drop.check(`/admin/membership-plans/${editing.id}`, "PATCH", planInput()))) return;
@@ -196,7 +201,9 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
           <input className="desk-input" inputMode="decimal" value={form.amount} onChange={(event) => set("amount", event.target.value)} />
         </Field>
         <Field label={t`Currency`} error={currencyError}>
-          <input className="desk-input" maxLength={3} value={form.currency} onChange={(event) => set("currency", event.target.value.toLowerCase())} />
+          <select className="desk-input" value={filled.currency} onChange={(event) => set("currency", event.target.value)}>
+            {currencyChoices(filled.currency).map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}
+          </select>
         </Field></> : null}
         {sacOn ? <PlanSacField value={form.sac_code ?? ""} onChange={(value) => set("sac_code", value)} /> : null}
         <div className="flex flex-wrap items-end gap-2">
@@ -205,7 +212,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
           </button>
           {editing ? <button className="desk-button" type="button" onClick={cancelEdit}>{t`Cancel`}</button> : null}
         </div>
-        <MembershipRenewalFields value={renewal} chargesOn={chargesOn} onChange={(value) => { setRenewal(value); setProblem(null); }} />
+        <MembershipRenewalFields value={renewal} features={features} chargesOn={chargesOn} onChange={(value) => { setRenewal(value); setProblem(null); }} />
         <MembershipPlanRulesFields value={rules} onChange={(value) => { setRules(value); setProblem(null); }} planRulesOn={planRulesOn} publicPlansOn={publicPlansOn} chargesOn={chargesOn} />
         {planRulesOn ? <PaymentRenewalFields value={paymentRenewal} plans={plans.data ?? []} selfId={editing?.id} chargesOn={chargesOn} smartGroups={groupingsOn ? smartGroups.data ?? [] : undefined} onChange={(value) => { setPaymentRenewal(value); setProblem(null); }} /> : null}
         <JoinFieldsSection value={form.join ?? EMPTY_JOIN_FIELDS} features={features} onChange={(value) => set("join", value)} />

@@ -15,6 +15,7 @@ import type {
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { InvitationRequestsSection } from "./InvitationRequestsSection";
 import { MembershipPlansSection } from "./MembershipPlansSection";
+import { AutoRenewOffWarning } from "./MembershipRenewalFields";
 import { MemberTermsDialog } from "./MemberTermsDialog";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { ListViewControls } from "./ListViewControls";
@@ -175,6 +176,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
     body={{ kind: "rows", rows: <>
     {error ? <p className="text-sm text-danger" role="alert">{membershipErrorText(error)}</p> : null}
     {tab === "members" ? <section aria-label={t`Member roster`} className="grid gap-3">
+      {membershipEnabled && canManageMakerspace ? <AutoRenewOffWarning features={enabledFeatures} /> : null}
       <p className="mb-4 text-sm text-muted">{t`Membership, referral and verification delegation, waiver compliance, and active presence for this makerspace.`}</p>
       {rosterRows.map((row) => <MemberRow
         key={row.id}

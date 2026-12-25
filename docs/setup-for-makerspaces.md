@@ -78,7 +78,7 @@ Answer **n** to quick setup to choose each option yourself. See
 | HTTPS | localhost-only HTTP, automatic Caddy (domain/email), your existing HTTPS proxy, or a [Cloudflare Tunnel](hosting/cloudflare-free.md) |
 | File storage | bundled Silo, or your S3 buckets/credentials/public image URL |
 | Areas | Inventory, Machines and Reports default yes; Events, Bookings, Membership, Online payments and Chat default no. Each yes immediately asks its settings. |
-| Web address people will type | `localhost` to start (you can change it later) |
+| Web address people will type | `tools.example.org`, or `localhost` to try it on the same computer (you can [change it later](self-hosting.md#change-the-web-address)) |
 | Organization name | your network, university, company or community, e.g. `Riverside Community Trust` (required) |
 | Name of your makerspace | e.g. `Riverside Makerspace` |
 | Admin login username | `admin` is fine |

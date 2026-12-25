@@ -195,6 +195,8 @@ flowchart TD
 | `... belongs to another user, so it could not be read` | The install was started with `sudo`. Run the command it prints. Keep the folder: it may hold the keys of the install. |
 | `... contains state without a completed version marker, and no install journal` | The folder holds files that no install can continue. If it has a settings file (`.env`), keep the folder: that file holds the keys of its data. Set `SPACEWORKS_DIR` to another folder for a new install. Otherwise rename the folder and run the installer again. |
 | `This install already has a frontend mode` | Full/API-only is chosen at first install; see [API-only and external storage](self-hosting.md). |
+| `edge_not_ready`, `edge_not_reachable` or `edge_certificate_refused` | The website is not reachable at its public address. Point the domain, and `files.<domain>` when files are stored on this server, at the server (`getent hosts your-domain.example`). Let TCP ports 80 and 443 in, on the server and in your provider's firewall. Then run the installer again with `--resume`. |
+| `DNS: ... has no address yet` / `DNS: ... points to ...` | Shown before you confirm. Add the records it prints. You can go on without them, but HTTPS starts only when they work. |
 | `The app did not become ready in time` | `cd /opt/spaceworks && bash scripts/spaceworks-compose.sh bundled logs backend`, fix the cause, then rerun with `--resume`. |
 
 ### Uninstalling
@@ -262,7 +264,7 @@ payment keys are added later in Settings. Quick setup is interactive only; an an
 
 Answer **n** for the full questionnaire, which asks these choices in order.
 
-1. **Hosting:** one makerspace (default), several at `/m/<slug>`, hosting other makerspaces, each on
+1. **Hosting:** your own makerspace or several, each at `/m/<slug>` (default), hosting other makerspaces, each on
    a subdomain of your domain (platform domain required), or the [free profile](hosting/cloud.md#free-profile).
 2. **Frontend:** **Full** (default) runs the web app and the API; **API-only** runs only the backend, for
    mobile apps and integrations, with no website container. API-only then asks for the website's HTTPS

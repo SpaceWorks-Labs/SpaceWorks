@@ -109,6 +109,36 @@ class RuntimeCompletion(unittest.TestCase):
         self.assertNotIn("secret-key-do-not-log", output.getvalue())
         self.assertIn('"worker": "failed"', output.getvalue())
 
+    def test_a_failed_check_names_its_code_and_what_to_do(self):
+        module = load("runtime-probes.py")
+        def result(*args, **kwargs):
+            name = args[0][-1]
+            if name == "edge":
+                return NS(returncode=1, stdout=b"code=edge_not_ready\n")
+            return NS(returncode=0, stdout=next(iter(module.ALLOWED[name])).encode())
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["runtime-probes.py"]), patch.object(module.subprocess, "run", side_effect=result), \
+             patch.dict(os.environ, {"SPACEWORKS_INSTALLER_REQUIRED_PROBES": ""}), patch("sys.stdout", output), self.assertRaises(SystemExit):
+            module.main()
+        self.assertIn('{"edge": "edge_not_ready"}', output.getvalue())
+        self.assertIn("let TCP ports 80 and 443 in. Then run the installer again with --resume.", output.getvalue())
+
+    def test_a_check_reports_only_fixed_codes(self):
+        import ssl
+        import urllib.error
+        module = load("runtime-probes.py")
+        for name, error, code in (
+                ("edge", COMMON.ProbeError("edge_requires_https"), "edge_requires_https"),
+                ("edge", COMMON.ProbeError("http_health_failed"), "edge_not_ready"),
+                ("edge", urllib.error.URLError(ssl.SSLError("private")), "edge_certificate_refused"),
+                ("edge", urllib.error.URLError(OSError("private")), "edge_not_reachable"),
+                ("worker", RuntimeError("private provider error"), "unexpected")):
+            output = io.StringIO()
+            with patch.object(module, "check", side_effect=error), patch("sys.stdout", output), \
+                 patch.object(sys, "argv", ["runtime-probes.py", "--check", name]), self.assertRaises(SystemExit) as stop:
+                module.main()
+            self.assertEqual((stop.exception.code, output.getvalue()), (1, f"code={code}\n"))
+
     def test_required_optional_capability_cannot_pass_disabled(self):
         module = load("runtime-probes.py")
         def result(*args, **kwargs):

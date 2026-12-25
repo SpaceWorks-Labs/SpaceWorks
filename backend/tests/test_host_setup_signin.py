@@ -4,6 +4,7 @@ Real bash, no Docker: the questionnaire records public identifiers in .env, the 
 nothing, invalid values are refused, and setup seeds the provider through the idempotent command.
 """
 import os
+import re
 import subprocess
 
 import pytest
@@ -46,7 +47,7 @@ def test_the_default_is_spaceworks_accounts_only_and_writes_nothing(tmp_path):
 def test_supabase_records_the_project_url_and_tells_the_operator_the_callback(tmp_path):
     result = questionnaire(tmp_path, GATE + ["2", SUPABASE + "/"] + TAIL + question_tail(), write=True)
     assert result.returncode == 0, result.stderr
-    assert "/auth/supabase/callback" in result.stdout and "enable it in /control/" in result.stdout
+    assert "/auth/supabase/callback" in result.stdout and "Platform settings, Single sign-on" in result.stdout
     env = (tmp_path / ".env").read_text(encoding="utf-8")
     assert "IDENTITY_PROVIDER='supabase'" in env and f"SUPABASE_URL='{SUPABASE}'" in env
     assert "FIREBASE_PROJECT_ID" not in env
@@ -91,3 +92,11 @@ def test_the_sign_in_helper_ships_with_the_host_bundle_and_the_privileged_invent
 
     assert "installer/outside-signin.sh" in PRIVILEGED_SCRIPT_NAMES
     assert "scripts/installer/outside-signin.sh" in (ROOT / "scripts/install-host-bundle.sh").read_text(encoding="utf-8")
+
+
+def test_the_installer_sends_nobody_to_the_closed_control_panel_for_mail_or_sign_in():
+    """/control/ is closed after an install; both settings are in the staff console (persona-fx-backup F6)."""
+    for name in ("setup.sh", "scripts/installer/outside-signin.sh", "scripts/installer/outside-services.sh",
+                 "scripts/switch-services.sh"):
+        for line in (ROOT / name).read_text(encoding="utf-8").splitlines():
+            assert not ("/control/" in line and re.search(r"e-?mail|provider", line, re.I)), f"{name}: {line.strip()}"

@@ -4,6 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/setup-question-input.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/setup-area-questions.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/answers.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/setup-scan.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/installer/domain.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/frontend-choice.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
 
@@ -33,9 +34,9 @@ ask_setup_questions() {
     return 0
   fi
   echo 'Hosting model:'
-  echo '  1) One makerspace on this server - one community, at /m/<slug>.'
-  echo '  2) Several makerspaces - shared server, each at /m/<slug>; the superadmin adds more later.'
+  echo '  1) Your own makerspace, or several - each at /m/<slug>; you can add more at any time.'
   echo '  3) Hosting other makerspaces - each makerspace gets a subdomain of your domain.'
+  # 2 meant "several" and set up the same server as 1; answers files may still say it.
   if [[ "${SETUP_NON_INTERACTIVE:-0}" != 1 && -z "${SPACEWORKS_DEPLOYMENT_PROFILE:-}" ]]; then
     echo '  4) Free profile (opt-in) - one web process, no worker or scheduler; external services and an HTTP tick.'
     hosting_choices=1,2,3,4
@@ -84,7 +85,9 @@ ask_setup_questions() {
     if [[ "$RUN_FRONTEND" == 2 ]]; then
       question HTTPS_MODE 'HTTPS' 2 choices:2,3,4 || return 1
     else
-      question HTTPS_MODE 'HTTPS' 1 choices:1,2,3,4 || return 1
+      # Over SSH, a site on localhost only cannot be opened.
+      if remote_session; then question HTTPS_MODE 'HTTPS' 2 choices:1,2,3,4 || return 1
+      else question HTTPS_MODE 'HTTPS' 1 choices:1,2,3,4 || return 1; fi
     fi
     if [[ "$HTTPS_MODE" != 1 ]]; then
       question PUBLIC_DOMAIN 'Public API/server domain' '' domain || return 1
@@ -165,6 +168,11 @@ ask_setup_questions() {
 
 confirm_setup_answers() {
   setup_summary
+  if [[ "$HTTPS_MODE" == 2 ]]; then
+    local names=("${PLATFORM_DOMAIN:-$WEBHOST}")
+    [[ "$STORAGE" != 1 ]] || names+=("files.${PLATFORM_DOMAIN:-$WEBHOST}")
+    check_domain_dns "${names[@]}" || echo '  You can go on; HTTPS starts once these names have an address.'
+  fi
   local proceed
   question proceed 'Proceed?' Y choices:Y,y,yes,YES,N,n,no,NO || return 1
   exec 3<&-
@@ -199,8 +207,15 @@ ask_quick_setup_questions() {
     WEBHOST="$PUBLIC_DOMAIN"
   else
     echo 'Give the domain name people will type, for example tools.example.org, and HTTPS is set up for you.'
-    echo 'Press Enter to try SpaceWorks on this computer only (plain HTTP on localhost).'
-    question WEBHOST 'Web address' localhost web_address || return 1
+    if [[ "${SETUP_NON_INTERACTIVE:-0}" != 1 ]] && remote_session; then
+      echo 'You are connected to this server from another computer, so localhost would not open in your browser.'
+      echo 'Only to try it: type localhost, and on your own computer run'
+      echo '  ssh -L 80:localhost:80 -L 9000:localhost:9000 <you>@<this server>   then open http://localhost'
+      question WEBHOST 'Web address' '' web_address || return 1
+    else
+      echo 'Press Enter to try SpaceWorks on this computer only (plain HTTP on localhost).'
+      question WEBHOST 'Web address' localhost web_address || return 1
+    fi
     if [[ "$WEBHOST" == localhost || "$WEBHOST" == 127.0.0.1 ]]; then HTTPS_MODE=1
     else HTTPS_MODE=2; PUBLIC_DOMAIN="$WEBHOST"; fi
   fi

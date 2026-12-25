@@ -171,9 +171,10 @@ def test_new_scripts_are_in_the_privileged_inventory_and_the_host_bundle():
 def test_installer_menu_offers_outside_services_and_keeps_cancel_as_the_default():
     entry = (ROOT / "scripts/installer/install-entry.sh").read_text()
     runtime = (ROOT / "scripts/installer/install-runtime.sh").read_text()
-    for text in (entry, runtime):
-        assert "7) Change outside services (database, Redis, storage, email)" in text
-    assert "Choose 1-8 [4]" in entry and "Choose 1-7 [4]" in runtime
+    # One menu, defined in the entry script; the second place only calls it (persona-fx-backup F12).
+    assert "7) Change outside services (database, Redis, storage, email)" in entry
+    assert "$(print_rerun_menu " in runtime and "1) " not in runtime.split("case \"$ACTION\"")[0]
+    assert "Choose 1-9 [4]" in entry and "Choose 1-9 [4]" in runtime
     assert "8) Roll back to the previous release" in entry
     assert "Check for post-update activity and restore the previous release if safe?" in entry
     assert "scripts/switch-services.sh menu" in entry and "ACTION=services" in runtime

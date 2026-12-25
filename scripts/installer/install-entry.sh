@@ -113,16 +113,26 @@ if [[ "$DRY_RUN" == 1 ]]; then
   export SPACEWORKS_INSTALL_DRY_RUN=1
   echo '[SpaceWorks installer] Dry run: checks and plan only; nothing is installed, written or started.'
 fi
+# The only menu; install-runtime.sh shows it too when the install folder needs sudo to read.
+print_rerun_menu() {
+  printf '%s\n' 'SpaceWorks is already installed here. What would you like to do?' \
+    "  Installed: ${1:-unknown}. This release: ${2:-unknown}." \
+    '  1) Update to this release' \
+    '  2) Change which areas are switched on' \
+    '  3) Both' \
+    '  4) Cancel - change nothing' \
+    '  5) Set up automatic deploys (GitHub runner)' \
+    '  6) Turn web access to the control panel (/control/) on or off' \
+    '  7) Change outside services (database, Redis, storage, email)' \
+    '  8) Roll back to the previous release and restore the pre-update database' \
+    '  9) Change the web address or turn on HTTPS'
+}
 INSTALL_MENU_CHOICE=''
 if [[ "$DRY_RUN" == 1 && -f "$INSTALL_DIR/.spaceworks-version" ]]; then
   INSTALL_MENU_CHOICE=1
 elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_DIR/.spaceworks-version" ]]; then
-  printf '%s\n' 'SpaceWorks is already installed here. What would you like to do?' \
-    '  1) Update to this release          2) Change which areas are switched on   3) Both' \
-    '  8) Roll back to the previous release and restore the pre-update database' \
-    '  4) Cancel - change nothing          5) Set up automatic deploys (GitHub runner)' \
-    '  6) Turn web access to the control panel (/control/) on or off'     '  7) Change outside services (database, Redis, storage, email)' >&2
-  printf 'Choose 1-8 [4]: ' >&2
+  print_rerun_menu "$(tr -d '[:space:]' 2>/dev/null < "$INSTALL_DIR/.spaceworks-version" || true)" "${SPACEWORKS_STAGED_VERSION:-}" >&2
+  printf 'Choose 1-9 [4]: ' >&2
   exec 7< "$TTY_INPUT"
   {
     IFS= read -r INSTALL_MENU_CHOICE || exit 1
@@ -141,6 +151,7 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
     5) (cd "$INSTALL_DIR" && bash scripts/install-runner.sh); exit $? ;;
     6) (cd "$INSTALL_DIR" && bash scripts/control-plane-settings.sh); exit $? ;;
     7) (cd "$INSTALL_DIR" && bash scripts/switch-services.sh menu); exit $? ;;
+    9) (cd "$INSTALL_DIR" && bash scripts/change-web-address.sh); exit $? ;;
     8) rollback_script=scripts/update.sh
        if [[ -f "$INSTALL_DIR/.spaceworks-rollback-active" && ! -L "$INSTALL_DIR/.spaceworks-rollback-active" ]]; then
          rollback_stage="$(cat "$INSTALL_DIR/.spaceworks-rollback-active")"

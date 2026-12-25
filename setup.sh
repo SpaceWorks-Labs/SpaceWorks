@@ -232,7 +232,7 @@ done
 qualify_setup_storage || die 'External storage qualification failed; fix the storage configuration and rerun setup.'
 source "$ROOT/scripts/installer/completion.sh"
 verify_full_host_completion "$ROOT/scripts" || die 'Required full-host runtime checks failed.'
-echo 'Platform Email: configure the provider in /control/ and verify a requested test delivery before invitations/recovery. External integration acceptance is separate from core readiness.'
+echo 'Email: set the mail server in the staff console (Platform settings, Email) and use "Send a test email to me" there before you invite people. Outside services you add later are not part of this check.'
 source "$ROOT/scripts/installer/retention-schedule.sh"
 configure_retention_maintenance install "$ROOT/scripts" || die 'Daily retention maintenance could not be installed; retry setup.'
 
@@ -242,7 +242,7 @@ if [ "$FIRST_RUN" = 1 ]; then
   configure_setup_instance
   configure_setup_domain
   configure_setup_identity_provider \
-    || die 'Could not add the Supabase/Firebase sign-in provider. Check the project details and retry setup, or add it later in /control/.'
+    || die 'Could not add the Supabase/Firebase sign-in provider. Check the project details and retry setup, or add it later in the staff console, under Platform settings, Single sign-on.'
 
   setup_areas_json | ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management \
     python manage.py apply_setup_areas --makerspace "$MS_SUBDOMAIN" --actor "$ADMINUSER" --answers-json - \
@@ -290,7 +290,7 @@ if [ "$FIRST_RUN" = 1 ]; then
   fi
 else
   say "App started with the existing settings; first-run admin and makerspace creation was skipped."
-  echo "  Configure Platform Email in /control/ and verify a real delivery before using invitations or account recovery."
+  echo "  Email: set the mail server in the staff console (Platform settings, Email) and use \"Send a test email to me\" before you invite people."
 fi
 
 cleanup_run_once_jobs || warn "Could not remove finished start-up jobs."

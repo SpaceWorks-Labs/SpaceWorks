@@ -16,6 +16,7 @@ instances. Their names and grants cannot be edited, and roles cannot be created 
 | **Handover** | Issues accepted requests/direct handouts, takes returns, uploads evidence and collects completed machine jobs |
 | **Technician** | Works the repair jobs assigned to them, runs scheduled maintenance and sets machine service state; no inventory, money or settings |
 | **Shop Manager** | Runs the shop: products, stock, prices, orders, the front desk, cash-ups, shop refunds and shop reports; nothing else |
+| **Fundraising** | Runs donations: campaigns, gifts, pledges, sponsors, the donor list and donation receipts; no other money or settings |
 | **Member** | Uses community services without staff management actions |
 
 A membership has a primary role and optional additional roles. **Space Manager and Member must each
@@ -110,10 +111,10 @@ steps; read [SECURITY](self-hosting.md#security) before enabling a runner on thi
 A fork runs its own release workflow, registers its own runner and enables its own deploy variable.
 
 **No server of your own?** Space Works is multi-tenant — partner with a nearby makerspace to run your space
-as a tenant on their instance. **Prefer managed Postgres?** The database URL must live in the versioned
-pointer/CAS adapter, never ambient shell state. The Cloud static-environment initializer and D7 provider
-callbacks are not implemented yet, so the older Supabase path is suitable only for a non-H1 demo—not a
-supported restore topology.
+as a tenant on their instance. **Prefer managed Postgres?** The installer can use an outside
+PostgreSQL 16 or 17 server, such as Supabase, Neon or Amazon RDS: choose it at the question *Database*. Backups and
+restores work with it; the restore asks before it replaces an outside database. See
+[Backup and restore](backup-and-restore.md).
 
 **Row-level security.** The database also refuses cross-space reads and writes as a backstop to the app's
 own scoping, but only when the app connects as a narrow role: one that owns no table, holds no BYPASSRLS and

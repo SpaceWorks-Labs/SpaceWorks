@@ -95,7 +95,7 @@ the makerspace, the admin username `admin` with a generated password, no control
 deploy runner. With Events and a domain it also adds the virus scanner when memory allows. Online payment keys are added later in
 Settings.
 
-Answer **n** for the full questionnaire. It covers, in order: hosting model (one makerspace, several at
+Answer **n** for the full questionnaire. It covers, in order: hosting model (your own makerspace or several at
 `/m/<slug>`, hosting other makerspaces, or the free profile), Full or API-only, HTTPS (plain HTTP on this computer,
 automatic Caddy, your own reverse proxy, or a Cloudflare Tunnel), storage (bundled Silo or an outside S3 service) and
 other outside services, control-plane web access, web address, organization and makerspace names, two-step sign-in for
@@ -156,6 +156,7 @@ changes nothing.
 | **6** | Turn web access to the control panel (`/control/`) on or off. |
 | **7** | Change outside services: database, Redis, storage, email. See [Hybrid setups](hybrid.md). |
 | **8** | Roll back to the previous release and restore the database as it was before the update. See [Rolling back](../install-and-update.md#rolling-back). |
+| **9** | Change the web address, or turn on HTTPS after a trial on localhost. See [Change the web address](../self-hosting.md#change-the-web-address). |
 
 More about updating is in [Upgrades](upgrades.md).
 

@@ -94,7 +94,7 @@ question() {
         value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
         [[ "$value" == localhost || "$value" == 127.0.0.1 ]] \
           || { [[ "$value" == *.* && ! "${value##*.}" =~ ^[0-9]+$ ]] && valid_dns_host "$value"; } \
-          || { echo 'Enter a domain name such as tools.example.org (no http://, port or path), or press Enter for localhost.'; continue; } ;;
+          || { echo 'Enter a domain name such as tools.example.org (no http://, port or path), or type localhost.'; continue; } ;;
       host) valid_dns_host "$value" || { echo 'Enter a hostname or IPv4 address without a scheme, port or path.'; continue; } ;;
       domain) [[ "$value" == *.* && ! "${value##*.}" =~ ^[0-9]+$ ]] && valid_dns_host "$value" || { echo 'Enter a DNS domain without a scheme, port or path.'; continue; }; value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" ;;
       slug)

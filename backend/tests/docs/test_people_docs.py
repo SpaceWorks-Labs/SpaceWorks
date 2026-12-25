@@ -76,6 +76,23 @@ def test_every_link_and_anchor_resolves():
     assert broken == []
 
 
+def test_the_role_tables_name_every_built_in_role():
+    from apps.makerspaces.role_catalog import ROLE_CATALOG
+    for name in ("README.md", "docs/README-HOSTING.md"):
+        rows = re.findall(r"^\| \*\*([A-Z][A-Za-z ]+)\*\* \|", read(name), re.M)
+        missing = [role.name for role in ROLE_CATALOG if role.name not in rows]
+        assert missing == [], name
+
+
+def test_the_manual_promises_only_checks_that_exist():
+    from apps.operations.platform_checks import PROBLEM_CHECKS
+    said = re.search(r"every 15 minutes: ([^.]+)\.", read("docs/operator-manual.md")).group(1)
+    for word, key in (("backups", "backup"), ("off-site copies", "offsite"), ("scheduler", "scheduler"),
+                      ("email", "email"), ("storage", "storage"), ("domain", "domain")):
+        assert word in said and key in {check.key for check in PROBLEM_CHECKS}
+    assert "updates" not in said
+
+
 def test_only_quick_install_says_where_windows_runs():
     # The installer refuses native Windows. One page says so, so the rule cannot drift again.
     assert "Windows is not supported directly" in read("scripts/installer/standalone-install.sh")
@@ -95,7 +112,9 @@ def test_the_rerun_menu_is_complete_and_lives_on_one_page():
     rows = dict(re.findall(r"^\| \*\*(\d)\*\* \| (.+) \|$", section(QUICK, "Running it again"), re.M))
     assert sorted(rows) == [str(n) for n in range(int(first), int(last) + 1)]
     assert "(the default)" in rows[default]
-    for word, number in (("Roll back", "8"), ("outside services", "7"), ("control panel", "6"), ("deploys", "5")):
+    shown = re.findall(r"^    .  (\d)\) ", menu, re.M)
+    assert shown == [str(n) for n in range(int(first), int(last) + 1)]  # in order (persona-fx-backup F12)
+    for word, number in (("web address", "9"), ("Roll back", "8"), ("outside services", "7"), ("control panel", "6"), ("deploys", "5")):
         assert re.search(rf"{number}\) [^']*{word}", menu)
         assert word in rows[number]
     for name, heading in ((INSTALL, "Running the installer again"), ("docs/hosting/upgrades.md", "The installer menu")):

@@ -59,7 +59,7 @@ ask_outside_signin() {
        signin_question FIREBASE_WEB_API_KEY 'Firebase web API key' firebase_key || return 1
        signin_question FIREBASE_AUTH_DOMAIN 'Firebase auth domain (my-project.firebaseapp.com)' firebase_domain || return 1 ;;
   esac
-  [[ "$SIGNIN_CHOICE" == 1 ]] || echo 'The provider is added switched off; enable it in /control/ after a test sign-in.'
+  [[ "$SIGNIN_CHOICE" == 1 ]] || echo 'The provider is added switched off; switch it on in the staff console (Platform settings, Single sign-on) after a test sign-in.'
 }
 
 signin_callback_hint() { printf 'https://%s/auth/supabase/callback' "${WEBHOST:-your-site}"; }

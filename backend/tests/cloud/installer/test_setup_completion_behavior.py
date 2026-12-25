@@ -31,7 +31,7 @@ def setup_completion(root, *, storage, proxy_enabled="1", overrides=""):
     )
     setup = (ROOT / "setup.sh").read_text(encoding="utf-8")
     stage = "checkpoint_install environment\n" + setup.split("checkpoint_install environment\n", 1)[1].split(
-        "echo 'Platform Email:", 1
+        "echo 'Email: set the mail server", 1
     )[0]
     script = '''set -euo pipefail
 ROOT=$PWD

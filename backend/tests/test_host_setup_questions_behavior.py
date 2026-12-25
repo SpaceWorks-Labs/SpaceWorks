@@ -22,7 +22,8 @@ _FORWARDED_PREFIXES = (
 
 
 def host_environment(**extra):
-    environment = {key: value for key, value in os.environ.items() if not key.startswith(_FORWARDED_PREFIXES)}
+    environment = {key: value for key, value in os.environ.items()
+                   if not key.startswith(_FORWARDED_PREFIXES) and key != "SSH_CONNECTION"}
     return {**environment, **extra}
 
 
@@ -50,6 +51,13 @@ def questionnaire(tmp_path, answers, write=False, runner_supported=True, quick=F
         source = source.replace('[[ "$(uname -s)" == Linux ]] && command -v systemctl >/dev/null 2>&1', "true")
         source = source.replace("[[ -d /run/systemd/system ]]", "true" if runner_supported else "false")
         (scripts / name).write_text(source, encoding="utf-8", newline="\n")
+    # No test asks the network: every name points here, unless the test says otherwise.
+    with (scripts / "installer/domain.sh").open("a", encoding="utf-8", newline="\n") as domain:
+        domain.write("""
+domain_addresses() { printf '%s' "${TEST_DNS-203.0.113.9}"; }
+server_public_address() { echo 203.0.113.9; }
+remote_session() { [[ -n "${SSH_CONNECTION:-}" ]]; }
+""")
     library = tmp_path / "frontend/docker"
     library.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "frontend/docker/control-plane-allowlist.sh", library)
@@ -392,3 +400,34 @@ def test_quick_setup_keeps_the_landing_page_on_without_asking(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "product page at your site" not in result.stdout
     assert "HUB_LANDING_ENABLED='true'" in (tmp_path / ".env").read_text(encoding="utf-8")
+
+
+def test_over_ssh_the_web_address_has_no_localhost_default(tmp_path):
+    answers = ["", "", "", "tools.example.org"] + quick_answers()[3:]  # Enter is refused, then a name
+    result = questionnaire(tmp_path, answers, write=True, quick=True, extra_env={"SSH_CONNECTION": "192.0.2.1 1 192.0.2.2 22"})
+    assert result.returncode == 0, result.stderr
+    assert "Web address [required]" in result.stdout and "ssh -L 80:localhost:80" in result.stdout
+    assert "Enter a domain name such as tools.example.org" in result.stdout
+    assert "PUBLIC_DOMAIN='tools.example.org'" in (tmp_path / ".env").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("dns, words", [
+    ("", "tools.example.org has no address yet"), ("198.51.100.7", "tools.example.org points to 198.51.100.7, but this server is 203.0.113.9"),
+])
+def test_wrong_dns_is_told_before_the_confirm_question(tmp_path, dns, words):
+    result = questionnaire(tmp_path, quick_answers("tools.example.org"), quick=True, extra_env={"TEST_DNS": dns})
+    assert result.returncode == 0, result.stderr
+    before = result.stdout.split("Proceed?")[0]
+    assert words in before and "files.tools.example.org   A   203.0.113.9" in before
+    assert "TCP ports 80 and 443" in before
+
+
+def test_right_dns_says_nothing(tmp_path):
+    result = questionnaire(tmp_path, quick_answers("tools.example.org"), quick=True)
+    assert result.returncode == 0 and "DNS: tools" not in result.stdout
+
+
+def test_one_and_several_spaces_are_one_choice(tmp_path):
+    result = questionnaire(tmp_path, defaults())
+    assert "1) Your own makerspace, or several" in result.stdout
+    assert "  2) Several" not in result.stdout

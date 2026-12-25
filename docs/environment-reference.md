@@ -375,7 +375,7 @@ documented under "Hosting other makerspaces" above.
 
 | Variable | Default / meaning |
 | --- | --- |
-| `SPACEWORKS_HOSTING_MODEL` | `1`: one makerspace; `2`: shared `/m/<slug>` spaces; `3`: subdomain platform. Records intent; does not enforce a tenant-count limit. |
+| `SPACEWORKS_HOSTING_MODEL` | `1`: your own makerspace or several, each at `/m/<slug>` (`2` in an older answers file means the same); `3`: subdomain platform. Records intent; does not enforce a tenant-count limit. |
 | `SPACEWORKS_RUN_FRONTEND` | `yes`; `no` disables the website and selects the API nginx edge. |
 | `SPACEWORKS_STORAGE` | `bundled`; `external` disables Silo/MinIO and bucket initialization. |
 | `SPACEWORKS_DATABASE` | `bundled`; `external` removes the bundled PostgreSQL (`docker/compose.external-db.yml`) and uses an outside server. Written by the installer's Outside services step. |

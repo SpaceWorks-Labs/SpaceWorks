@@ -93,6 +93,7 @@ host_bundle_files() {
     scripts/compose-deployment.sh scripts/setup-question-input.sh scripts/setup-questions.sh
     scripts/setup-area-questions.sh scripts/setup-areas-json.sh scripts/module-area-selection.sh scripts/module-legacy-selection.sh
     scripts/setup-write-environment.sh scripts/setup-proxy-config.sh scripts/update-rollback.sh scripts/apply-settings.sh scripts/control-plane-settings.sh
+    scripts/change-web-address.sh scripts/installer/domain.sh
     scripts/bundled-database-url.py scripts/cleanup-run-once.sh scripts/configure-compose-wrapper.py
     scripts/host-capability.py scripts/import-backup.sh
     scripts/init-host-orchestration.sh scripts/install-runner.sh scripts/runner-release.py scripts/install-host-bundle.sh

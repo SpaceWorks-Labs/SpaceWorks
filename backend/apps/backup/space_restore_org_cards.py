@@ -6,6 +6,7 @@ pictures they show. Both halves are read through ``space_restore_plan``, so the 
 reference graph and the restore agree.
 """
 
+from apps.backup.object_ownership_registry import FIELD_OBJECT_RULES
 from apps.card_designs.layout import asset_ids
 from apps.card_designs.models import CardDesign, CardDesignAsset, CardDesignRevision
 from apps.tenant_rls.context import bind
@@ -48,6 +49,21 @@ def own_archived_rows(archive, label, rows):
         kept = _live_assets_that_stay(archive.makerspace_id, [row["pk"] for row in rows])
         return [row for row in rows if int(row["pk"]) not in kept]
     return rows
+
+
+def left_out_files(archive):
+    """(bucket kind, key) of the files only left-out rows name: the archive holds them and no
+    restored row asks for them, so a restore neither requires a row for them nor uploads them."""
+    left, kept = set(), set()
+    for rule in FIELD_OBJECT_RULES:
+        if rule.model_label not in (DESIGN, *PARTS, ASSET):
+            continue
+        restored = {row["pk"] for row in archive.rows(rule.model_label)}
+        for row in archive.file_rows(rule.model_label):
+            key = row["fields"].get(rule.field_name)
+            if isinstance(key, str) and key:
+                (kept if row["pk"] in restored else left).add((rule.bucket_for(row["fields"]), key))
+    return left - kept
 
 
 def _live_assets_that_stay(makerspace_id, pks):

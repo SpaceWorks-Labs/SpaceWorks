@@ -16,6 +16,7 @@ from .archive_objects import collect_model_objects
 from .digests import sha256_file
 from .object_ownership_registry import FIELD_OBJECT_RULES, ReferencePolicy
 from .slice_rows import SLICE_ROW_SPECS
+from .space_restore_org_cards import left_out_files
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset, restorable_labels
 
 
@@ -42,6 +43,7 @@ def validate_archive_objects(archive):
         seen.add(identity)
         if item.get("retention_state") != "expired":
             required.add(identity)
+    required -= left_out_files(archive)
     for rule in FIELD_OBJECT_RULES:
         if not required:
             return
@@ -59,9 +61,10 @@ def validate_archive_objects(archive):
 def restore_objects(archive, operation_id, *, allowed_keys=None):
     restored = verified = 0
     archived = set()
+    left_out = left_out_files(archive)
     for item in archive.objects():
         kind, key = item["bucket_kind"], item["key"]
-        if allowed_keys is not None and (kind, key) not in allowed_keys:
+        if (kind, key) in left_out or allowed_keys is not None and (kind, key) not in allowed_keys:
             continue
         archived.add((kind, key))
         if item.get("retention_state") == "expired":

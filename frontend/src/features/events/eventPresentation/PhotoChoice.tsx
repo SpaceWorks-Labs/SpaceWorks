@@ -9,7 +9,7 @@ import { sessionScope, useClearDeniedQuery } from '../../staff/eventProgramme/se
 import { ErrorBlock } from "../../../components/ui";
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
-import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { useUnsavedDraft } from "../../../lib/unsavedWork";
 
 export function PhotoChoice({ makerspaceId, eventId, eventName, actorId = 0 }: { makerspaceId: number; eventId: number; eventName: string; actorId?: number }) {
   const base = `/member/makerspaces/${makerspaceId}/events/${eventId}`;
@@ -23,7 +23,7 @@ export function PhotoChoice({ makerspaceId, eventId, eventName, actorId = 0 }: {
   const [printConsent, setPrintConsent] = useState(false);
   const [scopes, setScopes] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
-  useUnsavedWork(dirty);
+  useUnsavedDraft(dirty, [profileId, printConsent, scopes]);
   useEffect(() => { if (current.data && !dirty) {
     setProfileId(current.data.profile_id ?? null);
     setPrintConsent(current.data.print_photo_consent); setScopes(current.data.public_card_scopes);

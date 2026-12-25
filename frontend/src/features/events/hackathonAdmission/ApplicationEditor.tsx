@@ -7,7 +7,7 @@ import { AdmissionArtwork } from './AdmissionArtwork'
 import { AdmissionFields } from './AdmissionFields'
 import { applicationPayload } from './applicationPayload'
 import type { AdmissionSelection, Application, FormFields, FormValue, Prefill, ProgrammeContext } from './types'
-import { useUnsavedWork } from '../../../lib/unsavedWork'
+import { useUnsavedDraft } from '../../../lib/unsavedWork'
 
 export function ApplicationEditor({ context, application, Fields, prefill, pending, error, onSave }: {
   context: ProgrammeContext; application: Application; Fields: FormFields; prefill?: Prefill
@@ -38,7 +38,7 @@ export function ApplicationEditor({ context, application, Fields, prefill, pendi
     if (!prefill || dirty || application.answers.length) return
     setValue(v => ({ ...v, save_choices: prefill.save_defaults, saved_detail_versions: prefill.saved_detail_versions }))
   }, [prefill, dirty, application.answers.length])
-  useUnsavedWork(dirty)
+  useUnsavedDraft(dirty, [value, selection, coc, sharing])
   const save = (draft: boolean) => {
     const result = onSave(applicationPayload(context, { ...application, version: baseVersion }, value, selection, coc, sharing, draft), draft)
     if (result) void result.then(saved => { setBaseVersion(saved.version); setDirty(false) }).catch(() => { /* The mutation's typed error stays visible. */ })

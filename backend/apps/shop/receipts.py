@@ -17,7 +17,7 @@ from apps.makerspaces.platform import feature_enabled
 from .errors import ShopRefused
 from .orders_core import order_payment
 from apps.payments.constants import (
-    PAID_OR_WAIVED_PAYMENT_STATUSES, PAYMENT_PAID_OFFLINE, PAYMENT_PAID_ONLINE, PAYMENT_WAIVED,
+    PAID_OR_WAIVED_PAYMENT_STATUSES, PAYMENT_PAID_OFFLINE, PAYMENT_PAID_ONLINE, PAYMENT_WAIVED, money_taken,
 )
 
 
@@ -29,15 +29,16 @@ def _document(payment):
 
 
 def _method(payment, document):
-    """How the money came in: the document's settlement method, else the desk's receipt, else online. A waived or
-    unpaid charge has none, and a provider name such as ``unclaimed`` is never a method (line-web-04a-r4 F3)."""
+    """How the money came in. Paid online is "online" whatever the document holds: an online receipt stores the
+    provider (``stripe``) as its settlement method, which is not a method (line-web-04a-r6 F1). A waived or unpaid
+    charge has none (r4 F3). Paid at the desk: the document's method, else the desk's receipt."""
+    if payment is not None and payment.status == PAYMENT_PAID_ONLINE:
+        return "online"
+    if payment is not None and not money_taken(payment.status):
+        return ""
     if getattr(document, "settlement_method", ""):
         return document.settlement_method
-    if payment is None:
-        return ""
-    if payment.status == PAYMENT_PAID_ONLINE:
-        return "online"
-    if payment.status == PAYMENT_PAID_OFFLINE:
+    if payment is not None and payment.status == PAYMENT_PAID_OFFLINE:
         settlement = payment.manual_settlements.order_by("-pk").first()
         return getattr(settlement, "method", "") or ""
     return ""

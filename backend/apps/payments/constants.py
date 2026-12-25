@@ -9,6 +9,12 @@ PAYMENT_WAIVED = "waived"
 PAID_PAYMENT_STATUSES = (PAYMENT_PAID_ONLINE, PAYMENT_PAID_OFFLINE)
 PAID_OR_WAIVED_PAYMENT_STATUSES = (*PAID_PAYMENT_STATUSES, PAYMENT_WAIVED)
 
+
+def money_taken(status):
+    """The one rule for "was money really taken" (line-web-04a-r6): paid online or at the desk. A waiver settles a
+    charge but takes nothing, and a pending, failed or cancelled charge took nothing either."""
+    return status in PAID_PAYMENT_STATUSES
+
 # The same PDF is produced, validated, stored and later streamed.
 MAX_BILLING_PDF_BYTES = 5 * 1024 * 1024
 

@@ -123,7 +123,7 @@ def _target(actor, makerspace, target_type, target_id):
 def set_override(actor, makerspace, target_type, target_id, component, *, mode, amount=None, cap=None):
     space = _lock_space(makerspace)
     target = _target(actor, space, target_type, target_id)
-    if target_type == PriceOverride.TargetType.BOOKABLE_SPACE:  # as the room form itself (decision 2301)
+    if target_type in target_registry.WHOLE_SPACE:  # every unit pays a room's or a material's price (2301, 2321)
         require_space_wide(actor, space.pk, target_registry.ACTIONS[target_type])
     if not target_registry.can_price(actor, target_type, target):
         raise PermissionDenied(gettext("Only staff who edit this item may change its price."))

@@ -2,7 +2,8 @@
 
 Per-item prices belong to whoever already edits the item: inventory items to
 `edit_inventory`, machines and material pools to `manage_machines` within the actor's
-machine scope, rooms to `manage_bookings`. Every check goes through rbac (and the
+machine scope, rooms to `manage_bookings`. Rooms and materials serve every unit, so a role
+limited to one unit prices neither; machines and items follow their own edit right (2321). Every check goes through rbac (and the
 machine role scope), so a scoped manager can never price another team's item.
 """
 
@@ -23,6 +24,8 @@ ACTIONS = {
     T.CONSUMABLE_POOL: rbac.Action.MANAGE_MACHINES,
     T.BOOKABLE_SPACE: rbac.Action.MANAGE_BOOKINGS,
 }
+#: Shared by every unit: only whole-space staff set these prices (decisions 2301, 2321).
+WHOLE_SPACE = frozenset({T.BOOKABLE_SPACE, T.CONSUMABLE_POOL})
 DOMAINS = {
     T.INVENTORY_PRODUCT: "loans",
     T.MACHINE: "machines",
@@ -46,11 +49,11 @@ def load(target_type, target_id, makerspace_id):
 
 
 def can_price(actor, target_type, target):
-    """Whether `actor` may change prices on this item. Every unit's members pay a room's price (decision 2301)."""
+    """Whether `actor` may change prices on this item: whoever may edit it, and for a shared thing whole-space staff only."""
     if not _edits(actor, target_type, target):
         return False
     from apps.makerspaces.member_unit_scope import is_narrowed
-    return target_type != T.BOOKABLE_SPACE or not is_narrowed(actor, target.makerspace_id, ACTIONS[target_type])
+    return target_type not in WHOLE_SPACE or not is_narrowed(actor, target.makerspace_id, ACTIONS[target_type])
 
 
 def _edits(actor, target_type, target):

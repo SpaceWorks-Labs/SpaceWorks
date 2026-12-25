@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { ORDER_STATUS, type OrderSeat, type TicketOrder } from "./ticketingApi";
+import { ph, t } from "@lingui/core/macro";
+import { ORDER_STATUS, money, type OrderSeat, type TicketOrder } from "./ticketingApi";
 
 /** Decision 2265: why a paid place is still empty, in the words of the person who bought it. */
 export function buyerSeatProblem(problem: OrderSeat["seating_problem"]) {
@@ -17,7 +17,7 @@ export function buyerSeatProblem(problem: OrderSeat["seating_problem"]) {
 }
 
 /** The same reason for the event team, with what they can do about it. */
-export function deskSeatProblem(problem: OrderSeat["seating_problem"]) {
+export function deskSeatProblem(problem: OrderSeat["seating_problem"], status: OrderSeat["status"] = "unclaimed") {
   switch (problem) {
     case "": case undefined: return "";
     case "answers_needed": return t`Waiting for answers: the person still has to answer the event's questions.`;
@@ -25,10 +25,22 @@ export function deskSeatProblem(problem: OrderSeat["seating_problem"]) {
     case "contact_taken": return t`Another guest on the list has the same email address. Cancel or correct that entry.`;
     case "email_missing": return t`The buyer's account has no email address. Ask them to add one.`;
     case "not_allowed": return t`The event does not admit this account. Check who may register, and the person's membership.`;
-    case "refunded": return t`Money for this order was given back, so this place is no longer filled by itself. Give it back to free it for somebody else.`;
+    case "refunded": return status === "claimed"
+      ? t`Money for this place was given back, so this person is not confirmed by itself. If they are not coming, decline the registration.`
+      : t`Money for this place was given back, so it is no longer filled by itself. While part of the money is left, the buyer can still take it in My orders. To free it for somebody else, give it back.`;
     case "closed": return t`The event is over or not published. Decide with the buyer about a refund.`;
     default: return t`Paid, but not on the guest list yet. A buyer's own place is tried again every 15 minutes.`;
   }
+}
+
+/** What giving an empty place back leads to, before anybody presses the button. */
+export function deskPlaceMoney(place: { price: string; returned: string; owed: string; unknown: string }, currency: string) {
+  const [price, returned, owed, unknown] = [place.price, place.returned, place.owed, place.unknown].map(value => money(value, currency));
+  if (Number(place.owed) >= Number(place.price)) return t`A refund of ${ph({ owed })} for this place goes to the refunds to decide.`;
+  if (Number(place.unknown) > 0) return t`This place cost ${ph({ price })}. ${ph({ unknown })} of this order was already returned without saying for which place, so ${ph({ owed })} goes to the refunds to decide. If that money was meant for another place, refund the rest from the payment.`;
+  return Number(place.owed) > 0
+    ? t`This place cost ${ph({ price })} and ${ph({ returned })} was already returned for it. The other ${ph({ owed })} goes to the refunds to decide.`
+    : t`This place cost ${ph({ price })} and its money was already returned or waits for a decision. Nothing more is owed for it.`;
 }
 
 /** The money arrived and the order is still open: nothing more to pay, the places are being confirmed. */

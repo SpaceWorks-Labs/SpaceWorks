@@ -17,7 +17,9 @@ Mit aktivierten Ticket-Bestellungen können Käufer:innen mehrere Plätze und Ex
 
 Bezahlte Bestellungen erscheinen unter **Ticket-Bestellungen**. Aktionscodes funktionieren nur bei Tickets mit Festpreis.
 
-Bei einem bezahlten Platz, der leer bleibt, steht der Grund. Um nur diesen Platz zu beenden, öffne die Bestellung mit **Ansehen** und wähle **Diesen Platz zurückgeben**: Er wird für jemand anderen frei, und sein Anteil wartet bei den Erstattungen, bis das Team entscheidet. Die anderen Plätze der Bestellung bleiben.
+Bei einem bezahlten Platz, der leer bleibt, steht der Grund. Um nur diesen Platz zu beenden, öffne die Bestellung mit **Ansehen** und wähle **Diesen Platz zurückgeben**: Er wird für jemand anderen frei, und sein Anteil wartet bei den Erstattungen, bis das Team entscheidet. Die anderen Plätze der Bestellung bleiben. Der Dialog sagt vorher, wie viel für den Platz noch offen ist.
+
+Wenn du einen Teil einer Bestellung mit mehreren Plätzen erstattest, wirst du gefragt, für welchen Platz das Geld ist. Nur dieser Platz gilt dann als zurückgezahlt.
 
 ## Zusatzoptionen
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Callout, ConfirmDialog, ErrorText, KeyValueCard, Modal, RelativeTime, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { money } from "../../events/ticketing/ticketingApi";
-import { deskSeatProblem, orderPill, paidNotSeated } from "../../events/ticketing/seatProblems";
+import { deskPlaceMoney, deskSeatProblem, orderPill, paidNotSeated } from "../../events/ticketing/seatProblems";
 import { giveBackPlace, type StaffOrder } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -27,6 +27,7 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
     // Somebody may have taken the place meanwhile: show the order as it is now behind the refusal.
     onError: () => void order.refetch() });
   const chosen = row?.seats.find(seat => seat.id === returning);
+  const chosenMoney = row?.place_money?.find(place => place.seat_id === returning);
   return <Modal open onClose={onClose} title={t`Order #${orderId}`} size="xl">
     {order.isLoading ? <LogoLoader label={t`Loading order…`} size={48} className="min-h-16 py-3" /> : null}
     {order.error ? <ErrorText message={order.error.message} onRetry={isRetryable(order.error) ? () => void order.refetch() : undefined} /> : null}
@@ -58,7 +59,7 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
         {row.seats.length ? <ul className="grid gap-1 text-sm">{row.seats.map(seat => <li key={seat.id} className="grid gap-0.5">
           <span className="flex justify-between gap-3"><span className="min-w-0 break-words text-ink">{seat.attendee_email || t`No email yet`}</span>
             <span className="text-muted">{SEAT_LABEL[seat.status] ?? seat.status}</span></span>
-          {seat.status !== "void" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem)}</span> : null}
+          {seat.status !== "void" && seat.seating_problem ? <span className="text-ink">{deskSeatProblem(seat.seating_problem, seat.status)}</span> : null}
           {seat.status === "unclaimed" && row.status === "paid" ? <button type="button" className="desk-button min-h-11 justify-self-start"
             aria-label={seat.attendee_email ? t`Give this place back: ${ph({ attendee: seat.attendee_email })}` : t`Give this place back`}
             onClick={() => { giveBack.reset(); setReturning(seat.id); }}>{t`Give this place back`}</button> : null}
@@ -70,6 +71,7 @@ export function EventOrderDetail({ orderId, onClose }: { orderId: number; onClos
       pending={giveBack.isPending} error={giveBack.error} onCancel={() => setReturning(undefined)}
       onConfirm={() => { if (returning !== undefined) giveBack.mutate(returning); }}>
       {chosen ? <p className="break-words text-sm text-ink">{chosen.attendee_email || t`No email yet`}</p> : null}
+      {row && chosenMoney ? <p className="text-sm text-ink">{deskPlaceMoney(chosenMoney, row.currency)}</p> : null}
     </ConfirmDialog>
   </Modal>;
 }

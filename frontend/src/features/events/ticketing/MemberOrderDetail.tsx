@@ -28,7 +28,8 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
   // screens-05-r2 F8: a paid place nobody ever took was ended because it could not be given; its price is with the team.
   const problem = seat.status === "unclaimed" ? buyerSeatProblem(seat.seating_problem)
     : seat.status === "void" && !seat.claimed_at && order.status === "paid" && Number(order.total) > 0
-      ? t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.` : "";
+      ? seat.refund_waiting ? t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.`
+        : t`This place was given back. Ask the event team about your money.` : "";
   return <li className="grid gap-2 rounded-card border border-line p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="min-w-0 break-all text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>

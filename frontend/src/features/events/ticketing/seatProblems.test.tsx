@@ -66,9 +66,14 @@ describe("a payment without a place", () => {
     expect(screen.getByText(/The event team has your refund to review\. You do not need to pay again\./)).toBeVisible();
   });
   it("says it at the one place that could not be given", async () => {
-    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "" }, { ...seat, id: 13, status: "claimed", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
+    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "", refund_waiting: true }, { ...seat, id: 13, status: "claimed", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
     expect(await screen.findAllByText(/This place was paid but could not be given/)).toHaveLength(1);
     expect(screen.queryByText(gone)).toBeNull();
+  });
+  it('says "to review" only while a refund waits, not when it was paid, declined or never opened', async () => {
+    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "", refund_waiting: false }] });
+    expect(await screen.findByText("This place was given back. Ask the event team about your money.")).toBeVisible();
+    expect(screen.queryByText(/refund to review/)).toBeNull();
   });
   it("says nothing on a paid order, a cancelled place that was used, or an unpaid one", async () => {
     show(mine, { ...order, seats: [{ ...seat, seating_problem: "" }, { ...seat, id: 13, status: "void", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });

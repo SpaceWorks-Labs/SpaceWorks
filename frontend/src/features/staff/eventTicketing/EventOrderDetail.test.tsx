@@ -82,3 +82,22 @@ it('says why a taken place is still not confirmed', async () => {
   showDetail()
   expect(await screen.findByText(/The event does not admit this account/)).toBeInTheDocument()
 })
+
+// Round 3 F1: money returned for another place must not vanish silently from this one.
+it.each([
+  [{ owed: '10.00', returned: '0', unknown: '0' }, /A refund of \$10\.00 for this place goes to the refunds to decide/],
+  [{ owed: '0', returned: '0', unknown: '10.00' }, /already returned without saying for which place.*refund the rest from the payment/],
+  [{ owed: '6.00', returned: '4.00', unknown: '0' }, /The other \$6\.00 goes to the refunds/],
+  [{ owed: '0', returned: '10.00', unknown: '0' }, /Nothing more is owed for it/],
+])('says before the click what is still owed for the place (%o)', async (money, sentence) => {
+  request.mockImplementation(async () => ({ ...twoPlaces, place_money: [{ seat_id: 9, price: '10.00', ...money }] }))
+  showDetail()
+  fireEvent.click(await screen.findByRole('button', { name: /^Give this place back/ }))
+  expect(within(await screen.findByRole('dialog', { name: 'Give this place back?' })).getByText(sentence)).toBeInTheDocument()
+})
+
+it('tells the desk to decline a waiting registration whose money went back', async () => {
+  request.mockImplementation(async () => ({ ...twoPlaces, seats: [{ ...order.seats[0], status: 'claimed', seating_problem: 'refunded' }] }))
+  showDetail()
+  expect(await screen.findByText(/decline the registration/)).toBeInTheDocument()
+})

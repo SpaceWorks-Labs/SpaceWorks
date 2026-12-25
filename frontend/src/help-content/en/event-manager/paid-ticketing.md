@@ -17,7 +17,9 @@ With ticket orders on, a buyer can buy several places and extras at once. Set ea
 
 Paid orders appear under **Ticket orders**. Promo codes work only on fixed-price tickets.
 
-A paid place that stays empty says why. To end only that place, open the order with **View** and choose **Give this place back**: it is free for somebody else, and its share waits under the refunds until staff decide. The other places of the order stay.
+A paid place that stays empty says why. To end only that place, open the order with **View** and choose **Give this place back**: it is free for somebody else, and its share waits under the refunds until staff decide. The other places of the order stay. The dialog says first how much is still owed for the place.
+
+When you refund part of an order that has several places, you are asked which place the money is for. Only that place counts as paid back.
 
 ## Add-ons
 

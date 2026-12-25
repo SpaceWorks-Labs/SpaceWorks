@@ -27,6 +27,7 @@ from apps.payments.price_drop.approval import is_difference_case, require_decide
 from apps.payments.reconciliation_authority import may_record_cash
 from apps.payments.money import quantize_money
 from apps.payments.refund_case_access import visible_cases
+from apps.payments.refund_places import name_places, places_for
 from apps.payments.refund_policy import case_capture, has_local_capture_rail, precision_ok, refundable_balance
 from apps.payments.services_refund_cases import _lock_payment, _notify, record_case
 
@@ -61,7 +62,7 @@ def _amount(raw, case, payment, balance):
 
 
 def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, keep_membership=False,
-                 cancel_tickets=False):
+                 cancel_tickets=False, seat_ids=None):
     if cancel_tickets:
         from apps.payments.refund_ticket_cancel import require_cancel_tickets_allowed
         require_cancel_tickets_allowed(case)
@@ -87,7 +88,8 @@ def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, 
             exhausted = True
         else:
             refund = _approve_locked(payment, locked, actor=actor, amount=_amount(amount, locked, payment, balance),
-                                     reason=reason or "Refund approved", note=note, receipt=receipt, capture=capture)
+                                     reason=reason or "Refund approved", note=note, receipt=receipt, capture=capture,
+                                     seat_ids=seat_ids, cancel_tickets=cancel_tickets)
             if not keep_membership and not locked.separate_capture and not is_difference_case(locked):
                 from apps.payments.refund_membership_term import queue_term_end
                 term_to_end = queue_term_end(locked, payment, actor)
@@ -105,7 +107,7 @@ def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, 
     return RefundCase.objects.select_related("payment__makerspace", "refund").get(pk=locked.pk)
 
 
-def _approve_locked(payment, case, *, actor, amount, reason, note, receipt, capture):
+def _approve_locked(payment, case, *, actor, amount, reason, note, receipt, capture, seat_ids=None, cancel_tickets=False):
     online = capture is not None or payment.status == Payment.Status.PAID_ONLINE
     if online:
         from apps.separability.tombstones import app_is_tombstoned
@@ -117,6 +119,7 @@ def _approve_locked(payment, case, *, actor, amount, reason, note, receipt, capt
     elif not receipt:
         raise RefundNotAllowed(gettext("An offline refund needs a receipt: method, reference and date."),
                                "refund_receipt_required")
+    places = places_for(payment, amount, seat_ids=seat_ids, case=case, cancel_tickets=cancel_tickets)
     # Mark the decision BEFORE the refund exists: the refund path voids every still-active
     # case once the balance reaches zero, and this one is not still active.
     case.status, case.approved_amount, case.decision_note = RefundCase.Status.APPROVED, amount, (note or "")[:500]
@@ -127,7 +130,9 @@ def _approve_locked(payment, case, *, actor, amount, reason, note, receipt, capt
         refund = open_refund_locked(payment, amount=amount, reason=reason, actor=actor, capture=capture)
     else:
         from apps.payments.services_refunds_offline import record_offline_refund
-        refund = record_offline_refund(payment, amount=amount, reason=reason, receipt=receipt, actor=actor)
+        refund = record_offline_refund(payment, amount=amount, reason=reason, receipt=receipt, actor=actor,
+                                       case=case)
+    name_places(refund, places, actor=actor)
     case.refund = refund
     case.save(update_fields=["refund", "updated_at"])
     record_case(actor, "payment.refund_case_approved", case, refund_id=refund.pk, amount=str(amount))

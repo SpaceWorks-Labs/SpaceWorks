@@ -40,7 +40,7 @@ class PaymentRefundView(APIView):
             400: OpenApiResponse(ErrorSerializer, description="Refund not allowed or over the balance."),
             403: OpenApiResponse(ErrorSerializer, description="Permission denied."),
             404: OpenApiResponse(ErrorSerializer, description="Payment or makerspace not found."),
-            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund."),
+            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund, or refund_place_required (with `places`) when a ticket order needs to know which place the money is for."),
             502: OpenApiResponse(ErrorSerializer, description="The provider rejected the refund."),
         },
     )
@@ -61,6 +61,7 @@ class PaymentRefundView(APIView):
             amount=payload.validated_data["amount"],
             reason=payload.validated_data.get("reason", ""),
             actor=request.user,
+            seat_ids=payload.validated_data.get("seat_ids"),
             idempotency_key=request.headers.get("Idempotency-Key", ""),
         )
         payment = Payment.objects.prefetch_related("refunds").get(pk=payment.pk)

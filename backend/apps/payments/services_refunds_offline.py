@@ -13,6 +13,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace_rows
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, Refund
+from apps.payments.refund_places import name_places, places_for, same_places
 from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerializer
 from apps.payments.unit_payer_scope import narrow_payments, require_payer_in_scope
 
@@ -36,7 +37,9 @@ def offline_refund_queryset(actor, makerspace_id=None):
 
 
 @transaction.atomic
-def record_offline_refund(payment, *, amount, reason, receipt, actor, release_deposit=False, idempotency_key=""):
+def record_offline_refund(payment, *, amount, reason, receipt, actor, release_deposit=False, idempotency_key="",
+                          seat_ids=None, case=None):
+    """`case`: the refund case being approved; it names the places of an event order itself."""
     # Validate here as well as at HTTP: direct service callers must supply a receipt.
     payload = PaymentOfflineRefundSerializer(data={
         "amount": amount, "reason": reason, "receipt": receipt,
@@ -89,19 +92,22 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
             action="payment.refund_recorded", meta__retry_key=key_hash,
         ).first()
         if prior is not None:
-            if prior.meta["retry_digest"] != digest:
+            refund = Refund.objects.get(payment=locked, pk=prior.meta["refund_id"])
+            if prior.meta["retry_digest"] != digest or not same_places(locked, refund, seat_ids):
                 raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                          "idempotency_key_reused")
-            return Refund.objects.get(payment=locked, pk=prior.meta["refund_id"])
+            return refund
         retry_meta = {"retry_key": key_hash, "retry_digest": digest}
     if Refund.counted_total(locked) + data["amount"] > locked.amount:
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
+    places = places_for(locked, data["amount"], seat_ids=seat_ids) if case is None else []
     refund = Refund.objects.create(
         payment=locked, amount=data["amount"], currency=locked.currency,
         status=Refund.Status.SUCCEEDED, provider=Refund.Provider.MANUAL,
         reason=data["reason"], created_by=actor, settled_at=timezone.now(),
         **data["receipt"],
     )
+    name_places(refund, places, actor=actor)
     from apps.payments.services_refund_cases import void_exhausted_cases
     void_exhausted_cases(locked, actor=actor)
     audit.record(

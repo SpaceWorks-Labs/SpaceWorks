@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
 from apps.payments.models import RefundCase
-from apps.payments.serializers_reconciliation import RefundSerializer
+from apps.payments.serializers_reconciliation import RefundSerializer, SeatIdsField
 from apps.payments.serializers_refunds_offline import ManualRefundReceiptSerializer
 from apps.payments.subjects import subject_label
 
@@ -96,6 +96,7 @@ class RefundCaseApproveSerializer(serializers.Serializer):
     keep_membership = serializers.BooleanField(required=False, default=False)
     # Parity C18 (behind `events.refund_cancels_tickets`): also cancel the event tickets this charge paid for.
     cancel_tickets = serializers.BooleanField(required=False, default=False)
+    seat_ids = SeatIdsField()
 
 
 class RefundCaseDeclineSerializer(serializers.Serializer):

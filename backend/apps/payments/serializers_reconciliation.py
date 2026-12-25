@@ -179,11 +179,22 @@ class PaymentOfflineSerializer(serializers.Serializer):
     settlement = ManualSettlementSerializer()
 
 
+class SeatIdsField(serializers.ListField):
+    """Ticket orders: which places a refund is for; an empty list says none of them."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**{"child": serializers.IntegerField(min_value=1), "required": False, "allow_null": True,
+                            "max_length": 500, "help_text": (
+                                "Ticket orders only: the places the money is for, empty for none (an add-on, a gesture). "
+                                "Needed when it cannot be known: 409 refund_place_required lists the places."), **kwargs})
+
+
 class PaymentRefundRequestSerializer(serializers.Serializer):
     amount = MoneyField(
         max_digits=13, decimal_places=3, min_value=Decimal("0.001")
     )
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    seat_ids = SeatIdsField()
 
 
 class PaymentListResponseSerializer(serializers.Serializer):

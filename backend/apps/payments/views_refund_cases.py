@@ -29,7 +29,8 @@ ERRORS = {
 }
 DECIDE_ERRORS = {**ERRORS, 409: OpenApiResponse(ErrorSerializer, description=(
     "refund_case_closed, refund_exceeds_balance (the case is voided when nothing is left), or "
-    "refund_rail_unavailable (online charge with the payments rail removed: decline instead)."))}
+    "refund_rail_unavailable (online charge with the payments rail removed: decline instead), or "
+    "refund_place_required (with `places`): say which places of the ticket order the money is for."))}
 SCOPE = (
     "Visible to view_finance (read-only) and to the staff whose action owns the charge's subject: "
     "manage_events, manage_bookings, manage_machines (role-scoped), manage_members/manage_makerspace "

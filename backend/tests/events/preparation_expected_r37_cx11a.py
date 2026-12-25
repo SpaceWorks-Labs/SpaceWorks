@@ -23,6 +23,12 @@ EXPECTED = {
     # Staff give one empty paid place back: the view checks the caller, `event_write` their right on the event.
     'orders_money_back.give_back_place': ('services_write_boundary.event_write',),
     'views_ticketing_staff.EventOrderSeatGiveBackView.post': ('orders_money_back.give_back_place',),
+    # A refund that must say which place it is for (journeys-leads-2-r3 F1). The refund services call this after the caller's
+    # right on the money, under their own locks: the space first, then the payment row. It takes no lock of its own
+    # and prepares or creates no key: only the refusal that lists the places decrypts a stored address, to mask it, and it
+    # rolls the refund back. No programme lock is held there, so reading a key that is not cached yet is allowed.
+    'orders_refund_places._choices': (READ,),
+    'orders_refund_places.places_for': ('orders_refund_places._choices',),
     'orders_seating._note': ('services_write_boundary.event_write',),
     'orders_seating._retry': ('orders_attendees.is_buyer_seat', 'orders_seating.fill_buyer_seat', 'services_write_boundary.event_write'),
     'orders_seating.fill_buyer_seat': ('orders_claims.fill_seat',),

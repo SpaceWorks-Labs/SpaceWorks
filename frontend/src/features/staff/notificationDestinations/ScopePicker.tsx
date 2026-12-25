@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorBlock } from "../../../components/ui/ErrorBlock";
+import { SearchField } from "../../../components/ui/SearchField";
 import { type DestinationScope } from "../notificationDestinationTypes";
 import { type ScopeOptions } from "./scopeOptions";
 
@@ -40,7 +41,7 @@ export function ScopePicker({
           ? t`Required: choose at least one machine or machine type`
           : t`Limit to (leave everything unticked to receive all alerts)`}
       </legend>
-      {searchable ? <input aria-label={t`Search machines, types and categories`} className="desk-input" placeholder={t`Search by name`} type="search"
+      {searchable ? <SearchField aria-label={t`Search machines, types and categories`} placeholder={t`Search by name`}
         value={search} onChange={(event) => setSearch(event.target.value)} /> : null}
       <div className="@container"><div className="grid gap-3 @lg:grid-cols-3">
         {groups.map((group) => (

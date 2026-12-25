@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { Field } from "../../../components/ui";
+import { Field, SearchField } from "../../../components/ui";
 import { AUDIT_AREAS, auditAreaLabel } from "./auditAreas";
 
 export type AuditFilters = {
@@ -73,7 +73,7 @@ export function AuditLogFilters({
         {areaOptions.map(area => <option key={area} value={area}>{auditAreaLabel(area)}</option>)}
       </select></Field> : null}
       <Field label={t`Action`}><input className="desk-input" placeholder={t`e.g. request.issued`} value={filters.action} onChange={set("action")} /></Field>
-      <Field label={t`Person's name`} hint={t`What this person did, and what was done to their membership.`}><input className="desk-input" type="search" maxLength={100} value={filters.person} onChange={set("person")} /></Field>
+      <Field label={t`Person's name`} hint={t`What this person did, and what was done to their membership.`}><SearchField maxLength={100} value={filters.person} onChange={set("person")} /></Field>
       <Field label={t`Actor ID`}><input className="desk-input" inputMode="numeric" value={filters.actor} onChange={set("actor")} /></Field>
       <Field label={t`Target type`}><input className="desk-input" placeholder={t`e.g. inventory.inventoryproduct`} value={filters.targetType} onChange={set("targetType")} /></Field>
       <Field label={t`Target ID`}><input className="desk-input" value={filters.targetId} onChange={set("targetId")} /></Field>

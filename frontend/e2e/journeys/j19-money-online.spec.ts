@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   MANAGER, StaffApi, memberApi, memberArea, pendingEventCharge, rowsOf, staffConsole, unique, type MemberPayment,
 } from "../r2";
-import { ownText } from "../helpers";
+import { ownText, alerts } from "../helpers";
 import { DESK, PHONE, apiUrl, expectAudit, expectNoSideScroll, newPerson, withModuleOff } from "./support-a";
 import { PaymentStandIn, STANDIN_KEYS, chargeRow, confirmIdentity, memberChargeRow, pressSwitch, requireLocalStack, space } from "./support-b";
 
@@ -53,15 +53,19 @@ async function books(staff: StaffApi, domain: string) {
 async function connectProvider(staff: StaffApi, page: Page) {
   await staffConsole(page, "settings/money");
   await page.getByLabel("Payment provider").selectOption({ label: "Razorpay" });
-  await page.getByLabel("Razorpay key ID").fill(STANDIN_KEYS.id);
-  await page.getByLabel("Razorpay API key secret").fill(STANDIN_KEYS.secret);
+  await page.getByLabel("Razorpay key ID", { exact: true }).fill(STANDIN_KEYS.id);
+  await page.getByLabel("Razorpay API key secret", { exact: true }).fill(STANDIN_KEYS.secret);
   await page.getByLabel("Razorpay webhook secret", { exact: true }).fill(STANDIN_KEYS.webhook);
+  // Keys of an earlier run show the same words before the save, so the server's answer is what says that it is done.
+  const saved = page.waitForResponse((response) => response.url().endsWith("/payment-settings") && response.request().method() === "PATCH" && response.ok(),
+    { timeout: 45_000 });
   await page.getByRole("button", { name: "Save changes" }).first().click();
   await confirmIdentity(page, MANAGER, async () => {
-    await expect(page.getByText("Saved value set")).toHaveCount(3, { timeout: 15_000 });
+    await saved;
+    await expect(ownText(page, "Saved value set")).toHaveCount(3, { timeout: 15_000 });
   });
   await page.reload();
-  await expect(page.getByText("Saved value set")).toHaveCount(3, { timeout: 15_000 });
+  await expect(ownText(page, "Saved value set")).toHaveCount(3, { timeout: 15_000 });
   for (const field of ["Razorpay key ID", "Razorpay API key secret"]) await expect(page.getByLabel(field, { exact: true })).toHaveValue("");
   const html = await page.content();
   expect(html).not.toContain(STANDIN_KEYS.secret);
@@ -107,7 +111,7 @@ test("a member pays online, a declined card and a forged notice change nothing, 
   await test.step("a declined card leaves the debt", async () => {
     await openCheckout(phone, charge.subject_label);
     await phone.getByRole("link", { name: "Pay with a card that is declined" }).click();
-    await expect(phone.getByRole("alert")).toHaveText("The card was declined.");
+    await expect(alerts(phone)).toHaveText("The card was declined.");
     expect((await memberPayment(member, charge.id)).status).toBe("pending");
   });
 
@@ -136,12 +140,14 @@ test("a member pays online, a declined card and a forged notice change nothing, 
 
   await test.step("staff take cash while the member is at the provider: the later card payment is flagged, not lost", async () => {
     await openCheckout(phone, cash.subject_label);
-    await staffConsole(desk, "payments");
+    await staffConsole(desk, `payments?q=${encodeURIComponent(cash.subject_label)}`);
     await chargeRow(desk, cash.id).getByRole("button", { name: "Mark paid" }).click();
     const receipt = desk.getByRole("dialog", { name: "Record payment" });
     await receipt.getByLabel("Method").selectOption({ label: "Cash" });
     await receipt.getByLabel("Reference").fill(unique("J19-CASH").replace(/\s+/g, "-"));
     await receipt.getByRole("button", { name: "Save receipt" }).click();
+    // Rows behind an open dialog are hidden from the page's roles, so the dialog has to go before the list says anything.
+    await expect(receipt).toBeHidden({ timeout: 15_000 });
     await expect(chargeRow(desk, cash.id)).toHaveCount(0);
     // The stand-in was told to close the link, but a payment already under way can still arrive.
     expect(standIn.linkFor(cash.id).status).toBe("cancelled");
@@ -154,7 +160,7 @@ test("a member pays online, a declined card and a forged notice change nothing, 
   });
 
   await test.step("staff refund a part online, cannot refund more than is left, then refund the rest", async () => {
-    await staffConsole(desk, "payments?status=paid_online");
+    await staffConsole(desk, `payments?payment=${charge.id}`);
     const refund = async (amount: string) => {
       await chargeRow(desk, charge.id).getByRole("button", { name: /^Actions for/ }).click();
       await desk.getByRole("menuitem", { name: "Refund", exact: true }).click();
@@ -202,13 +208,13 @@ test("staff make a payment link, someone without an account pays it once, and it
 
   let address = "";
   await test.step("staff create the link from the charge", async () => {
-    await staffConsole(desk, "payments");
+    await staffConsole(desk, `payments?payment=${owed.payment_id}`);
     await chargeRow(desk, owed.payment_id).getByRole("button", { name: /^Actions for/ }).click();
     await desk.getByRole("menuitem", { name: "Pay link" }).click();
     const dialog = desk.getByRole("dialog", { name: "Pay link" });
     await dialog.getByRole("button", { name: "Create link" }).click();
-    await expect(dialog.getByText(/It shows the amount, never who owes it/)).toBeVisible();
-    address = new URL((await dialog.getByText(/^https?:\/\/.*\/pay\//).innerText()).trim()).pathname;
+    await expect(ownText(dialog, /It shows the amount, never who owes it/)).toBeVisible();
+    address = new URL((await ownText(dialog, /^https?:\/\/.*\/pay\//).innerText()).trim()).pathname;
   });
 
   const visitor = await newPerson(browser, PHONE);
@@ -220,14 +226,15 @@ test("staff make a payment link, someone without an account pays it once, and it
     await visitor.getByRole("button", { name: "Pay online" }).click();
     await visitor.getByRole("link", { name: "Pay with the test card" }).click();
     await visitor.getByRole("link", { name: "Return to the space" }).click();
-    await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
+    // The provider's notice came before the visitor did, so the page they return to is already the receipt.
+    await expect(visitor.getByRole("heading", { name: "Paid $40.00" })).toBeVisible({ timeout: 15_000 });
     expect((await staffPayment(staff, owed.payment_id)).status).toBe("paid_online");
     await expectAudit(staff, "payment.paid_online", owed.payment_id);
   });
 
   await test.step("the used link says so and offers no second payment", async () => {
     await visitor.goto(address);
-    await expect(visitor.getByText(/Nothing more to pay\./)).toBeVisible();
+    await expect(ownText(visitor, /Nothing more to pay\./)).toBeVisible();
     await expect(visitor.getByRole("button", { name: "Pay online" })).toHaveCount(0);
     const again = await request.post(apiUrl(`/public${address}/checkout`));
     expect(again.status()).toBeGreaterThanOrEqual(400);
@@ -250,7 +257,7 @@ test("a member discount made in the browser lowers the next charge and names its
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Percent off (%)").fill("50");
   await page.getByRole("button", { name: "Create discount" }).click();
-  await expect(page.getByText(name)).toBeVisible();
+  await expect(ownText(page, name)).toBeVisible();
   type Discount = { id: number; name: string; percent_bps: number };
   const saved = (await staff.get<Discount[]>(`/admin/makerspace/${staff.makerspaceId}/pricing/discounts`)).find((row) => row.name === name);
   expect(saved?.percent_bps).toBe(5000);
@@ -281,11 +288,12 @@ test("payments off: nothing is offered online, the debt stays, and staff can sti
     const refused = await member.call("POST", `/member/makerspaces/${staff.makerspaceId}/payments/${charge.id}/checkout`, {}, false);
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(standIn.links.size).toBe(0);
-    await staffConsole(desk, "payments");
+    await staffConsole(desk, `payments?q=${encodeURIComponent(charge.subject_label)}`);
     await chargeRow(desk, charge.id).getByRole("button", { name: "Mark paid" }).click();
     const receipt = desk.getByRole("dialog", { name: "Record payment" });
     await receipt.getByLabel("Method").selectOption({ label: "Cash" });
     await receipt.getByRole("button", { name: "Save receipt" }).click();
+    await expect(receipt).toBeHidden({ timeout: 15_000 });
     await expect(chargeRow(desk, charge.id)).toHaveCount(0);
     expect((await staffPayment(staff, charge.id)).status).toBe("paid_offline");
     await phone.context().close();

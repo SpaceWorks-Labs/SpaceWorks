@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ownText, SEED } from "../helpers";
-import { StaffApi, isoIn, localInput, memberArea, publishedEvent, registerByApi, rowsOf, staffConsole, unique, type EventRow } from "../r2";
+import { ownText, SEED, alerts } from "../helpers";
+import { StaffApi, isoIn, localInput, memberArea, publishedEvent, registerByApi, rowsOf, spaceClock, staffConsole, unique, type EventRow } from "../r2";
 import {
   DESK, PHONE, apiUrl, expectAudit, expectNoSideScroll, expectPlainWords, newPerson, withFeaturesOff,
 } from "./support-a";
@@ -36,17 +36,16 @@ test("a four-date series sells a pass that puts its holder on every date", async
   await page.getByLabel("Duration (minutes)").fill("90");
   await page.getByLabel("Repeats").selectOption({ label: "Weekly" });
   await page.getByRole("radio", { name: "After a number of dates" }).check();
-  await page.getByLabel("Number of dates").fill("4");
+  await page.getByRole("spinbutton", { name: "Number of dates", exact: true }).fill("4");
   await page.getByLabel("Public occurrences").check();
+  const created = page.waitForResponse((response) => response.url().endsWith("/event-series/") && response.request().method() === "POST", { timeout: 20_000 });
   await page.getByRole("button", { name: "Create series", exact: true }).click();
+  const { series } = await (await created).json() as { series: { id: number } };
 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Publish series…" }).click();
   await page.getByRole("dialog", { name: "Publish recurring series" }).getByRole("button", { name: "Publish series" }).click();
-  const all = async () => rowsOf(await staff.get<{ results: { id: number; title: string; status: string }[] }>(
-    `/admin/makerspaces/${staff.makerspaceId}/event-series/`));
-  await expect.poll(async () => (await all()).find((row) => row.title === title)?.status).toBe("published");
-  const series = (await all()).find((row) => row.title === title)!;
+  await expect.poll(async () => (await staff.get<{ status: string }>(`/admin/event-series/${series.id}/`)).status, { timeout: 15_000 }).toBe("published");
 
   await openSection(page, "Passes");
   const passes = page.getByRole("region", { name: "Series passes" });
@@ -71,7 +70,7 @@ test("a four-date series sells a pass that puts its holder on every date", async
 
   await withFeaturesOff(staff, ["events.series_passes"], async () => {
     await phone.goto(space(`member/series/${series.id}/passes`));
-    await expect(phone.getByText("Passes for this series are not on sale.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(phone, "Passes for this series are not on sale.")).toBeVisible({ timeout: 15_000 });
     expect((await registrations(staff, dates[0].id)).some((row) => row.email === member.account.email), "a place already bought stays").toBe(true);
   });
   await phone.close();
@@ -81,13 +80,15 @@ test("the event website shows its schedule and speaker once released, and nothin
   const staff = await StaffApi.open(request);
   await staff.installModules("events");
   await staff.setFeatures(["events.website"]);
-  const event = await publishedEvent(staff, unique("Open day"));
   const starts = isoIn(5 * 24);
+  const event = await publishedEvent(staff, unique("Open day"), { starts_at: starts, ends_at: new Date(Date.parse(starts) + 2 * 3_600_000).toISOString() });
+  // Sessions are typed on the event's clock and have to lie inside the event.
+  const clock = await spaceClock(staff);
   const visitor = await newPerson(browser, PHONE);
   const site = `events/${event.public_token}`;
 
   await visitor.goto(space(`${site}/schedule`));
-  await expect(visitor.getByText("Page not found.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(visitor, "Page not found.")).toBeVisible({ timeout: 15_000 });
 
   await page.setViewportSize(DESK);
   await staffConsole(page, `events?event=${event.id}&eventTab=website`);
@@ -102,20 +103,20 @@ test("the event website shows its schedule and speaker once released, and nothin
   const session = page.getByRole("group", { name: "Session 1", exact: true });
   await session.getByLabel("Session slug").fill("weaving");
   await session.getByLabel("Session title").fill("Weaving with bicycles");
-  await session.getByLabel("Start", { exact: true }).fill(localInput(starts));
-  await session.getByLabel("End", { exact: true }).fill(localInput(new Date(Date.parse(starts) + 3_600_000).toISOString()));
+  await session.getByLabel("Start", { exact: true }).fill(clock(starts));
+  await session.getByLabel("End", { exact: true }).fill(clock(new Date(Date.parse(starts) + 3_600_000).toISOString()));
   await session.getByRole("checkbox", { name: "Mara Lindt" }).check();
   await session.getByLabel("Session visibility").selectOption({ label: "Published" });
   await page.getByRole("button", { name: "Save website" }).click();
-  await expect(page.getByText("Website unreleased")).toBeVisible();
+  await expect(ownText(page, "Website unreleased")).toBeVisible();
   await expect(page.getByRole("button", { name: "Release saved draft" })).toBeEnabled({ timeout: 15_000 });
 
   await visitor.reload();
-  await expect(visitor.getByText("Page not found.")).toBeVisible({ timeout: 15_000 });
-  await expect(visitor.getByText("Weaving with bicycles")).toHaveCount(0);
+  await expect(ownText(visitor, "Page not found.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(visitor, "Weaving with bicycles")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Release saved draft" }).click();
-  await expect(page.getByText("Website released")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "Website released")).toBeVisible({ timeout: 15_000 });
 
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "Event schedule" })).toBeVisible({ timeout: 15_000 });
@@ -132,7 +133,7 @@ test("the event website shows its schedule and speaker once released, and nothin
 
   await withFeaturesOff(staff, ["events.website"], async () => {
     await visitor.goto(space(`${site}/schedule`));
-    await expect(visitor.getByText("Page not found.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, "Page not found.")).toBeVisible({ timeout: 15_000 });
     await visitor.goto(space(site));
     await expect(visitor.getByRole("heading", { name: event.title }).first()).toBeVisible({ timeout: 15_000 });
   });
@@ -180,7 +181,7 @@ test("a mail to registrants reaches each of them once and nobody who cancelled",
   for (const person of [going, alsoGoing]) expect(mailCount(person.account.email, subject, since), "one mail each").toBe(1);
 
   await withFeaturesOff(staff, ["events.broadcasts"], async () => {
-    await staffConsole(page, `events?event=${event.id}`);
+    await staffConsole(page, `events?event=${event.id}&eventTab=broadcasts`);
     await expect(page.getByRole("heading", { name: event.title }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("region", { name: "Event broadcasts" })).toHaveCount(0);
   });
@@ -229,15 +230,17 @@ test("after the event: feedback with and without a name, then certificates that 
   await test.step("a visitor answers the anonymous form from the public link; no person is stored", async () => {
     const visitor = await newPerson(browser, PHONE);
     await visitor.goto(space(`events/${nameless.public_token}/feedback`));
-    await expect(visitor.getByText("We don't store who sent this.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(visitor, "We don't store who sent this.")).toBeVisible({ timeout: 15_000 });
     await visitor.getByRole("button", { name: "Submit feedback" }).click();
+    // The browser itself refuses the empty form; that nothing was stored is what the single response below shows.
+    await expect(visitor.getByRole("button", { name: "Submit feedback" })).toBeVisible();
     await expect(visitor.getByRole("heading", { name: "Thank you" })).toHaveCount(0);
     await visitor.getByRole("radio", { name: "4", exact: true }).check();
     await visitor.getByLabel(/What could we improve\?/).fill("More chairs.");
     await expectNoSideScroll(visitor);
     await visitor.getByRole("button", { name: "Submit feedback" }).click();
     await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
-    await expect(visitor.getByText("Your response was recorded.")).toBeVisible();
+    await expect(ownText(visitor, "Your response was recorded.")).toBeVisible();
     await visitor.close();
     const { results } = await staff.get<{ results: { identity: unknown; answers: unknown }[] }>(`/admin/events/${nameless.id}/feedback-responses/`);
     expect(results).toHaveLength(1);
@@ -263,7 +266,7 @@ test("after the event: feedback with and without a name, then certificates that 
     await absent.getByRole("radio", { name: "3", exact: true }).check();
     await absent.getByRole("button", { name: "Submit feedback" }).click();
     await expect(absent.getByRole("heading", { name: "Thank you" })).toHaveCount(0);
-    await expectPlainWords(absent.getByRole("alert").first());
+    await expectPlainWords(alerts(absent).first());
     await absent.close();
     const { results } = await staff.get<{ results: { answers: unknown }[] }>(`/admin/events/${named.id}/feedback-responses/`);
     expect(results).toHaveLength(1);
@@ -303,10 +306,10 @@ test("after the event: feedback with and without a name, then certificates that 
     const address = await card.getByRole("link", { name: "Verification page" }).getAttribute("href");
     const url = new URL(address!);
     await checkPage.goto(url.pathname + url.search);
-    await expect(checkPage.getByText("Valid.", { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(checkPage.getByText(named.title)).toBeVisible();
-    await expect(checkPage.getByText("The holder has not chosen to show their name here.")).toBeVisible();
-    await expect(checkPage.getByText(came.account.email)).toHaveCount(0);
+    await expect(ownText(checkPage, "Valid.", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(checkPage, named.title)).toBeVisible();
+    await expect(ownText(checkPage, "The holder has not chosen to show their name here.")).toBeVisible();
+    await expect(ownText(checkPage, came.account.email)).toHaveCount(0);
   });
 
   await test.step("staff withdraw it: the check page says so, and the record is still there", async () => {
@@ -314,7 +317,7 @@ test("after the event: feedback with and without a name, then certificates that 
     await page.getByRole("dialog", { name: "Revoke this certificate?" }).getByRole("button", { name: "Revoke" }).click();
     await expect(designer.getByText("Revoked", { exact: true })).toBeVisible({ timeout: 15_000 });
     await checkPage.reload();
-    await expect(checkPage.getByText("Withdrawn.", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(checkPage, "Withdrawn.", { exact: true })).toBeVisible({ timeout: 15_000 });
     await holder.reload();
     await expect(card.getByText("The organisers withdrew this certificate. Contact them if this looks wrong.")).toBeVisible({ timeout: 15_000 });
     const { results } = await staff.get<{ results: { id: number; status: string; revocation_reason: string }[] }>(`/admin/events/${named.id}/certificates/issued/`);

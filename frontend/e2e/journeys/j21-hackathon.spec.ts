@@ -5,7 +5,7 @@ import {
 } from "../r2";
 import { DESK, PHONE, expectNoSideScroll, expectPlainWords, newMember, withFeaturesOff, type Person } from "./support-a";
 import { memberPage, space } from "./support-b";
-import { ownText } from "../helpers";
+import { ownText, alerts } from "../helpers";
 
 // J21, a hackathon on the day: a mentor helps a team, judges compare projects pair by pair, staff close and finalize, the
 // members vote, and the prize is recorded and taken back. Applying and accepting an offer in the browser is
@@ -61,15 +61,15 @@ async function appoint(staff: StaffApi, admin: string, person: Person, role: "ju
 
 const programme = (event: EventRow, path: string) => space(`events/${event.public_token}/programme/${path}`);
 const now = (desk: Page) => desk.getByRole("article", { name: /^Now: / });
-const shownTitle = async (desk: Page) => ((await now(desk).getAttribute("aria-label")) ?? "").replace("Now: ", "");
-const finished = (desk: Page) => desk.getByText("You have compared every project available to you");
+/** The project on the desk, or "" while the judge has none: after each choice the next one is asked for. */
+const shownTitle = async (desk: Page) => await now(desk).count() ? ((await now(desk).getAttribute("aria-label")) ?? "").replace("Now: ", "") : "";
+const finished = (desk: Page) => ownText(desk, "You have compared every project available to you");
 
 /** Presses a choice on the judge's desk and waits until the desk shows something else. */
 async function choose(desk: Page, name: RegExp) {
-  const before = await now(desk).count() ? await shownTitle(desk) : "";
+  const before = await shownTitle(desk);
   await desk.getByRole("button", { name }).click();
-  await expect.poll(async () => await finished(desk).isVisible() || (await now(desk).count() > 0 && await shownTitle(desk) !== before),
-    { message: "the desk moves on" }).toBe(true);
+  await expect.poll(async () => await finished(desk).isVisible() || await shownTitle(desk) !== before, { message: "the desk moves on", timeout: 15_000 }).toBe(true);
 }
 
 test("mentor help, pairwise judging, the members' vote and the prize", async ({ page, request, browser }) => {
@@ -97,7 +97,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
 
   await test.step("a team asks for help; a mentor takes it and resolves it", async () => {
     await ada.goto(programme(event, "help"));
-    await ada.getByLabel("Team", { exact: true }).selectOption(String(teams[0].team.id));
+    await ada.getByRole("combobox", { name: "Team", exact: true }).selectOption(String(teams[0].team.id));
     await ada.getByLabel("Help category").selectOption({ label: "Soldering" });
     await ada.getByLabel("What do you need help with?").fill("The lamp flickers.");
     await ada.getByRole("button", { name: "Request help" }).click();
@@ -107,7 +107,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     await secondDesk.goto(programme(event, `mentor-desk/${mentorId}`));
     await secondDesk.getByRole("button", { name: "Claim request" }).click();
     await secondDesk.getByRole("button", { name: "Open request" }).click();
-    await expect(secondDesk.getByText("The lamp flickers.")).toBeVisible();
+    await expect(ownText(secondDesk, "The lamp flickers.")).toBeVisible();
     await secondDesk.getByLabel("Resolution note").fill("A cold joint, now fixed.");
     await secondDesk.getByRole("button", { name: "Resolve request" }).click();
     await expect.poll(async () => (await teams[0].api.get<{ results: { state: string }[] }>(`${own}/help/`)).results.map((row) => row.state))
@@ -128,13 +128,15 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
   await test.step("one judge compares every project", async () => {
     const desk = await memberPage(browser, steady, "", DESK);
     await desk.goto(programme(event, "judge"));
-    await choose(desk, /^Show my next project/);
+    // Opening the round put a first project on every judge's desk; it is only viewed.
+    await expect(now(desk)).toBeVisible({ timeout: 15_000 });
     const seen = new Set([await shownTitle(desk)]);
     await choose(desk, /^Next project/);
-    for (let step = 0; step < 4 && !await finished(desk).isVisible(); step += 1) {
-      seen.add(await shownTitle(desk));
-      await choose(desk, step % 2 ? /^Before was better/ : /^Now is better/);
-    }
+    seen.add(await shownTitle(desk));
+    await choose(desk, /^Now is better/);
+    await choose(desk, /^Show my next project/);
+    seen.add(await shownTitle(desk));
+    await choose(desk, /^Before was better/);
     await expect(finished(desk)).toBeVisible();
     expect([...seen].sort()).toEqual(teams.map((team) => team.title).sort());
     await desk.close();
@@ -142,9 +144,9 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
 
   await test.step("the other declares a conflict and skips one; neither project comes back", async () => {
     await secondDesk.goto(programme(event, "judge"));
-    await choose(secondDesk, /^Show my next project/);
+    await expect(now(secondDesk)).toBeVisible({ timeout: 15_000 });
     const recused = await shownTitle(secondDesk);
-    await secondDesk.getByText("More: declare a conflict").click();
+    await ownText(secondDesk, "More: declare a conflict").click();
     const declare = secondDesk.getByRole("button", { name: "Declare conflict and recuse" });
     await expect(declare).toBeDisabled();
     await secondDesk.getByLabel("Private reason").first().fill("My sister is on this team.");
@@ -154,7 +156,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     const skipped = await shownTitle(secondDesk);
     expect(skipped).not.toBe(recused);
     await choose(secondDesk, /^Can't judge this one/);
-    for (let step = 0; step < 4 && !await finished(secondDesk).isVisible(); step += 1) {
+    for (let step = 0; step < 6 && !await finished(secondDesk).isVisible(); step += 1) {
       if (await now(secondDesk).count()) expect([recused, skipped]).not.toContain(await shownTitle(secondDesk));
       await choose(secondDesk, /^(Show my next project|Next project|Now is better)/);
     }
@@ -194,7 +196,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
 
   await test.step("a member cannot vote for their own team, votes, and moves the vote once", async () => {
     await ada.goto(space(`events/${event.public_token}/gallery`));
-    await expect(ada.getByText("Your team’s project")).toHaveCount(1, { timeout: 15_000 });
+    await expect(ownText(ada, "Your team’s project")).toHaveCount(1, { timeout: 15_000 });
     await expect(ada.getByRole("button", { name: `Vote for ${teams[0].title}` })).toHaveCount(0);
     await ada.getByRole("button", { name: `Vote for ${teams[1].title}` }).click();
     await expect(ada.getByRole("button", { name: `Your vote for ${teams[1].title}` })).toBeVisible();
@@ -218,7 +220,8 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     await expect(theirs.getByText("Reason: Voted from a shared account.")).toBeVisible({ timeout: 15_000 });
     await expect(choice.getByText("1 ballot counted.")).toBeVisible();
     await secondDesk.reload();
-    await expect(secondDesk.getByRole("button", { name: `Vote for ${teams[2].title}` })).toHaveCount(0);
+    await expect(ownText(secondDesk, /The organisers voided your vote, so you cannot vote again\./)).toBeVisible({ timeout: 15_000 });
+    await expect(secondDesk.getByRole("button", { name: `Vote for ${teams[2].title}` })).toBeDisabled();
 
     await choice.getByLabel(/^Voting closes/).fill(`${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)}T12:00`);
     await choice.getByRole("button", { name: "Save People’s choice" }).click();
@@ -234,7 +237,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     const pay = page.getByRole("region", { name: "People's choice prize payout" });
     await pay.getByLabel("Winner").selectOption({ label: `Neighbours' prize · ${teams[2].title}` });
     await pay.getByLabel("Method").selectOption({ label: "Cash" });
-    await pay.getByRole("button", { name: "Record payout" }).isDisabled();
+    await expect(pay.getByRole("button", { name: "Record payout" }), "a payout needs its reference").toBeDisabled();
     await pay.getByLabel(/^Reference/).fill("Envelope 7");
     await pay.getByRole("button", { name: "Record payout" }).click();
     await expect.poll(async () => (await payouts()).map((row) => row.amount)).toEqual(["50.00"]);
@@ -258,7 +261,7 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     const submit = ada.getByRole("button", { name: /^Submit/ });
     if (await submit.count() && await submit.first().isEnabled()) {
       await submit.first().click();
-      await expectPlainWords(ada.getByRole("alert").first());
+      await expectPlainWords(alerts(ada).first());
     }
   });
   await ada.close();
@@ -271,11 +274,12 @@ test("mentor help, pairwise judging, the members' vote and the prize", async ({ 
     });
     await withFeaturesOff(staff, ["events.peoples_choice"], async () => {
       await page.reload();
-      await expect(judging).toBeVisible({ timeout: 15_000 });
+      // The payouts stand in the same block as the vote, so once they show, the vote would show too.
+      await expect(page.getByRole("region", { name: "Prize payouts" })).toBeVisible({ timeout: 15_000 });
       await expect(choice).toHaveCount(0);
     });
     await withFeaturesOff(staff, ["events.hackathons"], async () => {
-      await staffConsole(page, `events?event=${event.id}`);
+      await staffConsole(page, `events?event=${event.id}&eventTab=judging`);
       await expect(page.getByRole("heading", { name: event.title }).first()).toBeVisible({ timeout: 15_000 });
       await expect(judging).toHaveCount(0);
     });

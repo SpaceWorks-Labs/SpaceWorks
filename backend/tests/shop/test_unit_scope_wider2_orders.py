@@ -8,11 +8,13 @@ from types import SimpleNamespace as NS
 import pytest
 from django.http import Http404
 from django.utils import timezone
+from rest_framework import serializers
 
+from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.makerspaces import colleague_names
 from apps.shop import receipts, services_orders, services_pos, services_returns, unit_scope, views_staff_orders as views
 from apps.shop.models import ShopOrder, ShopStockMovement
-from apps.shop.serializers_staff import ShopMovementSerializer
+from apps.shop.serializers_staff import ShopMovementSerializer, ShopStaffOrderSerializer
 from tests.admin_api.unit_scope_3_support import A, ACTOR, limits  # noqa: F401
 
 FAR = 88
@@ -61,6 +63,7 @@ ROWS = [{"line_id": 1, "quantity": 1, "disposition": "restock"}]
     (views.ShopOrderCancelView, "paid", {"reason": "changed mind"}),
     (views.ShopOrderReturnView, "collected", {"rows": ROWS}),
     (views.ShopOrderReceiptView, "collected", {"email": "me@elsewhere.example"}),
+    (views.ShopOrderReceiptView, "collected", {"email": "FAR@example.com"}),  # the right one is not confirmed (2342)
 ])
 @pytest.mark.parametrize("buyer", [FAR, None])
 def test_an_order_from_outside_the_unit_is_not_cancelled_returned_or_mailed_elsewhere(orders, view, status, data, buyer):
@@ -75,8 +78,7 @@ def test_an_order_from_outside_the_unit_is_not_cancelled_returned_or_mailed_else
 
 def test_the_receipt_still_goes_to_the_orders_own_address(orders):
     _post(views.ShopOrderReceiptView)
-    _post(views.ShopOrderReceiptView, email="FAR@example.com")
-    assert orders.done == ["email_receipt", "email_receipt"]
+    assert orders.done == ["email_receipt"]
 
 
 @pytest.mark.parametrize("fields, allowed", [
@@ -98,11 +100,55 @@ def test_a_cashier_may_undo_and_mail_the_sale_they_just_made(orders, fields, all
     assert unit_scope.buyer_outside_unit(ACTOR, orders.order, {}) is not allowed
 
 
-def test_taking_a_payment_shows_no_contact_details_of_an_outsider(orders):
-    for outside, email in ((True, ""), (False, "far@example.com")):
-        orders.shown = {"buyer_outside_unit": outside, "buyer_email": "far@example.com", "guest_email": ""}
-        assert _post(views.ShopOrderTakePaymentView, method="cash").data["buyer_email"] == email
-    assert orders.done == ["collect_payment", "collect_payment"]
+class _Shown(ShopStaffOrderSerializer):
+    """The real serializer without the fields that read other tables."""
+    class Meta(ShopStaffOrderSerializer.Meta):
+        fields = ("id", "buyer_name", "buyer_email", "guest_name", "guest_email", "pickup_code", "buyer_outside_unit")
+
+    lines = returns = payment_status = pickup_event_title = pickup_requires_staff_confirmation = space_timezone = None
+
+
+def test_no_order_answer_shows_an_outsiders_address(orders, monkeypatch):
+    monkeypatch.setattr(ShopOrder, "buyer", NS(email="far@example.com", get_full_name=lambda: "Far Buyer"))
+    monkeypatch.setattr(PiiMaskingSerializerMixin, "to_representation", serializers.ModelSerializer.to_representation)
+
+    def shown(**fields):
+        return _Shown(_order(pickup_code="K7Q2", **fields), context={"request": NS(user=ACTOR)}).data
+    far = shown()
+    assert (far["buyer_name"], far["pickup_code"], far["buyer_email"]) == ("Far Buyer", "K7Q2", "")
+    guest = {"buyer_id": None, "guest_name": "Gia", "guest_email": "gia@example.com"}
+    assert (shown(**guest)["guest_name"], shown(**guest)["guest_email"], shown(**guest)["buyer_email"]) == ("Gia", "", "")
+    just_sold = shown(**guest, channel="pos", created_by_id=ACTOR.pk)
+    assert just_sold["guest_email"] == "gia@example.com"
+    orders.limits.narrow = set()
+    assert shown()["buyer_email"] == "far@example.com" and shown(**guest)["guest_email"] == "gia@example.com"
+
+
+def test_searching_by_address_finds_buyers_of_the_own_unit_only(orders, monkeypatch):
+    monkeypatch.setattr(views, "staff_space", lambda *args: NS(pk=7))
+    asked = []
+
+    class Rows:
+        def filter(self, *args, **kwargs):
+            asked.extend(str(arg) for arg in args)
+            return self
+
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: [] if name == "annotate" and "n" in kwargs else self
+    monkeypatch.setattr(ShopOrder, "objects", Rows())
+    monkeypatch.setattr(views, "page", lambda *args: NS(data={}))
+    search = lambda: (asked.clear(), views.ShopOrderListView().get(  # noqa: E731
+        NS(user=ACTOR, query_params={"q": "far@example.com"}), 7), " ".join(asked))[-1]
+    limited = search()
+    assert "buyer__email__icontains" in limited and "('buyer_id__in', set())" in limited
+    orders.limits.narrow = set()
+    assert "buyer__email__icontains" in search() and "buyer_id__in" not in search()
+
+
+def test_view_only_staff_are_limited_too(orders):
+    orders.limits.held = {A.VIEW_SHOP}
+    orders.limits.narrow = {A.VIEW_SHOP}
+    assert unit_scope.buyer_outside_unit(ACTOR, orders.order, {})
 
 
 def test_stock_history_leaves_out_a_colleague_of_another_unit(monkeypatch):
@@ -128,6 +174,11 @@ def test_the_routes_refuse_an_outsiders_order():
     assert limited.get(url(far)).json()["buyer_outside_unit"] is True
     assert limited.get(url(near)).json()["buyer_outside_unit"] is False
     assert boss.get(url(far)).json()["buyer_outside_unit"] is False
+    address = world.far.user.email
+    assert address and address not in limited.get(url(far)).content.decode()
+    listed = f"/api/v1/admin/makerspaces/{world.space.pk}/shop/orders/"
+    assert address not in limited.get(listed).content.decode() and address in boss.get(listed).content.decode()
+    assert limited.get(listed, {"q": address}).json()["count"] == 0
     assert limited.post(url(far, "cancel/"), {}, format="json").status_code == 404
     far.refresh_from_db()
     assert far.status == "held"

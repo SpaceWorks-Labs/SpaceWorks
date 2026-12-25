@@ -26,7 +26,7 @@ from .serializers_staff import (
     ShopReceiptEmailSerializer, ShopReceiptSerializer,
     ShopReturnSerializer, ShopStaffOrderPageSerializer, ShopStaffOrderSerializer,
 )
-from .unit_scope import require_order_in_unit
+from .unit_scope import buyer_ids_in_unit, require_order_in_unit
 from .views_staff_catalogue import PAGE, page
 from django.utils.translation import gettext
 
@@ -79,7 +79,8 @@ class ShopOrderListView(APIView):
                      | Q(buyer__username__icontains=term))
             # An email match is an existence oracle for a viewer who may not see emails (manage_members).
             if rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, space.pk):
-                match |= Q(buyer__email__icontains=term)
+                inside = buyer_ids_in_unit(request.user, space.pk)  # a hit would confirm a hidden address (2342)
+                match |= Q(buyer__email__icontains=term) & (Q() if inside is None else Q(buyer_id__in=inside))
             if (number := ascii_int(term.lstrip("#"))) is not None:
                 match |= Q(pk=number)
             rows = rows.filter(match).distinct()
@@ -148,17 +149,13 @@ class ShopOrderTakePaymentView(APIView):
 
     @extend_schema(tags=TAGS, request=ShopDeskPaymentSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS,
                        409: OpenApiResponse(ShopErrorSerializer, description="Payment conflict, including `cash_session_currency_mismatch`.")},
-                   summary="Take payment at the desk for a pay-at-desk order (cash, UPI or card)",
-                   description="Contact details are left empty when `buyer_outside_unit` is true.")
+                   summary="Take payment at the desk for a pay-at-desk order (cash, UPI or card)")
     def post(self, request, pk):
         from .services_pos import collect_payment
         body = ShopDeskPaymentSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        order = collect_payment(order_for(request, pk, SELL), actor=request.user, **body.validated_data)
-        response = _out(request, order)
-        if response.data["buyer_outside_unit"]:  # taking money needs no way to reach the buyer (2304)
-            response.data.update(buyer_email="", guest_email="")
-        return response
+        return _out(request, collect_payment(order_for(request, pk, SELL), actor=request.user,
+                                             **body.validated_data))
 
 
 class ShopOrderCancelView(APIView):
@@ -227,9 +224,8 @@ class ShopOrderReceiptView(APIView):
         require_feature(order.makerspace, "shop.receipts")
         body = ShopReceiptEmailSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        typed = body.validated_data.get("email", "").strip().casefold()
-        own = (order.buyer.email if order.buyer_id else order.guest_email) or ""
-        if typed and typed != own.strip().casefold():  # a typed address carries the buyer's receipt elsewhere (2304)
+        if body.validated_data.get("email", "").strip():
+            # It could carry the receipt elsewhere (2304), and accepting only the right one would confirm it (2342).
             require_order_in_unit(request.user, order, SELL)
         return Response(email_receipt(order, body.validated_data.get("email", ""), actor=request.user,
                                       confirm_other=body.validated_data["confirm_other_address"]))

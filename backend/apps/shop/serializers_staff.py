@@ -135,8 +135,8 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
     space_timezone = serializers.CharField(source="makerspace.timezone", read_only=True,
                                            help_text="The space's IANA zone: the order's times read on its clock.")
     buyer_outside_unit = serializers.SerializerMethodField(
-        help_text="True for staff limited to one unit when the buyer is not of it: no cancelling, returning or "
-                  "sending the receipt to a typed address.")
+        help_text="True for staff limited to one unit when the buyer is not of it: the email fields are empty, and no "
+                  "cancelling, returning or sending the receipt to a typed address.")
     pii_account_fields = ("buyer_name", "buyer_email")
 
     class Meta:
@@ -152,6 +152,12 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
         from .unit_scope import buyer_outside_unit
         actor = getattr(self.context.get("request"), "user", None)
         return actor is not None and buyer_outside_unit(actor, order, self.context.setdefault("_unit_people", {}))
+
+    def to_representation(self, order):
+        data = super().to_representation(order)
+        if data.get("buyer_outside_unit"):  # the handover needs the name and the code, not an address (2342)
+            data.update({name: "" for name in ("buyer_email", "guest_email") if name in data})
+        return data
 
     def get_buyer_name(self, order) -> str:
         if order.buyer_id:

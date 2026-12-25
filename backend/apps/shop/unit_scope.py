@@ -3,7 +3,8 @@
 Reading an order, collecting it and taking its payment follow the shop role (decision 963). Prices and tax
 rates belong to the whole space, so staff limited to one unit leave them as they are. They cancel, refund and mail
 the receipts of their own unit's buyers only; an order without an account belongs to no unit, except for the cashier
-who has just made that sale.
+who has just made that sale. Outside the unit the order shows the buyer's name and pickup code, never an address
+(decision 2342).
 """
 from datetime import timedelta
 
@@ -12,7 +13,7 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.makerspaces.member_unit_scope import allowed_user_ids, require_space_wide, require_user_in_scope
 
-from .gates import MANAGE, SELL
+from .gates import MANAGE, SELL, VIEW
 
 #: How long a counter sale counts as just made for the cashier who made it.
 JUST_SOLD = timedelta(minutes=30)
@@ -36,10 +37,16 @@ def require_order_in_unit(actor, order, action):
         require_user_in_scope(actor, order.makerspace_id, order.buyer_id, action)
 
 
+def buyer_ids_in_unit(actor, space_id):
+    """The buyers inside the unit the actor's shop role is limited to; None = every buyer."""
+    action = next((held for held in (MANAGE, SELL) if rbac.can(actor, held, space_id)), VIEW)
+    return allowed_user_ids(actor, space_id, action)
+
+
 def buyer_outside_unit(actor, order, cache):
-    """Whether the money and receipt buttons are closed to this actor. `cache` keeps one answer per space."""
+    """Whether the buyer's address, and the money and receipt buttons, are closed to this actor. `cache` keeps one
+    answer per space."""
     if order.makerspace_id not in cache:
-        action = MANAGE if rbac.can(actor, MANAGE, order.makerspace_id) else SELL
-        cache[order.makerspace_id] = allowed_user_ids(actor, order.makerspace_id, action)
+        cache[order.makerspace_id] = buyer_ids_in_unit(actor, order.makerspace_id)
     allowed = cache[order.makerspace_id]
     return allowed is not None and order.buyer_id not in allowed and not own_fresh_sale(actor, order)

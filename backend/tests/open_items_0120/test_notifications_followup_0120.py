@@ -36,7 +36,8 @@ def _bare_copy(path):
         if isinstance(node, ast.Dict):
             pairs = [(k.value, v) for k, v in zip(node.keys, node.values)
                      if isinstance(k, ast.Constant) and k.value in _COPY_KEYS]
-        elif isinstance(node, ast.Call):
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", None) != "extend_schema":
+            # `extend_schema(summary=...)` is the OpenAPI page's own heading, never sent to anyone.
             pairs = [(kw.arg, kw.value) for kw in node.keywords if kw.arg in _COPY_KEYS]
         found += [f"{path.relative_to(APPS)}:{v.lineno} {k}" for k, v in pairs if _bare(v)]
     return found
@@ -63,6 +64,14 @@ EXPLICIT_BUILDERS = (
     "apiclients/notifications_p2.py", "operations/report_schedule_services.py", "backup/space_restore_notifications.py",
     "card_designs/notifications.py", "encryption/key_notifications.py", "makerspaces/notifications_p2_subdomains.py",
 )
+
+
+def test_the_guard_skips_only_openapi_headings(tmp_path, monkeypatch):
+    monkeypatch.setitem(globals(), "APPS", tmp_path)
+    module = tmp_path / "views.py"
+    module.write_text('extend_schema(summary="Get your stock watch")\nsend(summary="Your item is back")\n',
+                      encoding="utf-8")
+    assert _bare_copy(module) == ["views.py:2 summary"]
 
 
 @pytest.mark.parametrize("relative", EXPLICIT_BUILDERS)

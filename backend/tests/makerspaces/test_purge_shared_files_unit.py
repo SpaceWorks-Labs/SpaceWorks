@@ -93,7 +93,7 @@ def test_every_retry_asks_again_before_it_deletes(named, monkeypatch, held):
     monkeypatch.setattr(purge_object_receipts.storage, "_client", lambda: SimpleNamespace(close=lambda: None))
     monkeypatch.setattr(purge_object_receipts, "delete_all_versions", lambda _client, *, bucket, key: (
         deleted.append((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
-    assert purge_object_receipts._reconcile_one.__wrapped__(1, now) is not held
+    assert purge_object_receipts._reconcile_one.__wrapped__(1, now, held=False) is not held
     assert deleted == ([] if held else [("pictures", KEY)])
     assert row.next_reconcile_at > now and (row.last_reconciled_at is None) is held
 
@@ -103,9 +103,11 @@ def receipts(monkeypatch, buckets):
     """The real receipt functions over one due receipt, with what they write and delete."""
     row = TenantPurgeObjectReceipt(pk=1, storage_endpoint="http://store", bucket="pictures", object_key=KEY,
                                    next_reconcile_at=timezone.now())
-    seen = SimpleNamespace(row=row, written=[], deleted=[])
-    due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a, **_kw: [1]))
-    locked = SimpleNamespace(filter=lambda **_kw: SimpleNamespace(first=lambda: row))
+    seen = SimpleNamespace(row=row, rows=[row], written=[], deleted=[])
+    due = SimpleNamespace(order_by=lambda *_a: SimpleNamespace(values_list=lambda *_a: [
+        (row.pk, row.bucket, row.object_key) for row in seen.rows]))
+    locked = SimpleNamespace(filter=lambda **kw: SimpleNamespace(
+        first=lambda: next(row for row in seen.rows if row.pk == kw["pk"])))
     monkeypatch.setattr(TenantPurgeObjectReceipt, "save", lambda self, **_kw: None)
     monkeypatch.setattr(TenantPurgeObjectReceipt, "objects", SimpleNamespace(
         bulk_create=seen.written.extend, filter=lambda **_kw: due, select_for_update=lambda **_kw: locked))
@@ -142,6 +144,25 @@ def test_the_question_sees_the_rows_of_every_space(monkeypatch, receipts, scope,
         assert current() is outer
     assert set(asked) == {capability} and not receipts.written and not receipts.deleted
     assert receipts.row.last_reconciled_at is None
+
+
+@pytest.mark.parametrize("repeated, questions", [(True, 1), (False, 101)])
+def test_a_repeat_is_asked_once_for_the_whole_batch(monkeypatch, receipts, repeated, questions):
+    """servability-r3 F4. Only the first delete of a file asks for it alone as well."""
+    now, asked = timezone.now(), []
+    receipts.rows[:] = [TenantPurgeObjectReceipt(
+        pk=pk, storage_endpoint="http://store", bucket="pictures", object_key=f"{pk}.png", next_reconcile_at=now,
+        last_reconciled_at=now if repeated else None) for pk in range(1, 101)]
+    monkeypatch.setattr(purge_object_references, "named_query", lambda _kind, keys: asked.append(keys) or ["3.png"])
+    assert purge_object_receipts.reconcile_purge_objects(now=now) == 99
+    assert len(receipts.deleted) == 99 and ("pictures", "3.png") not in receipts.deleted
+    assert len(asked) == (questions if repeated else questions - 1)  # 3.png is held already
+
+
+def test_a_row_that_appears_after_the_batch_question_still_saves_its_file(monkeypatch, receipts):
+    answers = iter([[], [KEY]])
+    monkeypatch.setattr(purge_object_references, "named_query", lambda *_args: next(answers))
+    assert purge_object_receipts.reconcile_purge_objects() == 0 and not receipts.deleted
 
 
 def test_no_answer_never_means_that_a_file_is_free(monkeypatch, receipts):

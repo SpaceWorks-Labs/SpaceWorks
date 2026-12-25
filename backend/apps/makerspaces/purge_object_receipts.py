@@ -62,22 +62,26 @@ def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
     due = TenantPurgeObjectReceipt.objects.filter(next_reconcile_at__lte=now)
     if makerspace_id is not None:
         due = due.filter(source_makerspace_id_snapshot=makerspace_id)
+    batch = list(due.order_by("next_reconcile_at", "pk").values_list("pk", "bucket", "object_key")[:limit])
     try:
-        return sum(_reconcile_one(pk, now) for pk in due.order_by("next_reconcile_at", "pk")
-                   .values_list("pk", flat=True)[:limit])
+        # One question for the whole batch: it reads up to 30 tables, some without an index, and receipts never end.
+        held = held_objects({(bucket, key) for _pk, bucket, key in batch})
+        return sum(_reconcile_one(pk, now, held=(bucket, key) in held) for pk, bucket, key in batch)
     except ObjectUseUnknown:
         logger.exception("tenant_purge_object_use_unknown")  # The receipts stay due, so the next run asks again.
         return 0
 
 
 @transaction.atomic
-def _reconcile_one(pk, now):
+def _reconcile_one(pk, now, *, held):
     row = TenantPurgeObjectReceipt.objects.select_for_update(skip_locked=True).filter(
         pk=pk, next_reconcile_at__lte=now,
     ).first()
     if row is None:
         return False
-    if held_objects({(row.bucket, row.object_key)}):
+    # The first delete takes real bytes, so ask again right before it. Afterwards the batch answer is enough: the file is
+    # gone, keys are random and an import never takes a key with a receipt.
+    if held or row.last_reconciled_at is None and held_objects({(row.bucket, row.object_key)}):
         # A living row names this file, whatever the receipt says. Ask again later: that row may go.
         logger.warning("tenant_purge_object_still_named", extra={"receipt_id": row.pk})
         row.next_reconcile_at = now + timedelta(hours=6)

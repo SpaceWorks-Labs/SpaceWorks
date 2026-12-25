@@ -1,4 +1,5 @@
-import { formatZonedDateTime, isoToWallTime, knownZone, wallTimeToIso } from "../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../lib/format";
+import { formInstant, formTime, formWall } from "../events/clockChange";
 import { StaffListContext } from "./StaffListContext";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { ph, t } from "@lingui/core/macro";
@@ -38,10 +39,11 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
   const eventZone = useContext(EventTimeZone);
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
   const zone = eventZone ?? spaceZone;
-  const [start, setStart] = useState(() => isoToWallTime(initialWindow?.starts_at, zone));
-  const [end, setEnd] = useState(() => isoToWallTime(initialWindow?.ends_at, zone));
-  const startsAt = wallTimeToIso(start, zone) ?? "";
-  const endsAt = wallTimeToIso(end, zone) ?? "";
+  // An event's second 02:30 on the autumn night stays the second until someone types over it (space-clock-r3 F5).
+  const [start, setStart] = useState(() => formTime(initialWindow?.starts_at, zone));
+  const [end, setEnd] = useState(() => formTime(initialWindow?.ends_at, zone));
+  const startsAt = formInstant(start, zone) ?? "";
+  const endsAt = formInstant(end, zone) ?? "";
   const [note, setNote] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -108,8 +110,8 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
             setMember(id === undefined ? null : found.find(row => row.member_id === id) ?? null);
             setAnswers({}); setErrors({}); unconfirm();
           }} /></div>}
-        <label className="grid gap-1 text-sm">{eventZone ? t`Starts (event time, ${ph({ eventZone })})` : spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
-        <label className="grid gap-1 text-sm">{eventZone ? t`Ends (event time, ${ph({ eventZone })})` : spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Starts (event time, ${ph({ eventZone })})` : spaceZone ? t`Starts (space time, ${ph({ spaceZone })})` : t`Starts (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={formWall(start, zone)} onChange={(event) => { setStart(event.target.value); unconfirm(); }} /></label>
+        <label className="grid gap-1 text-sm">{eventZone ? t`Ends (event time, ${ph({ eventZone })})` : spaceZone ? t`Ends (space time, ${ph({ spaceZone })})` : t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={formWall(end, zone)} onChange={(event) => { setEnd(event.target.value); unconfirm(); }} /></label>
         {recurringEnabled && !house ? <div className="grid gap-2 sm:col-span-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={repeat} onChange={(event) => { setRepeat(event.target.checked); unconfirm(); }} />{t`Repeat weekly in makerspace local time`}</label>{repeat ? <><label className="grid gap-1 text-sm">{t`Occurrences`}<NumberInput min={2} max={52} value={count} onChange={setCount} /></label><label className="grid gap-1 text-sm">{t`Weeks between bookings`}<NumberInput min={1} max={12} value={intervalWeeks} onChange={setIntervalWeeks} /></label><p className="text-xs text-muted">{t`Each occurrence is booked and charged separately. The result lists every conflict.`}</p></> : null}</div> : null}
         {single && space.kind === "machine" ? <StaffBookingEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} disabled={create.isPending} /> : null}
         <label className="grid gap-1 text-sm sm:col-span-2">{t`Staff note`}<textarea className="desk-input" maxLength={5000} value={note} onChange={(event) => setNote(event.target.value)} /></label>

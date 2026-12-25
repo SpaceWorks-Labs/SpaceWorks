@@ -8,6 +8,7 @@ from apps.events.orders_pay_link import _added_by, pay_link
 from apps.integrations.mail_outcome import send_now
 from apps.integrations.mail_throttles import MailResendThrottle
 from apps.integrations.models import EmailLog
+from apps.makerspaces.module_install import uninstall_module
 from tests.events.collab_helpers import client_for
 from tests.events.test_collect_at_desk import _pending
 
@@ -64,9 +65,9 @@ def test_the_pay_link_route_is_throttled(monkeypatch):
     assert client_for(staff).post(path, {"send": False}, format="json").status_code == 429
 
 
-def test_email_off_is_said(monkeypatch):
+def test_email_off_is_said():
     _event, staff, registration = _pending()
-    monkeypatch.setattr("apps.integrations.dispatch_outbox.email_skip_reason", lambda *a, **k: "email_module_disabled")
+    uninstall_module(registration.event.makerspace, "email")
     assert pay_link(registration, actor=staff, send=True)[1] == {"sent": False, "reason": "email_off"}
     assert AuditLog.objects.get(action="event.pay_link_issued").meta["emailed"] is False
 

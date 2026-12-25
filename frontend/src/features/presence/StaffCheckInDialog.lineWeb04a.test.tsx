@@ -21,7 +21,7 @@ it("shows an error when the guest search fails for a reason other than a refusal
   </QueryClientProvider>);
   fireEvent.change(screen.getByLabelText(/Find a member or guest/), { target: { value: "grace" } });
   expect(await screen.findByRole("alert")).toBeInTheDocument();
-  expect(screen.queryByText("No active members or guest-pass holders match.")).toBeNull();
+  expect(screen.queryByText(/No active members or guest-pass holders match/)).toBeNull();
 });
 
 it("says no member matches when guest passes are off (line-web-04a-r2 F7)", async () => {
@@ -38,5 +38,6 @@ it("says no member matches when guest passes are off (line-web-04a-r2 F7)", asyn
   </QueryClientProvider>);
   fireEvent.change(screen.getByLabelText(/Find a member/), { target: { value: "nobody" } });
   expect(await screen.findByText("No active members match.")).toBeInTheDocument();
+  expect(screen.queryByText(/A guest a member invited/)).toBeNull();
   expect(vi.mocked(staffRequest).mock.calls.every(([path]) => String(path).startsWith("/admin/memberships"))).toBe(true);
 });

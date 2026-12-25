@@ -49,6 +49,14 @@ describe("StaffCheckInDialog with guest passes", () => {
       { method: "POST", body: JSON.stringify({ account_id: 55, duration_minutes: 120, pass_code: "gp1.7.abc" }) }));
   });
 
+  it("says where an invited guest is found when the search is empty", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ results: [] });
+    show();
+    fireEvent.change(screen.getByLabelText(/Find a member or guest/), { target: { value: "vera@example.test" } });
+    const empty = await screen.findByText(/No active members or guest-pass holders match\./);
+    expect(empty).toHaveTextContent("A guest a member invited is found by the code on their pass until their first visit.");
+  });
+
   it("shows a waiver already on file and asks for no desk stamp", async () => {
     vi.mocked(staffRequest).mockImplementation(async (path: string) => {
       if (path.startsWith("/admin/memberships")) return { results: [] };

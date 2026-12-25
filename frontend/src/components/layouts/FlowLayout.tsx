@@ -64,7 +64,7 @@ export function FlowLayout({ title, subject, steps, current, onStepSelect, work,
     </div>
   </LayoutFrame>;
   return <>
-    {presentation === "dialog" ? <Modal open={Boolean(open)} onClose={cancel} title={title} accentTitle={accentTitle} size="xl">{content}</Modal> : content}
+    {presentation === "dialog" ? <Modal open={Boolean(open)} guardTyping={!leaveGuard} onClose={cancel} title={title} accentTitle={accentTitle} size="xl">{content}</Modal> : content}
     <ConfirmDialog open={confirmLeave} title={t`Leave this task?`} message={leaveGuard ?? t`Leave this task?`}
       confirmLabel={t`Leave task`} cancelLabel={t`Keep working`} onCancel={() => { if (!busy) setConfirmLeave(false); }}
       pending={busy} onConfirm={() => { if (!busy) { setConfirmLeave(false); agreeToLeave(); onCancel(); } }} />

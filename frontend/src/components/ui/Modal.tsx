@@ -16,6 +16,7 @@ import { agreeToLeave, useUnsavedWork } from "../../lib/unsavedWork";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useTypedInDialog } from "./useTypedInDialog";
 import { X } from "lucide-react";
 
 export type ModalProps = {
@@ -31,8 +32,10 @@ export type ModalProps = {
   backdrop?: "plain" | "blur";
   /** While true, Escape, the backdrop and the close button are ignored (the action is in flight). */
   busy?: boolean;
-  /** When set, a close request first asks "Discard changes?" with this message (a dirty form). */
+  /** When set, a close request first asks "Discard changes?" with this message (a dirty form). Typed text asks by itself. */
   confirmDiscard?: string;
+  /** False for dialogs whose text is not work to lose: filters, code entry, and those that stay open after saving. */
+  guardTyping?: boolean;
   /** Id of the element that states the dialog's consequence, read after its title. */
   describedBy?: string;
 };
@@ -49,6 +52,7 @@ export function Modal({
   backdrop = "plain",
   busy = false,
   confirmDiscard,
+  guardTyping = true,
   describedBy,
 }: ModalProps) {
   const titleId = useId();
@@ -73,12 +77,13 @@ export function Modal({
   onCloseRef.current = onClose;
   // A dirty dialog is unsaved work too: Back, a reload or a closed tab asks as its X does.
   useUnsavedWork(open && Boolean(confirmDiscard));
+  const typed = useTypedInDialog(panelRef, open && guardTyping);
   const [discarding, setDiscarding] = useState(false);
   useEffect(() => { if (!open) setDiscarding(false); }, [open]);
   // Escape, a backdrop click and the X all come through here; an explicit footer button calls onClose itself.
   const requestClose = () => {
     if (busy) return;
-    if (confirmDiscard) setDiscarding(true);
+    if (confirmDiscard || typed()) setDiscarding(true);
     else onCloseRef.current();
   };
   const requestCloseRef = useRef(requestClose);
@@ -165,7 +170,8 @@ export function Modal({
         </LiveAnnouncer>
       </div>
     </div>
-    {confirmDiscard ? <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={confirmDiscard}
+    {/* Mounted only for the question: a ConfirmDialog is a Modal itself. */}
+    {discarding || confirmDiscard ? <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={confirmDiscard ?? t`Your unsaved changes will be lost.`}
       confirmLabel={t`Discard`} cancelLabel={t`Keep editing`} onCancel={() => setDiscarding(false)}
       onConfirm={() => { setDiscarding(false); agreeToLeave(); onCloseRef.current(); }} /> : null}
     </OverlayPortal>

@@ -45,7 +45,7 @@ export function FilterPopover({ children, count = 0, onClear }: { children: Reac
       <div className="mt-4 flex justify-end gap-2">{onClear ? <button type="button" className="desk-button" onClick={onClear}>{t`Clear filters`}</button> : null}
         <button type="button" className="desk-button-primary" onClick={close}>{t`Show results`}</button></div>
     </div> : null}
-    <Modal open={open && !desktop} onClose={close} title={t`Filters`}
+    <Modal open={open && !desktop} guardTyping={false} onClose={close} title={t`Filters`}
       footer={<div className="flex flex-wrap justify-end gap-2">{onClear ? <button type="button" className="desk-button" onClick={onClear}>{t`Clear filters`}</button> : null}<button type="button" className="desk-button-primary" onClick={close}>{t`Show results`}</button></div>}>{fields}</Modal>
   </div>;
 }

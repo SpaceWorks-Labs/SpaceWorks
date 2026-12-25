@@ -130,7 +130,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   return <>
     {controlled === undefined ? <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>
       <LayoutTemplate size={16} aria-hidden="true" /> {t`Templates`}</button> : null}
-    <Modal open={open} onClose={close} busy={busy} title={t`Templates`} size="xl">
+    <Modal open={open} guardTyping={false} onClose={close} busy={busy} title={t`Templates`} size="xl">
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label={t`Template source`} value={tab} onChange={(value) => setTab(value as Tab)}

@@ -38,7 +38,7 @@ export function useDomainSettingsDialog(
   const requestClose = () => { if (content.current?.querySelector("[data-settings-unsaved]")) setLeaving(true); else close(); };
   return {
     actions: allowed ? [{ label: title, icon: "Settings", onClick: () => setOpen(true) }] : [],
-    dialog: <><Modal open={open && allowed} title={title} size="xl" onClose={requestClose}>
+    dialog: <><Modal open={open && allowed} title={title} size="xl" guardTyping={false} onClose={requestClose}>
       {open && allowed ? <div ref={content} className="contents"><DomainSettingsSection makerspaceId={makerspaceId} domain={domain} />
         <AreaPricingSection makerspaceId={makerspaceId} domain={domain} />{extra}
         {publicStats ? <PublicStatsSettingsPanel makerspaceId={makerspaceId} slug="" area={domain} /> : null}</div> : null}

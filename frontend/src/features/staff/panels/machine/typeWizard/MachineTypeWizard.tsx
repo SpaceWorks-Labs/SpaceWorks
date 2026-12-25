@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { ConfirmDialog, Modal } from "../../../../../components/ui";
 import type { MachineType } from "../../../machinesApi";
+import { WholeSpaceFieldset } from "../../../units/unitLimit";
 import { ConsumableProfileEditor } from "./ConsumableProfileEditor";
 import { StepAccess } from "./StepAccess";
 import { StepBookings } from "./StepBookings";
@@ -53,18 +54,18 @@ export function MachineTypeWizard({ makerspaceId, machineType: existing = null, 
   const blocked = !next || !reachable(next);
   const body = {
     template: <><StepTemplate makerspaceId={makerspaceId} selected={picked} onSelect={pick} existing={type !== null} applying={apply.isPending} error={apply.error?.message} />
-      {type ? <div className="mt-3 grid gap-2"><div><button type="button" className="desk-button-primary min-h-11" disabled={!template || apply.isPending} onClick={applyToExisting}>
+      {type ? <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="mt-3 grid gap-2"><div><button type="button" className="desk-button-primary min-h-11" disabled={!template || apply.isPending} onClick={applyToExisting}>
         {apply.isPending ? <><BoxArt size={16} mono />{t`Applying…`}</> : t`Apply template to this type`}</button></div>
-      {applied ? <LiveStatus className="text-sm text-success-ink">{t`Added ${ph({ consumablesAddedCount: applied.consumables_added.length })}, kept ${ph({ consumablesSkippedCount: applied.consumables_skipped.length })} that already existed.`}</LiveStatus> : null}</div> : null}</>,
-    basics: <StepBasics key={type?.id ?? "new"} makerspaceId={makerspaceId} machineType={type} template={template} machineServiceEnabled={machineServiceEnabled}
+      {applied ? <LiveStatus className="text-sm text-success-ink">{t`Added ${ph({ consumablesAddedCount: applied.consumables_added.length })}, kept ${ph({ consumablesSkippedCount: applied.consumables_skipped.length })} that already existed.`}</LiveStatus> : null}</div></WholeSpaceFieldset> : null}</>,
+    basics: <WholeSpaceFieldset makerspaceId={makerspaceId}><StepBasics key={type?.id ?? "new"} makerspaceId={makerspaceId} machineType={type} template={template} machineServiceEnabled={machineServiceEnabled}
       publicMachines={publicMachines} onPublicChange={setPublicMachines}
-      onSaved={(saved, result, note) => { setType(saved); if (result) setApplied(result); setWarning(note); if (!type) setStep("consumables"); }} />,
-    consumables: type ? <ConsumableProfileEditor makerspaceId={makerspaceId} typeId={type.id} /> : null,
+      onSaved={(saved, result, note) => { setType(saved); if (result) setApplied(result); setWarning(note); if (!type) setStep("consumables"); }} /></WholeSpaceFieldset>,
+    consumables: type ? <WholeSpaceFieldset makerspaceId={makerspaceId}><ConsumableProfileEditor makerspaceId={makerspaceId} typeId={type.id} /></WholeSpaceFieldset> : null,
     intake: <StepIntake ctx={ctx} />, pricing: <StepPricing ctx={ctx} />, access: <StepAccess ctx={ctx} />, bookings: <StepBookings ctx={ctx} />,
     safety: <StepSafety ctx={ctx} />, maintenance: <StepMaintenance ctx={ctx} />, notifications: <StepNotifications ctx={ctx} />,
     documents: <StepDocuments ctx={ctx} />, machines: type ? <StepMachines ctx={ctx} /> : null,
   } satisfies Record<WizardStep, React.ReactNode>;
-  return <UnsavedStepProvider report={report}><Modal open size="xl" title={type ? t`Set up ${ph({ typeName: type.name })}` : t`Add a machine type`} onClose={onClose} confirmDiscard={unsaved ? discardText : undefined}
+  return <UnsavedStepProvider report={report}><Modal open size="xl" title={type ? t`Set up ${ph({ typeName: type.name })}` : t`Add a machine type`} onClose={onClose} guardTyping={false} confirmDiscard={unsaved ? discardText : undefined}
     footer={<div className="flex w-full flex-wrap justify-between gap-2">
       <button type="button" className="desk-button-ghost min-h-11" disabled={index === 0} onClick={() => leave(WIZARD_STEPS[index - 1])}>{t`Back`}</button>
       <span className="flex gap-2"><button type="button" className="desk-button-ghost min-h-11" onClick={() => leave("close")}>{t`Close`}</button>

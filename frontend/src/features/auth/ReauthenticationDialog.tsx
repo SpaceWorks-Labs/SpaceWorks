@@ -73,7 +73,7 @@ export function ReauthenticationDialog() {
   const error = status.error || verify.error || social.error || email.error || (isPasskeyCancelled(passkey.error) ? null : passkey.error);
   // A passkey-only account cannot confirm with a password alone (passkey_required), so it sees only the passkey.
   const passkeyOption = Boolean(data?.passkey_available) && passkeysSupported();
-  return <Modal open={open} onClose={() => finish(false)} busy={pending} title={t`Confirm your identity`}
+  return <Modal open={open} guardTyping={false} onClose={() => finish(false)} busy={pending} title={t`Confirm your identity`}
     footer={<div className="flex justify-end"><button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={() => finish(false)}>{t`Cancel`}</button></div>}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`Confirm it's you before changing sign-in details or permissions.`}</p>

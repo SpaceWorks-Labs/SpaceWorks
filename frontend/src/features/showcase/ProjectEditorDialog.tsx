@@ -9,6 +9,7 @@ import { ProjectMedia } from "./ProjectMedia";
 import { ProjectTeam } from "./ProjectTeam";
 import { emptyDraft, type ProjectDraft, type ProjectStatus, type ShowcaseProject } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const draftOf = (project: ShowcaseProject): ProjectDraft => ({
   title: project.title, subtitle: project.subtitle, description: project.description, tags: project.tags,
@@ -50,11 +51,12 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
       setSavedSnapshot(snapshot);
     },
   });
+  useUnsavedWork(snapshot !== savedSnapshot);
   const requestClose = () => {
     if (snapshot !== savedSnapshot) setConfirmDiscard(true);
     else onClose();
   };
-  return <Modal open onClose={requestClose} size="xl" title={live ? t`Edit project` : t`New project`} busy={save.isPending}
+  return <Modal open guardTyping={false} onClose={requestClose} size="xl" title={live ? t`Edit project` : t`New project`} busy={save.isPending}
     footer={<div className="flex flex-wrap justify-between gap-2">
       <div>{live && isOwner ? <button type="button" className="desk-button-danger" onClick={() => setConfirmDelete(true)}>{t`Delete project`}</button> : null}</div>
       <div className="flex flex-wrap items-center justify-end gap-2">

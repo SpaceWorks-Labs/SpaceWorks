@@ -12,7 +12,8 @@ from apps.machines.models import MachineUsageEntry
 from apps.makerspaces.membership_admission import approve_request, claim_invitation
 from apps.makerspaces.membership_legacy import invite_membership
 from apps.makerspaces.models import (
-    ImportedMember, MakerspaceMembership, MembershipPlan, MembershipRequest, MembershipTerm,
+    ImportedMember, MakerspaceMembership, MakerspaceMembershipSettings, MembershipPlan, MembershipRequest,
+    MembershipTerm,
 )
 from apps.makerspaces.person_by_email import person_by_email
 from apps.makerspaces.walk_in_services import create_walk_in_member
@@ -152,15 +153,29 @@ def test_staff_of_another_unit_answer_like_nobody():
     assert refused.status_code == 403 and "staff authority" in str(refused.json())
 
 
+def _save_rules(space, join_mode="approval"):
+    MakerspaceMembershipSettings.objects.update_or_create(
+        makerspace=space, defaults={"configured": True, "join_mode": join_mode})
+
+
+def _offers(user):
+    listed = authenticated_client(user).get("/api/v1/memberships/invitations").json()["invitations"]
+    return [item["auto_activates"] for item in listed]
+
+
 @db
+@pytest.mark.parametrize("configured", [False, True])
 @pytest.mark.parametrize("by_staff", [True, False])
-def test_an_import_brings_back_a_removed_person_only_when_staff_decide(by_staff):
-    world = World(f"r3-back-{by_staff}")
+def test_an_import_brings_back_a_removed_person_only_when_staff_decide(by_staff, configured):
+    world = World(f"r3-back-{by_staff}-{configured}")
+    if configured:
+        _save_rules(world.space)
     owner = _owner()
     role = world.space.roles.get(slug="member")
     old = MakerspaceMembership.objects.create(makerspace=world.space, user=owner, assigned_role=role, role="custom",
                                               status="revoked", revoked_by=world.boss if by_staff else owner)
     imported = _import(world)
+    assert _offers(owner) == [not by_staff]  # told before accepting
     result = claim_invitation(owner, imported.invitation_id)
     old.refresh_from_db()
     if by_staff:
@@ -171,6 +186,24 @@ def test_an_import_brings_back_a_removed_person_only_when_staff_decide(by_staff)
         imported.refresh_from_db()
         assert imported.status == ImportedMember.Status.ACCEPTED and imported.membership_id == old.pk
     assert old.status == "active" and MembershipTerm.objects.filter(membership=old).count() == 1
+
+
+@db
+@pytest.mark.parametrize("join_mode", ["open", "approval", "invite_only", "vouch"])
+@pytest.mark.parametrize("referral", [False, True])
+def test_an_invitation_accepted_before_the_rules_were_saved_can_be_approved(referral, join_mode):
+    world, owner = World(f"r3-early-{referral}-{join_mode}".replace("_", "-")), _owner()
+    role = world.space.roles.get(slug="member")
+    if referral:  # a referral waits for staff only when they ended the membership before
+        MakerspaceMembership.objects.create(makerspace=world.space, user=owner, assigned_role=role, role="custom",
+                                            status="revoked", revoked_by=world.boss)
+    row = invite_membership(world.boss, world.space, ADDRESS, role)
+    MembershipRequest.objects.filter(pk=row.pk).update(auto_activate_on_claim=referral)
+    claimed = claim_invitation(owner, row.pk)
+    assert isinstance(claimed, MembershipRequest) and claimed.state == "requested"
+    _save_rules(world.space, join_mode)
+    membership = approve_request(world.boss, claimed, role)
+    assert (membership.user_id, membership.status) == (owner.pk, "active")
 
 
 @db

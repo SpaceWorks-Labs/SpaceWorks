@@ -217,7 +217,8 @@ def approve_request(actor, request, assigned_role, plan=None):
             from apps.makerspaces.membership_legacy import legacy_approve_request
             return legacy_approve_request(actor, row, assigned_role, plan)
         ensure_join_allowed(makerspace, plan=plan or row.selected_plan)  # the plan staff picked, else the applicant's
-        if row.kind == "invite" and not row.admission_managed:
+        # `requested` here: its owner accepted it as an import, or before the joining rules were saved.
+        if row.kind == "invite" and not row.admission_managed and row.state != "requested":
             raise AdmissionError("membership_invitation_unclaimed", gettext("The applicant must claim this invitation first."))
         if not row.admission_managed:
             # Pre-configuration applications retain the policy under which they were

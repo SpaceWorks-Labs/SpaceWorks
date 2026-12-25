@@ -10,7 +10,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.membership_gating import is_staff_invitation
 from apps.makerspaces.membership_helpers import was_revoked_by_staff
 from apps.makerspaces.membership_services import claim_invitation, normalized_email
-from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import ImportedMember, MakerspaceMembership, MembershipRequest
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.serializers_memberships import (
     InvitationClaimOutcomeSerializer,
@@ -36,12 +36,12 @@ def _claimable_invitations(user):
     ), relation="makerspace").select_related("makerspace", "invited_by", "assigned_role")
 
 
-def _invitation_payload(invitation, *, needs_staff_approval):
+def _invitation_payload(invitation, *, activates, needs_staff_approval):
     return {
         "id": invitation.id,
         "makerspace": {"slug": invitation.makerspace.slug, "name": invitation.makerspace.name},
         "inviter": invitation.invited_by.display_name if invitation.invited_by_id else None,
-        "auto_activates": invitation.auto_activate_on_claim and not needs_staff_approval,
+        "auto_activates": activates and not needs_staff_approval,
         "role": invitation.assigned_role.name if invitation.assigned_role_id else None,
         "is_staff": is_staff_invitation(invitation),
     }
@@ -63,13 +63,18 @@ class InvitationDiscoveryView(APIView):
             item for item in _claimable_invitations(request.user)
             if is_staff_invitation(item) or module_enabled(item.makerspace, "membership")
         ]
+        # An import activates on claim like a referral, unless staff ended this person's membership before.
+        imported = set(ImportedMember.objects.filter(
+            invitation__in=invitations, status=ImportedMember.Status.INVITED).values_list("invitation_id", flat=True))
+        activating = {item.pk for item in invitations if item.auto_activate_on_claim or item.pk in imported}
         memberships = MakerspaceMembership.objects.filter(
             user=request.user, status="revoked",
-            makerspace_id__in={item.makerspace_id for item in invitations if item.auto_activate_on_claim},
+            makerspace_id__in={item.makerspace_id for item in invitations if item.pk in activating},
         ).only("status", "user_id", "revoked_by_id", "makerspace_id")
         needs_review = {row.makerspace_id for row in memberships if was_revoked_by_staff(row)}
         return Response({"invitations": [
-            _invitation_payload(item, needs_staff_approval=item.makerspace_id in needs_review) for item in invitations
+            _invitation_payload(item, activates=item.pk in activating,
+                                needs_staff_approval=item.makerspace_id in needs_review) for item in invitations
         ]})
 
 

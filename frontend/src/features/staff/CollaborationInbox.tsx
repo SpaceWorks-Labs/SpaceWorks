@@ -1,7 +1,7 @@
 import { isRetryable } from "../../lib/api/errors";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { ActionControl } from "../../components/ui";
-import { formatLocale } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { invitationStateLabel } from "./lifecycleLabels";
 import {
@@ -41,7 +41,7 @@ export function CollaborationInbox({ makerspaceId }: { makerspaceId: number }) {
             <span>
               <span className="font-medium text-ink">{row.event_title}</span>
               <span className="block text-muted">
-                {t`Hosted by ${ph({ hostName: row.host_name })} · ${ph({ startsAt: new Date(row.starts_at).toLocaleString(formatLocale()) })}`}
+                {t`Hosted by ${ph({ hostName: row.host_name })} · ${ph({ startsAt: formatEventDateTime(row.starts_at, row.timezone_name || undefined) })}`}
               </span>
             </span>
             {row.status === "invited" ? (

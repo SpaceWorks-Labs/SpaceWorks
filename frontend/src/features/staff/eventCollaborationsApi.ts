@@ -21,7 +21,9 @@ function staffPath(path: ApiPath, replacements: Record<string, number>) {
   );
 }
 
-export type { EventCollaborator, EventCollaborationInbox } from "../../generated/api";
+export type { EventCollaborator } from "../../generated/api";
+/** `timezone_name` (screens-01a-r4) is optional until the generated types are refreshed. */
+export type EventCollaborationInbox = ApiEventCollaborationInbox & { timezone_name?: string };
 
 export const collaborationKeys = {
   forEvent: (eventId: number) => ["event", eventId, "collaborators"] as const,
@@ -81,7 +83,7 @@ export function useRemoveEventCollaborator(makerspaceId: number, eventId: number
 export function useCollaborationInbox(makerspaceId: number) {
   return useQuery({
     queryKey: collaborationKeys.inbox(makerspaceId),
-    queryFn: () => staffRequest<ApiEventCollaborationInbox[]>(
+    queryFn: () => staffRequest<EventCollaborationInbox[]>(
       staffPath(COLLABORATION_INBOX_PATH, { makerspace_id: makerspaceId }),
     ),
     retry: false,

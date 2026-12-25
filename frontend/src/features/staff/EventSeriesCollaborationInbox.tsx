@@ -1,7 +1,7 @@
 import { isRetryable } from "../../lib/api/errors";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { ActionControl } from "../../components/ui";
-import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -17,6 +17,8 @@ type SeriesInvitation = {
   host_slug: string;
   status: "invited" | "accepted" | "declined";
   next_occurrence_at: string | null;
+  /** That occurrence's own zone (screens-01a-r4 F2). */
+  timezone_name?: string | null;
 };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -55,7 +57,7 @@ export function EventSeriesCollaborationInbox({ makerspaceId }: { makerspaceId: 
     <h3 id="series-collaboration-inbox-title" className="mb-1 font-semibold text-ink">{t`Recurring-series invitations`}</h3>
     <p className="mb-3 text-sm text-muted">{t`Accept once to make every current and future occurrence available to your members.`}</p>
     <ul className="space-y-3 text-sm">{rows.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
-      <span><span className="font-medium text-ink">{row.series_title}</span><span className="block text-muted">{t`Hosted by ${ph({ hostName: row.host_name })}`}{row.next_occurrence_at ? t` · Next ${ph({ nextOccurrenceAt: formatDateTime(row.next_occurrence_at) })}` : ""}</span></span>
+      <span><span className="font-medium text-ink">{row.series_title}</span><span className="block text-muted">{t`Hosted by ${ph({ hostName: row.host_name })}`}{row.next_occurrence_at ? t` · Next ${ph({ nextOccurrenceAt: formatEventDateTime(row.next_occurrence_at, row.timezone_name || undefined) })}` : ""}</span></span>
       {row.status === "invited" ? <span className="flex flex-wrap gap-2"><button type="button" className={`desk-button-primary ${FOCUS}`} disabled={respond.isPending} aria-label={t`Accept ${ph({ eventTitle: row.series_title })}`} onClick={() => respond.mutate({ id: row.id, accept: true })}>{t`Accept`}</button><button type="button" className={`desk-button ${FOCUS}`} disabled={respond.isPending} aria-label={t`Decline ${ph({ eventTitle: row.series_title })}`} onClick={() => respond.mutate({ id: row.id, accept: false })}>{t`Decline`}</button></span> : row.status === "accepted" ? <span className="flex flex-wrap items-center gap-2">
         <span className="text-muted">{t`Accepted`}</span>
         {/* r2 F7: a series partner can leave as well as join; the host's event managers are told. */}

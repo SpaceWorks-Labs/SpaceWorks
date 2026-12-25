@@ -83,13 +83,14 @@ class EventCollaborationInboxSerializer(serializers.ModelSerializer):
     event_title = serializers.CharField(source="event.title", read_only=True)
     starts_at = serializers.DateTimeField(source="event.starts_at", read_only=True)
     ends_at = serializers.DateTimeField(source="event.ends_at", read_only=True)
+    timezone_name = serializers.CharField(source="event.timezone_name", read_only=True)
     host_name = serializers.CharField(source="event.makerspace.name", read_only=True)
     host_slug = serializers.SlugField(source="event.makerspace.slug", read_only=True)
 
     class Meta:
         model = EventCollaborator
         fields = (
-            "id", "event_id", "event_title", "starts_at", "ends_at",
+            "id", "event_id", "event_title", "starts_at", "ends_at", "timezone_name",
             "host_name", "host_slug", "status", "created_at", "responded_at",
         )
         read_only_fields = fields
@@ -113,6 +114,7 @@ class CollaborativeEventSerializer(OrganizationAudienceFields, EventTicketingPub
     description = serializers.CharField(read_only=True)
     starts_at = serializers.DateTimeField(read_only=True)
     ends_at = serializers.DateTimeField(read_only=True)
+    timezone_name = serializers.CharField(read_only=True, help_text="The event's own clock, on which its times are shown.")
     location = serializers.CharField(read_only=True)
     location_kind = serializers.ChoiceField(
         choices=Event.LocationKind.choices,

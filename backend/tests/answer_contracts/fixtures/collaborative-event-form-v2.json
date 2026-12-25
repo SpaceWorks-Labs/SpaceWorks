@@ -15,6 +15,7 @@
   "title": "Partner workshop",
   "description": "",
   "starts_at": "2036-11-01T10:00:00Z",
+  "timezone_name": "UTC",
   "ends_at": "2036-11-01T12:00:00Z",
   "location": "Lab",
   "location_kind": "other",

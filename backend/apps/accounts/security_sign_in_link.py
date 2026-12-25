@@ -75,17 +75,22 @@ def hold_for_reset(user):
 
 @transaction.atomic
 def link_for_reset(user, alert_id):
-    """The link the alert ``alert_id`` carries for a reset still waiting for one, else None."""
+    """The link the alert ``alert_id`` carries for a reset still waiting for one, else None.
+
+    Only the reset's own alert (the first of its kind after the link) may carry it, and only in time."""
+    from apps.accounts.models import SecurityAlert
     from apps.accounts.models_mfa import MFAChallenge
 
     link = MFAChallenge.objects.select_for_update().filter(
         user=user, context__purpose=PURPOSE, context__reset=True, consumed_at__isnull=True).order_by("-pk").first()
-    if link is None or link.context.get("carrier") not in (None, alert_id) or not _unchanged(link, user):
+    if link is None or link.expires_at <= timezone.now() or not _unchanged(link, user):
+        return None
+    own = SecurityAlert.objects.filter(user=user, kind="mfa_changed", sent_at__gte=link.created_at)
+    if own.order_by("pk").values_list("pk", flat=True).first() != alert_id:
         return None
     raw = secrets.token_urlsafe(32)
     link.token_digest, link.expires_at = mfa_challenges.digest(raw), timezone.now() + TTL
-    link.context = {**link.context, "carrier": alert_id}
-    link.save(update_fields=["token_digest", "expires_at", "context"])
+    link.save(update_fields=["token_digest", "expires_at"])
     return _url(raw)
 
 

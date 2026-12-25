@@ -2,6 +2,7 @@
 
 import smtplib
 import socket
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -9,7 +10,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts import mfa_reset, security_sign_in_link
+from apps.accounts import mfa_reset, security_alerts, security_sign_in_link
 from apps.accounts.models import User
 from apps.accounts.models_login_methods import PlatformLoginMethods
 from apps.accounts.models_mfa import MFAChallenge
@@ -181,3 +182,46 @@ def test_a_server_never_reached_is_still_tried_again():
     failed_delivery(log, ConnectionRefusedError())
 
     assert log.email_retryable is True
+
+
+class _Rows:
+    """A queryset whose every step returns itself and whose ``first`` answers ``value``."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: self
+
+    def first(self):
+        return self.value
+
+
+@pytest.mark.parametrize("hours,alert,carried", [(1, 5, True), (-1, 5, False), (1, 4, False)])
+def test_only_the_resets_own_alert_carries_a_link_in_time(monkeypatch, hours, alert, carried):
+    from apps.accounts.models import SecurityAlert
+
+    link = SimpleNamespace(expires_at=timezone.now() + timedelta(hours=hours), created_at=timezone.now(),
+                           context={"reset": True}, save=lambda **kwargs: None)
+    monkeypatch.setattr(MFAChallenge, "objects", _Rows(link))
+    monkeypatch.setattr(SecurityAlert, "objects", _Rows(alert))
+    monkeypatch.setattr(security_sign_in_link, "_unchanged", lambda found, user: True)
+
+    url = security_sign_in_link.link_for_reset.__wrapped__(object(), 5)
+
+    assert (url is not None) is carried
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("expired", [True, False])
+def test_a_waiting_link_never_rides_a_later_alert(mail, django_capture_on_commit_callbacks, expired):
+    capture = django_capture_on_commit_callbacks
+    user = _reset(f"b12-r6-later-{int(expired)}", capture, confirmed=False)
+    if expired:
+        MFAChallenge.objects.filter(user=user, context__reset=True).update(expires_at=timezone.now())
+    User.objects.filter(pk=user.pk).update(email_verified_at=timezone.now())
+
+    with capture(execute=True):
+        security_alerts.create(User.objects.get(pk=user.pk), "mfa_changed")
+
+    assert mail and _mailed_links(mail) == []

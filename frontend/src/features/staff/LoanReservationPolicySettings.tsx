@@ -11,6 +11,8 @@ import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useServerDraft } from "../../lib/useServerDraft";
+import { changedOnly } from "../../lib/keepTyped";
+import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 
 export type ReservationPolicy = { pickup_window_hours: number; reservation_max_days_ahead: number; waitlist_offer_hours: number };
 
@@ -39,18 +41,20 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
   // (0 hours means "never expire" here, a permissive policy that needs a typed 0).
   // r3 F4: a refetch never replaces typed boxes; untouched ones follow the server.
   const server = useMemo(() => query.data ? toDraft(query.data) : null, [query.data]);
-  const { value: form, set: setForm, reset, saved } = useServerDraft<PolicyDraft | null>(server);
+  const { value: form, loaded, set: setForm, reset, saved, changedElsewhere } = useServerDraft<PolicyDraft | null>(server);
   const save = useMutation({
-    mutationFn: (value: ReservationPolicy) => staffRequest<ReservationPolicy>(path, { method: "PUT", body: JSON.stringify(value) }),
+    mutationFn: (value: Partial<ReservationPolicy>) => staffRequest<ReservationPolicy>(path, { method: "PUT", body: JSON.stringify(value) }),
     onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); },
   });
   const parsed = form ? Object.fromEntries(FIELD_KEYS.map(field => [field, parseIntegerDraft(form[field], ...LIMITS[field])])) as Record<PolicyField, ReturnType<typeof parseIntegerDraft>> : null;
   const invalid = Boolean(parsed && FIELD_KEYS.some(field => parsed[field].error));
   const dirty = Boolean(form && server && JSON.stringify(form) !== JSON.stringify(server));
   const submit = () => {
-    if (!parsed || invalid || !dirty || save.isPending) return;
+    if (!form || !parsed || invalid || !dirty || save.isPending) return;
     const sent = form;
-    save.mutate(Object.fromEntries(FIELD_KEYS.map(field => [field, parsed[field].value])) as ReservationPolicy,
+    // r4 F5: only the boxes typed here are sent (the PUT is partial), so a colleague's change to another box stays.
+    const changed = Object.keys(changedOnly(form, loaded ?? form)) as PolicyField[];
+    save.mutate(Object.fromEntries(changed.map(field => [field, parsed[field].value])) as Partial<ReservationPolicy>,
       { onSuccess: data => { if (sent) saved(sent, toDraft(data)); } });
   };
   const errors = placeFieldErrors(save.error, FIELD_KEYS);
@@ -63,6 +67,7 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
             onChange={event => { const typed = event.target.value; setForm(now => now && { ...now, [field]: typed }); }} />
         </Field>)}
       </div>
+      <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
       <div><SettingsEditorActions dirty={dirty} onDiscard={reset} pending={save.isPending} disabled={save.isPending || invalid} /></div>
       {errors.general ? <ErrorText message={errors.general} onRetry={dirty && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Pickup and waitlist timing saved.`}</LiveStatus> : null}

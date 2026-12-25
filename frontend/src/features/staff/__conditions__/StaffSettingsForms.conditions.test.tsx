@@ -155,7 +155,7 @@ it.each([
   ["filament threshold", <MakerspaceFilamentSettings makerspace={space} loading={false} />, "Threshold (g)", "150.50",
     '{"filament_low_stock_threshold_grams":"150.50"}', "filament_low_stock_threshold_grams"],
   ["presence geofence", <MakerspaceGeofenceSettings makerspace={space} loading={false} />, "Latitude", "12.9",
-    '{"geofence_enabled":false,"geofence_latitude":"12.9","geofence_longitude":null,"geofence_radius_m":25}', "geofence_latitude"],
+    '{"geofence_latitude":"12.9","geofence_longitude":null}', "geofence_latitude"],
 ] as const)("sends the exact PATCH and puts a refused value on its field for %s", async (_name, ui, field, value, body, key) => {
   const detail = "Enter a value within the allowed range.";
   request.mockRejectedValueOnce(new StructuredApiError(400, { [key]: [detail] })).mockResolvedValueOnce(space);
@@ -197,9 +197,7 @@ it("writes the booking rule envelope, locates field errors, and refreshes the bo
   fireEvent.click(button("Save changes"));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["booking-rule-spaces", 7] }));
   expect(writes()).toEqual([20, 150].map(max_booking_duration_minutes => ["/admin/spaces/5/booking-rules/", {
-    method: "PATCH", body: JSON.stringify({ min_booking_duration_minutes: 30, max_booking_duration_minutes,
-      booking_lead_time_minutes: 0, max_booking_advance_days: 14, buffer_before_minutes: 0, buffer_after_minutes: 0,
-      cancellation_cutoff_hours: 0, approval_mode: "instant" }),
+    method: "PATCH", body: JSON.stringify({ max_booking_duration_minutes }),
   }]));
 });
 
@@ -252,7 +250,9 @@ it.each([
   expect(await screen.findByText("You do not have permission to perform this action.")).toBeVisible();
   expect(client.getMutationCache().getAll()[2].state.error).toMatchObject({ status: 403, code: "permission_denied" });
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-  expect(writes()).toEqual(Array.from({ length: 3 }, () => [path, { method, body: JSON.stringify({ ...data, [fieldKey]: 30 }) }]));
+  // line-web-04b r4 F5: pickup timing sends only the typed box (its PUT is partial on the server).
+  const body = method === "PUT" ? { [fieldKey]: 30 } : { ...data, [fieldKey]: 30 };
+  expect(writes()).toEqual(Array.from({ length: 3 }, () => [path, { method, body: JSON.stringify(body) }]));
   expect(invalidate).not.toHaveBeenCalled();
 });
 

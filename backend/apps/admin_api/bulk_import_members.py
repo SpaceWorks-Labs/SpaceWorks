@@ -5,7 +5,8 @@ The file is parsed on the server (CSV, TSV or .xlsx through openpyxl, #123) by t
 mapping is offered), every row is normalised, and each gets one planned action:
 
 * `create`  -- a new pending membership (invited, or "record only" when staff chose it);
-* `update`  -- refreshes a pending row with the same email that has not been accepted;
+* `update`  -- refreshes a pending row with the same email that has not been accepted: a column the
+  file lacks keeps the stored value, an empty cell clears it and is named in the preview (2357);
 * `skip`    -- with a reason: missing/invalid email, duplicate in the file (email, phone or
   member number), an active member here already has this email, or an unknown plan.
 
@@ -64,6 +65,30 @@ def _date(raw):
         except ValueError:
             continue
     raise ValueError(raw)
+
+
+# The imported record's attribute behind each column a repeated import can change.
+STORED = {"name": "name", "phone": "phone", "member_number": "external_number", "plan": "plan_id",
+          "starts_on": "starts_on", "ends_on": "ends_on", "state_code": "state_code", "gstin": "gstin",
+          "notes": "staff_notes"}
+
+
+def present_fields(row, mapping):
+    """The fields this file has a column for. A missing column leaves the stored value (decision 2357)."""
+    return {field for field, column in mapping.items() if column and column in row}
+
+
+def _against_stored(record, data, present):
+    """What an update of `record` would empty, and the refusal its stored values would cause."""
+    stored = {field: getattr(record, attr, None) for field, attr in STORED.items()}
+    merged = {field: data[field] if field in present else stored[field] for field in STORED}
+    clears = [field for field in STORED if field in present and stored[field] and not data[field]]
+    if merged["starts_on"] and merged["ends_on"] and merged["ends_on"] <= merged["starts_on"]:
+        return clears, "dates_out_of_order"
+    state, gstin = merged["state_code"], merged["gstin"]
+    if state and gstin and gstin[:2] != state and present & {"state_code", "gstin"}:
+        return clears, "gstin_invalid"
+    return clears, ""
 
 
 def normalise(row, mapping):
@@ -130,8 +155,12 @@ def plan_rows(makerspace, raw_rows, mapping, *, existing):
         for key in seen:
             if row[key]:
                 seen[key].add(row[key])
+        clears, pending = [], existing["pending"].get(row["email"])
+        if not reason and pending is not None:
+            clears, reason = _against_stored(pending, row, present_fields(raw, mapping))
         action = "skip" if reason else ("update" if row["email"] in existing["pending"] else "create")
         planned.append({"row": index, "action": action, "reason": reason, "data": row,
+                        **({"clears": clears} if clears and action == "update" else {}),
                         **({"number_owner": number_owner} if number_owner else {})})
     return planned
 
@@ -151,7 +180,7 @@ def existing_state(makerspace, actor=None):
         visible = set(in_scope_imports(actor, makerspace, ImportedMember.objects.filter(makerspace=makerspace))
                       .values_list("pk", flat=True))
     rows = ImportedMember.objects.filter(makerspace=makerspace).exclude(status=ImportedMember.Status.CANCELLED)
-    for row in rows.select_related("invitation", "membership"):
+    for row in rows.select_related("invitation", "membership", "plan"):
         # `invited` only while the invitation is open: a withdrawn or lapsed one is imported afresh.
         if row.status == ImportedMember.Status.INVITED and not (
                 row.invitation and row.invitation.state in OPEN_INVITATION_STATES):
@@ -197,4 +226,7 @@ def preview_payload(headers, mapping, planned):
 
     return {"headers": list(headers), "mapping": mapping, "suggested_mapping": suggest_mapping(headers),
             "counts": counts(planned), "rows": [visible(item) for item in planned[:PREVIEW_ROWS]],
+            # Every person who would lose a stored value, also past the rows shown (decision 2357).
+            "clears": [{"row": item["row"], "email": item["data"]["email"], "fields": item["clears"]}
+                       for item in planned if item.get("clears")],
             "total_rows": len(planned)}

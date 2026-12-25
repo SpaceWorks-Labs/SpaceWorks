@@ -38,11 +38,17 @@ export type ConsentRow = { id: number; purpose: string; notice_version: string; 
 export type ErasureRow = { id: number; membership: number; member_name: string; member_email: string; status: string;
   member_note: string; decision_note: string; created_at: string; decided_at: string | null;
   /** What is still open here and stops an approval (decision 2263b). */
-  blockers?: ErasureBlocker[] };
+  blockers?: ErasureBlocker[];
+  /** Decision 2364: who recorded it for the member (null: they asked themselves), and since when they know. */
+  recorded_by?: string | null; told_at?: string | null };
 export type ErasureBlocker = { code: string; count: number };
-export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown>; number_owner?: string };
+export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown>; number_owner?: string;
+  /** The term accepting will open (absent without a plan and a date). `ends_on` null: it never ends. */
+  term?: { starts_on: string | null; ends_on: string | null; ended: boolean } };
 export type ImportPreview = { headers: string[]; mapping: Record<string, string>; suggested_mapping: Record<string, string>;
   counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; total_rows: number;
+  /** People whose stored values this file would empty, with the field names. */
+  clears?: { row: number; email: string; fields: string[] }[];
   source?: "google_sheet"; sheet_sha256?: string };
 export type ImportResultRow = { row: number; action: string; reason: string; status: string; email: string };
 export type ImportResult = { batch_id: number; counts: Record<string, number>; rows: ImportResultRow[] };
@@ -90,7 +96,7 @@ export const lifecycleApi = {
     staffRequest<InviteLink>(`${space(id)}/membership-invite-links`, json("POST", input)),
   revokeInvite: (linkId: number) => staffRequest<InviteLink>(`/admin/membership-invite-links/${linkId}/revoke`, { method: "POST" }),
   bulkDecide: (id: number, requestIds: number[], decision: "approve" | "reject", reason = "") =>
-    staffRequest<{ id: number; ok: boolean; code: string }[]>(`${space(id)}/join-requests/bulk-decide`,
+    staffRequest<{ id: number; ok: boolean; code: string; detail?: string }[]>(`${space(id)}/join-requests/bulk-decide`,
       json("POST", { request_ids: requestIds, decision, reason })),
   erasure: (id: number, page = 1) => staffRequest<{ count: number; results: ErasureRow[] }>(
     `${space(id)}/erasure-requests${page > 1 ? `?page=${page}` : ""}`),

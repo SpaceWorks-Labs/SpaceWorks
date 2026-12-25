@@ -15,13 +15,12 @@ Audited once as `membership.imported` with counts, the batch id and the source k
 """
 from django.db import IntegrityError, transaction
 
-from apps.admin_api.bulk_import_members import OPEN_INVITATION_STATES, existing_state, plan_rows
+from apps.admin_api.bulk_import_members import OPEN_INVITATION_STATES, existing_state, plan_rows, present_fields
 from apps.audit import services as audit
 from apps.makerspaces.membership_address_release import release_moved_address
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import ImportedMember, MembershipImportBatch, MembershipRequest
 
-DETAIL_FIELDS = ("name", "phone", "state_code", "gstin")
 
 
 def _invite(actor, space, imported, role):
@@ -41,13 +40,17 @@ def _invite(actor, space, imported, role):
     return True
 
 
-def _fill(imported, data, plans):
-    for name in DETAIL_FIELDS:
-        setattr(imported, name, data[name])
-    imported.staff_notes = data["notes"]
-    imported.external_number = data["member_number"]
-    imported.plan = plans.get(data["plan"].lower()) if data["plan"] else None
-    imported.starts_on, imported.ends_on = data["starts_on"], data["ends_on"]
+def _fill(imported, data, plans, present):
+    """Write the columns the file has; the others keep what is stored (decision 2357)."""
+    for name in ("name", "phone", "state_code", "gstin", "starts_on", "ends_on"):
+        if name in present:
+            setattr(imported, name, data[name])
+    if "notes" in present:
+        imported.staff_notes = data["notes"]
+    if "member_number" in present:
+        imported.external_number = data["member_number"]
+    if "plan" in present:
+        imported.plan = plans.get(data["plan"].lower()) if data["plan"] else None
 
 
 def _retire(stale, data, released=()):
@@ -86,6 +89,7 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
             if action != "skip" and item["row"] in skip_rows:
                 action, reason = "skip", "skipped_by_staff"
             status = ""
+            present = present_fields(raw_rows[item["row"] - 2], mapping)
             try:
                 with transaction.atomic():  # one refused row is reported, never a failed file
                     if action == "create":
@@ -94,7 +98,7 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
                                                   status=ImportedMember.Status.RECORD_ONLY if record_only
                                                   else ImportedMember.Status.INVITED)
                         _retire(state["stale"], data, state["released"])
-                        _fill(imported, data, state["plans"])
+                        _fill(imported, data, state["plans"], present)
                         imported.save()
                         if not record_only and not _invite(actor, space, imported, role):
                             imported.status = ImportedMember.Status.RECORD_ONLY
@@ -106,7 +110,7 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
                     elif action == "update":
                         imported = ImportedMember.objects.select_for_update().get(pk=state["pending"][data["email"]].pk)
                         _retire(state["stale"], data, state["released"])
-                        _fill(imported, data, state["plans"])
+                        _fill(imported, data, state["plans"], present)
                         imported.save()
                         status = imported.status
             except IntegrityError:  # only the member number is unique across different addresses

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { Modal } from "../../components/ui/Modal";
 import { StructuredApiError } from "../../lib/api";
 import { MakerspaceBookingRulesSettings } from "./MakerspaceBookingRulesSettings";
 
@@ -94,4 +95,25 @@ it("says that a colleague changed the same rule before the save (r4 F5)", async 
   served = { ...rules, buffer_before_minutes: 20 };
   await act(() => client.invalidateQueries());
   expect(await screen.findByText(/^This changed elsewhere while you were editing/)).toBeVisible();
+});
+
+it("leave-guard-r3 F1: in its dialog, X asks for a typed rule and closes at once after the save", async () => {
+  request.mockReset();
+  request.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "PATCH" ? { ...rules, ...JSON.parse(String(init.body)) }
+    : { count: 1, next: null, previous: null, results: [patches().length ? { ...rules, cancellation_cutoff_hours: 48 } : rules] });
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <Modal open title="Booking rules" onClose={onClose}><MakerspaceBookingRulesSettings makerspace={{ id: 7 }} /></Modal></QueryClientProvider>);
+  const cutoff = await screen.findByRole("spinbutton", { name: "Cancellation cutoff (hours before start) for Studio" });
+  fireEvent.focusIn(cutoff); fireEvent.input(cutoff, { target: { value: "48" } });
+  const closeIt = () => fireEvent.click(screen.getAllByRole("button", { name: "Close dialog" })[0]);
+  closeIt();
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Discard changes?" })).toBeNull());
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.submit(cutoff.closest("form")!);
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Discard/ })).toBeNull());
+  expect(patches()).toHaveLength(1);
+  closeIt();
+  expect(onClose).toHaveBeenCalledOnce();
 });

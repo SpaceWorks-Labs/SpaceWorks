@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type React from "react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   consumePendingRestore,
   focusFirstDialogElement,
@@ -12,7 +12,7 @@ import {
 } from "./dialogFocus";
 import { LiveAnnouncer } from "./EmptyState";
 import { usePresence } from "../../lib/motion";
-import { agreeToLeave, useUnsavedWork } from "../../lib/unsavedWork";
+import { agreeToLeave, hasUnsavedWork, UnsavedScopeContext, useUnsavedWork, type UnsavedScope } from "../../lib/unsavedWork";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -34,7 +34,7 @@ export type ModalProps = {
   busy?: boolean;
   /** When set, a close request first asks "Discard changes?" with this message (a dirty form). Typed text asks by itself. */
   confirmDiscard?: string;
-  /** False for dialogs whose text is not work to lose: filters, code entry, and those that stay open after saving. */
+  /** False for dialogs whose text is not work to lose (filters, code entry) and for callers that ask their own question. */
   guardTyping?: boolean;
   /** Id of the element that states the dialog's consequence, read after its title. */
   describedBy?: string;
@@ -78,12 +78,15 @@ export function Modal({
   // A dirty dialog is unsaved work too: Back, a reload or a closed tab asks as its X does.
   useUnsavedWork(open && Boolean(confirmDiscard));
   const typed = useTypedInDialog(panelRef, open && guardTyping);
+  // Forms in the dialog that report by themselves are asked too, so their dialog need not know about them.
+  const outer = useContext(UnsavedScopeContext);
+  const scope = useMemo<UnsavedScope>(() => ({ parent: outer }), [outer]);
   const [discarding, setDiscarding] = useState(false);
   useEffect(() => { if (!open) setDiscarding(false); }, [open]);
   // Escape, a backdrop click and the X all come through here; an explicit footer button calls onClose itself.
   const requestClose = () => {
     if (busy) return;
-    if (confirmDiscard || typed()) setDiscarding(true);
+    if (confirmDiscard || typed() || (guardTyping && hasUnsavedWork(scope))) setDiscarding(true);
     else onCloseRef.current();
   };
   const requestCloseRef = useRef(requestClose);
@@ -162,7 +165,7 @@ export function Modal({
           </h2>
         </div>
         <div className={`desk-panel-body min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain p-5 ${footer ? "" : "pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5"}`}
-          onFocus={revealFieldAboveKeyboard}>{children}</div>
+          onFocus={revealFieldAboveKeyboard}><UnsavedScopeContext.Provider value={scope}>{children}</UnsavedScopeContext.Provider></div>
         {footer ? <div className="shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3">{footer}</div> : null}
         {/* Phones get a visible close in the sheet's corner. Last in the DOM so the first field still takes initial focus. */}
         <button type="button" aria-label={t`Close dialog`} onClick={requestClose} disabled={busy}

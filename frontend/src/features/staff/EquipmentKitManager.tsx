@@ -59,7 +59,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
   useUnsavedWork(unsaved);
   function edit(row: KitSummary) { setSelected(row); setName(row.name); setLines([]); setLoadedId(null); setReview(false); }
   if (denied || (list.isError && refused(list.error)) || (detail.isError && refused(detail.error))) return <LiveStatus>{t`Kits are unavailable for your access.`}</LiveStatus>;
-  return <section className="grid gap-3"><h2 className="title-panel">{t`Equipment kits`}</h2>
+  return <section className="grid gap-3" data-unwatched=""><h2 className="title-panel">{t`Equipment kits`}</h2>
     <p className="text-sm text-muted">{t`Templates suggest items; saving a kit does not reserve equipment or use stock.`}</p>
     {message ? <LiveStatus>{message}</LiveStatus> : null}
     {list.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : list.isError ? <ErrorText message={t`Kits could not be loaded.`} onRetry={() => void list.refetch()} /> : <>

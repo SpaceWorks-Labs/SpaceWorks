@@ -139,6 +139,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
   return (
     <form
       className="grid min-w-0 gap-3 rounded-md border border-line p-4"
+      data-unwatched=""
       onSubmit={(event) => {
         event.preventDefault();
         submit();

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
-import { hasUnsavedWork } from "../../lib/unsavedWork";
+import { hasUnsavedWork, useUnsavedWork } from "../../lib/unsavedWork";
+import { ConfirmWordInput } from "./ConfirmWordInput";
 import { Modal } from "./Modal";
 
 // leave-guard-r2 F3, decision 2317: the shared dialog notices typed text, so no form in a dialog has to.
@@ -108,4 +109,89 @@ it("the opt-out never asks, a caller's own text wins, and a running save is not 
   type("Name", "x"); close.Escape();
   expect(ask()).toBeNull();
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("a value the app filled in is not typed text, also after the person entered the field (leave-guard-r3 F1)", () => {
+  const onClose = vi.fn();
+  function Kits() {
+    const [name, setName] = useState("");
+    return <Modal open onClose={onClose} title="Kits"><button onClick={() => setName("Soldering kit")}>View</button>
+      <input aria-label="Name" value={name} onChange={event => setName(event.target.value)} /></Modal>;
+  }
+  render(<Kits />);
+  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  close.X();
+  expect(ask()).toBeNull();
+  expect(onClose).toHaveBeenCalledOnce();
+  type("Name", "Soldering kit 2"); close.X();
+  expect(ask()).toBeInTheDocument();
+});
+
+it("a form that reports by itself is asked, not watched: open after a save it asks nothing (leave-guard-r3 F1)", async () => {
+  const onClose = vi.fn();
+  function Rule() {
+    const [saved, setSaved] = useState("12"); const [draft, setDraft] = useState("12");
+    useUnsavedWork(draft !== saved);
+    return <form data-unwatched=""><input aria-label="Cutoff" value={draft} onChange={event => setDraft(event.target.value)} />
+      <button type="button" onClick={() => setSaved(draft)}>Save</button></form>;
+  }
+  render(<Modal open onClose={onClose} title="Rules"><Rule /></Modal>);
+  type("Cutoff", "24"); close.X();
+  expect(ask()).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(ask()).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  close.X();
+  expect(ask()).toBeNull();
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("a word typed only to confirm is no work (leave-guard-r3 F4)", () => {
+  const onClose = vi.fn();
+  render(<Modal open onClose={onClose} title="Delete space"><ConfirmWordInput aria-label="Type lab" /></Modal>);
+  type("Type lab", "la"); close.Escape();
+  expect(ask()).toBeNull();
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+// leave-guard-r3 F1, F4: fewer questions must not mean none.
+it("pasted text asks as typed text does, also in a field the app filled first", () => {
+  render(<Modal open onClose={vi.fn()} title="Note"><textarea aria-label="Note text" defaultValue="From the app" /></Modal>);
+  const field = screen.getByLabelText("Note text");
+  fireEvent.focusIn(field); fireEvent.paste(field);
+  fireEvent.input(field, { target: { value: "From the app and pasted" }, inputType: "insertFromPaste" });
+  close.X();
+  expect(ask()).toBeInTheDocument();
+});
+
+it("a form that reports by itself asks for typed, pasted, selected and ticked answers, and again for a change after a save", async () => {
+  const onClose = vi.fn();
+  const start = { cutoff: "12", mode: "instant", notify: false };
+  function Rules() {
+    const [saved, setSaved] = useState(start); const [draft, setDraft] = useState(start);
+    useUnsavedWork(JSON.stringify(draft) !== JSON.stringify(saved));
+    return <form data-unwatched=""><input aria-label="Cutoff" value={draft.cutoff} onChange={event => setDraft({ ...draft, cutoff: event.target.value })} />
+      <select aria-label="Mode" value={draft.mode} onChange={event => setDraft({ ...draft, mode: event.target.value })}><option>instant</option><option>approve</option></select>
+      <input type="checkbox" aria-label="Notify" checked={draft.notify} onChange={event => setDraft({ ...draft, notify: event.target.checked })} />
+      <button type="button" onClick={() => setSaved(draft)}>Save</button></form>;
+  }
+  render(<Modal open onClose={onClose} title="Rules"><Rules /></Modal>);
+  const changes = [() => type("Cutoff", "24"), () => fireEvent.input(screen.getByLabelText("Cutoff"), { target: { value: "2448" }, inputType: "insertFromPaste" }),
+    () => type("Mode", "approve"), () => fireEvent.click(screen.getByLabelText("Notify")), () => type("Cutoff", "36")];
+  for (const change of changes) {
+    change(); close.X();
+    expect(ask()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(ask()).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  }
+  expect(onClose).not.toHaveBeenCalled();
+  close.X();
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("a half-typed confirmation word does not hide real text beside it", () => {
+  render(<Modal open onClose={vi.fn()} title="Delete space"><ConfirmWordInput aria-label="Type lab" /><textarea aria-label="Reason" /></Modal>);
+  type("Type lab", "la"); type("Reason", "Moved away"); close.Escape();
+  expect(ask()).toBeInTheDocument();
 });

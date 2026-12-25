@@ -169,86 +169,6 @@ operations.views_requests_hub.RequestsHubView.get
 """
 
 WIDER = """
-analytics.grafana_api.GrafanaConnectionView.get
-analytics.telemetry_api.TelemetryView.get
-audit.views_activity.ActivityListView
-audit.views_activity.ActivityPeopleView
-integrations.messaging.views_settings.MessagingSettingsView.get
-integrations.messaging.views_templates.WhatsAppTemplateCatalogView.get
-integrations.messaging.views_templates.WhatsAppTemplateListView.get
-integrations.messaging.views_test.MessagingTestView.post
-integrations.reminder_views.ReminderPreviewView.post
-maintenance.incidents.views.IncidentActionDetailView.patch
-maintenance.incidents.views.IncidentDetailView.get
-maintenance.incidents.views.IncidentListView.get
-maintenance.repairs.views_contacts.TechnicianDefaultsView.get
-maintenance.repairs.views_contacts.TechnicianDefaultsView.post
-maintenance.repairs.views_issues.IssueDetailView.get
-maintenance.repairs.views_issues.IssueListView.get
-maintenance.repairs.views_issues.IssueListView.post
-maintenance.repairs.views_maintenance.RoomOutageListView.get
-maintenance.repairs.views_maintenance.SubjectScheduleDetailView.patch
-maintenance.repairs.views_maintenance.SubjectScheduleListView.get
-maintenance.repairs.views_maintenance.SubjectScheduleListView.post
-maintenance.repairs.views_maintenance.SubjectScheduleRunView.post
-maintenance.repairs.views_staff.IssuePhotoUploadView.post
-maintenance.repairs.views_staff.MyRepairJobsView.get
-maintenance.repairs.views_staff.ServiceStateView.get
-maintenance.repairs.views_staff.ServiceStateView.post
-maintenance.views_feed.MaintenanceFeedCalendarView.get
-maintenance.views_feed.MaintenanceFeedView.delete
-maintenance.views_feed.MaintenanceFeedView.get
-maintenance.views_feed.MaintenanceFeedView.post
-maintenance.views_overdue.OverdueMaintenanceListView
-maintenance.views_work_orders.WorkOrderListView.post
-operations.views_consumable_shortages.PlannedShortageListView.get
-operations.views_containers.ContainerContentsView.get
-operations.views_containers.ContainerDetailView
-operations.views_containers.ContainerHistoryView.get
-operations.views_containers.ContainerListCreateView
-operations.views_containers.ContainerMoveView.post
-operations.views_legal.SpaceLegalPageView.get
-operations.views_org_reports.OrganizationAnalyticsView.get
-operations.views_problem_reports.ProblemReportListView.get
-operations.views_problem_reports.ProblemReportResolveView.post
-operations.views_problem_reports.ProblemReportTriageView.post
-operations.views_qr_batch_bulk.QrPrintBatchBulkItemsView.post
-operations.views_qr_batches.AssetGenerateView.post
-operations.views_qr_batches.AssetQrView.post
-operations.views_qr_batches.QrPrintBatchDetailView
-operations.views_qr_batches.QrPrintBatchDownloadView.get
-operations.views_qr_batches.QrPrintBatchItemView.post
-operations.views_qr_batches.QrPrintBatchListCreateView
-operations.views_saved_views.SavedViewDetailView.delete
-operations.views_saved_views.SavedViewDetailView.get
-operations.views_saved_views.SavedViewDetailView.patch
-operations.views_saved_views.SavedViewListCreateView.get
-operations.views_saved_views.SavedViewListCreateView.post
-operations.views_schedule.ScheduleView.get
-operations.views_stocktake.StocktakeApplyAdjustmentsView.post
-operations.views_stocktake.StocktakeApproveView.post
-operations.views_stocktake.StocktakeCompleteView.post
-operations.views_stocktake.StocktakeCountLineView.post
-operations.views_stocktake.StocktakeDetailView
-operations.views_stocktake.StocktakeListCreateView
-operations.views_stocktake.StocktakeResolveScanView.post
-operations.views_stocktake_cancel.StocktakeCancelView.post
-operations.views_stocktake_cancel.StocktakeLineDeleteView.delete
-operations.views_stocktake_discipline.StocktakePolicyView.get
-operations.views_stocktake_discipline.StocktakeScheduleDetailView
-operations.views_stocktake_discipline.StocktakeScheduleDetailView.delete
-operations.views_stocktake_discipline.StocktakeScheduleDetailView.get
-operations.views_stocktake_discipline.StocktakeScheduleDetailView.patch
-operations.views_stocktake_discipline.StocktakeScheduleListView.get
-operations.views_stocktake_discipline.StocktakeScheduleListView.post
-operations.views_transfers.StockTransferDetailView
-operations.views_transfers.StockTransferListCreateView
-payments.views_event_money.EventMoneySettingsView.get
-payments.views_ledger.FinanceAccessView.get
-payments.views_pricing.PricingCurrencyView.get
-payments.views_refund_policies.RefundPolicyListView.get
-payments.views_tax.TaxPreviewView.post
-payments.views_tax.TaxSettingsView.get
 """
 
 NO_UNIT_DATA = """
@@ -790,6 +710,95 @@ card_designs.wallet.views_credentials.SpaceWalletCredentialsView.get
 card_designs.wallet.views_guest.GuestPassScanView.post
 """
 
+WIDER_5_AREA = """
+maintenance.incidents.views.IncidentActionDetailView.patch
+maintenance.incidents.views.IncidentDetailView.get
+maintenance.incidents.views.IncidentListView.get
+maintenance.repairs.views_contacts.TechnicianDefaultsView.get
+maintenance.repairs.views_contacts.TechnicianDefaultsView.post
+maintenance.repairs.views_issues.IssueDetailView.get
+maintenance.repairs.views_issues.IssueListView.get
+maintenance.repairs.views_issues.IssueListView.post
+maintenance.repairs.views_staff.MyRepairJobsView.get
+maintenance.repairs.views_staff.ServiceStateView.post
+operations.views_problem_reports.ProblemReportListView.get
+operations.views_problem_reports.ProblemReportResolveView.post
+operations.views_problem_reports.ProblemReportTriageView.post
+operations.views_schedule.ScheduleView.get
+"""
+
+WIDER_5_NO_PERSON = """
+analytics.grafana_api.GrafanaConnectionView.get
+analytics.telemetry_api.TelemetryView.get
+integrations.messaging.views_settings.MessagingSettingsView.get
+integrations.messaging.views_templates.WhatsAppTemplateCatalogView.get
+integrations.messaging.views_templates.WhatsAppTemplateListView.get
+integrations.messaging.views_test.MessagingTestView.post
+integrations.reminder_views.ReminderPreviewView.post
+maintenance.repairs.views_maintenance.RoomOutageListView.get
+maintenance.repairs.views_maintenance.SubjectScheduleDetailView.patch
+maintenance.repairs.views_maintenance.SubjectScheduleListView.get
+maintenance.repairs.views_maintenance.SubjectScheduleListView.post
+maintenance.repairs.views_maintenance.SubjectScheduleRunView.post
+maintenance.repairs.views_staff.IssuePhotoUploadView.post
+maintenance.repairs.views_staff.ServiceStateView.get
+maintenance.views_feed.MaintenanceFeedCalendarView.get
+maintenance.views_feed.MaintenanceFeedView.delete
+maintenance.views_feed.MaintenanceFeedView.get
+maintenance.views_feed.MaintenanceFeedView.post
+maintenance.views_overdue.OverdueMaintenanceListView
+maintenance.views_work_orders.WorkOrderListView.post
+operations.views_consumable_shortages.PlannedShortageListView.get
+operations.views_containers.ContainerContentsView.get
+operations.views_containers.ContainerDetailView
+operations.views_containers.ContainerHistoryView.get
+operations.views_containers.ContainerListCreateView
+operations.views_containers.ContainerMoveView.post
+operations.views_legal.SpaceLegalPageView.get
+operations.views_qr_batch_bulk.QrPrintBatchBulkItemsView.post
+operations.views_qr_batches.AssetGenerateView.post
+operations.views_qr_batches.AssetQrView.post
+operations.views_qr_batches.QrPrintBatchDetailView
+operations.views_qr_batches.QrPrintBatchDownloadView.get
+operations.views_qr_batches.QrPrintBatchItemView.post
+operations.views_qr_batches.QrPrintBatchListCreateView
+operations.views_saved_views.SavedViewDetailView.delete
+operations.views_saved_views.SavedViewDetailView.get
+operations.views_saved_views.SavedViewDetailView.patch
+operations.views_saved_views.SavedViewListCreateView.get
+operations.views_saved_views.SavedViewListCreateView.post
+operations.views_stocktake.StocktakeApplyAdjustmentsView.post
+operations.views_stocktake.StocktakeApproveView.post
+operations.views_stocktake.StocktakeCompleteView.post
+operations.views_stocktake.StocktakeCountLineView.post
+operations.views_stocktake.StocktakeDetailView
+operations.views_stocktake.StocktakeListCreateView
+operations.views_stocktake.StocktakeResolveScanView.post
+operations.views_stocktake_cancel.StocktakeCancelView.post
+operations.views_stocktake_cancel.StocktakeLineDeleteView.delete
+operations.views_stocktake_discipline.StocktakePolicyView.get
+operations.views_stocktake_discipline.StocktakeScheduleDetailView
+operations.views_stocktake_discipline.StocktakeScheduleDetailView.delete
+operations.views_stocktake_discipline.StocktakeScheduleDetailView.get
+operations.views_stocktake_discipline.StocktakeScheduleDetailView.patch
+operations.views_stocktake_discipline.StocktakeScheduleListView.get
+operations.views_stocktake_discipline.StocktakeScheduleListView.post
+operations.views_transfers.StockTransferDetailView
+operations.views_transfers.StockTransferListCreateView
+payments.views_event_money.EventMoneySettingsView.get
+payments.views_ledger.FinanceAccessView.get
+payments.views_pricing.PricingCurrencyView.get
+payments.views_refund_policies.RefundPolicyListView.get
+payments.views_tax.TaxPreviewView.post
+payments.views_tax.TaxSettingsView.get
+"""
+
+WIDER_5_CHECKED = """
+audit.views_activity.ActivityListView
+audit.views_activity.ActivityPeopleView
+operations.views_org_reports.OrganizationAnalyticsView.get
+"""
+
 EXEMPT = {
     "area workflow surface (loans, bookings, shop orders, repairs, incidents): scoped by the area role, not by member unit (INVARIANTS, decision 963)":
         AREA.split(),
@@ -835,4 +844,10 @@ EXEMPT = {
         WIDER_2_NO_PERSON.split(),
     "unit-scope-wider-2: read, and it stays open by rule: a presented card or pass (2196, 2242), counts without names (2237)":
         WIDER_2_OPEN.split(),
+    "unit-scope-wider-5: read, and it is area work (incidents, bookings), which follows the area role (decision 963)":
+        WIDER_5_AREA.split(),
+    "unit-scope-wider-5: read, and it shows no member: connection state, settings read without secrets, own data":
+        WIDER_5_NO_PERSON.split(),
+    "unit-scope-wider-5: read, and it is narrowed or refused by a check this walk does not follow":
+        WIDER_5_CHECKED.split(),
 }

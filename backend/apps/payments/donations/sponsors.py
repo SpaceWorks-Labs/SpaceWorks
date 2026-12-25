@@ -12,6 +12,7 @@ from .gates import SPONSORS, DonationRefused, require_fundraising_locked
 
 from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
+from apps.audit.command_retry import booked_before, intent
 from apps.payments.money import quantize_money
 
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
@@ -134,7 +135,7 @@ def fulfil_perk(perk, *, actor, fulfilled=True, note=""):
 
 
 @transaction.atomic
-def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earmark="general"):
+def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earmark="general", idempotency_key=""):
     """Record what the sponsor agreed to pay: one account-less charge staff raised. Hack-money G8: it
     may be for one event of this space and earmarked for that event's prize pool."""
     from apps.events.models import Event
@@ -145,6 +146,13 @@ def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earma
 
     space = require_fundraising_locked(sponsor.makerspace_id, SPONSORS, money=True)
     sponsor = Sponsor.objects.select_for_update().get(pk=sponsor.pk)
+    prior, retry = booked_before(
+        SponsorshipCharge.objects, sponsor, actor=actor, key=idempotency_key, area="sponsor-charge",
+        actions=("sponsor.charge_raised",), lookup={"meta__sponsor_id": sponsor.pk},
+        payload=intent({"amount": amount, "description": description, "event": event_id, "earmark": earmark}))
+    if prior is not None:
+        return prior, Payment.objects.filter(makerspace=space, subject_type=Payment.SubjectType.SPONSORSHIP,
+                                             subject_id=prior.pk).first()
     if sponsor.archived_at is not None:  # flow audit FLOW-MONEY: money is not raised against a retired sponsor; restore it first
         raise DonationRefused(gettext("This sponsor is archived. Restore it before raising a charge."), "sponsor_archived")
     event = None
@@ -164,7 +172,8 @@ def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earma
                              subject_label=f"Sponsorship: {sponsor.name}"[:255])
     audit.record(actor, "sponsor.charge_raised", makerspace=space, target=charge, meta={
         "sponsor_id": sponsor.pk, "charge_id": charge.pk, "payment_id": payment.pk, "amount": str(amount),
-        "event_id": event_id, "earmark": earmark})
+        "event_id": event_id, "earmark": earmark,
+        "retry_key": retry.get("retry_key"), "retry_digest": retry.get("retry_digest")})
     return charge, payment
 
 

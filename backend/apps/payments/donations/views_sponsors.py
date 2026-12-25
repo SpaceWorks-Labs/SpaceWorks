@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
+from apps.audit.command_retry import KEYED, mark_repeat, sent_key
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .gates import donation_write as tenant_write
 from . import serializers_sponsors as s
@@ -19,8 +20,7 @@ from . import sponsors
 from .gates import SPONSORS, scoped, sponsor_money_space, staff_space
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
 
-ERRORS = {400: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
-          404: OpenApiResponse(ErrorSerializer), 409: OpenApiResponse(ErrorSerializer)}
+ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 403, 404, 409)}
 TAG = ["Sponsors (staff)"]
 
 
@@ -181,7 +181,7 @@ class ChargeListView(APIView):
         rows = sponsor.charges.filter(makerspace_id=makerspace_id).select_related("event")
         return Response(s.ChargeSerializer(rows, many=True).data)
 
-    @extend_schema(tags=TAG, summary="Record what a sponsor agreed to pay",
+    @extend_schema(tags=TAG, summary="Record what a sponsor agreed to pay", parameters=KEYED,
                    description="Raises one account-less charge (subject `sponsorship`) staff settle offline or send "
                                "as a pay link. Audited `sponsor.charge_raised`.",
                    request=s.ChargeCreateSerializer, responses={201: s.ChargeSerializer, **ERRORS})
@@ -190,8 +190,8 @@ class ChargeListView(APIView):
         payload = s.ChargeCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         with tenant_write(sponsor.makerspace_id, key=SPONSORS):
-            charge, _payment = sponsors.raise_charge(sponsor, actor=request.user, **payload.validated_data)
-        return Response(s.ChargeSerializer(charge).data, status=201)
+            charge, _payment = sponsors.raise_charge(sponsor, actor=request.user, **payload.validated_data, idempotency_key=sent_key(request))
+        return mark_repeat(Response(s.ChargeSerializer(charge).data, status=201), charge)
 
 
 class ChargeEventOptionsView(APIView):

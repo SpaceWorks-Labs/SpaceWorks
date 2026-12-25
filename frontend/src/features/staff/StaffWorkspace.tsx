@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useMemberUnits } from "./units/unitsApi";
+import { useUnitLimited } from "./units/unitLimit";
 import { featureEnabled } from "../../lib/features";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { Link, Navigate, useLocation } from "react-router-dom";
@@ -27,6 +27,7 @@ import {
 } from "./staffTabs";
 import { isOrganizationDerived, MEMBERSHIP_ONLY_TABS, spaceRoleLabel, tabCarriesSpace, tabsForSpaceAuthority, withSpaceHint, workLandingTab } from "./spaceAuthority";
 import type { StaffAuthUser } from "../../lib/api";
+import { leaveThen } from "../../lib/unsavedWork";
 import type { Makerspace } from "./panels/shared";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -97,8 +98,10 @@ export function StaffWorkspace({
   // UI-TENANCY P1-1: an organization-derived entry never sees the membership-only pages the server refuses it.
   const orgDerived = !isSuperadmin && isOrganizationDerived(activeMembership);
   // Delivery logs are whole-space (2251): staff limited to a unit are not offered them.
-  const unitLimited = useMemberUnits(activeMakerspace?.id ?? 0, { enabled: canManageMakerspace && !isSuperadmin
-    && featureEnabled(activeMakerspace?.enabled_features ?? [], "membership.units") }).data?.scoped === true;
+  // The space row says so where it can; the unit list is the fallback and only exists with units on.
+  const unitListAsked = useUnitLimited(activeMakerspace?.id ?? 0, canManageMakerspace && !isSuperadmin
+    && featureEnabled(activeMakerspace?.enabled_features ?? [], "membership.units"));
+  const unitLimited = !isSuperadmin && (activeMakerspace?.staff_limited ?? unitListAsked);
   const moduleAllowedTabs = tabsForSpaceAuthority(
     filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions, isSuperadmin),
     isSuperadmin ? undefined : activeMembership,
@@ -163,13 +166,19 @@ export function StaffWorkspace({
   }
   const unavailablePage = routeState?.unavailableTab ? TAB_LABELS[routeState.unavailableTab] ?? routeState.unavailableTab : "";
   const herePage = TAB_LABELS[activeTab] ?? activeTab;
+  // Another space replaces the page, so typed text is asked about before the choice changes anything (leave-guard-r2 F1).
+  // A page that is not about one space stays on screen and needs no question.
+  const chooseSpace = (id: number | null) => {
+    if (id !== null && !guestOnly && !tabCarriesSpace(activeTab, SUPERADMIN_GLOBAL_TABS)) setSelected(id);
+    else leaveThen(() => setSelected(id));
+  };
 
   return (
     <StaffListContext.Provider value={{ ownerName: user.username, actorId: user.id, canShare: canManageMakerspace, actions, isSuperadmin, orgDerived, makerspace: activeMakerspace }}>
     <StaffHelpContext.Provider value={{ makerspace: activeMakerspace, singleTenant: singleTenantLocked, platform: isSuperadmin }}>
       <StaffShell activeMakerspace={activeMakerspace} allowedTabs={moduleAllowedTabs} activeTab={routeTabDenied ? "" : activeTab}
         guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} handoutOnly={handoutOnly} grantOnly={grantOnly} user={user}
-        roleName={activeRoleName} isSuperadmin={isSuperadmin} makerspaces={makerspaces} setSelected={setSelected}
+        roleName={activeRoleName} isSuperadmin={isSuperadmin} makerspaces={makerspaces} setSelected={chooseSpace}
         setTab={setTab} signOut={signOut} actions={actions}>
         {notice}
         {routeState?.otherSpace && !routeTabDenied ? <LiveStatus as="div" className="mb-4"><Callout size="inline" tone="warn"

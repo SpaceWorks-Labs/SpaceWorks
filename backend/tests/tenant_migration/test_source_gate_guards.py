@@ -249,6 +249,18 @@ def test_delete_keys_needs_the_boundary_around_the_call_itself(tmp_path):
     assert found == {"outside": False, "beside": False, "asserted": False, "held": True}
 
 
+def test_a_print_file_deletion_needs_the_boundary_around_the_call_itself(tmp_path):
+    """aud-security r4 R4: ``print_storage.delete`` is ``delete_keys`` under another name."""
+    found = _entries(tmp_path, (
+        "from apps.events.certificates import print_storage\nfrom apps.events.certificates import print_storage as files\n"
+        "from apps.events.certificates.print_storage import delete as remove\n\n\n"
+        "def asserted(key):\n    assert_write_allowed(1)\n    print_storage.delete(key)\n\n\n"
+        "def renamed(key):\n    assert_write_allowed(1)\n    files.delete(key)\n\n\n"
+        "def alone(key):\n    assert_write_allowed(1)\n    remove(key)\n\n\n"
+        "def held(key):\n    with shared_boundary(1):\n        print_storage.delete(key)\n"))
+    assert found == {"asserted": False, "renamed": False, "alone": False, "held": True}
+
+
 def test_a_deletion_or_write_behind_any_storage_name_is_seen(tmp_path):
     found = _entries(tmp_path, (
         "from apps.events.certificates import print_storage\nfrom apps.x import FinanceStorage, parts\n"

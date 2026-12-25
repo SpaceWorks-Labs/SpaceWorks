@@ -140,8 +140,11 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.card_designs.job_outputs.discard_parts": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
     "apps.card_designs.photo_cleanup._delete_consumed_candidate": "lock_audited_rows(role=write) asserts the space's gate and holds it in the transaction that deletes.",
     "apps.card_designs.photo_cleanup.discard": "lock_makerspaces(role=write) asserts the space's gate and holds it in the transaction that deletes.",
-    "apps.events.certificates.print_storage.delete": "The certificate print wrapper of delete_keys: every caller is checked for its own boundary or declared here.",
-    "apps.events.certificates.clone_designs.CleanupStorage.delete_object": "Undoes a failed event copy inside clone_preparation.prepare, whose boundaries cover every space it reads or writes.",
+    "apps.events.certificates.print_storage.delete": "The certificate print wrapper of delete_keys: every caller needs the boundary around its own call, as delete_keys does, or is declared here.",
+    "apps.events.certificates.clone_designs.CleanupStorage.delete_object": (
+        "Undoes a failed event copy. clone_preparation.prepare calls it in its except, AFTER its boundaries have ended. "
+        "Harmless: each key was made new for that copy and no row names it, so no move or backup can hold or miss it."
+    ),
     "apps.events.certificates.clone_designs.prepare_designs": "Runs only inside clone_preparation.prepare, whose boundaries cover every space it reads or writes.",
     "apps.events.certificates.library.copy_to_event": "Runs inside the tenant-resolved certificate library route, whose boundary the middleware holds for the whole request.",
     "apps.events.certificates.library_capture.capture": "Runs inside the tenant-resolved certificate library route, whose boundary the middleware holds for the whole request.",
@@ -153,7 +156,10 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.events.submissions.storage_promotion.promote": "Writes only the locator that its asset row reserved under the space's gate; the step that marks it ready asserts the gate again.",
     "apps.makerspaces.website_assets._put": "Private website uploads belong to the tenant-resolved website route or to an event copy inside its boundaries.",
     "apps.operations.management.commands._showcase_evidence.upload_evidence": "Demo data for a development server; the command never runs beside a move.",
-    "apps.operations.report_delivery_storage.store_report_object": "Reached only inside run_report_schedules' skip-and-count tenant boundary.",
+    "apps.operations.report_delivery_storage.store_report_object": (
+        "Runs inside run_report_schedules' skip-and-count tenant boundary, or for \"Run now\" (views_report_schedules) "
+        "inside the tenant boundary the middleware holds for the whole request."
+    ),
     "apps.payments.event_payouts.cleanup.delete_one": (
         "Runs outside the space's gate on purpose: the permanent cleanup row names the exact files of a payout receipt that is "
         "already gone, and it must go on after MIGRATED_OUT and tenant purge. The deployment's recovery fence is checked before "

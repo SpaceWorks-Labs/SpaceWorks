@@ -50,12 +50,32 @@ def validate_lifecycle_exemptions(apps_dir=APPS_DIR):
     return frozenset(actual)
 
 
+def _print_deletes(tree):
+    """How this file spells ``print_storage.delete``: under the module's name or another, or imported by itself."""
+    spelled = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for name in node.names:
+                if name.name == "print_storage":
+                    spelled.add(f"{name.asname or name.name}.delete")
+                elif name.name == "delete" and (node.module or "").split(".")[-1] == "print_storage":
+                    spelled.add(name.asname or name.name)
+        elif isinstance(node, ast.Import):
+            spelled |= {f"{name.asname or name.name}.delete" for name in node.names
+                        if name.name.split(".")[-1] == "print_storage"}
+        elif isinstance(node, ast.Attribute) and node.attr == "delete" and isinstance(node.value, ast.Attribute) \
+                and node.value.attr == "print_storage":
+            spelled.add(ast.unparse(node))
+    return spelled
+
+
 def discover_object_mutations(apps_dir=APPS_DIR):
     entries = []
     for path, module, tree in _trees(apps_dir):
         if _is_storage_primitive(module) or ".migrations." in f".{module}.":
             continue
         storage_aliases, direct_names = _storage_imports(tree)
+        print_deletes = _print_deletes(tree)
         parents = _parents(tree)
         for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
             injected = _storage_parameters(call, parents)
@@ -66,9 +86,11 @@ def discover_object_mutations(apps_dir=APPS_DIR):
                 continue
             target, owner_node = owner
             full_target = f"{module}.{target}"
-            # ``delete_keys`` takes every version away and is used between two row steps, so nothing but a boundary
-            # around the call itself (or a declaration) counts for it (aud-security r3 R5).
-            removes_all = (getattr(call.func, "id", None) or getattr(call.func, "attr", None)) == "delete_keys"
+            # ``delete_keys`` and its wrapper ``print_storage.delete`` take every version away and are used between
+            # two row steps, so nothing but a boundary around the call itself (or a declaration) counts for them
+            # (aud-security r3 R5, r4 R4).
+            removes_all = ((getattr(call.func, "id", None) or getattr(call.func, "attr", None)) == "delete_keys"
+                           or ast.unparse(call.func) in print_deletes)
             participates = _held_by_boundary(call, parents) or not removes_all and (
                 _calls_gate(owner_node)
                 or "views" in path.stem

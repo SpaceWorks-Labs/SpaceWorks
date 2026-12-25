@@ -78,6 +78,45 @@ describe("NotMePage", () => {
     expect(screen.queryByText("unlink your phone number;")).not.toBeInTheDocument();
   });
 
+  it("names ended invitations, the older calendar links that stay and what staff should look at", async () => {
+    answers(200, { ...RESULT, check_spaces: true, removed: { phone: false, providers: [], authenticator: false, passkeys: 0,
+      recovery_codes: false, calendar_links: 0, older_calendar_links: 3, browser_alerts: 0, staff_invitations: 2 } });
+    render(<NotMePage />);
+    expect(await screen.findByText("end open staff invitations sent from your account: 2;")).toBeInTheDocument();
+    expect(screen.getByText(/Older calendar links still work: 3\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText(/Look through the staff invitations, API clients, devices and report schedules/)).toBeInTheDocument();
+    expect(screen.getByText(/We ended open staff invitations sent from your account: 2\./)).toBeInTheDocument();
+  });
+
+  it("shows no such reminder to a member", async () => {
+    answers(200, { ...RESULT, check_spaces: false });
+    render(<NotMePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    await screen.findByRole("heading", { level: 1, name: "Your account is secured" });
+    expect(screen.queryByText(/You have a role in a space/)).not.toBeInTheDocument();
+  });
+
+  it("says that an account waiting for deletion gets a restore mail", async () => {
+    fetchMock.mockImplementation((_url, init) => json(200, JSON.parse(init.body).preview
+      ? { preview: true, deletion_pending: true, email_restored: true, sign_in_link: false }
+      : { ...RESULT, deletion_pending: true, email_restored: true }));
+    render(<NotMePage />);
+    expect(await screen.findByText(/a link that restores this account, which is about to be deleted;/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText(/We emailed you a link that restores it/)).toBeInTheDocument();
+    expect(screen.queryByText(/code to choose a new password/)).not.toBeInTheDocument();
+  });
+
+  it("never calls an account that was linked to another one secured", async () => {
+    answers(200, { preview: true, linked_elsewhere: true });
+    const { container } = render(<NotMePage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "This account was linked to another one" })).toBeVisible();
+    expect(screen.getByText(/tell the platform administrator now/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Secure my account" })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
   it("says a sign-in link was sent where password sign-in is off", async () => {
     answers(200, { ...RESULT, password_reset_requested: false, sign_in_link: "sent" });
     render(<NotMePage />);

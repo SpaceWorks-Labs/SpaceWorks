@@ -30,6 +30,12 @@ function resetRule(result: NotMeResult) {
   return t({ id: "auth.notMe.olderFactors", message: "Older passkeys and authenticator apps were not changed. If you can't use them, ask the platform administrator to reset two-step sign-in." });
 }
 
+/** Older calendar links stay: they are read without signing in, so the person has to know. */
+function olderCalendars(removed: NonNullable<NotMeResult["removed"]>) {
+  const count = removed.older_calendar_links ?? 0;
+  return count > 0 && t({ id: "auth.notMe.olderCalendars", message: `Older calendar links still work: ${ph({ count })}. If you don't know one, switch it off where you made it.` });
+}
+
 /** What the server says it removed, one plain line each. */
 function removedLines(removed: NotMeResult["removed"]) {
   if (!removed) return [];
@@ -42,6 +48,8 @@ function removedLines(removed: NotMeResult["removed"]) {
     removed.recovery_codes && t({ id: "auth.notMe.removedRecoveryCodes", message: "We removed your recovery codes." }),
     (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.removedCalendarLinks", message: `We switched off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })}.` }),
     (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.removedBrowserAlerts", message: "We switched off browser notifications. Turn them on again in the browsers you use." }),
+    (removed.staff_invitations ?? 0) > 0 && t({ id: "auth.notMe.removedInvitations", message: `We ended open staff invitations sent from your account: ${ph({ count: removed.staff_invitations ?? 0 })}. Send the ones you meant again.` }),
+    olderCalendars(removed),
   ].filter((line): line is string => Boolean(line));
 }
 
@@ -56,6 +64,7 @@ function plannedLines(removed: NonNullable<NotMeResult["removed"]>) {
     removed.recovery_codes && t({ id: "auth.notMe.planRecoveryCodes", message: "remove your recovery codes;" }),
     (removed.calendar_links ?? 0) > 0 && t({ id: "auth.notMe.planCalendarLinks", message: `switch off newly made calendar links: ${ph({ count: removed.calendar_links ?? 0 })};` }),
     (removed.browser_alerts ?? 0) > 0 && t({ id: "auth.notMe.planBrowserAlerts", message: "switch off browser notifications in every browser;" }),
+    (removed.staff_invitations ?? 0) > 0 && t({ id: "auth.notMe.planInvitations", message: `end open staff invitations sent from your account: ${ph({ count: removed.staff_invitations ?? 0 })};` }),
   ].filter((line): line is string => Boolean(line));
   return lines.length ? lines : [t({ id: "auth.notMe.planNothing", message: "keep your phone number, providers and passkeys: there is nothing to remove." })];
 }
@@ -75,12 +84,14 @@ export function NotMePage() {
   const [byLink, setByLink] = useState(false);
   const [restores, setRestores] = useState<boolean | null>();
   const [resendable, setResendable] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [linked, setLinked] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
     if (!token || asked.current) return;
     asked.current = true;
     // A refused or failed preview leaves the general list; the button then says why.
-    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored); setResendable(answer.resend_link === true); }, () => undefined);
+    previewNotMe(token).then(answer => { setPlanned(answer.removed); setByLink(answer.sign_in_link === true); setRestores(answer.email_restored); setResendable(answer.resend_link === true); setPending(answer.deletion_pending === true); setLinked(answer.linked_elsewhere === true); }, () => undefined);
   }, [token]);
   const send = async () => {
     setState("sending"); setError("");
@@ -88,20 +99,30 @@ export function NotMePage() {
     catch (failure) { setState("ready"); setError(authErrorMessage(failure, t`We couldn't secure your account just now. Try again, or reset your password.`)); }
   };
   if (signIn) return <SignInLinkPanel token={signIn} />;
+  if (linked || result?.linked_elsewhere) {
+    return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }}
+      title={t({ id: "auth.notMe.linkedTitle", message: "This account was linked to another one" })}
+      body={<LiveStatus as="p">{t({ id: "auth.notMe.linkedBody", message: "It has no sign-in of its own any more, so there is nothing to secure here. If you did not link it, tell the platform administrator now: only they can help." })}</LiveStatus>}
+      primary={{ label: t`Done`, href: "/" }} footer={help} />;
+  }
   if (result) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
       body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
         {result.email_restored === true ? <p>{t`Your account uses this e-mail address again.`}</p>
           : result.email_restored === false ? <p>{t({ id: "auth.notMe.noAddress", message: "Another account confirmed this e-mail address by now, so we couldn't bring it back. Your account has no address. After you sign in, set a new one on your account security page." })}</p> : null}
-        <p>{result.email_restored === false && result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSentHere", message: "We emailed a link that signs you in once to this address. It works for 24 hours." })
+        <p>{result.deletion_pending ? result.password_reset_requested
+          ? t({ id: "auth.notMe.restoreSent", message: "Your account was about to be deleted. We emailed you a link that restores it and lets you choose a new password. It works for 24 hours. Your memberships have to be given to you again." })
+          : t({ id: "auth.notMe.restoreAdmin", message: "Your account is still about to be deleted. Ask the platform administrator now to help you keep it." })
+          : result.email_restored === false && result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSentHere", message: "We emailed a link that signs you in once to this address. It works for 24 hours." })
           : result.email_restored === false ? t({ id: "auth.notMe.linkFailedHere", message: "We couldn't email you a sign-in link. Send it again, or ask the platform administrator to help you back in." })
           : result.sign_in_link === "sent" ? t({ id: "auth.notMe.linkSent", message: "Password sign-in is switched off here, so we emailed you a link that signs you in once. It works for 24 hours." })
           : result.sign_in_link === "failed" ? t({ id: "auth.notMe.linkFailed", message: "Password sign-in is switched off here and we couldn't email you a sign-in link. Ask the platform administrator to help you back in." })
           : result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
           : t`Choose a new password from the reset page to sign in again.`}</p>
-        {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}<p>{resetRule(result)}</p></LiveStatus>}
+        {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}
+        {result.check_spaces ? <p>{t({ id: "auth.notMe.checkSpaces", message: "You have a role in a space. Look through the staff invitations, API clients, devices and report schedules made there in the last days. The managers of your spaces get a notice." })}</p> : null}<p>{resetRule(result)}</p></LiveStatus>}
       content={result.sign_in_link ? <SendLinkAgain token={token} /> : undefined}
-      primary={result.sign_in_link ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
+      primary={result.sign_in_link || result.deletion_pending ? { label: t`Done`, href: "/" } : { label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
   }
   if (resendable) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "accent" }}
@@ -119,13 +140,15 @@ export function NotMePage() {
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
       <ul className="grid list-disc gap-1 pl-5">{restores ? <li>{t`bring back this e-mail address;`}</li>
         : restores === false ? <li>{t({ id: "auth.notMe.leavesNoAddress", message: "remove the address the account has now. This address can't come back, because another account confirmed it by now, so your account has no address until you set a new one;" })}</li> : null}<li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
-        <li>{restores === false ? t({ id: "auth.notMe.willSendLinkHere", message: "turn off your current password and email a link that signs you in once to this address;" })
+        <li>{pending ? t({ id: "auth.notMe.willRestore", message: "turn off your current password and email you a link that restores this account, which is about to be deleted;" })
+          : restores === false ? t({ id: "auth.notMe.willSendLinkHere", message: "turn off your current password and email a link that signs you in once to this address;" })
           : byLink ? t({ id: "auth.notMe.willSendLink", message: "turn off your current password and email you a link that signs you in once;" })
           : t`turn off your current password and email you a code to choose a new one.`}</li>
         {planned ? plannedLines(planned).map(line => <li key={line}>{line}</li>) : <>
           <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>
           <li>{t({ id: "auth.notMe.willRemoveNew", message: "remove passkeys, authenticator apps and recovery codes added since this activity." })}</li></>}</ul>
-      <p>{t({ id: "auth.notMe.olderStay", message: "Older passkeys and authenticator apps stay as they are." })}</p></div>}
+      <p>{t({ id: "auth.notMe.olderStay", message: "Older passkeys and authenticator apps stay as they are." })}</p>
+      {planned && olderCalendars(planned) ? <p>{olderCalendars(planned)}</p> : null}</div>}
     content={error ? <p role="alert" className="text-sm text-danger">{error}</p> : undefined}
     primary={{ label: t`Secure my account`, pending: state === "sending", pendingLabel: t`Securing your account…`, onClick: () => void send() }}
     escape={{ label: t`It was me`, href: "/" }} footer={help} />;

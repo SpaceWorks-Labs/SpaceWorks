@@ -43,7 +43,7 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
     </button>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     {confirming ? <ConfirmDialog open title={t`Sign out everywhere?`} confirmLabel={t`Sign out everywhere`}
-      message={t`You'll be signed out here and on every other browser and device, and will need to sign in again on each one.`}
+      message={t`You'll be signed out here and on every other browser and device, and will need to sign in again on each one. Browser notifications stop too; turn them on again afterwards where you want them.`}
       onCancel={() => setConfirming(false)} onConfirm={() => void signOut()} /> : null}
   </section>;
 }

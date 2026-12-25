@@ -10,11 +10,17 @@ import type { MfaChallenge, MfaCompleted } from "./mfaApi";
  */
 export type NotMeResult = GeneratedResult & {
   removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean;
-    calendar_links?: number; browser_alerts?: number };
+    calendar_links?: number; older_calendar_links?: number; browser_alerts?: number; staff_invitations?: number };
   /** Only for an alert about a changed address: whether the old one is back (decision 2263d). */
   email_restored?: boolean | null;
   /** Set where password sign-in is off and a one-time sign-in link replaces the reset. */
   sign_in_link?: "sent" | "failed" | null;
+  /** The account is waiting for deletion: the mail restores it. */
+  deletion_pending?: boolean;
+  /** The account became part of another one: nothing was changed. */
+  linked_elsewhere?: boolean;
+  /** The person has authority in a space and should look at what was made there. */
+  check_spaces?: boolean;
 };
 
 async function post<T>(body: Record<string, unknown>, route = "not-me", credentials: RequestCredentials = "omit"): Promise<T> {
@@ -29,7 +35,8 @@ async function post<T>(body: Record<string, unknown>, route = "not-me", credenti
 
 /** What the link would remove. Reads only, so it may run before the person confirms. */
 export const previewNotMe = (token: string) =>
-  post<{ preview: boolean; removed?: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean; resend_link?: boolean }>({ token, preview: true });
+  post<{ preview: boolean; removed?: NonNullable<NotMeResult["removed"]>; sign_in_link?: boolean; email_restored?: boolean; resend_link?: boolean;
+    deletion_pending?: boolean; linked_elsewhere?: boolean }>({ token, preview: true });
 
 /** Ask for the one-time sign-in link of a used alert again. */
 export const resendSignInLink = (token: string) =>

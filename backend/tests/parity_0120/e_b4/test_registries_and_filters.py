@@ -110,3 +110,22 @@ def test_public_results_search_matches_project_or_prize(monkeypatch):
 
     expected_calls = [call(event, award.submission_snapshot_id, announcement.pk) for award in awards]
     assert result_snapshot.call_args_list == expected_calls * 4
+
+
+def test_a_judge_is_told_when_scoring_closes(monkeypatch):
+    """screens-03-r3 F3: the card shows the closing time before the judge types past it."""
+    from datetime import datetime, timedelta, timezone as zone
+    closes = datetime.now(zone.utc) + timedelta(hours=1)
+    peers = Mock()
+    peers.filter.return_value.order_by.return_value = []
+    round_ = SimpleNamespace(pk=4, key="Heats", state="open", closes_at=closes, mode="weighted_1_5", configuration={},
+                             share_feedback=False, assignments=peers, event=None)
+    row = SimpleNamespace(pk=8, round=round_, version=2, state="assigned", judge_role_assignment_id=9, batch=1)
+    snapshot = SimpleNamespace(id=3, title="Kettle", description="", judge_asset_ids=[], answers=[])
+    monkeypatch.setattr(views_scoring, "require_assignment", lambda *a: (None, snapshot))
+    monkeypatch.setattr(views_scoring, "JudgeScore", SimpleNamespace(
+        objects=Mock(filter=Mock(return_value=Mock(first=Mock(return_value=None))))))
+    monkeypatch.setattr(views_scoring, "envelope", lambda item, **fields: fields)
+    shown = views_scoring.assignment_projection(SimpleNamespace(pk=1), row, SimpleNamespace(pk=5))
+    assert shown["closes_at"] == closes and shown["allowed_actions"] == ["score", "recuse", "skip"]
+    assert "closes_at" in views_scoring.AssignmentRead().fields

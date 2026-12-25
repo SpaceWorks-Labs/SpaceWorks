@@ -196,6 +196,21 @@ describe("confirm dialogs and actions", () => {
     await waitFor(() => expect(screen.queryByText("Close scoring?")).toBeNull());
     expect(writes).toHaveLength(0);
   });
+  it.each([
+    [{ assigned: 20, submitted: 12 }, /^8 scores are not submitted yet\..*cannot be opened again\.$/],
+    [{ assigned: 12, submitted: 12 }, /^Every score is submitted\. The round cannot be opened again/],
+  ])("says what closing scoring takes away (screens-03-r3 F3)", async (numbers, text) => {
+    rounds = [{ ...openRound, ...numbers }];
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Close scoring" }));
+    expect(within(screen.getByRole("dialog")).getByText(text)).toBeInTheDocument();
+  });
+  it("closing comparisons has its own sentence (screens-03-r3 F3)", async () => {
+    rounds = [{ ...openRound, mode: "pairwise" }];
+    mount({ pairwiseEnabled: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Close comparisons" }));
+    expect(within(screen.getByRole("dialog")).getByText(/^Judges can no longer compare projects.*cannot be opened again/)).toBeInTheDocument();
+  });
   it("finalizes with a trimmed coverage exception reason when coverage is incomplete", async () => {
     mount({ fullManager: true });
     const finalize = await screen.findByRole("button", { name: "Finalize round" });

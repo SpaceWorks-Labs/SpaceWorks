@@ -38,6 +38,7 @@ def assignment_projection(actor, row, event):
     can_score = round.state == "open" and row.state == "assigned" and (not round.closes_at or timezone.now() < round.closes_at)
     can_recuse = round.state == "open" and row.state in ("assigned", "scored") and (not round.closes_at or timezone.now() < round.closes_at)
     return envelope(row, round_id=round.pk, round_key=round.key, snapshot_id=snapshot.id, title=snapshot.title,
+        closes_at=round.closes_at,
         description=snapshot.description, mode=round.mode, batch=row.batch, configuration=round.configuration,
         scores=own_score.criterion_values if own_score else {}, notes=own_score.notes if own_score else "",
         team_feedback=own_score.team_feedback if own_score else "", share_feedback=round.share_feedback,

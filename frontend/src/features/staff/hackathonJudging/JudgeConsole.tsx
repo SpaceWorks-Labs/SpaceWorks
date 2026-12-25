@@ -14,8 +14,10 @@ import { StructuredApiError } from '../../../lib/api';
 import type { Assignment, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
+import { formatLocale } from "../../../lib/format";
 
-function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: { scope: Scope; renderAssets: (assetIds: number[]) => ReactNode; pairwiseEnabled?: boolean }) {
+function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false, timezone = 'UTC' }: { scope: Scope; renderAssets: (assetIds: number[]) => ReactNode;
+  pairwiseEnabled?: boolean; timezone?: string }) {
   const [page, setPage] = useState(1); const [filters, setFilters] = useState<JudgeFilters>({ state: '', q: '' });
   const client = useQueryClient();
   const { query, closed } = useAssignments(scope, page, filters);
@@ -54,14 +56,14 @@ function JudgeConsoleContent({ scope, renderAssets, pairwiseEnabled = false }: {
         onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} /> : null}
       {pairwiseEnabled ? <PairwiseDesk scope={scope} renderAssets={renderAssets} /> : null}
       <ScoreNextBar scope={scope} assignments={query.data?.results ?? []} onOpen={setScoring} beforeLeaving={guardedNext}
-        renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}`} scope={scope} assignment={row} renderAssets={renderAssets}
+        renderEditor={(row, afterSubmit) => <JudgeCard key={`next:${row.id}`} scope={scope} assignment={row} renderAssets={renderAssets} timezone={timezone}
           onLost={setLost} onDirty={markNext} afterSubmit={afterSubmit} onReload={() => client.invalidateQueries({ queryKey: judgingKey(scope) })} />} />
       <JudgeListFilters key={filterKey} value={filters} counts={query.data?.state_counts} onChange={filter} />
       {!query.data?.count ? filtered ? <EmptyState title={t`No projects match`} description={t`Clear the search or choose another filter.`} />
         : <EmptyState title={t`No assigned projects`} description={t`Your projects will appear here when the organizer assigns this round.`} /> : null}
       {/* "Score next" opens the same draft, so the project is shown once. */}
       {query.data?.results.filter(row => row.id !== scoring).map(row => <JudgeCard key={`${scope.context}:${scope.actorId}:${row.id}:${resets[row.id] ?? 0}`}
-        scope={scope} assignment={row} renderAssets={renderAssets} onLost={setLost} onDirty={mark}
+        scope={scope} assignment={row} renderAssets={renderAssets} timezone={timezone} onLost={setLost} onDirty={mark}
         onReload={async () => { await query.refetch(); setResets(value => ({ ...value, [row.id]: (value[row.id] ?? 0) + 1 })); }} />)}
       <Pagination page={page} count={query.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((query.data?.count ?? 0) / 24)} onChange={next => guarded(() => setPage(next))} />
       <ConfirmDialog open={leaving !== null} tone="danger" title={t`Leave these scores unsent?`} confirmLabel={t`Leave without saving`} cancelLabel={t`Keep scoring`}
@@ -78,7 +80,7 @@ type Dirty = (id: number, dirty: boolean, discard?: () => void) => void;
 type Submitted = (action: 'score' | 'rank' | 'recuse' | 'skip', fields: Record<string, unknown>) => void;
 /** One project with its own sending state; losing access to judging still closes the whole desk. */
 function JudgeCard({ scope, assignment, onLost, afterSubmit, onReload, ...rest }: { scope: Scope; assignment: Assignment; onLost: (error: unknown) => void; afterSubmit?: Submitted;
-  renderAssets: (assetIds: number[]) => ReactNode; onReload?: () => Promise<void>; onDirty?: Dirty }) {
+  timezone: string; renderAssets: (assetIds: number[]) => ReactNode; onReload?: () => Promise<void>; onDirty?: Dirty }) {
   const submit = useSubmitAssignment(scope);
   return <JudgeAssignmentEditor {...rest} place={draftPlace(scope, assignment.round_id)} assignment={assignment} pending={submit.isPending} error={submit.error}
     saved={submit.data} finished={submit.isSuccess && finishesProject(submit.variables.action, submit.variables.fields)}
@@ -88,8 +90,10 @@ function JudgeCard({ scope, assignment, onLost, afterSubmit, onReload, ...rest }
       onError: error => { if (error instanceof StructuredApiError && [401, 403].includes(error.status)) onLost(error); } })} />;
 }
 
-export function JudgeAssignmentEditor({ assignment: row, place, saved, finished = false, onSubmit, pending, error, renderAssets, onReload, onDirty }: {
+export function JudgeAssignmentEditor({ assignment: row, place, saved, finished = false, onSubmit, pending, error, renderAssets, onReload, onDirty, timezone = 'UTC' }: {
   assignment: Assignment;
+  /** The event's zone, for the closing time. */
+  timezone?: string;
   /** Where this card's unsent input is kept on the device. */
   place?: string;
   /** `version` is the saved version the input was typed on. */
@@ -120,6 +124,7 @@ export function JudgeAssignmentEditor({ assignment: row, place, saved, finished 
   const rubricValid = row.configuration.criteria.every(c => Number.isInteger(scores[c.key]) && scores[c.key] >= 1 && scores[c.key] <= 5);
   return <article className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-label={t`Judge ${ph({ title: row.title })}`}>
     <div className="flex flex-wrap items-center gap-3"><h2 className="title-section">{row.title}</h2><StatusPill label={row.state ? STATE_LABELS()[row.state as keyof ReturnType<typeof STATE_LABELS>] ?? row.state.replace(/_/g, ' ') : t`To score`} /></div>
+    {row.closes_at && row.allowed_actions.length ? <p className="text-sm text-muted">{t`Scoring closes ${ph({ closesAt: new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(row.closes_at)) })} (${timezone}). What is not submitted by then does not count.`}</p> : null}
     <p className="whitespace-pre-wrap break-words text-sm">{row.description}</p>{renderAssets(row.asset_ids)}
     {row.mode === 'pairwise' ? <p className="text-sm text-muted">{t`You compare this project in the pairwise desk above. Declare a conflict here if you find one later.`}</p>
     : row.mode === 'weighted_1_5' ? <fieldset className="grid gap-4" disabled={locked || !row.allowed_actions.includes('score')}>

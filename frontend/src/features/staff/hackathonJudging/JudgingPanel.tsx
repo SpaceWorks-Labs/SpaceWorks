@@ -28,6 +28,16 @@ const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open
 
 const awayText = (round: Round) => t`${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`;
 
+/** Closing is final: what judges have not sent by then cannot be sent any more. */
+function closeWarning(round: Round) {
+  if (round.mode === 'pairwise') return t`Judges can no longer compare projects after this, and the round cannot be opened again. Comparisons already sent still count.`;
+  const missing = Math.max(round.assigned - round.submitted, 0);
+  return missing ? plural(ph({ missing }), {
+    one: '# score is not submitted yet. It can no longer be sent after this, also if the judge saved a draft, and the round cannot be opened again.',
+    other: '# scores are not submitted yet. They can no longer be sent after this, also if a judge saved a draft, and the round cannot be opened again.' })
+    : t`Every score is submitted. The round cannot be opened again after this.`;
+}
+
 function methodText(round: Round) {
   const min = round.min_reviews;
   if (round.mode === 'pairwise') return t`Pairwise comparison · judges pick the better of two projects · At least ${min} comparisons per project.`;
@@ -118,7 +128,7 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
     {fullManager ? <><MentorShortlistBoard scope={scope} /><ResultsPanel scope={scope} rounds={query.data?.results ?? []} galleryEnabled={galleryEnabled} /></> : null}
     <ManagerExtras scope={scope} rounds={query.data?.results ?? []} features={features} fullManager={fullManager} timezone={timezone} />
     <ConfirmDialog open={!!confirm} title={confirm?.action === 'open' ? t`Freeze this judging rubric?` : confirm?.action === 'close' ? t`Close scoring?` : t`Finalize this round?`}
-      message={confirm?.action === 'open' ? t`Opening freezes the method, criteria and eligible submission set.` : t`This action is recorded in the event history. Review coverage before continuing.`}
+      message={confirm?.action === 'open' ? t`Opening freezes the method, criteria and eligible submission set.` : confirm?.action === 'close' ? closeWarning(confirm.round) : t`This action is recorded in the event history. Review coverage before continuing.`}
       pending={mutate.isPending} error={mutate.error} onCancel={() => { setConfirm(null); mutate.reset(); }} onConfirm={() => confirm && run(confirm.round, confirm.action)} />
   </section>;
 }

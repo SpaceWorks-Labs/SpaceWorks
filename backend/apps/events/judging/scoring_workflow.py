@@ -34,7 +34,7 @@ def _locked_assignment(event_id, assignment_id, expected=None):
 def _open(round):
     now = timezone.now()
     if round.state != "open" or (round.opens_at and now < round.opens_at) or (round.closes_at and now >= round.closes_at):
-        invalid(gettext("This judging round is closed."))
+        invalid(gettext("This judging round is closed. What you sent was not counted."))
 
 
 def score(event_id, assignment_id, *, actor, data):

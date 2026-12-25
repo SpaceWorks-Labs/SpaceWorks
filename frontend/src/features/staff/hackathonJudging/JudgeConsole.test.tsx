@@ -46,4 +46,12 @@ describe('judge’s private assignment editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit top-three ballot' }));
     expect(submit).toHaveBeenCalledWith('rank', { ordered_top3: [101, 102] }, assignment.version);
   });
+  it('says when scoring closes, on the event clock, while something can still be sent (screens-03-r3 F3)', () => {
+    const row = { ...assignment, closes_at: '2026-12-01T10:00:00Z' };
+    const editor = (over = {}) => <JudgeAssignmentEditor assignment={{ ...row, ...over }} timezone="Asia/Kolkata" pending={false} error={null} onSubmit={vi.fn()} renderAssets={() => null} />;
+    const { rerender } = render(editor());
+    expect(screen.getByText(/^Scoring closes .*3:30.*\(Asia\/Kolkata\)\. What is not submitted by then does not count\.$/)).toBeInTheDocument();
+    rerender(editor({ allowed_actions: [] }));
+    expect(screen.queryByText(/^Scoring closes/)).toBeNull();
+  });
 });

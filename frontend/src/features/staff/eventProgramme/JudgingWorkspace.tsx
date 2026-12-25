@@ -23,7 +23,7 @@ export function JudgingWorkspace({ scope, manager, judge, sponsor, timezone, gal
     ...(sponsor ? [{ key: 'sponsor', label: t`Sponsor projects` }] : []),
   ]}>
     {tab === 'manage' && manager ? <JudgingPanel scope={scope} timezone={timezone} fullManager galleryEnabled={galleryEnabled} pairwiseEnabled={pairwiseEnabled} features={features} /> : null}
-    {tab === 'judge' && judge ? <JudgeConsole scope={scope} pairwiseEnabled={pairwiseEnabled} renderAssets={ids => <StaffProjectFiles scope={scope} assetIds={ids} purpose="judge" />} /> : null}
+    {tab === 'judge' && judge ? <JudgeConsole scope={scope} timezone={timezone} pairwiseEnabled={pairwiseEnabled} renderAssets={ids => <StaffProjectFiles scope={scope} assetIds={ids} purpose="judge" />} /> : null}
     {tab === 'sponsor' && sponsor ? <div className="grid gap-5"><Field label={t`Assigned sponsor`}><select className="desk-input" value={sponsorId} onChange={event => setSponsorId(Number(event.target.value))}>
       <option value={0}>{t`Choose an assigned sponsor`}</option>{options.map(row => <option value={row.id} key={row.id}>{row.label}</option>)}</select></Field>
       <ErrorBlock error={assignedSponsors.error} onRetry={() => void assignedSponsors.refetch()} />

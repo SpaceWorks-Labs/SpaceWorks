@@ -81,8 +81,15 @@ test("a space reaches its limit, is paused with a reason, and is opened again", 
   await test.step("unblocked: it works again and both decisions are in the log", async () => {
     await card(page, own.name).getByRole("button", { name: "Manage" }).click();
     await page.getByRole("menuitem", { name: /^Unblock…?$/ }).click();
-    await page.getByRole("dialog", { name: "Unblock this space" }).getByRole("button", { name: "Unblock space" }).click();
-    await confirmIdentity(page, PLATFORM, async () => { await expect(card(page, own.name).getByText(`Suspended: ${secret}`)).toHaveCount(0, { timeout: 20_000 }); });
+    const unblock = page.getByRole("dialog", { name: "Unblock this space" });
+    await unblock.getByRole("button", { name: "Unblock space" }).click();
+    await confirmIdentity(page, PLATFORM, async () => {
+      // The list behind an open dialog is hidden from roles, so the reason would seem gone already.
+      if (await unblock.isVisible() && await unblock.getByRole("button", { name: "Unblock space" }).isEnabled()) await unblock.getByRole("button", { name: "Unblock space" }).click();
+      await expect(unblock).toBeHidden({ timeout: 20_000 });
+      await expect(card(page, own.name)).toBeVisible();
+      await expect(card(page, own.name).getByText(`Suspended: ${secret}`)).toHaveCount(0, { timeout: 20_000 });
+    });
     const person = await newPerson(browser, PHONE);
     await memberArea(person, "", member.account, own.slug);
     await expect(person.getByRole("heading", { name: "This space is paused" })).toHaveCount(0);

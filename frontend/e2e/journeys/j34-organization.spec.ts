@@ -127,7 +127,12 @@ test("an organization is made, linked, joined by link, published, and one person
     await page.getByRole("dialog", { name: "Suspend this member?" }).getByRole("button", { name: "Suspend" }).click();
     await confirmIdentity(page, PLATFORM, async () => { await expect(page.getByText("Suspended", { exact: true }).first()).toBeVisible({ timeout: 15_000 }); });
     expect([403, 404]).toContain(await status(inLinked));
+    const left = await person.api.call<{ results?: { id: number }[] }>("GET", "/admin/organizations/", undefined, false);
+    expect((left.body.results ?? []).map((row) => row.id)).not.toContain(organization.id);
     await guest.goto("/admin/organizations");
+    // Something has to stand there before its absence says anything.
+    await expect(guest.getByRole("heading").filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+    await guest.waitForLoadState("networkidle");
     await expect(guest.getByRole("heading", { name, level: 1 })).toHaveCount(0);
   });
 

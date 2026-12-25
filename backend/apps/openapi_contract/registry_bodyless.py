@@ -40,7 +40,7 @@ BODYLESS_POSTS = {
     "apps.admin_api.views_guest_passes": ("GuestPassDeskWaiverView",),
     "apps.admin_api.views_community_minors": ("GuardianConsentRevokeView",),
     "apps.admin_api.views_community_volunteer": ("VolunteerHoursImportView",),
-    "apps.makerspaces.views_community_member": ("GuardianConsentRevokeView",),
+    "apps.makerspaces.views_community_member": ("GuardianConsentRevokeView", "GuardianLeaveView",),
     "apps.admin_api.views_guest_pass_settings": ("DayPassProductArchiveView",),
     "apps.admin_api.views_membership_plan_archive": ("MembershipPlanArchiveView",),
     "apps.admin_api.views_payment_settings": ("StripeConnectOnboardingView",),

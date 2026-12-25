@@ -12,10 +12,18 @@ STAFF_WORK = gettext_noop("Records of work done for the space. They show who cre
 SPACE_SIDE = gettext_noop("Decisions, corrections, stock and money entries that staff made about one of your records. "
                           "They exist and can hold staff notes. The space's privacy contact handles requests for them.")
 JUDGING = gettext_noop("Work as a judge or mentor. It is about the teams, so a copy would show them.")
+PROJECT_SCORES = gettext_noop("Scores, notes and feedback that judges wrote about projects, yours included if you were on a "
+                              "team. They exist and are left out, because they are the judges' work and about whole teams. "
+                              "Feedback released to your team is on its event page.")
+PROJECT_REASONS = gettext_noop("A note by judges or the event team on why a project got an award or was hidden from the gallery. "
+                               "If it is about your project, the space's privacy contact handles requests for it.")
 SYSTEM = gettext_noop("Working steps of the system, such as queues, locks, print jobs and upload checks. "
                       "They hold no information about you that is missing from this file.")
 PAGES = gettext_noop("Old versions of public pages on which your profile was shown.")
 SECURITY = gettext_noop("Codes, keys, sessions and other sign-in records. Copying them could let someone act as you.")
+SIGN_IN_LOG = gettext_noop("Times, addresses and browsers of sign-in attempts. They are filed under the user name that was "
+                           "typed, so another person's attempt can be among them. The space's privacy contact handles "
+                           "requests for them.")
 DEVICE_ADDRESS = gettext_noop("Technical addresses of your phone or browser, or private calendar links.")
 ACCOUNT = gettext_noop("Belongs to your account, not to this space. It is in the account profile part of this file, "
                        "or in the saved details you can download from your account page.")
@@ -49,7 +57,7 @@ _NOT_FOLLOWED = {
         events.EventResultRound:round events.EventShift:mentor_assignment events.JudgeAssignment:judge_role_assignment
         events.JudgePairwiseComparison:judge events.JudgePairwiseCursor:judge events.JudgeRankingBallot:judge
         events.JudgePairwiseInvalidation:comparison,reason events.JudgeRankingChoice:assignment,ballot
-        events.JudgeScore:assignment events.JudgingCriterion:round events.JudgingRound:coverage_exception
+        events.JudgingCriterion:round events.JudgingRound:coverage_exception
         events.JudgingRoundProject:snapshot
         events.JudgingPanelSeat:judge_role_assignment events.JudgingReason:actor events.MentorNomination:mentor
         events.MentorRoundCheckin:mentor events.MentorTeamAssignment:created_by,mentor_assignment
@@ -73,6 +81,8 @@ _NOT_FOLLOWED = {
         integrations.DocumentEmailIntent:document,email_log,recipient integrations.NotificationIngress:signed_user
         makerspaces.ImportedUserReconciliation:target_user tenant_migration.MigratedOutHandoff:reopened_by
         tenant_migration.ReceiptConsumption:consumed_by""",
+    PROJECT_REASONS: "events.EventAward:reason events.GalleryEntry:hidden_reason",
+    PROJECT_SCORES: "events.JudgeScore:assignment",
     SECURITY: """
         accounts.AppleRefreshCredential:social_identity accounts.AppleRevocation:user
         accounts.DeviceRefreshFamily:grant,user accounts.DeviceRefreshToken:family
@@ -82,9 +92,7 @@ _NOT_FOLLOWED = {
         accounts.PhoneVerificationChallenge:phone_e164,user accounts.ReauthenticationSession:user
         accounts.SocialLoginNonce:device_grant accounts.StaffInvitation:accepted_by,account,created_by
         accounts.StaffMfaGrace:user accounts.UserMFA:user accounts.User_groups:user
-        accounts.User_user_permissions:user accounts.WebAuthnCeremony:user axes.AccessAttempt:username
-        axes.AccessAttemptExpiration:access_attempt
-        axes.AccessFailureLog:username axes.AccessLog:username
+        accounts.User_user_permissions:user accounts.WebAuthnCeremony:user
         bookings.BookingSpaceStaffGrantInvite:created_by,redeemed_by
         card_designs.CardVerifyToken:event_card,member_card,programme_card,staff_card
         card_designs.WalletPass:event_card,member_card,programme_card,staff_card
@@ -97,9 +105,12 @@ _NOT_FOLLOWED = {
         organizations.OrganizationInvitation:created_by,redeemed_by payments.PaymentPayLink:created_by,payment
         payments.StripeConnectOAuthState:initiated_by
         token_blacklist.BlacklistedToken:token token_blacklist.OutstandingToken:user""",
+    SIGN_IN_LOG: """
+        axes.AccessAttempt:username axes.AccessAttemptExpiration:access_attempt axes.AccessFailureLog:username
+        axes.AccessLog:username""",
     SHARED: """
-        events.EventAward:reason,submission_snapshot events.GalleryConsent:snapshot,team events.GalleryConsentItem:asset
-        events.GalleryEntry:hidden_reason,snapshot events.GalleryEntryAsset:asset events.GalleryEntryLink:entry
+        events.EventAward:submission_snapshot events.GalleryConsent:snapshot,team events.GalleryConsentItem:asset
+        events.GalleryEntry:snapshot events.GalleryEntryAsset:asset events.GalleryEntryLink:entry
         events.HackathonApplicationCohort:team events.HackathonSubmission:current_snapshot,team
         events.HackathonTeam:leader events.JudgingFinalist:snapshot events.PeoplesChoiceStanding:submission_snapshot
         events.SnapshotAsset:asset events.SnapshotLink:snapshot events.SnapshotPrize:snapshot

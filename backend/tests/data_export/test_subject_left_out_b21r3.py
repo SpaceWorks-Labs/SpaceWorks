@@ -32,6 +32,18 @@ def test_the_guard_looks_behind_a_listed_model_and_at_sign_in_names(monkeypatch,
     assert len(_undecided(label)) == 1 and column in _undecided(label)[0]
 
 
+def test_sign_in_attempts_scores_and_reasons_say_what_they_are():
+    """backend-B21 r4 F3: the reason is true for the row it stands for."""
+    why = left_out.NOT_FOLLOWED
+    for label, column in (("axes.AccessLog", "username"), ("axes.AccessAttempt", "username"),
+                          ("axes.AccessFailureLog", "username"), ("axes.AccessAttemptExpiration", "access_attempt")):
+        assert "another person's attempt" in why[label, column] and "act as you" not in why[label, column]
+    assert "yours included" in why["events.JudgeScore", "assignment"] and "event page" in why["events.JudgeScore", "assignment"]
+    for link in (("events.EventAward", "reason"), ("events.GalleryEntry", "hidden_reason")):
+        assert "note by judges or the event team" in why[link]
+    assert "Shared by several people" in why["events.EventAward", "submission_snapshot"]
+
+
 def test_a_new_column_on_an_own_row_is_reported(monkeypatch):
     # The shape of a new column: on the model, neither copied nor named.
     spec = OWN_ROWS["integrations.EmailLog"]

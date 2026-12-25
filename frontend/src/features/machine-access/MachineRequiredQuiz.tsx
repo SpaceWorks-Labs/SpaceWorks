@@ -7,11 +7,12 @@ import { staffRequest } from "../../lib/api";
 import type { Page } from "./api";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { UnitLimitNote } from "../staff/units/unitLimit";
 
 type Quiz = { id: number; title: string };
 type Setting = { required_quiz: Quiz | null; quizzes_enabled: boolean };
 
-export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
+export function MachineRequiredQuiz({ machineId, unitLocked = false }: { machineId: number; unitLocked?: boolean }) {
   const searchId = useId();
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState("");
@@ -45,7 +46,7 @@ export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
       {setting.required_quiz ? t`Members must pass ${ph({ requiredQuizTitle: setting.required_quiz.title })} before using this machine.` : t`No test is required.`}
       {!setting.quizzes_enabled && setting.required_quiz ? <span className="block">{t`Tests are disabled. Access stays blocked until tests are enabled or the requirement is removed.`}</span> : null}
     </p> : null}
-    {setting?.quizzes_enabled ? <div className="grid gap-3 sm:grid-cols-2">
+    {unitLocked ? <UnitLimitNote /> : <>{setting?.quizzes_enabled ? <div className="grid gap-3 sm:grid-cols-2">
       <div className="grid gap-1 text-sm">
         <label htmlFor={searchId}>{t`Find a test`}</label>
         <SearchField id={searchId} maxLength={200} value={search}
@@ -66,6 +67,6 @@ export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
         onClick={() => save.mutate(Number(selection))}>{t`Require test`}</button> : null}
       {setting?.required_quiz ? <button type="button" className="desk-button min-h-11" disabled={save.isPending}
         onClick={() => save.mutate(null)}>{t`Remove test requirement`}</button> : null}
-    </div>
+    </div></>}
   </section>;
 }

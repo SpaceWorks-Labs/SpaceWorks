@@ -32,6 +32,8 @@ export type Machine = {
   status_since?: string;
   /** Decision 319: when on, every active member may use this machine without a grant. */
   open_to_all_members?: boolean;
+  /** Decision 2343: open access and the required test need whole-space staff for this caller. */
+  access_whole_space_only?: boolean;
   id: number;
   makerspace: number;
   machine_type: MachineType;

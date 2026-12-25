@@ -114,8 +114,8 @@ export function MachineDrawer({
               />
             </div> : null}
             {activeTab === "Access" ? <div className="grid gap-4">
-              <OpenToAllToggle machineId={machineId} makerspaceId={makerspaceId} value={details.open_to_all_members === true} canEdit={details.can_manage === true} />
-              {details.can_manage === true && !retired ? <MachineRequiredQuiz key={machineId} machineId={machineId} /> : null}
+              <OpenToAllToggle machineId={machineId} makerspaceId={makerspaceId} value={details.open_to_all_members === true} canEdit={details.can_manage === true} unitLocked={details.access_whole_space_only === true} />
+              {details.can_manage === true && !retired ? <MachineRequiredQuiz key={machineId} machineId={machineId} unitLocked={details.access_whole_space_only === true} /> : null}
               <MachineAccessPanel makerspaceId={makerspaceId} machineId={machineId} targets={{ machines: [], types: [] }} />
             </div> : null}
             {retired && ["Operators", "Consumables", "Usage", "Documents", "Errors"].includes(activeTab) ? (

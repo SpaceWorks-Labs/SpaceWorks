@@ -69,7 +69,7 @@ def create_invitation(actor, *, makerspace_id=None, organization_id=None, invite
     with transaction.atomic():
         lock_invitation_scope(actor, makerspace_id, organization_id)
         if makerspace_id is not None:
-            makerspace = authority.resolve_makerspace_inviter(actor, makerspace_id)
+            makerspace = authority.resolve_makerspace_sender(actor, makerspace_id)
             lock_makerspaces((makerspace_id,), role="write")
             organization = authority.offerable_owner_organization(actor, makerspace)
             kind, inviter_name = HostingRequest.InviterKind.MAKERSPACE, makerspace.name
@@ -108,7 +108,7 @@ def cancel_invitation(actor, *, pk, makerspace_id=None, organization_id=None):
     scope = ({"inviter_makerspace_id": makerspace_id} if makerspace_id is not None
              else {"inviter_organization_id": organization_id})
     if makerspace_id is not None:
-        authority.resolve_makerspace_inviter(actor, makerspace_id)
+        authority.resolve_makerspace_sender(actor, makerspace_id)
     else:
         authority.resolve_organization_inviter(actor, organization_id)
     if not HostingRequest.objects.filter(pk=pk, inviter_kind=kind, **scope).exists():

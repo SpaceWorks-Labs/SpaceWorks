@@ -13,6 +13,7 @@ from django.http import Http404
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.organizations import governance
 from apps.organizations.access import (
@@ -27,6 +28,13 @@ def resolve_makerspace_inviter(actor, makerspace_id):
         raise Http404()
     if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
         raise PermissionDenied()
+    return makerspace
+
+
+def resolve_makerspace_sender(actor, makerspace_id):
+    """An invitation speaks for the whole space: staff limited to one unit read the list, and send or withdraw none."""
+    makerspace = resolve_makerspace_inviter(actor, makerspace_id)
+    require_space_wide(actor, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
     return makerspace
 
 

@@ -69,7 +69,8 @@ class MakerspaceHostingInvitationsView(APIView):
         ), request, self)
 
     @extend_schema(tags=TAGS, summary="Invite someone to host a makerspace on this platform",
-                   description="The invitation link is returned once and never again.",
+                   description="The invitation link is returned once and never again. A role limited to one unit gets "
+                               "403 `unit_scope_forbids`.",
                    request=HostingInvitationCreateSerializer,
                    responses={200: HostingInvitationCreatedSerializer, 201: HostingInvitationCreatedSerializer,
                               **WRITE_ERRORS})
@@ -82,6 +83,7 @@ class MakerspaceHostingInvitationCancelView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Cancel a makerspace's hosting invitation", request=None,
+                   description="A role limited to one unit gets 403 `unit_scope_forbids`.",
                    responses={200: HostingInvitationSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, pk):
         require_public_available()

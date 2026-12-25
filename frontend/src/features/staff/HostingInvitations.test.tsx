@@ -46,3 +46,20 @@ it.each(["unavailable", "denied"])("selects the link for manual copying when the
   await waitFor(() => expect(link).toHaveFocus());
   expect([link.selectionStart, link.selectionEnd]).toEqual([0, LINK.length]);
 });
+
+it.each([
+  { who: "limited staff", scope: { makerspaceId: 1 }, limited: true, offered: false },
+  { who: "whole-space staff", scope: { makerspaceId: 1 }, limited: false, offered: true },
+  { who: "an organization", scope: { organizationId: 4 }, limited: true, offered: true },
+])("shows $who the list, and the buttons only when the server accepts them", async ({ scope, limited, offered }) => {
+  vi.mocked(publicV1Request).mockResolvedValue({ hosting_requests: { enabled: true } });
+  vi.mocked(staffRequest).mockResolvedValue({ count: 1, results: [{ id: 9, space_name: "Harbour Lab", status: "invited",
+    display_status: "invited", created_at: "2026-12-01T10:00:00Z", invite_expires_at: null }] });
+  const client = new QueryClient();
+  client.setQueryData(["staff", "makerspaces"], [{ id: 1, staff_limited: limited }]);
+  render(<QueryClientProvider client={client}><HostingInvitations scope={scope} /></QueryClientProvider>);
+  expect(await screen.findByText("Harbour Lab")).toBeInTheDocument();
+  expect(Boolean(screen.queryByRole("button", { name: "Send invitation" }))).toBe(offered);
+  expect(Boolean(screen.queryByRole("button", { name: "Cancel invitation" }))).toBe(offered);
+  expect(Boolean(screen.queryByText("Your role is limited to one unit, so you can't change this."))).toBe(!offered);
+});

@@ -18,6 +18,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { UnitLimitNote, useUnitLimited } from "./units/unitLimit";
 
 const PAGE_SIZE = 24;
 const EMPTY = { invitee_email: "", space_name: "", note: "" };
@@ -87,6 +88,9 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
   useStepBackPage(invitations, page, setPage);
   const create = useCreateHostingInvitation(scope);
   const cancel = useCancelHostingInvitation(scope);
+  // An invitation speaks for the whole space. An organization's own invitations are never limited to a unit.
+  const ofSpace = "makerspaceId" in scope;
+  const limited = useUnitLimited(ofSpace ? scope.makerspaceId : 0, ofSpace && available);
   if (!available) return null;
 
   function submit(event: FormEvent) {
@@ -114,7 +118,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
     <section className="rounded-xl border border-line bg-bg p-4" aria-labelledby="hosting-invitations-heading">
       <h3 className="title-section" id="hosting-invitations-heading">{t`Hosting invitations`}</h3>
       <p className="mt-1 text-sm text-muted">{t`Invite another makerspace to request hosting on Space Works. The platform team reviews every request.`}</p>
-      <form className="mt-4 grid gap-4" onSubmit={submit}>
+      {limited ? <div className="mt-4"><UnitLimitNote /></div> : <form className="mt-4 grid gap-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t`Their email`}>
             <input className="desk-input" type="email" required maxLength={254} autoComplete="off" value={form.invitee_email} onChange={(event) => set("invitee_email", event.target.value)} />
@@ -128,7 +132,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
         </Field>
         <button className="desk-button-primary w-fit" type="submit" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
-      </form>
+      </form>}
       {created ? <CreatedInvitation key={created.id} invitation={created} onDone={() => setCreated(null)} /> : null}
       {alreadyInvited ? <LiveStatus className="mt-3 text-sm text-muted">{t`This invitation is already open.`}</LiveStatus> : null}
 
@@ -142,7 +146,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
           identity={{ kind: "icon", icon: "Building2", tone: "accent" }}
           meta={<><Trans>Sent <RelativeTime date={invitation.created_at} inline /></Trans>{invitation.invite_expires_at ? <>{" · "}<Trans>Link expires <RelativeTime date={invitation.invite_expires_at} inline /></Trans></> : null}</>}
           right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={status.label} tone={status.tone} />
-            {cancellable(invitation) ? <ActionControl action={{ label: t`Cancel invitation`, tone: "danger", disabled: cancel.isPending, disabledReason: t`Wait for the current cancellation.`,
+            {!limited && cancellable(invitation) ? <ActionControl action={{ label: t`Cancel invitation`, tone: "danger", disabled: cancel.isPending, disabledReason: t`Wait for the current cancellation.`,
               confirm: { title: t`Cancel this invitation?`, message: t`The link stops working. Send a new invitation if they still want to host here.`, confirmLabel: t`Cancel invitation` },
               onClick: () => cancel.mutate(invitation.id) }} /> : null}</div>} />;
       })}</div> : null}

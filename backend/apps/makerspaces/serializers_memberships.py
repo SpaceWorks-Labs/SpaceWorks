@@ -88,6 +88,7 @@ class MemberWaiverResponseSerializer(serializers.Serializer):
     body = serializers.CharField(required=False)
     version = serializers.CharField(required=False)
     accepted_at = serializers.DateTimeField(required=False)
+    reminded = serializers.IntegerField(required=False, help_text="After `remind`: how many members get the notice.")
 
 
 class WaiverPublishSerializer(serializers.Serializer):

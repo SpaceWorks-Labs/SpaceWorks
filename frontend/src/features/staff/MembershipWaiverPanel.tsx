@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionControl, Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
@@ -20,12 +20,13 @@ export function MembershipWaiverPanel({ makerspaceId }: { makerspaceId: number }
 
 /** Sends the current version's notice again, to those who have not accepted it (once in 24 hours). */
 function RemindUnsigned({ makerspaceId }: { makerspaceId: number }) {
-  const remind = useMutation({ mutationFn: () => staffRequest(`/admin/makerspaces/${makerspaceId}/waiver`, { method: "PUT", body: JSON.stringify({ remind: true }) }) });
+  const remind = useMutation({ mutationFn: () => staffRequest<Waiver & { reminded: number }>(`/admin/makerspaces/${makerspaceId}/waiver`, { method: "PUT", body: JSON.stringify({ remind: true }) }) });
+  const queued = remind.data ? plural(ph({ count: remind.data.reminded }), { one: "Reminder queued for # member.", other: "Reminder queued for # members." }) : "";
   return <>
-    <ActionControl action={{ label: t`Remind unsigned members`, pending: remind.isPending, pendingLabel: t`Sending…`, disabled: remind.isSuccess, disabledReason: t`Reminder sent.`,
+    <ActionControl action={{ label: t`Remind unsigned members`, pending: remind.isPending, pendingLabel: t`Sending…`, disabled: remind.isSuccess, disabledReason: queued,
       confirm: { title: t`Remind unsigned members?`, message: t`Active members who have not accepted this version get a notice.`, confirmLabel: t`Send reminder` },
       onClick: () => remind.mutate() }} />
-    {remind.isSuccess ? <LiveStatus className="w-full text-sm text-success-ink">{t`Reminder sent.`}</LiveStatus> : null}
+    {remind.isSuccess ? <LiveStatus className="w-full text-sm text-success-ink">{queued}</LiveStatus> : null}
     {remind.isError ? <p role="alert" className="w-full text-sm text-danger">{remind.error.message}</p> : null}
   </>;
 }

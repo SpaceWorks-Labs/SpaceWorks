@@ -51,8 +51,25 @@ class ReminderTooSoon(APIException):
                        "code": "waiver_reminded_recently"}
 
 
+class ReminderNotQueued(APIException):
+    """503: the queue took nothing, so this press does not count for the 24 hours."""
+
+    status_code = 503
+
+    def __init__(self):
+        self.detail = {"detail": gettext("The reminder could not be sent. Try again in a few minutes."),
+                       "code": "waiver_reminder_not_queued"}
+
+
+def unsigned_members(makerspace_id, waiver_id):
+    """The active members a waiver notice goes to: neither their own nor a witnessed acceptance of this version."""
+    return MakerspaceMembership.objects.filter(
+        makerspace_id=makerspace_id, status="active", user__is_active=True,
+    ).exclude(accepted_waiver_id=waiver_id).exclude(witnessed_waiver_id=waiver_id)
+
+
 def remind_unsigned(actor, makerspace):
-    """Send the current waiver's notice again to the active members who have not accepted it."""
+    """Send the current waiver's notice again to those who have not accepted it. Returns the waiver and how many."""
     with transaction.atomic():
         makerspace = lock_makerspace(makerspace.pk, role="write")  # serialises two presses
         waiver = MakerspaceWaiver.objects.filter(makerspace=makerspace, is_active=True).first()
@@ -61,16 +78,35 @@ def remind_unsigned(actor, makerspace):
         if AuditLog.objects.filter(makerspace=makerspace, action="makerspace.waiver_reminded",
                                    created_at__gt=timezone.now() - timedelta(hours=24)).exists():
             raise ReminderTooSoon()
+        count = unsigned_members(makerspace.pk, waiver.pk).count()
+        if not count:
+            raise ValidationError({"detail": gettext("Everyone has accepted this version."),
+                                   "code": "waiver_everyone_accepted"})
         entry = audit.record(actor, "makerspace.waiver_reminded", makerspace=makerspace, target=waiver,
                              meta={"version": waiver.version})
-        transaction.on_commit(lambda: _announce(makerspace.pk, entry.pk))
-        return waiver
+        from apps.operations.durable_dispatch import resident_delivery
+        if resident_delivery():
+            # Queued before the commit: a refusal here takes the audit entry back with it. The task writes
+            # nothing that needs the entry, and its own tenant lock makes it wait for this commit.
+            try:
+                _task().apply_async((makerspace.pk, entry.pk), retry=False)
+            except Exception as exc:
+                logger.exception("waiver_reminder_enqueue_failed", extra={"makerspace_id": makerspace.pk})
+                raise ReminderNotQueued() from exc
+        else:
+            transaction.on_commit(lambda: _announce(makerspace.pk, entry.pk))
+        return waiver, count
+
+
+def _task():
+    from apps.makerspaces.tasks_membership import notify_waiver_published_task
+    return notify_waiver_published_task
 
 
 def _announce(makerspace_id, reminder_id=None):
     """Queue the member notices; a broker that is down never undoes a published waiver."""
-    from apps.makerspaces.tasks_membership import notify_waiver_published_task as task
     from apps.operations.durable_dispatch import resident_delivery
+    task = _task()
     try:
         args = (makerspace_id,) if reminder_id is None else (makerspace_id, reminder_id)
         task.apply_async(args, retry=False) if resident_delivery() else task(*args)

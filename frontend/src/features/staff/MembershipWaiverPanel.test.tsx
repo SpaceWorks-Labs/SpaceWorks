@@ -23,10 +23,10 @@ describe("MembershipWaiverPanel", () => {
   });
   // persona-fx-membership F6: "Remind unsigned" asks first, then sends the space's own action.
   it("reminds the members who have not accepted the waiver", async () => {
-    vi.mocked(staffRequest).mockResolvedValue({ has_waiver: true, version: "v1", body: "Be careful" }); show();
+    vi.mocked(staffRequest).mockResolvedValue({ has_waiver: true, version: "v1", body: "Be careful", reminded: 12 }); show();
     fireEvent.click(await screen.findByRole("button", { name: /^Remind unsigned members/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Remind unsigned members?" })).getByRole("button", { name: "Send reminder" }));
-    expect(await screen.findAllByText("Reminder sent.")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Reminder queued for 12 members.")).not.toHaveLength(0);
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ remind: true }) });
   });
   it("explains when no waiver is active", async () => { vi.mocked(staffRequest).mockResolvedValue({ has_waiver: false }); show(); expect(await screen.findByText("No active waiver.")).toBeVisible(); });

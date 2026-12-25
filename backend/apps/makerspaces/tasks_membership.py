@@ -47,8 +47,9 @@ def settle_guest_invite_task(invite_id):
 @shared_task(name="apps.makerspaces.tasks_membership.notify_waiver_published_task", soft_time_limit=600, time_limit=660)
 def notify_waiver_published_task(makerspace_id, reminder_id=None):
     """Tell the active members of one space who have not accepted the current waiver."""
-    from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
+    from apps.makerspaces.models import MakerspaceWaiver
     from apps.makerspaces.notifications_p2_members import notify_member
+    from apps.makerspaces.waiver_services import unsigned_members
     from apps.space_controls.write_policy import fanout_context
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
@@ -61,9 +62,7 @@ def notify_waiver_published_task(makerspace_id, reminder_id=None):
             waiver = MakerspaceWaiver.objects.filter(makerspace_id=makerspace_id, is_active=True).first()
             if waiver is None:
                 return {"members": 0}
-            rows = MakerspaceMembership.objects.filter(
-                makerspace_id=makerspace_id, status="active", user__is_active=True,
-            ).exclude(accepted_waiver_id=waiver.pk).exclude(witnessed_waiver_id=waiver.pk).select_related("user", "makerspace")
+            rows = unsigned_members(makerspace_id, waiver.pk).select_related("user", "makerspace")
             for row in rows.iterator():
                 notify_member(row, "waiver_published", staff=False, reminder=reminder_id)
                 sent += 1

@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 
 import pytest
-from contextlib import nullcontext
+from contextlib import contextmanager
 
 from rest_framework.exceptions import APIException
 
@@ -54,24 +54,61 @@ def test_a_reminder_needs_no_text():
     assert not WaiverPublishSerializer(data={}).is_valid()
 
 
-@pytest.mark.parametrize("recently", [False, True])
-def test_the_space_is_reminded_at_most_once_a_day(monkeypatch, recently):
+def press(monkeypatch, *, recently=False, unsigned=12, queue=None, resident=True):
+    """One press of "Remind unsigned"; returns what was sent and what was audited."""
     waiver = SimpleNamespace(pk=5, version="2")
     query = lambda result: SimpleNamespace(filter=lambda **kwargs: SimpleNamespace(
         first=lambda: result, exists=lambda: result))
-    sent = []
-    monkeypatch.setattr(waiver_services.transaction, "atomic", nullcontext)
+    sent, audited = [], []
+
+    @contextmanager
+    def atomic():  # as the database does: a refusal takes the entry back
+        try:
+            yield
+        except Exception:
+            audited.clear()
+            raise
+
+    monkeypatch.setattr(waiver_services.transaction, "atomic", atomic)
     monkeypatch.setattr(waiver_services.transaction, "on_commit", lambda call: call())
     monkeypatch.setattr(waiver_services, "lock_makerspace", lambda pk, **kwargs: SimpleNamespace(pk=pk))
     monkeypatch.setattr(waiver_services, "MakerspaceWaiver", SimpleNamespace(objects=query(waiver)))
     monkeypatch.setattr(waiver_services, "AuditLog", SimpleNamespace(objects=query(recently)))
-    monkeypatch.setattr(waiver_services.audit, "record", lambda *args, **kwargs: SimpleNamespace(pk=9))
+    monkeypatch.setattr(waiver_services, "unsigned_members", lambda *ids: SimpleNamespace(count=lambda: unsigned))
+    monkeypatch.setattr(waiver_services.audit, "record", lambda actor, action, **kwargs: audited.append(action) or SimpleNamespace(pk=9))
+    monkeypatch.setattr("apps.operations.durable_dispatch.resident_delivery", lambda: resident)
+    monkeypatch.setattr(tasks_membership.notify_waiver_published_task, "apply_async",
+                        queue or (lambda args, **kwargs: sent.append(args)))
     monkeypatch.setattr(waiver_services, "_announce", lambda *args: sent.append(args))
+    try:
+        return waiver_services.remind_unsigned(None, SimpleNamespace(pk=3)), sent, audited
+    except APIException as refused:
+        return refused, sent, audited
 
-    if recently:
-        with pytest.raises(APIException) as refused:
-            waiver_services.remind_unsigned(None, SimpleNamespace(pk=3))
-        assert refused.value.status_code == 429 and sent == []
-    else:
-        assert waiver_services.remind_unsigned(None, SimpleNamespace(pk=3)) is waiver
-        assert sent == [(3, 9)]
+
+@pytest.mark.parametrize("resident", [True, False])
+def test_a_reminder_answers_how_many_are_told(monkeypatch, resident):
+    (waiver, count), sent, audited = press(monkeypatch, resident=resident)
+    assert (waiver.pk, count) == (5, 12)
+    assert sent == [(3, 9)] and audited == ["makerspace.waiver_reminded"]
+
+
+def test_the_space_is_reminded_at_most_once_a_day(monkeypatch):
+    refused, sent, audited = press(monkeypatch, recently=True)
+    assert refused.status_code == 429 and sent == [] and audited == []
+
+
+def test_nobody_left_to_remind_is_said_and_starts_no_day(monkeypatch):
+    """persona-fx-membership-r2 F5."""
+    refused, sent, audited = press(monkeypatch, unsigned=0)
+    assert refused.status_code == 400 and refused.detail["code"] == "waiver_everyone_accepted"
+    assert sent == [] and audited == []
+
+
+def test_a_dead_queue_is_said_and_the_press_does_not_count(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("no broker")
+
+    refused, sent, audited = press(monkeypatch, queue=refuse)
+    assert refused.status_code == 503 and refused.detail["code"] == "waiver_reminder_not_queued"
+    assert audited == []

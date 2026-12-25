@@ -211,6 +211,53 @@ def _keep_for_payer(row, payment, now):
     return now < end + LATE_NEWS
 
 
+def release_unadmittable(row, payment):
+    """A charge on an application from before the joining rules can never admit: money taken gets a
+    refund case, an unpaid charge is cancelled, and staff decide the application. Waits while money is
+    still being decided. Caller holds the space and row locks."""
+    from apps.makerspaces.membership_admission import transition
+    from apps.payments import debits
+    from apps.payments.checkout_coordination import settlement_in_progress
+    from apps.payments.reconciliation import cancel_pending
+
+    if payment.status == Payment.Status.PENDING:
+        if debits.pending(payment) or settlement_in_progress(payment):
+            return False
+        payment = cancel_pending(makerspace=row.makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
+                                 subject_id=row.pk, actor=None)
+    row.approved_at = row.approved_by = None
+    row.save(update_fields=["approved_at", "approved_by"])
+    transition(None, row, "requested")
+    if payment is not None:
+        open_admission_refund(payment)  # nothing unless money came in
+    return True
+
+
+def _release_stranded(*, limit, counts, failure_count):
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    stranded = rotation.turn(rbac.scope_for_scheduled_work(MembershipRequest.objects.all()).filter(
+        admission_managed=False, state="awaiting_payment", admission_payment__isnull=False,
+        makerspace_id__in=live_space_ids("membership"),
+    ), "membership-admissions:stranded", limit)
+    for row in bounded.page(stranded, "membership-admissions:stranded"):
+        with fanout_tenant_write(row.makerspace_id, operation="membership_admission_release", counts=counts) as allowed:
+            if not allowed:
+                continue
+            try:
+                with transaction.atomic():
+                    lock_makerspace(row.makerspace_id, role="write")
+                    row = MembershipRequest.objects.select_for_update().get(pk=row.pk)
+                    if row.state == "awaiting_payment" and not row.admission_managed:
+                        payment = Payment.objects.select_for_update().get(
+                            pk=row.admission_payment_id, makerspace_id=row.makerspace_id)
+                        release_unadmittable(row, payment)
+            except Exception:
+                counts[failure_count] += 1
+                logger.warning("membership_admission_release_failed", extra={"request_id": row.pk})
+
+
 def close_admission(actor, row, state="canceled"):
     """Caller holds makerspace/request locks; a settled charge is never altered."""
     from apps.makerspaces.membership_admission import OPEN_STATES, transition
@@ -299,6 +346,7 @@ def sweep_admissions(*, now=None, limit=200):
             except Exception:
                 counts[failure_count] += 1
                 logger.warning("membership_admission_activation_failed", extra={"request_id": row.pk})
+    _release_stranded(limit=limit, counts=counts, failure_count=failure_count)
     try:
         from apps.makerspaces.membership_join_hold import sweep_join_order
         sweep_join_order(now=now, limit=limit, counts=counts)  # decision 975: hold expiry + form-due reminders

@@ -206,6 +206,8 @@ def decide_automatically(row, policy, stage):
 def approve_automatically(row, policy, passed):
     from apps.makerspaces.membership_admission import advance
     from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_join_allowed
+    if row.user.access_status != "active":
+        return None  # restricted: staff decide, and nothing is charged
     try:
         ensure_join_allowed(row.makerspace, plan=row.selected_plan)
     except AdmissionError:

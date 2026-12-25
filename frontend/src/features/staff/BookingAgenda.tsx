@@ -25,7 +25,9 @@ export function linkedEventText(label: LinkedEventLabel | null | undefined) {
 export function BookingAgenda({ spaceId, onOpen }: Props) {
   // Days, times and "today" are the space's (decision 2306), named when its zone is not the reader's.
   const zone = knownZone(useContext(StaffListContext).makerspace?.timezone);
-  const [from] = useState(() => wallTimeToIso(`${localDateIn(zone)}T00:00`, zone) ?? new Date().toISOString());
+  // The space's midnight, worked out again when the zone arrives after the first render (space-clock-r2 F8).
+  const [now] = useState(() => new Date());
+  const from = wallTimeToIso(`${localDateIn(zone, now)}T00:00`, zone) ?? now.toISOString();
   const clock = (value: string, named = false) => formatTime(value, { hour: "numeric", minute: "2-digit", timeZone: zone,
     timeZoneName: named && otherZone(zone) ? "short" : undefined });
   const [page, setPage] = useState(1);

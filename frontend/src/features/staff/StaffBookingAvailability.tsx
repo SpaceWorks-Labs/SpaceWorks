@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from "react";
 import { staffRequest } from "../../lib/api";
 import { EventTimeZone } from "../events/EventTimeInput";
 import { formatEventDateTime } from "../events/formatEventDateTime";
-import { formatZonedDateTime } from "../../lib/format";
+import { formatZonedDateTime, knownZone } from "../../lib/format";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -83,7 +83,9 @@ export function StaffBookingAvailability({ spaceId, start, end, refresh = 0 }: {
   if (!data) return <p className="text-sm text-muted">{t`Room availability is unavailable. The booking is still checked when you submit.`}</p>;
   const message = verdict(data.requested);
   return <section className="grid gap-2 rounded-md border border-line p-2 text-sm sm:col-span-2" aria-label={t`Room availability`}>
-    <p className="text-xs text-muted">{eventZone ? t`Room calendar in event time (${ph({ eventZone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.` : t`Room calendar in the space's time (${ph({ timezone: data.timezone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
+    <p className="text-xs text-muted">{eventZone ? t`Room calendar in event time (${ph({ eventZone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.` : knownZone(data.timezone) ? t`Room calendar in the space's time (${ph({ timezone: data.timezone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`
+      // A zone this browser does not know: the times fall back to the reader's clock, so say so (space-clock-r2 F8).
+      : t`Room calendar in your own time (${ph({ readerZone: new Intl.DateTimeFormat().resolvedOptions().timeZone })}): this browser does not know the space's time zone. Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
     {message ? data.requested.conflict ? <p role="alert">{message}</p> : <LiveStatus>{message}</LiveStatus> : null}
     {!data.requested.within_rules && data.requested.rule_detail ? <p role="alert">{data.requested.rule_detail}</p> : null}
     <div><strong>{t`Open`}</strong>

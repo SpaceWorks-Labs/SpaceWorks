@@ -10,7 +10,7 @@ from apps.audit.models import AuditLog
 from apps.events.models import EventOrder, EventOrderDue, EventOrderSeat, EventRegistration
 from apps.events.orders_attendees import token_digest
 from apps.events.reminders_payments import sweep_order_checkouts_task
-from apps.payments.models import Payment, Refund, RefundCase
+from apps.payments.models import Refund, RefundCase
 from apps.payments.services_refunds_offline import record_offline_refund
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import l6_space, make_staff, order_payment, place, settle_offline, ticketed_event, verified
@@ -78,7 +78,6 @@ def test_a_claim_link_of_a_refunded_order_is_refused(empty_place):
 
 def test_a_refund_that_fails_lets_the_next_sweep_fill_the_place(empty_place, django_capture_on_commit_callbacks):
     _event, staff, order, seat = empty_place()
-    Payment.objects.filter(pk=order_payment(order).pk).update(status="paid_online", provider="stripe")
     refund = Refund.objects.create(payment=order_payment(order), amount=Decimal("10"), currency=order.currency,
                                    provider="stripe", created_by=staff)
     _sweep(django_capture_on_commit_callbacks, order)

@@ -89,8 +89,8 @@ def replay_pass(makerspace, holder, operation_id, *, intent):
     return existing
 
 
-def require_quota(makerspace):
-    check_quota(makerspace, "guest_passes", adding=1)  # managed fair-use; a no-op on self-host
+def require_quota(makerspace, adding=1):
+    check_quota(makerspace, "guest_passes", adding=adding)  # managed fair-use; a no-op on self-host
 
 
 def create_pass(makerspace, holder, kind, valid_from, valid_until, pass_date, *, issuer, sponsor=None,
@@ -107,7 +107,8 @@ def create_pass(makerspace, holder, kind, valid_from, valid_until, pass_date, *,
     if intent["operation"] == "sponsored" and sponsor.pk == holder.pk:
         raise GuestPassError("guest_not_eligible", gettext("You cannot sponsor yourself."))
     _check_guest(holder, makerspace, policy)
-    require_quota(makerspace)
+    # A member's invitation took its place in the limit when it was sent; asking for a second one would refuse its pass.
+    require_quota(makerspace, adding=0 if intent["operation"] == "sponsored" else 1)
     try:
         with transaction.atomic():
             row = GuestPass.objects.create(

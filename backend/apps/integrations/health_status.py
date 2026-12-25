@@ -60,6 +60,12 @@ def _safe_section(builder):
         return {"status": "unknown", "detail": type(exc).__name__}
 
 
+def _mails(makerspace):
+    """The rows the mail list shows: a count or a last failure must not tell more than the list (aud-security-3-r5 F3)."""
+    from apps.makerspaces.guest_pass_invites import without_unknown_mail
+    return without_unknown_mail(EmailLog.objects.filter(makerspace=makerspace))
+
+
 def _email_section(makerspace):
     now = timezone.now()
     stalled_before = now - timedelta(minutes=EMAIL_STALLED_MINUTES)
@@ -67,7 +73,7 @@ def _email_section(makerspace):
     # A digest then quiet hours is two days at most; deferring again touches the row (B13-r2 F6).
     waiting = (Q(error__startswith="deferred:", updated_at__gt=now - timedelta(hours=EMAIL_DEFERRED_MAX_HOURS))
                | Q(email_retry_at__gt=now))
-    counts = EmailLog.objects.filter(makerspace=makerspace).aggregate(
+    counts = _mails(makerspace).aggregate(
         total=Count("id"),
         pending=Count("id", filter=Q(status=EmailLog.Status.PENDING)),
         sent=Count("id", filter=Q(status=EmailLog.Status.SENT)),
@@ -79,7 +85,7 @@ def _email_section(makerspace):
         ),
     )
     last_failure = (
-        EmailLog.objects.filter(makerspace=makerspace, status=EmailLog.Status.FAILED)
+        _mails(makerspace).filter(status=EmailLog.Status.FAILED)
         .order_by("-created_at")
         .values("created_at", "subject", "error", "stream")
         .first()
@@ -97,7 +103,7 @@ def _email_section(makerspace):
 
 def _deliveries_by_stream_section(makerspace):
     latest_rows = (
-        EmailLog.objects.filter(makerspace=makerspace, status=EmailLog.Status.SENT)
+        _mails(makerspace).filter(status=EmailLog.Status.SENT)
         .values("stream")
         .annotate(last_sent_at=Max("sent_at"))
     )

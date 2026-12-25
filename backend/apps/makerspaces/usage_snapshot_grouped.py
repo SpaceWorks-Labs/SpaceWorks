@@ -114,10 +114,11 @@ def _machine_service_submit(spaces):
 
 
 def _guest_passes(spaces):
-    from apps.makerspaces.models import GuestPass
+    from apps.makerspaces.guest_pass_invites import counted_for_limit
     if not spaces:
         return {}
-    return _grouped(GuestPass.objects.filter(_today_q(spaces)))
+    passes, invitations = (_grouped(rows) for rows in counted_for_limit(_today_q(spaces)))
+    return {pk: passes.get(pk, 0) + invitations.get(pk, 0) for pk in {*passes, *invitations}}
 
 
 def _storage(spaces):

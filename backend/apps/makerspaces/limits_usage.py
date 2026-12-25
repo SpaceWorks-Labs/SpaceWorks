@@ -138,11 +138,13 @@ def _local_day_bounds_for(makerspace):
 
 
 def _guest_passes(makerspace) -> int:
-    """Passes issued today in the space's local day (decision 627), revoked ones included so revoke-and-reissue cannot dodge the cap."""
-    from apps.makerspaces.models import GuestPass
+    """Passes issued today in the space's local day (decision 627), revoked ones included so revoke-and-reissue cannot dodge the cap.
+    A member's invitation counts from the day it was sent, whether or not the address has an account."""
+    from apps.makerspaces.guest_pass_invites import counted_for_limit
 
     start, end = _local_day_bounds_for(makerspace)
-    return GuestPass.objects.filter(makerspace=makerspace, created_at__gte=start, created_at__lt=end).count()
+    return sum(rows.count() for rows in counted_for_limit(
+        Q(makerspace=makerspace, created_at__gte=start, created_at__lt=end)))
 
 
 def _machine_service_open(makerspace) -> int:

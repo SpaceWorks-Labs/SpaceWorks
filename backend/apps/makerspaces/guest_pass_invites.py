@@ -65,6 +65,21 @@ def known_to_staff(passes):
     return passes.filter(~Q(kind=GuestPass.Kind.SPONSORED) | ~Q(issuing_intent__operation="sponsored") | _took_part())
 
 
+def not_a_guest_yet():
+    """The invitations members sent whose guest staff do not know yet, with or without an account behind the address."""
+    return Q(origin=GuestPassInvite.Origin.MEMBER) & (Q(guest_pass=None) | Q(guest_pass__in=unknown_to_staff()))
+
+
+def counted_for_limit(within):
+    """The rows a day's limit on guest passes counts (aud-security-3-r5 F3), as querysets that never overlap.
+
+    An invitation takes its place when it is sent, taken back or not. Counting only the pass would make the number go
+    up by one exactly for an address with an account.
+    """
+    return (known_to_staff(GuestPass.objects.filter(within)),
+            GuestPassInvite.objects.filter(within).filter(not_a_guest_yet()))
+
+
 def staff_may_use(guest_pass):
     """Whether staff may name this pass's holder by account number. Otherwise a number that works tells who was invited."""
     return guest_pass is not None and known_to_staff(GuestPass.objects.filter(pk=guest_pass.pk)).exists()

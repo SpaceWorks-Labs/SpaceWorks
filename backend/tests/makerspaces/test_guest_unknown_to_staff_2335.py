@@ -103,3 +103,18 @@ def test_staff_take_the_invitation_back_and_the_pass_ends(world, django_capture_
     settle_invites()
     assert GuestPass.objects.get(makerspace=space).status == "revoked"
     assert timezone.now() > GuestPassInvite.objects.get(pk=invite.pk).withdrawn_at
+
+
+def test_the_day_limit_and_the_mail_health_say_nothing_about_an_address(world):
+    """aud-security-3-r5 F3: both addresses count alike, and taking part does not count twice."""
+    from apps.integrations.health_status import _email_section
+    from apps.integrations.models import EmailLog
+    from apps.makerspaces.guest_pass_invites import without_unknown_mail
+    from apps.makerspaces.limits_usage import _guest_passes
+    from apps.makerspaces.usage_snapshot_grouped import _guest_passes as grouped
+    space, _client, _sponsor, guest = world
+    assert _guest_passes(space) == 2 and grouped([space]) == {space.pk: 2}
+    shown = without_unknown_mail(EmailLog.objects.filter(makerspace=space)).count()
+    assert _email_section(space)["total"] == shown
+    GuestPass.objects.filter(makerspace=space, holder=guest).update(waiver_accepted_at=timezone.now())
+    assert _guest_passes(space) == 2 and grouped([space]) == {space.pk: 2}

@@ -15,7 +15,7 @@ from apps.accounts import rbac
 from apps.accounts.address_ownership import confirmed_address
 from apps.audit import services as audit
 from apps.makerspaces.guest_pass_day import require_on_sale, sell_day_pass
-from apps.makerspaces.guest_pass_invites import invite_key, unknown_to_staff
+from apps.makerspaces.guest_pass_invites import invite_key, not_a_guest_yet
 from apps.makerspaces.guest_pass_issue import day_window, issue_staff_pass, sponsor_membership
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.guest_pass_sponsoring import queue
@@ -36,9 +36,8 @@ def listed(actor, makerspace, now=None):
     """What the desk lists: staff offers nobody accepted, and members' invitations whose guest has done nothing yet
     (decision 2335), both as typed. A guest is in no unit, so staff limited to one see none."""
     now = now or timezone.now()
-    by_members = Q(origin=GuestPassInvite.Origin.MEMBER) & (Q(guest_pass=None) | Q(guest_pass__in=unknown_to_staff()))
     rows = GuestPassInvite.objects.filter(
-        by_members | Q(origin=GuestPassInvite.Origin.STAFF, guest_pass=None), makerspace=makerspace,
+        not_a_guest_yet() | Q(origin=GuestPassInvite.Origin.STAFF, guest_pass=None), makerspace=makerspace,
         withdrawn_at__isnull=True, valid_until__gt=now).exclude(email="").select_related("product", "sponsor")
     return rows.none() if is_narrowed(actor, makerspace.pk, MEMBERS) else rows
 

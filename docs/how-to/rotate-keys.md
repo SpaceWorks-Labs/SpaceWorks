@@ -19,7 +19,7 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 | Platform or server backup key | Yes | `backup_keys` |
 | Audit signing key | Yes | `rotate_audit_signing_key` |
 | `PII_MASTER_KEY` (key-encryption key) | Yes, with the previous value kept | `rewrap_pii_keys` |
-| `SECRET_KEY` | Avoid | Invalidates sessions and signed tokens |
+| `SECRET_KEY` | Only after a leak | [Steps below](#secret_key); keeps the old value in `SECRET_KEY_FALLBACKS` |
 | `API_CLIENT_ENC_KEY` | Do not rotate casually | Encrypts integration secrets; changing it strands saved tokens and passwords |
 | `PII_SEARCH_HASH_KEY` | Only with a full reindex | Fenced maintenance, no mixed-key traffic |
 
@@ -38,6 +38,17 @@ Old versions are disabled one by one once no stored value or history needs them.
 
 - **API client secret.** In **API access**, open the client's menu and choose **Rotate secret**. The old secret works for 24 hours; rotating twice inside the window invalidates the oldest immediately.
 - **Public site key.** Rotating issues a new key at once; the previous one is accepted for `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS` (72) and then refused.
+
+## SECRET_KEY
+
+Change it only when somebody else may have seen it.
+
+1. On the server, in the install folder, make a new value: `openssl rand -hex 32`.
+2. Open `.env` with `nano .env`. Copy the present value of `SECRET_KEY` to the front of `SECRET_KEY_FALLBACKS`, with a comma between values, and put the new value in `SECRET_KEY`. Do not copy the quotes twice.
+3. Run `bash scripts/apply-settings.sh`.
+4. **You should see** that you can sign in to the staff console. Then store a new copy of `.env` [off the server](../hosting/backups.md#copy-the-keys-off-the-server).
+
+What stops working: everybody signs in again, unused invitation, claim and confirmation links must be sent again, printer bridges and webhooks must be connected again, and wallet passes no longer update. Leave the old value in `SECRET_KEY_FALLBACKS`: it is what still recognises phone numbers that opted out of messages.
 
 ## Backup keys
 

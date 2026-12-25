@@ -61,7 +61,7 @@ function ClaimEditor({ scope, claim, timeZone, categories, currency, onDirtyChan
     submit={{ label: t`Submit saved claim`, pending: mutation.isPending, disabled: !canSubmit || dirty || uploads.busy,
       disabledReason: dirty ? t`Save your draft before submitting it.` : uploads.busy ? t`Wait for files to finish checking.` : !lines.length ? t`Add at least one expense.` : t`Claim submission is closed.`,
       onClick: () => mutation.mutate({ path: `${reimbursementPath(scope)}claim/submit/`, body: { expected_version: claim.version, current_revision: claim.current_revision } }) }}
-    form={<div className="grid gap-5"><p>{t`Enter each eligible expense in its original currency. Finance reviews exchange rates and applies your accepted cap. Approval creates an amount owed; payments are recorded after a human makes them.`}</p>
+    form={<div className="grid min-w-0 grid-cols-1 gap-5"><p>{t`Enter each eligible expense in its original currency. Finance reviews exchange rates and applies your accepted cap. Approval creates an amount owed; payments are recorded after a human makes them.`}</p>
       <p role="status">{canEdit ? t`Claim status: ${ph({ reimbursementStateLabel: reimbursementStateLabel(claim.display_state) })}` : t`Claim status: ${ph({ reimbursementStateLabel: reimbursementStateLabel(claim.display_state) })} · Read-only`}</p>{reason ? <p>{reason}</p> : null}
       {lines.map(line => <ClaimLineEditor key={line.line_uuid} line={line} categories={categories} awardCurrency={currency} readOnly={!canEdit || mutation.isPending || uploads.busy}
         upload={uploads.upload} onChange={next => { setLines(current => current.map(item => item.line_uuid === next.line_uuid ? next : item)); setDirty(true); }}

@@ -13,7 +13,7 @@ export function ItineraryInput({ question: q, value, onChange, invalid, describe
   const props = { className: "desk-input", "aria-invalid": invalid || undefined, "aria-describedby": describedBy };
   const update = (key: string, item: unknown) => onChange({ ...object, [key]: item });
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return <div className="grid gap-3 sm:grid-cols-2">
+  return <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
     <label className="grid gap-1 text-sm">{t`Travel mode`}<select {...props} required={q.required} value={String(object.mode ?? "")} onChange={e => onChange(e.target.value ? { ...object, mode: e.target.value } : undefined)}>
       <option value="">{t`Choose a mode`}</option>{q.itinerary?.modes.map(mode => <option key={mode} value={mode}>{mode}</option>)}
     </select></label>

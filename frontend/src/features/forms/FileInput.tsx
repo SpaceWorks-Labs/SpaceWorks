@@ -21,9 +21,9 @@ export function FileInput({ question: q, value, onChange, invalid, describedBy, 
   const extensions: Record<string, string[]> = { "application/pdf": [".pdf"], "image/jpeg": [".jpg", ".jpeg"],
     "image/png": [".png"], "image/heic": [".heic", ".heif"], "image/heif": [".heif"] };
   const accept = [...new Set(types.flatMap(type => [type, ...(extensions[type] ?? [])]))].join(",");
-  return <div className="grid gap-2" aria-busy={busy}>
-    <label className="grid gap-1 text-sm">{q.label}
-      <input className="desk-input" type="file" aria-label={t`${ph({ label: q.label })} files`} accept={accept || undefined} multiple={(config?.max_files ?? 1) > 1} disabled={!upload || busy || references.length >= (config?.max_files ?? 1)}
+  return <div className="grid min-w-0 grid-cols-1 gap-2" aria-busy={busy}>
+    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">{q.label}
+      <input className="desk-input w-full min-w-0" type="file" aria-label={t`${ph({ label: q.label })} files`} accept={accept || undefined} multiple={(config?.max_files ?? 1) > 1} disabled={!upload || busy || references.length >= (config?.max_files ?? 1)}
         required={q.required && !references.length} aria-invalid={invalid || Boolean(error) || undefined} aria-describedby={`${describedBy ?? ""} file-${q.id}-status`.trim()}
         onChange={async e => {
           const files = Array.from(e.target.files ?? []);

@@ -38,7 +38,8 @@ def test_f12_the_assignee_gets_one_personal_notice_without_the_details(monkeypat
     assert [row["event"] for row in sent] == ["incident_action_assigned", "incident_action_due"]
     for row in sent:
         assert row["owner"].pk == 7 and row.get("staff") is None and row["rooms"] is False
-        assert "#12" in row["own"]["text"] and "2027-01-05" in row["own"]["text"]
+        assert "#12" in row["own"]["text"] and "Jan. 5, 2027" in row["own"]["text"]
+        assert row["own"]["link"] == "/link?incident=12"  # r2 F4: the incident itself, not the whole register
         assert "Ana" not in str(row["own"]) and "secret" not in str(row["own"])
     actions.notify_assigned.__wrapped__(action(due_date=None))
     assert "due" not in sent[-1]["own"]["text"]
@@ -74,3 +75,44 @@ def test_f12_the_events_are_catalogued_as_safety_notices_and_as_staff_text():
     assert {"incident_action_assigned", "incident_action_due"} <= set(FEATURE_EVENTS["maintenance"])
     assert display_family("maintenance", "incident_action_due") == "safety"
     assert written_for("requester", "maintenance.incident_action") == "staff"
+
+
+def _eligible(monkeypatch, row, may_open):
+    from apps.maintenance.incidents import scope
+    monkeypatch.setattr(actions.rbac, "scope_notification_policy", lambda *_a, **_k: NS(
+        select_related=lambda *_n: NS(filter=lambda **_f: NS(first=lambda: row))))
+    monkeypatch.setattr(scope, "incidents_on", lambda _space: True)
+    monkeypatch.setattr(scope, "can_triage", lambda user, incident: may_open and user.pk == 7 and incident.pk == 12)
+    envelope = NS(makerspace_id=1, makerspace=row.incident.makerspace, source_id=4, audience="requester",
+                  event="incident_action_due", recipient_id=7, revision=actions._version(row, "incident_action_due"))
+    return actions.eligible(envelope)
+
+
+def test_r2_f4_nobody_is_reminded_of_an_incident_they_can_no_longer_open(monkeypatch):
+    assert _eligible(monkeypatch, action(), True) is True
+    assert _eligible(monkeypatch, action(), False) is False
+
+
+def test_r2_f4_a_follow_up_goes_only_to_somebody_who_can_open_the_incident(monkeypatch):
+    from rest_framework.exceptions import ValidationError
+
+    from apps.maintenance.incidents import services
+    row, boss, lee, ana = action().incident, User(pk=1), User(pk=7), User(pk=8)
+    made = []
+    monkeypatch.setattr(services, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(services, "get_object_or_404", lambda *_a, **_k: row)
+    monkeypatch.setattr(services, "require_incidents", lambda space: space)
+    monkeypatch.setattr(services, "_require_person", lambda *_a: None)
+    monkeypatch.setattr(services, "record", lambda *_a, **_k: None)
+    monkeypatch.setattr(services, "notify_assigned", lambda _row: None)
+    monkeypatch.setattr(services, "can_triage", lambda user, _incident: user.pk in (1, 7))
+    monkeypatch.setattr(services, "IncidentAction", NS(objects=NS(create=lambda **given: made.append(given) or NS(pk=1))))
+    add = services.add_action.__wrapped__
+    for refused in (ana, User(pk=7, is_active=False)):
+        with pytest.raises(ValidationError) as answer:
+            add(boss, row, description="Fix", assignee=refused)
+        assert str(answer.value.detail["assignee_id"]) == "Choose a member of this space."
+    assert not made
+    add(boss, row, description="Fix", assignee=lee)
+    add(boss, row, description="Fix")
+    assert [given["assignee"] for given in made] == [lee, None]

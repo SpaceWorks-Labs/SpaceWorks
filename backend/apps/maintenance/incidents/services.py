@@ -90,6 +90,12 @@ def _create(actor, space, fields, *, staff, trusted=False):
     return incident
 
 
+def require_reporting_member(actor, space):
+    from apps.machines.access import is_active_member
+    if not is_active_member(actor, space.pk):
+        raise PermissionDenied(gettext("Only members of this makerspace can report an incident."))
+
+
 @transaction.atomic
 def report(actor, space, *, as_member=False, **fields):
     """A member's or staff member's report (an active member, or someone who reads the register)."""
@@ -99,9 +105,7 @@ def report(actor, space, *, as_member=False, **fields):
     space = require_incidents(Makerspace.objects.get(pk=space.pk))
     staff = not as_member and can_record(actor, space)
     if not staff:
-        from apps.machines.access import is_active_member
-        if not is_active_member(actor, space.pk):
-            raise PermissionDenied(gettext("Only members of this makerspace can report an incident."))
+        require_reporting_member(actor, space)
     return _create(actor, space, fields, staff=staff)
 
 
@@ -173,6 +177,9 @@ def add_action(actor, incident, *, description, assignee=None, due_date=None):
     if not can_triage(actor, incident):
         raise PermissionDenied()
     _require_person(incident.makerspace, "assignee_id", assignee)
+    if assignee is not None and not (assignee.is_active and can_triage(assignee, incident)):
+        # Only somebody who can open the incident can follow it up, as the picker offers (views_assignees).
+        raise ValidationError({"assignee_id": gettext("Choose a member of this space.")})
     action = IncidentAction.objects.create(
         incident=incident, description=description, assignee=assignee, due_date=due_date, created_by=actor)
     record(actor, "incident.action_added", makerspace=incident.makerspace, target=action,

@@ -4,13 +4,15 @@ persona-fx-workshop F12. Both go to the assignee only, as `maintenance` family e
 `safety.incidents` switch (notification_catalog_wiring). The reminder rides the shared reminder
 sweeper, one occurrence per action and due date, so it needs no sent marker of its own. Bodies carry
 the incident number and the due date: never a description or a name, as in `notify`. Delivery
-re-checks that the follow-up is still open, still this person's, and that the register is on.
+re-checks that the follow-up is still open, still this person's, that they may still open the
+incident, and that the register is on.
 """
 
 from datetime import timedelta
 
 from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
+from django.utils.formats import date_format
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
@@ -42,7 +44,7 @@ def _version(action, event):
 
 
 def copy(action, event):
-    day = action.due_date.isoformat() if action.due_date else ""
+    day = date_format(action.due_date, "DATE_FORMAT") if action.due_date else ""
     values = {"id": action.incident_id, "day": day}
     if event == DUE:
         return (gettext("Your safety follow-up is due soon"),
@@ -58,9 +60,10 @@ def _notify(action, event):
     space = action.incident.makerspace
     with override_for(user=action.assignee, makerspace=space):
         subject, text = copy(action, event)
+    link = f"{local_link(space, 'admin', 'incidents')}?incident={action.incident_id}"
     return fanout(space=space, feature="maintenance", stream="maintenance", event=event, kind=KIND,
                   source=action.pk, version=_version(action, event), subject=action, owner=action.assignee,
-                  own={"subject": subject, "text": text, "html": "", "link": local_link(space, "admin", "incidents")},
+                  own={"subject": subject, "text": text, "html": "", "link": link},
                   rooms=False, context={"incident_id": action.incident_id, "action_id": action.pk})
 
 
@@ -75,13 +78,14 @@ def notify_due(action):
 
 
 def eligible(envelope):
-    from .scope import incidents_on
+    from .scope import can_triage, incidents_on
     action = rbac.scope_notification_policy(
         IncidentAction.objects.all(), makerspace_id=envelope.makerspace_id, field="incident__makerspace_id",
-    ).select_related("incident").filter(pk=envelope.source_id).first()
+    ).select_related("incident__makerspace", "assignee").filter(pk=envelope.source_id).first()
     return bool(action and envelope.audience == "requester" and envelope.event in (ASSIGNED, DUE)
                 and is_open(action) and action.assignee_id == envelope.recipient_id
-                and _version(action, envelope.event) == envelope.revision and incidents_on(envelope.makerspace))
+                and _version(action, envelope.event) == envelope.revision and incidents_on(envelope.makerspace)
+                and can_triage(action.assignee, action.incident))
 
 
 def _due_rows(space, today):

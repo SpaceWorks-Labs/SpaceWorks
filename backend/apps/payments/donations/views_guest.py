@@ -3,6 +3,9 @@
 The link names one gift (or pledge) and binds its random secret; an unknown, tampered or
 moved link answers 404 like an unknown id, and the switch off answers 404 too. A guest sees
 their gift, pays it, downloads their 80G receipt, and manages their pledge -- nothing else.
+
+A closed space (archived, paused, moved) takes no money, so an unpaid gift and a pledge answer 404
+there too. A paid gift and its receipts stay readable: they are the giver's own proof (decision 2327).
 """
 
 from django.utils.translation import gettext, gettext_lazy
@@ -16,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.makerspaces.platform import feature_enabled
+from apps.makerspaces.servability import is_servable
 from apps.payments.serializers_l5 import ClaimSubmitSerializer, OwnClaimSerializer
 from apps.payments.throttles_l5 import PayLinkThrottle
 from .gates import donation_write as tenant_write
@@ -31,14 +35,15 @@ INVALID = {"detail": gettext_lazy("This link is not valid."), "code": "donation_
 
 def _gift(token):
     donation = resolve_link(Donation, "access_secret", token, STATUS_SALT, donor__isnull=True)
-    if donation is None or not feature_enabled(donation.makerspace, DONATIONS):
+    if donation is None or not feature_enabled(donation.makerspace, DONATIONS) or (
+            donation.paid_at is None and not is_servable(donation.makerspace)):
         raise NotFound(INVALID)
     return donation
 
 
 def _pledge(token):
     pledge = resolve_link(DonationPledge, "manage_secret", token, PLEDGE_SALT, donor__isnull=True)
-    if pledge is None or not feature_enabled(pledge.makerspace, PLEDGES):
+    if pledge is None or not feature_enabled(pledge.makerspace, PLEDGES) or not is_servable(pledge.makerspace):
         raise NotFound(INVALID)
     return pledge
 

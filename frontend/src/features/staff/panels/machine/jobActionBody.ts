@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 
 import type { ConsumableEntry } from "../../../machine-consumables/entries";
+import { readTypedNumber, typedNumberOrNaN } from "../../../../lib/typedNumber";
 import type { BoardAction, StaffJob } from "./machineJobsApi";
 
 /** Actions that open a form; the rest of `BoardAction` run straight from the card. */
@@ -24,7 +25,8 @@ export function initialJobValues(job: StaffJob): JobFormValues {
 }
 
 const optional = (value: string) => value.trim() ? value.trim() : undefined;
-const number = (value: string) => Number(value || 0);
+// r4 F4 (decision 2326): the blocker below refuses an empty or unreadable box, so nothing is sent as 0 by default.
+const number = (value: string) => typedNumberOrNaN(value);
 
 /** The request body for one job action. Printers keep their gram fields; other types use the generic quantity. */
 export function jobActionBody(action: DialogAction, values: JobFormValues, options: { hasPool: boolean; printer: boolean; entries?: ConsumableEntry[] }) {
@@ -52,7 +54,9 @@ export function jobFormBlocker(action: DialogAction, values: JobFormValues): str
   if (action === "request-changes" && (!values.code || !values.message.trim())) return t`Choose a reason and write a message.`;
   if ((action === "reject" || action === "fail" || action === "urgent") && !values.reason.trim()) return t`Add a reason.`;
   if (action === "start" && !values.machine_id) return t`Choose a machine.`;
-  if ((action === "complete" || action === "fail") && !/^\d+$/.test(values.actual_minutes.trim())) return t`Enter how many minutes it ran.`;
-  if ((action === "accept" || action === "start" || action === "quote") && !(Number(values.estimated_minutes) >= 0 && values.estimated_minutes !== "")) return t`Enter the estimated minutes.`;
+  const whole = (value: string, max = Infinity) => { const read = readTypedNumber(value); return read.state === "number" && read.value >= 0 && read.value <= max; };
+  if ((action === "complete" || action === "fail") && !whole(values.actual_minutes)) return t`Enter how many minutes it ran.`;
+  if (action === "fail" && !whole(values.percent_complete, 100)) return t`Enter how much was done, from 0 to 100 percent.`;
+  if ((action === "accept" || action === "start" || action === "quote") && !whole(values.estimated_minutes)) return t`Enter the estimated minutes.`;
   return null;
 }

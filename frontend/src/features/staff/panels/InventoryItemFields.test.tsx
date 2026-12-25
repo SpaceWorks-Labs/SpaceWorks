@@ -14,3 +14,18 @@ describe("public inventory visibility preview", () => {
   expect(screen.getByText(label)).toBeInTheDocument();
  });
 });
+
+describe("r4 F4: an emptied count is never sent as 0", () => {
+ it("names the empty reorder point and starting quantity and leaves them out of a payload as numbers", async () => {
+  const { countProblems, payloadFromForm } = await import("./InventoryPanelShared");
+  const form = { ...emptyForm, name: "Drill", reorder_point: "", total_quantity: "" };
+  render(<InventoryItemFields form={form} setForm={() => {}} categories={[]} includeQuantities />);
+  expect(screen.getByLabelText("Reorder point")).toHaveAccessibleDescription("Enter a number. Use 0 for none.");
+  expect(screen.getByLabelText("Total quantity")).toHaveAccessibleDescription("Enter a number. Use 0 for none.");
+  expect(Object.keys(countProblems(form, true)).sort()).toEqual(["reorder_point", "total_quantity"]);
+  const body = payloadFromForm(form, true);
+  expect(body.reorder_point).toBeNaN();
+  expect(body.total_quantity).toBeNaN();
+  expect(countProblems({ ...form, reorder_point: "0", total_quantity: "0" }, true)).toEqual({});
+ });
+});

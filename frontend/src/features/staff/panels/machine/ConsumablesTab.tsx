@@ -3,7 +3,8 @@ import { machineRefusalText } from "../../machineRefusals";
 import { isRetryable } from "../../../../lib/api/errors";
 import { ConfirmDialog, ErrorText, ListRow, StatusPill, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { boxText, readTypedNumber } from "../../../../lib/typedNumber";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -33,6 +34,14 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
   const [lowThreshold, setLowThreshold] = useState("");
   const [note, setNote] = useState("");
   useUnsavedWork([label, remaining, lowThreshold, note].some(Boolean));
+  // r4 F4 (decision 2326): the starting grams are required (0 for an empty spool) and a warning level that is
+  // not a number is refused; neither is sent as 0 or as "no warning" on its own. type="number" boxes give en-US text.
+  const startRead = readTypedNumber(remaining, 2, "en-US");
+  const warnRead = readTypedNumber(lowThreshold, measurement === "count" ? 0 : 2, "en-US");
+  const startProblem = measurement === "grams" && (startRead.state !== "number" || startRead.value < 0) ? t`Enter the starting grams. Use 0 for an empty spool.` : null;
+  const warnProblem = warnRead.state === "unreadable" || (warnRead.state === "number" && warnRead.value < 0) ? t`Enter the warning level as a number of 0 or more, or leave it blank.` : null;
+  const startId = useId();
+  const warnId = useId();
   const [unlinking, setUnlinking] = useState<MachineConsumable | null>(null);
   const consumables = useQuery({
     queryKey: machineKeys.consumables(machineId),
@@ -54,13 +63,13 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
     mutationFn: () => linkMachineConsumable(machineId, measurement === "count" ? {
       measurement,
       product_id: Number(productId),
-      low_threshold: lowThreshold || null,
+      low_threshold: warnRead.state === "number" ? warnRead.exact : null,
       note: note.trim(),
     } : {
       measurement,
       label: label.trim(),
-      remaining: remaining || "0",
-      low_threshold: lowThreshold || null,
+      remaining: startRead.state === "number" ? startRead.exact : "",
+      low_threshold: warnRead.state === "number" ? warnRead.exact : null,
       note: note.trim(),
     }),
     onSuccess: async () => {
@@ -88,7 +97,7 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
       </MachineTabContent>
       {canEdit ? (
         <form className="grid gap-2 rounded-md border border-line bg-bg p-3"
-          onSubmit={(event) => { event.preventDefault(); link.mutate(); }}>
+          onSubmit={(event) => { event.preventDefault(); if (!startProblem && !warnProblem) link.mutate(); }}>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="eyebrow grid gap-1">{t`Measurement`}<select className="desk-input" value={measurement}
                 onChange={(event) => setMeasurement(event.target.value as ConsumableMeasurement)}>
@@ -108,20 +117,23 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
               </label>
             )}
             {measurement === "grams" ? (
-              <label className="eyebrow grid gap-1">{t`Starting grams`}<input className="desk-input" type="number" min="0" step="0.01" value={remaining}
-                  onChange={(event) => setRemaining(event.target.value)} />
-              </label>
+              <div className="grid gap-1"><label className="eyebrow grid gap-1">{t`Starting grams`}<input className="desk-input" type="number" min="0" step="0.01" required value={remaining.replace("\u0000", "")}
+                  aria-invalid={remaining && startProblem ? true : undefined} aria-describedby={startId} onChange={(event) => setRemaining(boxText(event.target))} /></label>
+                <span id={startId} className={`text-xs normal-case ${remaining && startProblem ? "text-danger" : "text-muted"}`}>{startProblem ?? t`Use 0 for an empty spool.`}</span>
+              </div>
             ) : null}
-            <label className="eyebrow grid gap-1">{measurement === "count" ? t`Warn at or below (pieces)` : t`Warn at or below (grams)`}<input className="desk-input" type="number" min="0" step={measurement === "count" ? "1" : "0.01"}
-                value={lowThreshold} onChange={(event) => setLowThreshold(event.target.value)} />
-            </label>
+            <div className="grid gap-1"><label className="eyebrow grid gap-1">{measurement === "count" ? t`Warn at or below (pieces)` : t`Warn at or below (grams)`}<input className="desk-input" type="number" min="0" step={measurement === "count" ? "1" : "0.01"}
+                value={lowThreshold.replace("\u0000", "")} aria-invalid={warnProblem ? true : undefined} aria-describedby={warnProblem ? warnId : undefined}
+                onChange={(event) => setLowThreshold(boxText(event.target))} /></label>
+              {warnProblem ? <span id={warnId} className="text-xs normal-case text-danger">{warnProblem}</span> : null}
+            </div>
           </div>
           {measurement === "count" && candidates.isError ? <ErrorText message={machineRefusalText(candidates.error)}
             onRetry={isRetryable(candidates.error) ? () => { void candidates.refetch(); } : undefined} /> : null}
           <label className="eyebrow grid gap-1">{t`Note`}<input className="desk-input" maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <button className="desk-button-primary justify-self-start" type="submit"
-            disabled={link.isPending || (measurement === "count" ? !productId : !label.trim())}>
+            disabled={link.isPending || Boolean(startProblem || warnProblem) || (measurement === "count" ? !productId : !label.trim())}>
             {link.isPending ? <><BoxArt size={16} mono />{t`Linking...`}</> : measurement === "count" ? t`Link product` : t`Add grams consumable`}
           </button>
         </form>

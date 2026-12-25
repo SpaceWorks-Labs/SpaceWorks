@@ -120,4 +120,23 @@ describe("machine consumables tab", () => {
     await waitFor(() => expect(screen.queryAllByText(/120\.50/)).toHaveLength(0));
     expect(screen.getAllByText(/100\.50/)).toHaveLength(2);
   });
+
+  it("r4 F4: an empty starting weight is refused, never sent as 0 g; a typed 0 is sent", async () => {
+    routes();
+    setup();
+    await screen.findAllByText("Resin");
+    fireEvent.change(screen.getByLabelText("Measurement"), { target: { value: "grams" } });
+    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "PETG" } });
+    const start = screen.getByLabelText("Starting grams");
+    expect(start).toHaveAccessibleDescription("Enter the starting grams. Use 0 for an empty spool.");
+    const add = screen.getByRole("button", { name: "Add grams consumable" });
+    expect(add).toBeDisabled();
+    fireEvent.submit(add.closest("form")!);
+    const posts = () => request.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts()).toEqual([]);
+    fireEvent.change(start, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add grams consumable" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String(posts()[0][1].body))).toMatchObject({ measurement: "grams", label: "PETG", remaining: "0", low_threshold: null });
+  });
 });

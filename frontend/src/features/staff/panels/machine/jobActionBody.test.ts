@@ -17,7 +17,8 @@ describe("jobActionBody", () => {
     const values = { ...initialJobValues(job), quantity: "12", consumable_pool_id: "7" };
     expect(jobActionBody("start", values, { hasPool: true, printer: true })).toMatchObject({ machine_id: 3, consumable_pool_id: 7, planned_grams: "12" });
     expect(jobActionBody("start", values, { hasPool: true, printer: false })).toMatchObject({ planned_quantity: "12" });
-    expect(jobActionBody("complete", { ...values, pickup_location: " Shelf B " }, { hasPool: false, printer: false })).toEqual({ actual_minutes: 0, actual_quantity: undefined, pickup_location: "Shelf B" });
+    expect(jobActionBody("complete", { ...values, pickup_location: " Shelf B " }, { hasPool: false, printer: false })).toEqual({ actual_minutes: Number.NaN, actual_quantity: undefined, pickup_location: "Shelf B" });
+    // r4 F4: the empty minutes box above is no longer read as 0; jobFormBlocker refuses it before any body is sent.
   });
 
   it("sends fail code and fault, and the override only when ticked", () => {

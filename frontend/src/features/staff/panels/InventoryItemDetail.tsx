@@ -17,7 +17,7 @@ import { PriceOverrideCard } from "../pricing/PriceOverrideCard";
 import { IndividualAssets, InventoryAvailability, QrHistory, QuantityAdjust } from "./InventoryPanelParts";
 import { LendingHistory } from "./InventoryLendingHistory";
 import { InventoryItemRelated } from "./InventoryItemRelated";
-import { formFromProduct, itemChanges, type AdjustmentForm, type AdminProduct, type ItemForm } from "./InventoryPanelShared";
+import { countProblems, formFromProduct, itemChanges, type AdjustmentForm, type AdminProduct, type ItemForm } from "./InventoryPanelShared";
 import type { Category, Makerspace } from "./shared";
 import { capabilityOn } from "../../../lib/features";
 import { ItemWaitlist } from "./ItemWaitlist";
@@ -48,13 +48,13 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
     actions={product.is_public ? { secondary: { label: t`View public page ↗`, href: publicPath(`items/${product.id}`), external: true } } : undefined}
     tabs={allowed.map(key => ({ key, label: ({ details: t`Details`, stock: t`Stock`, qr: t`QR & assets`, history: t`History`, custody: t`Custody`, related: t`Related` } as Record<string, string>)[key], href: href(key) }))} activeTab={active}
     main={<>
-      {active === "details" ? <ShowOnShelf makerspaceId={makerspace.id} targetType="item" targetId={product.id} /> : null}
+      {active === "details" ? <ShowOnShelf makerspaceId={makerspace.id} targetType="item" targetId={product.id} name={product.name} /> : null}
       {active === "details" ? <><InventoryItemFields form={form} setForm={setForm} categories={categories} error={error} makerspace={makerspace} readOnly={!canEdit} fieldErrors={fieldErrors}
         onConvert={canConvert && onConverted ? () => setConverting(true) : undefined}>
         {canEdit ? <>{kitEnabled ? <KitDefinitionEditor value={form.kit_components ?? []} onChange={value => setForm(current => ({ ...current, kit_components: value }))} /> : null}
         <ImageUploader endpoint={`/admin/inventory/${product.id}/image`} currentUrl={product.image_url} label={t`Item photo`} onChanged={invalidate} />
         <PriceOverrideCard makerspaceId={makerspace.id} targetType="inventory_product" targetId={product.id} /></> : null}
-      </InventoryItemFields>{canEdit && dirty ? <SettingsActions onDiscard={onDiscard ?? (() => setForm(original))} onSave={onSave} pending={pending} disabled={!form.name.trim() || isVersionConflict(saveError)} /> : null}</> : null}
+      </InventoryItemFields>{canEdit && dirty ? <SettingsActions onDiscard={onDiscard ?? (() => setForm(original))} onSave={onSave} pending={pending} disabled={!form.name.trim() || Object.keys(countProblems(form, false)).length > 0 || isVersionConflict(saveError)} /> : null}</> : null}
       {active === "stock" ? <div className="@container grid gap-6"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">{[
         [t`Total`, product.total_quantity], [t`Available`, product.available_quantity], [t`Issued`, product.issued_quantity], [t`Damaged`, product.damaged_quantity], [t`Lost`, product.lost_quantity],
         [t`Reserved`, product.reserved_quantity], [t`On repair shelf`, product.needs_fix_quantity],

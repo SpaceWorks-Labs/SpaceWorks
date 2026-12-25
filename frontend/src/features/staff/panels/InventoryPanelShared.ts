@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { formatLocale } from "../../../lib/format";
+import { readTypedNumber, typedNumberOrNaN } from "../../../lib/typedNumber";
 import type { Product } from "./shared";
 import type { KitComponent } from "../../inventory/KitChecklist";
 
@@ -50,13 +51,23 @@ export function payloadFromForm(form: ItemForm, includeQuantities: boolean) {
     borrowing_terms: form.borrowing_terms, storage_location: form.storage_location, is_public: form.is_public, public_self_checkout_enabled: form.public_self_checkout_enabled,
     show_public_count: form.show_public_count, public_availability_mode: form.public_availability_mode,
     manufacturer: form.manufacturer.trim(), model: form.model.trim(), sku: form.sku.trim(), barcode: form.barcode.trim(),
-    supplier: form.supplier.trim(), reorder_point: Number(form.reorder_point), reorder_quantity: Number(form.reorder_quantity),
+    supplier: form.supplier.trim(), reorder_point: typedNumberOrNaN(form.reorder_point), reorder_quantity: typedNumberOrNaN(form.reorder_quantity),
     ...(form.kit_components !== undefined ? { kit_components: form.kit_components } : {}),
     ...(form.is_consumable !== undefined ? { is_consumable: form.is_consumable } : {}),
     ...(form.public_show_expected_back !== undefined ? { public_show_expected_back: form.public_show_expected_back } : {}),
     ...(form.event_only !== undefined ? { event_only: form.event_only } : {}),
-    ...(includeQuantities ? { total_quantity: Number(form.total_quantity || 0), available_quantity: Number(form.available_quantity || 0) } : {}),
+    ...(includeQuantities ? { total_quantity: typedNumberOrNaN(form.total_quantity), available_quantity: typedNumberOrNaN(form.available_quantity) } : {}),
   };
+}
+
+type CountKey = "reorder_point" | "reorder_quantity" | "total_quantity" | "available_quantity";
+/** r4 F4 (decision 2326): an emptied or unreadable count is named at its box and stops the save; it is never sent as 0. */
+export function countProblems(form: ItemForm, includeQuantities: boolean): Partial<Record<CountKey, string>> {
+  const keys: CountKey[] = ["reorder_point", "reorder_quantity", ...(includeQuantities ? ["total_quantity", "available_quantity"] as const : [])];
+  return Object.fromEntries(keys.flatMap(key => {
+    const read = readTypedNumber(form[key]);
+    return read.state === "empty" ? [[key, t`Enter a number. Use 0 for none.`]] : read.state === "unreadable" ? [[key, t`Enter a whole number of 0 or more.`]] : [];
+  }));
 }
 
 export function adjustPayload(form: AdjustmentForm) {

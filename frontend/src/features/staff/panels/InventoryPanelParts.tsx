@@ -17,6 +17,7 @@ import {
   assetStatusLabel,
   formatActor,
   scanContextLabel,
+  countProblems,
   type Actor,
   type AdjustmentForm,
   type AdminProduct,
@@ -36,7 +37,8 @@ export function ItemModal({ title, open, onClose, pending, onSubmit, ...fields }
 }) {
   if (!open) return null;
   return <FormPageLayout header={{ title, subtitle: t`Add a part to your Space Works catalogue.` }} state={{ status: "ready" }}
-    form={<InventoryItemFields {...fields} />} submit={{ label: t`Add item`, pending, pendingLabel: t`Adding…`, disabled: !fields.form.name.trim(), disabledReason: t`Enter an item name.`, onClick: onSubmit }}
+    form={<InventoryItemFields {...fields} />} submit={{ label: t`Add item`, pending, pendingLabel: t`Adding…`, disabled: !fields.form.name.trim() || Object.keys(countProblems(fields.form, Boolean(fields.includeQuantities))).length > 0,
+      disabledReason: fields.form.name.trim() ? t`Fill in every number before adding the item.` : t`Enter an item name.`, onClick: onSubmit }}
     cancel={{ label: t`Cancel`, onClick: onClose }} preview={{ label: t`Public catalogue preview`, content: <InventoryPublicPreview form={fields.form} category={fields.categories.find(category => String(category.id) === fields.form.category)?.name} /> }} />;
 }
 

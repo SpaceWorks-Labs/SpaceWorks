@@ -24,7 +24,8 @@ describe("jobActionBody", () => {
     expect(jobActionBody("accept", values({ estimated_minutes: "30", quantity: "50" }), printer)).toEqual({ estimated_minutes: 30, planned_grams: "50" });
     expect(jobActionBody("accept", values({ estimated_minutes: "30", quantity: "50" }), other)).toEqual({ estimated_minutes: 30 });
     expect(jobActionBody("accept", values({ estimated_minutes: "30", quantity: "50" }), { hasPool: false, printer: true })).toEqual({ estimated_minutes: 30 });
-    expect(jobActionBody("accept", values({ estimated_minutes: "", override_length: true }), none)).toEqual({ estimated_minutes: 0, override_length: true });
+    // r4 F4: an empty estimate is no longer read as 0; the blocker refuses it before any body is built.
+    expect(jobActionBody("accept", values({ estimated_minutes: "", override_length: true }), none)).toEqual({ estimated_minutes: Number.NaN, override_length: true });
   });
   it("start names the machine and pool, using grams for printers and quantity otherwise", () => {
     expect(jobActionBody("start", values({ machine_id: "3", consumable_pool_id: "9", estimated_minutes: "15", quantity: " 40 " }), printer))
@@ -88,6 +89,11 @@ describe("jobFormBlocker", () => {
     const base = { reason: "because" };
     for (const actual_minutes of ["", " ", "-1", "1.5", "abc"]) expect(jobFormBlocker(action, values({ ...base, actual_minutes }))).toBe("Enter how many minutes it ran.");
     for (const actual_minutes of ["0", "25"]) expect(jobFormBlocker(action, values({ ...base, actual_minutes }))).toBeNull();
+  });
+  it("r4 F4: never records a failed job as 0 percent done on its own", () => {
+    const base = { reason: "because", actual_minutes: "5" };
+    for (const percent_complete of ["", " ", "-1", "101", "4.5", "abc"]) expect(jobFormBlocker("fail", values({ ...base, percent_complete }))).toBe("Enter how much was done, from 0 to 100 percent.");
+    for (const percent_complete of ["0", "100"]) expect(jobFormBlocker("fail", values({ ...base, percent_complete }))).toBeNull();
   });
   it("has no blocker for actions that need no input", () => {
     for (const action of ["collect", "assign"] as const) expect(jobFormBlocker(action, values({ estimated_minutes: "" }))).toBeNull();

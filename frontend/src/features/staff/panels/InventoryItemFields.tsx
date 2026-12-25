@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Field, SegmentedControl, SettingsRow, StatusPill } from "../../../components/ui";
 import { ProductMasterFields } from "./ProductMasterFields";
 import type { Category } from "./shared";
-import type { ItemForm } from "./InventoryPanelShared";
+import { countProblems, type ItemForm } from "./InventoryPanelShared";
 import { publicPreviewAvailability } from "./InventoryPublicPreview";
 import { InventoryLendingFlags, type LendingFlagSpace } from "./InventoryLendingFlags";
 function statusLabel(code?: string) {
@@ -11,11 +11,12 @@ function statusLabel(code?: string) {
 }
 /** Decision 1091/1092: on an existing item the tracking mode is read-only here; `onConvert` opens the explicit,
  *  audited conversion. `readOnly` renders the fields for a role that can view inventory but not edit it. */
-export function InventoryItemFields({ form, setForm, categories, includeQuantities = false, error, children, makerspace, onConvert, readOnly = false, fieldErrors = {} }: {
+export function InventoryItemFields({ form, setForm, categories, includeQuantities = false, error, children, makerspace, onConvert, readOnly = false, fieldErrors: serverErrors = {} }: {
  form: ItemForm; setForm: (updater: (current: ItemForm) => ItemForm) => void; categories: Category[];
  includeQuantities?: boolean; error?: string; children?: ReactNode; makerspace?: LendingFlagSpace;
  onConvert?: () => void; readOnly?: boolean; fieldErrors?: Record<string, string>;
 }) {
+ const fieldErrors: Record<string, string | undefined> = { ...serverErrors, ...(readOnly ? {} : countProblems(form, includeQuantities)) };
  const availability = publicPreviewAvailability(form);
  const preview = !form.is_public ? t`Not in the public catalogue` : availability === null ? t`Availability hidden` : availability.mode === "exact_count" ? t`${ph({ availabilityCount: availability.count ?? 0 })} available` : statusLabel(availability.label);
  const countGateOpen = form.is_public && form.public_availability_mode === "exact_count";
@@ -34,7 +35,7 @@ export function InventoryItemFields({ form, setForm, categories, includeQuantiti
    </div></SettingsRow>
    <SettingsRow label={t`Storage and ordering`} helper={t`Storage locations stay private to staff.`}><div className="grid gap-4">
      <Field label={t`Storage location`}><input className="desk-input" placeholder={t`e.g. Shelf B3`} value={form.storage_location} onChange={e => setForm(c => ({ ...c, storage_location: e.target.value }))} /></Field>
-     <ProductMasterFields form={form} setForm={setForm} />
+     <ProductMasterFields form={form} setForm={setForm} errors={fieldErrors} />
    </div></SettingsRow>
    <InventoryLendingFlags form={form} setForm={setForm} makerspace={makerspace} />
    <SettingsRow label={t`Borrowing terms`}><Field label={t`Public borrowing terms`}><textarea className="desk-input min-h-24" maxLength={2000} placeholder={t`For example: return clean; bring required accessories.`} value={form.borrowing_terms} onChange={e => setForm(c => ({ ...c, borrowing_terms: e.target.value }))} /></Field></SettingsRow>

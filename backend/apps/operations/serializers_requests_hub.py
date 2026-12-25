@@ -6,7 +6,7 @@ from apps.operations.serializers_attention import AttentionLinkSerializer
 
 
 class HubPersonSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
+    id = serializers.IntegerField(allow_null=True)  # null: staff of another unit, whom the reader may not know
     name = serializers.CharField()
 
 

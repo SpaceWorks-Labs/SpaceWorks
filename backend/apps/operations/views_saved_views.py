@@ -15,6 +15,7 @@ from apps.admin_api.staff_list_scope import ENTITY_ACTIONS, require_entity, visi
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.colleague_names import knower
 from apps.operations import saved_view_events
 from apps.operations.models_saved_views import SavedView
 from apps.operations.serializers_saved_views import SavedViewListSerializer, SavedViewSerializer
@@ -30,6 +31,16 @@ def accessible_views(actor, space):
     if ids is not rbac.ALL:
         rows = rows.filter(makerspace_id__in=ids)
     return rows.filter(Q(owner=actor) | Q(shared=True))
+
+
+def views_data(actor, space, entity, rows):
+    """Saved views of one list as `actor` may read them: a shared view of another unit's staff is "A colleague"'s (2304)."""
+    action = next((action for action in ENTITY_ACTIONS[entity] if rbac.can(actor, action, space.pk)), None)
+    knows, data = knower(actor, space.pk, action), SavedViewSerializer(rows, many=True).data
+    for item in data:
+        if not knows(item["owner"]):
+            item.update(owner=None, owner_username=gettext("A colleague"))
+    return data
 
 
 def validate_share(actor, space, shared):
@@ -64,7 +75,7 @@ class SavedViewListCreateView(APIView):
         rows = saved_view_events.narrow(accessible_views(request.user, space).filter(entity=entity), event_param)
         pager = StaffListPagination()
         page = pager.paginate_queryset(rows, request, view=self)
-        return pager.get_paginated_response(SavedViewSerializer(page, many=True).data)
+        return pager.get_paginated_response(views_data(request.user, space, entity, page))
 
     @extend_schema(tags=["Staff lists"], request=SavedViewSerializer, responses={201: SavedViewSerializer, **ERRORS})
     @transaction.atomic
@@ -103,8 +114,8 @@ class SavedViewDetailView(APIView):
 
     @extend_schema(tags=["Staff lists"], request=None, responses={200: SavedViewSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
-        row, _space = self.row(request, makerspace_id, pk)
-        return Response(SavedViewSerializer(row).data)
+        row, space = self.row(request, makerspace_id, pk)
+        return Response(views_data(request.user, space, row.entity, [row])[0])
 
     @extend_schema(tags=["Staff lists"], request=SavedViewSerializer, responses={200: SavedViewSerializer, **ERRORS})
     @transaction.atomic

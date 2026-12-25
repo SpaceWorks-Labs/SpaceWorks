@@ -8,12 +8,20 @@ from django.utils.translation import gettext
 from .staff_limits import visible_user_ids
 
 
-def namer(actor, space_id, action):
-    """A function (user, name) -> the name the actor may read. The unit question is asked once, here."""
+def knower(actor, space_id, action):
+    """A function (user id) -> whether the actor may know that person. The unit question is asked once, here."""
     allowed = visible_user_ids(actor, space_id, action)
+    return lambda user_id: allowed is None or user_id is None or user_id == actor.pk or user_id in allowed
 
-    def name_for(user, name):
-        if user is None or allowed is None or user.pk == actor.pk or user.pk in allowed:
-            return name
-        return gettext("A colleague")
-    return name_for
+
+def namer(actor, space_id, action):
+    """A function (user, name) -> the name the actor may read."""
+    knows = knower(actor, space_id, action)
+    return lambda user, name: name if user is None or knows(user.pk) else gettext("A colleague")
+
+
+def name_rows(rows, data, name_for, person, field):
+    """One serialized page with `field` of each row passed through `name_for`; `person` is the model's own field."""
+    for row, item in zip(rows, data):
+        item[field] = name_for(getattr(row, person), item[field])
+    return data

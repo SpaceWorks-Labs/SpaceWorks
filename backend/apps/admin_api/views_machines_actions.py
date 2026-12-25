@@ -18,6 +18,7 @@ from apps.machines.serializers import (
     MachineUsageEntrySerializer,
     SetStatusSerializer,
 )
+from apps.makerspaces.colleague_names import name_rows, namer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_user_in_scope
 
@@ -38,6 +39,13 @@ def narrow_usage(rows, actor, space_id):
     nobody = rows.filter(member__isnull=True)
     jobs = narrow_user_queryset(nobody, actor, space_id, 'service_request__requester_id', 'manage_machines')
     return named | nobody.filter(service_request__isnull=True) | jobs
+
+
+def _logged_by(request, machine, page, serializer):
+    """One page of a log; staff of other units are "A colleague" to staff limited to one unit (2304)."""
+    return name_rows(page, serializer(page, many=True).data,
+                     namer(request.user, machine.makerspace_id, rbac.Action.MANAGE_MACHINES),
+                     'logged_by', 'logged_by_username')
 
 
 class MachineSetStatusView(APIView):
@@ -118,8 +126,8 @@ class MachineUsageView(APIView):
         machine = _resolved_machine(request.user, pk)
         entries = narrow_usage(machine.usage_entries.select_related('logged_by'), request.user,
                                machine.makerspace_id).order_by('-created_at', '-pk')
-        return paginated_response(request, self, entries,
-                                  lambda page: MachineUsageEntrySerializer(page, many=True).data)
+        return paginated_response(request, self, entries, lambda page: _logged_by(
+            request, machine, page, MachineUsageEntrySerializer))
 
     @extend_schema(
         tags=['Admin machines'],
@@ -166,7 +174,8 @@ class MachineErrorLogView(APIView):
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
         rows = machine.error_logs.select_related('logged_by').order_by('-created_at', '-pk')
-        return paginated_response(request, self, rows, lambda page: MachineErrorLogSerializer(page, many=True).data)
+        return paginated_response(request, self, rows, lambda page: _logged_by(
+            request, machine, page, MachineErrorLogSerializer))
 
     @extend_schema(
         tags=['Admin machines'],

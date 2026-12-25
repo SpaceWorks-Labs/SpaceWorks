@@ -15,7 +15,9 @@ from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
+from apps.makerspaces.colleague_names import knower
 
 logger = logging.getLogger(__name__)
 PAGE_SIZE = 24
@@ -207,8 +209,11 @@ def _collect(source, actor, space, params, offset, now, masked, found):
         window = queryset.order_by(*_order(source, params.ordering))[:offset + PAGE_SIZE]
         # `quick_for` narrows the verbs to what this actor holds: a tuple, or a per-row callable.
         allowed = source.quick_for(actor, space) if source.quick_for else source.quick
+        knows = knower(actor, space.pk, source.staff_requester) if source.staff_requester else None
         for obj in window:
             row = source.project(obj, now)
+            if knows and row["requester"] and not knows(row["requester"]["id"]):
+                row["requester"] = {"id": None, "name": gettext("A colleague")}
             if source.due_is_date and row["due_at"]:
                 row["overdue"] = row["due_at"] < params.today
             verbs = allowed(obj) if callable(allowed) else allowed

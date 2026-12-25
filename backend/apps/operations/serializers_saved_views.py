@@ -16,6 +16,7 @@ class SavedViewSerializer(serializers.ModelSerializer):
         model = SavedView
         fields = ["id", "makerspace", "owner", "owner_username", "name", "entity", "state", "shared", "created_at", "updated_at"]
         read_only_fields = ["id", "makerspace", "owner", "created_at", "updated_at"]
+        extra_kwargs = {"owner": {"allow_null": True}}  # null: staff of another unit, whom the reader may not know
 
     def validate_state(self, value):
         if len(value) > 20:

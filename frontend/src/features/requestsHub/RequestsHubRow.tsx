@@ -3,7 +3,7 @@ import { useContext, useRef, useState } from "react";
 import { StaffListContext } from "../staff/StaffListContext";
 import { StructuredApiError } from "../../lib/api/errors";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
-import { formatDate } from "../../lib/format";
+import { formatDate, knownZone, otherZone } from "../../lib/format";
 import { attentionHref, type AttentionRouting } from "../staff/panels/dashboardAreas/attention";
 import { bulkErrorText } from "../staff/bulk/BulkDecisionBar";
 import { DecisionDialog } from "./DecisionDialog";
@@ -18,7 +18,10 @@ type Props = { row: HubRow; makerspaceId: number; routing: AttentionRouting; onO
  */
 export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: Props) {
   const [asking, setAsking] = useState<string | null>(null);
-  const spaceZone = useContext(StaffListContext).makerspace?.timezone; // a due day is the space's (decision 2306)
+  const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone); // a due day is the space's (decision 2306)
+  // ...and says so when the reader is elsewhere (space-clock-r2 F5).
+  const dueOptions: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric", timeZone: spaceZone,
+    timeZoneName: otherZone(spaceZone) ? "short" : undefined };
   const decide = useQuickDecision(makerspaceId);
   const href = attentionHref(row.link, routing);
   const title = row.title || typeLabel(row.type);
@@ -36,7 +39,7 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
     ? () => run(previous.decision, previous.reason) : undefined;
   // The bulk route's 409 names the refused row and why; reuse its plain-words copy.
   const failure = decide.error ? bulkErrorText(decide.error, [{ id: Number(row.id), label: title }]) : "";
-  const due = row.due_at ? (row.overdue ? t`Overdue since ${ph({ dueAt: formatDate(row.due_at, { dateStyle: "medium", timeZone: spaceZone }) })}` : t`Due ${ph({ dueAt: formatDate(row.due_at, { dateStyle: "medium", timeZone: spaceZone }) })}`) : "";
+  const due = row.due_at ? (row.overdue ? t`Overdue since ${ph({ dueAt: formatDate(row.due_at, dueOptions) })}` : t`Due ${ph({ dueAt: formatDate(row.due_at, dueOptions) })}`) : "";
   const meta = <>
     {[row.title ? typeLabel(row.type) : "", row.requester?.name ?? "", row.subtitle].filter(Boolean).join(" · ") || null}
     {row.title || row.requester ? " · " : null}<RelativeTime date={row.created_at} inline />
@@ -45,7 +48,7 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
   </>;
   const menu = [
     ...(href ? [{ label: t`Open`, href }] : []),
-    ...(row.requester ? [{ label: t`Only requests from ${ph({ requesterName: row.requester.name })}`, onClick: () => onOnlyRequester(row.requester!.id, row.requester!.name) }] : []),
+    ...(row.requester?.id ? [{ label: t`Only requests from ${ph({ requesterName: row.requester.name })}`, onClick: () => onOnlyRequester(row.requester!.id!, row.requester!.name) }] : []),
   ];
   return <div className="grid gap-1">
     <ListRow title={title} href={href} meta={meta}

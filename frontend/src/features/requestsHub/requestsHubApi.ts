@@ -8,7 +8,7 @@ import { toast } from "../../components/ui/toastStore";
 import { decisionLabel, typeLabel } from "./requestsHubLabels";
 
 /** Hand-typed until the integrator regenerates the OpenAPI client (operations/serializers_requests_hub.py). */
-export type HubPerson = { id: number; name: string };
+export type HubPerson = { id: number | null; name: string }; // no id: staff of another unit
 export type HubRow = {
   type: string; area: string; /** Text: an integer, or a UUID for event payouts. */ id: string; title: string; subtitle: string; status: string; created_at: string;
   due_at: string | null; overdue: boolean; requester: HubPerson | null; assignee: HubPerson | null; link: AttentionLink;

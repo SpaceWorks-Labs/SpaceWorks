@@ -176,10 +176,13 @@ def desk_payload(card):
 
 def redact(card):
     from apps.makerspaces.member_card_services import redact as redact_card
+    from apps.makerspaces.models_member_cards import MEMBER_REVOKE_REASONS
+    if card.revoked_reason not in ("", *MEMBER_REVOKE_REASONS):  # typed words the update could not encrypt
+        card.revoked_reason = "other"
     card.verify_show_name = card.verify_show_photo = False
     card.verify_consent_at, card.verify_consent_version, card.revoked_note = None, "", ""
     card.save(update_fields=["verify_show_name", "verify_show_photo", "verify_consent_at",
-                             "verify_consent_version", "revoked_note", "updated_at"])
+                             "verify_consent_version", "revoked_reason", "revoked_note", "updated_at"])
     redact_card(card)
 
 

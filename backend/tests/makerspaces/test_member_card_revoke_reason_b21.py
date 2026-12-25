@@ -19,6 +19,7 @@ from tests.makerspaces.test_membership_j1 import manager, space
 from tests.return_helpers import authenticated_client
 
 migration = import_module("apps.card_designs.migrations.0021_member_card_revoke_reason_codes")
+finish = import_module("apps.card_designs.management.commands.finish_card_reasons")
 
 
 def test_the_migration_knows_every_code():
@@ -76,6 +77,11 @@ def test_older_free_text_becomes_other_and_codes_stay():
     assert (card.revoked_reason, card.revoked_note) == ("stole from Bob", "")
 
 
+class _Found(list):
+    def first(self):
+        return self[0] if self else None
+
+
 class _Rows:
     """The few queryset calls of the migration over plain dictionaries."""
 
@@ -96,8 +102,10 @@ class _Rows:
         return _Rows(self.rows[::-1], self.table)
 
     def values_list(self, *names, flat=False):
-        found = [row[names[0]] if flat else tuple(row[name] for name in names) for row in self.rows]
-        return SimpleNamespace(first=lambda: found[0] if found else None) if flat else found
+        return _Found(row[names[0]] if flat else tuple(row[name] for name in names) for row in self.rows)
+
+    def select_for_update(self):
+        return self
 
     def first(self):
         return SimpleNamespace(**self.rows[0]) if self.rows else None
@@ -132,13 +140,16 @@ def upgrade(monkeypatch, settings):
 
     monkeypatch.setattr(migration, "_rows", rows)
     monkeypatch.setattr(migration, "_next_version", lambda apps, editor, space, latest: latest + 1)
-    monkeypatch.setattr(migration.transaction, "atomic", lambda using: nullcontext())
+    monkeypatch.setattr(migration.transaction, "atomic", lambda using=None: nullcontext())
     monkeypatch.setattr("apps.encryption.services.get_or_create_active_dek", refuse)
     monkeypatch.setattr("apps.encryption.services.lock_makerspace", refuse)
     monkeypatch.setattr("apps.audit.services.record",
                         lambda actor, action, makerspace, meta, using: written.append((action, makerspace.pk, meta)))
     editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
     keys = migration.Keys(None, editor)
+    erased, locked = set(), []
+    monkeypatch.setattr(finish, "_was_erased", lambda kind, card: kind == "member_card" and card.pk in erased)
+    monkeypatch.setattr(finish, "lock_shared_pii_fences", lambda spaces: locked.extend(spaces))
 
     def add(pk, reason, note="", space=4, audited=None):
         tables["MemberCard"].append({"pk": pk, "makerspace_id": space, "revoked_reason": reason,
@@ -147,7 +158,7 @@ def upgrade(monkeypatch, settings):
             tables["AuditLog"].append({"action": "member_card.revoked", "target_id": str(pk), "meta": {"reason": audited}})
 
     return SimpleNamespace(
-        cards=tables["MemberCard"], keys=tables["MakerspaceEncryptionKey"], written=written, add=add,
+        erased=erased, locked=locked, cards=tables["MemberCard"], keys=tables["MakerspaceEncryptionKey"], written=written, add=add,
         close=lambda: migration.close_reasons(None, editor), restore=lambda: migration.restore_reasons(None, editor),
         read=lambda row: migration.opened(migration.Keys(None, editor), row["pk"], row["makerspace_id"], row["revoked_note"]))
 
@@ -242,14 +253,59 @@ def test_a_service_that_answers_again_starts_the_count_again_and_lost_local_keys
     assert tried("local", [1, 2, 3, 4], {4}) == [4]
 
 
-def test_the_command_finishes_the_kept_reasons(monkeypatch):
-    monkeypatch.setattr(migration, "close_reasons", lambda apps, editor: 2)
-    with pytest.raises(CommandError, match="2 card"):
-        call_command("finish_card_reasons")
-    monkeypatch.setattr(migration, "close_reasons", lambda apps, editor: 0)
+def test_the_command_finishes_the_kept_reasons(upgrade):
+    upgrade.add(1, "Took tools home", space=9)
+    upgrade.add(2, "Hit a guest", note="Told him twice", space=5)
+    upgrade.add(3, "lost", space=5)
     out = StringIO()
     call_command("finish_card_reasons", stdout=out)
-    assert "No typed reason is left" in out.getvalue()
+    assert [row["revoked_reason"] for row in upgrade.cards] == ["other", "other", "lost"]
+    assert [upgrade.read(row) for row in upgrade.cards] == ["Took tools home", "Told him twice\nHit a guest", ""]
+    assert sorted(upgrade.locked) == [5, 9] and "No typed reason is left" in out.getvalue()
+
+
+def test_the_command_leaves_a_card_that_was_erased_meanwhile_as_it_is(upgrade, monkeypatch):
+    """r8 F2: the list is read first; the person deletes their account before their card's turn."""
+    upgrade.add(1, "Hit a guest", space=9)
+    monkeypatch.setattr(finish, "lock_shared_pii_fences",
+                        lambda spaces: upgrade.cards[0].update(revoked_reason="other", revoked_note=""))
+    call_command("finish_card_reasons", stdout=StringIO())
+    assert (upgrade.cards[0]["revoked_reason"], upgrade.cards[0]["revoked_note"]) == ("other", "")
+
+
+def test_the_command_never_gives_an_erased_person_a_note(upgrade):
+    """r8 F1: erased before the update could move the words, so they are still in the reason."""
+    upgrade.add(1, "Hit a guest", space=9)
+    upgrade.erased.add(1)
+    call_command("finish_card_reasons", stdout=StringIO())
+    assert (upgrade.cards[0]["revoked_reason"], upgrade.cards[0]["revoked_note"]) == ("other", "")
+    assert upgrade.keys == []
+
+
+def test_the_command_seals_each_card_with_the_key_of_that_moment(upgrade, monkeypatch):
+    """r8 F2: a key change that ends during the run retires the key of the first card."""
+    upgrade.add(1, "Took tools home", space=9)
+    upgrade.add(2, "Hit a guest", space=9)
+
+    def lock(spaces):
+        for key in upgrade.keys:
+            key["status"] = "rotated"  # the next question finds no active key and makes the next one
+
+    monkeypatch.setattr(finish, "lock_shared_pii_fences", lock)
+    call_command("finish_card_reasons", stdout=StringIO())
+    assert sorted(row["revoked_note"].split(":")[3] for row in upgrade.cards) == ["1", "2"]
+    assert [upgrade.read(row) for row in upgrade.cards] == ["Took tools home", "Hit a guest"]
+
+
+@pytest.mark.parametrize(("reason", "after"), [("Hit a guest", "other"), ("lost", "lost"), ("", "")])
+def test_deleting_the_account_also_empties_a_kept_typed_reason(monkeypatch, reason, after):
+    """r8 F1."""
+    from apps.card_designs.holders_member import redact
+    saved = []
+    monkeypatch.setattr(MemberCard, "save", lambda self, update_fields=None, **kwargs: saved.extend(update_fields))
+    card = MemberCard(pk=1, makerspace_id=9, card_number=4, revoked_reason=reason, revoked_note="Told him twice")
+    redact(card)
+    assert (card.revoked_reason, card.revoked_note) == (after, "") and {"revoked_reason", "revoked_note"} <= set(saved)
 
 
 def test_the_command_finds_nothing_to_do_the_second_time(upgrade, monkeypatch):

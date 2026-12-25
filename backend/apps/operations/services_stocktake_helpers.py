@@ -134,6 +134,16 @@ def _counted_twice(lines):
     return {line.pk for line in lines if line.product_id and seen[line.product_id, line.condition] > 1}
 
 
+def _lines_not_applied(lines, changed):
+    """The lines of an applied count that were skipped (screens-02a-r4 F3). `changed` holds the lines with a stock change.
+
+    A line without a variance has nothing to change, unless its item was counted twice: then its figure was no total.
+    """
+    lines = list(lines)
+    twice = _counted_twice(lines)
+    return [line.pk for line in lines if line.pk not in changed and (line.variance_quantity or line.pk in twice)]
+
+
 def _refuse_counted_twice(line, twice):
     if line.pk in twice:
         raise StocktakeLineSkipped("counted_twice", gettext(

@@ -17,6 +17,7 @@ import { type Makerspace, useStaffGet } from "./shared";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { stocktakeStatusLabel } from "./operationsLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { definiteRefusal } from "./linkedConsumableApi";
 import { ShelfChecksPanel } from "../shelf/ShelfChecksPanel";
 
 type SkippedLine = { line_id: number; code: string; reason: string };
@@ -61,7 +62,16 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     onSuccess: created => { setCreateOpen(false); setParams(current => { current.set("session", String(created.id)); return current; }); queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] }); },
   });
   const action = useMutation({
-    mutationFn: (path: string) => staffRequest<{ skipped_lines?: SkippedLine[] }>(path, { method: "POST", body: JSON.stringify({}) }),
+    mutationFn: async (path: string): Promise<{ skipped_lines?: SkippedLine[]; answerLost?: boolean }> => {
+      try { return await staffRequest(path, { method: "POST", body: JSON.stringify({}) }); }
+      catch (error) {
+        // screens-02a-r4 F3: the count may be applied although the answer was lost, or an earlier press applied it.
+        if (!path.endsWith("/apply-adjustments") || definiteRefusal(error)) throw error;
+        const row = await staffRequest<StocktakeRow>(path.replace(/\/apply-adjustments$/, "")).catch(() => null);
+        if (row?.status !== "applied") throw error;
+        return { answerLost: true };
+      }
+    },
     onSuccess: (data, path) => {
       setApplyTarget(null); setCancelTarget(null);
       if (openId) queryClient.invalidateQueries({ queryKey: ["stocktake-detail", openId] });
@@ -69,6 +79,8 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
       if (path.endsWith("/apply-adjustments")) {
         invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
         setSkippedLines(data?.skipped_lines ?? []);
+        // The skipped lines are marked on the count itself, so open it.
+        if (data?.answerLost) setParams(current => { current.set("session", path.split("/")[3]); return current; });
       }
     },
   });

@@ -86,3 +86,22 @@ it("does not show a failed Apply when Cancel count opens (screens-02a F21)", asy
   fireEvent.click(screen.getByRole("menuitem", { name: /Cancel count/ }));
   expect(within(screen.getByRole("dialog")).queryByText("Stock moved since the count.")).toBeNull();
 });
+
+it("shows the applied count when the answer to applying it was lost (screens-02a-r4 F3)", async () => {
+  let applied = false;
+  request.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (init?.method === "POST") { applied = true; throw new TypeError("Failed to fetch"); }
+    const count = row(3, applied ? "applied" : "approved", { variance_threshold: null,
+      lines: [{ id: 31, product: 1, asset: null, expected_quantity: 5, counted_quantity: 3, variance_quantity: -2, condition: "available", container: null, notes: "" }],
+      not_applied_lines: applied ? [31] : [] });
+    if (path === "/admin/stocktakes/3") return count;
+    return path.includes("/stocktakes") ? { count: 1, results: [count] } : { count: 0, results: [] };
+  });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <StocktakePanel makerspace={space} canConfigure /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /^Apply adjustments/ }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apply adjustments" }));
+  expect(await screen.findByText("Not applied, count again")).toBeInTheDocument();
+  expect(screen.queryByText("Failed to fetch")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});

@@ -25,7 +25,7 @@ from apps.operations.serializers import (
 )
 
 
-from apps.operations.serializers_stocktake import StocktakeApplySerializer
+from apps.operations.serializers_stocktake import StocktakeApplySerializer, StocktakeDetailSerializer
 
 
 STOCKTAKE_ERROR_RESPONSES = {
@@ -75,10 +75,10 @@ class StocktakeListCreateView(generics.ListCreateAPIView):
 
 
 @extend_schema_view(
-    get=extend_schema(tags=["Stocktake"], summary="Retrieve stocktake", request=None, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES}),
+    get=extend_schema(tags=["Stocktake"], summary="Retrieve stocktake", request=None, responses={200: StocktakeDetailSerializer, **STOCKTAKE_ERROR_RESPONSES}),
 )
 class StocktakeDetailView(generics.RetrieveAPIView):
-    serializer_class = StocktakeSerializer
+    serializer_class = StocktakeDetailSerializer
     permission_classes = [IsActiveStaff]
 
     def get_queryset(self):

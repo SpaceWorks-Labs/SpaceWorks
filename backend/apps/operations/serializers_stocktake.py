@@ -1,7 +1,9 @@
 from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.operations.models import StocktakeLine, StocktakeSession
+from apps.operations.services_stocktake_helpers import _lines_not_applied
 
 
 class StocktakeCreateSerializer(serializers.Serializer):
@@ -96,6 +98,21 @@ class StocktakeSerializer(serializers.ModelSerializer):
             "approval_required",
             "lines",
         ]
+
+
+class StocktakeDetailSerializer(StocktakeSerializer):
+    not_applied_lines = serializers.SerializerMethodField(
+        help_text="Ids of the lines that changed no stock although they should have, once the count is applied. Count these again.")
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_not_applied_lines(self, stocktake):
+        if stocktake.status != StocktakeSession.Status.APPLIED:
+            return []
+        return _lines_not_applied(
+            stocktake.lines.all(), set(stocktake.ledger_entries.values_list("line_id", flat=True)))
+
+    class Meta(StocktakeSerializer.Meta):
+        fields = [*StocktakeSerializer.Meta.fields, "not_applied_lines"]
 
 
 class StocktakeSkippedLineSerializer(serializers.Serializer):

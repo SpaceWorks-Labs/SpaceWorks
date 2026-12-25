@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
@@ -15,6 +15,7 @@ import { StocktakeShelfGuide } from "../shelf/StocktakeShelfGuide";
 import { isRetryable } from "../../../lib/api/errors";
 import { LocalSearchPicker } from "./LocalSearchPicker";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { afterRecord, changeMode, chooseProduct, chooseUnit, EMPTY_COUNT, type CountForm } from "./stocktakeCountForm";
 
 type StocktakeRow = { id: number; status: string; notes: string; container: number | null };
@@ -29,7 +30,9 @@ type StocktakeLine = {
   container: number | null;
   notes: string;
 };
-type StocktakeDetail = StocktakeRow & { blind?: boolean; lines: StocktakeLine[] };
+type StocktakeDetail = StocktakeRow & { blind?: boolean; lines: StocktakeLine[];
+  /** Once applied: the lines that changed no stock although they should have. */
+  not_applied_lines?: number[] };
 type ProductOption = { id: number; name: string; tracking_mode: string; storage_location?: string };
 type ContainerOption = { id: number; label: string; location?: string };
 type AssetOption = { id: number; asset_tag: string; serial_number: string; status: string };
@@ -53,6 +56,7 @@ const CONDITIONS = ["available", "damaged", "lost", "unknown"];
 export function CountSection({ makerspace, stocktakeId, readOnly = false }: { makerspace: Makerspace; stocktakeId: number; readOnly?: boolean }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<CountForm>(EMPTY_COUNT);
+  const countErrorId = useId();
   const { mode, productId, assetId, containerId, counted, present, condition, notes } = form;
   const change = (values: Partial<CountForm>) => setForm(current => ({ ...current, ...values }));
   // UX-B: a scan note carries its tone (no English-prefix test), and a wedge scanner cannot overlap resolves.
@@ -84,7 +88,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       const payload = {
         ...(unit ? { asset_id: Number(sent.assetId) } : { product_id: Number(sent.productId) }),
         ...(sent.containerId ? { container_id: Number(sent.containerId) } : {}),
-        counted_quantity: unit ? Number(sent.present) : Number(sent.counted) || 0,
+        counted_quantity: unit ? Number(sent.present) : parseIntegerDraft(sent.counted, 0).value,
         ...(unit && sent.scannedAsset === sent.assetId ? { scanned: true } : {}),
         ...(sent.condition ? { condition: sent.condition } : {}),
         notes: sent.notes,
@@ -99,7 +103,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
     onSuccess: (_line, sent) => {
       setForm(current => afterRecord(current, sent));
       const name = sent.mode === "asset" ? assetName(Number(sent.assetId)) : productName(Number(sent.productId));
-      setScanNote({ tone: "ok", text: sent.mode === "product" ? t`Recorded: ${ph({ name })}, ${ph({ count: Number(sent.counted) || 0 })}`
+      setScanNote({ tone: "ok", text: sent.mode === "product" ? t`Recorded: ${ph({ name })}, ${ph({ count: parseIntegerDraft(sent.counted, 0).value ?? 0 })}`
         : sent.present ? t`Recorded: ${ph({ name })}, here` : t`Recorded: ${ph({ name })}, missing` });
       // Record count is disabled now, so the keyboard goes back to the scan field, unless the person is already in another field.
       if (!document.activeElement?.matches("input, select, textarea")) setFocusRequest(current => current + 1);
@@ -145,8 +149,11 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
     : mode === "asset" && assetId && present && form.recorded === "damaged" ? t`Damaged in the records. Change this only if it works again.` : "";
   const recordError = inventoryRefusalText(record.error);
   const lines = detail.data?.lines ?? [];
+  const notApplied = detail.data?.not_applied_lines ?? [];
   const editable = !readOnly && ["draft", "counting"].includes(detail.data?.status ?? "");
-  const canSave = editable && (mode === "asset" ? Boolean(assetId) && !needsCondition : Boolean(productId));
+  // r4 F2 (decision 2326): an emptied or unreadable count is refused at the box, never recorded as 0 units.
+  const countProblem = mode === "product" && productId ? parseIntegerDraft(counted, 0).error : null;
+  const canSave = editable && (mode === "asset" ? Boolean(assetId) && !needsCondition : Boolean(productId) && !countProblem);
 
   return (
     <div className="mt-3 rounded-md border border-line bg-bg p-3">
@@ -187,13 +194,15 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
             </select>
           </label>
         )}
-        <label className="eyebrow grid gap-1">
+        <div className="grid gap-1"><label className="eyebrow grid gap-1">
           <span>{t`Counted`}</span>
           {mode === "asset" ? <select className="desk-input" value={present ? "here" : "missing"} disabled={scanned} onChange={event => change({ present: event.target.value === "here" })}>
             <option value="here">{t`Here`}</option>
             <option value="missing">{t`Missing`}</option>
-          </select> : <QuantityStepper label={t`counted`} value={counted} onValueChange={value => change({ counted: value })} />}
+          </select> : <QuantityStepper label={t`counted`} value={counted} aria-invalid={countProblem ? true : undefined}
+            aria-describedby={countProblem ? countErrorId : undefined} onValueChange={value => change({ counted: value })} />}
         </label>
+        {countProblem ? <span id={countErrorId} className="text-xs text-danger">{countProblem}</span> : null}</div>
         <label className="eyebrow grid gap-1">
           <span>{t`Condition`}</span>
           <select className="desk-input" value={condition} aria-describedby={conditionHint ? "count-condition-hint" : undefined} onChange={(event) => change({ condition: event.target.value })}>
@@ -226,8 +235,10 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       {remove.error ? <div className="mt-2"><ErrorText message={inventoryRefusalText(remove.error)} /></div> : null}
       {detail.error ? null : <><StatRow stats={[{ label: t`Lines counted`, value: lines.length }, ...(!detail.data?.blind ? [{ label: t`Variances`, value: lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }] : [])]} />
       <h2 className="title-section mt-6">{t`Counted so far`}</h2>
+      {notApplied.length ? <p className="mt-2 text-sm text-muted">{t`Some lines were not applied, so their stock did not change. Count those items again in a new count.`}</p> : null}
       {lines.length ? <DataTable<StocktakeLine> data={lines} getRowId={line => line.id} columns={[
-        { key: "item", header: t`Item`, render: line => line.asset ? assetName(line.asset) : productName(line.product) },
+        { key: "item", header: t`Item`, render: line => <span className="flex flex-wrap items-center gap-2">{line.asset ? assetName(line.asset) : productName(line.product)}
+          {notApplied.includes(line.id) ? <StatusPill tone="warn" label={t`Not applied, count again`} /> : null}</span> },
         { key: "container", header: t`Container`, render: line => containerName(line.container) },
         { key: "expected_quantity", header: t`Expected`, render: line => line.expected_quantity ?? t`Hidden` },
         { key: "counted_quantity", header: t`Counted` },

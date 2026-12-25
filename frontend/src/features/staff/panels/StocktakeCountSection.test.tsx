@@ -6,18 +6,18 @@ import { LiveAnnouncer } from "../../../components/ui/EmptyState";
 import { listenToAnnouncer } from "../../../test/announcer";
 import type { Makerspace } from "./shared";
 
-const state = vi.hoisted(() => ({ blind: true, lines: [] as object[] }));
+const state = vi.hoisted(() => ({ blind: true, lines: [] as object[], notApplied: [] as number[] }));
 vi.mock("./shared", () => ({ useStaffGet: (_key: unknown, path: string) => ({
   data: !path ? undefined : path.includes("/assets") ? { results: [{ id: 2, asset_tag: "DRILL-2", status: "lost" }] } :
     path.includes("/inventory?") ? { results: [{ id: 1, name: "Drill", tracking_mode: "individual" }] } :
-    path.includes("/containers?") ? { results: [] } : { id: 7, status: "counting", blind: state.blind, lines: state.lines },
+    path.includes("/containers?") ? { results: [] } : { id: 7, status: "counting", blind: state.blind, lines: state.lines, not_applied_lines: state.notApplied },
   isLoading: false,
 }) }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: () => null }));
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 
-beforeEach(() => { state.blind = true; state.lines = []; });
+beforeEach(() => { state.blind = true; state.lines = []; state.notApplied = []; });
 // The product field is a type-to-find picker (persona-fx-lending F11), not a native select.
 function pickProduct() {
   fireEvent.focus(screen.getByRole("combobox", { name: "Product for asset" }));
@@ -235,4 +235,29 @@ it("announces a second scan of the same item again", async () => {
   fireEvent.change(field, { target: { value: "qr-1" } });
   fireEvent.submit(field.closest("form")!);
   await waitFor(() => expect(scans()).toEqual(["Scanned DRILL-2", "Scanned DRILL-2"]));
+});
+
+it("marks the lines that were not applied on a finished count (screens-02a-r4 F3)", () => {
+  const line = (id: number) => ({ id, product: 1, asset: null, expected_quantity: 5, counted_quantity: 3, variance_quantity: -2, condition: "available", container: null, notes: "" });
+  state.lines = [line(31), line(32)]; state.notApplied = [32];
+  render(<QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1 } as Makerspace} stocktakeId={7} readOnly /></QueryClientProvider>);
+  expect(screen.getAllByText("Not applied, count again")).toHaveLength(1);
+  expect(screen.getByText(/^Some lines were not applied/)).toBeInTheDocument();
+});
+
+it("r4 F2: an emptied count is refused at the box, never recorded as 0 units; a typed 0 is recorded", async () => {
+  request.mockReset().mockResolvedValue({});
+  mountCount();
+  fireEvent.focus(screen.getByRole("combobox", { name: "Product" }));
+  fireEvent.mouseDown(screen.getByRole("option", { name: /Drill/ }));
+  const counted = screen.getByRole("spinbutton", { name: /Counted/ });
+  fireEvent.change(counted, { target: { value: "" } });
+  expect(counted).toHaveAccessibleDescription("Enter a number.");
+  const record = screen.getByRole("button", { name: "Record count" });
+  expect(record).toBeDisabled();
+  fireEvent.click(record);
+  expect(request.mock.calls.filter(([path]) => String(path).endsWith("/count-lines"))).toEqual([]);
+  fireEvent.change(counted, { target: { value: "0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record count" }));
+  await waitFor(() => expect(countLine()).toMatchObject({ product_id: 1, counted_quantity: 0 }));
 });

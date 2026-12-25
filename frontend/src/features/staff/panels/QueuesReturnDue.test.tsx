@@ -21,7 +21,7 @@ it("shows the closed-time warning for the saved due and hides it once staff edit
   // The warning is its own status; the dialog layout also owns a separate (empty) live region.
   const warning = screen.getByText(/^Space is closed at this time — next open/);
   expect(warning).toHaveAttribute("role", "status");
-  fireEvent.change(screen.getByLabelText("Return due date and time"), { target: { value: "2027-01-04T12:00" } });
+  fireEvent.change(screen.getByLabelText("Return due date and time (space time, Asia/Kolkata)"), { target: { value: "2027-01-04T12:00" } });
   expect(screen.queryByText(/Space is closed at this time/)).not.toBeInTheDocument();
 });
 

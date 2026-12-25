@@ -5,8 +5,9 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit.services import record
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.contracts.services import DelegationScope
+from apps.makerspaces.member_unit_scope import is_narrowed
 from .authority import can_delegate_helpers, inherited_window
 from .errors import ProgrammeError
 from .models_roles import EventRoleAssignment, EventGrantEntitlement, EventSponsorTrack
@@ -15,6 +16,17 @@ from .ports import ports
 
 ROLE_PERMISSIONS = {"mentor": ("mentor_queue",), "judge": ("judge",),
                     "sponsor_rep": ("view_sponsor_track",), "volunteer": ()}
+
+
+def unit_limited(issuer, makerspace_id):
+    """Is this approver confined to one unit? Event access covers the whole event, so they hand out none (2301)."""
+    return is_narrowed(issuer, makerspace_id, unit_scope.ACTION)
+
+
+def require_whole_space_issuer(issuer, makerspace_id):
+    if unit_limited(issuer, makerspace_id):
+        raise ProgrammeError("unit_scope_forbids", gettext(
+            "Your role is limited to one unit, so you can't give access to a whole event. Ask staff of the whole space."), status=403)
 
 
 def _require_locks(row, locks):
@@ -37,6 +49,8 @@ def _sync(*, row, kind, desired, actor_id, locks, starts=None, ends=None, tracks
         record(actor, "event.entitlement.revoked", makerspace=existing.makerspace, target=existing,
                meta={"source_kind": kind, "event_id": row.event_id})
     if desired and not same:
+        # The one place a role or a shift turns into access: never more than an invitation by the same person gives.
+        require_whole_space_issuer(actor, row.makerspace_id)
         grant_id = ports().grants.ensure_container_locked(event_id=row.event_id,
             member_id=row.member_id, actor_id=actor_id, locks=locks)
         from apps.events.models import EventStaffGrant

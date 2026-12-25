@@ -50,7 +50,10 @@ def auto_approve_locked(*, row, posting, event, locks):
     if not event_authority._active(issuer):
         raise ProgrammeError("issuer_inactive", gettext("A current organizer must approve this role."), status=403)
     event_authority.require(issuer, event, "manage_volunteers" if row.role == "volunteer" else "manage_team")
-    if not all(event_authority.can(issuer, event, p) for p in posting.permission_preset):
+    from .sources import ROLE_PERMISSIONS, unit_limited
+    gives_access = posting.permission_preset or ROLE_PERMISSIONS.get(row.role)
+    if gives_access and unit_limited(issuer, event.makerspace_id) or not all(
+            event_authority.can(issuer, event, p) for p in posting.permission_preset):
         raise ProgrammeError("permission_subset", gettext("The posting issuer no longer holds these permissions."), status=403)
     row.delegated_permissions = list(posting.permission_preset)
     row.save(update_fields=["delegated_permissions"])

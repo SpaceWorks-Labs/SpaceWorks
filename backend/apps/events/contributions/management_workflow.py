@@ -13,6 +13,7 @@ from .models_roles import EventRoleAssignment, EventRolePosting, EventSponsor
 from .models_shifts import EventShift
 from .ports import ports
 from .serializers_management import requirements
+from .sources import ROLE_PERMISSIONS, require_whole_space_issuer
 from .subjects import subject_for
 
 
@@ -48,6 +49,10 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
         if not set(row.permission_preset) <= HELPER_PERMISSIONS.get(row.role, set()) or not all(
                 event_authority.can(actor, event, p) for p in row.permission_preset):
             raise ProgrammeError("permission_subset", gettext("The posting exceeds your helper permissions."), status=403)
+        if (not posting_id or {"permission_preset", "approval_required"} & set(payload)) and (
+                row.permission_preset or not row.approval_required and ROLE_PERMISSIONS.get(row.role)
+        ) and row.permission_issuer_id == actor.pk:
+            require_whole_space_issuer(actor, event.makerspace_id)  # this person's name would give the access
         if row.closes_at and row.closes_at > event.ends_at:
             raise ValidationError({"closes_at": gettext("The posting must close before the event ends.")})
         if posting_id:

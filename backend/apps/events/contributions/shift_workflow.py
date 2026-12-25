@@ -11,7 +11,7 @@ from .errors import ProgrammeError, check_version, require_state
 from .models_roles import EventRoleAssignment
 from .models_shifts import EventShift, EventShiftSignup, EventShiftAttendance
 from .ports import ports
-from .sources import sync_shift_locked
+from .sources import sync_shift_locked, unit_limited
 from .role_policy import require_requirements
 
 
@@ -50,6 +50,9 @@ def _approve_locked(signup, shift, assignment, actor, locks, *, automated=False)
             raise ProgrammeError("issuer_changed", gettext("The posting issuer changed; retry this operation."))
         if not event_authority.can(issuer, shift.event, "manage_volunteers") or not all(
                 event_authority.can(issuer, shift.event, p) for p in shift.permission_preset):
+            raise ProgrammeError("permission_subset", gettext("A current organizer must approve these duty permissions."), status=403)
+        # Nobody chose this now, so the wait list skips it; a person approving is told why by the source writer.
+        if automated and unit_limited(issuer, shift.makerspace_id):
             raise ProgrammeError("permission_subset", gettext("A current organizer must approve these duty permissions."), status=403)
     if conflicts(member_id=signup.member_id, shift=shift, exclude_signup=signup.pk):
         raise ProgrammeError("shift_conflict", gettext("You already have an overlapping duty."))

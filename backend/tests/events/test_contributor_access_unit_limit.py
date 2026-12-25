@@ -1,0 +1,195 @@
+"""unit-scope-wider-4b L3 (decision 2301): approving a contributor role or shift never gives more than an invitation would.
+
+Helper access from a role or a shift covers the whole event. Staff limited to one unit may not give that by
+invitation, so they may not give it by approving either. Work without any access stays theirs to approve. The
+database-free cases call the real functions with the queries stubbed; the last case needs PostgreSQL.
+"""
+from types import SimpleNamespace as NS
+from uuid import uuid4
+
+import pytest
+
+from apps.accounts.rbac import Action
+from apps.events.contributions import management_workflow, role_policy, shift_workflow, sources
+from apps.events.contributions.errors import ProgrammeError
+from apps.makerspaces import member_unit_scope
+from tests.admin_api.unit_scope_3_support import ACTOR, SPACE, limits  # noqa: F401
+
+EVENT = NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, ends_at=None)
+LOCKS = NS(account_ids=(ACTOR.pk, 9), event_id=5, tenant_ids=(SPACE.pk,))
+
+
+@pytest.fixture(autouse=True)
+def authority(monkeypatch):
+    """The approver runs the event; only the unit limit is in question."""
+    for name in ("can", "can_manage_grants", "_active", "require"):
+        monkeypatch.setattr(sources.event_authority, name, lambda *args, **kwargs: True)
+
+
+def code(call, *args, **kwargs):
+    with pytest.raises(ProgrammeError) as caught:
+        call(*args, **kwargs)
+    return caught.value.status_code, caught.value.detail["code"]
+
+
+class _Rows:
+    """An entitlement table with nothing in it that remembers what is created."""
+
+    def __init__(self):
+        self.made = []
+
+    def select_for_update(self):
+        return self
+
+    def filter(self, **_where):
+        return self
+
+    def first(self):
+        return None
+
+    def values_list(self, *_args, **_kwargs):
+        return []
+
+    def create(self, **values):
+        self.made.append(values)
+        return NS(makerspace=SPACE, **values)
+
+
+@pytest.fixture
+def written(monkeypatch):
+    rows = _Rows()
+    monkeypatch.setattr(sources, "EventGrantEntitlement", NS(objects=rows))
+    monkeypatch.setattr(sources, "_require_locks", lambda *args: None)
+    monkeypatch.setattr(sources, "get_object_or_404", lambda *args, **kwargs: ACTOR)
+    monkeypatch.setattr(sources, "record", lambda *args, **kwargs: None)
+    monkeypatch.setattr(sources, "ports", lambda: NS(grants=NS(
+        ensure_container_locked=lambda **kwargs: 1, write_display_union_locked=lambda **kwargs: None)))
+    return rows.made
+
+
+@pytest.mark.parametrize("kind", ["role", "shift"])
+def test_the_source_of_access_is_not_written_for_a_limited_approver(limits, written, kind):  # noqa: F811
+    row = NS(event_id=5, makerspace_id=SPACE.pk, member_id=9)
+    limits.narrow = {Action.MANAGE_EVENTS}
+    assert code(sources._sync, row=row, kind=kind, desired=("check_in",), actor_id=3, locks=LOCKS) == (403, "unit_scope_forbids")
+    assert not written
+    sources._sync(row=row, kind=kind, desired=(), actor_id=3, locks=LOCKS)  # a role with no access, or taking it away
+    limits.narrow = set()
+    sources._sync(row=row, kind=kind, desired=("check_in",), actor_id=3, locks=LOCKS)
+    assert [made["permissions"] for made in written] == [["check_in"]]
+
+
+def _auto(monkeypatch, role, preset):
+    done = []
+    monkeypatch.setattr(role_policy, "get_object_or_404", lambda *args, **kwargs: ACTOR)
+    monkeypatch.setattr(role_policy, "approve_locked", lambda **kwargs: done.append(kwargs["row"].role))
+    row = NS(role=role, save=lambda **kwargs: None)
+    posting = NS(permission_issuer_id=ACTOR.pk, permission_preset=preset)
+    return (lambda: role_policy.auto_approve_locked(row=row, posting=posting, event=EVENT, locks=LOCKS)), done
+
+
+@pytest.mark.parametrize("role,preset", [("volunteer", ["check_in"]), ("mentor", ["mentor_queue"]), ("mentor", [])])
+def test_a_posting_stops_approving_by_itself_when_its_issuer_is_limited(limits, monkeypatch, role, preset):  # noqa: F811
+    call, done = _auto(monkeypatch, role, preset)
+    limits.narrow = {Action.MANAGE_EVENTS}
+    assert code(call) == (403, "permission_subset") and not done
+    limits.narrow = set()
+    call()
+    assert done == [role]
+
+
+def test_a_volunteer_posting_without_access_still_approves_by_itself(limits, monkeypatch):  # noqa: F811
+    call, done = _auto(monkeypatch, "volunteer", [])
+    limits.narrow = {Action.MANAGE_EVENTS}
+    call()
+    assert done == ["volunteer"]
+
+
+def test_the_wait_list_skips_a_shift_whose_issuer_is_limited(limits, monkeypatch):  # noqa: F811
+    """`promote_locked` carries on after `permission_subset` only; any other refusal would undo somebody's withdrawal."""
+    monkeypatch.setattr(shift_workflow, "_requirements", lambda *args: None)
+
+    class Reached(Exception):
+        pass
+
+    def conflicts(**_kwargs):
+        raise Reached
+    monkeypatch.setattr(shift_workflow, "conflicts", conflicts)
+    shift = NS(permission_preset=["check_in"], posting=NS(permission_issuer=ACTOR), event=EVENT, makerspace_id=SPACE.pk)
+    args = (NS(member_id=9, pk=1), shift, NS(state="approved"), ACTOR, LOCKS)
+    limits.narrow = {Action.MANAGE_EVENTS}
+    assert code(shift_workflow._approve_locked, *args, automated=True) == (403, "permission_subset")
+    limits.narrow = set()
+    with pytest.raises(Reached):
+        shift_workflow._approve_locked(*args, automated=True)
+
+
+@pytest.mark.parametrize("fields,allowed", [
+    ({"role": "volunteer", "permission_preset": ["check_in"], "approval_required": True}, False),
+    ({"role": "mentor", "permission_preset": [], "approval_required": False}, False),
+    ({"role": "mentor", "permission_preset": [], "approval_required": True}, True),
+    ({"role": "volunteer", "permission_preset": [], "approval_required": False}, True),
+])
+def test_a_limited_organiser_puts_no_access_in_a_posting(limits, monkeypatch, fields, allowed):  # noqa: F811
+    saved = []
+
+    class Posting(NS):
+        def save(self):
+            saved.append(self.role)
+
+        @property
+        def permission_issuer_id(self):
+            return self.permission_issuer.pk
+    monkeypatch.setattr(management_workflow, "EventRolePosting", lambda **kwargs: Posting(
+        role=None, requirements={}, closes_at=None, state="draft", permission_preset=[], approval_required=True))
+    monkeypatch.setattr(management_workflow, "requirements", lambda value: value)
+    monkeypatch.setattr(management_workflow, "_valid", lambda row: None)
+    monkeypatch.setattr(management_workflow.commands, "run", lambda **kwargs: kwargs["mutate"](EVENT, LOCKS))
+    payload = {"operation_id": "x", "expected_version": 0, "title": "Crew", "opens_at": None, "closes_at": None, **fields}
+    limits.narrow = {Action.MANAGE_EVENTS}
+    if allowed:
+        management_workflow.save_posting(actor=ACTOR, event_id=5, payload=payload)
+        assert saved
+        return
+    assert code(management_workflow.save_posting, actor=ACTOR, event_id=5, payload=payload) == (403, "unit_scope_forbids")
+    assert not saved
+    limits.narrow = set()
+    management_workflow.save_posting(actor=ACTOR, event_id=5, payload=payload)
+    assert saved
+
+
+def test_the_limit_is_asked_for_the_right_to_run_events(monkeypatch):
+    asked = []
+    monkeypatch.setattr(member_unit_scope, "_is_narrowed", lambda actor, space, action=None: asked.append((space, action)))
+    assert not sources.unit_limited(ACTOR, 7)
+    assert asked == [(7, Action.MANAGE_EVENTS)]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_approving_a_role_through_the_route_gives_no_access_beyond_the_unit():
+    from django.urls import reverse
+    from apps.events.contributions.models import EventRoleAssignment
+    from apps.events.models import EventStaffGrant
+    from tests.admin_api.unit_scope_3_support import three
+    from tests.events.ticketing_helpers import open_event
+    world, lead, boss, _unlimit = three("w4b-role", "events.volunteering", "events.mentoring", modules=("events",))
+    event = open_event(world.space)
+
+    def role(delegated):
+        return EventRoleAssignment.objects.create(event=event, makerspace=world.space, member=world.near.user,
+            role="volunteer", state="proposed", origin="staff", delegated_permissions=delegated)
+
+    def approve(client, row):
+        return client.post(reverse("events-programme-admin-roles-approve", kwargs={"pk": event.pk, "assignment_id": row.pk}),
+                           {"operation_id": str(uuid4()), "expected_version": row.version}, format="json")
+    row = role(["check_in"])
+    answer = approve(lead, row)
+    assert answer.status_code == 403 and answer.json()["code"] == "unit_scope_forbids", answer.content
+    row.refresh_from_db()
+    assert row.state == "proposed" and not EventStaffGrant.objects.filter(user=world.near.user).exists()
+    saved = approve(boss, row)
+    assert saved.status_code == 200, saved.content
+    assert EventStaffGrant.objects.get(user=world.near.user, event=event).permissions == ["check_in"]
+    EventRoleAssignment.objects.filter(pk=row.pk).update(state="revoked")  # one live role a person
+    plain = approve(lead, role([]))
+    assert plain.status_code == 200, plain.content

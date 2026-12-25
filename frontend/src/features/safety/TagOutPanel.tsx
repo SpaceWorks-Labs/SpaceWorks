@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ErrorBlock, StatusPill } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -8,6 +8,7 @@ import { formatDateTime } from "../../lib/format";
 import { useTagOut, useTagOutRelease, useTagOutStart, type TagOutRow } from "./api";
 import { LockedOutBanner } from "./LockedOutBanner";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Staff tab on a machine: tag it out with a reason, sign it off to release, and read the tag-out history. */
 export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number; machineId: number }) {
@@ -16,26 +17,31 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
   const release = useTagOutRelease(makerspaceId, machineId);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  // aud-a11y-r4 F3: the form that was pressed leaves the screen on success, so say what happened and keep focus here.
+  const [done, setDone] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const finish = (message: string) => { setDone(message); heading.current?.focus(); };
   useUnsavedWork([reason, note].some(Boolean));
   if (state.error) return <ErrorBlock error={state.error} resource={t`tag-out state`}
     onRetry={isRetryable(state.error) ? () => { void state.refetch(); } : undefined} />;
   if (!state.data) return state.isLoading ? <LogoLoader label={t`Loading tag-out…`} size={48} className="min-h-16 py-3" /> : null;
   const { current, history, can_tag_out: canTagOut, can_release: canRelease } = state.data;
   return <section className="grid gap-3" aria-labelledby={`tagout-${machineId}`}>
-    <h3 id={`tagout-${machineId}`} className="title-section">{t`Lockout / tag-out`}</h3>
+    <h3 id={`tagout-${machineId}`} ref={heading} tabIndex={-1} className="title-section focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t`Lockout / tag-out`}</h3>
+    <LiveStatus className="text-sm font-semibold empty:sr-only">{done}</LiveStatus>
     {current ? <>
       <LockedOutBanner since={current.started_at} />
       <p className="text-sm">{current.reason}</p>
       <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: current.started_by_name ?? t`unknown` })}`}</p>
       {canRelease ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
-        release.mutate({ note: note.trim() }, { onSuccess: () => setNote("") }); }}>
+        setDone(""); release.mutate({ note: note.trim() }, { onSuccess: () => { setNote(""); finish(t`This machine is released.`); } }); }}>
         <label className="eyebrow grid gap-1">{t`Sign-off note`}
           <input className="desk-input" maxLength={300} required value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={release.isPending || !note.trim()}>{t`Sign off and release`}</button>
         {release.error ? <p role="alert" className="text-sm text-danger">{release.error.message}</p> : null}
       </form> : <p className="text-sm text-muted">{t`A machine manager must sign this off to release it.`}</p>}
     </> : canTagOut ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
-      start.mutate({ reason: reason.trim() }, { onSuccess: () => setReason("") }); }}>
+      setDone(""); start.mutate({ reason: reason.trim() }, { onSuccess: () => { setReason(""); finish(t`This machine is locked out.`); } }); }}>
       <label className="eyebrow grid gap-1">{t`Reason`}
         <input className="desk-input" maxLength={300} required value={reason} onChange={event => setReason(event.target.value)} /></label>
       <button className="desk-button-primary w-fit" disabled={start.isPending || !reason.trim()}>{t`Tag out machine`}</button>

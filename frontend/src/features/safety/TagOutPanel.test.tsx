@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LiveAnnouncer } from "../../components/ui/EmptyState";
+import { listenToAnnouncer } from "../../test/announcer";
 import { LockedOutBanner } from "./LockedOutBanner";
 import { TagOutPanel } from "./TagOutPanel";
 
@@ -45,8 +48,30 @@ describe("tag-out panel", () => {
     expect(screen.queryByRole("button", { name: "Sign off and release" })).toBeNull();
   });
 
+  // aud-a11y-r4 F3: the pressed form leaves the screen, so the result is spoken and focus stays in the panel.
+  it("says the machine is locked out, then released, and keeps focus on the panel", async () => {
+    let tagged = false;
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST") tagged = !path.endsWith("/release");
+      return tagged ? held : free;
+    });
+    render(<StrictMode><LiveAnnouncer><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TagOutPanel makerspaceId={1} machineId={4} /></QueryClientProvider></LiveAnnouncer></StrictMode>);
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Guard cracked" } });
+    const log = listenToAnnouncer();
+    fireEvent.click(screen.getByRole("button", { name: "Tag out machine" }));
+    await waitFor(() => expect(log.said).toEqual(["This machine is locked out."]));
+    expect(screen.getByRole("heading", { name: "Lockout / tag-out" })).toHaveFocus();
+    fireEvent.change(await screen.findByLabelText("Sign-off note"), { target: { value: "Guard replaced" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign off and release" }));
+    await waitFor(() => expect(log.said).toEqual(["This machine is locked out.", "This machine is released."]));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it("shows members the locked-out banner", () => {
     render(<LockedOutBanner since="2026-11-01T09:00:00Z" />);
-    expect(screen.getByRole("status")).toHaveTextContent("locked out for safety");
+    // aud-a11y-r3 F1: a standing state of the machine, read with the page, not a status message.
+    expect(screen.getByText(/locked out for safety/)).toBeVisible();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

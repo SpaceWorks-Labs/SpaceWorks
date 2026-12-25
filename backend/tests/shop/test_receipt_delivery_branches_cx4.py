@@ -72,7 +72,7 @@ def test_email_receipt_saves_a_guest_address_once_and_audits_no_address(monkeypa
     assert list(AuditLog.objects.filter(makerspace=space, action="shop.receipt_emailed").order_by("pk")
                 .values_list("meta", flat=True)) == [
         {"guest_email_saved": True, **sent}, {"guest_email_saved": False, "sent": False, "reason": "already_sent"},
-        {"guest_email_saved": False, "other_address": True, "replaced_address": "g***@example.test", **sent}]
+        {"guest_email_saved": False, "other_address": True, "address_replaced": True, **sent}]
     # a corrected address goes at once; the same one waits
     assert [call.args[1] for call in typed.call_args_list] == ["guest@example.test", "replacement@example.test"]
     assert receipt_payload(order)["method"] == "upi"

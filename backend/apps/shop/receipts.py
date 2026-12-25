@@ -79,10 +79,8 @@ def email_receipt(order, address="", *, actor=None, confirm_other=False):
     Returns ``{"sent", "reason"}``. An address other than the order's own needs ``confirm_other`` and is
     audited; on a desk sale without a member it also replaces the order's address. The same order and address
     wait two minutes (``already_sent``). The mail goes after the order's own change is committed, and the audit
-    entry records what happened, never a whole address."""
+    entry records what happened, never an address, not even a masked one."""
     from apps.integrations.mail_outcome import send_once
-
-    from apps.makerspaces.serializers_guest_passes import masked_email
 
     from .receipt_mail import send_receipt
 
@@ -97,11 +95,11 @@ def email_receipt(order, address="", *, actor=None, confirm_other=False):
         if other and not confirm_other:
             raise ShopRefused("confirm_other_address", gettext(
                 "This is not the address on the order. Confirm that you want to send the receipt there."))
-        replaced = ""
+        replaced = False
         if other and order.channel == type(order).Channel.POS and not order.buyer_id:
             # The till's address was never confirmed by anybody: the correction staff confirmed replaces it, so an
             # empty resend never reaches the stranger again. An online guest proved theirs with a code; it stays.
-            replaced = masked_email(own)
+            replaced = True
         if saved or replaced:
             order.guest_email = to  # scoped PII: saved through the encrypting model, never .update()
             order.save(update_fields=["guest_email"])
@@ -114,6 +112,6 @@ def email_receipt(order, address="", *, actor=None, confirm_other=False):
     with transaction.atomic():
         audit.record(actor, "shop.receipt_emailed", makerspace=order.makerspace, target=order,
                      meta={"guest_email_saved": saved, **({"other_address": True} if other else {}),
-                           **({"replaced_address": replaced} if replaced else {}),
+                           **({"address_replaced": True} if replaced else {}),
                            "sent": outcome["sent"], "reason": outcome["reason"]})
     return outcome

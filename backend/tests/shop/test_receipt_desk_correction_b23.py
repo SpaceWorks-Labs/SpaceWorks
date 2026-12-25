@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from django.core.cache import cache
 
+from apps.audit.services import _sanitize_meta
 from apps.shop import receipts
 from apps.shop.models import ShopOrder
 
@@ -33,5 +34,6 @@ def test_only_a_desk_sale_takes_the_corrected_address(monkeypatch, channel, kept
     cache.clear()
     receipts.email_receipt(order)
     assert mailed == ["asha@example.test", kept] and order.guest_email == kept
-    assert audited[0].get("replaced_address") == ("a***@exmaple.test" if channel == "pos" else None)
-    assert "asha@" not in str(audited)
+    assert audited[0].get("address_replaced") == (True if channel == "pos" else None)
+    assert [_sanitize_meta(meta) for meta in audited] == audited  # the real cleaning step changes nothing
+    assert "@" not in str(audited)

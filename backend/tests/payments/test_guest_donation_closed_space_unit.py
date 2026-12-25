@@ -9,7 +9,7 @@ from rest_framework.test import APIRequestFactory
 from apps.makerspaces.models import Makerspace
 from apps.payments.donations import views_guest as views
 
-CLOSED = [("active", True), ("suspended", False), ("aborted", False), ("migrated_out", True)]
+CLOSED = [("active", True), ("suspended", False), ("aborted", False), ("importing", False)]
 
 
 @pytest.fixture

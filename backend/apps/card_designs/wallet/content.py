@@ -23,13 +23,23 @@ def holder_departed(kind, card):
 
 
 def space_closed(space):
-    """Archived here. An import or a space that moved away keeps its passes: the other server sends those."""
-    return space.archived_at is not None and space.lifecycle_state == space.LifecycleState.ACTIVE
+    """Archived here. Not an import, and not a space that moved to another server: it is still open there. That
+    server does not know these passes, so they stay as they are on the phones until the holder adds a new one."""
+    return (space.archived_at is not None and space.lifecycle_state == space.LifecycleState.ACTIVE
+            and not moved_out(space))
+
+
+def moved_out(space):
+    """A move archives the space and leaves its lifecycle state alone: only the source gate says that it moved."""
+    from apps.tenant_migration.models import SourceMigrationGate
+    gate = getattr(space, "source_migration_gate", None)
+    return gate is not None and gate.state == SourceMigrationGate.State.MIGRATED_OUT
 
 
 def closed_space_q():
     """`space_closed` for the passes of a query."""
-    return Q(makerspace__archived_at__isnull=False, makerspace__lifecycle_state="active")
+    return (Q(makerspace__archived_at__isnull=False, makerspace__lifecycle_state="active")
+            & ~Q(makerspace__source_migration_gate__state="migrated_out"))
 
 
 def pass_content(kind, card):

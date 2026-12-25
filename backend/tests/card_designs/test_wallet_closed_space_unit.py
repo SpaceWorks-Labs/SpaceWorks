@@ -10,13 +10,18 @@ from rest_framework.test import APIRequestFactory
 from apps.card_designs import switches, tokens
 from apps.card_designs.wallet import apple, content, google, push, service, views_apple
 from apps.makerspaces.models import Makerspace
+from apps.tenant_migration.models import SourceMigrationGate
 
 NOW = datetime(2026, 12, 25, 6, tzinfo=timezone.utc)
 FAILED = object()
 
 
-def _space(state="active", archived=False):
-    return Makerspace(pk=1, name="Lab", lifecycle_state=state, archived_at=NOW if archived else None)
+def _space(state="active", archived=False, gate="open"):
+    """`gate` is the only thing that tells a moved space from an archived one: a move archives it as well."""
+    assert state in Makerspace.LifecycleState.values and gate in SourceMigrationGate.State.values
+    space = Makerspace(pk=1, name="Lab", lifecycle_state=state, archived_at=NOW if archived else None)
+    SourceMigrationGate(makerspace=space, state=gate)  # also sets space.source_migration_gate
+    return space
 
 
 @pytest.fixture
@@ -27,12 +32,20 @@ def valid_card(monkeypatch):
     monkeypatch.setattr(tokens, "live", lambda *_args: None)
 
 
-@pytest.mark.parametrize("state, archived, standing", [
-    ("active", False, "valid"), ("active", True, "revoked"), ("suspended", False, "valid"),
-    ("importing", False, "valid"), ("aborted", True, "valid"), ("migrated_out", True, "valid")])
-def test_only_an_archived_space_voids_its_passes(valid_card, state, archived, standing):
-    card = SimpleNamespace(makerspace=_space(state, archived))
+@pytest.mark.parametrize("state, archived, gate, standing", [
+    ("active", False, "open", "valid"), ("active", True, "open", "revoked"), ("suspended", False, "open", "valid"),
+    ("importing", False, "open", "valid"), ("aborted", True, "open", "valid"),
+    ("active", True, "quiesced", "revoked"), ("active", True, "migrated_out", "valid")])
+def test_only_an_archived_space_voids_its_passes(valid_card, state, archived, gate, standing):
+    card = SimpleNamespace(makerspace=_space(state, archived, gate))
     assert content.pass_content("member_card", card)["standing"] == standing
+
+
+def test_an_archived_space_that_never_had_a_source_gate_is_closed(monkeypatch):
+    def none(self, *_args, **_kwargs):
+        raise SourceMigrationGate.DoesNotExist
+    monkeypatch.setattr("django.db.models.query.QuerySet.get", none)
+    assert content.space_closed(Makerspace(pk=1, lifecycle_state="active", archived_at=NOW))
 
 
 def _pass(pk, makerspace, **values):
@@ -93,6 +106,14 @@ def test_the_sweep_leaves_out_spaces_that_wait_and_takes_archived_ones(monkeypat
     assert '"last_updated_at" < ("makerspaces_makerspace"."archived_at")' in where
 
 
+def test_the_queries_leave_out_a_space_that_moved_and_keep_one_without_a_gate():
+    from apps.card_designs.models import WalletPass
+    where = str(WalletPass.objects.filter(content.closed_space_q()).query)
+    gate = '"tenant_migration_sourcemigrationgate"'
+    assert f"LEFT OUTER JOIN {gate}" in where  # an inner join would drop every space without a gate
+    assert f"NOT ({gate}.\"state\" = migrated_out AND {gate}.\"state\" IS NOT NULL)" in where
+
+
 def test_google_saying_the_void_pass_is_gone_ends_the_retries(monkeypatch):
     monkeypatch.setattr(google, "google_for", lambda *_: SimpleNamespace())
     monkeypatch.setattr(google, "_access_token", lambda *_: "token")
@@ -106,7 +127,7 @@ def test_google_saying_the_void_pass_is_gone_ends_the_retries(monkeypatch):
 @pytest.mark.parametrize("space, voided, status, standing", [
     (_space("suspended"), False, 304, None), (_space("suspended"), True, 200, "valid"),
     (_space(archived=True), False, 200, "revoked"), (_space(), False, 200, "valid"),
-    (_space("migrated_out", archived=True), False, 304, None)])
+    (_space(archived=True, gate="migrated_out"), False, 304, None)])
 def test_the_phone_never_gets_a_fresh_valid_pass_of_a_space_that_is_not_open(
         monkeypatch, valid_card, space, voided, status, standing):
     built = []

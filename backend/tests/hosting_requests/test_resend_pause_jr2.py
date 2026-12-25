@@ -42,6 +42,21 @@ def test_the_pause_is_over_after_a_minute_and_is_per_request(sent, monkeypatch):
     assert AuditLog.objects.filter(action="hosting_request.link_resent", target_id=str(row.pk)).count() == 2
 
 
+def test_after_a_failed_mail_the_next_press_sends_again(sent):
+    """r3 F2: the pause protects a link that went out. The mail of the second press is on its way, so a third waits."""
+    from apps.integrations.models_email import EmailLog
+
+    actor, (row, _raw) = superadmin(), public_row(WAITING)
+    workflow.resend_link(actor, row.pk)
+    EmailLog.objects.create(source_kind=notifications.SOURCE_KIND, source_id=row.pk, event="hosting_request_verify",
+                            stream="governance", audience="applicant", connection_kind="platform",
+                            status=EmailLog.Status.FAILED, email_retryable=False)
+    workflow.resend_link(actor, row.pk)
+    assert len(sent) == 2
+    with pytest.raises(HostingRequestConflict):
+        workflow.resend_link(actor, row.pk)
+
+
 def test_the_detail_says_how_the_newest_link_mail_went(monkeypatch):
     from apps.space_controls.views_onboarding import HostingRequestDetailSerializer
 

@@ -70,12 +70,17 @@ def _send(row_id, *, to_email, subject, text_body, event, audience, applicant=Tr
         return "unavailable"
 
 
-def latest_link_delivery(row):
+def link_mails(row):
+    """The mails that carried this applicant's link, newest first."""
     from apps.integrations.models_email import EmailLog
 
     return EmailLog.objects.filter(source_kind=SOURCE_KIND, source_id=row.pk, event__in=LINK_EVENTS).order_by(
         "-created_at", "-pk",
-    ).values_list("status", flat=True).first()
+    )
+
+
+def latest_link_delivery(row):
+    return link_mails(row).values_list("status", flat=True).first()
 
 
 def schedule_verify(row, raw_token):

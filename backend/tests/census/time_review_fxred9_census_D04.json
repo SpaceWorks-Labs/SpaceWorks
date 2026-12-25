@@ -103,8 +103,8 @@
       "reason": "Current boundary expressions: invite_expires_at__lte=now; verification_expires_at__lte=now; timezone.now()"
     },
     "apps/hosting_requests/verification.py::refuse_quick_repeat": {
-      "fingerprint": "b8612a557fa28e79cde32a9e6aa6cbe8db38593ed24f48983a86e47dab9b12d6",
-      "reason": "Current boundary expressions: created_at__gt=timezone.now() - RESEND_PAUSE; timezone.now()"
+      "fingerprint": "3fdad8897c908d3ad7f4663e23c83e5bcbe96ae5b9b1bd0bd9e40a09338316d6",
+      "reason": "Current boundary expressions: created_at__gt=timezone.now() - RESEND_PAUSE; created_at__gte=asked_at; timezone.now()"
     },
     "apps/hosting_requests/verification.py::resend_expired_confirmation": {
       "fingerprint": "1f2f0c0d6fa824d1e713f40d89ae1155e3a25cad5ecfa6fd2bbc4b6cd6be2443",

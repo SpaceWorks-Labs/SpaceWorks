@@ -19,6 +19,7 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceM
 VERIFICATION_TTL = timedelta(hours=48)
 RECOVERY_WINDOW = timedelta(days=7)
 RESEND_PAUSE = timedelta(seconds=60)
+NOT_SENT = ("failed", "skipped")  # EmailLog.Status: refused by the mail server, or email is switched off
 
 
 def rotate_access_token(row, now):
@@ -30,11 +31,18 @@ def rotate_access_token(row, now):
 def refuse_quick_repeat(row):
     """Each new link mails the applicant and ends the one before, so a double press would kill a link just sent.
 
-    The caller holds the row lock, so two presses at once are read one after the other."""
-    if AuditLog.objects.filter(action="hosting_request.link_resent", target_type=row._meta.label_lower,
-                               target_id=str(row.pk), created_at__gt=timezone.now() - RESEND_PAUSE).exists():
-        raise HostingRequestConflict(
-            gettext("A new link was sent less than a minute ago. Wait a minute before sending another."), "link_just_sent")
+    The caller holds the row lock, so two presses at once are read one after the other. A link whose own mail did not
+    leave blocks nothing. An older failed mail does not count: the newest one may still be on its way."""
+    asked_at = AuditLog.objects.filter(
+        action="hosting_request.link_resent", target_type=row._meta.label_lower, target_id=str(row.pk),
+        created_at__gt=timezone.now() - RESEND_PAUSE).order_by("-created_at").values_list("created_at", flat=True).first()
+    if asked_at is None:
+        return
+    delivery = notifications.link_mails(row).filter(created_at__gte=asked_at).values_list("status", flat=True).first()
+    if delivery in NOT_SENT:
+        return
+    raise HostingRequestConflict(
+        gettext("A new link was sent less than a minute ago. Wait a minute before sending another."), "link_just_sent")
 
 
 @transaction.atomic

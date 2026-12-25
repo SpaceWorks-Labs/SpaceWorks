@@ -62,6 +62,9 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
       <p className="text-sm text-muted">{t`Panel members see only this stage's review workspace and their own assignments.`}</p>
       {[...people].map(([id, label]) => <label key={id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="checkbox" checked={chosen.includes(id)} onChange={e => toggle(id, e.target.checked)} />{label}</label>)}
+      {grants.data ? people.size ? null : <p className="text-sm text-muted">{t`Nobody is on the event team yet. Add a reviewer here.`}</p>
+        : grants.error ? <ErrorBlock error={grants.error} resource={t`The event team`} onRetry={() => void grants.refetch()} />
+        : <p className="text-sm text-muted">{t`The list of reviewers is not loaded yet.`}</p>}
       <div className="flex flex-wrap items-end gap-2">
         <SpaceMemberPicker eventId={eventId} label={t`Add a reviewer`} value={null} onChange={person => { if (!person) return;
           setAdded(new Map([...added, [person.id, person.label]])); if (!chosen.includes(person.id)) setChosen([...chosen, person.id]); }} />

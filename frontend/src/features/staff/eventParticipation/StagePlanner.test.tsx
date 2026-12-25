@@ -18,6 +18,8 @@ function show() {
   render(<QueryClientProvider client={client}><StagePlanner eventId={3} stage={stage} /></QueryClientProvider>);
 }
 
+/** Everything else the planner reads is empty, in the shape the server uses. */
+const nothing = (path: unknown) => String(path).includes("staff-grants") ? { count: 0, next: null, results: [] } : [];
 beforeEach(() => { request.mockReset(); });
 
 it("offers a reviewer who is on the second page of the event team (screens-03-r2b F1)", async () => {
@@ -39,7 +41,7 @@ it("handles panel 404 not_found without identifying an unavailable account", asy
   request.mockImplementation(async path => {
     if (path === `${base}/panel/`) throw new StructuredApiError(404, { code: "not_found", detail: "Not found." });
     if (String(path).includes("eligible-members")) return { results: [{ member_id: 42, display_name: "Asha Rao" }] };
-    return [];
+    return nothing(path);
   });
   show();
   fireEvent.change(screen.getByLabelText("Add a reviewer"), { target: { value: "Asha" } });
@@ -56,7 +58,7 @@ it("clears the displayed assignment plan on 409 plan_changed and allows a fresh 
     if (path === `${base}/assignment-apply/`) throw new StructuredApiError(409, { code: "plan_changed", detail: "Conflict." });
     if (path === `${base}/assignment-preview/`) return { seed: "seed", strategy: "balanced", fingerprint: "first",
       applications: 1, pairs: [{ application_id: 4, reviewer_id: 42 }], deficits: [] };
-    return [];
+    return nothing(path);
   });
   show();
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
@@ -73,7 +75,7 @@ it("asks before moving applications, and a failed release repeats only the relea
     if (path === `${base}/progress/`) return [{ application_id: 4, version: 7, alias: "Applicant 4A", reviews: 2, needed: 2, average: null }];
     if (String(path).endsWith("/application-decisions/stage/")) return { id: 31, version: 1 };
     if (String(path).endsWith("/application-decisions/release/") && refuse) { refuse = false; throw new StructuredApiError(503, { detail: "Busy." }); }
-    return [];
+    return nothing(path);
   });
   show();
   fireEvent.click(await screen.findByRole("checkbox", { name: "Applicant 4A" }));
@@ -89,8 +91,25 @@ it("asks before moving applications, and a failed release repeats only the relea
 });
 
 it("a failed progress list says so instead of staying empty (screens-03 F27)", async () => {
-  request.mockImplementation(async path => { if (path === `${base}/progress/`) throw new StructuredApiError(500, { detail: "Progress could not be read." }); return []; });
+  request.mockImplementation(async path => { if (path === `${base}/progress/`) throw new StructuredApiError(500, { detail: "Progress could not be read." }); return nothing(path); });
   show();
   expect(await screen.findByText("Progress could not be read.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+it("tells a team that is not loaded yet, or cannot be loaded, from an empty one (screens-03-r3 F5)", async () => {
+  let answer: (value: unknown) => void = () => undefined; let first = true;
+  request.mockImplementation(async path => {
+    if (!String(path).includes("staff-grants")) return [];
+    if (first) { first = false; await new Promise(resolve => { answer = resolve; }); throw new StructuredApiError(500, { detail: "The team could not be read." }); }
+    return { count: 0, next: null, results: [] };
+  });
+  show();
+  expect(screen.getByText("The list of reviewers is not loaded yet.")).toBeVisible();
+  expect(screen.queryByText("Nobody is on the event team yet. Add a reviewer here.")).toBeNull();
+  await waitFor(() => expect(first).toBe(false));
+  answer(null);
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Nobody is on the event team yet. Add a reviewer here.")).toBeVisible();
+  expect(screen.queryByText("The list of reviewers is not loaded yet.")).toBeNull();
 });

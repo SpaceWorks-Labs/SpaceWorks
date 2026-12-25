@@ -176,6 +176,9 @@ EXEMPTIONS = {
     ("forms_quiz/views_staff.py", "QuizListView.get"),
     # Machine access callers supply a scoped space. The nested lookup retires quizzes only.
     ("machines/access_grants.py", "passing_quiz_ids"),
+    # The QUIZ's own `archived_at`: a retired test cannot be taken any more, so the refusal says so. Its only caller
+    # finds the machine through `servable_queryset` first.
+    ("machines/access_grants.py", "quiz_offer"),
     ("groupings/assign.py", "_live_value"),
     ("groupings/assign.py", "apply_request_values"),
     ("groupings/assign.py", "clean_join_values"),

@@ -59,7 +59,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.events.services_images.remove_image": "Called by the tenant-resolved event image route.",
     "apps.makerspaces.member_card_storage.presign_photo": "Called only by the tenant-resolved member-card photo route.",
     "apps.makerspaces.member_card_storage.finalize_photo": "Called only by the tenant-resolved member-card photo route.",
-    "apps.makerspaces.membership_renewal_conditions.presign_photo": "Called only by the tenant-resolved member renewal photo route (own_membership resolves the space).",
+    "apps.makerspaces.membership_renewal_photo.presign_photo": "Called only by the tenant-resolved member renewal photo route (own_active_membership resolves the space).",
     "apps.card_designs.font_fetch.fetch_family": (
         "Platform card-font library: writes only shared font objects and CardFont rows, never tenant data."
     ),

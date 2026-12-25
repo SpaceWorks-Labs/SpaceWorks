@@ -13,7 +13,8 @@ class _User:
 
 def test_one_locale_never_loads_the_recipient():
     loader = mock.Mock()
-    assert lr.locale_for(user=loader) == "en"
+    with mock.patch.object(lr, "supported_codes", return_value=("en",)):
+        assert lr.locale_for(user=loader) == "en"
     loader.assert_not_called()
 
 

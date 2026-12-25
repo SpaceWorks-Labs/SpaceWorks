@@ -20,15 +20,17 @@ class _Space:
 
 
 def test_registry():
-    assert supported_codes() == ("en",)
-    assert locale_list_payload() == [{"code": "en", "label": "English"}]
+    assert supported_codes() == ("en", "de")
+    assert locale_list_payload() == [{"code": "en", "label": "English"}, {"code": "de", "label": "Deutsch"}]
     for value in ("en", "EN", "en-US", "en_gb", " en "):
         assert canonicalize(value) == "en"
     for value in ("", None, "fr", "en,fr", "e", "123", "en-"):
         assert canonicalize(value) is None
 
 
-def test_source_precedence_even_with_one_locale():
+def test_source_precedence_even_with_one_locale(monkeypatch):
+    real = lr.canonicalize  # a deployment that has only English, whatever the registry ships
+    monkeypatch.setattr(lr, "canonicalize", lambda value: "en" if real(value) == "en" else None)
     assert lr.resolve(explicit="en", user=_User("en"), makerspace=_Space(), ambient="en") == ("en", lr.EXPLICIT)
     assert lr.resolve(user=_User("en"), makerspace=_Space(), ambient="en") == ("en", lr.USER)
     assert lr.resolve(user=_User(None), makerspace=_Space(), ambient="en") == ("en", lr.MAKERSPACE)
@@ -60,10 +62,9 @@ def test_makerspace_replaces_only_ambient_or_system():
     translation.deactivate()
 
 
-@pytest.mark.django_db
-def test_makerspace_id_costs_no_query_on_one_locale(django_assert_num_queries):
-    with django_assert_num_queries(0):
-        assert lr.makerspace_default(123) == "en"
+def test_makerspace_id_costs_no_query_on_one_locale(monkeypatch):
+    monkeypatch.setattr(lr, "supported_codes", lambda: ("en",))
+    assert lr.makerspace_default(123) == "en"  # no database here: a query would raise
 
 
 def test_background_override_restores():

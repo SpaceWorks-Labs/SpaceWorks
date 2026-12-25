@@ -61,6 +61,17 @@ describe('finalists (F4, F16, F30)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Advance these finalists' }));
     await waitFor(() => expect(writes()[0]?.body).toMatchObject({ snapshot_ids: [102], fingerprint: 'fp' }));
   });
+  it('r4 F6: an emptied count names only the box, not its hint', () => {
+    answer(() => page([]));
+    render(wrap(<FinalistsPanel scope={scope} rounds={[round({}), round({ id: 2, key: 'final', state: 'draft', version: 1, rows: [] })]} />));
+    fireEvent.change(screen.getByLabelText('From finalized round'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Into draft round'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('How many advance'), { target: { value: '' } });
+    const preview = screen.getByRole('button', { name: 'Preview finalists' });
+    fireEvent.click(preview);
+    expect(preview).toHaveAccessibleDescription('Fill in "How many advance" before saving.');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Fill in "How many advance" before saving\.$/);
+  });
   it('asks before the finalists become public', async () => {
     answer((_path, writing) => writing ? { id: 9 } : page([{ id: 9, target_round_id: 2, current: true, published_at: null, allowed_actions: ['publish'],
       finalists: [{ snapshot_id: 101, title: 'Solar Kettle', source_rank: 1 }] }]));

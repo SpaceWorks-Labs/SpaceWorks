@@ -77,15 +77,22 @@ def pass_occurrences(space, order_ids):
 def pinned_refunds(space, refund_ids=None):
     """`{refund_id: [(event_id, due_amount), ...]}`: this space's pass dues that name one occurrence, per refund."""
     from apps.events.models import EventOrder, EventOrderDue
+    from apps.payments.models import Payment, RefundCase
 
-    rows = EventOrderDue.objects.filter(
-        makerspace=space, order__makerspace=space, order__kind=EventOrder.Kind.PASS, event__makerspace=space,
-        refund_case__payment__makerspace=space, refund_case__refund__isnull=False)
+    from .refund_case_dues import case_dues
+
+    cases = RefundCase.objects.filter(
+        payment__makerspace=space, payment__subject_type=Payment.SubjectType.EVENT_ORDER, refund__isnull=False)
     if refund_ids is not None:
-        rows = rows.filter(refund_case__refund_id__in=set(refund_ids))
+        cases = cases.filter(refund_id__in=set(refund_ids))
+    cases = list(cases.prefetch_related("event_order_dues"))
+    refund_of = {due.pk: case.refund_id for case in cases for due in case_dues(case, cases)}
+    rows = EventOrderDue.objects.filter(
+        pk__in=refund_of, makerspace=space, order__makerspace=space, order__kind=EventOrder.Kind.PASS,
+        event__makerspace=space)
     pinned = {}
-    for refund_id, event_id, amount in rows.order_by("pk").values_list("refund_case__refund_id", "event_id", "amount"):
-        pinned.setdefault(refund_id, []).append((event_id, amount))
+    for due_id, event_id, amount in rows.order_by("pk").values_list("pk", "event_id", "amount"):
+        pinned.setdefault(refund_of[due_id], []).append((event_id, amount))
     return pinned
 
 

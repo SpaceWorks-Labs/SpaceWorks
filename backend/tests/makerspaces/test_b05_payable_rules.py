@@ -7,12 +7,17 @@ import pytest
 
 from apps.makerspaces import membership_admission_payments as admission
 from apps.makerspaces import membership_plan_promise as promise
-from apps.payments import checkout_subject, debits, gateway_poll, resolution, stripe_client
+from apps.payments import checkout_coordination, checkout_subject, debits, gateway_poll, resolution, stripe_client
 from apps.payments.models import Payment
 from apps.payments_rail import provider_poll
 
 RAISED = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
 END = datetime(2027, 1, 16, tzinfo=timezone.utc)  # end of the 14th day after
+
+
+@pytest.fixture(autouse=True)
+def _no_offline_decision_open(monkeypatch):
+    monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: False)
 
 
 def _payment(**values):
@@ -41,6 +46,15 @@ def test_there_is_one_payable_until(mode, expires, until):
 def test_an_unpaid_application_waits_a_week_page_or_not(monkeypatch, after, kept):
     monkeypatch.setattr(debits, "pending", lambda _payment: False)
     assert admission._keep_for_payer(_row(), _payment(), END + after) is kept
+
+
+def test_a_claim_or_proposal_staff_have_not_decided_keeps_the_application_until_they_do(monkeypatch):
+    monkeypatch.setattr(debits, "pending", lambda _payment: False)
+    later = END + timedelta(days=90)
+    monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: True)
+    assert admission._keep_for_payer(_row(), _payment(), later)
+    monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: False)  # rejected
+    assert not admission._keep_for_payer(_row(), _payment(), later)
 
 
 def test_a_running_debit_is_kept_and_refuses_a_second_payment(monkeypatch):

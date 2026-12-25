@@ -11,6 +11,7 @@ from apps.payments import gateway_poll
 from apps.payments.checkout_subject import PaymentPlanClosed
 from apps.payments.debits import record_started
 from apps.payments.models import Payment
+from apps.payments.offline_claims import confirm_claim, reject_claim, submit_claim
 from apps.payments.providers.base import WebhookEvent
 from apps.payments.reconciliation import mark_offline
 from apps.payments.services_webhooks import apply_razorpay_webhook_event, apply_webhook_event
@@ -98,3 +99,24 @@ def test_after_the_week_an_unpaid_application_is_cancelled(monkeypatch):
     MembershipRequest.objects.filter(pk=row.pk).update(expires_at=end)
     sweep_admissions(now=end + timedelta(days=7, seconds=1))
     assert MembershipRequest.objects.get(pk=row.pk).state == "expired"
+
+
+@pytest.mark.parametrize("decision", ["confirm", "reject"])
+def test_an_i_paid_claim_keeps_the_application_until_staff_decide(monkeypatch, decision):
+    space, applicant, row = _charged_then_closed()
+    payment = Payment.objects.get(pk=row.admission_payment_id)
+    manager = MakerspaceMembership.objects.get(makerspace=space, user__username="manager").user
+    end = deadline(payment)
+    claim = submit_claim(payment, claimant=applicant, reference="UTR-B05-1", paid_on=timezone.localdate())
+    later = end + timedelta(days=60)
+    MembershipRequest.objects.filter(pk=row.pk).update(expires_at=end)
+    monkeypatch.setattr(timezone, "now", lambda: later)
+    sweep_admissions(now=later)
+    assert MembershipRequest.objects.get(pk=row.pk).state == "awaiting_payment"
+    if decision == "confirm":
+        confirm_claim(actor=manager, makerspace_id=space.pk, claim_id=claim.pk)
+        assert MakerspaceMembership.objects.filter(makerspace=space, user=applicant, status="active").exists()
+    else:
+        reject_claim(actor=manager, makerspace_id=space.pk, claim_id=claim.pk)
+        sweep_admissions(now=later)
+        assert MembershipRequest.objects.get(pk=row.pk).state == "expired"

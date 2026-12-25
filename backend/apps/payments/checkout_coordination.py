@@ -81,6 +81,19 @@ def settlement_in_progress(payment):
     )
 
 
+def settlement_pending_ids(makerspace_id):
+    """`settlement_in_progress` for a whole space: the charges staff still have to decide."""
+    from apps.payments.models import PaymentClaim, SettlementConfirmation
+
+    return [
+        *PaymentClaim.objects.filter(payment__makerspace_id=makerspace_id, status__in=PaymentClaim.OPEN_STATUSES)
+        .values_list("payment_id", flat=True),
+        *SettlementConfirmation.objects.filter(
+            payment__makerspace_id=makerspace_id, status=SettlementConfirmation.Status.AWAITING)
+        .values_list("payment_id", flat=True),
+    ]
+
+
 def create_checkout(payment):
     """Schedule checkout creation; Stripe failure is deliberately never caller-visible."""
     transaction.on_commit(

@@ -150,13 +150,15 @@ def unpayable_admissions(makerspace_id):
 def unpaid_admissions(plan):
     """Approved applications on a closed `plan` that were charged and have not paid yet."""
     from apps.makerspaces.models import MembershipRequest
+    from apps.payments.checkout_coordination import settlement_pending_ids
 
     if plan.join_mode != "closed":
         return MembershipRequest.objects.none()
     return MembershipRequest.objects.filter(
         makerspace_id=plan.makerspace_id, selected_plan=plan, state="awaiting_payment",
         admission_payment__status="pending",
-    ).exclude(admission_payment_id__in=debits.pending_ids(plan.makerspace_id))
+    ).exclude(admission_payment_id__in=debits.pending_ids(plan.makerspace_id)
+    ).exclude(admission_payment_id__in=settlement_pending_ids(plan.makerspace_id))
 
 
 def tell_unpaid_admissions(plan):

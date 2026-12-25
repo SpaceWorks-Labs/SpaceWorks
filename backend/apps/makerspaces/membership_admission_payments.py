@@ -193,14 +193,16 @@ def notify_refund_due(payment):
 
 
 def _keep_for_payer(row, payment, now):
-    """An unpaid application is not cancelled under a running debit, nor until a week after its time
+    """An unpaid application is not cancelled under a running debit, nor while staff are deciding an
+    offline payment of it (their confirmation or rejection ends that), nor until a week after its time
     to pay is over, so that money committed in time can still be recorded (decision 2333)."""
     from apps.makerspaces.membership_plan_promise import payable_until
     from apps.payments import debits
+    from apps.payments.checkout_coordination import settlement_in_progress
 
     if payment.status != Payment.Status.PENDING:
         return False
-    if debits.pending(payment):
+    if debits.pending(payment) or settlement_in_progress(payment):
         return True
     end = payable_until(row, payment)
     if now < end and row.expires_at < end:  # also gives applications open at the update the longer expiry

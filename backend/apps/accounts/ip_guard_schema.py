@@ -29,8 +29,8 @@ IP_TEXT = ("`ip_blocked`: a platform deny rule or an automatic block (many accou
 CAPTCHA_TEXT = ("`captcha_required` / `captcha_failed`: Cloudflare Turnstile is on for this request and "
                 "needs a token in the `X-Turnstile-Token` header (after failed sign-ins, a space's "
                 "`always` setting, or instead of an automatic block).")
-LARGE_TEXT = ("`payload_too_large`: the JSON body is over 16 KB (128 KB for the device sign-in, which carries an "
-              "attestation proof).")
+LARGE_TEXT = ("`payload_too_large`: the JSON body is over 16 KB (128 KB where a phone app sends its attestation "
+              "proof along: device sign-in, phone sign-in and account restore by phone).")
 MEDIA_TEXT = "`unsupported_media_type`: the body is neither `application/json` nor a form."
 BREACH_TEXT = "`code: password_breached`: the new password appears in a known data breach."
 PASSWORD_ROUTES = ("auth-member-sign-up", "auth-change-password", "auth-reset-password",

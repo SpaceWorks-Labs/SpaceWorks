@@ -52,7 +52,8 @@ class ClientSource:
 
 
 def hmac_key(kind, value):
-    return salted_hmac(f"{_KEY_SALT}:{kind}", str(value), algorithm="sha256").hexdigest()
+    # Half of a surrogate pair cannot be encoded; it is counted as "?" and refused by the route (aud-security r4 R2).
+    return salted_hmac(f"{_KEY_SALT}:{kind}", str(value).encode("utf-8", "replace"), algorithm="sha256").hexdigest()
 
 
 def network_for(address):

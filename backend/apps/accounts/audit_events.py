@@ -15,7 +15,7 @@ def fingerprint(value):
         return ""
     return hmac.new(
         settings.SECRET_KEY.encode("utf-8"),
-        value.encode("utf-8"),
+        value.encode("utf-8", "replace"),  # a typed name may hold half of a surrogate pair
         hashlib.sha256,
     ).hexdigest()
 

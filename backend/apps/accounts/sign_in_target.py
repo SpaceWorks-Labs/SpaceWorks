@@ -18,8 +18,9 @@ from rest_framework.parsers import JSONParser
 
 logger = logging.getLogger(__name__)
 _BODY_LIMIT = 16 * 1024
-#: A phone app sends its attestation proof along: up to 64 KB of text by the documented contract.
-_BODY_LIMITS = {"device-login": 128 * 1024}
+_PROOF_BODY_LIMIT = 128 * 1024
+#: Routes where a phone app sends its attestation proof along: up to 64 KB of text by the documented contract.
+PROOF_ROUTES = frozenset({"device-login", "auth-phone-login-confirm", "auth-account-restore-phone"})
 _FORMS = frozenset({"application/x-www-form-urlencoded", "multipart/form-data"})
 CONTROL_LOGIN = "admin:login"  # a Django page: it reads the form and never JSON
 TOO_LARGE, UNSUPPORTED = 413, 415
@@ -49,7 +50,7 @@ def _length(request):
 
 
 def _too_large(request):
-    return _length(request) > _BODY_LIMITS.get(_route(request), _BODY_LIMIT)
+    return _length(request) > (_PROOF_BODY_LIMIT if _route(request) in PROOF_ROUTES else _BODY_LIMIT)
 
 
 def refusal(request):
@@ -82,6 +83,11 @@ def _text(value):
     return str(value)
 
 
+def impossible(name):
+    """True for text no account can be named: a NUL, or half of a surrogate pair. The route answers 400 to it."""
+    return any(letter == "\0" or "\ud800" <= letter <= "\udfff" for letter in name)
+
+
 def field_for(request):
     """The one body field this route signs in with, or ``""`` when its body names no account."""
     return FIELD_BY_ROUTE.get(_route(request), "")
@@ -97,7 +103,7 @@ def account_for(payload, request):
     """The one account this route would work on for this body, or None. Never raises into the door that asked."""
     field = field_for(request)
     value = _text(payload.get(field)) if field else ""
-    if not value.strip():
+    if not value.strip() or impossible(value):
         return None
     try:
         return _LOOKUPS[field](value.strip(), payload, request) if field in _LOOKUPS else None

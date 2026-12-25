@@ -122,6 +122,8 @@ class SecretGuessThrottle(BaseThrottle):
         account = sign_in_target.account_for(data, request)
         named = account.username if account is not None else sign_in_target.identifier_in(data, request)
         refused = exhausted(DOOR, named) or (network_spent(request) and not solved_captcha(request))
+        if not refused and sign_in_target.impossible(named):
+            record(request, named, DOOR)  # the route refuses it before anything is guessed, so nobody else counts it
         return not refused or ip_guard.remembered_for(request, account)
 
     def wait(self):

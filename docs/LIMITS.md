@@ -233,7 +233,8 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `MAX_SPACES` | `20` | fixed / see setting | `backend/apps/accounts/channel_activity.py:25` |
 | `COOKIE_MAX_AGE` | `400 * 86400` | fixed / see setting | `backend/apps/accounts/device_memory.py:30` |
 | `DEVICE_FAILURE_LIMIT` | `10` | fixed / see setting | `backend/apps/accounts/ip_guard.py:34` |
-| `_BODY_LIMIT` | `16 * 1024` | fixed / see setting | `backend/apps/accounts/ip_guard_middleware.py:37` |
+| `_BODY_LIMIT` | `16 * 1024` | fixed / see setting | `backend/apps/accounts/sign_in_target.py:20` |
+| `_PROOF_BODY_LIMIT` (sign-in routes that carry an attestation proof) | `128 * 1024` | fixed / see setting | `backend/apps/accounts/sign_in_target.py:21` |
 | `MAX_RESENDS` | `2` | fixed / see setting | `backend/apps/accounts/login_code_flow.py:22` |
 | `MAX_ATTEMPTS` | `5` | fixed / see setting | `backend/apps/accounts/login_codes.py:18` |
 | `STAFF_SESSION_MAX_HOURS` | `SecuritySetting('security.staff_session_max_hours', 'Staff session length (hours)', INT, 168, lower_is_stricter, storage=POLICY, scope=STAFF_STRICTEST, minimum=1, maximum=720, description='Staff sign in again after this long, however active they are.')` | fixed / see setting | `backend/apps/accounts/login_security_settings.py:70` |

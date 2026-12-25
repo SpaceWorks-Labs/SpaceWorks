@@ -8,6 +8,7 @@ vi.mock("./BookingSpaceImage", () => ({ BookingSpaceImage: () => null }));
 vi.mock("./pricing/PriceOverrideCard", () => ({ PriceOverrideCard: () => null }));
 vi.mock("../forms/CustomFormBuilder", () => ({ CustomFormBuilder: () => null }));
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { BookingSpaceSettings } from "./BookingSpaceSettings";
 import { useBookableSpace, type BookableSpace } from "./bookingsApi";
 import { renderStaffPanel } from "./staffPanelTestkit";
@@ -61,7 +62,27 @@ it.each(people)("screens-01a-r2 F2: a %s sends only the field they changed", asy
   fireEvent.change(description(), { target: { value: "New" } });
   fireEvent.click(screen.getByRole("button", { name: saveButton[who] }));
   await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
-  expect(mutate.mock.calls[0][0]).toEqual({ description: "New" });
+  expect(mutate.mock.calls[0][0]).toEqual({ description: "New", expected_updated_at: "2" });
+});
+
+it("screens-04-r3: a save the server refuses as older than the record is read, compared and sent once more", async () => {
+  stored({ updated_at: "2" });
+  const reset = vi.fn();
+  renderStaffPanel(<BookingSpaceSettings makerspaceId={2} space={space} access={{ manager: false, edit: true } as never}
+    update={{ mutate, reset, isPending: false, error: null } as never} />);
+  fireEvent.change(description(), { target: { value: "New" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  const stale = new StructuredApiError(409, { code: "stale_version", detail: "x" });
+  stored({ location: "Floor 9", updated_at: "3" });
+  act(() => mutate.mock.calls[0][1].onError(stale));
+  await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2));
+  expect(mutate.mock.calls[1][0]).toEqual({ description: "New", expected_updated_at: "3" });
+  // The same field this time: nothing more is sent.
+  stored({ description: "Their text", updated_at: "4" });
+  act(() => mutate.mock.calls[1][1].onError(stale));
+  await new Promise(done => setTimeout(done, 20));
+  expect(mutate).toHaveBeenCalledTimes(2);
 });
 
 it.each(people)("screens-01a-r2 F2: a %s is asked before a colleague's change to the same field is replaced", async (who, manager) => {
@@ -80,7 +101,7 @@ it.each(people)("screens-01a-r2 F2: a %s is asked before a colleague's change to
   expect(description()).toHaveValue("New");
   fireEvent.click(screen.getByRole("button", { name: saveButton[who] }));
   await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
-  expect(mutate.mock.calls[0][0]).toEqual({ description: "New" });
+  expect(mutate.mock.calls[0][0]).toMatchObject({ description: "New" });
 });
 
 it("screens-01a-r2 F6: the descriptive fields are closed while their save runs", () => {

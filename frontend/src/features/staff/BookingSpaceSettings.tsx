@@ -7,6 +7,7 @@ import { BookingCloneControl } from "./BookingCloneControl";
 import { BookingDetailsEditor } from "./BookingDetailsEditor";
 import { BookingStaffAccess } from "./BookingStaffAccess";
 import { BookingSpaceImage } from "./BookingSpaceImage";
+import { StructuredApiError } from "../../lib/api/errors";
 import { PriceOverrideCard } from "./pricing/PriceOverrideCard";
 import { usePriceDropCheck } from "./priceDrop/usePriceDropCheck";
 import type { bookingAccess } from "./bookingStaffPermissions";
@@ -29,20 +30,27 @@ export function BookingSpaceSettings({ makerspaceId, space, access, update }: {
   const client = useQueryClient();
   const [checking, setChecking] = useState(false);
   // screens-01a-r2 F2: a colleague may have saved the same field since this page loaded. Read the record once more; if
-  // they did, the form shows its "changed elsewhere" note and the next Save is the person's own decision.
-  const colleagueChanged = async (payload: Partial<BookableSpacePayload>) => {
+  // they did, the form shows its "changed elsewhere" note and the next Save is the person's own decision (null).
+  const readVersion = async (payload: Partial<BookableSpacePayload>) => {
     setChecking(true);
     try {
       const latest = await client.fetchQuery({ ...bookableSpaceQuery(space.id), staleTime: 0, retry: false });
       const differs = (key: keyof BookableSpacePayload) => JSON.stringify(latest[key] ?? null) !== JSON.stringify(space[key] ?? null)
         && JSON.stringify(latest[key] ?? null) !== JSON.stringify(payload[key] ?? null);
-      return latest.id === space.id && latest.updated_at !== space.updated_at && (Object.keys(payload) as (keyof BookableSpacePayload)[]).some(differs);
-    } catch { return false; // the save itself reports what is wrong
+      const clash = latest.id === space.id && latest.updated_at !== space.updated_at && (Object.keys(payload) as (keyof BookableSpacePayload)[]).some(differs);
+      return clash ? null : latest.updated_at;
+    } catch { return space.updated_at; // the save itself reports what is wrong
     } finally { setChecking(false); }
   };
-  const save = async (payload: Partial<BookableSpacePayload>) => {
-    if (await colleagueChanged(payload)) return;
-    update.mutate(payload, { onSuccess: () => setSaves((count) => count + 1) });
+  // The server refuses a save that is older than the record (screens-04-r3), so a change between that read and this
+  // save is read and compared once more.
+  const save = async (payload: Partial<BookableSpacePayload>, again = true) => {
+    const version = await readVersion(payload);
+    if (version === null) return;
+    update.mutate({ ...payload, expected_updated_at: version }, {
+      onSuccess: () => setSaves((count) => count + 1),
+      onError: failure => { if (again && failure instanceof StructuredApiError && failure.code === "stale_version") { update.reset(); void save(payload, false); } },
+    });
   };
   const saveSettings = async (payload: Partial<BookableSpacePayload>) => {
     const cheaper = payload.payment_amount !== undefined && Number(payload.payment_amount) < Number(space.payment_amount);

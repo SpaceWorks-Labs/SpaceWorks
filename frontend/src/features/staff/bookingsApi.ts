@@ -201,7 +201,7 @@ export function useCreateBookableSpace(makerspaceId: number) {
 export function useUpdateBookableSpace(makerspaceId: number, spaceId: number) {
   const invalidate = useSpaceInvalidation(makerspaceId, spaceId);
   return useMutation({
-    mutationFn: (payload: Partial<BookableSpacePayload>) => staffRequest<BookableSpace>(
+    mutationFn: (payload: Partial<BookableSpacePayload> & { expected_updated_at?: string }) => staffRequest<BookableSpace>(
       staffPath(SPACE_DETAIL_PATH, { id: spaceId }),
       { method: "PATCH", body: JSON.stringify(payload) },
     ),

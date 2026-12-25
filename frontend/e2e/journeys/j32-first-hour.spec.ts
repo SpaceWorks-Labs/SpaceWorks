@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { watchConsoleMail } from "../consoleMail";
-import { EVIDENCE_FIXTURE } from "../helpers";
+import { EVIDENCE_FIXTURE, ownText } from "../helpers";
 import { StaffApi, publishedEvent, staffConsole, uiSignIn, unique } from "../r2";
 import { DESK, newPerson, newProduct, platformApi } from "./support-a";
 import { codeIn, confirmIdentity, newVisitorAccount, ownSpace, platformConsole, PLATFORM, pressSwitch, requireLocalStack } from "./support-b";
@@ -11,7 +11,7 @@ import { codeIn, confirmIdentity, newVisitorAccount, ownSpace, platformConsole, 
 
 test.setTimeout(300_000);
 test.use({ viewport: DESK });
-type Setup = { logo_set: boolean; hours_set: boolean; staff_invited: boolean; modules_chosen: boolean };
+type Setup = { profile_set: boolean; contact_email_set: boolean; logo_set: boolean; hours_set: boolean; staff_invited: boolean; modules_chosen: boolean };
 
 test("a new owner accepts the mailed invitation and the guided setup takes them through the first hour", async ({ page, request }) => {
   requireLocalStack();
@@ -42,11 +42,16 @@ test("a new owner accepts the mailed invitation and the guided setup takes them 
   await test.step("the guided setup opens by itself, because nothing is set up yet", async () => {
     await expect.soft(wizard, "the owner's own invitation is not a step the owner has done").toBeVisible({ timeout: 20_000 });
     if (!(await wizard.isVisible())) await card.getByRole("button", { name: "Start guided setup" }).click();
-    await expect(wizard.getByText("Step 1 of 5")).toBeVisible();
+    await expect(ownText(wizard, "Step 1 of 6")).toBeVisible();
   });
 
-  await test.step("name and logo; closing half way keeps the place", async () => {
+  await test.step("name, place and logo; closing half way keeps the place", async () => {
     await wizard.getByLabel("Space name").fill(renamed);
+    await wizard.getByRole("button", { name: "Save and continue" }).click();
+    await expect(wizard.getByRole("heading", { name: "Location, time zone, currency and contact email" })).toBeVisible({ timeout: 15_000 });
+    await expect(wizard.getByLabel("Currency", { exact: true })).toHaveValue(/^[A-Z]{3}$/, { timeout: 15_000 });
+    await wizard.getByLabel("Address", { exact: true }).fill("1 Journey Lane");
+    await wizard.getByLabel("Contact email (recommended)").fill(owner.account.email);
     await wizard.getByRole("button", { name: "Save and continue" }).click();
     await expect(wizard.getByRole("heading", { name: "Add your logo" })).toBeVisible({ timeout: 15_000 });
     await wizard.getByLabel("Logo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
@@ -61,6 +66,7 @@ test("a new owner accepts the mailed invitation and the guided setup takes them 
     await expect(wizard, "it does not force itself on somebody who left").toBeHidden();
   });
   const done = async () => Number((await card.getByRole("heading").first().innerText()).match(/(\d+) of \d+ done/)?.[1]);
+  await expect.poll(done, { message: "the card has counted the steps" }).toBeGreaterThanOrEqual(0);
   const before = await done();
 
   await test.step("the rest: hours, areas, a colleague", async () => {
@@ -68,20 +74,21 @@ test("a new owner accepts the mailed invitation and the guided setup takes them 
     await expect(wizard.getByRole("heading", { name: "Set your opening hours" })).toBeVisible();
     await wizard.getByRole("button", { name: "Save and continue" }).click();
     await expect(wizard.getByRole("heading", { name: "Choose what your space runs" })).toBeVisible({ timeout: 15_000 });
-    await wizard.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(wizard.getByRole("heading", { name: "Invite your staff" })).toBeVisible();
+    await expect(wizard.getByRole("checkbox", { name: /^Inventory and lending/ })).toBeVisible({ timeout: 15_000 });
+    await wizard.getByRole("button", { name: "Save and continue" }).click();
+    await expect(wizard.getByRole("heading", { name: "Invite your staff" })).toBeVisible({ timeout: 15_000 });
     const colleague = `${unique("helper").toLowerCase().replace(/[^a-z0-9]/g, "")}@e2e.local`;
     await wizard.getByLabel("Their email").fill(colleague);
-    await expect(wizard.getByText(/This invitation isn't sent yet\./)).toBeVisible();
+    await expect(ownText(wizard, /This invitation isn't sent yet\./)).toBeVisible();
     await wizard.getByRole("checkbox", { name: "Inventory Manager" }).check();
     const mail = watchConsoleMail(colleague, `Staff invitation to ${renamed}`);
     await wizard.getByRole("button", { name: "Send invitation" }).click();
-    await expect(wizard.getByText(`Invited so far: ${colleague}`)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(wizard, `Invited so far: ${colleague}`)).toBeVisible({ timeout: 15_000 });
     expect(await mail.link("/staff-invitations/accept")).toContain("token=");
     await wizard.getByRole("button", { name: "Finish" }).click();
     await expect(wizard).toBeHidden();
     await expect.poll(done, { message: "the card counts what was really done" }).toBeGreaterThan(before);
-    expect(await setup(space)).toMatchObject({ logo_set: true, hours_set: true, staff_invited: true });
+    expect(await setup(space)).toMatchObject({ profile_set: true, contact_email_set: true, logo_set: true, hours_set: true, staff_invited: true, modules_chosen: true });
     expect((await space.get<{ name: string }>(`/admin/makerspaces/${made.id}`)).name).toBe(renamed);
   });
 });
@@ -110,11 +117,11 @@ test("areas are switched on and off with what depends on them named first; the p
   await test.step("a needed area names what goes with it, and Cancel changes nothing", async () => {
     for (const [key, label, needs] of [["machines", "Machines", "Machine service"], ["member_accounts", "Member accounts", "Membership"]]) {
       await page.getByLabel("Search areas and features").fill(key);
-      const control = page.getByRole("switch", { name: label, exact: true });
+      const control = page.getByRole("switch", { name: label, exact: true }).first();
       await control.click();
       const dialog = page.getByRole("dialog", { name: `Switch off ${label}?` });
-      await expect(dialog.getByText(`${needs} (needs ${label})`)).toBeVisible();
-      await expect(dialog.getByText(/Nothing is deleted\./)).toBeVisible();
+      await expect(ownText(dialog, `${needs} (needs ${label})`)).toBeVisible();
+      await expect(ownText(dialog, /Nothing is deleted\./)).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
       await expect(control).toBeChecked();

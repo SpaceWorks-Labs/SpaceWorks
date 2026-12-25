@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } fr
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { API_URL } from "../helpers";
+import { API_URL, ownText } from "../helpers";
 import { StaffApi, staffConsole, unique } from "../r2";
 import { DESK, expectOff } from "./support-a";
 import { ownSpace, pressSwitch, type OwnSpace } from "./support-b";
@@ -48,7 +48,7 @@ test("a device is added, enrolled with a one-time token, heard from, and revoked
   await staffConsole(page, "modules", own.manager.account, own.slug);
   await pressSwitch(page, { key: "devices", label: "Connected devices" }, true, own.slug);
   await page.goto(`/m/${own.slug}/admin/devices`);
-  await expect(page.getByText("No devices yet. Add your first device.")).toBeVisible({ timeout: 15_000 });
+  await expect(ownText(page, "No devices yet. Add your first device.")).toBeVisible({ timeout: 15_000 });
 
   const grant = { id: "", token: "" };
   await test.step("the token is shown once, and leaving without copying it warns", async () => {
@@ -58,12 +58,19 @@ test("a device is added, enrolled with a one-time token, heard from, and revoked
     await form.getByLabel("Device kind").selectOption({ label: "Printer" });
     await form.getByRole("button", { name: "Create device" }).click();
     const once = page.getByRole("dialog", { name: "One-time device enrollment" });
-    await expect(once.getByText("It won’t be shown again.")).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(once, "It won’t be shown again.")).toBeVisible({ timeout: 15_000 });
     grant.id = await once.getByLabel("Enrollment identifier").inputValue();
     grant.token = await once.getByLabel("Enrollment token").inputValue();
     expect(grant.token).not.toBe("");
+    await page.keyboard.press("Escape");
+    const leave = page.getByRole("dialog", { name: "Leave this task?" });
+    await expect(ownText(leave, /This token cannot be shown again\./)).toBeVisible();
+    await leave.getByRole("button", { name: "Keep working" }).click();
+    await expect(once.getByLabel("Enrollment token")).toHaveValue(grant.token);
     await once.getByRole("button", { name: "I’ve copied it" }).click();
-    await expect(page.getByText(grant.token)).toHaveCount(0);
+    await expect(once).toBeHidden();
+    await expect(page.getByLabel("Enrollment token")).toHaveCount(0);
+    await expect(ownText(page, grant.token)).toHaveCount(0);
   });
 
   const keys = generateKeyPairSync("ed25519");
@@ -95,15 +102,15 @@ test("a device is added, enrolled with a one-time token, heard from, and revoked
     expect(heard.ok(), await heard.text()).toBe(true);
     await page.reload();
     await expect(page.getByText(/Last seen/).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Online", { exact: true })).toBeVisible();
+    await expect(ownText(page, "Online", { exact: true })).toBeVisible();
   });
 
   await test.step("revoked: the next heartbeat is refused and the row says so", async () => {
     await page.getByRole("button", { name: new RegExp(name) }).first().click();
-    await expect(drawer.getByText(/Fingerprint: [0-9a-f]{12}…/)).toBeVisible({ timeout: 15_000 });
+    await expect(ownText(drawer, /Fingerprint: [0-9a-f]{12}…/)).toBeVisible({ timeout: 15_000 });
     await drawer.getByRole("button", { name: /^Revoke device…?$/ }).click();
     const confirm = page.getByRole("dialog", { name: "Revoke device", exact: true });
-    await expect(confirm.getByText(/immediately stops signed requests/)).toBeVisible();
+    await expect(ownText(confirm, /immediately stops signed requests/)).toBeVisible();
     await confirm.getByRole("button", { name: /^(Confirm|Revoke device)$/ }).click();
     await expect.poll(async () => (await list()).status, { timeout: 15_000 }).toBe("revoked");
     expect([401, 403]).toContain((await heartbeat(request, device.id, version, keys.privateKey)).status());
@@ -122,7 +129,7 @@ test("analytics that is not connected says what to do, and goes when it is switc
   await own.api.installModules("analytics");
   await staffConsole(page, "analytics", own.manager.account, own.slug);
   await expect(page.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Connect Metabase and list the dashboards to show here. Open Connection settings to start.")).toBeVisible();
+  await expect(ownText(page, "Connect Metabase and list the dashboards to show here. Open Connection settings to start.")).toBeVisible();
   await page.getByRole("button", { name: "Connection settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Close connection settings" })).toHaveAttribute("aria-expanded", "true");
   await own.api.post(`/admin/makerspace/${own.api.makerspaceId}/modules/uninstall`, { key: "analytics" });
@@ -138,7 +145,7 @@ test("the phone apps on or off change nothing for somebody working in a browser"
     await page.goto(`/m/${own.slug}/admin/members`);
     await expect(page.locator("[data-app-shell]")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
-    await expect(page.getByText(own.manager.name).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("main").getByText(own.manager.name).first()).toBeVisible({ timeout: 15_000 });
     expect((await api.call("GET", "/auth/me", undefined, false)).status).toBe(200);
   };
   await working();

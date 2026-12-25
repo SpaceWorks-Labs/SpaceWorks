@@ -11,7 +11,8 @@ never on OPTIONS. Order of decisions for one request:
    Turnstile is active, a valid token lets it through (``captcha_required`` /
    ``captcha_failed`` otherwise); elsewhere 429 ``ip_blocked`` with ``Retry-After``;
 4. Turnstile's own rule on CAPTCHA routes (after failures, a space's ``always``, or a network that spent its
-   hourly wrong guesses: the CAPTCHA is asked before ``SecretGuessThrottle`` refuses; decision 2275).
+   hourly wrong guesses: the CAPTCHA is asked before ``SecretGuessThrottle`` refuses; decision 2275);
+   after many refused tokens 429 ``ip_blocked`` with ``Retry-After`` (``captcha_refusals``).
 
 It sits before ``AxesMiddleware`` so a refused request never reaches a credential check.
 """
@@ -24,7 +25,7 @@ from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
-from apps.accounts import ip_guard, ip_rules, secret_guess, sign_in_target, turnstile
+from apps.accounts import captcha_refusals, ip_guard, ip_rules, secret_guess, sign_in_target, turnstile
 from apps.accounts.login_security_contract import CAPTCHA_FAILED, CAPTCHA_REQUIRED, IP_ALLOW, IP_BLOCKED, IP_DENY
 
 logger = logging.getLogger(__name__)
@@ -89,7 +90,10 @@ def _audit_captcha_failure(source):
 
 
 def _captcha(request, source, action, hosts):
-    """None when the token passes (or Cloudflare is unreachable in open mode), else a 400."""
+    """None when the token passes (or Cloudflare is unreachable in open mode), else a 400, or a 429 after many
+    refused tokens from this network: then Cloudflare is not asked (``captcha_refusals``)."""
+    if turnstile.token(request) and (wait := captcha_refusals.wait_seconds(request, source)):
+        return _blocked("", wait)
     result = turnstile.verify(request, action, hosts, str(source.address or ""))
     if result == turnstile.OK:
         setattr(request, secret_guess.CAPTCHA_SOLVED, True)
@@ -98,6 +102,8 @@ def _captcha(request, source, action, hosts):
         return None
     if result == turnstile.MISSING:
         return _captcha_refusal(CAPTCHA_REQUIRED, action, turnstile.other_page(request, hosts))
+    if result == turnstile.INVALID:
+        captcha_refusals.record(request, source)
     _audit_captcha_failure(source)
     return _captcha_refusal(CAPTCHA_FAILED, action, turnstile.other_page(request, hosts))
 

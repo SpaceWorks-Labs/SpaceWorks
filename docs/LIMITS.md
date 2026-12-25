@@ -233,6 +233,7 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `MAX_SPACES` | `20` | fixed / see setting | `backend/apps/accounts/channel_activity.py:25` |
 | `COOKIE_MAX_AGE` | `400 * 86400` | fixed / see setting | `backend/apps/accounts/device_memory.py:30` |
 | `DEVICE_FAILURE_LIMIT` | `10` | fixed / see setting | `backend/apps/accounts/ip_guard.py:34` |
+| `WINDOW_SECONDS`, `NETWORK_LIMIT`, `ACCOUNT_LIMIT`, `NETWORK_CEILING` (refused CAPTCHA tokens before 429) | `600`, `30`, `3`, `300` | fixed / see setting | `backend/apps/accounts/captcha_refusals.py:18` |
 | `_BODY_LIMIT` | `16 * 1024` | fixed / see setting | `backend/apps/accounts/sign_in_target.py:20` |
 | `_PROOF_BODY_LIMIT` (sign-in routes that carry an attestation proof) | `128 * 1024` | fixed / see setting | `backend/apps/accounts/sign_in_target.py:21` |
 | `MAX_RESENDS` | `2` | fixed / see setting | `backend/apps/accounts/login_code_flow.py:22` |

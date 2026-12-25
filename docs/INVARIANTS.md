@@ -3955,6 +3955,10 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   bypasses AUTOMATIC blocks only, and only at the sign-in of the account it belongs to (`sign_in_target`
   reads the username, email, phone or challenge the request carries; a request that names no account is refused,
   aud-security P2-F6). Its own failures count per device and 10 in the window suspend the bypass.
+- **Refused CAPTCHA tokens (`accounts/captcha_refusals.py`, aud-security r5 R2).** After 30 in 10 minutes a network gets
+  429 `ip_blocked` with `Retry-After` and Cloudflare is not asked. So that nobody shuts out a school behind one address,
+  each named account keeps 3 tokens of its own, up to 300 for the network; remembered devices and ALLOW networks are
+  exempt, and our own refused key or an outage counts against nobody.
 - **Turnstile (`accounts/turnstile.py`; off until both keys).** For a request whose `Origin`
   is one the deployment verifiably serves (`passkeys.rp_id.is_trusted_origin`) the token must come from that
   page; when `TURNSTILE_HOSTNAMES` is set and does not list the page, it is asked all the same, for a token of a

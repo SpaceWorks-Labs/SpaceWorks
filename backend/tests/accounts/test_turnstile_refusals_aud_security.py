@@ -10,7 +10,7 @@ import pytest
 from django.core.cache import cache
 from django.test import RequestFactory
 
-from apps.accounts import ip_guard_middleware, login_methods_status, turnstile
+from apps.accounts import captcha_refusals, ip_guard, ip_guard_middleware, ip_rules, login_methods_status, turnstile
 from apps.operations import operator_alerts
 
 HOSTS = frozenset({"app.example"})
@@ -39,7 +39,7 @@ def _cloudflare(monkeypatch, status, body=None, text=None):
 def _door():
     """None when the sign-in goes on to the password check, else the code of the refusal."""
     request = RequestFactory().post("/", HTTP_X_TURNSTILE_TOKEN="tok")
-    answer = ip_guard_middleware._captcha(request, SimpleNamespace(address=None, key="k"), "login", HOSTS)
+    answer = ip_guard_middleware._captcha(request, SimpleNamespace(address=None, key="k", countable=False), "login", HOSTS)
     return None if answer is None else json.loads(answer.content)["code"]
 
 
@@ -113,3 +113,82 @@ def test_an_operator_always_gets_in_at_the_control_page():
     """A wrong key must not lock out the person who can correct it: this door never asks."""
     assert "admin:login" not in turnstile.CAPTCHA_ROUTES and "device-login" not in turnstile.CAPTCHA_ROUTES
     assert not any("passkey" in route or "social" in route for route in turnstile.CAPTCHA_ROUTES)
+
+
+# --- r5 R2: a flood of made-up tokens does not become a flood of questions to Cloudflare ---
+
+
+@pytest.fixture
+def school(monkeypatch):
+    """``ask(name, address)`` tries one token at the door; ``asked`` counts the questions to Cloudflare."""
+    monkeypatch.setattr(ip_rules, "decision", lambda address: (None, None))
+    monkeypatch.setattr(ip_guard, "device_bypasses_auto_block", lambda request: False)
+    monkeypatch.setattr(captcha_refusals, "time", SimpleNamespace(time=lambda: 6_000_100.0))
+    asked = []
+
+    def ask(name, address="203.0.113.9", token="made-up"):
+        request = RequestFactory().post("/", json.dumps({"username": name}), content_type="application/json",
+                                        REMOTE_ADDR=address, HTTP_X_TURNSTILE_TOKEN=token)
+        request.resolver_match = SimpleNamespace(view_name="auth-login")
+        return ip_guard_middleware._captcha(request, ip_guard.client_source(request), "login", HOSTS)
+
+    def handler(request):
+        asked.append(1)
+        good = b"response=good" in request.content
+        return httpx.Response(200, json=GOOD if good else {"success": False, "error-codes": ["invalid-input-response"]})
+
+    monkeypatch.setattr(turnstile, "_transport", lambda: httpx.MockTransport(handler))
+    return SimpleNamespace(ask=ask, asked=asked)
+
+
+def _flood(school):
+    for _ in range(captcha_refusals.NETWORK_LIMIT):
+        assert school.ask("victim").status_code == 400
+    school.asked.clear()
+
+
+def test_past_the_limit_the_door_waits_and_cloudflare_is_not_asked(school):
+    _flood(school)
+    answer = school.ask("victim")
+    assert (answer.status_code, json.loads(answer.content)["code"]) == (429, "ip_blocked")
+    assert answer["Retry-After"] == str(600 - 6_000_100 % 600) and not school.asked
+    assert school.ask("victim", address="198.51.100.7").status_code == 400 and school.asked == [1]
+
+
+def test_the_others_behind_the_same_address_still_get_in(school):
+    _flood(school)
+    assert school.ask("pupil", token="good") is None
+    assert [school.ask("teacher").status_code for _ in range(4)] == [400, 400, 400, 429]
+
+
+def test_invented_names_end_at_the_ceiling(school):
+    codes = [school.ask(f"name-{number}").status_code for number in range(captcha_refusals.NETWORK_CEILING + 5)]
+    assert codes == [400] * captcha_refusals.NETWORK_CEILING + [429] * 5
+    assert len(school.asked) == captcha_refusals.NETWORK_CEILING
+
+
+@pytest.mark.parametrize("exempt", ["rule", "device"])
+def test_an_allowed_network_and_a_remembered_device_are_still_asked(monkeypatch, school, exempt):
+    _flood(school)
+    if exempt == "rule":
+        monkeypatch.setattr(ip_rules, "decision", lambda address: ("allow", None))
+    else:
+        monkeypatch.setattr(ip_guard, "device_bypasses_auto_block", lambda request: True)
+    assert school.ask("victim", token="good") is None
+
+
+def test_our_own_wrong_key_and_an_outage_count_against_nobody(monkeypatch, school):
+    for status, body in ((400, {"success": False, "error-codes": ["invalid-input-secret"]}), (503, {})):
+        _cloudflare(monkeypatch, status, body)
+        for _ in range(captcha_refusals.NETWORK_LIMIT + 1):
+            answer = school.ask("victim")
+            assert answer is None or answer.status_code == 400
+
+
+def test_without_the_cache_nothing_is_refused(monkeypatch, school):
+    def down(*_args, **_kwargs):
+        raise ConnectionError("cache")
+
+    _flood(school)
+    monkeypatch.setattr(ip_guard, "cache", SimpleNamespace(add=down, incr=down, get=down))
+    assert school.ask("victim").status_code == 400

@@ -31,7 +31,7 @@ describe("GuestPassPolicySettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/guest-pass-policy", expect.objectContaining({ method: "PATCH" })));
     const body = JSON.parse(vi.mocked(staffRequest).mock.calls.find(([, options]) => options?.method === "PATCH")![1]!.body as string);
-    expect(body).toMatchObject({ guest_borrowing_mode: "full_with_deposit", hard_visit_cap: 5, day_pass_daily_cap: null });
+    expect(body).toEqual({ guest_borrowing_mode: "full_with_deposit", hard_visit_cap: 5 });
   });
 
   it("leaves the waiver switches to the Visitor waiver section (EV-25)", async () => {
@@ -43,6 +43,31 @@ describe("GuestPassPolicySettings", () => {
     const body = JSON.parse(vi.mocked(staffRequest).mock.calls.find(([, options]) => options?.method === "PATCH")![1]!.body as string);
     expect(body).not.toHaveProperty("waiver_required_on_site");
     expect(body).not.toHaveProperty("waiver_gate_without_passes");
+  });
+
+  it("r4 F4: an emptied count or unreadable visit limit is refused at the box, never saved as 0 or no limit", async () => {
+    wrap(<GuestPassPolicySettings makerspaceId={3} />);
+    await screen.findByRole("combobox", { name: "Guest borrowing" });
+    const guests = screen.getByLabelText("Guests per member at once");
+    fireEvent.change(guests, { target: { value: "" } });
+    expect(guests).toHaveAccessibleDescription(/Enter a number\. Use 0 for none\./);
+    const limit = screen.getByLabelText("Visit limit");
+    fireEvent.change(limit, { target: { value: "5" } });
+    Object.defineProperty(limit, "validity", { configurable: true, value: { badInput: true } });
+    fireEvent.change(limit, { target: { value: "" } });
+    expect(limit).toHaveAccessibleDescription(/Enter a whole number of 0 or more\./);
+    fireEvent.submit(limit.closest("form")!);
+    expect(vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method === "PATCH")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    fireEvent.change(guests, { target: { value: "0" } });
+    Object.defineProperty(limit, "validity", { configurable: true, value: { badInput: false } });
+    fireEvent.change(limit, { target: { value: "7" } });
+    fireEvent.change(limit, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(true));
+    const body = JSON.parse(vi.mocked(staffRequest).mock.calls.find(([, options]) => options?.method === "PATCH")![1]!.body as string);
+    // The visit limit is empty again, as it is stored: nothing to send for it (screens-04-r3 F2).
+    expect(body).toEqual({ max_concurrent_guests_per_sponsor: 0 });
   });
 
   it("shows a load error", async () => {
@@ -77,5 +102,33 @@ describe("DayPassProductsSettings", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/day-pass-products", expect.objectContaining({ method: "POST" })));
     const body = JSON.parse(vi.mocked(staffRequest).mock.calls.find(([path, options]) => String(path).endsWith("day-pass-products") && options?.method === "POST")![1]!.body as string);
     expect(body).toMatchObject({ name: "Open day", amount: "0", currency: "", daily_cap: null, entitlements: { machines: "supervised" } });
+  });
+
+  it("r4 F1: a comma price is 12.50, never 1250; an emptied price is refused; 0 is a free pass", async () => {
+    wrap(<DayPassProductsSettings makerspaceId={3} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    const price = within(dialog).getByLabelText(/Price/);
+    const posted = () => vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method === "PATCH").map(([, options]) => JSON.parse(String(options!.body)));
+    fireEvent.change(price, { target: { value: "" } });
+    expect(within(dialog).getByText("Enter a price. Use 0 for a free pass.")).toBeVisible();
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(posted()).toEqual([]);
+    fireEvent.change(price, { target: { value: "12,50" } });
+    expect(price).toHaveValue("12,50");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save day pass" }));
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0].amount).toBe("12.50");
+  });
+
+  it("r4 F1: a typed 0 is sent as a free pass", async () => {
+    wrap(<DayPassProductsSettings makerspaceId={3} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Price/), { target: { value: "0" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save day pass" }));
+    await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/day-pass-products/4", expect.objectContaining({ method: "PATCH" })));
+    const sent = vi.mocked(staffRequest).mock.calls.find(([, options]) => options?.method === "PATCH")![1]!;
+    expect(JSON.parse(String(sent.body)).amount).toBe("0");
   });
 });

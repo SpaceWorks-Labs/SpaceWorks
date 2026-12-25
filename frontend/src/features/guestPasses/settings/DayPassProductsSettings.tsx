@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText, Field, Modal, SettingsSection, StatusPill } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { formatPrice } from "../../../lib/money";
+import { currencyExponent, formatPrice } from "../../../lib/money";
+import { amountProblem, enteredAmount } from "../../../lib/decimalAmount";
+import { readTypedNumber } from "../../../lib/typedNumber";
 import { guestErrorText, guestKeys, guestStaffApi, type DayPassProduct, type Entitlements } from "../api";
 import { BORROW_MODES, MACHINE_MODES, borrowModeLabel, entitlementSummary, machineModeLabel } from "../labels";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -25,7 +27,9 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
   const done = () => { void client.invalidateQueries({ queryKey: guestKeys.all(makerspaceId) }); };
   const save = useMutation({
     mutationFn: ({ id, draft }: { id: number | null; draft: Draft }) => {
-      const body = { ...draft, amount: draft.amount.trim() || "0", daily_cap: draft.daily_cap.trim() ? Number(draft.daily_cap) : null };
+      // r4 F1: the editor only saves a checked amount and cap, so nothing here turns typed text into a number.
+      const cap = readTypedNumber(draft.daily_cap);
+      const body = { ...draft, daily_cap: cap.state === "number" ? cap.value : null };
       return id === null ? guestStaffApi.createProduct(makerspaceId, body) : guestStaffApi.updateProduct(makerspaceId, id, body);
     },
     onSuccess: () => { setEditing(null); done(); },
@@ -59,15 +63,26 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
       pending={archive.isPending} error={archive.error} onCancel={() => setArchiving(null)} onConfirm={() => archive.mutate(archiving.id)} /> : null}
     {products.isSuccess ? <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setEditing({ id: null, draft: blank("") }); }}>{t`Add a day pass`}</button> : null}
     {editing && !products.isError ? <DayPassEditor editing={editing} pending={save.isPending} error={save.error}
-      onChange={(draft) => setEditing({ ...editing, draft })} onClose={() => setEditing(null)} onSave={() => save.mutate(editing)} /> : null}
+      stored={rows.find(row => row.id === editing.id)} fallbackCurrency={rows[0]?.currency ?? "USD"}
+      onChange={(draft) => setEditing({ ...editing, draft })} onClose={() => setEditing(null)}
+      onSave={(amount) => save.mutate({ ...editing, draft: { ...editing.draft, amount } })} /> : null}
   </SettingsSection>;
 }
 
-function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
-  editing: { id: number | null; draft: Draft }; pending: boolean; error: unknown;
-  onChange: (draft: Draft) => void; onClose: () => void; onSave: () => void;
+function DayPassEditor({ editing, pending, error, stored, fallbackCurrency, onChange, onClose, onSave }: {
+  editing: { id: number | null; draft: Draft }; pending: boolean; error: unknown; stored?: DayPassProduct; fallbackCurrency: string;
+  onChange: (draft: Draft) => void; onClose: () => void; onSave: (amount: string) => void;
 }) {
   const { draft } = editing;
+  // r4 F1 (decision 2326): the price keeps its typed text and is read in the pass's currency; "12,50" is 12.50,
+  // an emptied price is refused (a free pass is a typed 0), and a cap that is not a whole number is refused.
+  const currency = draft.currency.trim() || stored?.currency || fallbackCurrency;
+  const amount = enteredAmount(draft.amount, stored?.amount, currencyExponent(currency));
+  const priceProblem = !draft.amount.trim() ? t`Enter a price. Use 0 for a free pass.` : amount === null ? amountProblem(currency) : undefined;
+  const cap = readTypedNumber(draft.daily_cap);
+  const capProblem = cap.state === "unreadable" || (cap.state === "number" && cap.value < 1) ? t`Enter a whole number of 1 or more, or leave it blank.` : undefined;
+  const ready = !pending && Boolean(draft.name.trim()) && amount !== null && !priceProblem && !capProblem;
+  const submit = () => { if (ready && amount !== null) onSave(amount); };
   const formId = useId();
   const errors = placeFieldErrors(error, ["name", "amount", "currency", "daily_cap"], error ? guestErrorText(error) : "");
   const set = <K extends keyof Draft>(field: K, value: Draft[K]) => onChange({ ...draft, [field]: value });
@@ -79,16 +94,16 @@ function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
   return <Modal open title={editing.id === null ? t`Add a day pass` : t`Edit day pass`} onClose={() => { if (!pending) onClose(); }}
     footer={<div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button" disabled={pending} onClick={onClose}>{t`Cancel`}</button>
-      <button type="submit" form={formId} className="desk-button-primary" disabled={pending || !draft.name.trim()}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save day pass`}</button>
+      <button type="submit" form={formId} className="desk-button-primary" disabled={!ready}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save day pass`}</button>
     </div>}>
-    <form id={formId} className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!pending && draft.name.trim()) onSave(); }}>
+    <form id={formId} className="grid gap-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <Field label={t`Name`} error={errors.on("name")}><input className="desk-input" maxLength={120} value={draft.name} onChange={(event) => set("name", event.target.value)} /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t`Price`} error={errors.on("amount")} hint={t`0 for a free pass.`}><input className="desk-input" inputMode="decimal" value={draft.amount} onChange={(event) => set("amount", event.target.value.replace(/[^\d.]/g, ""))} /></Field>
+        <Field label={t`Price`} error={priceProblem ?? errors.on("amount")} hint={t`0 for a free pass.`}><input className="desk-input" inputMode="decimal" value={draft.amount} onChange={(event) => set("amount", event.target.value)} /></Field>
         <Field label={t`Currency`} error={errors.on("currency")} hint={t`Blank uses the space's currency.`}><input className="desk-input uppercase" maxLength={3} value={draft.currency} onChange={(event) => set("currency", event.target.value.toUpperCase())} /></Field>
       </div>
-      <Field label={t`Passes per day`} error={errors.on("daily_cap")} hint={t`Blank for no limit beyond the space's daily cap.`}>
-        <input className="desk-input" type="number" min={1} value={draft.daily_cap} onChange={(event) => set("daily_cap", event.target.value)} /></Field>
+      <Field label={t`Passes per day`} error={capProblem ?? errors.on("daily_cap")} hint={t`Blank for no limit beyond the space's daily cap.`}>
+        <input className="desk-input" inputMode="numeric" value={draft.daily_cap} onChange={(event) => set("daily_cap", event.target.value)} /></Field>
       <Field label={t`Borrowing on this pass`} hint={t`A pass can only narrow the space's guest rules, never widen them.`}>
         <select className="desk-input" value={draft.entitlements.borrow ?? ""} onChange={(event) => narrow("borrow", event.target.value)}>
           <option value="">{t`Same as the guest rules`}</option>{BORROW_MODES.map((mode) => <option key={mode} value={mode}>{borrowModeLabel(mode)}</option>)}</select></Field>
@@ -98,7 +113,7 @@ function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={draft.is_active} onChange={(event) => set("is_active", event.target.checked)} />{t`On sale`}</label>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={draft.is_public} onChange={(event) => set("is_public", event.target.checked)} />{t`Show on the public page and in the member area`}</label>
       {errors.general ? <ErrorText message={errors.general}
-        onRetry={error && isRetryable(error) && draft.name.trim() && !pending ? onSave : undefined} /> : null}
+        onRetry={error && isRetryable(error) && ready ? submit : undefined} /> : null}
     </form>
   </Modal>;
 }

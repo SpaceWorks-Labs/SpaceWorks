@@ -121,9 +121,7 @@ it("keeps a visitor waiver edit during an outage and updates the shared policy c
   expect(gate).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(client.getQueryData(guestKeys.policy(3))).toEqual(saved));
-  const request = [guestPath, { method: "PATCH", body: JSON.stringify({
-    waiver_required_on_site: true, waiver_gate_without_passes: true,
-  }) }];
+  const request = [guestPath, { method: "PATCH", body: JSON.stringify({ waiver_gate_without_passes: true }) }];
   expect(writes()).toEqual([request, request]);
 });
 
@@ -186,7 +184,7 @@ it("puts a refused daily cap on the day-pass product field", async () => {
   fireEvent.click(dialog.getByRole("button", { name: "Save day pass" }));
   expect(await dialog.findByText(detail)).toBeVisible();
   expect(cap).toHaveAttribute("aria-invalid", "true");
-  expect(cap).toHaveValue(5000);
+  expect(cap).toHaveValue("5000"); // line-web-04b r4 F1: a text box read by lib/typedNumber.ts
   expect(writes()).toHaveLength(1);
   expect(dialog.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();

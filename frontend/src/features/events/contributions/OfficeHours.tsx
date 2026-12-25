@@ -25,7 +25,7 @@ export function OfficeHours({ scope, teamId }: { scope: EventScope; teamId?: num
     onTabChange={key => { setTab(key); setPage(1) }}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     isEmpty={!query.data?.results.length} empty={{ message: tab === 'slots' ? t`No office hours are open yet.` : who === 'team' ? t`Your team has no bookings.` : t`You have no bookings.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'slots' ? slots.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
         <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatEventDateTime(row.starts_at, row.timezone_name)} – {formatTime(row.ends_at, { timeStyle: "short", timeZone: row.timezone_name })}</p>

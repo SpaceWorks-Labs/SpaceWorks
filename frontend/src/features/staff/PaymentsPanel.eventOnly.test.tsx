@@ -68,4 +68,15 @@ describe("PaymentsPanel for an Event Manager without finance actions", () => {
     await screen.findByText("Soldering workshop");
     expect(listPaths().every(path => !path.includes("subject_type="))).toBe(true);
   });
+
+  // persona-fx-membership F5: finance staff can remind from the ledger too.
+  it("lets finance staff send a reminder for an unpaid charge", async () => {
+    staffRequest.mockImplementation(async (_path: string, options?: RequestInit) =>
+      options?.method === "POST" ? payment : { count: 1, next: null, previous: null, results: [{ ...payment, member_id: 3 }] });
+    renderPanel(["view_finance", "record_payment"]);
+    await screen.findByText("Soldering workshop");
+    fireEvent.click(screen.getAllByRole("button", { name: /^Actions for Soldering workshop/ })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Send reminder" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([path, options]) => options?.method === "POST" && String(path).includes("remind"))).toBe(true));
+  });
 });

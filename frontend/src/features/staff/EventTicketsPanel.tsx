@@ -10,6 +10,7 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { LogoLoader } from "../../components/LogoLoader";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 
 export function EventTicketsPanel({ visible = true,  eventId, disabled = false, readOnly = false, currency }: { visible?: boolean;  eventId: number; disabled?: boolean;
@@ -19,6 +20,7 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
   readOnly?: boolean }) {
   const [page, setPage] = useState(1);
   const { rows, create } = useEventTicketing<StaffTicket>(eventId, "ticket-types", page);
+  useStepBackPage(rows, page, setPage);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("0.00");
   const [audience, setAudience] = useState("public");

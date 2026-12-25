@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { ProblemReportsQueue } from "./ProblemReportsQueue";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -28,5 +29,21 @@ describe("ProblemReportsQueue paging", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Note 25", { selector: "span" })).toBeInTheDocument();
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/problem-reports?page=2");
+  });
+
+  it("goes back to page 1 when its last page is gone, instead of an error with no way back (screens-06-r3 F1)", async () => {
+    let gone = false;
+    const answers = staffRequest.getMockImplementation() as (path: string) => Promise<unknown>;
+    staffRequest.mockImplementation((path: string) => gone && path.includes("page=2")
+      ? Promise.reject(new StructuredApiError(404, { detail: "Invalid page.", code: "not_found" })) : answers(path));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><ProblemReportsQueue makerspace={space} /></MemoryRouter></QueryClientProvider>);
+    await screen.findByText("Note 1", { selector: "span" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("Note 25", { selector: "span" });
+    gone = true;
+    await act(() => client.resetQueries());
+    expect(await screen.findByText("Note 1", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
   });
 });

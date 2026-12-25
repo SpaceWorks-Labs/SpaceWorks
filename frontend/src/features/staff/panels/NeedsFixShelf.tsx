@@ -68,7 +68,7 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
   const run = (item: ShelfItem, action: "repair" | "scrap") => { if (valid(item)) act.mutate({ item, action, quantity: quantity(item) }); };
   return <ListLayout header={{ title: t`Repair shelf`, subtitle: t`Units returned broken. Repair them back into stock, or scrap them.` }} {...nav}
     state={leaving ? { status: "loading" } : inventoryQueryState(shelf, "the repair shelf")} isEmpty={!rows.length}
-    pagination={shelf.data?.count != null ? { page, pageSize: 24, count: shelf.data.count, onChange: setPage } : undefined}
+    pagination={{ page, pageSize: 24, count: shelf.data?.count ?? 0, onChange: setPage, query: null }}
     empty={{ message: t`Nothing on the shelf. Broken returns land here for repair.` }}
     // Paged: "Products affected" is the server's total; the unit sum only covers the rows on this page.
     stats={[{ label: (shelf.data?.count ?? rows.length) > rows.length ? t`Units to fix on this page` : t`Units to fix`, value: rows.reduce((sum, item) => sum + item.needs_fix_quantity, 0) },

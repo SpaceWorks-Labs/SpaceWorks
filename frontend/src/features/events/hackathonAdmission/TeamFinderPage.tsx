@@ -38,7 +38,7 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
   return <><QueryErrors queries={[own]} />{<ListLayout header={{ title: t`Find your next teammate` }} state={cards.isLoading ? { status: 'loading' }
     : cards.error ? { status: 'error', error: cards.error.message, onRetry: isRetryable(cards.error) ? () => { void cards.refetch() } : undefined } : { status: 'ready' }}
     empty={{ message: t`No teams or participants match these skills.` }}
-    pagination={{ page, pageSize: 24, count: cards.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: cards.data?.count ?? 0, onChange: setPage, query: cards }}
     body={{ kind: 'rows', rows: <>
       {action.error ? <ErrorText message={action.error.message} /> : null}
       {!context.programme.finder_enabled ? <p className="text-sm text-muted">{t`Team finder is not enabled for this event.`}</p> : <>

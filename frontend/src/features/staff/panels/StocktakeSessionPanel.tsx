@@ -141,6 +141,6 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
         {(() => { const next = canCount(row.status) ? undefined : nextAction(row);
           return next ? <button className="desk-button-ghost" disabled={next.pending} onClick={event => { event.stopPropagation(); next.onClick(); }}>{next.label}</button>
             : <button className="desk-button-ghost" onClick={() => setParams(current => { current.set("session", String(row.id)); return current; })}>{canCount(row.status) ? t`Continue` : t`Open count`}</button>; })()}</div>} />) }}
-    pagination={{ page: stocktakes.page, pageSize: stocktakes.pageSize, count: stocktakes.count, onChange: stocktakes.setPage }} detail={detail} />}</>;
+    pagination={{ page: stocktakes.page, pageSize: stocktakes.pageSize, count: stocktakes.count, onChange: stocktakes.setPage, query: null }} detail={detail} />}</>;
 }
 function canCount(status: string) { return status === "draft" || status === "counting"; }

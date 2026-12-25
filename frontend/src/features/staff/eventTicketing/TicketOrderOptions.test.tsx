@@ -58,8 +58,7 @@ it("can return to page 1 after an invalid page number is refused", async () => {
   request.mockRejectedValueOnce(new StructuredApiError(404, { detail: "Invalid page.", code: "not_found" }))
     .mockResolvedValueOnce(result(1, "General admission"));
   show(false, "/staff/events/7?ticket-options-page=2");
-  await screen.findByRole("alert");
-  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  // By itself, without an error to read or a button to press (screens-06-r3 F1).
   expect(await screen.findByRole("form", { name: "Order options for General admission" })).toBeVisible();
   expect(screen.getByLabelText("URL query")).toBeEmptyDOMElement();
 });

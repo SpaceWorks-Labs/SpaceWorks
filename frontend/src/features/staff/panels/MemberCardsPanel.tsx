@@ -23,6 +23,7 @@ import { SettingsTab } from "./memberCards/SettingsTab";
 import type { CardStatus } from "./memberCards/types";
 import { StaffCardsTab } from "./staffCards/StaffCardsTab";
 import { useUnitLimited } from "../units/unitLimit";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** Member ID cards: issue, print, download, email, bulk jobs, the door scan, the card
  *  design and settings, and (when switched on) the ID programmes this space hosts.
@@ -35,6 +36,7 @@ export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { maker
   const [selected, setSelected] = useState<number[]>([]);
   const [memberPage, setMemberPage] = useState(1);
   const memberships = useCardMemberships(makerspaceId, memberPage, true);
+  useStepBackPage(memberships, memberPage, setMemberPage);
   const [issueNames, setIssueNames] = useState<Record<number, string>>({});
   const [previewing, setPreviewing] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);

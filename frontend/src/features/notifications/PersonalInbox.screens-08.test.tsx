@@ -20,7 +20,7 @@ it("shows the messages when only the counts or families failed (screens-08 F13)"
   expect(screen.queryByText(/\(0 unread\)/)).toBeNull();
   // r2 F3: an unknown count is no number, blocks nothing and can be asked for again.
   expect(await screen.findByText("Couldn't refresh.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /^Try again/ })).toBeEnabled();
   expect(screen.getByRole("link", { name: /^Unread/ })).toHaveTextContent(/^Unread$/);
   fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
   await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/notifications/inbox/7/read-all", { method: "POST" }));

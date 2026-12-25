@@ -69,5 +69,5 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
         { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{formatDateTime(log.created_at)}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
         { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} actionLabel={log.action_label} meta={log.meta} redacted={log.meta_redacted} /> },
       ]} /> }}
-    pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page) }} />;
+    pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page), query: logs, onGone: list.replacePage }} />;
 }

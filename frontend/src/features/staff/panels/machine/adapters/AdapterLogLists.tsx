@@ -8,6 +8,7 @@ import { useStaffSpaceZone } from "../../../EventSeriesForm";
 import { accessReasonLabel, accessReasons, adapterErrorMessage, credentialTypeLabel, usageOutcomes } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type AdapterSummary, type Page } from "./adaptersApi";
 import { LogoLoader } from "../../../../../components/LogoLoader";
+import { useStepBackPage } from "../../../../../lib/useStepBackPage";
 
 const nextDay = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); };
 /** A chosen date is the space's own day, midnight to midnight on its clock, not a UTC day (screens-02b F14). */
@@ -41,6 +42,7 @@ export function AccessLog({ makerspaceId, adapter, nameOf }: { makerspaceId: num
   const query = new URLSearchParams({ page: String(page), ...(f.binding ? { binding: f.binding } : {}), ...(f.allowed ? { allowed: f.allowed } : {}), ...(f.reason ? { reason: f.reason } : {}),
     ...(f.credential_type ? { credential_type: f.credential_type } : {}), ...(f.since ? { since: dayStart(f.since, zone) } : {}), ...(f.until ? { until: dayEnd(f.until, zone) } : {}) }).toString();
   const rows = useQuery({ queryKey: adapterKeys.access(makerspaceId, adapter.id, query), queryFn: () => adaptersApi.accessDecisions(adapter.id, query) });
+  useStepBackPage(rows, page, setPage);
   return <div className="grid gap-4">
     <Filters adapter={adapter} binding={f.binding} setBinding={binding => set({ binding })} since={f.since} setSince={since => set({ since })} until={f.until} setUntil={until => set({ until })}>
       <Field label={t`Decision`}><select className="desk-input" value={f.allowed} onChange={event => set({ allowed: event.target.value })}>
@@ -70,6 +72,7 @@ export function UsageLog({ makerspaceId, adapter, nameOf }: { makerspaceId: numb
   const query = new URLSearchParams({ page: String(page), ...(f.binding ? { binding: f.binding } : {}), ...(f.outcome ? { outcome: f.outcome } : {}),
     ...(f.since ? { since: dayStart(f.since, zone) } : {}), ...(f.until ? { until: dayEnd(f.until, zone) } : {}) }).toString();
   const rows = useQuery({ queryKey: adapterKeys.usage(makerspaceId, adapter.id, query), queryFn: () => adaptersApi.usage(adapter.id, query) });
+  useStepBackPage(rows, page, setPage);
   return <div className="grid gap-4">
     <Filters adapter={adapter} binding={f.binding} setBinding={binding => set({ binding })} since={f.since} setSince={since => set({ since })} until={f.until} setUntil={until => set({ until })}>
       <Field label={t`Outcome`}><select className="desk-input" value={f.outcome} onChange={event => set({ outcome: event.target.value })}>

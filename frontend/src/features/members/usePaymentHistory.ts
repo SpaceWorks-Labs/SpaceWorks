@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
 import type { MemberPayment } from "./MemberPayments";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type PaymentPage = { count?: number; next: string | null; previous: string | null; results: MemberPayment[] };
 
@@ -14,6 +15,8 @@ export function usePaymentHistory(makerspaceId: number, key: readonly unknown[],
       const data = await request<PaymentPage | MemberPayment[]>(`/member/makerspaces/${makerspaceId}/payments?page=${page}`, { signal });
       return Array.isArray(data) ? { count: undefined, next: null, previous: null, results: data } : data;
     } });
-  return { ...query, pager: { page, setPage: (next: number) => setSelection({ makerspaceId, page: next }),
+  const setPage = (next: number) => setSelection({ makerspaceId, page: next });
+  useStepBackPage(query, page, setPage);
+  return { ...query, pager: { page, setPage,
     count: query.data?.count, next: query.data?.next, disabled: query.isFetching } };
 }

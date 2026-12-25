@@ -212,7 +212,7 @@ export function Inventory({ makerspace, canViewAudit = false, canUseToBuy = fals
         activeCount={Number(Boolean(list.values.category))} controls={<InventoryCategoryFilter categories={categoryRows} value={list.values.category} onChange={value => list.setFilter("category", value)} />} /> }}
       bulkBar={{ count: selectedIds.length, onClear: () => setSelectedIds([]), actions: [...(canEditInventory ? selfCheckout.actions : []), ...labelBatch.actions, { label: t`Export CSV`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("csv") }, { label: t`Export Excel`, pending: exportInventory.isPending, onClick: () => exportInventory.mutate("xlsx") }] }}
       body={{ kind: "table", table: <DataTable<AdminProduct> listState={list} ordering={list.values.ordering} onOrderingChange={value => list.setFilter("ordering", value)} columns={columns} data={rows} getRowId={row => row.id} getRowLabel={row => row.name} selectedIds={selectedIds} onSelectionChange={setSelectedIds} /> }}
-      pagination={{ page: list.page, pageSize: 24, count: products.data?.count ?? 0, onChange: list.setPage }}
+      pagination={{ page: list.page, pageSize: 24, count: products.data?.count ?? 0, onChange: list.setPage, query: null }}
       detail={<>
       {reorder.panel}
       <div role="status" className="text-sm text-muted">{toBuyMessage || selfCheckout.message}

@@ -14,6 +14,7 @@ import { useShopSpace } from "./useShopSpace";
 import { isRetryable } from "../../lib/api/errors";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { formatLocale } from "../../lib/format";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const PAGE_SIZE = 24;
 
@@ -27,12 +28,13 @@ function ShopCatalogue({ space }: { space: ReturnType<typeof useShopSpace> }) {
   const cart = useShopCart(space.slug);
   const shopOff = space.bootstrap?.modules !== undefined && !publicShopOn(space.bootstrap);
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
-  const { values: { category }, page, setPage, setFilter } = useUrlListState({ category: "", page: "1" });
+  const { values: { category }, page, setPage, replacePage, setFilter } = useUrlListState({ category: "", page: "1" });
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
   const products = useQuery({ queryKey: shopKeys.products(space.slug, page, category), enabled: !shopOff && Boolean(space.slug && shop.data),
     queryFn: () => fetchProducts(space.slug, page, category), placeholderData: keepPreviousData });
+  useStepBackPage(products, page, replacePage);
   // The summary lists every category; a server without that list falls back to the unfiltered pages seen so far.
   const allCategories = (shop.data as (ShopSummary & { categories?: string[] }) | undefined)?.categories;
   useEffect(() => {

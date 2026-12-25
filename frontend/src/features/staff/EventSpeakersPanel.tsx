@@ -12,6 +12,7 @@ import { useEventWebsite } from "./eventWebsiteApi";
 import { panelEmpty, panelRow } from "./eventPanelStyles";
 import { eventErrorText } from "./eventUi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const speakerStatus = (): Record<EventSpeaker["status"], { label: string; tone: Tone }> => ({
   linked: { label: t`Linked`, tone: "success" },
@@ -44,6 +45,7 @@ export function EventSpeakersPanel({ eventId, makerspaceId, websiteEnabled, disa
   const dateTime = useEventDateTime();
   const unitLimited = useUnitLimited(makerspaceId, !disabled);
   const speakers = useEventSpeakers(eventId, page);
+  useStepBackPage(speakers, page, setPage);
   const remove = useRemoveSpeaker(eventId);
   const sections = useSpeakerSections(eventId, makerspaceId, websiteEnabled);
   const [removing, setRemoving] = useState<EventSpeaker | null>(null);

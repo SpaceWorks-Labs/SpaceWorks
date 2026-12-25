@@ -68,7 +68,7 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
       action: { label: t`Show all refunds`, onClick: () => setQueue({ refund_event: "", refund_page: "1" }) } }
       : { message: status === "open" ? t`Nothing to decide. New refund requests and cancellations that owe money appear here.` : t`No refunds in this view yet.` }}
     tabs={tabs} activeTab={status || "all"} onTabChange={(key) => setQueue({ refund_status: key, refund_page: "1" })}
-    pagination={{ page, count: cases.data?.count ?? 0, pageSize: 24, onChange: setPage }}
+    pagination={{ page, count: cases.data?.count ?? 0, pageSize: 24, onChange: setPage, query: cases }}
     body={{ kind: "rows", rows: <>
       {eventId ? <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing the refunds for one event.`}
         <button type="button" className="desk-button min-h-11" onClick={() => setQueue({ refund_event: "", refund_page: "1" })}>{t`Show all refunds`}</button></p> : null}

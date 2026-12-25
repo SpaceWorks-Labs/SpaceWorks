@@ -22,6 +22,7 @@ import { StaffBookingForm } from "./StaffBookingForm";
 import { EventPanelPager } from "./EventPanelPager";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Window = { starts_at: string; ends_at: string };
 type Link = {
@@ -102,6 +103,7 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
   const rooms = useQuery({ queryKey: [...key, "rooms", roomPage], enabled: active && open && canLink && !uncertain,
     retry: false, gcTime: 0, queryFn: ({ signal }) => request<Paginated<BookableSpace>>(
       `/admin/makerspaces/${makerspaceId}/spaces/?page=${roomPage}`, { signal }) });
+  useStepBackPage(rooms, roomPage, setRoomPage);
   const eligibleRooms = rooms.isError ? [] : (rooms.data?.results ?? []).filter(room =>
     room.makerspace_id === makerspaceId && room.is_active && room.kind !== "machine" && room.machine == null && bookingAccess(room).reservations);
   const roomSelected = eligibleRooms.some(room => room.id === roomId);
@@ -109,6 +111,7 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
     enabled: active && open && canLink && roomSelected && !uncertain, retry: false, gcTime: 0,
     queryFn: ({ signal }) => request<Paginated<Booking>>(
       `/admin/spaces/${roomId}/bookings/?page=${bookingPage}&ordering=starts_at`, { signal }) });
+  useStepBackPage(bookings, bookingPage, setBookingPage);
   const choices = bookings.isError ? [] : (bookings.data?.results ?? []).filter(booking =>
     booking.space_id === roomId && ["pending", "confirmed"].includes(booking.status));
   const choice = choices.find(booking => booking.id === bookingId);

@@ -21,7 +21,7 @@ function QueueContent({ scope, onOpen }: { scope: FinanceScope; onOpen: (id: str
   return <ListLayout header={{ eyebrow: t`Finance`, title: t`Event payouts`, subtitle: t`Review liabilities and record completed payments.` }}
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: isRetryable(query.error) ? (t`Unable to load the finance queue.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
     isEmpty={query.data?.count === 0} empty={{ message: t`There are no event payout obligations here.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: value => { setPage(value); setSelected([]); } }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: value => { setPage(value); setSelected([]); }, query }}
     body={{ kind: "rows", rows: [
       ...(query.data?.results.map(row => <article className="grid gap-3 rounded-2xl border border-line bg-panel p-5" key={row.id}>
         <h2 className="font-semibold">{row.event_title}</h2><p>{t`${ph({ remaining: money(row.remaining_minor, row.currency) })} remaining · ${ph({ state: payoutStateLabel(row.state) })}`}</p>

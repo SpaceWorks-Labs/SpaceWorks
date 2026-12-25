@@ -8,6 +8,7 @@ import { lifecycleApi, lifecycleKeys, type RegisterBulkAction, type RegisterRow,
 import { UnitPicker } from "../units/UnitPicker";
 import { rowResultLabel } from "./registerModel";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useBarRoom } from "../../../components/ui/useBarRoom";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
@@ -62,6 +63,7 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
       void client.invalidateQueries({ queryKey: ["membership-l4", makerspaceId, "register"] });
     },
   });
+  const bar = useBarRoom(selected.length > 0 && choices.length > 0);
   if (!choices.length) return null;
   const tooMany = selected.length > MAX_BULK;
   const complete = Boolean(action) && (action !== "assign_title" || Boolean(titleId)) && (action !== "move_unit" || unitId !== undefined);
@@ -69,7 +71,7 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
   const removesUnit = action === "move_unit" && unitId === null;
   const canApplyAll = complete && matchCount > selected.length && matchCount <= MAX_BULK;
   // The wrapper sticks, not only the toolbar in it: a sticky box never leaves its parent, and this parent is as tall as itself.
-  return <div className={selected.length ? "sticky top-[calc(var(--shell-top-offset,0px)+0.5rem)] z-10 grid gap-2" : "grid gap-2"}>
+  return <div ref={bar} className={selected.length ? "sw-selection-bar sticky top-[calc(var(--shell-top-offset,0px)+0.5rem)] z-10 grid gap-2" : "grid gap-2"}>
     <BulkActionToolbar selectedCount={selected.length} onClear={onClear} actions={<>
       <label className="flex min-w-0 items-center gap-2"><span className="sr-only">{t`Bulk action`}</span>
         <select className="desk-input max-w-full" value={action} onChange={(event) => { setAction(event.target.value as RegisterBulkAction | ""); setUnitId(undefined); setConfirmAll(false); apply.reset(); }}>

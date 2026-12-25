@@ -24,7 +24,7 @@ export function ContributorSetupPanel({ scope, renderFormBuilder }: { scope: Eve
     onTabChange={key => { setTab(key); setSelected(null); setPage(1) }}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     empty={{ message: t`Create a posting, then add its shifts.` }} isEmpty={selected === null && !query.data?.results.length}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: value => { setPage(value); setSelected(null) } }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: value => { setPage(value); setSelected(null) }, query }}
     body={{ kind: 'rows', rows: <>
       {selected !== null ? <div className="mb-4"><ActionControl action={{ label: t`Close editor`, onClick: () => setSelected(null) }} /></div> : null}
       {tab === 'postings' && selected !== null && (selected === 'new' || posting) ? <PostingEditor key={selected} scope={scope} initial={posting} renderFormBuilder={renderFormBuilder} onSaved={() => setSelected(null)} /> : null}

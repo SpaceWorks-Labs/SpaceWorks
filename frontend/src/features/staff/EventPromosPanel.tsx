@@ -11,12 +11,14 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Promo = EventPromo & { kind?: "discount" | "access" };
 
 export function EventPromosPanel({ visible = true, eventId, disabled = false }: { visible?: boolean; eventId: number; disabled?: boolean }) {
   const [page, setPage] = useState(1);
   const { rows, create, revoke } = useEventTicketing<Promo>(eventId, "promo-codes", page);
+  useStepBackPage(rows, page, setPage);
   const { data: event } = useEvent(eventId);
   const currency = event?.currency ?? "";
   const step = minorToDecimal(1, currency);

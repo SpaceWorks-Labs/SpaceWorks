@@ -71,5 +71,5 @@ export function GrantedEventsPanel({ makerspaceId, grants = [], frame }: { maker
           right={<StatusBadge domain="event" status={event.status} label={opsStatusLabel(event.status)} />} />)}
       </section> : null}
     </> }}
-    pagination={events.data?.count ? { page, pageSize: 24, count: events.data.count, onChange: setPage } : undefined} />;
+    pagination={{ page, pageSize: 24, count: events.data?.count ?? 0, onChange: setPage, query: events }} />;
 }

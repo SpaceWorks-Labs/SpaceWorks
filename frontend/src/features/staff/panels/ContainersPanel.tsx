@@ -41,7 +41,7 @@ export function ContainersPanel({ makerspace, canEditInventory }: { makerspace: 
    filteredEmpty={{ message: t`Nothing matches these filters.`, action: { label: t`Clear filters`, onClick: () => setParams(current => { current.delete("q"); current.delete("view"); return current; }) } }}
    tabs={["all", "active", "inactive"].map(key => ({ key, label: tabLabels[key], href: href(key), count: key === status && containers.data ? count : undefined }))} activeTab={status}
    filters={{ search: { label: t`Search containers`, value: search, onChange: value => setParams(current => { current.set("q", value); current.delete("page"); return current; }, { replace: true }) } }}
-   pagination={count > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, count, onChange: setPage } : undefined}
+   pagination={{ page, pageSize: PAGE_SIZE, count, onChange: setPage, query: null }}
    body={{ kind: "rows", rows: rows.map(container => <ListRow key={container.id} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }}
      meta={[container.code, container.location].filter(Boolean).join(" · ")} onClick={() => openContainer(container.id)}
      right={<div className="flex items-center gap-2"><StatusPill label={container.is_active === false ? t`Inactive` : t`Active`} tone={container.is_active === false ? "neutral" : "success"} />

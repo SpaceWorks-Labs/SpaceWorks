@@ -49,7 +49,7 @@ function ShopOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
       // Decision 588: only an outage offers Retry; the header keeps the Member area and shop ways out.
       onRetry: isRetryable(orders.error) ? () => { void orders.refetch(); } : undefined } : { status: "ready" })}
     isEmpty={!rows.length} empty={{ message: t`You have no shop orders yet.`, action: visitShop }}
-    pagination={{ page, pageSize: 24, count: orders.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: orders.data?.count ?? 0, onChange: setPage, query: orders }}
     body={{ kind: "rows", rows: rows.map(order => {
       const status = orderStatus(order.status);
       const items = order.lines.reduce((sum, line) => sum + line.quantity, 0);

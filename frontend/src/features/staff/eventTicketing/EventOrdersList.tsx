@@ -11,6 +11,7 @@ import { useEventOrders } from "./staffTicketingApi";
 import { EventOrderDetail } from "./EventOrderDetail";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { useReportExportDialog } from "../panels/useReportExportDialog";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 /** G27/G35 staff view: every order with its buyer, total and seats; unclaimed seats stay visible,
  * and a disputed payment is flagged (nothing is cancelled automatically). */
@@ -18,6 +19,7 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<number>();
   const orders = useEventOrders(eventId, page);
+  useStepBackPage(orders, page, setPage);
   const rows = orders.data?.results ?? [];
   const reportExport = useReportExportDialog(makerspaceId);
   return <section className="grid gap-3" aria-label={t`Ticket orders`}>

@@ -30,7 +30,7 @@ export function ProblemReportsQueue({ makerspace, nav = {} }: { makerspace: Make
   };
   return <ListLayout header={{ title: t`Problem reports`, subtitle: t`Borrowers' reports of a broken or missing tool. Triage each one.` }}
     {...nav} state={opsQueryState(queue, "problem reports")} isEmpty={!rows.length}
-    pagination={queue.data ? { page, pageSize: 24, count: queue.data.count, onChange: setPage } : undefined}
+    pagination={{ page, pageSize: 24, count: queue.data?.count ?? 0, onChange: setPage, query: queue }}
     empty={{ message: t`No open problem reports.` }} stats={[{ label: t`Open problems`, value: queue.data?.count ?? rows.length }]}
     body={{ kind: "rows", rows: <>
       {rows.map(row => <ProblemReportCard key={row.id} row={row} makerspace={makerspace} onTriaged={refresh} />)}

@@ -19,7 +19,7 @@ export function HelpQueue({ scope, surface = 'member', onOpen }: {
     subtitle: surface === 'member' ? t`Track your requests, add a comment, or cancel when you have solved it.` : t`Pick up a request when you are ready. Release it if another mentor should take over.` }}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     isEmpty={!query.data?.results.length} empty={{ message: surface === 'member' ? t`No help requests yet.` : t`No requests need your attention right now.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: 'rows', rows: <>
       <p role="status" aria-live="polite" className="text-sm text-muted">{plural(count, {
         one: '# request · Updates every 15 seconds while this page is visible',

@@ -51,7 +51,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={!rows.length} empty={archived ? { message: t`No archived products.` } : view === "low" ? { message: t`Nothing is at or below its reorder point.` }
       : { message: t`No products yet. Add the first thing you sell.`, action: access.limited ? undefined : { label: t`New product`, onClick: () => setEditing("new") } }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: "rows", rows: rows.map(product => {
       const stock = (product.variants ?? []).filter(variant => variant.is_active && !variant.archived_at).reduce((sum, variant) => sum + (variant.available ?? 0), 0);
       return <ListRow key={product.id} title={product.name}

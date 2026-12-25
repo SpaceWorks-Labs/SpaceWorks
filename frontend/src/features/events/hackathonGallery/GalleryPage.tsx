@@ -44,7 +44,8 @@ export function GalleryPage({ makerspaceSlug, publicToken, eventTitle, entryPubl
     empty={{ message: t`No projects are public yet.` }} filtered={searching}
     filteredEmpty={{ message: t`No projects match this search.`, action: { label: t`Clear search`, onClick: clear } }}
     isEmpty={query.isSuccess && !data?.count}
-    pagination={{ page, pageSize: 24, count: data?.count ?? 0, onChange: setPage }} body={{ kind: 'rows', rows: <>
+    pagination={{ page, pageSize: 24, count: data?.count ?? 0, onChange: setPage,
+      query: { data: data ?? undefined, error: query.error, isSuccess: query.isSuccess && data !== null } }} body={{ kind: 'rows', rows: <>
       {!query.isError && data?.results.map(entry => <GalleryCard key={entry.public_id} entry={entry} href={projectHref(entry.public_id)} onDownload={onDownload} renderMemberCard={renderMemberCard} action={vote(entry)} />)}
     </> }} /></>;
 }

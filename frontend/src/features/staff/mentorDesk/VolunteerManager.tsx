@@ -67,7 +67,7 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
     onTabChange={key => { setTab(key); setPage(1); setSelectedShift(null) }}
     state={tab === 'setup' ? { status: 'ready' } : query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     isEmpty={tab === 'shifts' && !query.data?.results.length} empty={{ message: t`No shifts yet. Add shifts to a volunteer posting in Setup.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'roles' ? <SegmentedControl label={t`Application queue`} value={queue} onChange={changeQueue}
         options={ROLE_QUEUES.map(row => { const count = roleQueueCount(counts, row.key); return { value: row.key, label: count === undefined ? roleQueueLabel(row.key) : t`${ph({ roleQueueLabel: roleQueueLabel(row.key) })} (${count})` }; })} /> : null}

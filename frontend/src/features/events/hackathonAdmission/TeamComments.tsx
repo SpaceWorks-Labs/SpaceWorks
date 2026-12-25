@@ -6,6 +6,7 @@ import type { Page, PublicProfile, Team } from './types'
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorBlock, PagePager } from "../../../components/ui";
 import { useUnsavedWork } from '../../../lib/unsavedWork'
+import { useStepBackPage } from '../../../lib/useStepBackPage'
 
 type Comment = { id: number; body: string; created_at: string; member_id?: number; is_mine?: boolean; profile?: PublicProfile | null }
 
@@ -26,6 +27,7 @@ export function TeamComments({ base, team, pending, timeZone, onSend }: { base: 
       const { memberRequest } = await import('../../../lib/api')
       return memberRequest<Page<Comment>>(base.slice('/api/v1'.length) + '/teams/' + team.id + '/comments/?page=' + page)
     }, staleTime: 0, gcTime: 0, retry: false })
+  useStepBackPage(comments, page, setPage)
   return <section className="grid gap-3" aria-label={t`Team conversation`}><h2 className="title-section">{t`Team conversation`}</h2>
     {comments.isPending ? <LogoLoader label={t`Loading comments…`} size={48} className="min-h-16 py-3" /> : null}
     <ErrorBlock error={comments.error} onRetry={() => { void comments.refetch() }} />

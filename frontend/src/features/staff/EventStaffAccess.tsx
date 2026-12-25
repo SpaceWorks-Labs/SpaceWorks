@@ -14,6 +14,7 @@ import { EventTimeZone, useEventDateTime } from "../events/EventTimeInput";
 import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const permissionList = (permissions: string[]) => permissions.map(eventPermissionLabel).join(", ");
 const rowCard = "grid min-w-0 gap-3 rounded-2xl border border-line bg-panel p-4";
@@ -34,7 +35,9 @@ export function EventStaffAccess({ target, makerspaceId }: { target: StaffGrantT
   const dateTime = useEventDateTime();
   const tracks = useEventTracks(target.id, target.kind === "event").data?.results ?? [];
   const grants = useEventStaffGrants(target, grantPage);
+  useStepBackPage(grants, grantPage, setGrantPage);
   const invites = useEventStaffInvites(target, invitePage);
+  useStepBackPage(invites, invitePage, setInvitePage);
   const { invite, update, revoke, revokeInvite } = useEventStaffGrantActions(target);
   const pending = invite.isPending || update.isPending || revoke.isPending || revokeInvite.isPending;
   const error = grants.error || invites.error || invite.error || update.error || revoke.error || revokeInvite.error;

@@ -32,7 +32,7 @@ export function ReimbursementRequests({ scope }: { scope: EventScope }) {
     tabs={REQUEST_QUEUES.map(row => ({ key: row.key, label: requestQueueLabel(row.key), count: queueCount(REQUEST_QUEUES, counts, row.key) }))}
     activeTab={queue} onTabChange={changeQueue}
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: isRetryable(query.error) ? (t`Requests could not be loaded.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }}
-    isEmpty={query.data?.count === 0} empty={{ message: requestQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    isEmpty={query.data?.count === 0} empty={{ message: requestQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{row.owner_label}</h2>
         <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div><p>{t`Estimated ${ph({ estimatedTotalMinor: formatMinorMoney(row.estimated_total_minor, row.currency) })}`}</p>

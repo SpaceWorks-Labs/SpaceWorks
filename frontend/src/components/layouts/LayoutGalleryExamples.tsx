@@ -36,7 +36,7 @@ export function LayoutGalleryExample({ example, state = { status: "ready" }, isE
     case "List": return <ListLayout {...base} header={header} body={{ kind: "rows", rows: sample }}
       tabs={[{ key: "active", label: t`Active`, href: "#active", count: 5 }, { key: "history", label: t`History`, href: "#history" }]}
       filters={{ search: { label: t`Search items`, value: "", onChange: noop }, controls: <Field label={t`Sort`}><select className="desk-input"><option>{t`Name`}</option></select></Field> }}
-      pagination={{ page: 1, pageSize: 24, count: 48, onChange: noop }} rail={<Card>{t`Activity rail`}</Card>} />;
+      pagination={{ page: 1, pageSize: 24, count: 48, onChange: noop, query: null }} rail={<Card>{t`Activity rail`}</Card>} />;
     case "Detail": case "Detail drawer": {
       const detail = { ...base, identity, title: t`Request #1042`, main: sample, aside: <Card>{t`At a glance`}</Card>,
         tabs: [{ key: "overview", label: t`Overview`, href: "#overview" }, { key: "history", label: t`History`, href: "#history" }],

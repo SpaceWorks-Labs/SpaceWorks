@@ -9,6 +9,7 @@ import { eventDate } from "./profileCopy";
 import { ProfileSection } from "./ProfileSection";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const BADGES = () => ({ ATTENDED: t`Attended`, HOSTED: t`Hosted`, SPOKE: t`Spoke` });
 
@@ -17,6 +18,7 @@ export function EventsHistory({ handle }: { handle: string }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const events = usePublicProfileEvents(handle, page, open);
+  useStepBackPage(events, page, setPage);
   const badge = BADGES();
   return <div className="grid gap-3">
     <button type="button" className="desk-button w-fit" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? t`Hide events history` : t`Show events history`}</button>

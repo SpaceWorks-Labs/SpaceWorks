@@ -13,6 +13,7 @@ import { sessionScope, useClearDeniedQuery } from "./sessionScope";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { eventSeriesKeys } from "../eventSeriesApi";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 // F6: one page at the occurrence list's maximum, so the date filter and labels need no paging of their own.
 const OCCURRENCE_FILTER_PAGE = 200;
 const STATUSES = ["registered", "attended", "waitlisted", "cancelled", "pending_approval", "rejected"];
@@ -26,6 +27,7 @@ export function SeriesGuestList({ seriesId }: { seriesId: number }) {
   const filters = new URLSearchParams({ page: String(page), ...(status ? { status } : {}), ...(attendance ? { attendance } : {}), ...(event ? { event_id: event } : {}) });
   const key = ["event-series-guests", seriesId, filters.toString(), ...sessionScope()];
   const query = useQuery({ queryKey: key, queryFn: () => staffRequest<{ count: number; next: string | null; previous: string | null; results: Guest[] }>(`/admin/event-series/${seriesId}/guests/?${filters}`) });
+  useStepBackPage(query, page, setPage);
   const denied = useClearDeniedQuery(query.error, key);
   const sessions = useQuery({ queryKey: [...eventSeriesKeys.occurrences(seriesId), "guest-filter", ...sessionScope()],
     queryFn: () => staffRequest<{ results: Occurrence[] }>(`/admin/event-series/${seriesId}/occurrences/?page=1&page_size=${OCCURRENCE_FILTER_PAGE}`) });

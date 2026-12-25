@@ -84,7 +84,7 @@ export function IncidentRegister({ makerspace }: { makerspace: Pick<Makerspace, 
       isEmpty={!rows.length} filtered={filtered}
       empty={{ message: t`No incidents recorded. Reports from members and staff land here.` }}
       filteredEmpty={{ message: t`No incidents match these filters.`, action: { label: t`Clear filters`, onClick: () => { setFilters(NO_FILTERS); clearSubject(); } } }}
-      pagination={query.data && query.data.count > 24 ? { page, pageSize: 24, count: query.data.count, onChange: setPage } : undefined}
+      pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query, onGone: list.replacePage }}
       body={{ kind: "rows", rows: rows.map(row => <IncidentRow key={row.id} incident={row} onOpen={() => open(row.id)} />) }} />
     {recording ? <RecordIncidentDialog makerspaceId={makerspace.id} onClose={() => setRecording(false)} onRecorded={row => open(row.id)} /> : null}
   </>;

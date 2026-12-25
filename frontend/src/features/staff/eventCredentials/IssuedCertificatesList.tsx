@@ -12,6 +12,7 @@ import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { eventErrorText } from "../eventUi";
 import { startDownload } from "../../../lib/unsavedWork";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const REASONS = [{ value: "staff_revoked", label: t`Withdrawn by organisers` }, { value: "attendance_corrected", label: t`Records corrected` },
   { value: "event_cancelled", label: t`Event cancelled` }];
@@ -60,6 +61,7 @@ export function IssuedCertificatesList({ eventId }: { eventId: number }) {
   const [kind, setKind] = useState("");
   const client = useQueryClient();
   const query = useIssued(eventId, page, kind);
+  useStepBackPage(query, page, setPage);
   return <section className="grid gap-3" aria-labelledby="issued-certificates">
     <div className="flex flex-wrap items-end justify-between gap-2">
       <h4 id="issued-certificates" className="font-semibold text-ink">{query.data ? t`Issued certificates (${ph({ count: query.data.count })})` : t`Issued certificates`}</h4>

@@ -43,7 +43,7 @@ function JobList({ context }: { context: MemberJobsContext }) {
     state={context.bootstrapError || jobs.isError
       ? { status: "error", error: isRetryable(loadError) ? (t`Couldn't load your jobs. Try again.`) : (loadError instanceof Error ? loadError.message : t`This content is no longer available for your access.`), onRetry: context.bootstrapError ? context.onRetryBootstrap : isRetryable(loadError) ? () => { void jobs.refetch(); } : undefined }
       : !context.ready || jobs.isPending ? { status: "loading" } : { status: "ready" }}
-    pagination={jobs.data && jobs.data.count > MY_JOBS_PAGE_SIZE ? { page, pageSize: MY_JOBS_PAGE_SIZE, count: jobs.data.count, onChange: setPage } : undefined}
+    pagination={{ page, pageSize: MY_JOBS_PAGE_SIZE, count: jobs.data?.count ?? 0, onChange: setPage, query: jobs }}
     isEmpty={jobs.isSuccess && !rows.length}
     empty={{ message: t`No machine jobs yet. Send the space a file and it will show up here.`, action: { label: t`Request a job`, href: context.path("machine-jobs/new") } }}
     body={{ kind: "rows", rows: <ul className="grid gap-3">{ordered.map(job => {

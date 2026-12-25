@@ -131,8 +131,8 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
               {expanded[row.id] ? <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{row.summary}</p> : null}
             </div> : null}
           </div></div>;
-      }) }} pagination={rows.data ? { page, pageSize: serverPageSize(rows.data, page), count: rows.data.count,
-        onChange: next => setPage({ page: next, tab: tabs.active }) } : undefined}
+      }) }} pagination={{ page, pageSize: rows.data ? serverPageSize(rows.data, page) : 24, count: rows.data?.count ?? 0, query: rows,
+        onChange: next => setPage({ page: next, tab: tabs.active }) }}
       detail={read.error || readAll.error ? <ErrorBlock error={read.error ?? readAll.error} onRetry={writesPending ? undefined : () => {
         if (read.error && read.variables !== undefined) markRead(read.variables);
         else if (readAll.variables !== undefined) readAll.mutate(readAll.variables);

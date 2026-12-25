@@ -186,7 +186,8 @@ describe("PaymentsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Actions for Laser cutter booking" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Correct receipt" }));
-    expect(screen.getAllByRole("heading", { level: 2, name: "Correct the receipt" })).toHaveLength(2);
+    // One name, once: the dialog used to draw it a second time as a page title (screens-06-r2 F9).
+    expect(screen.getAllByRole("heading", { level: 2, name: "Correct the receipt" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Save correction" }));
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(

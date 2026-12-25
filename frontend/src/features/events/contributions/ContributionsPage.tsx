@@ -28,7 +28,7 @@ export function ContributionsPage({ scope, onApply, onOpenApplication, onDesk }:
     tabs={[{ key: 'opportunities', label: t`Roles needed` }, { key: 'applications', label: t`My applications` }, { key: 'shifts', label: t`My shifts` }]}
     activeTab={tab} onTabChange={key => { setTab(key); setPage(1) }} isEmpty={!rows.length}
     empty={{ message: tab === 'opportunities' ? t`No open roles right now. Check back closer to the event.` : t`Your applications and shifts will appear here.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: 'rows', rows: <>
       {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'opportunities' ? postings.data?.results.map(row => <Card key={row.id}>

@@ -36,12 +36,12 @@ export function WorkOrdersScreen({ makerspaceId, machines, onBack }: { makerspac
   const listQuery = [filter.query, narrow].filter(Boolean).join("&");
   // The detail reads its order by id: a just-closed order, or one on another page, still opens.
   const orders = useWorkOrderPage(makerspaceId, selectedId ? `id=${selectedId}` : listQuery, selectedId ? 1 : page);
-  const setParam = (key: string, value: string | null) => setParams(current => {
+  const setParam = (key: string, value: string | null, replace = false) => setParams(current => {
     const next = new URLSearchParams(current);
     if (value === null) next.delete(key); else next.set(key, value);
     if (key !== "wo_page" && key !== "work_order") next.delete("wo_page");
     return next;
-  });
+  }, { replace });
   const rows = orders.data?.results ?? [];
   const counts = orders.data?.status_counts;
   const tabCount = (statuses: readonly string[]) => counts ? statuses.reduce((sum, key) => sum + (counts[key as keyof typeof counts] ?? 0), 0) : undefined;
@@ -62,7 +62,8 @@ export function WorkOrdersScreen({ makerspaceId, machines, onBack }: { makerspac
           </select></label> }} filtered={Boolean(machine || term)}
       filteredEmpty={term ? { message: t`No work orders match “${term}” here.`, action: { label: t`Clear search`, onClick: () => setParam("wo_q", null) } }
         : { message: t`No work orders on this machine here.`, action: { label: t`All machines`, onClick: () => setParam("wo_machine", null) } }}
-      pagination={(orders.data?.count ?? 0) > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, count: orders.data!.count, onChange: next => setParam("wo_page", next > 1 ? String(next) : null) } : undefined}
+      pagination={{ page, pageSize: PAGE_SIZE, count: orders.data?.count ?? 0, query: orders, onChange: next => setParam("wo_page", next > 1 ? String(next) : null),
+        onGone: next => setParam("wo_page", next > 1 ? String(next) : null, true) }}
       state={opsQueryState(orders, "work orders")} isEmpty={!rows.length}
       empty={{ message: filter.key === "open" ? t`No open work orders. Report a problem with New work order.` : t`No work orders here yet.` }}
       body={{ kind: "rows", rows: rows.map(order => <WorkOrderRow key={order.id} order={order} onOpen={() => setParam("work_order", String(order.id))} />) }} />

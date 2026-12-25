@@ -261,7 +261,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
           </section>;
         })}
       </div> }}
-      pagination={visible.length && !queues.finding && tab !== "all" ? { page: selected.page, pageSize: selected.pageSize, count: selected.count, onChange: selected.setPage } : undefined}
+      pagination={visible.length && !queues.finding && tab !== "all" ? { page: selected.page, pageSize: selected.pageSize, count: selected.count, onChange: selected.setPage, query: null } : undefined}
       detail={<><div className="mt-8">{recovery}</div>
       <AcceptRequestModal row={acceptRow} open={Boolean(acceptRow)} pending={action.isPending} error={modalError} onClose={closeModals} onSubmit={submitAccept} />
       {guided ? <HandoverWizard key={`${makerspace.id}:${guided.row.id}:${guided.mode}`} row={guided.row} mode={guided.mode} makerspace={makerspace} canScanCards={Boolean(can("scan_member_cards"))} onClose={() => setGuided(null)} /> : null}

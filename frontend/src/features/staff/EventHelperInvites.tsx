@@ -15,6 +15,7 @@ import { EventTimeZone } from "../events/EventTimeInput";
 import { AccessLimitNote, useUnitLimited } from "./units/unitLimit";
 import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type HelperRole = "volunteer" | "mentor" | "judge" | "sponsor_rep";
 
@@ -56,7 +57,9 @@ export function EventHelperInvites({ eventId, makerspaceId, held, myLimit }: { e
   const [grantPage, setGrantPage] = useState(1);
   const [invitePage, setInvitePage] = useState(1);
   const invites = useEventStaffInvites(target, invitePage);
+  useStepBackPage(invites, invitePage, setInvitePage);
   const grants = useEventStaffGrants(target, grantPage);
+  useStepBackPage(grants, grantPage, setGrantPage);
   const { invite, revoke, revokeInvite } = useEventStaffGrantActions(target);
   const pending = invite.isPending || revoke.isPending || revokeInvite.isPending;
   const error = invites.error || grants.error || invite.error || revoke.error || revokeInvite.error;

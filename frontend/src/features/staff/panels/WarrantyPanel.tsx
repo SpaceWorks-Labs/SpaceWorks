@@ -76,7 +76,7 @@ export function WarrantyPanel({
       identity={{ kind: "icon", icon: hostKinds()[row.host_kind].icon, tone: "accent" }} meta={<>{hostKinds()[row.host_kind].label} · {row.vendor_name || t`No vendor recorded`} {t` · Purchased ${ph({ purchasedOn: formatDate(row.purchased_on) })} · `}{row.warranty_expires_on ? <><Trans>Expires <RelativeTime date={row.warranty_expires_on} inline /></Trans></> : t`No expiry recorded`}{row.serial_number ? t` · Serial: ${ph({ serialNumber: row.serial_number })}` : ""}</>}
       right={<div className="flex flex-wrap items-center gap-3"><WarrantyStatusBadge status={row.status} /><span className="text-sm tabular-nums">{plural(ph({ documentCount: row.document_count }), { one: "# doc", other: "# docs" })}</span>
         {canManageRow(row) ? <button className="desk-button-ghost" onClick={() => setExpanded(`${row.host_kind}-${row.host_id}`)}>{t`Manage`}</button> : null}</div>} />) }}
-    pagination={{ page, pageSize: PAGE_SIZE, count: warranties.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: PAGE_SIZE, count: warranties.data?.count ?? 0, onChange: setPage, query: warranties, onGone: list.replacePage }}
     detail={selected && canManageRow(selected) ? <DetailLayout presentation="drawer" open onClose={() => setExpanded(null)} title={selected.host_label} state={{ status: "ready" }}
       status={<WarrantyStatusBadge status={selected.status} />} main={<WarrantySection hostKind={selected.host_kind} hostId={selected.host_id} />} /> : null} />;
 }

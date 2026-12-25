@@ -7,6 +7,7 @@ import { useEventFeedbackResponses } from "./eventFeedbackApi";
 import { eventErrorText } from "./eventUi";
 import { EventPanelPager } from "./EventPanelPager";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export function EventFeedbackResponses({ eventId, makerspaceId, responseCount, canManageCertificates = true }: {
   eventId: number;
@@ -16,6 +17,7 @@ export function EventFeedbackResponses({ eventId, makerspaceId, responseCount, c
 }) {
   const [page, setPage] = useState(1);
   const responses = useEventFeedbackResponses(eventId, page, true);
+  useStepBackPage(responses, page, setPage);
   return <div className="mt-5">
     <h4 className="title-section">{t`Responses `}<span className="tabular-nums">({responses.data?.count ?? responseCount})</span></h4>
     {responses.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}

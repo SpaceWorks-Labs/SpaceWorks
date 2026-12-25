@@ -14,6 +14,7 @@ import { useStaffCardActions } from "./StaffCardActions";
 import type { BulkIssueResult, StaffCardFilter, StaffCardHolder } from "./types";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 
 export function StaffCardsList({ makerspaceId, deskPrint }: { makerspaceId: number; deskPrint: boolean }) {
   const [q, setQ] = useState("");
@@ -22,6 +23,7 @@ export function StaffCardsList({ makerspaceId, deskPrint }: { makerspaceId: numb
   const [selected, setSelected] = useState<number[]>([]);
   const [summary, setSummary] = useState<BulkIssueResult | null>(null);
   const list = useStaffCards(makerspaceId, q, filter, page);
+  useStepBackPage(list, page, setPage);
   const issue = useIssueStaffCard(makerspaceId);
   const bulk = useBulkIssueStaffCards(makerspaceId);
   const job = useStartCardJob(staffCardJobsPath(makerspaceId));

@@ -123,7 +123,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
           {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
             && retry.variables.kind === row.kind && retry.variables.retry_generation === row.retry_generation)
             ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
-    </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }}
+    </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs }}
     detail={<><div className="mt-4 grid gap-3">
       {test.data ? <LiveStatus className="text-sm text-muted">{t`Test ${ph({ kind: test.data.kind })} #${ph({ id: test.data.id })}: ${ph({ statusLabel: statusLabel(test.data.status) })}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></LiveStatus> : null}
       {retry.error || (!testOpen && test.error) ? <ErrorBlock error={(retry.error ?? test.error)!} onRetry={() => {

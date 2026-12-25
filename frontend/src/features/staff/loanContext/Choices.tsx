@@ -8,6 +8,7 @@ import type { Domain } from "./api";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorBlock } from "../../../components/ui/ErrorBlock";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Choice = { id: number; title?: string; name?: string; space_name?: string; starts_at?: string; timezone_name?: string };
 type Page = { count?: number; results: Choice[]; next: string | null; previous: string | null };
@@ -21,6 +22,7 @@ function EventChoices({ tenant, scope, onSelect }: { tenant: number; scope: stri
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: ["loan-context-choices", scope, "event", page],
     queryFn: () => staffRequest<Page>(`/admin/accessible-events/?page=${page}&makerspace_id=${tenant}`), retry: false });
+  useStepBackPage(list, page, setPage);
   return <div className="grid gap-2">{list.isPending ? <LogoLoader label={t`Loading choices…`} size={48} className="min-h-16 py-3" /> : list.isError ? <ErrorBlock error={list.error} resource={t`events`} onRetry={() => { void list.refetch(); }} /> : <>
     {!list.data.results.length ? <p>{t`No choices are available.`}</p> : null}
     <ul className="grid gap-2">{list.data.results.filter(row => Number.isSafeInteger(row.id) && row.id > 0).map(row => <li key={row.id}>
@@ -39,9 +41,11 @@ function BookingChoices({ tenant, scope, onSelect }: { tenant: number; scope: st
   const [bookingPage, setBookingPage] = useState(1);
   const spaces = useQuery({ queryKey: ["loan-context-choices", scope, "booking-spaces", spacePage],
     queryFn: () => staffRequest<Page>(`/admin/makerspaces/${tenant}/spaces/?page=${spacePage}`), retry: false });
+  useStepBackPage(spaces, spacePage, setSpacePage);
   const bookings = useQuery({ queryKey: ["loan-context-choices", scope, "booking-rows", space, bookingPage],
     queryFn: () => staffRequest<Page>(`/admin/spaces/${space}/bookings/?page=${bookingPage}&ordering=starts_at`),
     enabled: Boolean(space), retry: false });
+  useStepBackPage(bookings, bookingPage, setBookingPage);
   const spaceName = spaces.data?.results.find(row => row.id === space)?.name;
   return <div className="grid gap-2">
     <p>{t`Choose a space, then the specific booking.`}</p>

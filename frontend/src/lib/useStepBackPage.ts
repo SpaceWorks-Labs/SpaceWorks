@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { StructuredApiError } from "./api/errors";
 
-type PagedQuery = {
+export type PagedQuery = {
   data?: { results: readonly unknown[] };
   error: unknown;
   isSuccess: boolean;
@@ -12,7 +12,7 @@ type PagedQuery = {
 /**
  * The one rule for a page that no longer exists (screens-06 F5). Archiving, approving or deleting the last row of
  * page 2 makes the server answer 404 for that page, so the list goes back one page instead of stranding the person
- * on "This item doesn't exist". `usePaginatedQuery` already does this. A list with its own `useQuery` calls
+ * on "This item doesn't exist". `usePaginatedQuery` and `ListLayout` already do this. Any other list with its own `useQuery` calls
  * `const leaving = useStepBackPage(query, page, setPage)` and hides its error while `leaving` is true.
  * When the page lives in the URL, pass a setter that REPLACES the history entry (`useUrlListState().replacePage`), so the
  * browser's Back button does not return to the page that is gone.

@@ -13,6 +13,7 @@ import { PersonLinesOverride, personLines, type LineOverrides } from "./EventEqu
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Participant = { id: number; name: string; status: string };
 type Props = { makerspaceId: number; eventId: number; participants: Participant[]; canEditWindow: boolean };
@@ -40,6 +41,7 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
   const [preview, setPreview] = useState<PlanResponse | null>(null);
   const [operation, setOperation] = useState<string | null>(null);
   const picker = useEquipmentPicker(makerspaceId, eventId, page, open);
+  useStepBackPage(picker, page, setPage);
   const rows = picker.data?.results ?? [];
   const windowQuery = useWindowAvailability(makerspaceId, eventId, open ? rows.map((row) => row.id) : []);
   const plan = useEquipmentPlan(makerspaceId, eventId);

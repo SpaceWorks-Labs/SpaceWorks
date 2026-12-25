@@ -11,6 +11,7 @@ import { adapterError, adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Credential } from "./adaptersApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { SearchField } from "../../../../../components/ui/SearchField";
+import { useStepBackPage } from "../../../../../lib/useStepBackPage";
 
 type Member = { id: number; user: { id: number; display_name: string; username: string } };
 
@@ -80,6 +81,7 @@ function CredentialRow({ row, makerspaceId }: { row: Credential; makerspaceId: n
 export function AdapterCredentials({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: [...adapterKeys.credentials(makerspaceId), page], queryFn: () => adaptersApi.credentials(makerspaceId, page) });
+  useStepBackPage(list, page, setPage);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-6">
     <AddCredential makerspaceId={makerspaceId} />

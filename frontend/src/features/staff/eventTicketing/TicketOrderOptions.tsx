@@ -6,6 +6,7 @@ import { useUrlListState } from "../../../lib/useUrlListState";
 import { useEventTicketing, useTicketTypeChanges, type StaffTicket, type TicketOrderFields as OrderFields } from "../eventTicketingApi";
 import { panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type OrderTicket = StaffTicket & Partial<OrderFields>;
 
@@ -42,8 +43,9 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
 
 /** G29: tiers, pay-what-you-want, group tickets, hidden tickets and quantity rules per ticket type. */
 export function TicketOrderOptions({ eventId, disabled = false }: { eventId: number; disabled?: boolean }) {
-  const { page, setPage } = useUrlListState({ page: "1" }, "ticket-options-");
+  const { page, setPage, replacePage } = useUrlListState({ page: "1" }, "ticket-options-");
   const { rows } = useEventTicketing<OrderTicket>(eventId, "ticket-types", page);
+  useStepBackPage(rows, page, replacePage);
   return <div className="grid gap-3">
     {rows.isLoading ? <LogoLoader label={t`Loading ticket types…`} size={48} className="min-h-16 py-3" />
       : rows.isError ? <ErrorBlock error={rows.error} resource={t`ticket types`} onRetry={() => { void rows.refetch(); }} />

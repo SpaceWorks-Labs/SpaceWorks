@@ -71,7 +71,7 @@ export function RequestsHub({ makerspace, allowedTabs, guestOnly, singleTenantLo
     isEmpty={!data?.results.length} filtered={filtered}
     empty={{ message: t`Nothing is waiting on you. New requests, applications and approvals land here as they arrive.` }}
     filteredEmpty={{ message: t`Nothing waiting matches these filters.`, action: { label: t`Clear filters`, onClick: clear } }}
-    pagination={data && data.count > data.page_size ? { page: list.page, pageSize: data.page_size, count: data.count, onChange: list.setPage } : undefined}
+    pagination={{ page: list.page, pageSize: data?.page_size ?? 24, count: data?.count ?? 0, onChange: list.setPage, query: hub, onGone: list.replacePage }}
     body={{ kind: "rows", rows: (data?.results ?? []).map(row => <RequestsHubRow key={`${row.type}:${row.id}`} row={row}
       makerspaceId={makerspace.id} routing={routing} onOnlyRequester={(id, name) => list.update({ requester: String(id), who: name })} />) }} />;
 }

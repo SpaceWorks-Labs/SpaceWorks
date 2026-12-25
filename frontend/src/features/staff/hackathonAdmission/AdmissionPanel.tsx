@@ -62,7 +62,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
     activeTab={queue} onTabChange={changeQueue}
     state={applications.isLoading ? { status: 'loading' } : applications.error
       ? { status: 'error', error: applications.error.message, onRetry: isRetryable(applications.error) ? () => { void applications.refetch() } : undefined } : { status: 'ready' }}
-    empty={{ message: applicationQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: applications.data?.count ?? 0, onChange: setPage }}
+    empty={{ message: applicationQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: applications.data?.count ?? 0, onChange: setPage, query: applications }}
     body={{ kind: 'rows', rows: <>
       {action.error ? <ErrorText message={action.error.message} /> : null}
       {nothingYet ? <><AdmissionArtwork kind="applications" /><p className="text-sm text-muted">{applicationQueueEmpty('all')}</p></> : null}

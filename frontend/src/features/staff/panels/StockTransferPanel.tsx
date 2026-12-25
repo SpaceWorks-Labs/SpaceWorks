@@ -30,7 +30,7 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
     state={inventoryQueryState(transfers, "transfers")} isEmpty={!transfers.results.length}
     empty={{ message: t`No transfers yet. Move stock between boxes or spaces with New transfer.`, action: canCreate ? { label: t`New transfer`, onClick: () => setOpen(true) } : undefined }}
     body={{ kind: "rows", rows: <TransferTable transfers={transfers.results} makerspaceNames={makerspaceNames} sourceContainerNames={sourceContainerNames} destinationContainerNames={destinationContainerNames} /> }}
-    pagination={{ page: transfers.page, pageSize: transfers.pageSize, count: transfers.count, onChange: transfers.setPage }}
+    pagination={{ page: transfers.page, pageSize: transfers.pageSize, count: transfers.count, onChange: transfers.setPage, query: null }}
     detail={canCreate ? <FlowLayout presentation="dialog" open={open} title={t`New transfer`} standalone={false} state={{ status: "ready" }} current={step}
       steps={[{ key: "from", label: t`From and to`, state: step === "from" ? "current" : "done" }, { key: "lines", label: t`What's moving`, state: step === "lines" ? "current" : "todo" }]} onCancel={() => setOpen(false)}
       leaveGuard={reason.trim() || lineRows.some(line => line.productId) ? t`Leave this transfer? Your draft will stay here until you start another transfer.` : undefined}

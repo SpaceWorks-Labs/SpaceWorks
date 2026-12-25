@@ -9,10 +9,12 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { EventTimeInput } from "../events/EventTimeInput";
 import { NumberInput } from "../../components/ui/NumberInput";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export function EventInvitesPanel({ visible = true,  eventId, disabled = false }: { visible?: boolean;  eventId: number; disabled?: boolean }) {
   const [page, setPage] = useState(1);
   const { rows, create, revoke } = useEventTicketing<EventCode>(eventId, "invites", page);
+  useStepBackPage(rows, page, setPage);
   const [email, setEmail] = useState("");
   const [limit, setLimit] = useState(1);
   const [expires, setExpires] = useState("");

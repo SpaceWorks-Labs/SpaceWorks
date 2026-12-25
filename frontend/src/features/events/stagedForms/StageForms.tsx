@@ -24,7 +24,7 @@ export function StageForms({ scope, onOpen }: { scope: StageScope; onOpen: (resp
   return <ListLayout header={{ eyebrow: t`Your event`, title: t`Stage forms`, subtitle: t`Complete the forms opened for your participation.` }}
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: isRetryable(query.error) ? (t`Forms could not be loaded.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
     isEmpty={query.data?.count === 0} empty={{ message: t`You have no stage forms to complete.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <h2 className="font-semibold">{row.title}</h2><p>{stageAssignmentStateLabel(stageDueState(row, now))} · {row.required ? t`Required` : t`Optional`}</p>
       <p className="text-sm text-muted"><time dateTime={row.due_at}>{t`Due ${ph({ dateTime: formatEventDateTime(row.due_at, row.timezone_name) })}`}</time></p>

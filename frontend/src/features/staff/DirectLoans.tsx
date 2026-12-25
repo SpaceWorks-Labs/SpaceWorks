@@ -231,7 +231,7 @@ export function DirectLoans({ makerspace, canIssueDirectLoan = true }: { makersp
       : { message: t`No handouts match these filters.`, action: { label: t`Clear filters`, onClick: () => { setSearch(""); setOverdueOnly(false); } } }}
     empty={{ message: tab === "returned" ? t`No direct handouts returned yet.` : t`No tools are out on direct handout.`, action: tab === "returned" || !canStart ? undefined : { label: t`New handout`, onClick: startHandout } }}
     body={{ kind: "rows", rows: tab === "claim-codes" ? <MemberClaimCodes makerspaceId={makerspace.id} /> : <DirectLoanList loans={shown} onReturn={returnFlow.openReturnModal} makerspaceId={makerspace.id} modules={makerspace.enabled_modules} unavailable={makerspace.unavailable_apps} /> }}
-    pagination={tab === "claim-codes" ? undefined : { page: loans.page, pageSize: loans.pageSize, count: loans.count, onChange: loans.setPage }}
+    pagination={tab === "claim-codes" ? undefined : { page: loans.page, pageSize: loans.pageSize, count: loans.count, onChange: loans.setPage, query: null }}
     detail={<>
       {guided && canStart ? <DirectHandoverWizard key={makerspace.id} makerspace={makerspace} onClose={closeHandout} compactWork={compactWork}
         compactGuard={lost ? lostAnswerLeaveText() : entered ? t`Leave this handout? Nothing was recorded, and the borrower, tools and photo you entered are cleared.` : undefined} compactAction={{ label: t`Issue direct handout`, disabled: !canIssue && !lost, pending: issue.isPending, onClick: () => issue.mutate() }} /> : null}

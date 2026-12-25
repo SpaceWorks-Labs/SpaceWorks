@@ -149,7 +149,7 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
         <select className="desk-input" value={dueWindow} onChange={event => setParams(current => { const next = new URLSearchParams(current); if (event.target.value) next.set("due", event.target.value); else next.delete("due"); return next; }, { replace: true })}>
           <option value="">{t`Any time`}</option><option value="today">{t`Due today`}</option><option value="soon">{t`Due soon`}</option></select></label><button type="button" className={overdueOnly ? "desk-button-primary" : "desk-button"} aria-pressed={overdueOnly} onClick={() => setParam("overdue", overdueOnly ? "" : "true")}>{t`Overdue only`}</button></span> }}
     body={{ kind: "rows", rows: grouping && !aggregate ? <LedgerGroupedRows rows={rows} grouping={grouping} renderRow={renderRow} /> : rows.map(renderRow) }}
-    pagination={{ page, pageSize: LEDGER_PAGE_SIZE, count: totalRows, onChange: setPage }} detail={<><ErrorText message={exportError} />{!aggregate && canSeeHistory ? <MemberActivityDrawer makerspaceId={makerspace.id} title={t`Borrower history`} /> : null}</>} />;
+    pagination={{ page, pageSize: LEDGER_PAGE_SIZE, count: totalRows, onChange: setPage, query: ledger }} detail={<><ErrorText message={exportError} />{!aggregate && canSeeHistory ? <MemberActivityDrawer makerspaceId={makerspace.id} title={t`Borrower history`} /> : null}</>} />;
 }
 
 const SORT_LABELS: Record<SortKey, string> = { item_name: t`Item`, holder: t`Holder`, quantity: t`Quantity`, since: t`Out since`, due: t`Due date`, source: t`Source`, makerspace_id: t`Makerspace` };

@@ -51,7 +51,7 @@ function TicketOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
   return <ListLayout standalone header={{ eyebrow: t`Tickets`, title: t`My orders`, secondary: { label: t`Member area`, href: tenantPath("member") } }}
     state={memberSpaceFailure(space) ?? (space.loading || orders.isLoading ? { status: "loading" } : orders.error ? { status: "error", error: orders.error.message,
       onRetry: isRetryable(orders.error) ? () => { void orders.refetch(); } : undefined } : { status: "ready" })}
-    pagination={orders.data?.count != null ? { page, pageSize: 24, count: orders.data.count, onChange: setPage } : undefined}
+    pagination={{ page, pageSize: 24, count: orders.data?.count ?? 0, onChange: setPage, query: orders }}
     isEmpty={!rows.length} empty={{ message: t`You have no ticket orders yet.`, action: { label: t`Find an event`, href: tenantPath("events") } }}
     body={{ kind: "rows", rows: rows.map(order => {
       const claimed = order.seats.filter(seat => seat.status === "claimed").length;

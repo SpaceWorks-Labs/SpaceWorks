@@ -102,7 +102,7 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
         <StatusPill label={space.is_active ? t`Active` : t`Inactive`} tone={space.is_active ? "success" : "neutral"} />
         <button className="desk-button" type="button" onClick={() => setSelectedId(space.id)}>{t`View bookings`}</button>
       </div>} />) }}
-    pagination={spaces.data && !queueBody ? { page, pageSize: 24, count: spaces.data.count, onChange: setPage } : undefined} />
+    pagination={queueBody ? undefined : { page, pageSize: 24, count: spaces.data?.count ?? 0, onChange: setPage, query: spaces, onGone: list.replacePage }} />
     <Modal open={choosingBooking && !unavailable} title={t`New booking`} onClose={() => setChoosingBooking(false)}>
       <div className="grid min-h-80 content-start gap-3">
         <BookableSpacePicker makerspaceId={makerspaceId} label={t`Choose the space to book.`} placeholder={t`Search spaces`}

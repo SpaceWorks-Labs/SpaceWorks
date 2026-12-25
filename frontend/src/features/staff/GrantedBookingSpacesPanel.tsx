@@ -25,5 +25,5 @@ export function GrantedBookingSpacesPanel({ makerspaceId, frame, grants = [] }: 
     body={{ kind: "rows", rows: spaces.data?.results.map((space) => <ListRow key={space.id} title={space.name}
       identity={{ kind: "icon", icon: "Calendar", tone: "info" }} onClick={() => setSelected(space)}
       meta={space.staff_permissions?.map(bookingPermissionLabel).join(", ")} />) }}
-    pagination={spaces.data ? { page, pageSize: 24, count: spaces.data.count, onChange: setPage } : undefined} />;
+    pagination={{ page, pageSize: 24, count: spaces.data?.count ?? 0, onChange: setPage, query: spaces }} />;
 }

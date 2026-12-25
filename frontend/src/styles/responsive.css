@@ -25,19 +25,30 @@
     display: none;
   }
 }
+/* The room kept free at both ends of the page when something is scrolled into view. The rules below set the pads; a
+   selection bar reports how much it covers (components/ui/useBarRoom.ts), and the larger of the two counts. */
+html {
+  scroll-padding-top: max(var(--sw-pad-top, 0px), var(--sw-bar-top, 0px));
+  scroll-padding-bottom: max(var(--sw-pad-bottom, 0px), var(--sw-bar-bottom, 0px));
+}
+.sw-bar-room { padding-bottom: var(--sw-bar-bottom, 0px); }
+/* A low window (a phone on its side, 200% zoom, an open keyboard) has no room for a bar that stays: it stands in the page. */
+@media (max-height: 500px) { .sw-selection-bar { position: static; } }
 /* A field focused or scrolled into view keeps clear of a page's sticky action bar (WCAG 2.4.11). */
-html:has(.sw-sticky-footer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+html:has(.sw-sticky-footer) { --sw-pad-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 /* In-page anchors land below the sticky phone/tablet top bar instead of under it. */
 @media (max-width: 1023px) {
-  html:has([data-app-shell]) { scroll-padding-top: calc(4.5rem + env(safe-area-inset-top)); }
-  html:has([data-app-shell][data-bottom-tabs]) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
-  html:has([data-app-shell][data-bottom-tabs]):has(.sw-sticky-footer) { scroll-padding-bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
+  html:has([data-app-shell]) { --sw-pad-top: calc(4.5rem + env(safe-area-inset-top)); }
+  html:has([data-app-shell][data-bottom-tabs]) { --sw-pad-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  html:has([data-app-shell][data-bottom-tabs]):has(.sw-sticky-footer) { --sw-pad-bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
 }
 /* Overlays sit above the shell navigation, so their own bars only pad for the device inset. */
 .sw-overlay-layer { --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }
 
 /* The page behind a dialog, drawer or scanner stays where it was (screens-06-r2 F8). */
-html:has([role="dialog"][aria-modal="true"]) { overflow: hidden; scrollbar-gutter: stable; }
+html:has([role="dialog"][aria-modal="true"]) { overflow: hidden; }
+/* Room for the scroll bar that went away, only on a page that had one (dialogFocus.ts sets the class, screens-06-r3 F6). */
+html.sw-page-scrolls:has([role="dialog"][aria-modal="true"]) { scrollbar-gutter: stable; }
 
 /* A sticky action bar at the bottom of a page, form, drawer or dialog body. */
 .sw-sticky-footer {

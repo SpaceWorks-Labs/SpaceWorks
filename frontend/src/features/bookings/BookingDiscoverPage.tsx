@@ -11,6 +11,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 import { useUrlListState } from "../../lib/useUrlListState";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type Results = Paginated<{ title: string; description: string; url: string; location: string; makerspace_name: string }>;
 const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-none";
@@ -18,7 +19,7 @@ const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-
 /** The deployment's resource directory: the sibling of Discover events, on the same public layout. */
 export function BookingDiscoverPage() {
   // screens-07 F18: the search lives in the address, so Back restores it and the link can be shared.
-  const { values, page, setPage, update } = useUrlListState({ q: "", kind: "", location: "", page: "1" });
+  const { values, page, setPage, replacePage, update } = useUrlListState({ q: "", kind: "", location: "", page: "1" });
   const filters = { q: values.q, kind: values.kind, location: values.location };
   const [draft, setDraft] = useState(filters);
   const address = JSON.stringify(filters);
@@ -27,6 +28,7 @@ export function BookingDiscoverPage() {
   const query = useQuery({ queryKey: ["booking-discover", filters, page], staleTime: 0,
     queryFn: () => publicV1Request<Results>(`/discover/bookings/?${new URLSearchParams(Object.fromEntries(Object.entries({ ...filters, page: String(page) }).filter(([, value]) => value)))}`),
   });
+  useStepBackPage(query, page, replacePage);
   return <PublicLayout makerspace={{ name: "Space Works", slug: "", homeHref: "/" }}
     nav={[{ label: t`Home`, href: "/" }, { label: t`Discover events`, href: "/discover" }]}
     headerAction={{ label: t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />}

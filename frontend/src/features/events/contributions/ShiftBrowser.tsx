@@ -16,7 +16,7 @@ export function ShiftBrowser({ scope, assignments }: { scope: EventScope; assign
   return <ListLayout header={{ title: t`Volunteer shifts`, subtitle: t`Choose a duty that fits your availability. Overlapping approved duties cannot be booked.` }}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     isEmpty={!query.data?.results.length} empty={{ message: t`No shifts are open yet.` }}
-    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage, query }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {query.data?.results.map(row => {
         const assignment = assignments.find(x => x.posting_id === row.posting_id && ['approved', 'applied'].includes(x.state))

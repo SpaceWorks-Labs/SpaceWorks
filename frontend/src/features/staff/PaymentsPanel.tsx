@@ -158,7 +158,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   const columns = paymentColumns({ access, pending: mutation.isPending, amendPending: amend.isPending, run,
     onAmend: setAmending, onRefund: setRefundRow,
     onCorrectRefund: (paymentId, refund) => setCorrectingRefund({ paymentId, refund }), onPayLink: setPayLinkRow,
-    onReminder: areaMode ? { send: row => reminder.mutate(row), pending: reminder.isPending,
+    onReminder: areaMode || finance ? { send: row => reminder.mutate(row), pending: reminder.isPending,
       available: row => Boolean((row as AreaQueueRow).member_id) } : undefined,
     payerHref: memberId => crossLink("members", { member: memberId }) });
   const payerName = list.values.payer ? payments.data?.results.find(row => String(row.member_id) === list.values.payer)?.member_name : undefined;
@@ -214,7 +214,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
         areas={area || forRecording ? undefined : ownedAreas(actorActions, finance)} />
     </div> }}
     bulkBar={{ count: selected.length, actions: bulkActions, onClear: () => setSelected([]) }}
-    pagination={showClaims ? undefined : { page: list.page, count: payments.data?.count ?? 0, pageSize: 24, onChange: list.setPage }}
+    pagination={showClaims ? undefined : { page: list.page, count: payments.data?.count ?? 0, pageSize: 24, onChange: list.setPage, query: payments, onGone: list.replacePage }}
     body={cashView ? { kind: "rows", rows: <CashDeskSection view={cashView} makerspaceId={makerspaceId} space={makerspace}
         self={actorId ? { id: actorId, name: ownerName } : undefined} /> }
       : showClaims ? { kind: "rows", rows: <AreaClaimsList makerspaceId={makerspaceId} area={areaFilter || undefined} /> }

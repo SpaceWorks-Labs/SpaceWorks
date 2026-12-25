@@ -35,6 +35,7 @@ import { usePublicCategories, usePublicInventory, useTenantBootstrap } from "./u
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 const PAGE_SIZE = 24;
 
@@ -77,6 +78,7 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
     categoryParam,
     sortParam,
   );
+  useStepBackPage(inventoryQuery, page, list.replacePage);
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
   const displayName =

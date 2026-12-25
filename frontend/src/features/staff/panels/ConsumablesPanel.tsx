@@ -66,8 +66,8 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
     filteredEmpty={{ message: status === "low" ? t`Nothing is running low.` : t`Nothing is fully stocked right now.`, action: { label: t`View all`, href: href("all") } }}
     body={{ kind: "rows", rows: rows.map(row => <ConsumableListRow key={`${row.source}-${row.id}`} row={row} toBuyHref={toBuyHref}
       onUse={row.source === "item" && canEditInventory ? () => setUsingRow(row) : undefined} />) }}
-    pagination={query.data && query.data.count > CONSUMABLES_PAGE_SIZE ? { page, pageSize: CONSUMABLES_PAGE_SIZE, count: query.data.count,
-      onChange: next => setParams(current => { const search = new URLSearchParams(current); search.set("page", String(next)); return search; }) } : undefined}
+    pagination={{ page, pageSize: CONSUMABLES_PAGE_SIZE, count: query.data?.count ?? 0, query: null,
+      onChange: next => setParams(current => { const search = new URLSearchParams(current); search.set("page", String(next)); return search; }) }}
     rail={planned}
     detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} timeZone={makerspace.timezone} auditHref={staffTabPath("audit", false, makerspace.slug, staffPlace?.singleTenant)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
 }

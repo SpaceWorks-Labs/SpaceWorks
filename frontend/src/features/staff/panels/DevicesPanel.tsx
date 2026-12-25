@@ -47,7 +47,7 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
         meta={<>{deviceKindLabel(device.kind)} · {device.last_seen_at ? <><Trans>Last seen <RelativeTime date={device.last_seen_at} inline /></Trans></> : t`No heartbeat yet`}</>}
         right={<StatusPill label={device.status === "active" ? device.offline_since ? t`Offline` : t`Online` : machineStatusLabel(device.status)}
           tone={isOnline(device) ? "success" : device.status === "revoked" ? "danger" : "warn"} />} />) }}
-      pagination={{ page, pageSize: 24, count: devices.data?.count ?? 0, onChange: next => { setSelectedId(null); setPage(next); } }}
+      pagination={{ page, pageSize: 24, count: devices.data?.count ?? 0, onChange: next => { setSelectedId(null); setPage(next); }, query: null }}
       detail={<>
     {selectedId ? <DetailLayout presentation="drawer" open onClose={() => setSelectedId(null)} title={detail.data?.name ?? t`Device details`}
       state={opsQueryState(detail, "device details")} main={detail.data ? <DeviceIdentitySection key={`${detail.data.id}:${detail.data.name}:${detail.data.offline_threshold_seconds}`} device={detail.data} onGrant={setGrant} /> : null} /> : null}

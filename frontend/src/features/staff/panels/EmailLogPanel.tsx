@@ -72,7 +72,7 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={emailLogStatusLabel(log.status)} tone={log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
         {(log.status === "failed" || log.status === "sending") && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))
           ? <button className="desk-button" disabled={retry.isPending} onClick={() => retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
-    pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }} />;
+    pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs, onGone: list.replacePage }} />;
 }
 
 function truncate(value: string) { return value.length > 140 ? `${value.slice(0, 137)}…` : value; }

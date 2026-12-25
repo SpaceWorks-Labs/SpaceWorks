@@ -14,6 +14,7 @@ import { assetStateLabel, submissionStateLabel, triageLabel } from "./submission
 import type { OrganiserTeam } from "./organiserTeamApi";
 import { ReinstateDialog } from "../hackathonJudging/ReinstateDialog";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 type Project = { id: number; team_name: string; title: string; state: string; version: number; triage: string; allowed_actions: string[]; assets: { id: number; state: string; kind: string; bytes: number }[] };
 type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
@@ -23,8 +24,10 @@ export function ProgrammeTeamsPanel({ eventId, canTriage, moderation = false }: 
   const [reinstating, setReinstating] = useState<Project | null>(null);
   const teams = useQuery({ queryKey: ["programme-teams", eventId, teamPage, ...sessionScope()], gcTime: 0,
     queryFn: () => staffRequest<Page<OrganiserTeam>>(`/admin/events/${eventId}/teams/?page=${teamPage}`) });
+  useStepBackPage(teams, teamPage, setTeamPage);
   const projects = useQuery({ queryKey: ["programme-projects", eventId, projectPage, ...sessionScope()], gcTime: 0,
     queryFn: () => staffRequest<Page<Project>>(`/admin/events/${eventId}/submissions/?page=${projectPage}`), enabled: canTriage });
+  useStepBackPage(projects, projectPage, setProjectPage);
   return <div className="grid gap-6"><section className="grid gap-3" aria-label={t`Programme teams`}><h3 className="title-panel">{t`Teams`}</h3>
     {teams.isPending ? <LogoLoader label={t`Loading teams…`} size={48} className="min-h-16 py-3" /> : null}{teams.error ? <ErrorBlock error={teams.error} onRetry={() => void teams.refetch()} /> : null}
     {teams.isSuccess && !teams.data.results.length ? <p className="text-sm text-muted">{t`No teams yet.`}</p> : null}

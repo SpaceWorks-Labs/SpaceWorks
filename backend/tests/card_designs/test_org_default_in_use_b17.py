@@ -1,4 +1,5 @@
 """backend-B17 r4 F1 (decision 2302): only the organisation's spaces that are in use count for its default card."""
+import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -43,6 +44,7 @@ def test_a_space_does_not_take_an_organisations_design_to_another_server(model, 
 def test_archiving_the_home_space_moves_the_design_and_keeps_its_copies_there(monkeypatch):
     from apps.accounts.models import User
     from apps.card_designs import org_default_home
+    from apps.card_designs.default_templates import default_document
     from apps.makerspaces.lifecycle_archive import archive, unarchive
     from apps.organizations.models import Organization, OrganizationMakerspace
     from tests.fixed_roles.helpers import assign_builtin_roles
@@ -57,11 +59,13 @@ def test_archiving_the_home_space_moves_the_design_and_keeps_its_copies_there(mo
         OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
     remaining = manager(next_space)
     picture = CardDesignAsset.objects.create(
-        makerspace=home, kind="background", object_key="card-assets/old", content_type="image/png",
+        asset_id=uuid.uuid4(), makerspace=home, kind="background", object_key="card-assets/old",
+        content_type="image/png",
         size_bytes=3, sha256="0" * 64, width_px=1, height_px=1, ready=True)
+    document = default_document("member_cards")
+    document["front"]["background"] = {"kind": "image", "asset_id": str(picture.asset_id)}
     design = CardDesign.objects.create(
-        makerspace=home, domain="member_cards", organization=organization,
-        document={"front": {"background": {"asset_id": str(picture.asset_id)}}})
+        makerspace=home, domain="member_cards", organization=organization, document=document)
     root = User.objects.create_superuser("b17-arch-root", email="a@example.test", password="pw-long-1")
     assign_builtin_roles(remaining, home, "space_manager")
 
@@ -85,6 +89,7 @@ def test_a_purge_falls_back_to_an_archived_owned_space_rather_than_deleting_the_
     from django.utils import timezone
 
     from apps.card_designs import org_default_home
+    from apps.card_designs.default_templates import default_document
     from apps.organizations.models import Organization, OrganizationMakerspace
     from tests.l3_local.helpers import card_space
 
@@ -93,7 +98,8 @@ def test_a_purge_falls_back_to_an_archived_owned_space_rather_than_deleting_the_
     for space in (gone, closed):
         OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
         Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
-    design = CardDesign.objects.create(makerspace=gone, domain="member_cards", organization=organization)
+    design = CardDesign.objects.create(makerspace=gone, domain="member_cards", organization=organization,
+                                       document=default_document("member_cards"))
 
     org_default_home.rehome_before_purge(None, gone.pk)
 

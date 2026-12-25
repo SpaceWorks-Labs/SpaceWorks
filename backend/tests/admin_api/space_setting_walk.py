@@ -3,6 +3,7 @@
 Built on `member_scope_walk`, which looks for handlers that name a MEMBER. A setting names nobody, so a money setting
 could stay open to a role limited to one unit without that walk noticing (unit-scope-3 r2 F1). Here a write handler
 counts when the code it runs asks for `MANAGE_MAKERSPACE`, or writes a row that holds one makerspace's settings.
+Every route of ours is read, whatever its path or permission class.
 """
 import ast
 from functools import lru_cache
@@ -15,6 +16,8 @@ from tests.admin_api import member_scope_walk as walk
 
 WRITES = ("post", "put", "patch", "delete")
 SAVES = {"save", "create", "update", "get_or_create", "update_or_create", "delete", "bulk_create", "bulk_update"}
+#: How many calls away the gate, the write and the check may be. Nearly everything reads some setting further away.
+GATE_CALLS, WRITE_CALLS, CHECK_CALLS = 6, 2, 5
 # What the framework runs when a view's own handler hands over with `super()`.
 FRAMEWORK = {"post": ["create"], "put": ["update"], "patch": ["partial_update", "update"], "delete": ["destroy"]}
 # Reaching one of these exact functions means the handler asks whether the actor covers the whole space.
@@ -38,28 +41,27 @@ def settings_models():
 
 
 def _asks_whole_space(parts):
-    """Does any code the handler can run reach one of the whole-space checks?"""
-    queue, seen = [target for module, node in parts for target in walk._targets(module, node)], set()
-    while queue:
-        item = module, name = queue.pop()
-        if item in seen:
-            continue
-        seen.add(item)
-        if item in WHOLE_SPACE:
+    """Does the handler reach one of the whole-space checks within CHECK_CALLS calls?
+
+    Further away a check belongs to something else: changing a role may reissue a card, which queues a wallet job,
+    which asks about its own creator.
+    """
+    level, seen = {target for module, node in parts for target in walk._targets(module, node)}, set()
+    for _call in range(CHECK_CALLS):
+        if level & WHOLE_SPACE:
             return True
-        if not walk._SKIP.search(module) and module not in walk.SCOPE_MODULES:
-            queue.extend(walk._edges(module, name))
+        seen |= level
+        level = {target for module, name in level
+                 if not walk._SKIP.search(module) and module not in walk.SCOPE_MODULES
+                 for target in walk._edges(module, name)} - seen
     return False
 
 
-def _near(parts):
-    """The handler's own code and the helpers of the same app up to two calls away: where it gates and writes.
-
-    Further away nearly everything reads some setting, which says nothing about what the handler changes.
-    """
+def _near(parts, calls):
+    """The handler's own code and the helpers of the same app up to `calls` calls away."""
     near, seen = [node for _module, node in parts], set()
     level = {(home, target) for module, node in parts for home in [_app(module)] for target in walk._targets(module, node)}
-    for _depth in range(2):
+    for _depth in range(calls):
         found = set()
         for home, (module, name) in level:
             if _app(module) != home or (module, name) in seen or walk._SKIP.search(module):
@@ -105,13 +107,25 @@ def open_setting_writes_of(view):
         if method not in walk.METHODS and not any(hasattr(view, name) for name in WRITES):
             continue
         parts = [*parts, *hooks, *_handed_over(view, method, parts)]
-        near = _near(parts)
-        if (any(map(_gates_on_space, near)) or any(map(_writes_setting, near))) and not _asks_whole_space(parts):
+        opens = any(map(_gates_on_space, _near(parts, GATE_CALLS))) or any(map(_writes_setting, _near(parts, WRITE_CALLS)))
+        if opens and not _asks_whole_space(parts):
             found.append(key)
     return found
 
 
+def views(resolver):
+    """Every view of ours the resolver serves. `member_scope_walk` reads staff routes only, which left out a route
+    outside `api/v1/admin/` with the default permission class (unit-scope-3 r3 F4)."""
+    for pattern in resolver.url_patterns:
+        if hasattr(pattern, "url_patterns"):
+            yield from views(pattern)
+            continue
+        view = getattr(pattern.callback, "view_class", None) or getattr(pattern.callback, "cls", None) or pattern.callback
+        if getattr(view, "__module__", "").startswith(walk._OURS):
+            yield view
+
+
 @lru_cache(maxsize=1)
 def open_setting_writes():
-    """Sorted keys of staff writes that change a setting of the space and never ask for the whole space."""
-    return tuple(sorted({key for view in set(walk._views(get_resolver())) for key in open_setting_writes_of(view)}))
+    """Sorted keys of writes that change a setting of the space and never ask for the whole space."""
+    return tuple(sorted({key for view in set(views(get_resolver())) for key in open_setting_writes_of(view)}))

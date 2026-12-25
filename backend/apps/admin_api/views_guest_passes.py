@@ -25,6 +25,7 @@ from apps.core.ascii_int import ascii_int
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
+from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset
 from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.person_by_email import person_by_email
@@ -46,12 +47,15 @@ class _Pager(PageNumberPagination):
 def _resolve_user(actor, data, space):
     """The person staff named, or None for an e-mail address to invite (decision 2292b).
 
-    Only someone already tied to THIS space (a pass or a membership row here) is found, by id or by e-mail. The
+    Only someone already tied to THIS space (a pass or a membership row here) is found, by id or by e-mail. A pass a
+    member's invitation made is no tie until the guest takes part (decision 2335): staff who are members themselves
+    could invite an address and read from 201 or 202 whether it has an account. The
     lookup never reaches further: a name, an id or a different answer would tell staff who has an account elsewhere.
     """
     users = User.objects.filter(person_q(), is_active=True, retired_at__isnull=True, merged_into__isnull=True)
     users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)  # 963: out of scope = no such account
-    tied = users.filter(Q(guest_passes__makerspace=space) | Q(makerspace_memberships__makerspace=space)).distinct()
+    holders = known_to_staff(GuestPass.objects.filter(makerspace=space)).order_by().values("holder_id")
+    tied = users.filter(Q(pk__in=holders) | Q(makerspace_memberships__makerspace=space)).distinct()
     if data.get("holder_id"):
         user = tied.filter(pk=data["holder_id"]).first()
     else:
@@ -63,8 +67,8 @@ def _resolve_user(actor, data, space):
 
 
 def _passes(actor, space):
-    """The space's passes whose holder is inside the actor's unit scope (a guest is in no unit)."""
-    return narrow_user_queryset(GuestPass.objects.filter(makerspace=space), actor, space.pk, "holder_id", MEMBERS)
+    """The passes staff may know of whose holder is inside the actor's unit scope (a guest is in no unit)."""
+    return narrow_user_queryset(known_to_staff(GuestPass.objects.filter(makerspace=space)), actor, space.pk, "holder_id", MEMBERS)
 
 
 def _row(actor, space, pass_id):

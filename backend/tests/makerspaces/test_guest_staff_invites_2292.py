@@ -40,8 +40,10 @@ class World:
     def offers(self, person):
         return authenticated_client(person).get(self.url("member-guest-invitations"))
 
-    def accept(self, person, invite_id):
-        return authenticated_client(person).post(self.url("member-guest-invitation-accept", invite_id), format="json")
+    def accept(self, person, invite_id, offer=None):
+        """`offer`: what the person read; without it they read a free pass."""
+        read = {key: offer[key] for key in ("amount", "currency", "product_name")} if offer else {}
+        return authenticated_client(person).post(self.url("member-guest-invitation-accept", invite_id), read, format="json")
 
 
 @pytest.fixture
@@ -91,9 +93,42 @@ def test_a_priced_offer_shows_its_price_and_is_owed_only_after_accepting(world):
     world.sell(world.elsewhere.email)
     offer = world.offers(world.elsewhere).json()[0]
     assert (offer["product_name"], offer["amount"], offer["currency"]) == ("Day", "5.00", "EUR")
-    assert world.accept(world.elsewhere, offer["id"]).status_code == 200
+    assert world.accept(world.elsewhere, offer["id"], offer).status_code == 200
     charge = Payment.objects.get(makerspace=world.space)
     assert (charge.member_id, charge.amount) == (world.elsewhere.pk, Decimal("5"))
+
+
+def _other_product(world):
+    GuestPassInvite.objects.update(product=DayPassProduct.objects.create(
+        makerspace=world.space, name="Other", amount=Decimal("5"), currency="EUR"))
+
+
+@pytest.mark.parametrize("change", [
+    lambda world: DayPassProduct.objects.update(amount=Decimal("9")),
+    lambda world: DayPassProduct.objects.update(currency="USD"),
+    _other_product,
+])
+def test_an_offer_that_changed_is_shown_again_before_it_can_be_accepted(world, change):
+    """aud-security-3-r4 F2."""
+    world.sell(world.elsewhere.email)
+    read = world.offers(world.elsewhere).json()[0]
+    change(world)
+    refused = world.accept(world.elsewhere, read["id"], read)
+    assert (refused.status_code, refused.json()["code"]) == (409, "offer_changed")
+    now = world.offers(world.elsewhere).json()[0]
+    assert refused.json()["offer"] == now != read
+    assert not GuestPass.objects.filter(makerspace=world.space).exists() and not Payment.objects.exists()
+    assert world.accept(world.elsewhere, now["id"], now).status_code == 200
+    assert Payment.objects.get(makerspace=world.space).amount == Decimal(now["amount"])
+
+
+def test_a_free_offer_that_got_a_price_is_not_accepted_as_free(world):
+    world.issue(world.elsewhere.email)
+    free = world.offers(world.elsewhere).json()[0]
+    world.sell(world.elsewhere.email)  # the same address and day: the same invitation, now with a price
+    for read in (free, None):
+        assert world.accept(world.elsewhere, free["id"], read).json()["code"] == "offer_changed"
+    assert not Payment.objects.exists()
 
 
 def test_an_address_nobody_confirmed_and_another_person_see_and_accept_nothing(world):
@@ -111,9 +146,10 @@ def test_an_address_nobody_confirmed_and_another_person_see_and_accept_nothing(w
 def test_a_withdrawn_offer_and_one_whose_sender_lost_the_role_cannot_be_accepted(world):
     world.issue(world.elsewhere.email)
     invite = GuestPassInvite.objects.get()
-    MakerspaceMembership.objects.filter(makerspace=world.space, user=world.manager_user).update(status="revoked")
+    staff = MakerspaceMembership.staff_tracks.filter(makerspace=world.space, user=world.manager_user)
+    assert staff.update(status="revoked") == 1
     assert world.accept(world.elsewhere, invite.pk).status_code == 404
-    MakerspaceMembership.objects.filter(makerspace=world.space, user=world.manager_user).update(status="active")
+    staff.update(status="active")
     back = world.url("admin-guest-invitation-withdraw", invite.pk)
     assert [world.manager.post(back).status_code for _ in range(2)] == [204, 404]
     assert world.accept(world.elsewhere, invite.pk).status_code == 404

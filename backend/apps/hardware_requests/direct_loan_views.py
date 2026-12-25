@@ -263,11 +263,12 @@ def _borrower_for_makerspace(makerspace, borrower_id, actor=None):
     if membership is None:
         # Decision 223: a person holding a live guest pass here may be handed items too (the
         # workflow then enforces the pass's borrowing mode, waiver and presence).
+        from apps.makerspaces.guest_pass_invites import staff_may_use
         from apps.makerspaces.guest_pass_queries import active_pass_for
         guests = narrow_user_queryset(User.objects.filter(person_q()), actor, makerspace.pk, "pk",
                                       rbac.Action.ISSUE_DIRECT_LOAN)
         guest = guests.filter(pk=borrower_id).first()
-        if guest is None or active_pass_for(guest, makerspace) is None:
+        if guest is None or not staff_may_use(active_pass_for(guest, makerspace)):  # 2335: as the list
             raise PermissionDenied()
         return guest
     return membership.user

@@ -140,6 +140,9 @@ def subject_query(model, user, makerspace_id, *, addresses=None):
         own = Q()
         for path in paths:
             own |= Q(**{f"{path}_id__in": ids})
+        if label == "makerspaces.GuestPass":  # decision 2278: the sponsor learns of a guest who took part, never before
+            from apps.makerspaces.guest_pass_invites import known_to_staff
+            own &= Q(holder_id__in=ids) | Q(pk__in=known_to_staff(every_row(model)).order_by().values("pk"))
     # Decisions 2287 and 2334: records made without signing in, by an address the person confirmed; deletion clears the same rows.
     typed = address_pks(label, OwnAddresses(user) if addresses is None else addresses, makerspace_id)
     predicate = DATASET_SPECS[label][1]

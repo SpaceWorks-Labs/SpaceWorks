@@ -139,12 +139,13 @@ def safety(actor, space, user):
 
 
 def people(actor, space, user):
+    from apps.makerspaces.guest_pass_invites import known_to_staff
     from apps.makerspaces.models import GuestPass, VolunteerHourEntry
     from apps.machines.models import MachineAccessGrant
 
     extra, rows = {}, None
     if feature_enabled(space, "membership.guest_passes"):
-        passes = GuestPass.objects.filter(makerspace=space).filter(Q(sponsor=user) | Q(holder=user))
+        passes = known_to_staff(GuestPass.objects.filter(makerspace=space)).filter(Q(sponsor=user) | Q(holder=user))
         extra["guest_passes"] = passes.count()
         if rbac.can(actor, A.MANAGE_MEMBERS, space.pk):
             rows = [_row(p, f"Guest pass ({p.kind})", p.status, p.valid_from, "members", section="guests", pass_id=p.pk)

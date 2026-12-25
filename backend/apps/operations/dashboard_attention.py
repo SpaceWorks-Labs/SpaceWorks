@@ -174,6 +174,7 @@ def shop(actor, space, now):
 
 
 def people(actor, space, now):
+    from apps.makerspaces.guest_pass_invites import known_to_staff
     from apps.makerspaces.models import GuestPass, MembershipErasureRequest, MembershipRequest, VolunteerHourEntry
 
     if not rbac.can(actor, A.MANAGE_MEMBERS, space.pk):
@@ -192,7 +193,7 @@ def people(actor, space, now):
             makerspace=space, status="requested"), "membership__user_id").count(), "members", section="tools")]
     if feature_enabled(space, "membership.guest_passes"):
         today = to_local(space, now).date()
-        out.append(item("guest_passes_today", scope(GuestPass.objects.filter(
+        out.append(item("guest_passes_today", scope(known_to_staff(GuestPass.objects).filter(
             makerspace=space, status__in=GuestPass.LIVE_STATUSES, pass_date=today), "holder_id").count(), "members", section="guests"))
     if feature_enabled(space, "membership.volunteer_credit"):
         out.append(item("volunteer_hours_pending", scope(VolunteerHourEntry.objects.filter(

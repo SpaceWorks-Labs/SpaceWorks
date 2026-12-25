@@ -10,6 +10,7 @@ from apps.accounts.staff_identity import person_q
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
+from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.guest_pass_policy import guest_passes_on
 from apps.makerspaces.models import GuestPass
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
@@ -25,7 +26,7 @@ def guest_pass_rows(makerspace, *, exclude_user_ids=()):
         makerspace=makerspace, subject_type=Payment.SubjectType.GUEST_PASS,
         subject_id=OuterRef("pk"),
     ).order_by("pk").values("status")[:1]
-    holders = (GuestPass.objects.filter(
+    holders = (known_to_staff(GuestPass.objects).filter(
         person_q("holder__"), makerspace=makerspace, status__in=GuestPass.LIVE_STATUSES,
         holder__is_active=True, holder__access_status="active", valid_from__lte=now, valid_until__gt=now,
     ).exclude(holder_id__in=exclude_user_ids).select_related("holder")

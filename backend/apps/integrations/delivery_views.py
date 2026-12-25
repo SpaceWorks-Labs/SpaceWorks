@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.integrations import outbound_names
+from apps.makerspaces.guest_pass_invites import without_unknown_mail
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
@@ -48,8 +49,8 @@ def channel_rows(user, space):
 
 
 def email_rows(user, space):
-    return rbac.scope_by_action(user, rbac.Action.MANAGE_MAKERSPACE,
-                               EmailLog.objects.all()).filter(makerspace=space)
+    return without_unknown_mail(rbac.scope_by_action(user, rbac.Action.MANAGE_MAKERSPACE,
+                                                    EmailLog.objects.all()).filter(makerspace=space))
 
 
 def row_data(log):

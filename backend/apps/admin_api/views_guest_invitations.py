@@ -29,8 +29,8 @@ class GuestInvitationListView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="List open guest-pass invitations",
-                   description="Requires manage_members and membership.guest_passes. The newest 100 addresses staff typed that "
-                               "nobody has accepted yet. Nothing says whether an address has an account. An "
+                   description="Requires manage_members and membership.guest_passes. The newest 100 addresses staff or members "
+                               "typed whose guest has not accepted or taken part yet. Nothing says whether an address has an account. An "
                                "address is deleted when its day ends.",
                    responses={200: StaffInvitationSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):

@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.staff_identity import person_q
+from apps.card_designs.wallet.guest import resolve_token
+from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.guest_pass_queries import active_pass_for
 from apps.makerspaces.models import GuestPass
 
@@ -38,7 +40,7 @@ class StaffCheckInGuestSearchView(StaffPresenceView):
     throttle_scope = "member_card_resolve"  # m17: people lookups share the card-resolve budget
     @extend_schema(tags=["Presence staff"], summary="Search live guest-pass holders to check in",
                    description="Requires the same authority as starting a presence session.",
-                   parameters=[OpenApiParameter("q", str, required=True, description="At least two characters.")],
+                   parameters=[OpenApiParameter("q", str, required=True, description="At least two characters of the name, or the pass code.")],
                    responses={200: CheckInGuestListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request, makerspace_id)
@@ -46,9 +48,12 @@ class StaffCheckInGuestSearchView(StaffPresenceView):
         if len(query) < 2:
             raise ValidationError({"q": gettext("Type at least two characters.")})
         now = timezone.now()
-        rows = (GuestPass.objects.filter(
+        shown = resolve_token(query, makerspace=space) if query.startswith("gp1.") else None
+        # A guest a member invited is found by name once they took part, before that by the code they show (2335).
+        found = GuestPass.objects.filter(pk=shown.pk) if shown else known_to_staff(GuestPass.objects).filter(
             Q(holder__display_name__icontains=query) | Q(holder__first_name__icontains=query)
-            | Q(holder__last_name__icontains=query),
+            | Q(holder__last_name__icontains=query))
+        rows = (found.filter(
             person_q("holder__"), makerspace=space, status__in=GuestPass.LIVE_STATUSES,
             valid_from__lte=now, valid_until__gt=now).select_related("holder", "product")
             .order_by("holder__display_name", "holder_id"))

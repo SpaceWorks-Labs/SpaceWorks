@@ -9,7 +9,10 @@ from rest_framework.views import APIView
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.card_designs.wallet.guest import resolve_token
+from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.makerspaces.models import GuestPass
 from apps.makerspaces.servability import servable_queryset
 from .display import present_rows
 from .policy import require_enabled
@@ -33,16 +36,20 @@ def staff_space(request, makerspace_id, *, settings=False, write=False):
     return space
 
 
-def scoped_account(space, account_id, *, present=False):
+def scoped_account(space, account_id, *, present=False, pass_code=""):
     """Resolve only accounts this makerspace already knows, never any deployment account.
 
     Check-in needs a roster row here (member or this space's walk-in); check-out also
     accepts an account-only guest with presence here. Anything else is the same 404,
-    so a numeric id cannot probe or project another tenant's people.
+    so a numeric id cannot probe or project another tenant's people. A guest a member invited who has done nothing
+    here yet needs the code on their pass (decision 2335).
     """
     # Decision 63: a staff-track row is employment, not membership; only the community row admits.
     known = (Q(makerspace_memberships__makerspace=space, makerspace_memberships__track="community")
-             | Q(guest_passes__makerspace=space))  # decision 223
+             | Q(pk__in=known_to_staff(GuestPass.objects.filter(makerspace=space)).order_by().values("holder_id")))
+    shown = resolve_token(pass_code, makerspace=space)
+    if shown is not None:
+        known |= Q(pk=shown.holder_id)
     if present:
         known |= Q(presence_sessions__makerspace=space)
     return get_object_or_404(get_user_model().objects.filter(known, person_q()).distinct(), pk=account_id)
@@ -76,7 +83,7 @@ class StaffPresenceStartView(StaffPresenceView):
         serializer = StaffPresenceStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
-        account = scoped_account(space, values.pop("account_id"))
+        account = scoped_account(space, values.pop("account_id"), pass_code=values.pop("pass_code"))
         from apps.makerspaces.member_unit_scope import require_user_in_scope
         require_user_in_scope(request.user, space.pk, account.pk, rbac.Action.MANAGE_MEMBERS)  # decision 963
         row = staff_check_in(request.user, account, space, **values)

@@ -22,7 +22,12 @@ VIEWS = (
          ), since=3, requires=("membership.day_passes",)),
     View("guest_passes", "membership",
          "Dated guest permits (event, sponsored, day). Not memberships; never counted as members.",
-         "FROM {makerspaces.GuestPass} g", "g.makerspace_id", (
+         # Decision 2335, as `guest_pass_invites.known_to_staff`: no guest who has not answered a member's invitation.
+         "FROM {makerspaces.GuestPass} g WHERE (g.kind <> 'sponsored' "
+         "OR g.issuing_intent ->> 'operation' IS DISTINCT FROM 'sponsored' OR g.waiver_accepted_at IS NOT NULL "
+         "OR g.status IN ('active', 'converted') OR EXISTS (SELECT 1 FROM {presence.PresenceSession} s "
+         "WHERE s.makerspace_id = g.makerspace_id AND s.member_id = g.holder_id "
+         "AND s.started_at >= g.valid_from AND s.started_at < g.valid_until))", "g.makerspace_id", (
              Col("pass_id", "g.id", "Pass id."),
              Col("member_id", "g.holder_id", "Holder (a person id; not a roster member)."),
              Col("sponsor_member_id", "g.sponsor_id", "Sponsoring member (members)."),

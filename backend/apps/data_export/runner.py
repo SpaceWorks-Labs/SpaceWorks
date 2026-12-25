@@ -193,12 +193,13 @@ def build_archive(
 def _read_dataset(dataset, tenant_id, closure, page_size, deadline, monotonic):
     # Stage answers, travel support and the payout ledger travel only in a custodial
     # portable migration; a readable export carries their headers and no rows.
+    from apps.makerspaces.guest_pass_invites import readable_by_staff  # 2335: not for a portable archive
     from apps.tenant_migration.catalog_reimbursements import PORTABLE_MODELS
     if dataset.fidelity is Fidelity.REDACTED and dataset.model in PORTABLE_MODELS:
         return
     model = apps.get_model(dataset.model)
-    queryset = every_row(model).filter(dataset.predicate.as_q(tenant_id))
-    queryset = select_declared_relations(queryset, dataset)
+    queryset = select_declared_relations(every_row(model).filter(dataset.predicate.as_q(tenant_id)), dataset)
+    queryset = readable_by_staff(dataset.model, queryset) if dataset.fidelity is Fidelity.REDACTED else queryset
     cursor_values, count = None, 0
     while True:
         _check_deadline(dataset.path, count, deadline, monotonic)

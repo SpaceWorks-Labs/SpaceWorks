@@ -15,6 +15,7 @@ from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.integrations.models import EmailLog
 from apps.integrations.services import EmailRetryError, retry_email_log
+from apps.makerspaces.guest_pass_invites import without_unknown_mail
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.member_unit_scope import require_space_wide
 
@@ -70,7 +71,8 @@ class EmailLogListView(APIView):
         makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
         # Recipient addresses of the whole space, with no unit on a row (decision 2188).
         require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
-        queryset = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE, EmailLog.objects.all()).filter(makerspace=makerspace).order_by("-created_at")
+        queryset = without_unknown_mail(rbac.scope_by_action(
+            request.user, rbac.Action.MANAGE_MAKERSPACE, EmailLog.objects.all()).filter(makerspace=makerspace)).order_by("-created_at")
         filters = EmailLogQuerySerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         if days := filters.validated_data.get("recent_days"):
@@ -109,7 +111,7 @@ class EmailLogRetryView(APIView):
         queryset = rbac.scope_by_action(
             request.user,
             rbac.Action.MANAGE_MAKERSPACE,
-            servable_queryset(EmailLog.objects.all(), relation="makerspace"),
+            without_unknown_mail(servable_queryset(EmailLog.objects.all(), relation="makerspace")),
             field="makerspace_id",
         )
         # The makerspace_id path segment gives the origin-scope guard tenant context

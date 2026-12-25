@@ -50,6 +50,8 @@ class StaffPresenceStartSerializer(PresenceStartSerializer):
     account_id = serializers.IntegerField(min_value=1)
     # Decision 223 (j): staff witnessed the guest accept the waiver; stamped on their pass, audited.
     waiver_accepted_at_desk = serializers.BooleanField(required=False, default=False)
+    pass_code = serializers.CharField(required=False, allow_blank=True, default="", max_length=200, help_text=(
+        "The code on the guest's pass. Needed for a guest a member invited who has not taken part here yet."))
 
 
 class StaffPresenceEndSerializer(StrictSerializer):

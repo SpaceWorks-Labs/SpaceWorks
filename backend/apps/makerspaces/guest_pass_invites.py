@@ -5,7 +5,8 @@ operation id are decided from that record, so a known, an unknown and an ineligi
 answers. A guest becomes visible to the sponsor only by taking part themselves. The audit log holds a keyed
 fingerprint; the typed address lives on the day's `GuestPassInvite` row alone.
 """
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models.functions import Cast
 from django.utils.translation import gettext
 
 from apps.accounts.audit_events import fingerprint
@@ -41,15 +42,58 @@ def remember(sponsor, makerspace, key, operation_id):
                  meta={"invite_key": key, "operation_id": operation_id or ""})
 
 
-def visible_to_sponsor(sponsor, makerspace):
-    """Passes whose guest accepted the waiver, joined, or was checked in here while the pass ran."""
+def _took_part():
+    """The guest accepted the waiver, joined, or was checked in here while the pass ran."""
     from apps.presence.models import PresenceSession
     visits = PresenceSession.objects.filter(
         makerspace_id=OuterRef("makerspace_id"), member_id=OuterRef("holder_id"),
         started_at__gte=OuterRef("valid_from"), started_at__lt=OuterRef("valid_until"))
-    return GuestPass.objects.filter(
-        Q(waiver_accepted_at__isnull=False) | Q(status__in=(GuestPass.Status.ACTIVE, GuestPass.Status.CONVERTED))
-        | Exists(visits), makerspace=makerspace, sponsor=sponsor)
+    return (Q(waiver_accepted_at__isnull=False) | Q(status__in=(GuestPass.Status.ACTIVE, GuestPass.Status.CONVERTED))
+            | Exists(visits))
+
+
+def visible_to_sponsor(sponsor, makerspace):
+    return GuestPass.objects.filter(_took_part(), makerspace=makerspace, sponsor=sponsor)
+
+
+def known_to_staff(passes):
+    """Without the passes a member's invitation made whose guest has done nothing yet (decision 2335).
+
+    Staff read those as the typed address (`guest_pass_staff_invites.listed`), the same with and without an account.
+    Every staff list, search, count, report and export of passes goes through here.
+    """
+    return passes.filter(~Q(kind=GuestPass.Kind.SPONSORED) | ~Q(issuing_intent__operation="sponsored") | _took_part())
+
+
+def staff_may_use(guest_pass):
+    """Whether staff may name this pass's holder by account number. Otherwise a number that works tells who was invited."""
+    return guest_pass is not None and known_to_staff(GuestPass.objects.filter(pk=guest_pass.pk)).exists()
+
+
+def unknown_to_staff():
+    """Ids of the passes `known_to_staff` leaves out, over all spaces."""
+    rows = GuestPass.objects.filter(kind=GuestPass.Kind.SPONSORED, issuing_intent__operation="sponsored")
+    return rows.exclude(_took_part()).order_by().values("pk")
+
+
+def without_unknown_guests(audit_rows):
+    """Audit rows staff may read: the issue of such a pass would say that the address has an account."""
+    ids = unknown_to_staff().annotate(as_text=Cast("pk", CharField())).values("as_text")
+    return audit_rows.exclude(target_type="makerspaces.guestpass", target_id__in=ids)
+
+
+def readable_by_staff(label, rows):
+    """The same for one kind of row in a readable data export."""
+    narrow = {"makerspaces.GuestPass": known_to_staff, "audit.AuditLog": without_unknown_guests}.get(label)
+    return narrow(rows) if narrow else rows
+
+
+def without_unknown_mail(email_logs):
+    """Mail logs staff may read, without the notices sent to such a guest."""
+    from apps.integrations.models_contract import NotificationEnvelope
+    ids = unknown_to_staff().annotate(as_text=Cast("pk", CharField())).values("as_text")
+    notices = NotificationEnvelope.objects.filter(source_kind="membership.guest_pass", source_id__in=ids)
+    return email_logs.exclude(source_kind="notification.envelope", source_id__in=notices.order_by().values("pk"))
 
 
 def _keys(rows, makerspace, now, statuses):

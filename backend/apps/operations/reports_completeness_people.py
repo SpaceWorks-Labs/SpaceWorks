@@ -65,8 +65,9 @@ def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None,
 
 
 def build_guest_passes_export(makerspace_id, *, limit=None, date_range=None, actor=None):
+    from apps.makerspaces.guest_pass_invites import known_to_staff
     from apps.operations.reports_common import apply_range
-    passes = apply_range(GuestPass.objects.filter(makerspace_id=makerspace_id), "valid_from", date_range)
+    passes = apply_range(known_to_staff(GuestPass.objects.filter(makerspace_id=makerspace_id)), "valid_from", date_range)
     passes = _scoped(passes, actor, makerspace_id, "sponsor_id")  # a pass belongs to the member who sponsors it
     rows = [{"pass_id": p.pk, "kind": p.kind, "status": p.status, "holder": _name(p.holder),
              "sponsor": _name(p.sponsor), "valid_from": p.valid_from, "valid_until": p.valid_until,

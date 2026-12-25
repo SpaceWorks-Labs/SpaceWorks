@@ -4,7 +4,10 @@ No account is looked up: staff get one neutral answer for every such address, an
 typed it. The person finds the invitation in their own guest passes, under the address they confirmed, and accepts
 it; only then does the pass exist and does the space see who they are.
 """
+from decimal import Decimal
+
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -12,12 +15,14 @@ from apps.accounts import rbac
 from apps.accounts.address_ownership import confirmed_address
 from apps.audit import services as audit
 from apps.makerspaces.guest_pass_day import require_on_sale, sell_day_pass
-from apps.makerspaces.guest_pass_invites import invite_key
+from apps.makerspaces.guest_pass_invites import invite_key, unknown_to_staff
 from apps.makerspaces.guest_pass_issue import day_window, issue_staff_pass, sponsor_membership
 from apps.makerspaces.guest_pass_policy import GuestPassError
+from apps.makerspaces.guest_pass_sponsoring import queue
 from apps.makerspaces.member_unit_scope import is_narrowed
 from apps.makerspaces.membership_features import require_membership_feature_locked
-from apps.makerspaces.models import GuestPassInvite
+from apps.makerspaces.models import DayPassProduct, GuestPassInvite
+from apps.makerspaces.serializers_guest_invites import GuestInvitationSerializer
 
 MEMBERS = rbac.Action.MANAGE_MEMBERS
 
@@ -28,8 +33,13 @@ def _open(makerspace, now):
 
 
 def listed(actor, makerspace, now=None):
-    """What the desk lists. A guest is in no unit, so staff limited to one see none."""
-    rows = _open(makerspace, now or timezone.now()).select_related("product", "sponsor")
+    """What the desk lists: staff offers nobody accepted, and members' invitations whose guest has done nothing yet
+    (decision 2335), both as typed. A guest is in no unit, so staff limited to one see none."""
+    now = now or timezone.now()
+    by_members = Q(origin=GuestPassInvite.Origin.MEMBER) & (Q(guest_pass=None) | Q(guest_pass__in=unknown_to_staff()))
+    rows = GuestPassInvite.objects.filter(
+        by_members | Q(origin=GuestPassInvite.Origin.STAFF, guest_pass=None), makerspace=makerspace,
+        withdrawn_at__isnull=True, valid_until__gt=now).exclude(email="").select_related("product", "sponsor")
     return rows.none() if is_narrowed(actor, makerspace.pk, MEMBERS) else rows
 
 
@@ -65,7 +75,10 @@ def withdraw(actor, makerspace, invite_id):
         if row is None:
             return False
         row.withdrawn_at = now
-        row.save(update_fields=["withdrawn_at"])
+        if row.origin == GuestPassInvite.Origin.MEMBER:  # the worker ends the unused pass, if there is one
+            row.settled_at = None
+            queue(row)
+        row.save(update_fields=["withdrawn_at", "settled_at"])
         audit.record(actor, "membership.guest_invite_withdrawn", makerspace=makerspace, meta={"invite_key": row.invite_key})
     return True
 
@@ -78,8 +91,26 @@ def for_person(user, makerspace, now=None):
     return rows.filter(invite_key=invite_key(makerspace, address)).select_related("product", "sponsor", "invited_by")
 
 
-def accept(user, makerspace, invite_id):
-    """The person takes the pass: it is issued, or sold with its charge, in the name of the staff member who offered it."""
+class OfferChanged(GuestPassError):
+    """409: the price or the pass is not what the person read. The body carries the present offer, to show and ask again."""
+
+    def __init__(self, row):
+        super().__init__("offer_changed", gettext("This offer changed since you opened it. Look at it again, then accept."),
+                         status_code=409)
+        self.detail["offer"] = dict(GuestInvitationSerializer(row).data)
+
+
+def _require_as_read(row, amount, currency, product_name):
+    offer = GuestInvitationSerializer(row).data
+    price = Decimal(offer["amount"])
+    if (price != amount or (price and currency.upper() != offer["currency"].upper())
+            or product_name not in (None, offer["product_name"])):
+        raise OfferChanged(row)
+
+
+def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", product_name=None):
+    """The person takes the pass: it is issued, or sold with its charge, in the name of the staff member who offered it.
+    ``amount``, ``currency`` and ``product_name`` are what they read; without an amount they read "free"."""
     with transaction.atomic():
         makerspace = require_membership_feature_locked(makerspace, "guest_passes")
         row = for_person(user, makerspace).select_for_update(of=("self",)).filter(pk=invite_id).first()
@@ -88,6 +119,9 @@ def accept(user, makerspace, invite_id):
         staff = row.invited_by
         if not (staff.is_active and rbac.can(staff, MEMBERS, makerspace.pk)):
             raise GuestPassError("invitation_closed", gettext("This invitation is no longer open."), status_code=404)
+        if row.product_id:  # locked before it is compared, so the price cannot change before the sale
+            row.product = DayPassProduct.objects.select_for_update().get(pk=row.product_id)
+        _require_as_read(row, amount, currency, product_name)
         if row.product_id:
             guest_pass, _payment = sell_day_pass(staff, makerspace, user, row.product, day=row.day)
         else:

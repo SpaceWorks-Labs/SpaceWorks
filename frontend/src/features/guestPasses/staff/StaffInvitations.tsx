@@ -6,7 +6,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText, guestKeys, guestStaffApi } from "../api";
 
-/** Addresses staff invited that nobody has accepted yet. It never says whether an address has an account (decision 2292b). */
+/** Addresses staff or members invited whose guest has done nothing yet. It never says whether an address has an account (2292b, 2335). */
 export function StaffInvitations({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const open = useQuery({ queryKey: guestKeys.staffInvitations(makerspaceId), queryFn: () => guestStaffApi.invitations(makerspaceId) });

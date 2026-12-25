@@ -148,7 +148,8 @@ def scope_audit_rows(actor, queryset):
     allowed = _NONE
     for space in Makerspace.objects.filter(pk__in=spaces).order_by("pk"):
         allowed |= Q(makerspace_id=space.pk) & _space_q(actor, space)
-    return queryset.filter(allowed)
+    from apps.makerspaces.guest_pass_invites import without_unknown_guests
+    return without_unknown_guests(queryset.filter(allowed))
 
 
 def makerspaces_for_area(actor, area):

@@ -35,6 +35,20 @@ describe("StaffCheckInDialog with guest passes", () => {
       { method: "POST", body: JSON.stringify({ account_id: 55, duration_minutes: 120, waiver_accepted_at_desk: true }) }));
   });
 
+  it("sends the code a new guest showed, because their name is not known here yet", async () => {
+    vi.mocked(staffRequest).mockImplementation(async (path: string) => {
+      if (path.startsWith("/admin/memberships")) return { results: [] };
+      if (path.includes("/check-in-guests?")) return { results: [{ ...holder, waiver_on_file: true }] };
+      return {};
+    });
+    show();
+    fireEvent.change(screen.getByLabelText(/Find a member or guest/), { target: { value: "gp1.7.abc" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /Grace Guest/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Check in$/ }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/3/presence-sessions/check-in",
+      { method: "POST", body: JSON.stringify({ account_id: 55, duration_minutes: 120, pass_code: "gp1.7.abc" }) }));
+  });
+
   it("shows a waiver already on file and asks for no desk stamp", async () => {
     vi.mocked(staffRequest).mockImplementation(async (path: string) => {
       if (path.startsWith("/admin/memberships")) return { results: [] };

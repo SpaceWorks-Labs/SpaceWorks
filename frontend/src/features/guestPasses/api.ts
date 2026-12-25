@@ -140,8 +140,10 @@ export const guestMemberApi = {
   takeBackInvite: (id: number, email: string) =>
     memberRequest<{ detail: string }>(`${member(id)}/guest-passes/sponsored/invitations/withdraw`, json("POST", { email })),
   invitations: (id: number) => memberRequest<GuestInvitation[]>(`${member(id)}/guest-passes/invitations`),
-  acceptInvitation: (id: number, invitationId: number) =>
-    memberRequest<HolderPass>(`${member(id)}/guest-passes/invitations/${invitationId}/accept`, json("POST")),
+  /** Sends back what the person read; a changed price or pass answers 409 `offer_changed` with the present offer. */
+  acceptInvitation: (id: number, offer: GuestInvitation) =>
+    memberRequest<HolderPass>(`${member(id)}/guest-passes/invitations/${offer.id}/accept`,
+      json("POST", { amount: offer.amount, currency: offer.currency, product_name: offer.product_name })),
   offers: (id: number) => memberRequest<MemberDayPassOffer[]>(`${member(id)}/day-passes`),
   purchase: (id: number, productId: number, input: { day?: string; operation_id: string }) =>
     memberRequest<PurchaseResult>(`${member(id)}/day-passes/${productId}/purchase`, json("POST", input)),

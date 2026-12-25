@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { Tone } from "../../components/ui/types";
-import { formatDate, formatDateTime } from "../../lib/format";
+import { formatDate, formatZonedDateTime, isoToWallTime, knownZone } from "../../lib/format";
 import type { BorrowMode, Entitlements, MachineMode, PassKind, PassStatus } from "./api";
 
 export const passKindLabel = (kind: string) =>
@@ -32,8 +32,20 @@ export function entitlementSummary(value: Entitlements | undefined): string {
   return `${borrow} · ${machines}`;
 }
 
-export const passWindow = (from: string, until: string) =>
-  formatDate(from) === formatDate(until) ? `${formatDate(from)}` : `${formatDateTime(from)} – ${formatDateTime(until)}`;
+/** The last day a pass covers, on the space's calendar. Its end is exclusive (a day pass ends at the next midnight),
+ *  so the day of the end itself would name the day after the pass (space-clock-r2 F5). */
+export const passLastDay = (until: string, timeZone?: string) =>
+  formatDate(new Date(Date.parse(until) - 60_000), { dateStyle: "medium", timeZone: knownZone(timeZone) });
+
+/** A pass's window on the space's clock: one day, whole days, or times that name the zone when it is not the reader's. */
+export function passWindow(from: string, until: string, timeZone?: string) {
+  const zone = knownZone(timeZone);
+  const first = formatDate(from, { dateStyle: "medium", timeZone: zone });
+  const last = passLastDay(until, zone);
+  if (first === last) return first;
+  const midnight = (value: string) => isoToWallTime(value, zone).endsWith("T00:00");
+  return midnight(from) && midnight(until) ? `${first} – ${last}` : `${formatZonedDateTime(from, zone)} – ${formatZonedDateTime(until, zone)}`;
+}
 
 export const paymentStatusLabel = (status: string | null) => status === null ? "" : ({
   pending: t`Payment due`, paid: t`Paid`, waived: t`Waived`, cancelled: t`Cancelled`, refunded: t`Refunded`, failed: t`Payment failed`,

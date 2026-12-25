@@ -1,4 +1,6 @@
 """Shapes of the staff's guest-pass invitations: the desk sees the typed address, the person sees the offer."""
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from apps.makerspaces.serializers_community import user_name
@@ -41,6 +43,21 @@ class GuestInvitationSerializer(_InvitationBase):
         if not row.product_id or not row.product.amount:
             return "0"
         return format(row.product.amount, f".{minor_unit_exponent(self.get_currency(row))}f")
+
+
+class GuestInvitationAcceptSerializer(serializers.Serializer):
+    """The offer as the person read it. A different one now answers 409 `offer_changed`."""
+
+    amount = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0, required=False, default=Decimal(0),
+                                      help_text="The price they were shown. Without it: free.")
+    currency = serializers.CharField(max_length=3, required=False, allow_blank=True, default="")
+    product_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+class GuestOfferChangedSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    detail = serializers.CharField()
+    offer = GuestInvitationSerializer()
 
 
 class StaffInvitedSerializer(serializers.Serializer):

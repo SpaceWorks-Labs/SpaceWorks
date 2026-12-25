@@ -5,7 +5,7 @@ import { Field, Modal, SegmentedControl } from "../../components/ui";
 import { staffRequest, StructuredApiError } from "../../lib/api";
 import { capabilityOn } from "../../lib/features";
 import { StaffListContext } from "../staff/StaffListContext";
-import { formatDate } from "../../lib/format";
+import { passLastDay } from "../guestPasses/labels";
 import { presenceApi } from "./api";
 import { presenceErrorText, presetLabel } from "./presenceCopy";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -48,13 +48,14 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
   const guestPassesOff = makerspace?.id === makerspaceId && !capabilityOn(makerspace, "membership.guest_passes");
   const guests = useQuery({ queryKey: ["presence", "staff", makerspaceId, "guest-search", search], queryFn: () => liveGuests(makerspaceId, search), enabled: search.length >= 2 && !guestPassesOff });
   const checkIn = useMutation({
-    mutationFn: () => presenceApi.staffCheckIn(makerspaceId, { account_id: accountId!, duration_minutes: minutes, ...(deskWaiver ? { waiver_accepted_at_desk: true } : {}) }),
+    mutationFn: () => presenceApi.staffCheckIn(makerspaceId, { account_id: accountId!, duration_minutes: minutes, ...(deskWaiver ? { waiver_accepted_at_desk: true } : {}),
+      ...(search.startsWith("gp1.") ? { pass_code: search } : {}) }),
     onSuccess: onDone,
   });
   const options: Person[] = [
     ...(members.data?.results ?? []).map((option) => ({ id: option.user.id, name: option.user.display_name || option.user.username, detail: `@${option.user.username}`, guest: false, waiverOnFile: true })),
     ...(guests.data ?? []).map((row) => ({ id: row.id, name: row.display_name, guest: true, waiverOnFile: row.waiver_on_file,
-      detail: `${t`Guest pass until ${ph({ passValidUntil: formatDate(row.pass_valid_until) })}`} · ${row.waiver_on_file ? t`waiver on file` : t`no waiver yet`}` })),
+      detail: `${t`Guest pass until ${ph({ passValidUntil: passLastDay(row.pass_valid_until, makerspace?.timezone) })}`} · ${row.waiver_on_file ? t`waiver on file` : t`no waiver yet`}` })),
   ].filter((option, index, all) => all.findIndex((other) => other.id === option.id) === index);
   const chosen = options.find((option) => option.id === accountId);
   const waiverRefused = checkIn.error instanceof StructuredApiError && checkIn.error.code === "waiver_acceptance_required";
@@ -64,7 +65,7 @@ export function StaffCheckInDialog({ makerspaceId, presets, onClose, onDone }: {
   </div>}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`Staff check-in doesn't need the person's location. Use it at the desk or kiosk when self check-in isn't possible.`}</p>
-      <Field label={t`Find a member or guest`} hint={t`Type at least two letters of a name or username.`}>
+      <Field label={t`Find a member or guest`} hint={t`Type at least two letters of a name or username, or scan the code on a guest pass.`}>
         <SearchField className="desk-input" value={query} onChange={(event) => { setQuery(event.target.value); setAccountId(null); setDeskWaiver(false); }} />
       </Field>
       {members.isFetching || guests.isFetching ? <BoxSpinner label={t`Searching…`} /> : null}

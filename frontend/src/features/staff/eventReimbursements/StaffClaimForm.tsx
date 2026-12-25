@@ -11,6 +11,7 @@ import { MinorAmountInput } from "../../forms/MinorAmountInput";
 import { reimbursementAdminKey, reimbursementAdminPath, useClaimSettings, useProgramme } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** POST …/reimbursements/staff-claims/ (parity C17); `operation_id` and the Idempotency-Key come from the shared command hook. */
 type StaffClaimCommand = { expected_version: 0; beneficiary_registration_id?: number; category: string;
@@ -44,6 +45,7 @@ export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled:
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  useUnsavedWork(amount !== null || note !== "");
   const registrations = useQuery({ enabled: who === "other", retry: false,
     queryKey: ["staff-claim-registrations", scope.eventId, search],
     queryFn: () => staffRequest<{ results: Registration[] }>(`/admin/events/${scope.eventId}/registrations/?${new URLSearchParams({ page: "1", ...(search.trim() ? { q: search.trim() } : {}) })}`) });

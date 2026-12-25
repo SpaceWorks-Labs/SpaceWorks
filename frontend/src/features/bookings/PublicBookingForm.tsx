@@ -21,6 +21,7 @@ import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { isPriceChanged, PriceChangedNotice } from "../payments/PriceChangedNotice";
 import { BoxArt } from "../../components/BoxSpinner";
 import { BookingEventPicker } from "../machine-event-use/BookingEventPicker";
+import { anyFilled, useUnsavedWork } from "../../lib/unsavedWork";
 
 type StandardErrors = Partial<Record<"starts_at" | "ends_at", string>>;
 
@@ -69,6 +70,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
   const formRef = useRef<HTMLFormElement>(null);
   const [refusals, setRefusals] = useState(0);
   const booking = useSubmitPublicBooking(makerspaceSlug, space.public_token);
+  useUnsavedWork(!booking.data && ([startsAt, endsAt].some(Boolean) || anyFilled(answers)));
   const apiError = booking.error instanceof StructuredApiError ? booking.error : null;
   const serverAnswerErrors = customAnswerErrors(apiError?.body.custom_answers);
 

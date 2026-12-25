@@ -5,6 +5,7 @@ import type { Aggregate, EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { SetupText, Toggle, ids, iso, localDate, tags, edited } from './setupFields'
 import { BoxArt } from '../../../components/BoxSpinner'
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 const postingPermissionLabel = (permission: string) => ({ mentor_queue: t`Mentor help queue`, check_in: t`Check people in`,
   publish_schedule: t`Publish the schedule` } as Record<string, string>)[permission] ?? permission.replace(/_/g, ' ')
@@ -39,6 +40,9 @@ export function PostingEditor({ scope, initial: latest, renderFormBuilder, onSav
   const [permissions, setPermissions] = useState(initial?.permission_preset ?? [])
   const [schema, setSchema] = useState(initial?.form_schema ?? {})
   const [error, setError] = useState<unknown>(null)
+  const typed = JSON.stringify([title, role, description, briefing, skills, visibility, approval, opens, closes, state, training, briefings, waiver, permissions, schema])
+  const [loaded] = useState(typed)
+  useUnsavedWork(typed !== loaded)
   const available = role === 'mentor' ? ['mentor_queue'] : ['check_in', 'publish_schedule']
   return <Card><h2 className="title-section">{initial ? t`Edit contributor posting` : t`Create contributor posting`}</h2>
     <form className="mt-4 grid gap-4" onSubmit={event => {

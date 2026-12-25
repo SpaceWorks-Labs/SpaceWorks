@@ -10,6 +10,7 @@ import type { CustomAnswerSnapshotV2 } from "../../forms/customFormTypes";
 import { PageHelp } from "../../help/PageHelp";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { commandErrorText } from "../programmeCommandErrors";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Criterion = { key: string; label: string; guidance?: string };
 type ReviewStage = { id: number; event_id: number; event_title?: string; name: string; position: number; blind: boolean;
@@ -56,10 +57,14 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
   const work = useQuery({ queryKey: key, retry: false,
     queryFn: () => memberRequest<{ assignments: Assignment[] }>(base) });
   const [scores, setScores] = useState<Record<number, Record<string, number>>>({}), [notes, setNotes] = useState<Record<number, string>>({});
+  // What was sent stays in the form while the reviewer may still change it; only text after that is unsaved.
+  const [sent, setSent] = useState<Record<number, string>>({});
+  const written = (id: number) => JSON.stringify({ scores: scores[id] ?? {}, notes: notes[id] ?? "" });
+  useUnsavedWork((work.data?.assignments ?? []).some(row => row.allowed_actions.includes("submit") && written(row.id) !== (sent[row.id] ?? '{"scores":{},"notes":""}')));
   const submit = useMutation({ mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) =>
     memberRequest<Assignment>(`${base}${id}/`, { method: "POST", body: JSON.stringify(body) }),
-  onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: key }),
-    client.invalidateQueries({ queryKey: ["my-review-stages"] })]) });
+  onSuccess: (_row, { id, body }) => { setSent(current => ({ ...current, [id]: JSON.stringify(body) }));
+    return Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["my-review-stages"] })]); } });
   const set = (id: number, criterion: string, value: number) => setScores({ ...scores, [id]: { ...scores[id], [criterion]: value } });
   return <div className="grid gap-3">
     <button type="button" className="desk-button justify-self-start" onClick={onBack}>{t`All my stages`}</button>

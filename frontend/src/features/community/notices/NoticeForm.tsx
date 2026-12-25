@@ -6,6 +6,7 @@ import { guestErrorText } from "../../guestPasses/api";
 import { Field } from "../../../components/ui";
 import type { MemberUnit } from "../../staff/units/unitsApi";
 import type { NoticeAudience, NoticeInput, StaffNotice } from "./api";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Draft = { title: string; body: string; link_url: string; link_label: string; pinned: boolean; audience: NoticeAudience; unit: string;
   starts: string; ends: string };
@@ -21,6 +22,7 @@ export function NoticeForm({ editing, busy, error, onSubmit, onCancel, units = [
   units?: Pick<MemberUnit, "id" | "name">[]; unitLimited?: boolean;
 }) {
   const [draft, setDraft] = useState<Draft>(editing ? fromNotice(editing) : blank);
+  useUnsavedWork(JSON.stringify(draft) !== JSON.stringify(editing ? fromNotice(editing) : blank));
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const errors = placeFieldErrors(error, ["title", "body", "link_url", "link_label", "starts_local", "starts_at", "ends_local", "ends_at", "unit"], error ? guestErrorText(error) : "");
   const unit = draft.unit || (unitLimited && units[0] ? String(units[0].id) : "");

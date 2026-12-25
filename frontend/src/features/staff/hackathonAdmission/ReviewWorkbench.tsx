@@ -9,6 +9,7 @@ import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { ReviewAssignment } from './types'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedWork } from '../../../lib/unsavedWork'
 
 // A review assignment's state in words (never the raw code).
 const reviewStateLabel = (state: string) => ({ assigned: t`To review`, in_progress: t`In progress`, submitted: t`Submitted`,
@@ -19,16 +20,20 @@ export function ReviewWorkbench({ eventId, reviewId }: { eventId: number; review
   const client = useQueryClient(), commands = useRef(new CommandSession())
   const [scores, setScores] = useState<Record<string, number>>({}), [notes, setNotes] = useState('')
   const [recusal, setRecusal] = useState('declared'), [recusedReview, setRecusedReview] = useState<number | null>(null)
+  const written = JSON.stringify([scores, notes]), [sent, setSent] = useState('[{},""]')
   const review = useQuery({ queryKey: ['application-review', eventId, reviewId], queryFn: () => readStaff<ReviewAssignment>(base),
     staleTime: 0, gcTime: 0, retry: false, enabled: recusedReview !== reviewId })
   const save = useMutation({ mutationFn: (recuse: boolean) => commands.current.send<ReviewAssignment>(base, 'PATCH', {
     expected_version: review.data!.version, ...(recuse ? { recusal_code: recusal } : { scores, notes }) }, true),
-    onSuccess: (result) => {
+    onMutate: () => written, // text typed while the review is sent stays unsaved
+    onSuccess: (result, _recuse, started) => {
+      setSent(started)
       client.setQueryData(['application-review', eventId, reviewId], result)
       if (result.state === 'recused') { setRecusedReview(reviewId); setScores({}); setNotes('') }
       return client.invalidateQueries({ queryKey: ['staff-event-admission', eventId] })
     } })
   const current = review.data, editable = current?.allowed_actions.includes('submit')
+  useUnsavedWork(Boolean(editable) && written !== sent)
   return <DetailLayout title={t`Review an application`} state={review.isLoading ? { status: 'loading' } : review.error
     ? { status: 'error', error: review.error.message, onRetry: isRetryable(review.error) ? () => { void review.refetch() } : undefined } : { status: 'ready' }}
     status={current ? <StatusBadge status={current.state} label={reviewStateLabel(current.state)} /> : undefined}

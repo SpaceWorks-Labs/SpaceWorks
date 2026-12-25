@@ -8,6 +8,7 @@ import { notificationEventLabel } from "../../notifications/notificationEventLab
 import { useSaveChatTemplate, type ChatTemplate, type ChatTemplateBody, type ChatTemplateChoice, type ChatTemplateSurface } from "./chatTemplatesApi";
 import { fieldError } from "./parityRequest";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const EMPTY: ChatTemplateBody = { feature: "", event: "", text_body: "", is_active: true };
 const FIELDS = ["feature", "event", "text_body"] as const;
@@ -20,6 +21,8 @@ export function ChatTemplateForm({ spaceId, surface = "platform", row, choices, 
   const save = useSaveChatTemplate(spaceId, row?.id ?? null, surface);
   const [form, setForm] = useState<ChatTemplateBody>(row
     ? { feature: row.feature, event: row.event, text_body: row.text_body, is_active: row.is_active } : EMPTY);
+  useUnsavedWork(row ? form.feature !== row.feature || form.event !== row.event || form.text_body !== row.text_body || form.is_active !== row.is_active
+    : form.text_body !== "" || form.feature !== "");
   const set = <K extends keyof ChatTemplateBody>(key: K, value: ChatTemplateBody[K]) => setForm(current => ({ ...current, [key]: value }));
   // A stored template whose event left the list keeps its own value on offer, so editing its text never changes the event.
   const known = row ? [...choices, { feature: row.feature, event: row.event }] : choices;

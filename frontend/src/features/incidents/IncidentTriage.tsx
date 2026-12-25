@@ -7,6 +7,7 @@ import {
   type useIncidentChange,
 } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Triage = Required<Pick<Incident, "status" | "severity" | "area" | "resolution_note">>;
 
@@ -18,6 +19,7 @@ export function IncidentTriage({ incident, mutation }: {
   const [edits, setEdits] = useState<Partial<Triage>>({});
   const draft = { ...initial, ...edits };
   const changes = (Object.keys(edits) as (keyof Triage)[]).filter(key => draft[key] !== initial[key]);
+  useUnsavedWork(changes.length > 0);
   const set = <K extends keyof Triage>(key: K, value: Triage[K]) => setEdits(current => ({ ...current, [key]: value }));
   const finishing = draft.status === "resolved" || draft.status === "closed";
   return <section aria-labelledby="incident-triage-title" className="grid gap-4 rounded-xl border border-line bg-panel p-4">

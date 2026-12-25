@@ -11,6 +11,7 @@ import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type Cus
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
+import { anyFilled, startDownload, useUnsavedWork } from "../../lib/unsavedWork";
 
 type Form = {
   survey: { title: string; questions: CustomFormQuestion[] };
@@ -29,6 +30,7 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [email, setEmail] = useState("");
+  useUnsavedWork(open && (email !== "" || anyFilled(answers)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const form = useQuery({
     queryKey: ["member", makerspaceSlug, "event-feedback", registrationId],
@@ -51,7 +53,7 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
     mutationFn: (certificateId: number) => memberRequest<{ url: string }>(`/member/makerspaces/${makerspaceId}/event-certificates/${certificateId}/download/`),
     onSuccess: async (result) => {
       await client.invalidateQueries({ queryKey: ["member", makerspaceSlug, "activity"] });
-      window.location.assign(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`));
+      startDownload(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`));
     },
   });
 

@@ -7,6 +7,7 @@ import { actionErrorText } from "./ActionDialog";
 import { severityLabels, useCreateAnnouncement, type AnnouncementBody, type AnnouncementSeverity } from "./announcementsApi";
 import { SpacePicker, type PickedSpaces } from "./SpacePicker";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const EMPTY = { title: "", body: "", severity: "info" as AnnouncementSeverity, audience: "all_spaces" as AnnouncementBody["audience"],
   starts: "", ends: "", email: false, members: false };
@@ -22,6 +23,7 @@ export function AnnouncementForm() {
   const publishing = useRef(false);
   const [form, setForm] = useState(EMPTY);
   const [spaces, setSpaces] = useState<PickedSpaces>({});
+  useUnsavedWork(JSON.stringify(form) !== JSON.stringify(EMPTY) || Object.keys(spaces).length > 0);
   const set = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) => setForm(current => ({ ...current, [key]: value }));
   const selectedIds = Object.keys(spaces).map(Number);
   const endsBeforeStart = Boolean(form.ends && iso(form.ends) && iso(form.ends)! <= (iso(form.starts) ?? new Date().toISOString()));

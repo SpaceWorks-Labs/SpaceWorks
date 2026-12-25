@@ -100,7 +100,13 @@ export const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
   collected: { label: t`Collected`, tone: "success" }, cancelled: { label: t`Cancelled`, tone: "neutral" },
   unfulfilled: { label: t`Could not be filled`, tone: "danger" }, refunded: { label: t`Returned`, tone: "neutral" },
 };
-export const orderStatus = (status: string) => ORDER_STATUS[status] ?? { label: status, tone: "neutral" as Tone };
+/** `waived`: the order's charge was waived, so "Paid" would say money was taken (line-web-04a-r6 F3). */
+export const orderStatus = (status: string, waived = false) => waived && status === "paid" ? { label: t`Waived`, tone: "info" as Tone }
+  : ORDER_STATUS[status] ?? { label: status, tone: "neutral" as Tone };
+/** Was money taken for this order? The screens' copy of the server's one rule (`payments.constants.money_taken`):
+ *  settled, above nothing, and not waived. Staff orders carry `payment_status`, the buyer's `payment_waived`. */
+export const moneyTaken = (order: { paid_at?: string | null; amount_due?: string | null; payment_status?: string | null; payment_waived?: boolean }) =>
+  Boolean(order.paid_at) && Number(order.amount_due ?? 0) > 0 && order.payment_status !== "waived" && !order.payment_waived;
 export const isUnpaid = (status: string) => status === "held" || status === "awaiting_payment";
 
 const MESSAGES: Record<string, string> = {

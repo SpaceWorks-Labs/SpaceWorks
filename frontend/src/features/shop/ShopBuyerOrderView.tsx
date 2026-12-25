@@ -22,7 +22,7 @@ function pickupSentence(order: ShopBuyerOrder) {
 /** A buyer's view of one order: what to show at the desk, what was bought and what is still owed. */
 /** `payOnline`: the guest page offers Pay online (DEFECTS-UXA B1), so the balance is not only payable at the desk. */
 export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: { order: ShopBuyerOrder; staff?: boolean; payOnline?: boolean }) {
-  const status = orderStatus(order.status);
+  const status = orderStatus(order.status, order.payment_waived);
   const taxInclusive = order.tax_inclusive ?? Number(order.amount_due) === Number(order.total);
   const money = (value: string) => shopMoney(value, order.currency);
   const live = !["collected", "cancelled", "unfulfilled", "refunded"].includes(order.status);

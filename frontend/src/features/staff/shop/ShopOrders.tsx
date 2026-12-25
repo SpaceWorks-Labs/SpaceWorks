@@ -81,9 +81,9 @@ export function ShopOrders({ makerspaceId, access }: { makerspaceId: number; acc
     isEmpty={!rows.length} empty={{ message: t`No shop orders yet.` }}
     filteredEmpty={{ message: queueLabel && chips.length === 0 && !values.code.trim() ? t`No orders in “${queueLabel}” right now.` : t`No orders match these filters.`,
       action: chips.length || values.code.trim() ? { label: t`Clear filters`, onClick: () => list.update({ ...NO_FILTERS, status: values.status }) } : undefined }}
-    pagination={{ page: list.page, pageSize: 24, count: query.data?.count ?? 0, onChange: page => list.setPage(page) }}
+    pagination={{ page: list.page, pageSize: 24, count: query.data?.count ?? 0, onChange: page => list.setPage(page), query, onGone: list.replacePage }}
     body={{ kind: "rows", rows: rows.map(order => {
-      const label = orderStatus(order.status ?? "");
+      const label = orderStatus(order.status ?? "", order.payment_status === "waived");
       const who = order.buyer_name || order.guest_name || (order.channel === "pos" ? t`Walk-in` : t`Guest`);
       return <ListRow key={order.id} title={`#${order.id} · ${who}`} identity={{ kind: "code", code: order.pickup_code || "—" }}
         meta={<span className="text-sm text-muted">{CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel} · {shopMoney(order.amount_due ?? order.total, order.currency)} · {formatZonedDateTime(order.created_at, spaceZone)}</span>}

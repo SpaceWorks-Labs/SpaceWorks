@@ -32,7 +32,10 @@ from django.template.base import (
 )
 from django.utils.functional import Promise
 from django.utils.safestring import SafeData, mark_safe
+from django.utils.timezone import template_localtime
 from django.utils.translation import gettext
+
+from apps.makerspaces.local_time import clock_text
 
 MAX_SOURCE_CHARS = 200_000
 MAX_OUTPUT_CHARS = 1_000_000
@@ -153,6 +156,20 @@ class _ChargedExpression(FilterExpression):
         return super().resolve(context, ignore_failures)
 
 
+class _PrintedExpression(_ChargedExpression):
+    """What a template prints: a time printed as it is names its zone (2306), like ``clock_text``."""
+
+    __slots__ = ()
+
+    def resolve(self, context, ignore_failures=False):
+        value = super().resolve(context, ignore_failures)
+        if isinstance(value, datetime):
+            value = template_localtime(value, context.use_tz)
+            if value.tzinfo is not None:
+                return clock_text(value.tzinfo, value)
+        return value
+
+
 class _SandboxParser(Parser):
     def compile_filter(self, token):
         expression = super().compile_filter(token)
@@ -167,6 +184,10 @@ class _SandboxParser(Parser):
 
     def extend_nodelist(self, nodelist, node, token):
         super().extend_nodelist(nodelist, node, token)
+        printed = ([node.filter_expression] if isinstance(node, VariableNode)
+                   else node.vars if isinstance(node, defaulttags.FirstOfNode) else ())
+        for expression in printed:
+            expression.__class__ = _PrintedExpression
         render = node.render_annotated
         # Only leaves produce text; if/for/with just join what their leaves returned.
         leaf = isinstance(node, (TextNode, VariableNode, defaulttags.FirstOfNode))

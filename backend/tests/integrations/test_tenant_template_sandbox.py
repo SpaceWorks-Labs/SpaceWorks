@@ -49,8 +49,10 @@ def test_every_documented_hardware_placeholder_resolves():
              if field["name"] != "items" and not field["name"].startswith("item.")]
     assert "Bag(" not in render_tenant("{{ items }}{{ request.makerspace }}", entry.sample_context)
     for name in names:
-        assert render_tenant("{{ " + name + " }}", entry.sample_context) == _trusted(
-            "{{ " + name + " }}", entry.sample_context, False)
+        expected = _trusted("{{ " + name + " }}", entry.sample_context, False)
+        if name in ("request.return_due_at", "now"):
+            expected += " UTC"  # a time a space prints as it is names its zone (2306)
+        assert render_tenant("{{ " + name + " }}", entry.sample_context) == expected
     loop = "{% for item in items %}{{ item.product.name }}:{{ item.requested_quantity }}{% endfor %}"
     assert render_tenant(loop, entry.sample_context) == "Cordless Drill:2"
 

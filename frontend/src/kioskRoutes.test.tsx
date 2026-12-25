@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { kioskRoutes } from "./kioskRoutes";
 
-vi.mock("./features/kiosk/PublicDeskKioskPage", () => ({ PublicDeskKioskPage: ({ slug }: { slug?: string }) => <p>desk:{slug}</p> }));
 vi.mock("./AppRoutesLazyPages", async () => {
   const { useParams } = await import("react-router-dom");
-  return { KioskStationPage: ({ token }: { token?: string }) => <p>station:{token ?? useParams().stationToken}</p> };
+  return { KioskStationPage: ({ token }: { token?: string }) => <p>station:{token ?? useParams().stationToken}</p>,
+    PublicDeskKioskPage: ({ slug }: { slug?: string }) => <p>desk:{slug}</p> };
 });
 
 const UUID = "123e4567-e89b-12d3-a456-426614174000";

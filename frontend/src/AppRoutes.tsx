@@ -120,7 +120,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
   } else if (mode === "single") {
     routes = <Routes>
       <Route path="/" element={<FamilyHome />} />
-      <Route path="/m/:slug/*" element={<SingleTenantHome />} />
+      <Route path="/m/:slug/*" element={<KeyedRoute><SingleTenantHome /></KeyedRoute>} />
       <Route path="/spaces" element={<SpacesPage />} />
       <Route path="/inventory" element={<PublicInventoryRoute />} />
       <Route path="/items/:itemId" element={<KeyedRoute><PublicItemPage /></KeyedRoute>} />

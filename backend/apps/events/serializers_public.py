@@ -1,3 +1,4 @@
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
@@ -235,7 +236,8 @@ class PublicEventRegistrationInputSerializer(
 class PublicEventRegistrationResponseSerializer(serializers.Serializer):
     registration_id = serializers.IntegerField(source="pk", read_only=True,
                                                help_text="The caller's own registration, so a client can open its ticket.")
-    save_intent = serializers.SerializerMethodField()
+    save_intent = serializers.SerializerMethodField(
+        help_text="Present only for a version 2 form: the saved-details step that follows, or null.")
     already_registered = serializers.BooleanField(
         read_only=True, required=False,
         help_text="Present and true when the caller already held this place, so the answers just sent were not saved.")
@@ -271,3 +273,13 @@ class PublicEventRegistrationResponseSerializer(serializers.Serializer):
         ),
         read_only=True,
     )
+
+
+class _RegistrationResponseSchema(OpenApiSerializerExtension):
+    """These two are left out of some answers; the generator calls every read-only field required."""
+    target_class = PublicEventRegistrationResponseSerializer
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
+        schema["required"] = [name for name in schema["required"] if name not in ("save_intent", "already_registered")]
+        return schema

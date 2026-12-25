@@ -30,8 +30,8 @@ def answered(monkeypatch, *, held, **values):
 def test_a_repeated_registration_says_that_the_first_answers_were_kept(monkeypatch):
     answer, stored = answered(monkeypatch, held=True)
     assert answer == fixture("registration-repeat.json")
-    # A version 1 form sends no `save_intent`, although its description calls it required (lead of api-contract-r2).
-    assert answer_problems(PublicEventRegistrationResponseSerializer(), {**answer, "save_intent": None}) == []
+    # A version 1 form sends no `save_intent`, and the description says so (api-contract-r2b L2).
+    assert answer_problems(PublicEventRegistrationResponseSerializer(), answer) == []
     # A retry of this same request reads the stored reference, so it must say it too.
     assert stored[0]["response_reference"]["already_registered"] is True
 
@@ -40,4 +40,5 @@ def test_a_repeated_registration_says_that_the_first_answers_were_kept(monkeypat
 def test_a_new_place_and_a_staff_registration_carry_no_flag(monkeypatch, held, values):
     answer, stored = answered(monkeypatch, held=held, **values)
     assert "already_registered" not in answer
+    assert answer_problems(PublicEventRegistrationResponseSerializer(), answer) == []
     assert all("already_registered" not in row["response_reference"] for row in stored)

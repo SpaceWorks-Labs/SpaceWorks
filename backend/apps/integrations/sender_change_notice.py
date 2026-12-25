@@ -50,9 +50,11 @@ def changed(previous, row, fields):
 
 
 def affected_spaces(channel, row):
-    from apps.makerspaces.models import Makerspace
+    """Open spaces only. A paused one is left out on purpose, whoever saves: nothing is sent from it meanwhile."""
+    from apps.makerspaces.servability import request_scope, servable_queryset
 
-    spaces = Makerspace.objects.filter(archived_at__isnull=True)
+    with request_scope():  # the superadmin who is saving must not widen this to paused spaces
+        spaces = servable_queryset()
     if channel == "email":  # spaces with their own mail server or provider are not served by this one
         return spaces.filter(smtp_host="", email_provider="")
     if channel in ("sms", "whatsapp"):
@@ -66,17 +68,24 @@ def tell_spaces(channel, row):
     from apps.notifications.models import Notification
     from config.locale_resolution import override_for
 
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    counts = {}
     for space in affected_spaces(channel, row).order_by("pk"):
         try:
-            with transaction.atomic(), override_for(makerspace=space):
-                Notification.objects.create(
-                    makerspace=space, event="platform.sender_changed", level=Notification.Level.WARNING,
-                    title=gettext("How messages are sent has changed"),
-                    body=(gettext("A co-hosting organisation changed the sender of its event e-mail.")
-                          if channel == "organization_email" else
-                          gettext("The platform team changed the {channel} sender this space uses.").format(
-                              channel=channel)))
-        except Exception:  # one closed or migrating space never stops the others
+            # A space frozen for a move is skipped, so no row lands outside its export.
+            with fanout_tenant_write(space.pk, operation="sender_change_notice", counts=counts) as open_here:
+                if not open_here:
+                    continue
+                with transaction.atomic(), override_for(makerspace=space):
+                    Notification.objects.create(
+                        makerspace=space, event="platform.sender_changed", level=Notification.Level.WARNING,
+                        title=gettext("How messages are sent has changed"),
+                        body=(gettext("A co-hosting organisation changed the sender of its event e-mail.")
+                              if channel == "organization_email" else
+                              gettext("The platform team changed the {channel} sender this space uses.").format(
+                                  channel=channel)))
+        except Exception:  # one failing space never stops the others
             logger.warning("sender_change_notice_failed", extra={"makerspace_id": space.pk, "channel": channel})
 
 

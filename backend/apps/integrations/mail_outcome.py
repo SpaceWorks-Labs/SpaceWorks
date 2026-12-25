@@ -19,12 +19,16 @@ def send_once(subject: str, address: str, send) -> dict:
     """``send()`` unless the same mail just went to the same address, then ``already_sent`` with ``sent_at``.
 
     The pause is claimed before sending with the cache's atomic add, so requests arriving together cannot
-    all get through. A mail that was not handed over gives the claim back."""
+    all get through. A mail that was not handed over, or a ``send`` that raised, gives the claim back."""
     digest = hashlib.sha256(f"{subject}:{address.strip().casefold()}".encode()).hexdigest()
     key, now = f"mail-pause:{digest}", timezone.now()
     if not cache.add(key, now.isoformat(), PAUSE_SECONDS):
         return {"sent": False, "reason": "already_sent", "sent_at": parse_datetime(cache.get(key) or "") or now}
-    result = send()
+    try:
+        result = send()
+    except Exception:
+        logger.exception("private_mail_not_built")
+        result = dict(FAILED)  # nothing went: say so, and let the next press try again
     if not result["sent"]:
         cache.delete(key)
     return result

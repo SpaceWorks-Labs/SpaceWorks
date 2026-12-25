@@ -28,3 +28,13 @@ def test_another_address_or_subject_is_not_held_back_and_a_failure_frees_the_cla
     assert send_once("shop-receipt:1", "A@example.test", lambda: SENT)["reason"] == "already_sent"
     assert send_once("shop-receipt:1", "b@example.test", lambda: SENT) == SENT
     assert send_once("shop-receipt:2", "a@example.test", lambda: SENT) == SENT
+
+
+def test_a_send_that_raises_says_nothing_went_and_frees_the_claim():
+    cache.clear()
+
+    def broken():
+        raise RuntimeError("database is read only")
+
+    assert send_once("shop-receipt:3", "a@example.test", broken) == {"sent": False, "reason": "failed"}
+    assert send_once("shop-receipt:3", "a@example.test", lambda: SENT) == SENT

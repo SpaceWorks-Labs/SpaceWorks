@@ -46,8 +46,11 @@ def test_a_full_first_list_never_hides_the_other_events(monkeypatch):
 
 
 def test_an_event_missing_from_the_organizations_own_list_is_not_marked():
+    """The mark repeats what the organization's own list shows, so an empty list marks nothing. A private organization
+    has no page at all (its workspace block is null), so the rule is read one step lower (screens-08-r3 F1)."""
     space, org = _workspace()
     EventOrganizer.objects.create(event=_event(space, "Tournament", 1), organization=org)
     org.public_profile_enabled = False
     org.save(update_fields=["public_profile_enabled"])
-    assert [row["organized"] for row in payload.workspace_payload(org)["events"]] == [False]
+    assert payload.workspace_payload(org) is None
+    assert [row["organized"] for row in payload._events(space, org)] == [False]

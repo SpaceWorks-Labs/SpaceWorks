@@ -36,6 +36,8 @@ export type ReportSchedule = {
   last_delivery: ReportDelivery | null;
   blocked_reason?: string;
   can_take_over?: boolean;
+  take_over_drops?: string[];
+  holds_names?: boolean;
 };
 
 export type ReportScheduleInput = {
@@ -100,9 +102,17 @@ export function runScheduleNow(id: number) {
   return staffRequest<ReportDelivery>(`/admin/report-schedules/${id}/run-now`, { method: "POST" });
 }
 
+export type TakeOverConfirmation = {
+  recipient_emails: string[];
+  recipient_roles: string[];
+  recipient_actions: string[];
+  destination: number | null;
+};
+
 /** A space manager becomes the owner of a paused schedule. */
-export function takeOverSchedule(id: number) {
-  return staffRequest<ReportSchedule>(`/admin/report-schedules/${id}/take-over`, { method: "POST" });
+export function takeOverSchedule(id: number, confirmation: TakeOverConfirmation) {
+  return staffRequest<ReportSchedule>(`/admin/report-schedules/${id}/take-over`, {
+    method: "POST", body: JSON.stringify(confirmation) });
 }
 
 /** Chat rooms only: the serializer rejects any destination outside the chat channels. */

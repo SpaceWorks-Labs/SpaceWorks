@@ -15,6 +15,7 @@ import {
   reportScheduleKeys,
   runScheduleNow,
   takeOverSchedule,
+  type TakeOverConfirmation,
   scheduleErrorText,
   schedulesPath,
   updateSchedule,
@@ -24,6 +25,7 @@ import {
 } from "./reportSchedulesApi";
 import { reportFieldLabel } from "./reportFieldLabels";
 import { pausedReasonText, withheldText } from "./reportScheduleNotes";
+import { TakeOverDialog } from "./TakeOverDialog";
 import { Panel } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -64,7 +66,11 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       refresh();
     },
   });
-  const takeOver = useMutation({ mutationFn: (id: number) => takeOverSchedule(id), onSuccess: refresh });
+  const [takingOver, setTakingOver] = useState<ReportSchedule | null>(null);
+  const takeOver = useMutation({
+    mutationFn: ({ id, confirmation }: { id: number; confirmation: TakeOverConfirmation }) => takeOverSchedule(id, confirmation),
+    onSuccess: () => { setTakingOver(null); refresh(); },
+  });
   const run = useMutation({
     mutationFn: (id: number) => runScheduleNow(id),
     onSuccess: (delivery, id) => {
@@ -75,13 +81,12 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
   const title = (key: string) => reports.find((report) => report.key === key)?.title ?? key;
   const destinationLabel = (id: number | null) =>
     id == null ? null : destinations.data?.find((destination) => destination.id === id)?.label ?? t`destination #${id}`;
-  const error = save.error ?? toggle.error ?? run.error ?? takeOver.error;
+  const error = save.error ?? toggle.error ?? run.error;
   const canRetrySave = (creating || editing) && save.variables?.id === (editing?.id ?? null);
   const retry = () => {
     if (save.error && save.variables && canRetrySave) save.mutate(save.variables);
     else if (toggle.error && toggle.variables) toggle.mutate(toggle.variables);
     else if (run.error && run.variables !== undefined) run.mutate(run.variables);
-    else if (takeOver.error && takeOver.variables !== undefined) takeOver.mutate(takeOver.variables);
   };
   const chatDestinations = (destinations.data ?? []).filter((destination) => destination.is_active);
 
@@ -122,7 +127,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               <StatusPill tone={schedule.is_active && !schedule.blocked_reason ? "success" : "neutral"}
                 label={schedule.is_active && !schedule.blocked_reason ? t`Active` : t`Paused`} />
               {schedule.can_take_over ? (
-                <button className="desk-button" type="button" disabled={takeOver.isPending} onClick={() => takeOver.mutate(schedule.id)}>{t`Take over`}</button>
+                <button className="desk-button" type="button" onClick={() => { takeOver.reset(); setTakingOver(schedule); }}>{t`Take over`}</button>
               ) : null}
               <button className="desk-button" type="button" disabled={run.isPending && run.variables === schedule.id} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
               <OverflowMenu label={t`Actions for ${ph({ title: title(schedule.report_key) })}`} actions={[
@@ -176,6 +181,12 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       </div>
       {error ? <ErrorText message={scheduleErrorText(error, t`Could not update the schedule.`)}
         onRetry={isRetryable(error) && (!save.error || canRetrySave) ? retry : undefined} /> : null}
+      {takingOver ? (
+        <TakeOverDialog schedule={takingOver} roomLabel={destinationLabel(takingOver.destination)}
+          pending={takeOver.isPending} error={takeOver.error}
+          onConfirm={(confirmation) => { if (!takeOver.isPending) takeOver.mutate({ id: takingOver.id, confirmation }); }}
+          onCancel={() => setTakingOver(null)} />
+      ) : null}
       <ConfirmDialog
         open={Boolean(deleting)}
         title={t`Delete schedule`}

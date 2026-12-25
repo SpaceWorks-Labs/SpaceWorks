@@ -136,13 +136,7 @@ def _skip_reason(schedule, definition):
         return "report_unavailable"
     if schedule.format not in definition.allowed_formats:
         return "format_not_allowed"
-    if reason := _source_skip_reason(schedule, definition):
-        return reason
-    creator = schedule.created_by
-    from apps.admin_api.permissions import active_user
-    if creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id):
-        return "creator_lacks_action"
-    return holders.paused_reason(schedule, definition)
+    return _source_skip_reason(schedule, definition) or holders.owner_reason(schedule, definition)
 
 
 def _source_skip_reason(schedule, definition):

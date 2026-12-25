@@ -65,6 +65,7 @@ def end_pledges(user_ids, makerspace_ids, *, actor, own=None):
 def _end_report_schedules(user_ids, makerspace_ids, actor, own):
     from apps.audit import services as audit
     from apps.operations.models import ReportSchedule
+    from apps.operations.report_schedule_holders import LACKS_ACTION, tell_managers
 
     rows = ReportSchedule.objects.select_for_update(of=("self",)).filter(makerspace_id__in=makerspace_ids)
     for schedule in rows.order_by("makerspace_id", "pk"):
@@ -72,6 +73,7 @@ def _end_report_schedules(user_ids, makerspace_ids, actor, own):
         if schedule.is_active and schedule.created_by_id in user_ids:
             schedule.is_active = False
             fields.append("is_active")
+            tell_managers(schedule, LACKS_ACTION)  # the runner never looks at it again
         kept = [email for email in schedule.recipient_emails or [] if not (own and own.owns(email, schedule.updated_at))]
         if len(kept) != len(schedule.recipient_emails or []):
             schedule.recipient_emails = kept

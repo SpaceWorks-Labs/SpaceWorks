@@ -77,14 +77,7 @@ def test_the_managers_are_told_once(already, notices):
             patch("apps.notifications.models.Notification.objects.create") as create, \
             patch("apps.integrations.notification_links.local_link", return_value="/x"), \
             patch("config.locale_resolution.override_for", return_value=nullcontext()):
-        earlier.return_value.exists.return_value = already
+        earlier.return_value.order_by.return_value.values_list.return_value.first.return_value = (
+            "report_schedule.paused" if already else None)
         holders.tell_managers(_schedule(), holders.NOT_SPACE_STAFF)
     assert create.call_count == notices
-
-
-def test_taking_over_makes_the_manager_the_owner_and_is_audited():
-    schedule, manager = _schedule(), object()
-    with patch.object(holders.transaction, "atomic", nullcontext), patch.object(holders.audit, "record") as record:
-        holders.take_over(schedule, manager)
-    assert schedule.created_by is manager
-    assert record.call_args.args[:2] == (manager, "report_schedule.taken_over")

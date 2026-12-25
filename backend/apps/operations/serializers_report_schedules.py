@@ -125,6 +125,9 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
     last_delivery = serializers.SerializerMethodField()
     blocked_reason = serializers.SerializerMethodField(help_text="Why no run can happen; empty when runs can.")
     can_take_over = serializers.SerializerMethodField()
+    holds_names = serializers.SerializerMethodField()
+    take_over_drops = serializers.SerializerMethodField(
+        help_text="Addresses a take-over always removes; only filled when the reader may take over.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -142,7 +145,7 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
             "id", "makerspace", "report_key", "filters", "grain", "format", "cadence",
             "next_run_at", "last_run_at", "is_active", "destination", "recipient_emails",
             "created_by", "created_at", "updated_at", "last_delivery",
-            "condition", "recipient_roles", "recipient_actions", "blocked_reason", "can_take_over",
+            "condition", "recipient_roles", "recipient_actions", "blocked_reason", "can_take_over", "take_over_drops", "holds_names",
         )
         read_only_fields = ("id", "makerspace", "last_run_at", "created_by", "created_at", "updated_at")
 
@@ -153,8 +156,14 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
     def get_can_take_over(self, schedule) -> bool:
         request = self.context.get("request")
         definition = REPORT_REGISTRY.get(schedule.report_key)
-        return bool(request and definition and holders.paused_reason(schedule, definition)
+        return bool(request and definition and holders.owner_reason(schedule, definition)
                     and holders.may_take_over(request.user, schedule, definition))
+
+    def get_holds_names(self, schedule) -> bool:
+        return holders.holds_names(REPORT_REGISTRY.get(schedule.report_key))
+
+    def get_take_over_drops(self, schedule) -> list[str]:
+        return sorted(holders.dropped_addresses(schedule)) if self.get_can_take_over(schedule) else []
 
     @extend_schema_field(ReportDeliverySerializer(allow_null=True))
     def get_last_delivery(self, schedule):

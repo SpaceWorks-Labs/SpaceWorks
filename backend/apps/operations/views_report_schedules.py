@@ -206,13 +206,14 @@ class ReportScheduleRunNowView(APIView):
         return Response(ReportDeliverySerializer(delivery, context={"request": request}).data)
 
 
-class ReportScheduleTakeOverView(APIView):
+class ReportScheduleTakeOverView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = ReportScheduleSerializer
 
     @extend_schema(
-        tags=["Reports"], summary="Take over a report schedule", request=None,
-        description="A space manager becomes the schedule's owner, so later runs use their reach (decision 2337).",
+        tags=["Reports"], summary="Take over a report schedule", request=holders.ReportScheduleTakeOverSerializer,
+        description=("A space manager becomes the schedule's owner, so later runs use their reach (decision 2337). "
+                     "Only the recipients and room named in the request stay."),
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def post(self, request, pk, *args, **kwargs):
@@ -226,9 +227,12 @@ class ReportScheduleTakeOverView(APIView):
         holders.require_holder(request.user, schedule.makerspace_id, definition)
         if is_payout_report(definition):
             require_full_session(request)  # 224(c)
+        confirmed = holders.ReportScheduleTakeOverSerializer(data=request.data)
+        confirmed.is_valid(raise_exception=True)
         with transaction.atomic():
             lock_makerspaces((schedule.makerspace_id,), role="write")
-            holders.take_over(ReportSchedule.objects.select_for_update().get(pk=schedule.pk), request.user)
+            holders.take_over(ReportSchedule.objects.select_for_update(of=("self",)).get(pk=schedule.pk),
+                              request.user, confirmed.validated_data)
         schedule.refresh_from_db()
         context = {"request": request, "makerspace": schedule.makerspace}
         return Response(ReportScheduleSerializer(schedule, context=context).data)

@@ -113,7 +113,7 @@ def test_every_credential_is_decided_as_the_table_says(credential, decision, pat
                                           "require_for_scopes(", "require_for_change(",
                                           "require_window_for_names("))
     assert asks == (decision == WINDOW) and why
-    assert any(call in source for call in ("require_holder(", "paused_reason(")) == (decision == HOLDER)
+    assert any(call in source for call in ("require_holder(", "owner_reason(")) == (decision == HOLDER)
 
 
 @pytest.fixture

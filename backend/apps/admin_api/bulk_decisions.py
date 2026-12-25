@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.bulk_decision_gates import BulkAdmission, TenantBulkAdmission
+from apps.admin_api.bulk_decision_inputs import MAX_IDS, BulkIds, RefundBulkIds, RegistrationBulkIds
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import WORKFLOW_ERRORS, ErrorSerializer
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
@@ -28,7 +29,6 @@ class BulkFailureSerializer(ErrorSerializer):
     cause = serializers.JSONField()
 
 
-MAX_IDS = 50
 ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 401, 403, 404, 409)}
 ERRORS[409] = OpenApiResponse(BulkFailureSerializer)
 
@@ -45,23 +45,9 @@ class BulkFailed(APIException):
                        "failed_id": failed_id, "cause": detail}
 
 
-class BulkIds(serializers.Serializer):
-    ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=MAX_IDS)
-    reason = serializers.CharField(required=False, allow_blank=True, max_length=500, default="")
-
-    def validate_ids(self, value):
-        if len(value) != len(set(value)):
-            raise serializers.ValidationError(gettext("Ids must be unique."))
-        return value
-
-
 class BulkResultSerializer(serializers.Serializer):
     decided = serializers.IntegerField()
     ids = serializers.ListField(child=serializers.IntegerField())
-
-
-class RefundBulkIds(BulkIds):
-    keep_membership = serializers.BooleanField(required=False)
 
 
 @contextmanager
@@ -181,6 +167,7 @@ class BookingBulkDecideView(TenantBulkAdmission, _BulkView):
 
 class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
     decisions = ("approve", "reject")
+    payload_class = RegistrationBulkIds
 
     @contextmanager
     def prepare(self, actor, ids):
@@ -231,13 +218,13 @@ class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
 
     @extend_schema(tags=["Admin events"], summary="Approve or reject many event registrations (all or nothing)",
                    description="`decision` in the path: approve | reject. Authority is each event's manage_registrations. Request-level gate (787/790, actor-only): a caller holding neither manage_events nor any event grant gets 403 (staff) or 404; rows without a grant stay per-item failures.",
-                   request=BulkIds, responses={200: BulkResultSerializer, **ERRORS})
+                   request=RegistrationBulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, decision):
         return super().post(request, decision)
 
     def _gate(self, request):
         from apps.admin_api.bulk_decision_gates import require_registration_batch_authority
-        BulkIds(data=request.data).is_valid(raise_exception=True)
+        self.payload_class(data=request.data).is_valid(raise_exception=True)
         require_registration_batch_authority(request.user)  # 787/790
 
     def row(self, actor, pk, decision):
@@ -253,7 +240,10 @@ class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
         from apps.events import services_registration_state as state
 
         registration = self.row(actor, pk, decision)
-        (state.approve_registration if decision == "approve" else state.reject_registration)(registration, actor=actor)
+        if decision == "approve":
+            state.approve_registration(registration, actor=actor, expected_version=self.versions.get(str(pk)))
+        else:
+            state.reject_registration(registration, actor=actor)
 
 
 class RefundCaseBulkDecideView(_BulkView):

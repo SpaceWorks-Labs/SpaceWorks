@@ -27,6 +27,12 @@ class RegistrationAnswersSerializer(RegistrationFormInput, StrictSerializer):
     custom_answers = serializers.JSONField(allow_null=True, required=False, validators=[MaxItemsValidator(200)])
 
 
+class RegistrationApproveSerializer(StrictSerializer):
+    expected_version = serializers.IntegerField(
+        min_value=1, required=False,
+        help_text="The `version` of the registration whose answers were read. When it changed since, 409 `stale_version`.")
+
+
 class FeedbackTemplateSerializer(StrictSerializer):
     template = serializers.ChoiceField(choices=tuple(FEEDBACK_TEMPLATES))
 

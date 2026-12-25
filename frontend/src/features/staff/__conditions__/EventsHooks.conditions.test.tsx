@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api/errors";
 import { useCancelEvent, useCompleteEvent, useCreateEvent, usePublishEvent, useReplaceEventOrganizers, useUpdateEvent } from "../eventsApi";
+import rows from "../../../../../backend/tests/answer_contracts/fixtures/registration-private-answers.json";
 import { useApproveEventRegistration, useCancelEventRegistration, useMarkEventAttended, useRegisterMemberForEvent, useRejectEventRegistration } from "../eventsRegistrationApi";
 
 // UIEB-EP: event lifecycle and registration writes (capacity, publish, cancel, complete, approve, attend). Each write
@@ -76,7 +77,7 @@ describe("event edits", () => {
 describe("registration edits", () => {
   it("approve, reject and cancel each post to their own route and reload the registrations", async () => {
     const approve = setup(() => useApproveEventRegistration(2, 4));
-    await act(async () => { await approve.result.current.mutateAsync(11); });
+    await act(async () => { await approve.result.current.mutateAsync({ id: 11 }); });
     const reject = setup(() => useRejectEventRegistration(2, 4));
     await act(async () => { await reject.result.current.mutateAsync(11); });
     const cancel = setup(() => useCancelEventRegistration(2, 4));
@@ -84,6 +85,13 @@ describe("registration edits", () => {
     const paths = api.staffRequest.mock.calls.map(item => String(item[0]));
     expect(new Set(paths).size).toBe(3);
     expect(approve.spy).toHaveBeenCalledWith({ queryKey: ["event", 4, "registrations"] });
+  });
+  it("approving names the version that was read, and a refused one loads the current answers (api-contract-r3 F1)", async () => {
+    const hook = setup(() => useApproveEventRegistration(2, 4));
+    api.staffRequest.mockRejectedValue(new StructuredApiError(409, { detail: "This registration changed.", code: "stale_version" }));
+    await act(async () => { await hook.result.current.mutateAsync(rows.finance_row).catch(() => undefined); });
+    expect(JSON.parse(call()[1].body)).toEqual({ expected_version: rows.finance_row.version });
+    expect(hook.spy).toHaveBeenCalledWith({ queryKey: ["event", 4, "registrations"] });
   });
   it("marking attended records the source (a QR scan or the online list)", async () => {
     const hook = setup(() => useMarkEventAttended(2, 4, "qr"));

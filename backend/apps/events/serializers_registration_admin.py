@@ -46,7 +46,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
         model = EventRegistration
         fields = (
             'no_longer_eligible', 'id', 'event_id', 'member_id', 'name', 'email', 'phone', 'custom_answers',
-            'private_answers',
+            'private_answers', 'version',
             'status', 'created_at', 'payment', 'ticket_type_id', 'ticket_type_name', 'quoted_amount', 'discount_amount',
             'quoted_currency', 'quote_outdated',
             'cancelled_at', 'status_before_cancel', 'restore_until', 'is_crew', 'attendance_reply',

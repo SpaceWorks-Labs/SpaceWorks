@@ -15,6 +15,7 @@ from .programme.answer_merge import carried_answers, stored_ages
 
 
 def editable_answers(registration, *, for_staff, can_edit=True):
+    from .services_registration_own import closed_by_approval
     event = registration.event
     form = event.custom_form or None
     answers = carried_answers(form, registration.custom_answers)
@@ -25,7 +26,9 @@ def editable_answers(registration, *, for_staff, can_edit=True):
         stored |= private & set(answers)
         answers = {key: value for key, value in answers.items() if key not in private}
     return {"registration_id": registration.pk, "form": form_descriptor(event, form), "answers": answers,
-            "stored": sorted(stored), "can_edit": can_edit}
+            "stored": sorted(stored), "can_edit": can_edit,
+            "closed_by_approval": not for_staff and bool(form_questions(form)) and closed_by_approval(registration),
+            "organiser_name": event.makerspace.name}
 
 
 def owner_answers(registration, *, actor):
@@ -58,3 +61,6 @@ class RegistrationAnswersReadSerializer(serializers.Serializer):
     stored = serializers.ListField(child=serializers.CharField(), read_only=True,
                                    help_text="Questions whose private answer is stored but not returned.")
     can_edit = serializers.BooleanField(read_only=True)
+    closed_by_approval = serializers.BooleanField(
+        read_only=True, help_text="The organisers decided on these answers, so only they can still correct them.")
+    organiser_name = serializers.CharField(read_only=True, help_text="The space to ask for a correction.")

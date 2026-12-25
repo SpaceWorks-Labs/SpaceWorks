@@ -19,6 +19,7 @@ from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN
 from apps.events.services_registration_tools import annotate_registration_restore_history
 from apps.events.serializers_registration_admin import registration_context
 from apps.events.serializers_checkin import EventCheckInResultSerializer
+from apps.events.serializers_staff_tools import RegistrationApproveSerializer
 from apps.events.serializers_admin import (
     EventAttendanceMarkSerializer,
     EmptyActionSerializer,
@@ -213,10 +214,13 @@ class _RegistrationActionView(APIView):
     permission_classes = [IsActiveStaff]
     operation = None
 
+    def read_input(self, request):
+        _validate_empty_action(request)
+        return {}
+
     def execute(self, request, pk):
         registration = _manageable_registration(request.user, pk, MANAGE_REGISTRATIONS)
-        _validate_empty_action(request)
-        registration = self.operation(registration, actor=request.user)
+        registration = self.operation(registration, actor=request.user, **self.read_input(request))
         context = registration_context(request.user, registration.event, [registration])
         return Response(
             EventRegistrationAdminSerializer(registration, context=context).data
@@ -226,10 +230,16 @@ class _RegistrationActionView(APIView):
 class EventRegistrationApproveView(_RegistrationActionView):
     operation = staticmethod(services.approve_registration)
 
+    def read_input(self, request):
+        serializer = RegistrationApproveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
     @extend_schema(
         tags=['Admin events'],
         summary='Approve a pending event registration',
-        request=EmptyActionSerializer,
+        description='Send `expected_version` so that answers the member changed meanwhile are not approved unread.',
+        request=RegistrationApproveSerializer,
         responses={200: EventRegistrationAdminSerializer, **REGISTRATION_ACTION_ERRORS},
     )
     def post(self, request, pk, *args, **kwargs):

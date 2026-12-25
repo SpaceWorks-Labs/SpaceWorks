@@ -99,7 +99,7 @@ BODYLESS_POSTS = {
     "apps.events.submissions.views_fees": ("EntryFeeView",),
     "apps.events.views_admin_event_detail": ("EventCancelView", "EventCompleteView",),
     "apps.events.views_admin_registrations": (
-        "EventRegistrationApproveView", "EventRegistrationCancelView", "EventRegistrationPromoteView",
+        "EventRegistrationCancelView", "EventRegistrationPromoteView",
         "EventRegistrationRejectView",
     ),
     "apps.events.views_calendar_feeds_r2": ("PersonalFeedSettingsView",),

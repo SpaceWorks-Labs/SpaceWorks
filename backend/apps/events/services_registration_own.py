@@ -5,7 +5,7 @@ from django.utils.translation import gettext
 from apps.forms_schema.questions import form_questions
 
 from .hackathons.admission_bridge import require_ordinary_transition
-from .models import Event
+from .models import Event, EventRegistration
 from .programme.commands import ProgrammeConflict
 from .services_registration_preparation import ordinary_form
 from .services_registration_receipts import registration_receipt
@@ -13,9 +13,17 @@ from .services_registration_tools import RESTORABLE, _lock, save_answers_locked
 from .services_write_boundary import event_write
 
 
+def closed_by_approval(registration):
+    """Staff decided on these answers, so from then on only staff correct them."""
+    return bool(registration.event.registration_requires_approval and registration.status in RESTORABLE
+                and registration.status != EventRegistration.Status.PENDING_APPROVAL)
+
+
 def may_edit_answers(registration, *, now=None):
-    """While the place is held or waited for and the event has not begun."""
+    """While the place is held or waited for and the event has not begun; never after an approval (decision 2331)."""
     event = registration.event
+    if closed_by_approval(registration):
+        return False
     return bool(form_questions(event.custom_form) and event.status == Event.Status.PUBLISHED
                 and registration.status in RESTORABLE and (now or timezone.now()) < event.starts_at)
 

@@ -111,6 +111,32 @@ def test_registering_again_keeps_the_first_answers_and_says_so(world):
     assert client.post(url, body, format="json").data["already_registered"] is True
 
 
+def test_after_an_approval_only_staff_correct_and_an_old_version_is_not_approved(world):
+    """api-contract-r3 F1."""
+    from apps.events.models import Event
+    space, event, member, row = world
+    Event.objects.filter(pk=event.pk).update(registration_requires_approval=True)
+    EventRegistration.objects.filter(pk=row.pk).update(status="pending_approval")
+    row.refresh_from_db()
+    mine, staff = client_for(member), client_for(make_staff(space, "answers-v2-approve"))
+    url = reverse("member-event-registration-answers", args=[space.pk, row.pk])
+    approve = reverse("admin-event-registration-approve", args=[row.pk])
+    bulk = reverse("admin-bulk-event-registrations", args=["approve"])
+    assert mine.patch(url, _body({"team": "River otters"}), format="json").status_code == 200
+    stale = staff.post(approve, {"expected_version": row.version}, format="json")
+    assert (stale.status_code, stale.data["code"]) == (409, "stale_version")
+    batch = staff.post(bulk, {"ids": [row.pk], "versions": {str(row.pk): row.version}}, format="json")
+    assert (batch.status_code, batch.data["cause"]["code"]) == (409, "stale_version")
+    row.refresh_from_db()
+    assert row.status == "pending_approval"
+    assert staff.post(approve, {"expected_version": row.version}, format="json").status_code == 200
+    closed = mine.patch(url, _body({"team": "Changed later"}), format="json")
+    assert (closed.status_code, closed.data["code"]) == (409, "answers_closed")
+    assert mine.get(url).data["closed_by_approval"] is True
+    corrected = staff.patch(reverse("admin-event-registration-answers", args=[row.pk]), _body({"team": "By staff"}), format="json")
+    assert corrected.status_code == 200, corrected.data
+
+
 def test_staff_learn_nothing_from_a_guessed_birth_date(world):
     """api-contract-r3 F2: the right and the wrong date get one answer, and both tries are audited."""
     from apps.events.models import Event

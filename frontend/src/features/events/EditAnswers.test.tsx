@@ -104,6 +104,13 @@ it("offers no change once the server says it is too late, or without questions",
   expect(screen.queryByRole("button")).toBeNull();
 });
 
+it("after an approval it says that the answers are fixed and whom to ask (api-contract-r3 F1)", async () => {
+  answer = { ...stored.member, can_edit: false, closed_by_approval: true };
+  show(<MemberEventAnswers makerspaceId={7} registrationId={31} status="registered" />);
+  expect(await screen.findByText(/can't change your answers here any more\. To correct something, ask Host Lab\./)).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
 it("refuses an answer without the fields the form is filled with", () => {
   expect(readEditableAnswers(stored.member).answers).toEqual(stored.member.answers);
   expect(() => readEditableAnswers({ ...stored.member, answers: undefined })).toThrow();

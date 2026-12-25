@@ -29,7 +29,11 @@ def stored_snapshot():
 
 
 def registration(form=FORM, answers=None):
-    return SimpleNamespace(pk=31, event=event_forms.event(form), custom_answers=answers or stored_snapshot())
+    return SimpleNamespace(pk=31, event=event_forms.event(form), status="registered", custom_answers=answers or stored_snapshot())
+
+
+def registration_with(row):
+    return SimpleNamespace(pk=31, event=row.event, status=row.status, custom_answers=stored_snapshot())
 
 
 def edited(body, stored=None):
@@ -123,5 +127,9 @@ def test_a_member_corrects_answers_until_the_event_starts(status, hours, allowed
     from datetime import timedelta
     row = SimpleNamespace(status=status, event=event_forms.event(FORM))
     assert own.may_edit_answers(row, now=event_forms.START + timedelta(hours=hours)) is allowed
-    row.event.custom_form = None
+    # Staff read the answers and approved them (api-contract-r3 F1): from then on only staff correct them.
+    row.event.registration_requires_approval = True
+    assert own.may_edit_answers(row, now=event_forms.START + timedelta(hours=hours)) is (allowed and status == "pending_approval")
+    assert editable_answers(registration_with(row), for_staff=False)["closed_by_approval"] is (status in ("registered", "waitlisted"))
+    row.event.registration_requires_approval, row.event.custom_form = False, None
     assert own.may_edit_answers(row, now=event_forms.START - timedelta(hours=1)) is False

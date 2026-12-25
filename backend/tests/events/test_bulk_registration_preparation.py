@@ -102,8 +102,8 @@ def test_bulk_locks_later_event_before_overlapping_single_decision(monkeypatch, 
         pids, committed = {}, []
         approve = state.approve_registration
 
-        def observed(registration, *, actor):
-            result = approve(registration, actor=actor)
+        def observed(registration, *, actor, **seen):
+            result = approve(registration, actor=actor, **seen)
             if registration.pk == rows[0].pk:
                 transaction.on_commit(lambda: committed.append(boundary._held.get()))
                 first_done.set()
@@ -432,8 +432,8 @@ def test_later_invalid_registration_rolls_back_real_earlier_decision_and_credent
     service = getattr(state, service_name)
     completed = []
 
-    def observed(registration, *, actor):
-        result = service(registration, actor=actor)
+    def observed(registration, *, actor, **seen):
+        result = service(registration, actor=actor, **seen)
         completed.append(registration.pk)
         assert result.status == final_status
         assert AuditLog.objects.filter(makerspace=space, actor=actor, action=action).count() == 1

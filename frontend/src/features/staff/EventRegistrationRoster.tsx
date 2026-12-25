@@ -32,7 +32,7 @@ import { EventEquipmentPlanner } from "./eventEquipment/EventEquipmentPlanner";
 import { useStaffIntakeOwners } from "./useStaffIntakeOwners";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import type { EventRegistration } from "./eventsApiTypes";
-import { invalidateRegistrationViews, type RegistrationFilters } from "./eventsRegistrationApi";
+import { invalidateRegistrationViews, seenVersion, type RegistrationFilters } from "./eventsRegistrationApi";
 import { RegistrationFiltersBar, TicketedFiltersBar } from "./eventRoster/RegistrationFilters";
 import { PayByNotice } from "../events/PayByNotice";
 import { RequoteRegistration } from "./eventRoster/RequoteRegistration";
@@ -41,6 +41,7 @@ import { GuestCsvButton } from "./eventRoster/GuestCsvButton";
 import { BulkDecisionBar } from "./bulk/BulkDecisionBar";
 import { EventPanelPager } from "./EventPanelPager";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 export function EventRegistrationRoster({ visible = true, event, makerspaceId, offlineCheckInEnabled, showCheckIn = true }: { visible?: boolean;
   event: StaffEvent;
@@ -65,6 +66,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
   const q = useDebouncedValue((filters.q ?? "").trim());
   const filtered = Boolean(filters.status || filters.ticket_type || q);
   const rows = useEventRegistrations(event.id, page, { status: filters.status, ticket_type: filters.ticket_type, q, group: filters.group });
+  useStepBackPage(rows, page, setPage);
   // EB4/EB5: ticket filter and column, only for events that sell ticket types.
   const ticketsOn = Boolean(event.ticketing_features?.includes("events.ticket_types"));
   const approve = useApproveEventRegistration(makerspaceId, event.id);
@@ -76,13 +78,13 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
   const restore = useRestoreRegistration(makerspaceId, event.id);
 
   function pendingFor(registrationId: number) {
-    return [approve, reject, promote, attended, correct, cancel, restore].some(
+    return approve.isPending && approve.variables?.id === registrationId || [reject, promote, attended, correct, cancel, restore].some(
       (mutation) => mutation.isPending && mutation.variables === registrationId,
     );
   }
 
   function errorFor(registrationId: number) {
-    return [approve, reject, promote, attended, correct, cancel, restore].find(
+    return approve.error && approve.variables?.id === registrationId ? approve.error : [reject, promote, attended, correct, cancel, restore].find(
       (mutation) => mutation.error && mutation.variables === registrationId,
     )?.error;
   }
@@ -98,9 +100,10 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
     {ticketsOn ? <TicketedFiltersBar eventId={event.id} value={filters} counts={event.registration_counts} onChange={next => { setFilters(next); setPage(1); }} />
       : <RegistrationFiltersBar value={filters} tickets={[]} counts={event.registration_counts} onChange={next => { setFilters(next); setPage(1); }} />}
     <GuestCsvButton eventId={event.id} status={filters.status} q={q} />
-    {access.registrations ? <BulkDecisionBar title={t`Decide several registrations`} decisions={[{ key: "approve", label: t`Approve` }, { key: "reject", label: t`Reject`, danger: true }]}
-      rows={(rows.data?.results ?? []).filter(row => row.status === "pending_approval").map(row => ({ id: row.id, label: `${row.name} · ${row.email}` }))}
-      path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={() => { void invalidateRegistrationViews(client, makerspaceId, event.id); }} /> : null}
+    {access.registrations ? <BulkDecisionBar title={t`Decide several registrations`} decisions={[{ key: "approve", label: t`Approve`, sendVersions: true }, { key: "reject", label: t`Reject`, danger: true }]}
+      rows={(rows.data?.results ?? []).filter(row => row.status === "pending_approval").map(row => ({ id: row.id, label: `${row.name} · ${row.email}`, version: seenVersion(row) }))}
+      path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={() => { void invalidateRegistrationViews(client, makerspaceId, event.id); }}
+      onRefused={() => { void invalidateRegistrationViews(client, makerspaceId, event.id); }} /> : null}
     {rows.data && !rows.data.results.length ? <EmptyState message={filtered ? t`No registrations match these filters.` : t`No registrations yet. Add your first guest.`} /> : null}
     {event.status === "published" && event.registration_open ? <button className="desk-button mb-4" type="button" aria-expanded={adding} onClick={() => setAdding(value => !value)}>{adding ? t`Close registration form` : t`Add registration`}</button> : null}
     <EventRegisterMember visible={adding} makerspaceId={makerspaceId} eventId={event.id} customForm={event.custom_form} audience={event.registration_audience} ticketsEnabled={event.ticketing_features?.includes("events.ticket_types")} promosEnabled={event.ticketing_features?.includes("events.promo_codes")} currency={event.currency} disabled={event.status !== "published" || !event.registration_open} />
@@ -124,7 +127,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
         const hasAction = cancellable || row.status === "attended" || (access.registrations && row.status === "rejected");
         return <><div className="flex flex-wrap gap-2">
             {cancellable ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => cancel.mutate(row.id, { onSuccess: (cancelled) => offerCancellationUndo(cancelled, restore.mutateAsync) })}>{t`Cancel registration`}</button> : null}
-            {row.status === "pending_approval" ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => approve.mutate(row.id)}>{t`Approve`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
+            {row.status === "pending_approval" ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => approve.mutate(row)}>{t`Approve`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
             {row.status === "waitlisted" && event.registration_requires_approval ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => promote.mutate(row.id)}>{t`Promote`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
             {access.checkIn && row.status === "registered" && checkable ? <button className="desk-button-success" type="button" disabled={pending} onClick={() => attended.mutate(row.id)}>{t`Mark attended`}</button> : null}
             {access.checkIn && row.status === "attended" ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => { correct.reset(); setUncheck(row); }}>{t`Correct attendance`}</button> : null}

@@ -65,6 +65,20 @@ describe("decision 242 / U5: bulk decisions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed. Request 2 could not be decided: Request is no longer pending.");
   });
 
+  it("sends the versions that were on screen and loads the list again after a refusal (api-contract-r3 F1)", async () => {
+    const refused = vi.fn();
+    staffRequest.mockImplementation(() => Promise.reject(new StructuredApiError(409, { detail: "Nothing was changed", code: "bulk_failed", failed_id: 2,
+      cause: { code: "stale_version", detail: "This registration changed after you opened the list." } })));
+    render(<QueryClientProvider client={new QueryClient()}><BulkDecisionBar title="Decide several" rows={[{ id: 1, label: "One", version: 3 }, { id: 2, label: "Two", version: 5 }]}
+      decisions={[{ key: "approve", label: "Approve", sendVersions: true }]} path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={vi.fn()} onRefused={refused} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Decide several at once" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Select all/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve (2)" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Two could not be decided: This registration changed after you opened the list.");
+    expect(JSON.parse(staffRequest.mock.calls[0][1].body)).toEqual({ ids: [1, 2], reason: "", versions: { 1: 3, 2: 5 } });
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
   it("counts the next selection instead of repeating the last batch's result", async () => {
     staffRequest.mockResolvedValue({ decided: 2, ids: [1, 2] });
     mount();

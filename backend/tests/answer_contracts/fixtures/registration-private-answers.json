@@ -57,6 +57,7 @@
       "version": 2
     },
     "private_answers": "readable",
+    "version": 1,
     "status": "registered",
     "created_at": "2036-11-01T10:00:00Z",
     "payment": null,
@@ -132,6 +133,7 @@
       "version": 2
     },
     "private_answers": "stored",
+    "version": 1,
     "status": "registered",
     "created_at": "2036-11-01T10:00:00Z",
     "payment": null,

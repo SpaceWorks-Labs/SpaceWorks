@@ -42,7 +42,8 @@ class MemberEventRegistrationAnswersView(APIView):
 
     @extend_schema(tags=["Member events"], summary="Correct the answers of the caller's event registration",
                    description="For a version 2 form only the answers sent change; an answer sent as null is cleared. "
-                               "Allowed until the event starts.",
+                               "Allowed until the event starts; on an event that needs approval only until it is approved. "
+                               "After that 409 `answers_closed`: the organisers can still correct them.",
                    request=RegistrationAnswersSerializer,
                    responses={200: RegistrationAnswersReadSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):

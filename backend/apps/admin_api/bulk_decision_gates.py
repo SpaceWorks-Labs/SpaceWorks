@@ -69,6 +69,11 @@ def require_registration_batch_authority(actor):
 
 
 class BulkAdmission:
+    @property
+    def payload_class(self):
+        from apps.admin_api.bulk_decisions import BulkIds
+        return BulkIds
+
     def visible_rows(self, actor, ids, decision):
         from apps.admin_api.bulk_decisions import BulkFailed, _bulk_row
 
@@ -86,11 +91,10 @@ class BulkAdmission:
         return rows
 
     def _payload(self, request, decision):
-        from apps.admin_api.bulk_decisions import BulkIds
-
-        payload = BulkIds(data=request.data)
+        payload = self.payload_class(data=request.data)
         payload.is_valid(raise_exception=True)
         ids, reason = payload.validated_data["ids"], payload.validated_data["reason"]
+        self.versions = payload.validated_data.get("versions", {})
         if decision in self.needs_reason and not reason.strip():
             raise ValidationError({"reason": gettext("A reason is required for this decision.")})
         return ids, reason

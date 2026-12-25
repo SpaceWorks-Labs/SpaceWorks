@@ -7,15 +7,17 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export const BULK_LIMIT = 50;
-export type BulkRow = { id: number; label: string };
+/** `version`: the row as it was on screen; sent with a decision that must not approve what nobody read (decision 2331). */
+export type BulkRow = { id: number; label: string; version?: number };
 export type BulkDecision = {
   key: string; label: string; needsReason?: boolean; danger?: boolean;
   confirmMessage?: (ids: number[]) => string;
   canSubmit?: (ids: number[]) => boolean;
   confirmMembership?: (ids: number[]) => boolean;
+  sendVersions?: boolean;
 };
 type Result = { decided: number; ids: number[] };
-type Batch = { path: string; ids: number[]; reason: string; keep_membership?: boolean };
+type Batch = { path: string; ids: number[]; reason: string; keep_membership?: boolean; versions?: Record<string, number> };
 
 function causeText(cause: unknown): string {
   if (cause === "not_found") return new StructuredApiError(404, { code: "not_found" }).message;
@@ -44,14 +46,15 @@ export function bulkErrorText(error: unknown, rows: BulkRow[]) {
  * as all-or-nothing (one transaction, one audit row per item): if any item is refused, none change and
  * the reply names the one that stopped it.
  */
-type BarProps = { title: string; rows: BulkRow[]; decisions: BulkDecision[]; path: (decision: string) => string; onDone: () => void };
+type BarProps = { title: string; rows: BulkRow[]; decisions: BulkDecision[]; path: (decision: string) => string; onDone: () => void;
+  /** After a refusal, so the rows on screen are the current ones again. */ onRefused?: () => void };
 
 export function BulkDecisionBar(props: BarProps) {
   // With fewer than two waiting rows there is nothing to batch: render nothing and start no mutation.
   return props.rows.length < 2 ? null : <BulkDecisionPanel {...props} />;
 }
 
-function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
+function BulkDecisionPanel({ title, rows, decisions, path, onDone, onRefused }: BarProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [picked, setSelected] = useState<number[]>([]);
@@ -68,6 +71,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
   const decide = useMutation({
     mutationFn: ({ path, ...body }: Batch) => staffRequest<Result>(path, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: () => { setSelected([]); setReason(""); onDone(); },
+    onError: error => { if (!isRetryable(error)) onRefused?.(); },
     onSettled: () => { sending.current = false; setConfirming(null); },
   });
   const send = (batch: Batch) => {
@@ -80,6 +84,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
     const membership = decision.confirmMembership?.(selected) === true;
     if (membership && keepMembership === null) return;
     send({ path: path(decision.key), ids: selected, reason: reason.trim(),
+      ...(decision.sendVersions ? { versions: Object.fromEntries(rows.flatMap(row => selected.includes(row.id) && row.version ? [[row.id, row.version]] : [])) } : {}),
       ...(membership ? { keep_membership: keepMembership! } : {}) });
   };
   const visible = rows;

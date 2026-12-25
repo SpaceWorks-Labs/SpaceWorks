@@ -122,7 +122,9 @@
     "stored": [
       "age"
     ],
-    "can_edit": true
+    "can_edit": true,
+    "closed_by_approval": false,
+    "organiser_name": "Host Lab"
   },
   "staff": {
     "registration_id": 31,
@@ -247,6 +249,8 @@
       "age",
       "allergy"
     ],
-    "can_edit": true
+    "can_edit": true,
+    "closed_by_approval": false,
+    "organiser_name": "Host Lab"
   }
 }

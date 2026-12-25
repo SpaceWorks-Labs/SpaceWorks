@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { staffRequest } from "../../lib/api";
+import { StructuredApiError, staffRequest } from "../../lib/api";
 import { invalidateRefundViews } from "./refunds/refundsApi";
 import { organizedEventKeys } from "./organizedEventsApi";
 import {
@@ -43,18 +43,22 @@ export function invalidateRegistrationViews(client: QueryClient, makerspaceId: n
   ].map(queryKey => client.invalidateQueries({ queryKey })));
 }
 
-function useRegistrationAction(
+function useRegistrationAction<Input = number>(
   makerspaceId: number,
   eventId: number,
   path: string,
+  request: (input: Input) => { id: number; body: object } = input => ({ id: Number(input), body: {} }),
 ) {
   const queryClient = useQueryClient();
+  const reload = () => invalidateRegistrationViews(queryClient, makerspaceId, eventId);
   return useMutation({
-    mutationFn: (registrationId: number) => staffRequest<EventRegistration>(
-      staffPath(path, { id: registrationId }),
-      { method: "POST", body: JSON.stringify({}) },
-    ),
-    onSuccess: () => invalidateRegistrationViews(queryClient, makerspaceId, eventId),
+    mutationFn: (input: Input) => {
+      const { id, body } = request(input);
+      return staffRequest<EventRegistration>(staffPath(path, { id }), { method: "POST", body: JSON.stringify(body) });
+    },
+    onSuccess: reload,
+    // Changed by somebody else since it was read: show the current row beside the refusal.
+    onError: error => { if (error instanceof StructuredApiError && error.body.code === "stale_version") void reload(); },
   });
 }
 
@@ -82,8 +86,13 @@ export function useMarkEventAttended(
   });
 }
 
+/** The version of a registration as it is on screen. */
+export const seenVersion = (row: object) => "version" in row && typeof row.version === "number" ? row.version : undefined;
+
+/** Approving names the version that was read: answers changed since then are refused and shown again (decision 2331). */
 export function useApproveEventRegistration(makerspaceId: number, eventId: number) {
-  return useRegistrationAction(makerspaceId, eventId, APPROVE_PATH);
+  return useRegistrationAction(makerspaceId, eventId, APPROVE_PATH,
+    (row: Pick<EventRegistration, "id">) => ({ id: row.id, body: { expected_version: seenVersion(row) } }));
 }
 
 export function useRejectEventRegistration(makerspaceId: number, eventId: number) {

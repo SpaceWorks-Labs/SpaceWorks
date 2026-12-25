@@ -18,7 +18,7 @@ beforeEach(() => { staffRequest.mockReset(); });
 
 const actions = [
   ["attendance", () => { const mutation = useMarkEventAttended(7, 3); return () => mutation.mutateAsync(11); }],
-  ["approval", () => { const mutation = useApproveEventRegistration(7, 3); return () => mutation.mutateAsync(11); }],
+  ["approval", () => { const mutation = useApproveEventRegistration(7, 3); return () => mutation.mutateAsync({ id: 11 }); }],
   ["cancellation", () => { const mutation = useCancelEventRegistration(7, 3); return () => mutation.mutateAsync(11); }],
   ["rejection", () => { const mutation = useRejectEventRegistration(7, 3); return () => mutation.mutateAsync(11); }],
   ["promotion", () => { const mutation = usePromoteEventRegistration(7, 3); return () => mutation.mutateAsync(11); }],

@@ -7,6 +7,7 @@ import { SegmentedControl } from "../../components/ui";
 import QrScanner from "../../components/ui/QrScanner";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { WaiverLink } from "../members/WaiverLink";
 import { publicToolChecklist, publicToolCheckout, publicToolReturn } from "./api";
 import { PublicEvidenceUpload } from "./PublicEvidenceUpload";
 import { ContactFields } from "./ContactFields";
@@ -236,6 +237,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
           {error}
         </p>
       ) : null}
+      <WaiverLink error={active.error} slug={makerspaceSlug} />
       {result ? <ResultCard result={result} /> : null}
       {scannerOpen ? (
         <QrScanner

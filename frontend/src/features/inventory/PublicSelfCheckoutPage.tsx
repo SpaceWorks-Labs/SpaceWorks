@@ -24,7 +24,7 @@ import { useTenantBootstrap } from "./usePublicInventory";
 import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
 import { isRetryable } from "../../lib/api/errors";
-import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { eligibilityMessage, refusalCode } from "../../lib/eligibilityCopy";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -173,7 +173,8 @@ export function PublicSelfCheckoutPage() {
         pending: loanMutation.isPending, disabled: !canScan || (Boolean(scannedPayload) && !kits.ready && !kitFailed),
         disabledReason: canScan ? t`Checking the kit…` : needsProblemNote ? t`Describe the problem for staff.` : mode === "return" ? t`Upload a return photo and add condition notes before scanning.` : t`Upload a photo of the tool before scanning.`,
         onClick: () => kitFailed ? (setScannedPayload(""), setScannerOpen(true)) : scannedPayload && kits.components.length ? loanMutation.mutate({ payload: scannedPayload }) : setScannerOpen(true) } }}
-      error={loanMutation.isError ? { size: "panel", tone: "danger", lead: t`Couldn't complete this handover.`, body: eligibilityMessage(loanMutation.error) ?? loanMutation.error.message } : undefined}
+      error={loanMutation.isError ? { size: "panel", tone: "danger", lead: t`Couldn't complete this handover.`, body: eligibilityMessage(loanMutation.error) ?? loanMutation.error.message,
+        action: refusalCode(loanMutation.error) === "waiver_acceptance_required" ? { label: t`Read the waiver`, href: `${tenantPath("member")}#current-waiver` } : undefined } : undefined}
       result={loanMutation.isSuccess ? { tone: "success", title: mode === "checkout" ? t`You've got it.` : t`Returned. Thanks!`, summary: <ResultCard result={loanMutation.data} />,
         next: { label: mode === "checkout" ? t`Borrow another` : t`Return another`, onClick: () => loanMutation.reset() } } : undefined}
       work={<fieldset disabled={loanMutation.isPending} className="grid min-w-0 gap-5"><MakerspaceBrand name={displayName} logoUrl={bootstrap?.makerspace.logo_url} fallback="logo" />

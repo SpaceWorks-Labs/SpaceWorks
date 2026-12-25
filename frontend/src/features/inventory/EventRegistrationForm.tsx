@@ -13,6 +13,7 @@ import { sessionUnknownMessage } from "../../lib/api/errors";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { useChargesOn } from "../../lib/charges";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { WaiverLink } from "../members/WaiverLink";
 import { useEventForm } from "../forms/useEventForm";
 import { PayNextStep } from "../payments/PayNextStep";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
@@ -165,6 +166,7 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
     {!tickets.length || ticketId !== null ? <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "events", event_token: publicToken, ticket_type_id: ticketId ?? undefined }} onDigest={setQuoteDigest} onOwes={setOwes} /> : null}
     {isPriceChanged(registration.error) ? <PriceChangedNotice makerspaceSlug={makerspaceSlug} error={registration.error} />
       : registration.error && !signIn ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError, Boolean(inviteCode.trim()))}</p> : null}
+    <WaiverLink error={registration.error} slug={makerspaceSlug} />
     {accountNotice}
     {signedInHere ? <LiveStatus className="text-sm text-success-ink">{approvalRequired ? t`Signed in. Press Apply to finish.` : waitlist ? t`Signed in. Press Join waitlist to finish.` : t`Signed in. Press Register to finish.`}</LiveStatus> : null}
     <button ref={submitRef} className="desk-button-brand" type="submit" disabled={registration.isPending}>

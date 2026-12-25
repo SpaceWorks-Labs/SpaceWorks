@@ -24,6 +24,7 @@ import { getSessionOwner, hasSessionIdentity } from "../../lib/api/sessionTokens
 import { onSessionCleared } from "../../lib/api/sessionContext";
 import { memberRequest } from "../../lib/api";
 import { eligibilityMessage, refusalCode } from "../../lib/eligibilityCopy";
+import { WaiverLink } from "../members/WaiverLink";
 import { acquireOrdinary, ordinaryEntry } from "./ordinaryRequestFence";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { stashCartForSignIn } from "./publicInventory/cartHandoff";
@@ -253,6 +254,7 @@ export function PublicRequestPanel({
                     {reservations ? <PickupWindowFields value={pickup} onChange={setPickup} timeZone={pickupZone} /> : null}
                     {needsPresence && !linked && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
                 />
+                <WaiverLink error={submitMutation.error} slug={makerspaceSlug} />
                 {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member
                   presets={presence.data?.presets?.length ? presence.data.presets : DEFAULT_PRESETS} optOutAllowed={presence.data?.personal_opt_out_allowed}
                   selfCheckIn={Boolean(bootstrap.data?.makerspace.geofence_enabled)} onClose={() => setCheckInScope(undefined)} /> : null}

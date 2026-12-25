@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { WaiverLink } from "../members/WaiverLink";
 import { wallTimeToIso } from "../../lib/format";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import {
@@ -146,6 +147,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
         <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "bookings", space_token: space.public_token, starts_at: startIso, ends_at: endIso }} onDigest={setQuoteDigest} onOwes={setOwes} />
         {isPriceChanged(booking.error) ? <PriceChangedNotice makerspaceSlug={makerspaceSlug} error={booking.error} />
           : booking.error ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError)}</p> : null}
+        <WaiverLink error={booking.error} slug={makerspaceSlug} />
         <button className="desk-button-brand" type="submit" disabled={booking.isPending}>
           {booking.isPending ? <><BoxArt size={16} mono />{t`Submitting...`}</> : space.approval_mode === "approve" ? t`Submit booking request` : t`Book this slot`}
         </button>

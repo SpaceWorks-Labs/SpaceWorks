@@ -89,3 +89,39 @@ def test_a_pinned_unit_notice_is_announced_to_the_unit_only():
         pk = client.post(url, {**body, "pinned": True}, format="json").json()["id"]
         entry = AuditLog.objects.get(action="notice.announced", meta__notice_id=pk)
         assert entry.meta["recipient_count"] == reached
+
+
+def test_a_role_that_is_also_limited_by_grouping_posts_to_no_whole_unit(limits, monkeypatch):
+    """r2 F5: a notice cannot be addressed to a grouping, so it would go past what the role reaches."""
+    from types import SimpleNamespace as NS
+    from apps.makerspaces import member_unit_scope as scope
+    from apps.notifications import notice_units
+    unit = NS(pk=4)
+    rows = NS(filter=lambda *args, **kwargs: rows, first=lambda: unit)
+    monkeypatch.setattr(notice_units.MemberUnit, "objects", rows)
+    monkeypatch.setattr(notice_units, "unit_paths_for", lambda *args: ["/IN/"])
+    monkeypatch.setattr(scope, "_grouping_rules", lambda *args: None)
+    limits.narrow = {A.MANAGE_MEMBERS}
+    assert notice_units.for_post(ACTOR, SPACE, 4, "members") is unit
+    monkeypatch.setattr(scope, "_grouping_rules", lambda *args: {1: ["/students/"]})
+    assert refused(notice_units.for_post, ACTOR, SPACE, 4, "members")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_lead_limited_by_unit_and_grouping_reads_the_units_notices_and_edits_none():
+    from apps.groupings.models import GroupingDimension, GroupingValue, StaffGroupingScope
+    from apps.makerspaces.models import MakerspaceMembership
+    world, lead, boss, _unlimit = three("us3-both", *SWITCHES, "membership.groupings",
+                                        "membership.grouping_scoped_staff", modules=("notifications",))
+    url = world.url("admin-space-notices")
+    mine = lead.post(url, {"title": "In"}, format="json").json()["id"]
+    kind = GroupingDimension.objects.create(makerspace=world.space, name="Kind", slug="kind")
+    value = GroupingValue.objects.create(makerspace=world.space, dimension=kind, name="Students", slug="students",
+                                         path="/students/")
+    StaffGroupingScope.objects.create(makerspace=world.space, value=value, membership=MakerspaceMembership.staff_tracks
+                                      .get(makerspace=world.space, user=world.lead))
+    assert forbids(lead.post(url, {"title": "All of us", "unit": world.inside.pk}, format="json"))
+    row = next(row for row in lead.get(url).json()["results"] if row["id"] == mine)
+    assert row["can_edit"] is False
+    assert forbids(lead.patch(world.url("admin-space-notice", pk=mine), {"title": "X"}, format="json"))
+    assert boss.post(url, {"title": "Unit", "unit": world.inside.pk}, format="json").status_code == 201

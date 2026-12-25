@@ -100,6 +100,11 @@ def is_narrowed(actor, makerspace_id, action=None):
     return _is_narrowed(actor, makerspace_id, action)
 
 
+def limited_by_grouping(actor, makerspace_id, action=None):
+    """Is the actor (also) confined to grouping values? Then what is addressed to a whole unit goes past their reach."""
+    return _grouping_rules(actor, makerspace_id, action) is not None
+
+
 def narrow_by_unit_lookup(queryset, actor, makerspace_id, lookup, action=None):
     prefixes = unit_paths_for(actor, makerspace_id, action)
     if prefixes is not None:

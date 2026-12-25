@@ -6,6 +6,8 @@ A unit's notice stays with the unit when unit limits are switched off, so a swit
 
 * Limited staff see whole-space notices, their unit's and those of the units above it (all of which their members
   read); another unit's notice answers 404 like a missing one. Only their unit's own notices are editable.
+* A role also limited to grouping values reaches part of its unit, and a notice cannot be addressed to a grouping:
+  it reads the same notices and posts or edits none.
 """
 from django.db.models import BooleanField, Case, Prefetch, Q, Value, When
 from django.http import Http404
@@ -13,7 +15,9 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
-from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset, require_space_wide, unit_paths_for
+from apps.makerspaces.member_unit_scope import (
+    is_narrowed, limited_by_grouping, narrow_user_queryset, require_space_wide, unit_paths_for,
+)
 from apps.makerspaces.models import MembershipUnit, MemberUnit
 
 from .models_notices import SpaceNotice, SpaceNoticeDismissal
@@ -44,8 +48,9 @@ def staff_rows(actor, space):
     if is_narrowed(actor, space.pk, MANAGE):
         paths = unit_paths_for(actor, space.pk, MANAGE) or []
         own = _own_q(paths)
+        editable = Value(not limited_by_grouping(actor, space.pk, MANAGE))
         rows = rows.filter(Q(unit__isnull=True) | Q(unit__path__in=_with_ancestors(paths)) | own).annotate(
-            can_edit=Case(When(own, then=Value(True)), default=Value(False), output_field=BooleanField()))
+            can_edit=Case(When(own, then=editable), default=Value(False), output_field=BooleanField()))
         dismissals = narrow_user_queryset(dismissals, actor, space.pk, "user_id", MANAGE)
     return rows.prefetch_related(Prefetch("dismissals", queryset=dismissals))
 
@@ -74,7 +79,7 @@ def for_post(actor, space, unit_id, audience):
     units = MemberUnit.objects.filter(makerspace=space, archived_at__isnull=True)
     if is_narrowed(actor, space.pk, MANAGE):
         paths = unit_paths_for(actor, space.pk, MANAGE)
-        if not paths or audience == SpaceNotice.Audience.PUBLIC:
+        if not paths or audience == SpaceNotice.Audience.PUBLIC or limited_by_grouping(actor, space.pk, MANAGE):
             require_space_wide(actor, space.pk, MANAGE)
         if unit_id is None:
             own = list(units.filter(path__in=paths)[:2])

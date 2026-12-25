@@ -121,6 +121,7 @@ class TypeDocumentsView(APIView):
                    request=TypeDocumentAttachSerializer, responses={201: MachineTypeDocumentSerializer, **ERRORS, **UPLOAD_ERRORS})
     def post(self, request, makerspace_id, type_id):
         space, machine_type = space_and_type(request.user, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # every unit reads the documents
         payload = TypeDocumentAttachSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         try:
@@ -137,6 +138,7 @@ class TypeDocumentPresignView(APIView):
                    request=TypeDocumentPresignSerializer, responses={201: TypeDocumentPresignResultSerializer, **ERRORS, **UPLOAD_ERRORS})
     def post(self, request, makerspace_id, type_id):
         space, _machine_type = space_and_type(request.user, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)
         payload = TypeDocumentPresignSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         try:
@@ -170,6 +172,7 @@ class TypeDocumentDetailView(APIView):
                    responses={204: None, **ERRORS, 503: UPLOAD_ERRORS[503]})
     def delete(self, request, makerspace_id, type_id, pk):
         space, machine_type = space_and_type(request.user, makerspace_id, type_id, write=True)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MACHINES)
         row = get_object_or_404(MachineTypeDocument, makerspace=space, machine_type=machine_type, pk=pk)
         try:
             type_documents.remove(request.user, row)

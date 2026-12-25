@@ -9,6 +9,7 @@ import { EMPTY_SPACE_FORM } from "../BookableSpaceForm";
 import { BookableSpaceFields } from "../BookableSpaceFields";
 import { ChainOfCustodyBlock } from "../panels/LoanTimeline";
 import { MaterialCataloguePanel } from "../panels/machine/MaterialCataloguePanel";
+import { TypeDocuments } from "../panels/machine/typeWizard/TypeDocuments";
 import { TemplateCataloguePanel } from "../panels/machine/typeWizard/TemplateCataloguePanel";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn<(path: string) => Promise<unknown>>() }));
@@ -41,6 +42,15 @@ describe.each([[true], [false]])("a role limited to one unit: %s", limited => {
     show(limited, <TemplateCataloguePanel makerspaceId={2} />);
     const edit = await screen.findByText("Customise a copy");
     expect(edit.matches(":disabled")).toBe(limited);
+    expect(screen.queryByText(NOTE) !== null).toBe(limited);
+  });
+
+  it("a machine type's documents can be opened, and changed by whole-space staff only", async () => {
+    request.mockResolvedValue([{ id: 3, title: "Manual", original_filename: "m.pdf", content_type: "application/pdf", size_bytes: 2048, member_visible: true, created_at: "2026-11-01T00:00:00Z" }]);
+    show(limited, <TypeDocuments makerspaceId={2} typeId={9} />);
+    expect(await screen.findByRole("button", { name: "Open Manual" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Delete Manual" }) === null).toBe(limited);
+    expect(screen.queryByRole("button", { name: "Upload" }) === null).toBe(limited);
     expect(screen.queryByText(NOTE) !== null).toBe(limited);
   });
 

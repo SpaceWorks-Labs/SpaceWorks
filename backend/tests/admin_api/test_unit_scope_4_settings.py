@@ -80,6 +80,27 @@ def test_type_set_up_is_whole_space_work(limits, monkeypatch):
     assert refused(views.TypeBookingDefaultsApplyView().post, REQUEST, 7, 1)
 
 
+def test_a_types_documents_are_whole_space_work(limits, monkeypatch):
+    """unit-scope-wider-4b L2: every unit reads them. Nothing is signed, stored or looked up for a limited role."""
+    from apps.machines import views_type_setup as views
+    monkeypatch.setattr(views, "space_and_type", lambda *args, **kwargs: (SPACE, NS(pk=1)))
+    done = []
+    monkeypatch.setattr(views, "get_object_or_404", lambda *args, **kwargs: NS(pk=3))
+    monkeypatch.setattr(views.type_documents, "remove", lambda *args: done.append("removed"))
+    monkeypatch.setattr(views.type_documents, "presign", lambda *args, **kwargs: done.append("signed") or ("key", {}))
+    monkeypatch.setattr(views.type_documents, "attach", lambda *args, **kwargs: done.append("attached"))
+    monkeypatch.setattr(views.type_documents, "signed_url", lambda row: "https://files.example/x")
+    file = {"filename": "manual.pdf", "content_type": "application/pdf"}
+    limits.narrow = {A.MANAGE_MACHINES}
+    assert refused(views.TypeDocumentPresignView().post, NS(user=ACTOR, data=file), 7, 1)
+    assert refused(views.TypeDocumentsView().post, NS(user=ACTOR, data={"object_key": "k", "original_filename": "m.pdf"}), 7, 1)
+    assert refused(views.TypeDocumentDetailView().delete, REQUEST, 7, 1, 3) and not done
+    assert views.TypeDocumentDetailView().get(REQUEST, 7, 1, 3).status_code == 200  # reading stays open
+    limits.narrow = set()
+    assert views.TypeDocumentPresignView().post(NS(user=ACTOR, data=file), 7, 1).status_code == 201
+    assert views.TypeDocumentDetailView().delete(REQUEST, 7, 1, 3).status_code == 204 and done == ["signed", "removed"]
+
+
 def test_a_material_price_is_whole_space_work(limits, monkeypatch):
     from apps.machines import consumable_profile_services as profiles
     monkeypatch.setattr(profiles, "require_module_locked", lambda *args: SPACE)

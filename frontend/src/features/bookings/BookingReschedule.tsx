@@ -32,7 +32,7 @@ export function BookingReschedule({ booking, slug, onClose }: { booking: MemberB
   const [end, setEnd] = useState("");
   // The price preview a 409 carried; its digest goes back with the next save of the same times.
   const [confirmation, setConfirmation] = useState<StaffBookingQuote | null>(null);
-  useUnsavedWork(!confirmation && [start, end].some(Boolean));
+  useUnsavedWork([start, end].some(Boolean)); // Also while a new price waits to be confirmed: nothing is saved yet.
   const client = useQueryClient();
   const zone = booking.timezone || undefined;
   const save = useMutation({ mutationFn: () => memberRequest<MemberBooking>(`/public/${encodeURIComponent(slug)}/my-bookings/${booking.public_token}/reschedule/`, {

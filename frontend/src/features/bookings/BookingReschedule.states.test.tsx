@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api/errors";
+import { hasUnsavedWork } from "../../lib/unsavedWork";
 import { BookingReschedule } from "./BookingReschedule";
 import type { MemberBooking } from "./MyBookings";
 
@@ -67,4 +68,13 @@ it("says a typed reschedule_cutoff_passed refusal in plain words and keeps the e
   pick();
   expect(await screen.findByRole("alert")).toHaveTextContent("It is too late to move this booking: the reschedule cutoff has passed.");
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("still counts as unsaved while a new price waits to be confirmed (leave-guard-r2 F9)", async () => {
+  memberRequest.mockRejectedValueOnce(new StructuredApiError(409, { detail: "The price changed.", code: "price_changed", confirmation: { charges: "off", quote: null, price_confirmation: "a".repeat(64) } }));
+  const view = show();
+  pick();
+  await screen.findByRole("button", { name: "Confirm price and save new time" });
+  expect(hasUnsavedWork()).toBe(true);
+  expect(view.onClose).not.toHaveBeenCalled();
 });

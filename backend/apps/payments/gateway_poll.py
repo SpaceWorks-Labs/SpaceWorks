@@ -119,7 +119,7 @@ def _poll_attempt(payment, now):
 
     source = source_for_payment(payment)
     if source is None:
-        report_unverifiable(payment)
+        report_unverifiable(payment, _opened_at)
         return False
     result = poll_checkout(payment, source)
     if result is not None and result.paid:

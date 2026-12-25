@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.payments import gateway_poll, reconciliation, reconciliation_rail
 from apps.payments.models import Payment
+from apps.payments import terminal_rail_poll
 from apps.payments_rail import provider_poll
 from tests.payments.test_refunds import paid_deposit, stripe_space
 
@@ -88,7 +89,8 @@ def test_a_batch_tries_one_page_in_the_request(monkeypatch, django_capture_on_co
         settle_offline(space, staff, *rows)
 
     assert len(tried) == 1
-    assert list(gateway_poll.settled_attempts([space]).order_by("pk")) == rows
+    # The provider confirmed that close, so the page needs no sweep turn any more (r4 F3).
+    assert list(gateway_poll.settled_attempts([space])) == [row for row in rows if row.pk not in tried]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -96,9 +98,10 @@ def test_cancelling_two_charges_never_calls_the_provider_in_a_transaction(monkey
     space, staff = stripe_space("cancel-two", monkeypatch, [])
     rows = [open_page(paid_deposit(space, staff, status=Payment.Status.PENDING), f"cs_two{n}")
             for n in (1, 2)]
-    in_transaction = []
+    in_transaction, tried = [], []
     monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort",
-                        lambda row, **_: in_transaction.append(connection.in_atomic_block) or True)
+                        lambda row, **_: tried.append(row.pk) or in_transaction.append(connection.in_atomic_block)
+                        or True)
 
     with transaction.atomic():
         for row in rows:
@@ -107,7 +110,8 @@ def test_cancelling_two_charges_never_calls_the_provider_in_a_transaction(monkey
         assert in_transaction == []
 
     assert in_transaction == [False]  # one in the request, the other from the poll
-    assert list(gateway_poll.settled_attempts([space]).order_by("pk")) == rows
+    # The one confirmed in the request is finished (r4 F3); only the other waits for the poll.
+    assert list(gateway_poll.settled_attempts([space])) == [row for row in rows if row.pk not in tried]
 
 
 def test_old_native_orders_do_not_hold_up_a_page_left_open_today(monkeypatch):
@@ -120,6 +124,8 @@ def test_old_native_orders_do_not_hold_up_a_page_left_open_today(monkeypatch):
     fresh = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_fresh")
     asked = []
     monkeypatch.setattr(gateway_poll, "_poll_attempt", lambda row, now: asked.append(row.pk) or False)
+    # A sweep now goes on past one page (r4 F3); one page's worth shows whose turn comes first.
+    monkeypatch.setattr(terminal_rail_poll, "SWEEP_MAX", 5)
 
     gateway_poll.run_gateway_poll(makerspace_id=space.pk)
 
@@ -137,12 +143,15 @@ def test_a_close_confirmed_in_the_request_needs_no_sweep_turn(monkeypatch, djang
     assert not gateway_poll.settled_attempts([space]).exists()
 
 
-def test_a_page_without_credentials_is_audited_once(monkeypatch):
+def test_a_page_without_credentials_is_audited_once_for_the_space(monkeypatch):
     space, staff = stripe_space("no-credentials", monkeypatch, [])
     payment = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_blind")
+    other = open_page(paid_deposit(space, staff, status=Payment.Status.WAIVED), "cs_blind2")
     monkeypatch.setattr("apps.payments.resolution.source_for_payment", lambda row: None)
 
     gateway_poll.run_gateway_poll(makerspace_id=space.pk)
     gateway_poll.run_gateway_poll(makerspace_id=space.pk)
 
-    assert AuditLog.objects.filter(action="payment.checkout_unverifiable", target_id=str(payment.pk)).count() == 1
+    # One notice per space with the number of pages (r5 F4), not one per charge.
+    notice = AuditLog.objects.get(action="payment.checkout_unverifiable", makerspace=space)
+    assert notice.meta["count"] == 2 and notice.target_id in {str(payment.pk), str(other.pk)}

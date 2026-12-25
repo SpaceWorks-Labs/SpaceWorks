@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
+from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
@@ -22,6 +23,11 @@ from apps.payments.models import Payment
 
 SETTLED = (Payment.Status.CANCELED, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED)
 RECENT_FOR = timedelta(days=7)
+PAGE_LIFE = timedelta(days=1)
+REPORT_EVERY = timedelta(days=7)
+UNVERIFIABLE_COUNT_MAX = 1000
+LIVE = Q(stripe_checkout_session_id__isnull=False) | Q(stripe_payment_intent_id__isnull=False) | Q(
+    external_order_id__isnull=False)
 # One sweep goes on until the time is used, a page at a time; the row cap keeps quick answers
 # well inside the providers' request limits.
 SWEEP_SECONDS = 60
@@ -50,12 +56,9 @@ def confirmed_closures(makerspace_id, payment_id):
 def settled_attempts(spaces):
     # A local expiry stamp is no proof: a failed Razorpay close stamps it too, and it can mean
     # only that a native attempt stopped being polled. Only a confirmed closure ends the retries.
-    live = Q(stripe_checkout_session_id__isnull=False) | Q(stripe_payment_intent_id__isnull=False) | Q(
-        external_order_id__isnull=False,
-    )
     closures = confirmed_closures(OuterRef("makerspace_id"), Cast(OuterRef("pk"), output_field=CharField()))
     return (Payment.objects.filter(makerspace__in=spaces, status__in=SETTLED)
-            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live, ~Exists(closures)))
+            .exclude(provider=Payment.Provider.UNCLAIMED).filter(LIVE, ~Exists(closures)))
 
 
 def settled_turn(key, attempts, now, limit):
@@ -91,18 +94,44 @@ def native_order(payment):
             and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
 
 
-def report_unverifiable(payment):
+def closed_by_time(payment, opened_at, now=None):
+    """A Stripe Checkout page closes by itself within a day, so an old one can take no money."""
+    return (payment.provider == Payment.Provider.STRIPE and bool(payment.stripe_checkout_session_id)
+            and opened_at < (now or timezone.now()) - PAGE_LIFE)
+
+
+def unverifiable_pages(space_id, opened_at):
+    """The space's open pages that can still take money and can no longer be asked about."""
+    from apps.payments.resolution import source_for_payment
+
+    rows = list(settled_attempts([space_id]).select_related("makerspace")[:UNVERIFIABLE_COUNT_MAX])
+    rows += list(Payment.objects.filter(
+        makerspace_id=space_id, status=Payment.Status.PENDING, stripe_checkout_session_expired_at__isnull=True,
+    ).filter(LIVE).exclude(provider=Payment.Provider.UNCLAIMED).select_related("makerspace")[
+        :UNVERIFIABLE_COUNT_MAX])
+    now = timezone.now()
+    return [row for row in rows if not native_order(row) and not closed_by_time(row, opened_at(row), now)
+            and source_for_payment(row) is None]
+
+
+def report_unverifiable(payment, opened_at):
     """An open page whose provider credentials are gone can be neither closed nor asked about,
-    and its webhook cannot be verified: finance staff are told, once, to check it there."""
+    and its webhook cannot be verified: finance staff are told how many there are, once per
+    space and not again for a week. A page that has closed by itself needs no notice."""
     if native_order(payment):
+        return
+    if closed_by_time(payment, opened_at(payment)):
+        record_confirmed_closure(payment.pk)  # a settled charge takes no further turn
         return
     with transaction.atomic():
         rows = Payment.objects.select_related("makerspace").filter(pk=payment.pk)
         locked = lock_audited_rows(rows, role="write", of=("self",)).get()
-        if AuditLog.objects.filter(makerspace_id=locked.makerspace_id, target_type="payments.payment",
-                                   target_id=str(locked.pk), action="payment.checkout_unverifiable").exists():
+        if AuditLog.objects.filter(makerspace_id=locked.makerspace_id, action="payment.checkout_unverifiable",
+                                   created_at__gt=timezone.now() - REPORT_EVERY).exists():
             return
-        audit.record(None, "payment.checkout_unverifiable", makerspace=locked.makerspace, target=locked)
+        count = max(len(unverifiable_pages(locked.makerspace_id, opened_at)), 1)
+        audit.record(None, "payment.checkout_unverifiable", makerspace=locked.makerspace, target=locked,
+                     meta={"count": count})
         from apps.payments.notifications_l5 import notify_checkout_unverifiable
 
         notify_checkout_unverifiable(locked)

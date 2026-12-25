@@ -1,9 +1,11 @@
 """B14 r4 F3 without a database: a page the request saw closed needs no turn, one sweep goes on
 past five rows, and a page without credentials is reported to finance staff once."""
 from contextlib import nullcontext
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.utils import timezone
 
 from apps.payments import notifications_l5, reconciliation_rail, terminal_rail_poll
 from apps.payments.models import Payment
@@ -51,8 +53,42 @@ def test_a_page_without_credentials_is_reported_once(monkeypatch):
         filter=lambda **_: SimpleNamespace(exists=lambda: bool(logged)))))
     monkeypatch.setattr(terminal_rail_poll.audit, "record", lambda *a, **k: logged.append(a[1]))
     monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", told.append)
+    monkeypatch.setattr(terminal_rail_poll, "unverifiable_pages", lambda *a: [page(), page()])
 
-    terminal_rail_poll.report_unverifiable(page())
-    terminal_rail_poll.report_unverifiable(page())
+    terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now())
+    terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now())
 
     assert logged == ["payment.checkout_unverifiable"] and len(told) == 1
+
+
+class Sliced(list):
+    def select_related(self, *_):
+        return self
+
+    def filter(self, *_, **__):
+        return self
+
+    def exclude(self, **_):
+        return self
+
+
+def test_only_pages_that_can_still_take_money_are_counted(monkeypatch):
+    """Three old Stripe pages have closed by themselves; two Razorpay links are still open."""
+    links = [page(Payment.Provider.RAZORPAY, None, f"plink_{n}", "") for n in (1, 2)]
+    stripe = [page(session=f"cs_{n}") for n in (1, 2, 3)]
+    monkeypatch.setattr(terminal_rail_poll, "settled_attempts", lambda spaces: Sliced(stripe + links))
+    monkeypatch.setattr(terminal_rail_poll, "Payment", SimpleNamespace(
+        Provider=Payment.Provider, OnlineRail=Payment.OnlineRail, Status=Payment.Status,
+        objects=SimpleNamespace(filter=lambda **_: Sliced())))
+    monkeypatch.setattr("apps.payments.resolution.source_for_payment", lambda row: None)
+    yesterday = timezone.now() - timedelta(days=2)
+
+    assert terminal_rail_poll.unverifiable_pages(1, lambda _: yesterday) == links
+
+
+def test_an_old_stripe_page_is_closed_without_a_notice(monkeypatch):
+    closed = []
+    monkeypatch.setattr(terminal_rail_poll, "record_confirmed_closure", closed.append)
+    monkeypatch.setattr(notifications_l5, "notify_checkout_unverifiable", lambda _: pytest.fail("notice sent"))
+    terminal_rail_poll.report_unverifiable(page(), lambda _: timezone.now() - timedelta(days=2))
+    assert closed == [4]

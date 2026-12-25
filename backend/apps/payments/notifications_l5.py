@@ -3,6 +3,8 @@ the claim decision. Rendered through the generic `payments` templates, so no amo
 reference or note reaches a staff chat room -- staff read those in the console.
 """
 
+from django.utils.translation import ngettext
+
 from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.notification_links import payment_link
 from apps.integrations.notification_sources import NotificationSource, register_source
@@ -23,11 +25,24 @@ def _payment(envelope):
 def _rendered(payment, event, audience):
     space = payment.makerspace
     subject = {"id": payment.pk, "status": str(payment.status)[:160]}
+    if event == "checkout_unverifiable":
+        subject["status"] = _unverifiable_count(space)
     if audience != "staff":
         subject.update(amount=str(payment.amount)[:32], currency=str(payment.currency)[:8], due_date="")
     return template(space, "payments", audience, event,
         {"makerspace": bag(name=space.name), "event_name": event, "subject": bag(**subject)},
         link=payment_link(space) if audience != "staff" else staff_link(space, "payments"))
+
+
+def _unverifiable_count(space):
+    """One notice stands for every such page of the space (the count the sweep recorded)."""
+    from apps.audit.models import AuditLog
+
+    row = AuditLog.objects.filter(makerspace_id=space.pk, action="payment.checkout_unverifiable"
+                                  ).order_by("-created_at", "-pk").first()
+    count = (row.meta or {}).get("count", 1) if row is not None else 1
+    return ngettext("%(count)d payment page cannot be checked",
+                    "%(count)d payment pages cannot be checked", count) % {"count": count}
 
 
 def eligible(envelope):

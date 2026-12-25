@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_audited_rows
 from apps.audit import services as audit
 
 from apps.integrations.fanout_jobs import maybe_defer, register
@@ -91,8 +92,9 @@ def _plan_rows(actor, issue, *, contact_ids, channel_names=None, note="", send_a
         _require_manager(actor, issue)
         areas.require(issue.makerspace, areas.REPAIRS[issue.area])
         _expect(issue, *OPEN_STATES)
-        contacts = list(TechnicianContact.objects.select_for_update(of=("self",)).select_related("person").filter(
-            makerspace_id=issue.makerspace_id, pk__in=contact_ids, is_archived=False).order_by("pk"))
+        contacts = list(lock_audited_rows(TechnicianContact.objects.select_related("person").filter(
+            makerspace_id=issue.makerspace_id, pk__in=contact_ids, is_archived=False), role="write",
+            of=("self",)).order_by("pk"))
         if len(contacts) != len(set(contact_ids)):
             raise ValidationError({"contact_ids": gettext("Choose technicians of this makerspace.")})
         ids, plan = [], _plan(contacts, channel_names)

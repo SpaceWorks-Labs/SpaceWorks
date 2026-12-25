@@ -62,7 +62,7 @@ def person(user):
 
 
 def hub_row(source, obj, *, title, status, created_at, tab, filters, requester=None, assignee=None, due_at=None,
-            subtitle="", now=None):
+            subtitle="", now=None, version=None, answers=None):
     """The one row shape the client renders. `link` resolves with the console's own tab-path helper."""
     # A day-granular deadline is judged against the space's local day by the listing (`build_hub`), not here.
     overdue = bool(due_at and now and not source.due_is_date and due_at < now)
@@ -71,5 +71,7 @@ def hub_row(source, obj, *, title, status, created_at, tab, filters, requester=N
         "status": status, "created_at": created_at, "due_at": due_at, "overdue": overdue,
         "requester": person(requester), "assignee": person(assignee),
         "link": {"tab": tab, "filters": {key: str(value) for key, value in filters.items()}},
+        # Decision 2359: a decision names the version that was on screen, and a form somebody filled in is there to read.
+        "version": version, "has_answers": bool(isinstance(answers, dict) and answers.get("answers")),
         "quick_actions": list(source.quick) if status in source.quick_statuses else [],
     }

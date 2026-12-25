@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { StaffListContext } from "../staff/StaffListContext";
 import { StructuredApiError } from "../../lib/api/errors";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
@@ -57,6 +58,7 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
       right={<span className="flex flex-wrap items-center gap-2">
         {/* Text, not colour alone: the pill carries the status word and "Overdue" is spelled out in the meta. */}
         <StatusPill tone={row.overdue ? "danger" : statusTone(row.status)} label={statusLabel(row.status)} />
+        {row.has_answers && href ? <Link className="desk-button min-h-11" to={href} aria-label={t`Read the answers: ${title}`}>{t`Read the answers`}</Link> : null}
         {row.quick_actions.map(decision => {
           const reject = NEEDS_REASON.has(decision);
           const busy = decide.isPending && decide.variables?.decision === decision;

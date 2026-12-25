@@ -134,6 +134,19 @@ A misconfigured deployment fails at startup rather than at runtime: if
 `manage.py check` reports it as an error instead of the deployment silently 401-ing that
 whole prefix.
 
+## Approving event registrations: send the version you read
+
+A registration can change between your read and your decision: the person may correct their answers. Each row of
+`GET /api/v1/admin/events/{id}/registrations/` and of the Requests hub carries a `version`. Send it when approving:
+
+- one registration: `POST /api/v1/admin/event-registrations/{id}/approve/` with `{"expected_version": 7}`;
+- several: `POST /api/v1/admin/bulk/event-registrations/approve` with `{"ids": [31, 32], "versions": {"31": 7, "32": 2}}`.
+
+If a registration changed since, the answer is `409` and nothing is approved: the code is `stale_version` for one
+registration; for several it is the `cause` of the refused batch, whose `failed_id` names the registration. Read it
+again, then decide. The version is optional for API clients. Without it the approval applies to whatever is stored at
+that moment, so a client that shows answers to a person should always send it. Rejecting needs no version.
+
 ## Outbound webhooks
 
 The inbound protocol above lets your system call SpaceWorks. The `webhook` notification module is the

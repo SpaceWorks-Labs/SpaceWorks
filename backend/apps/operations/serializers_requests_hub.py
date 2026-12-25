@@ -25,6 +25,10 @@ class HubRowSerializer(serializers.Serializer):
     requester = HubPersonSerializer(allow_null=True)
     assignee = HubPersonSerializer(allow_null=True)
     link = AttentionLinkSerializer(help_text="Console tab + filters of the domain page that owns the record.")
+    version = serializers.IntegerField(allow_null=True, help_text="Event registrations: send it as `versions` "
+                                       "when approving, so an entry that changed since is refused (`stale_version`). "
+                                       "Null for every other type.")
+    has_answers = serializers.BooleanField(help_text="The person filled in a form; read it on the page `link` opens.")
     quick_actions = serializers.ListField(child=serializers.CharField(),
                                           help_text="Decisions the type's bulk route accepts for this row.")
 

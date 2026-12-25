@@ -8,6 +8,8 @@ import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { useQuickDecision, type HubRow } from "../requestsHubApi";
 import { RequestsHubRow } from "../RequestsHubRow";
+// What the server answers: `backend/tests/answer_contracts/test_hub_registration.py`.
+import served from "../../../../../backend/tests/answer_contracts/fixtures/hub-registration-row.json";
 
 vi.mock("../../../lib/api", async original => ({ ...await original<object>(), staffRequest: vi.fn() }));
 const request = vi.mocked(staffRequest);
@@ -25,14 +27,30 @@ const row: HubRow = {
   status: "pending_approval", created_at: "2026-11-18T10:00:00Z", due_at: null, overdue: false,
   requester: null, assignee: null, link: { tab: "requests", filters: { id: "12" } }, quick_actions: ["accept", "reject"],
 };
-function showRow() {
+function showRow(shown = row) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter>
-    <RequestsHubRow row={row} makerspaceId={4} routing={{ slug: "lab", guestOnly: false, singleTenantLocked: false }}
+    <RequestsHubRow row={shown} makerspaceId={4} routing={{ slug: "lab", guestOnly: false, singleTenantLocked: false }}
       onOnlyRequester={vi.fn()} />
   </MemoryRouter></QueryClientProvider>);
   return client;
 }
+
+it("approving a registration names the version on screen and links to its answers (decision 2359)", async () => {
+  request.mockRejectedValue(new StructuredApiError(409, { code: "bulk_failed", detail: "Nothing was changed", failed_id: 31,
+    cause: { code: "stale_version", detail: "This registration changed after you opened the list." } }));
+  showRow(served);
+  const answers = screen.getByRole("link", { name: "Read the answers: Partner workshop" });
+  expect(answers.getAttribute("href")).toContain("event=4");
+  fireEvent.click(screen.getByRole("button", { name: "Approve: Partner workshop" }));
+  expect(await screen.findByText(/This registration changed after you opened the list/)).toBeVisible();
+  expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ ids: [31], reason: "", versions: { 31: 7 } });
+});
+
+it("a row without answers says nothing about them", () => {
+  showRow({ ...served, has_answers: false });
+  expect(screen.queryByRole("link", { name: /Read the answers/ })).toBeNull();
+});
 
 it("cancels a rejection without a request and submits only one fast acceptance", async () => {
   let finish!: (value: unknown) => void;

@@ -53,7 +53,8 @@ EVENT_REGISTRATION = Source(
     quick=("approve", "reject"), quick_statuses=("pending_approval", "waitlisted"), quick_for=_registration_verbs,
     project=lambda row, now: hub_row(EVENT_REGISTRATION, row, title=row.event.title, status=row.status,
                                      created_at=row.created_at, requester=row.member, due_at=row.event.starts_at,
-                                     now=now, tab="events", filters={"event": row.event_id, "eventTab": "registrations"}),
+                                     now=now, tab="events", filters={"event": row.event_id, "eventTab": "registrations"},
+                                     version=row.version, answers=row.custom_answers),
 )
 
 

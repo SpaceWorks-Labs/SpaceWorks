@@ -13,6 +13,10 @@ export type HubRow = {
   type: string; area: string; /** Text: an integer, or a UUID for event payouts. */ id: string; title: string; subtitle: string; status: string; created_at: string;
   due_at: string | null; overdue: boolean; requester: HubPerson | null; assignee: HubPerson | null; link: AttentionLink;
   quick_actions: string[];
+  /** Event registrations only: approving sends it, so nobody approves an entry that changed unread (decision 2359). */
+  version?: number | null;
+  /** The person filled in a form; `link` opens the page that shows it. */
+  has_answers?: boolean;
 };
 export type HubType = { key: string; area: string; pending: number; matching: number; statuses: string[];
   has_assignee: boolean; has_due: boolean };
@@ -81,7 +85,8 @@ export function useQuickDecision(makerspaceId: number) {
       const route = QUICK_ROUTES[row.type];
       if (!route) throw new Error(t`No inline decision for this type.`);
       return staffRequest<{ decided: number; ids: number[] }>(route(makerspaceId, decision),
-        { method: "POST", body: JSON.stringify({ ids: [Number(row.id)], reason }) });
+        { method: "POST", body: JSON.stringify({ ids: [Number(row.id)], reason,
+          ...(decision === "approve" && row.version ? { versions: { [row.id]: row.version } } : {}) }) });
     },
     // Hook-level, not per call: the decided row leaves the list and unmounts during the refetch, and
     // TanStack Query never runs a call's own callbacks once its component is gone.

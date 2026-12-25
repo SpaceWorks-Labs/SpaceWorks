@@ -37,7 +37,8 @@ BOOKING = Source(
     quick=("approve", "reject"), quick_statuses=("pending",),
     project=lambda row, now: hub_row(BOOKING, row, title=row.space.name, status=row.status, created_at=row.created_at,
                                      requester=row.member, due_at=row.starts_at, now=now, tab="bookings",
-                                     filters={"space": row.space_id, "booking": row.pk, "bookingTab": "requests"}),
+                                     filters={"space": row.space_id, "booking": row.pk, "bookingTab": "requests"},
+                                     answers=row.custom_answers),
 )
 
 

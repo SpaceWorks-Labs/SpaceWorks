@@ -121,7 +121,8 @@ def signed_by(profile):
 def _changed(profile, guardian, signer):
     """Does a name, e-mail or phone say something new about who the guardian is? (decision 2324)
 
-    The connected account's own name and address do not, nor does the name of the only person who signed. An empty
+    The connected account's own name and address do not. The name of the only person who signed does not either while no
+    name is recorded; over another name it does, as that person's e-mail and phone would stay (screens-07 r7 F2). An empty
     detail that is filled in does once somebody has signed: else a phone, then an e-mail, then a name would hand the
     consent to another person step by step (screens-07 r6 F1).
     """
@@ -130,7 +131,7 @@ def _changed(profile, guardian, signer):
     linked, signed = profile.guardian_user, signer is not None
     on_record = _folded(profile.guardian_name) or _folded(user_name(linked) if linked else "")
     own_name, own_email = (_folded(user_name(account)), _folded(account.email)) if account is not None else ("", "")
-    known = {on_record, own_name, _folded(signer) if linked is None else ""}
+    known = {on_record, own_name, _folded(signer) if linked is None and not on_record else ""}
     return bool(
         ((on_record or signed) and name and _folded(name) not in known)
         or ((profile.guardian_email or signed) and email and _folded(email) not in {_folded(profile.guardian_email), own_email})

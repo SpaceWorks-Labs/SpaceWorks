@@ -464,3 +464,15 @@ it("asks whose detail it is when somebody signed while the dialog was open", asy
   await waitFor(() => expect(bodies("/minors")).toHaveLength(2));
   expect(bodies("/minors")[1]).toEqual({ user_id: 40, record_version: "new", guardian_name: "Pat Young", guardian_phone: "555 0199", guardian_change: "correction" });
 });
+
+// screens-07 r7 F2: the signer's name over another one kept that person's e-mail and phone without a word.
+it("asks when the signer's name replaces another name, and points at the contact that stays", async () => {
+  const dialog = await openEdit({ guardian_name: "Lee Other", guardian_email: "lee@example.org", current_consent_signer: "Pat Young" });
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Pat Young" } });
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByLabelText("Yes, this is the same person"));
+  expect(within(dialog).getByText("Check the e-mail and phone too. They stay as recorded.")).toBeVisible();
+  email(dialog, "pat@example.org");
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "555 0199" } });
+  expect(within(dialog).queryByText(/They stay as recorded/)).toBeNull();
+});

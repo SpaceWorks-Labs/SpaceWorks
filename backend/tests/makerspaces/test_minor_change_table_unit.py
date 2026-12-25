@@ -108,7 +108,9 @@ STEPS = [
     ("another number after the name as signed", PHONE_ONLY, [(SIGNER, None), (PHONE, None)], 2),
     ("contact taken away, then another one", {"guardian_name": "Pat Young", "guardian_email": ""},
      [({"guardian_name": "Pat Young", "guardian_phone": ""}, None), (MAIL, None)], 2),
-    ("corrected name, then a contact", {"guardian_name": "Pat Yong", "guardian_email": "", "guardian_phone": ""}, [(SIGNER, None), (MAIL, SAME), (PHONE, OTHER)], 3),
+    ("corrected name, then a contact", {"guardian_name": "Pat Yong", "guardian_email": "", "guardian_phone": ""}, [(SIGNER, SAME), (MAIL, SAME), (PHONE, OTHER)], 3),
+    ("another name on record, then the name as signed", {"guardian_name": "Lee Other"}, [(SIGNER, None)], 1),
+    ("another name on record, then the name as signed, same person", {"guardian_name": "Lee Other"}, [(SIGNER, SAME)], None),
 ]
 
 

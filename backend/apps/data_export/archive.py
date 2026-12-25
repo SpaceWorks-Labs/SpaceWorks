@@ -1,6 +1,5 @@
 """Registry-driven CSV projection and archive assembly helpers."""
 
-import copy
 import csv
 import json
 from datetime import date, datetime, time
@@ -10,12 +9,12 @@ from urllib.parse import urlsplit, urlunsplit
 
 from apps.operations.report_exports import _export_cell
 
+from .answer_redaction import listed_for_export, redact_custom_answers
 from .errors import ExportIntegrityError
 from .fields import EXTERNAL_REFERENCES
 from .pii_raw import mapped_field_names
 from .types import Fidelity, Redacted, Transformed
 
-FREE_TEXT_TYPES = frozenset({"short_text", "paragraph"})
 THEME_KEYS = frozenset({"mode", "primary_color", "accent_color", "logo_url"})
 MAX_PORTABLE_CSV_FIELD_CHARS = 64 * 1024 * 1024
 
@@ -33,7 +32,7 @@ def write_dataset(
     if pii_collector is not None:
         pii_collector.register_model(dataset.model)
     path.parent.mkdir(parents=True, exist_ok=True)
-    count = 0
+    count, answer_forms = 0, {}
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=[column.name for column in dataset.columns])
         writer.writeheader()
@@ -47,6 +46,7 @@ def write_dataset(
                         external_writer=external_writer,
                         reference_writer=reference_writer,
                         withheld_user_edges=withheld,
+                        answer_forms=answer_forms,
                     )
                 )
             count += len(page)
@@ -55,7 +55,7 @@ def write_dataset(
 
 def project_row(
     dataset, row, dangling_refs, *, pii_collector=None, external_writer=None,
-    reference_writer=None, withheld_user_edges=None,
+    reference_writer=None, withheld_user_edges=None, answer_forms=None,
 ):
     projected = {}
     portable_mapped = (
@@ -87,6 +87,7 @@ def project_row(
             value = reference_writer.project(row, source, value)
         value = transform_value(
             dataset.model, source, column.disposition, value, row=row, external_writer=external_writer,
+            answer_forms=answer_forms,
         )
         if dataset.fidelity is Fidelity.REDACTED:
             value = _export_cell(value)
@@ -114,7 +115,7 @@ def source_value(row, source):
 
 
 def transform_value(
-    model, source, disposition, value, *, row=None, external_writer=None,
+    model, source, disposition, value, *, row=None, external_writer=None, answer_forms=None,
 ):
     if isinstance(disposition, Redacted):
         if (model, source) == ("audit.AuditLog", "meta"):
@@ -125,7 +126,8 @@ def transform_value(
                     value = json.loads(value)
                 except (TypeError, ValueError):
                     return {"custom_answers_redacted": True}
-            return redact_custom_answers(value)
+            memo = {} if answer_forms is None else answer_forms
+            return redact_custom_answers(listed_for_export(model, row, value, memo))
         return f"[{disposition.marker.upper()}]"
     if not isinstance(disposition, Transformed):
         return value
@@ -141,22 +143,6 @@ def transform_value(
     if (model, source) == ("makerspaces.Makerspace", "theme_config"):
         return {key: value[key] for key in THEME_KEYS if isinstance(value, dict) and key in value}
     return value
-
-
-def redact_custom_answers(value):
-    if not isinstance(value, dict) or not isinstance(value.get("answers"), list):
-        return None if value is None else {"custom_answers_redacted": True}
-    result = copy.deepcopy(value)
-    for answer in result["answers"]:
-        if not isinstance(answer, dict):
-            continue
-        if answer.get("type") in FREE_TEXT_TYPES:
-            answer["value"] = "[REDACTED_FREE_TEXT]"
-        elif answer.get("type") not in {
-            "number", "date", "single_choice", "multi_choice", "dropdown", "yes_no"
-        }:
-            answer["value"] = "[REDACTED_UNKNOWN_TYPE]"
-    return result
 
 
 def strip_sensitive_url_parts(value):

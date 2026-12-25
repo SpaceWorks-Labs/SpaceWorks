@@ -9,8 +9,8 @@ Entry points for other apps: the classification registry (every new model must b
 
 Two fidelities share one registry:
 
-- **`REDACTED`** is the readable export. It replaces audit metadata and leaves out free-text form answers and
-  operator-written JSON settings. It does **not** remove member details: the names, emails and phone numbers stored on
+- **`REDACTED`** is the readable export. It replaces audit metadata and leaves out free-text form answers,
+  private answers of any type (their question stays, decision 2329) and operator-written JSON settings. It does **not** remove member details: the names, emails and phone numbers stored on
   the space's own rows are exported in plain text, because a Space Manager may read them. Tax numbers, payee
   details and prize-claim details are left out. Never treat it as free of personal data.
 - **`PORTABLE`** is the archive a space move uses. It keeps those settings and the account email and phone.

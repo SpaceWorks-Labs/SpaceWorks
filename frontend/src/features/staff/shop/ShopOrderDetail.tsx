@@ -83,7 +83,9 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
       banner={error ? { size: "inline", tone: "danger", lead: staffShopError(error) } : undefined}
       main={order ? <div className="grid gap-6">
         {outside ? <p role="note" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">{t`This buyer is not in your unit. Staff of the whole space cancel or return this order.`}</p> : null}
+        {/* A waived order took no money, here as on the buyer's page (line-web-04a-r5 F1). */}
         <ShopBuyerOrderView staff order={{ ...order, status, channel: order.channel ?? "", pickup_at: order.pickup_at ?? "space", space_name: "",
+          payment_waived: order.payment_status === "waived",
           subtotal: order.subtotal ?? "0", discount_total: order.discount_total ?? "0", total: order.total ?? "0", tax_total: order.tax_total ?? "0",
           amount_due: order.amount_due ?? "0", expires_at: order.expires_at ?? null, paid_at: order.paid_at ?? null,
           ready_at: order.ready_at ?? null, collected_at: order.collected_at ?? null, closed_at: order.closed_at ?? null }} />

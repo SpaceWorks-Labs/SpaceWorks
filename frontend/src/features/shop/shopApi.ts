@@ -7,7 +7,8 @@ import type {
 import { memberRequest, StructuredApiError, tenantMemberRequest, tenantPublicRequest } from "../../lib/api";
 
 /** Release 2 L22: the public shop, the guest status page and a buyer's own orders. */
-export type ShopBuyerOrder = Omit<GeneratedBuyerOrder, "tax_inclusive"> & { tax_inclusive?: boolean };
+/** `payment_waived`: settled by a waiver (line-web-04a r4 F3, r5 F1); typed by hand until the schema is regenerated. */
+export type ShopBuyerOrder = Omit<GeneratedBuyerOrder, "tax_inclusive"> & { tax_inclusive?: boolean; payment_waived?: boolean };
 export type { ShopLineInput, ShopPublicProduct, ShopPublicVariant, ShopQuote, ShopSummary };
 export type Paged<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type OrderRequest = Omit<ShopOrderCreate, "lines"> & { lines: ShopLineInput[] };

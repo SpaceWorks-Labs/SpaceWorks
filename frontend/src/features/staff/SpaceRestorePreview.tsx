@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { Callout } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
-import type { RestoreBlock, SpaceRestore } from "./spaceRestoreApi";
+import type { RestoreBlock, SharedDesign, SpaceRestore } from "./spaceRestoreApi";
 
 type Named = { label: string; name?: string };
 
@@ -26,6 +26,14 @@ export function blockReason(row: RestoreBlock): string {
   return t`${ph({ record })} cannot stay without a record this restore removes (${ph({ target })}).`;
 }
 
+/** Says of each design the organization shares that the restore does not roll it back. */
+export function SharedDesignsKept({ designs }: { designs?: SharedDesign[] }) {
+  return <>{designs?.map((row, index) => <p key={index} className="break-words">{t({
+    id: "spaceRestore.sharedCardDesignKept",
+    message: `The member card design ${ph({ name: row.name })} is shared by ${ph({ organization: row.organization })}. The restore leaves it as it is today, and the member cards of its spaces keep using it.`,
+  })}</p>)}</>;
+}
+
 /** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
 export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
   const { preview } = op;
@@ -44,6 +52,7 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
         {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
           ? t`removed by the restore` : row.outcome === "refunded"
             ? t`was refunded, or has a refund waiting, and comes back as paid` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
+    <SharedDesignsKept designs={preview.shared_card_designs_kept} />
     {preview.seats_reopened ? <p>{t`Paid event places without their registration, open to be filled again: ${ph({ seats: preview.seats_reopened })}.`}</p> : null}
     {preview.variants_unlinked?.length ? <div><p>{t`Shop items that lose their stock link, because the stock is newer than the backup:`}</p>
       <ul className="grid list-disc gap-1 ps-5">{preview.variants_unlinked.map(row => <li key={row.pk} className="break-words">{row.held

@@ -23,6 +23,9 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p>{% translate "Money records kept as they are now:" %}</p>
 <ul>{% for row in preview.money_kept %}<li>{% firstof row.name row.label %}: {{ row.live }}{% if row.returned %} ({% blocktranslate trimmed with returned=row.returned %}{{ returned }} missing ones come back{% endblocktranslate %}){% endif %}</li>{% endfor %}</ul>
 {% endif %}
+{% for row in preview.shared_card_designs_kept %}
+<p>{% blocktranslate trimmed with organization=row.organization name=row.name %}The member card design {{ name }} is shared by {{ organization }}. The restore leaves it as it is today, and the member cards of its spaces keep using it.{% endblocktranslate %}</p>
+{% endfor %}
 {% if preview.accounts.merged_since %}
 <p>{% blocktranslate trimmed with merged_since=preview.accounts.merged_since %}{{ merged_since }} account(s) were merged into another person since the restore point; their rows follow to that person:{% endblocktranslate %}</p>
 <ul>{% for row in preview.accounts.merged_followed %}<li>{% blocktranslate trimmed with account=row.account survivor=row.survivor %}Account #{{ account }} &rarr; #{{ survivor }}{% endblocktranslate %}</li>{% endfor %}</ul>
@@ -85,6 +88,9 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% if report %}
 <h2>{% translate "Result" %}</h2>
 <p>{% blocktranslate trimmed with safety_archive_id=op.safety_archive_id objects_restored=report.objects_restored objects_verified=report.objects_verified %}Safety backup: {{ safety_archive_id }}. Files restored: {{ objects_restored }}, verified in place: {{ objects_verified }}.{% endblocktranslate %}</p>
+{% for row in report.shared_card_designs_kept %}
+<p>{% blocktranslate trimmed with organization=row.organization name=row.name %}The member card design {{ name }} is shared by {{ organization }}. It was not rolled back, and the member cards of its spaces keep using it.{% endblocktranslate %}</p>
+{% endfor %}
 {% if report.money_after_restore_point %}<p>{% translate "Review these payment records made after the restore point:" %}</p>
 <ul>{% for row in report.money_after_restore_point %}<li>{{ row.model }} #{{ row.pk }}: {{ row.amount }} {{ row.currency }} ({{ row.status }}), {{ row.created_at }}</li>{% endfor %}</ul>{% endif %}
 {% endif %}

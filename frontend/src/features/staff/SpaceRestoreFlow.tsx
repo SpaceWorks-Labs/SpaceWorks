@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { FlowLayout } from "../../components/layouts";
 import { Callout, ErrorText, StatusPill } from "../../components/ui";
 import { abortSpaceRestore, confirmSpaceRestore, getSpaceRestore, type SpaceRestore } from "./spaceRestoreApi";
-import { SpaceRestorePreview } from "./SpaceRestorePreview";
+import { SharedDesignsKept, SpaceRestorePreview } from "./SpaceRestorePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -81,7 +81,10 @@ function RestoreWork({ op, slug, onSlug }: { op: SpaceRestore; slug: string; onS
     <progress className="w-full" max={100} value={op.progress.percent ?? 0} aria-label={t`Restore progress`} />
     <p className="text-sm text-muted">{t`Step: ${ph({ restoreStepLabel: restoreStepLabel(op.progress.step ?? "queued") })}. Members cannot change this space until it finishes.`}</p>
   </LiveStatus>;
-  if (op.stage === "completed") return <Callout size="panel" tone="success" lead={t`Restored.`} body={t`${ph({ makerspaceName: op.makerspace_name })} is back at its restore point. Payment records made after it and kept for review: ${ph({ moneyAfterRestorePointCount: op.report.money_after_restore_point?.length ?? 0 })}. Files restored: ${ph({ objectsRestored: op.report.objects_restored ?? 0 })}.`} />;
+  if (op.stage === "completed") return <>
+    <Callout size="panel" tone="success" lead={t`Restored.`} body={t`${ph({ makerspaceName: op.makerspace_name })} is back at its restore point. Payment records made after it and kept for review: ${ph({ moneyAfterRestorePointCount: op.report.money_after_restore_point?.length ?? 0 })}. Files restored: ${ph({ objectsRestored: op.report.objects_restored ?? 0 })}.`} />
+    <SharedDesignsKept designs={op.report.shared_card_designs_kept} />
+  </>;
   if (op.stage === "failed") return <ErrorText message={failureText(op)} />;
   if (op.stage === "aborted") return <p className="text-sm text-muted">{t`This restore was cancelled.`}</p>;
   return <div className="grid gap-4 text-sm">

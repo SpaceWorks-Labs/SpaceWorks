@@ -18,6 +18,8 @@ export type SpaceRestorePreview = {
   money_after_restore_point: FlaggedMoney[];
   /** Money tables the restore leaves alone; `returned` rows were lost live and come back from the backup. */
   money_kept: Array<{ label: string; name?: string; live: number; returned: number }>;
+  /** Card designs an organization shares between its spaces; a restore leaves them as they are today. */
+  shared_card_designs_kept?: SharedDesign[];
   /** Record types the backup does not contain; their live rows are kept. */
   not_in_backup: Array<{ label: string; name?: string; live: number }>;
   evidence_after_restore_point: number;
@@ -44,6 +46,7 @@ export type SpaceRestorePreview = {
   blocking_count: number;
   blocked: boolean;
 };
+export type SharedDesign = { name: string; organization: string };
 export type SpaceRestore = {
   id: string;
   makerspace: number;
@@ -56,7 +59,8 @@ export type SpaceRestore = {
   snapshot_at: string | null;
   preview: Partial<SpaceRestorePreview>;
   progress: { step?: string; percent?: number };
-  report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[] };
+  report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
+    shared_card_designs_kept?: SharedDesign[] };
   error_code: string;
   error_detail: string;
   blocked: boolean;

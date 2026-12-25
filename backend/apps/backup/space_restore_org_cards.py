@@ -6,9 +6,12 @@ pictures they show. Both halves are read through ``space_restore_plan``, so the 
 reference graph and the restore agree.
 """
 
+from django.db.models import Q
+
 from apps.backup.object_ownership_registry import FIELD_OBJECT_RULES
 from apps.card_designs.layout import asset_ids
 from apps.card_designs.models import CardDesign, CardDesignAsset, CardDesignRevision
+from apps.organizations.models import Organization
 from apps.tenant_rls.context import bind
 
 DESIGN = "card_designs.CardDesign"
@@ -49,6 +52,23 @@ def own_archived_rows(archive, label, rows):
         kept = _live_assets_that_stay(archive.makerspace_id, [row["pk"] for row in rows])
         return [row for row in rows if int(row["pk"]) not in kept]
     return rows
+
+
+def shared_designs_kept(archive):
+    """The organisation designs a restore of this space leaves as they are today, live or in the backup,
+    for the preview and the report to name. Only member cards are designed for a whole organisation."""
+    archived = {int(row["pk"]): row["fields"] for row in archive.file_rows(DESIGN) if row["fields"].get("organization")}
+    with bind(None):
+        live = CardDesign._base_manager.filter(
+            Q(pk__in=list(archived)) | Q(makerspace_id=archive.makerspace_id), organization__isnull=False,
+        ).values_list("pk", "name", "organization_id")
+        designs = {pk: (name, organization) for pk, name, organization in live}
+        for pk, fields in archived.items():
+            designs.setdefault(pk, (fields.get("name", ""), int(fields["organization"])))
+        names = dict(Organization.objects.filter(
+            pk__in=[organization for _, organization in designs.values()]).values_list("pk", "name"))
+    return [{"name": name, "organization": names.get(organization, "")}
+            for _, (name, organization) in sorted(designs.items())]
 
 
 def left_out_files(archive):

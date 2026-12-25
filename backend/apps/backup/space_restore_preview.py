@@ -18,6 +18,7 @@ from .space_restore_graph import inbound_edges, resolve, foreign_pks
 from .space_restore_keys import required_versions
 from .space_restore_merges import MergeFollow
 from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
+from .space_restore_org_cards import shared_designs_kept
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
 from .space_restore_skips import planned_skips
 from .space_restore_stock import shop_counts_to_check, shop_sales_reapplied, variants_unlinked
@@ -85,6 +86,7 @@ def compute_preview(makerspace, archive):
         "accounts": _accounts(archive),
         "money_after_restore_point": rows_after_restore_point(makerspace, MONEY_LABELS, snapshot_at),
         "money_kept": money_kept(makerspace, archive),
+        "shared_card_designs_kept": shared_designs_kept(archive),
         "payments_without_subject": payments_without_subject(
             makerspace, archive, outcome.deleted, planned.stale.explained),
         **planned.stale.report(),

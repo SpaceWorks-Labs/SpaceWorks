@@ -18,6 +18,7 @@ from apps.tenant_migration.dependency_order import topologically_sort_models
 from .space_restore_graph import raw_delete, resolve
 from .space_restore_guards import PointerDeferral, parents_first, restoring_space
 from .space_restore_keys import reopen_archive_keys
+from .space_restore_org_cards import shared_designs_kept
 from .space_restore_plan import (
     KEPT_LIVE,
     MAKERSPACE_KEEP_LIVE,
@@ -90,6 +91,7 @@ def apply_space_restore(makerspace, archive):
     report.update(planned.stale.report())
     report["variants_unlinked"] = unlinked
     report["shop_counts_to_check"] = unclear
+    report["shared_card_designs_kept"] = shared_designs_kept(archive)
     report["shop_sales_reapplied"] = reapply(sales)
     report["seats_reopened"] = reopen_cleared_seats(outcome.nulled.get("events.EventOrderSeat.registration", ()))
     report["removed"] = {label: len(pks) for label, pks in gone.items() if pks}

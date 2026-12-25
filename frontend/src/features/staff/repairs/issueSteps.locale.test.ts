@@ -20,6 +20,14 @@ describe("repair step forms (UX-B P2)", () => {
     expect(specs.payout.submit).toBe(pseudo("Record payout"));
   });
 
+  // persona-fx-workshop F7: the form assumed Indian rupees everywhere.
+  it("starts a quote in the space's currency, or the one already quoted", () => {
+    const euro = { ...issue, quote_currency: "", space_currency: "eur" } as IssueDetail;
+    expect(option(stepSpecs(euro, []).quote, "currency")?.initial).toBe("eur");
+    expect(option(stepSpecs({ ...euro, quote_currency: "usd" }, []).quote, "currency")?.initial).toBe("usd");
+    expect(option(stepSpecs({ ...euro, space_currency: undefined }, []).quote, "currency")?.initial).toBe("");
+  });
+
   it("shows the quote to approve as money", () => {
     // formatMoney instead of the old "1500.00 INR".
     expect(stepSpecs(issue, []).approve.note).toBe("₹1,500.00");

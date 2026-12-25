@@ -20,6 +20,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.maintenance import work_orders
 
 from . import areas, authority, errors, history, notify, photos
+from .repair_closed_notices import notify_reporter
 
 
 def _states():
@@ -185,7 +186,10 @@ def reject(actor, issue, *, reason):
         raise ValidationError({"reason": gettext("Say why the issue is rejected.")})
     _move_order(actor, issue, "cancelled", reason)
     issue.state, issue.resolution, issue.closed_at = S.REJECTED, reason[:4000], timezone.now()
-    issue.save(update_fields=["state", "resolution", "closed_at", "updated_at"])
+    told = notify_reporter(issue, "rejected")  # with the reason; None for a staff-opened issue
+    if told is not None and not told.failed_counts:
+        issue.reporter_notified_at = timezone.now()
+    issue.save(update_fields=["state", "resolution", "closed_at", "reporter_notified_at", "updated_at"])
     history.step(issue, "rejected", actor, "issue.rejected", note=reason)
     notify.loan_borrower_repair(issue, "rejected")  # a loan handoff's borrower; no-op otherwise
     return issue

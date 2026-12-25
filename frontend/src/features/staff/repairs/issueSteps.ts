@@ -27,7 +27,8 @@ export function stepSpecs(issue: IssueDetail, technicians: Technician[], items: 
       { name: "note", label: t`Note (optional)`, kind: "textarea" }],
       note: t`With repairs on, triage opens a work order for this subject.` },
     reject: { step: "reject", title: t`Reject this issue`, submit: t`Reject`, fields: [
-      { name: "reason", label: t`Why`, kind: "textarea", required: true }] },
+      { name: "reason", label: t`Why`, kind: "textarea", required: true }],
+      note: issue.source === "staff" ? undefined : t`The person who reported it is sent this reason.` },
     visit: { step: "work-log", title: t`Log a visit`, submit: t`Log visit`, fields: [
       { name: "occurred_on", label: t`Visit date`, kind: "date", required: true, initial: today },
       { name: "contact_id", label: t`Who came`, kind: "select", options: people },
@@ -51,7 +52,7 @@ export function stepSpecs(issue: IssueDetail, technicians: Technician[], items: 
       note: t`With the area's To-Buy switch on, this becomes a To-Buy row.`, map: body => ({ kind: "needed", ...body }) },
     quote: { step: "quote", title: t`Record a quote`, submit: t`Save quote`, fields: [
       { name: "amount", label: t`Amount`, kind: "number", required: true },
-      { name: "currency", label: t`Currency (3 letters)`, kind: "text", required: true, initial: issue.quote_currency || "inr" },
+      { name: "currency", label: t`Currency (3 letters)`, kind: "text", required: true, initial: issue.quote_currency || issue.space_currency || "" },
       { name: "contact_id", label: t`Quoted by`, kind: "select", options: people },
       { name: "note", label: t`Note (optional)`, kind: "textarea" }],
       map: body => ({ ...body, amount: String(body.amount), contact_id: nullable(body.contact_id) }),

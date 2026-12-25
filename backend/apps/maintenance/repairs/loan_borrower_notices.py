@@ -3,7 +3,7 @@
 An account borrower hears through their own channels (preferences, quiet hours) as a
 `repair_closed` envelope under the repair area's family; an account-less borrower keeps
 one direct email to the address on the loan. Copy names the item and loan only -- never
-staff notes, costs or a contractor. When the borrower is also the reporter of a fixed issue
+staff notes, costs or a contractor. When the borrower is also the reporter of the issue
 the reporter's own `repair_closed` notice already covers them, so nothing is sent twice.
 """
 
@@ -45,9 +45,9 @@ def notify_borrower(issue, outcome):
     from apps.accounts.principal_guards import is_anonymous_requester
     owner = loan.requester if loan.requester_id and not is_anonymous_requester(loan.requester) else None
     address = (owner.email if owner else "") or loan.requester_contact_email
-    if outcome == "fixed" and issue.source != "staff":
+    if issue.source != "staff":
         if (owner and issue.reporter_id == owner.pk) or (address and address == issue.reporter_email):
-            return None  # the reporter's own "fixed" notice already reaches this person
+            return None  # the reporter's own notice already reaches this person
     if not owner and not address:
         return None
     from .notify import FAMILY

@@ -49,11 +49,13 @@ stripe-webhook razorpay-webhook managed-hosting-stripe-webhook managed-hosting-r
 PAYMENT_ROUTES = frozenset({"admin-makerspace-hosting-invoice-checkout"})
 # Read-only means "view and export": producing an export file or opening a PII window
 # creates no domain record. Opt-outs and provider bounce receipts only PROTECT people
-# (stop mail to them), so they keep working too.
+# (stop mail to them), so they keep working too. So do a person's requests about their own data (decision 2362): asking for,
+# preparing, recording and downloading depend on the person's right, not on the space; approving an erasure stays closed.
 READ_ONLY_ROUTES = frozenset("""
 one-click-unsubscribe email-bounce-webhook email-provider-webhook telegram-webhook
 data-export-list-create data-export-detail data-export-download-url member-subject-export-list
 member-subject-export-detail member-subject-export-download member-saved-details-export-create admin-makerspace-pii-access
+member-erasure-request-withdraw admin-member-data-export admin-member-data-export-download admin-member-erasure-record
 admin-inventory-export to-buy-export report-export ledger-export finance-event-payout-export
 report-export-job report-export-job-download report-export-job-ticket
 platform-tenant-report-job platform-tenant-report-download platform-tenant-report-ticket

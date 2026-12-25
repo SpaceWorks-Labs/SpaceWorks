@@ -59,6 +59,25 @@ def test_an_export_made_in_a_read_only_space_can_also_be_downloaded(monkeypatch)
         assert through_the_gate(monkeypatch, "member-subject-export-download", {})[0]
 
 
+OWN_DATA = ["member-subject-export-list", "member-subject-export-download", "member-erasure-requests",
+            "member-erasure-request-withdraw", "admin-member-data-export", "admin-member-data-export-download",
+            "admin-member-erasure-record"]
+
+
+@pytest.mark.parametrize("name", OWN_DATA)
+def test_a_request_about_ones_own_data_is_served_in_a_read_only_space(monkeypatch, name):
+    """Decision 2362: asking, preparing, recording, withdrawing and downloading; carrying an erasure out is not among them."""
+    assert name in {pattern.name for resolver in get_resolver().url_patterns for pattern in _all(resolver)}
+    with space_in(STATES["read-only"][0]):
+        assert through_the_gate(monkeypatch, name, {})[0]
+
+
+@pytest.mark.parametrize("name", ["admin-member-data-export", "admin-member-erasure-record"])
+def test_staff_controls_for_data_requests_stay_closed_in_a_paused_space(monkeypatch, name):
+    with space_in(STATES["paused"][0]):
+        assert not through_the_gate(monkeypatch, name, {})[0]
+
+
 class Reached(Exception):
     pass
 

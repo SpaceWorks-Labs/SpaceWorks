@@ -10,6 +10,7 @@ import { MembershipTimeline } from "../staff/membershipLifecycle/MembershipTimel
 import type { ConsentRow, TimelineEntry } from "../staff/membershipLifecycleApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { useUnsavedWork } from "../../lib/unsavedWork";
+import { DataRequestPaused } from "./DataRequestPaused";
 
 type Ledger = { purposes: { key: string; label: string; description: string }[]; notice_version: string; consents: ConsentRow[] };
 type Erasure = { id: number; status: string; member_note: string; decision_note: string; created_at: string; decided_at: string | null };
@@ -89,6 +90,7 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
     </form> : null}
     {fields.general ? <ErrorText message={fields.general} onRetry={isRetryable(ask.error) ? send : undefined} /> : null}
     <ErrorBlock error={withdraw.error} onRetry={() => { if (!busy && withdraw.variables !== undefined) withdraw.mutate(withdraw.variables); }} />
+    <DataRequestPaused errors={[ask.error, withdraw.error]} />
   </div>;
 }
 

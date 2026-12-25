@@ -28,7 +28,7 @@ schemas. They introduce no module keys or new feature switches.
 
 ## Problem checks
 
-- Backup: disabled is informational; missing successful automatic backup warns;
+- Backup: switched off warns, except on a managed deployment, where the provider takes them; missing successful automatic backup warns;
   age over 1.5 scheduled cadences warns (36 hours today), over 3 errors (72 hours);
   last failed run or settings failure errors. Reads do not create singleton settings.
 - Offsite: no active destination or a nonverified latest result warns; any visible
@@ -37,7 +37,6 @@ schemas. They introduce no module keys or new feature switches.
   latest deployment destination probe contributes its safe audited result.
 - Scheduler: no execution or age over 3 cadences warns; latest execution failure
   errors. Cadences come from the existing cron registry.
-- Updates: pending/available warns; failed errors; disabled is informational.
 - Email/Telegram: disabled modules are informational; missing configuration or
   unknown/stalled health warns; failed delivery errors. Existing destination and
   legacy-channel health are both considered. These checks perform no network probes.

@@ -25,7 +25,9 @@ def test_backup_age_is_relative_to_schedule(hours, expected):
 def test_backup_disabled_missing_and_failed():
     data = {"automatic_enabled": False, "has_error": False, "status": "never",
             "last_success_at": None, "cadence_minutes": 1440}
-    assert status(checks.backup_check(data, timezone.now())) == "ok"
+    assert status(checks.backup_check(data, timezone.now())) == "warn"  # nothing is backed up (decision 2110)
+    provider = {**data, "status": "deployment_backup_requires_host_supervisor"}
+    assert status(checks.backup_check(provider, timezone.now())) == "ok"
     data["automatic_enabled"] = True
     assert status(checks.backup_check(data, timezone.now())) == "warn"
     data["has_error"] = True

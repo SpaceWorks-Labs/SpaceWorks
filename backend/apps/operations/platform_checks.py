@@ -17,7 +17,10 @@ def backup_check(data, now):
     if data["has_error"] or data["status"] == "failed":
         status, message = "error", gettext("The latest deployment backup failed.")
     elif not data["automatic_enabled"]:
-        status, message = "ok", gettext("Automatic backups are disabled.")
+        # A managed deployment is backed up by its provider.
+        provider = data["status"] == "deployment_backup_requires_host_supervisor"
+        status = "ok" if provider else "warn"
+        message = gettext("Run by whoever runs your server") if provider else gettext("Automatic backups are off.")
     elif not data["last_success_at"]:
         status, message = "warn", gettext("No successful scheduled backup has been recorded.")
     else:

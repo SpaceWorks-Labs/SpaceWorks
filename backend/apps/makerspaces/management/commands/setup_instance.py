@@ -1,6 +1,7 @@
 import os
 import secrets
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.core.exceptions import ValidationError
@@ -21,6 +22,23 @@ from apps.organizations.services_owner import (
 )
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.tenant_migration.gate_runtime import assert_write_allowed
+
+
+def switch_backups_on(user):
+    """A new server backs itself up (decision 2110). True when the nightly backup was switched on.
+
+    The first superadmin is what tells a new server from an old one: the scheduler may have made the
+    settings row, switched off, before setup reached this step. A server that has a superadmin already
+    keeps what was chosen there.
+    """
+    from apps.backup.models import PlatformBackupSettings
+
+    if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed" or not settings.BACKUP_AGE_RECIPIENT:
+        return False  # the provider takes them, or there is no key to seal them with
+    if get_user_model().objects.filter(is_superuser=True).exclude(pk=user.pk).exists():
+        return False
+    PlatformBackupSettings.objects.update_or_create(pk=1, defaults={"automatic_backups_enabled": True})
+    return True
 
 
 class Command(BaseCommand):
@@ -133,6 +151,8 @@ class Command(BaseCommand):
                 f"{'created' if space_created else 'found'} makerspace {makerspace.slug}."
             )
         )
+        if created and switch_backups_on(user):
+            self.stdout.write("Automatic backups are on: every night. Change it in the console, under Backup & restore.")
         if owner is not None:
             self.stdout.write(f"Owner organization: {owner.organization.name} (owns {makerspace.name}).")
         if space_created and options["profile"]:

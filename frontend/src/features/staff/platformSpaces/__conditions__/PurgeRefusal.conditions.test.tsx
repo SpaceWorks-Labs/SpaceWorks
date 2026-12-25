@@ -39,3 +39,22 @@ describe("purge refused for unsettled money (decision 1132a)", () => {
     expect(unsettledLines("x")).toEqual([]);
   });
 });
+
+describe("purge of an aborted import (decision 2305)", () => {
+  const show = (import_purge: HealthCard["import_purge"]) => render(<QueryClientProvider client={new QueryClient()}>
+    <PurgeDialog card={{ ...card, lifecycle_state: "aborted", import_purge }} onClose={vi.fn()} /></QueryClientProvider>);
+  it("shows the money the old server settles, and still lets the purge go through", () => {
+    show({ unsettled: { pending_payments: { usd: "12.50" }, open_event_payouts_minor: {} }, people_recorded: true });
+    expect(screen.getByText("Pending payments: 12.50 USD")).toBeVisible();
+    expect(screen.getByText(/settled on the old server/)).toBeVisible();
+    expect(screen.getByText(/People who came only with this import are deleted too\./)).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "north-lab" } });
+    expect(screen.getByRole("button", { name: "Purge for good" })).toBeEnabled();
+  });
+  it("says that people stay when the import has no record of them, and nothing about money when none is owed", () => {
+    show({ unsettled: { pending_payments: {}, open_event_payouts_minor: {} }, people_recorded: false });
+    expect(screen.getByText(/so they stay\./)).toBeVisible();
+    expect(screen.queryByText(/deleted too/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/settled on the old server/)).not.toBeInTheDocument();
+  });
+});

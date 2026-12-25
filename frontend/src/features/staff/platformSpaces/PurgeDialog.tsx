@@ -28,12 +28,19 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
   const refusal = mutation.error instanceof StructuredApiError && mutation.error.status === 409 ? mutation.error : null;
   const unsettled = refusal?.code === "purge_refused_unsettled_money";
   const owed = unsettled ? unsettledLines(refusal?.body.amounts) : [];
+  const copied = unsettledLines(card.import_purge?.unsettled);
   const refused = Boolean(refusal) && (unsettled || refusal?.code === "lifecycle_refused");
   return <ActionDialog title={t`Purge this space`} tone="danger" confirmLabel={t`Purge for good`} pending={mutation.isPending}
     error={mutation.error} canSubmit={slug.trim() === card.slug} onCancel={onClose}
     message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
-      {card.lifecycle_state === "aborted" ? <>{" "}<Trans>People who came only with this import are deleted too.</Trans></> : null}</>}
+      {card.lifecycle_state === "aborted" ? <>{" "}{card.import_purge?.people_recorded === false
+        ? <Trans>This import has no record of the people it created, so they stay.</Trans>
+        : <Trans>People who came only with this import are deleted too.</Trans>}</> : null}</>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim() })}>
+    {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
+      <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
+      <p>{t`This money is settled on the old server. Make sure that server has the space back before you delete this copy.`}</p>
+    </div> : null}
     {refused ? <div role="note" className="grid gap-1 text-sm text-muted">
       <p>{t`Nothing was deleted. If money is outstanding, settle each pending payment or open event payout in this space, or cancel it, then purge again. Payment records are never purged while money is owed.`}</p>
       {owed.length ? <ul className="list-disc pl-5">{owed.map(line => <li key={line}>{line}</li>)}</ul> : null}

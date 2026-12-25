@@ -6,6 +6,7 @@ import { Modal } from "../../components/ui";
 import { collectionResults, getMachines, getMachineTypes, machineKeys } from "../staff/machinesApi";
 import { accessKeys, grantAccess } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { accessEndIso } from "./accessEnd";
 
 /** Member register: give the selected members access to one machine or machine type (decision 319). */
@@ -38,7 +39,9 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
       }
     },
   });
-  if (!selected.length && !open) return null;
+  // The selection is gone after a full success, so this line is all that says it worked (persona-fx-workshop F3).
+  if (!selected.length && !open) return save.data && !save.data.failed.length
+    ? <LiveStatus className="text-sm text-success-ink">{plural(ph({ grantedCount: save.data.granted.length }), { one: "Access given to # member.", other: "Access given to # members." })}</LiveStatus> : null;
   return <>
     {selected.length > 0 ? <button type="button" className="desk-button w-fit" onClick={() => { save.reset(); setRemaining(null); setOpen(true); }}>{t`Give machine access to ${ph({ count: selected.length })} selected`}</button> : null}
     <Modal open={open} title={t`Give machine access`} onClose={() => setOpen(false)}>

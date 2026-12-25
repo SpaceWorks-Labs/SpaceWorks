@@ -61,7 +61,7 @@ describe("MachineAccessGrantForm", () => {
   it("keeps only the members who failed, so staff can retry them", async () => {
     api.staffRequest.mockImplementation(async (path: string) => {
       if (path.includes("/candidates")) return { results: [{ user_id: 1, name: "Ada" }, { user_id: 2, name: "Bo" }] };
-      return { granted: [], failed: [{ member_id: 2, detail: "Bo has no certification." }] };
+      return { granted: [{ id: 1, member: 1, member_name: "Ada" }], failed: [{ member_id: 2, detail: "Their membership is not active." }] };
     });
     const onDone = vi.fn();
     wrap(<MachineAccessGrantForm makerspaceId={4} targets={targets} fixed="type:2" onDone={onDone} />);
@@ -73,7 +73,8 @@ describe("MachineAccessGrantForm", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add Bo" }));
     expect(give).toBeEnabled();
     fireEvent.click(give);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Bo has no certification.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("1 member could not be given access.Bo · Their membership is not active.");
+    expect(screen.getByText("Access given to 1 member.")).toBeVisible();
     const post = api.staffRequest.mock.calls.find(call => call[1]?.method === "POST")!;
     expect(JSON.parse(post[1].body)).toMatchObject({ member_ids: [1, 2], machine_type_id: 2 });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Ada" })).toBeNull());
@@ -115,6 +116,19 @@ describe("RegisterMachineAccessBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Give access" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(JSON.parse(api.staffRequest.mock.calls[0][1].body)).toMatchObject({ membership_ids: [11, 12], machine_type_id: 2 });
+  });
+
+  it("says how many people got access after the selection is gone (persona-fx-workshop F3)", async () => {
+    api.staffRequest.mockResolvedValue({ granted: [{ id: 1 }, { id: 2 }], failed: [] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const bar = (selected: number[]) => <QueryClientProvider client={client}><RegisterMachineAccessBar makerspaceId={4} selected={selected} onDone={() => view.rerender(bar([]))} /></QueryClientProvider>;
+    const view = render(bar([11, 12]));
+    fireEvent.click(screen.getByRole("button", { name: "Give machine access to 2 selected" }));
+    await screen.findByRole("option", { name: "Laser" });
+    fireEvent.change(screen.getByLabelText("Machine or machine type"), { target: { value: "type:2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give access" }));
+    expect(await screen.findByText("Access given to 2 members.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Give access" })).toBeNull();
   });
 
   it("keeps admitted failed memberships selected and retries only failures after a partial save", async () => {

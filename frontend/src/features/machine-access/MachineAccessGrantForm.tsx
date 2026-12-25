@@ -1,10 +1,11 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { accessKeys, findCandidates, grantAccess, type Candidate } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { QueryErrors } from "../../components/ui/QueryErrors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { SearchField } from "../../components/ui/SearchField";
 import { accessEndIso } from "./accessEnd";
 import { useUnsavedWork } from "../../lib/unsavedWork";
@@ -24,6 +25,8 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const [chosen, setChosen] = useState<Candidate[]>(preselected);
   const [expires, setExpires] = useState("");
   const [note, setNote] = useState("");
+  // Who the last save was for: the chosen list shrinks to the people who failed.
+  const [names, setNames] = useState(new Map<number, string>());
   useUnsavedWork([expires, note].some(Boolean));
   const candidates = useQuery({ queryKey: accessKeys.candidates(makerspaceId, search), queryFn: () => findCandidates(makerspaceId, search), enabled: search.trim().length > 0 });
   const save = useMutation({
@@ -34,6 +37,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
     },
     onSuccess: async (result) => {
       await client.invalidateQueries({ queryKey: accessKeys.all(makerspaceId) });
+      setNames(new Map(chosen.map(row => [row.user_id, row.name])));
       const failed = new Set(result.failed.map(row => row.member_id));
       setChosen(chosen.filter(row => failed.has(row.user_id)));
       if (!failed.size) { setNote(""); setExpires(""); onDone?.(); }
@@ -65,7 +69,11 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
       <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
     </div>
     <button className="desk-button-primary w-fit" disabled={!effectiveTarget || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
-    {save.data?.failed.length ? <p role="alert" className="text-sm text-danger">{t`Some members could not be given access: ${ph({ failed: save.data.failed.map(row => row.detail).join(" ") })}`}</p> : null}
+    {save.data?.granted.length ? <LiveStatus className="text-sm text-success-ink">{plural(ph({ grantedCount: save.data.granted.length }), { one: "Access given to # member.", other: "Access given to # members." })}</LiveStatus> : null}
+    {save.data?.failed.length ? <div role="alert" className="text-sm text-danger">
+      <p>{plural(ph({ failedCount: save.data.failed.length }), { one: "# member could not be given access.", other: "# members could not be given access." })}</p>
+      <ul>{save.data.failed.map(row => <li key={row.member_id}>{names.get(row.member_id) ?? t`Member #${ph({ memberId: row.member_id })}`} · {row.detail}</li>)}</ul>
+    </div> : null}
     {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </form>;
 }

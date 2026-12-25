@@ -71,6 +71,16 @@ describe("help content", () => {
     expect(helpHref("", { slug: "tinkerspace" })).toBe("/m/tinkerspace/help");
   });
 
+  it("gives the same ways out of a failed move in English and German (backend-B07-r4b)", () => {
+    const waysOut = (locale: string, heading: string) => helpArticle("superadmin/tenant-migration", locale)!.body
+      .split(`### ${heading}`)[1].split("\n## ")[0].split("\n").filter(line => line.startsWith("- "));
+    const german = waysOut("de", "Wenn es nicht klappt");
+    expect(german).toHaveLength(waysOut("en", "If it does not work out").length);
+    expect(german[0]).toContain("**Abbruchbestätigung signieren**");
+    expect(german[1]).toMatch(/Taucht der verlorene Server wieder auf.*archiviere sie dort/);
+    expect(german[2]).toContain("**Wieder öffnen**");
+  });
+
   it("falls back to English for a missing translation and skips files without front matter", () => {
     expect(helpArticles("xx").length).toBe(articles.length);
     expect(parseArticle("../../help-content/en/member/x.md", "no front matter")).toBeNull();

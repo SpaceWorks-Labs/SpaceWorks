@@ -24,11 +24,20 @@ def _valid(row):
         raise ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
 
 
-def _opens(before, row):
+def _before(row, closing):
+    """What `_opens` compares with; `closing` names the time after which nobody can apply any more."""
+    return row.permission_preset, row.approval_required, row.state, getattr(row, closing)
+
+
+def _opens(before, row, closing):
     """Does this save let more access out than before: a new row, more permissions, no approval any more, or opening
-    one that nobody approves?"""
-    return before is None or bool(set(row.permission_preset) - set(before[0])) or not row.approval_required and (
-        before[1] or row.state == "open" != before[2])
+    one that nobody approves, also by moving a closing time that has passed (2360)?"""
+    if before is None or set(row.permission_preset) - set(before[0]):
+        return True
+    if row.approval_required:
+        return False
+    return before[1] or row.state == "open" and (
+        before[2] != "open" or before[3] <= timezone.now() < getattr(row, closing))
 
 
 def save_posting(*, actor, event_id, payload, posting_id=None):
@@ -43,7 +52,7 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
             EventRolePosting(event=event, makerspace_id=event.makerspace_id))
         check_version(row, payload["expected_version"]) if posting_id else _zero(payload)
         original_role = row.role
-        before = (row.permission_preset, row.approval_required, row.state) if posting_id else None
+        before = _before(row, "closes_at") if posting_id else None
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "form_schema"):
                 setattr(row, key, value)
@@ -60,7 +69,7 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
             raise ProgrammeError("permission_subset", gettext("The posting exceeds your helper permissions."), status=403)
         gives = row.permission_preset or not row.approval_required and ROLE_PERMISSIONS.get(row.role)
         # Asked about the person who saves: they open the access, also when a colleague's name gives it (2301).
-        if gives and (_opens(before, row) or row.permission_issuer_id == actor.pk
+        if gives and (_opens(before, row, "closes_at") or row.permission_issuer_id == actor.pk
                       and {"permission_preset", "approval_required"} & set(payload)):
             require_whole_space_issuer(actor, event.makerspace_id)
         if row.closes_at and row.closes_at > event.ends_at:
@@ -124,7 +133,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
                     cancel_locked(actor=actor, event=event, booking_id=booking.pk, locks=locks, reason_code="slot_changed")
         if shift_id and "kind" in payload and payload["kind"] != row.kind and (row.signups.exists() or row.bookings.exists()):
             raise ValidationError({"kind": gettext("A slot with participation history cannot change kind.")})
-        before, old_posting = ((row.permission_preset, row.approval_required, row.state) if shift_id else None), row.posting_id
+        before, old_posting = _before(row, "signup_deadline") if shift_id else None, row.posting_id
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version", "cancel_bookings", "reason"):
                 setattr(row, key, value)
@@ -132,7 +141,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
         row.requirements = requirements(row.requirements)
         if not set(row.permission_preset) <= set(row.posting.permission_preset):
             raise ProgrammeError("permission_subset", gettext("Shift permissions exceed the posting preset."), status=403)
-        if row.permission_preset and (_opens(before, row) or row.posting_id != old_posting):
+        if row.permission_preset and (_opens(before, row, "signup_deadline") or row.posting_id != old_posting):
             require_whole_space_issuer(actor, event.makerspace_id)  # the posting's issuer gives it, this person opens it
         if row.kind == "office_hours":
             get_object_or_404(EventRoleAssignment, pk=row.mentor_assignment_id, event=event,

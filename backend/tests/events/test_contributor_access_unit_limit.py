@@ -4,10 +4,12 @@ Helper access from a role or a shift covers the whole event. Staff limited to on
 invitation, so they may not give it by approving either. Work without any access stays theirs to approve. The
 database-free cases call the real functions with the queries stubbed; the last case needs PostgreSQL.
 """
+from datetime import timedelta
 from types import SimpleNamespace as NS
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.rbac import Action
 from apps.events.contributions import management_workflow, role_policy, shift_workflow, sources
@@ -161,6 +163,7 @@ def test_a_limited_organiser_puts_no_access_in_a_posting(limits, monkeypatch, fi
 
 
 BOSS = NS(pk=8)
+NOW, DAY = timezone.now(), timedelta(days=1)
 
 
 def _saved(monkeypatch, command, **row):
@@ -168,8 +171,9 @@ def _saved(monkeypatch, command, **row):
     saved = []
 
     class Row(NS):
-        kind, version, state, closes_at, requirements = "volunteer", 1, "open", None, {}
-        starts_at, ends_at, capacity = 1, 2, 5
+        kind, version, state, requirements, capacity = "volunteer", 1, "open", {}, 5
+        opens_at, closes_at, signup_deadline = NOW - 3 * DAY, NOW + DAY, NOW + DAY
+        starts_at, ends_at = NOW + 5 * DAY, NOW + 6 * DAY
         signups = bookings = NS(exists=lambda: False, filter=lambda **kwargs: NS(count=lambda: 0, exists=lambda: False))
 
         def save(self):
@@ -180,14 +184,15 @@ def _saved(monkeypatch, command, **row):
             return self.permission_issuer.pk
     stored = {"row": Row(**row)}
     postings = {1: NS(permission_preset=["check_in"]), 2: NS(permission_preset=["check_in"])}
-    event = NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, starts_at=0, ends_at=9)
+    event = NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, starts_at=NOW - 9 * DAY, ends_at=NOW + 9 * DAY)
 
     def found(model, *args, pk=None, **kwargs):
         shift = command is management_workflow.save_shift
         return postings[pk] if shift and model is management_workflow.EventRolePosting else stored["row"]
     monkeypatch.setattr(management_workflow, "get_object_or_404", found)
     for name in ("EventRolePosting", "EventShift", "EventRoleAssignment"):
-        rows = NS(select_for_update=lambda: None, filter=lambda **kwargs: NS(values_list=lambda *args, **kwargs: []))
+        rows = NS(select_for_update=lambda: NS(filter=lambda **kwargs: NS(order_by=lambda *args: [])),
+                  filter=lambda **kwargs: NS(values_list=lambda *args, **kwargs: []))
         model = type(name, (), {"objects": rows, "__new__": lambda cls, **kwargs: Row(
             posting_id=None, permission_preset=[], approval_required=True)})
         monkeypatch.setattr(management_workflow, name, model)
@@ -207,6 +212,7 @@ def _saved(monkeypatch, command, **row):
 
 CREW = {"role": "volunteer", "permission_preset": ["check_in"], "approval_required": True}
 AUTO = {**CREW, "approval_required": False}
+EXPIRED = {"closes_at": NOW - DAY}
 
 
 @pytest.mark.parametrize("stored,fields,allowed", [
@@ -225,6 +231,15 @@ AUTO = {**CREW, "approval_required": False}
     ({**CREW, "state": "draft"}, {"state": "open"}, True),
     ({**AUTO, "permission_preset": [], "state": "draft"}, {"state": "open"}, True),
     (AUTO, {"state": "open", "title": "New"}, True),
+    ({**AUTO, **EXPIRED}, {"closes_at": NOW + 2 * DAY}, False),
+    ({**AUTO, **EXPIRED}, {"closes_at": NOW + 2 * DAY, "opens_at": NOW + DAY}, False),
+    ({**AUTO, **EXPIRED, "role": "mentor", "permission_preset": []}, {"closes_at": NOW + 2 * DAY}, False),
+    (AUTO, {"closes_at": NOW + 2 * DAY}, True),
+    ({**AUTO, "opens_at": NOW + DAY / 2}, {"closes_at": NOW + 2 * DAY}, True),
+    ({**CREW, **EXPIRED}, {"closes_at": NOW + 2 * DAY}, True),
+    ({**AUTO, **EXPIRED, "permission_preset": []}, {"closes_at": NOW + 2 * DAY}, True),
+    ({**AUTO, **EXPIRED}, {"title": "New", "closes_at": NOW - DAY}, True),
+    ({**AUTO, **EXPIRED, "state": "closed"}, {"closes_at": NOW + 2 * DAY}, True),
 ])
 def test_a_limited_organiser_opens_no_access_on_a_colleagues_posting(
         limits, monkeypatch, stored, fields, allowed):  # noqa: F811
@@ -242,7 +257,8 @@ def test_a_limited_organiser_opens_no_access_on_a_colleagues_posting(
 
 
 SHIFT = {"posting_id": 1, "permission_preset": ["check_in"], "approval_required": True}
-NEW = {"posting_id": 1, "starts_at": 1, "ends_at": 2, "signup_deadline": 1, "task": "Door"}
+OPEN_SHIFT, LATE = {**SHIFT, "approval_required": False}, {"signup_deadline": NOW - DAY}
+NEW = {"posting_id": 1, "starts_at": NOW + 5 * DAY, "ends_at": NOW + 6 * DAY, "signup_deadline": NOW, "task": "Door"}
 
 
 @pytest.mark.parametrize("stored,fields,allowed", [
@@ -259,6 +275,12 @@ NEW = {"posting_id": 1, "starts_at": 1, "ends_at": 2, "signup_deadline": 1, "tas
     ({**SHIFT, "state": "closed"}, {"state": "open"}, True),
     ({**SHIFT, "approval_required": False, "permission_preset": [], "state": "closed"}, {"state": "open"}, True),
     (SHIFT, {"permission_preset": []}, True),
+    ({**OPEN_SHIFT, **LATE}, {"signup_deadline": NOW + DAY}, False),
+    ({**OPEN_SHIFT, **LATE, "starts_at": NOW - DAY / 2}, {"signup_deadline": NOW + DAY, "starts_at": NOW + 2 * DAY}, False),
+    (OPEN_SHIFT, {"signup_deadline": NOW + 2 * DAY}, True),
+    ({**SHIFT, **LATE}, {"signup_deadline": NOW + DAY}, True),
+    ({**OPEN_SHIFT, **LATE, "permission_preset": []}, {"signup_deadline": NOW + DAY}, True),
+    ({**OPEN_SHIFT, **LATE}, {"task": "Desk", "signup_deadline": NOW - DAY}, True),
 ])
 def test_a_limited_organiser_opens_no_access_with_a_shift(limits, monkeypatch, stored, fields, allowed):  # noqa: F811
     call, saved = _saved(monkeypatch, management_workflow.save_shift, **(stored or {}))
@@ -320,7 +342,6 @@ def test_approving_a_role_through_the_route_gives_no_access_beyond_the_unit(monk
 @pytest.mark.django_db(transaction=True)
 def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(monkeypatch, settings):
     """wider-4-r3 F1, inputs 1 and 2, as the screens send them."""
-    from datetime import timedelta
     from django.urls import reverse
     from apps.events.contributions import ports as contributor_ports
     from apps.events.contributions.models_roles import EventGrantEntitlement, EventRolePosting
@@ -370,4 +391,9 @@ def test_a_colleagues_posting_gives_no_access_that_a_limited_organiser_opened(mo
     posting.refresh_from_db()
     assert posting.state == "draft"
     assert patch(boss, {"state": "open"}).status_code == 200
+    EventRolePosting.objects.filter(pk=posting.pk).update(  # wider-4-r5 F1: expired, opened again by its time
+        opens_at=timezone.now() - timedelta(days=2), closes_at=timezone.now() - timedelta(days=1))
+    later = {"closes_at": min(start, timezone.now() + timedelta(hours=1)).isoformat()}
+    assert refused(patch(lead, later))
+    assert patch(boss, later).status_code == 200
     assert send(boss, "post", "shifts-list", 0, {**shift, "permission_preset": ["check_in"]}).status_code == 201

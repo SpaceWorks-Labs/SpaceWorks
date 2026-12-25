@@ -15,6 +15,7 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { BookableSpaceMachine, useMachineTimeBookingOn } from "./BookableSpaceMachine";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type FormValues = BookableSpacePayload;
 
@@ -81,6 +82,7 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
     queryFn: () => getBookingMachineTypes(makerspaceId, typePage),
     retry: false,
   });
+  useStepBackPage(types, typePage, setTypePage);
   const machineTypes = types.data?.results ?? [];
   const machineTimeOn = useMachineTimeBookingOn(makerspaceId);
   const limited = useUnitLimited(makerspaceId);

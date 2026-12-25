@@ -47,6 +47,26 @@ def family_operations():
     return family_inventory()[0]
 
 
+# 2d4979959 (backend-B15-r2 F2): the duplicate-slug check reads the space named in the URL, so the list view
+# gates that space (standing, then the module: no standing and an unused id are the same bare 404) before
+# validation, then runs the mixin's own create unchanged. perform_create repeats the same gate. Any other edit to
+# the override fails this pin and needs its own reviewed HTTP contract.
+REVIEWED_CREATE = {"CategoryListCreateView": ast.dump(ast.parse(textwrap.dedent('''
+    def create(self, request, *args, **kwargs):
+        gate_local_space(request.user, rbac.Action.EDIT_INVENTORY, self.kwargs["makerspace_id"], "public_inventory")
+        return super().create(request, *args, **kwargs)
+    ''')))}
+
+
+def reviewed_handler(cls, action, generic):
+    if getattr(cls, action) is getattr(generic, action):
+        return True
+    pinned = REVIEWED_CREATE.get(cls.__name__) if action == "create" else None
+    own = cls.__dict__.get(action)
+    return (pinned is not None and own is not None and getattr(super(cls, cls), action) is getattr(generic, action)
+            and ast.dump(ast.parse(textwrap.dedent(inspect.getsource(own)))) == pinned)
+
+
 def contract(operation):
     schemas, gap = request_schemas(operation)
     assert gap is None and schemas, operation.key
@@ -64,7 +84,7 @@ def contract(operation):
     method = operation.method.lower()
     generic = mixins.CreateModelMixin if method == "post" else mixins.UpdateModelMixin
     action = "create" if method == "post" else "update"
-    assert getattr(cls, action) is getattr(generic, action), operation.key
+    assert reviewed_handler(cls, action, generic), operation.key
     handler = getattr(cls, method)
     # Subclasses cannot silently replace HTTP dispatch while keeping the mixin.
     from rest_framework import generics

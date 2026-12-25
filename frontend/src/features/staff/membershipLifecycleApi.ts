@@ -40,7 +40,7 @@ export type ErasureRow = { id: number; membership: number; member_name: string; 
   /** What is still open here and stops an approval (decision 2263b). */
   blockers?: ErasureBlocker[] };
 export type ErasureBlocker = { code: string; count: number };
-export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown> };
+export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown>; number_owner?: string };
 export type ImportPreview = { headers: string[]; mapping: Record<string, string>; suggested_mapping: Record<string, string>;
   counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; total_rows: number;
   source?: "google_sheet"; sheet_sha256?: string };

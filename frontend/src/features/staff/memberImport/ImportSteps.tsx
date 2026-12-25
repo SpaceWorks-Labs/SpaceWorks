@@ -62,7 +62,7 @@ export function ImportPreviewTable({ preview, recordOnly, skip, onRecordOnly, on
       <tbody>{preview.rows.map((item) => <tr key={item.row} className="border-t border-line">
         <td className="p-2">{item.row}</td><td className="p-2 [overflow-wrap:anywhere]">{String(item.data.email ?? "")}</td>
         <td className="p-2"><StatusPill tone={item.action === "skip" ? "warn" : "success"}
-          label={item.action === "skip" ? REASONS()[item.reason] ?? item.reason : item.action === "create" ? t`New` : t`Update`} /></td>
+          label={item.action === "skip" ? item.number_owner ? t`Member number belongs to ${ph({ owner: item.number_owner })}. Change it and import that row again.` : REASONS()[item.reason] ?? item.reason : item.action === "create" ? t`New` : t`Update`} /></td>
         <td className="p-2"><input className="h-4 w-4" type="checkbox" aria-label={t`Row ${ph({ row: item.row })} record only`}
           disabled={item.action !== "create"} checked={recordOnly.includes(item.row) || Boolean(item.data.record_only)}
           onChange={() => onRecordOnly(toggle(recordOnly, item.row))} /></td>

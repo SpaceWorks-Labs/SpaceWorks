@@ -13,7 +13,7 @@ Runs under `membership.import` and `manage_members`, one transaction for the who
 Audited once as `membership.imported` with counts, the batch id and the source kind
 (`file` or `google_sheet`, never the sheet's link) -- never row data.
 """
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.admin_api.bulk_import_members import OPEN_INVITATION_STATES, existing_state, plan_rows
 from apps.audit import services as audit
@@ -50,8 +50,13 @@ def _fill(imported, data, plans):
     imported.starts_on, imported.ends_on = data["starts_on"], data["ends_on"]
 
 
-def _retire(stale, data):
-    """Cancel dead import rows this new one replaces; a member number is unique among rows not cancelled."""
+def _retire(stale, data, released=()):
+    """Cancel dead import rows this one replaces, and take its number off the record of someone who left:
+    a member number is unique among rows not cancelled."""
+    for row in released:
+        if row.email.lower() == data["email"] and row.external_number and row.external_number == data["member_number"]:
+            row.external_number = ""
+            row.save(update_fields=["external_number", "updated_at"])
     for row in stale:
         if row.status != ImportedMember.Status.CANCELLED and (
                 row.email.lower() == data["email"] or (row.external_number and row.external_number == data["member_number"])):
@@ -81,28 +86,35 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
             if action != "skip" and item["row"] in skip_rows:
                 action, reason = "skip", "skipped_by_staff"
             status = ""
+            try:
+                with transaction.atomic():  # one refused row is reported, never a failed file
+                    if action == "create":
+                        record_only = data["record_only"] or item["row"] in record_only_rows or (unit is not None and verify)
+                        imported = ImportedMember(makerspace=space, batch=batch, email=data["email"], created_by=actor,
+                                                  status=ImportedMember.Status.RECORD_ONLY if record_only
+                                                  else ImportedMember.Status.INVITED)
+                        _retire(state["stale"], data, state["released"])
+                        _fill(imported, data, state["plans"])
+                        imported.save()
+                        if not record_only and not _invite(actor, space, imported, role):
+                            imported.status = ImportedMember.Status.RECORD_ONLY
+                            imported.save()
+                            reason = "open_request_exists"
+                        if unit is not None:
+                            attach_unit(imported, unit, verify)
+                        status = imported.status
+                    elif action == "update":
+                        imported = ImportedMember.objects.select_for_update().get(pk=state["pending"][data["email"]].pk)
+                        _retire(state["stale"], data, state["released"])
+                        _fill(imported, data, state["plans"])
+                        imported.save()
+                        status = imported.status
+            except IntegrityError:  # only the member number is unique across different addresses
+                action, reason, status = "skip", "duplicate_member_number", ""
             if action == "create":
-                record_only = data["record_only"] or item["row"] in record_only_rows or (unit is not None and verify)
-                imported = ImportedMember(makerspace=space, batch=batch, email=data["email"], created_by=actor,
-                                          status=ImportedMember.Status.RECORD_ONLY if record_only
-                                          else ImportedMember.Status.INVITED)
-                _retire(state["stale"], data)
-                _fill(imported, data, state["plans"])
-                imported.save()
-                if not record_only and not _invite(actor, space, imported, role):
-                    imported.status = ImportedMember.Status.RECORD_ONLY
-                    imported.save()
-                    reason = "open_request_exists"
-                if unit is not None:
-                    attach_unit(imported, unit, verify)
-                status = imported.status
                 totals["created"] += 1
                 totals["record_only" if status == ImportedMember.Status.RECORD_ONLY else "invited"] += 1
             elif action == "update":
-                imported = ImportedMember.objects.select_for_update().get(pk=state["pending"][data["email"]].pk)
-                _fill(imported, data, state["plans"])
-                imported.save()
-                status = imported.status
                 totals["updated"] += 1
             else:
                 totals["skipped"] += 1

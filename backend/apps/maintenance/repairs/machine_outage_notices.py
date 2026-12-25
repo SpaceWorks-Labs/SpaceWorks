@@ -43,7 +43,7 @@ def staff_notice(machine, bookings, expected_back_at, event):
     back = ""
     if expected_back_at is not None:
         back = " " + gettext("It is expected back {time}.").format(
-            time=f"{to_local(space, expected_back_at):%Y-%m-%d %H:%M}")
+            time=f"{to_local(space, expected_back_at):%Y-%m-%d %H:%M %Z}")
     count = len(bookings)
     text = ngettext(
         "%(machine)s is out of service.%(back)s %(count)s booking falls in this time. "

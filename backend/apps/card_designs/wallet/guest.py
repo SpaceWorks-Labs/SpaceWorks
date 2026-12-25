@@ -98,7 +98,7 @@ def content(guest_pass):
     local = to_local(space, guest_pass.valid_until)
     return {"issuer": (space.branding_config or {}).get("display_name") or space.name, "name": _name(guest_pass),
             "number": f"GP-{guest_pass.pk:06d}", "label": "Pass", "label_value": KIND_LABELS.get(guest_pass.kind, ""),
-            "valid_until": local.strftime("%d %b %Y %H:%M"), "qr": token_for(guest_pass), "standing": "valid",
+            "valid_until": local.strftime("%d %b %Y %H:%M %Z"), "qr": token_for(guest_pass), "standing": "valid",
             "description": "guest pass", "expires_at": guest_pass.valid_until.isoformat()}
 
 

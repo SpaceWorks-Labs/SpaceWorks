@@ -6,7 +6,7 @@ from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 
 from apps.accounts import rbac
-from apps.makerspaces.local_time import to_local
+from apps.makerspaces.local_time import clock_text, to_local
 from apps.operations.reminder_consumer_queries import unfinished
 from apps.operations.reminder_registry import ReminderMessage, ReminderSubject
 from .models import CertificationGrant
@@ -75,7 +75,7 @@ def build(makerspace, reminder, now, local_tz):
     if expired != (reminder.kind == "expired"):
         return None
     return ReminderMessage(title=grant.certification_type.name, event=reminder.kind,
-                           body=to_local(makerspace, grant.expires_at).isoformat())
+                           body=clock_text(makerspace.timezone, grant.expires_at))
 
 
 def dispatch(makerspace, reminder, message):

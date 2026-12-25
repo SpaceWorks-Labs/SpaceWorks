@@ -41,7 +41,7 @@ def _back(outage):
     if outage.expected_back_at is None:
         return ""
     expected = to_local(outage.makerspace, outage.expected_back_at)
-    return " " + gettext("It is expected back {time}.").format(time=f"{expected:%Y-%m-%d %H:%M}")
+    return " " + gettext("It is expected back {time}.").format(time=f"{expected:%Y-%m-%d %H:%M %Z}")
 
 
 @safe_adapter

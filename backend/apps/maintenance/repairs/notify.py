@@ -115,7 +115,7 @@ def _booker_email(space, booking, name, expected_back_at, *, event):
                  else gettext("{name} at {space} is out of service.")).format(name=name, space=space.name)
         if expected_back_at is not None:
             expected_local = to_local(space, expected_back_at)
-            intro += " " + gettext("It is expected back {time}.").format(time=f"{expected_local:%Y-%m-%d %H:%M}")
+            intro += " " + gettext("It is expected back {time}.").format(time=f"{expected_local:%Y-%m-%d %H:%M %Z}")
         booking_text = gettext(
             "Your booking #{id} falls in this time. The space will contact you about it."
         ).format(id=booking.pk)

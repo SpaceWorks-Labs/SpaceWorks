@@ -1,11 +1,13 @@
 """"Receipt sent" only when it was, and each reason otherwise (backend-B23 r2 F2, decision 2224)."""
 import pytest
+from django.core.cache import cache
 
 from apps.integrations.mail_throttles import MailResendThrottle
 from apps.integrations.email_preferences import address_hash
 from apps.integrations.models import EmailLog
 from apps.integrations.models_suppression import EmailSuppression
 from apps.makerspaces.module_install import uninstall_module
+from apps.shop.models import ShopOrder
 from apps.shop.services_pos import pos_sale
 
 from .helpers import client, line, manager, member, product, shop_space
@@ -105,3 +107,21 @@ def test_the_resend_route_is_throttled_but_printing_is_not(monkeypatch):
     assert client(actor).post(path, {"email": "a@example.test"}, format="json").status_code == 429
     assert client(actor).get(path).status_code == 200
 
+
+
+def test_a_corrected_desk_address_takes_the_place_of_the_typo(mailoutbox):
+    space, actor, order, _ = _sale("b23-typo", receipt_email="asha@exmaple.test")
+    mailoutbox.clear()
+    assert _send(actor, order, "asha@example.test")["sent"]
+    cache.clear()  # past the two-minute pause
+    assert _send(actor, order)["sent"]
+    assert [mail.to for mail in mailoutbox] == [["asha@example.test"]] * 2
+    assert "/shop/order" in mailoutbox[-1].body
+
+
+def test_an_online_guest_keeps_the_address_they_proved(mailoutbox):
+    space, actor, order, _ = _sale("b23-online", receipt_email="asha@example.test")
+    ShopOrder.objects.filter(pk=order.pk).update(channel=ShopOrder.Channel.ONLINE, pickup_at="space")
+    assert _send(actor, order, "other@example.test")["sent"]
+    order.refresh_from_db()
+    assert order.guest_email == "asha@example.test"

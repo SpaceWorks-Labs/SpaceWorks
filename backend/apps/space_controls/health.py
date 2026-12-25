@@ -136,6 +136,7 @@ def _hosting(space):
 
 def card(space, *, detail=False, viewer=None):
     from apps.audit.models import AuditLog
+    from apps.tenant_migration.aborted_import_purge import purge_notice
 
     control = SpaceControlState.objects.select_related(
         "suspended_by", "read_only_by", "scheduled_by").filter(makerspace=space).first()
@@ -152,6 +153,7 @@ def card(space, *, detail=False, viewer=None):
         "open_issues": sum(1 for row in issues if row["status"] != "ok"),
         "modules": sorted(space.enabled_modules or []),
         "managers": _managers(space, viewer),
+        "import_purge": purge_notice(space),
         **_hosting(space),
     }
     if control is not None:

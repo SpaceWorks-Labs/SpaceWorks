@@ -181,11 +181,13 @@ class MakerspaceAdmin(
         # purge even though lifecycle.purge() deletes the complete graph safely.
         objs = list(objs)
         from .admin_lifecycle_actions import visible_archive_impacts
+        impacts = visible_archive_impacts(objs)
         warnings = [
             f"Advisory unsettled charges for {row['object'].name}: {row['owned_pending']} owned pending, "
             f"{row['routed_pending']} routed pending, {row['total_pending']} total pending. Counts may change."
-            for row in visible_archive_impacts(objs)
+            for row in impacts
         ]
+        warnings += [f"{row['object'].name}: {line}" for row in impacts for line in row["import_lines"]]
         return (
             [f"{self.opts.verbose_name}: {obj}" for obj in objs] + warnings,
             {self.opts.verbose_name_plural: len(objs)},

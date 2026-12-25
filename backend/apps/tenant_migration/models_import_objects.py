@@ -50,4 +50,5 @@ class TenantImportObject(models.Model):
         indexes = [
             models.Index(fields=("job", "state"), name="timport_obj_job_state_idx"),
             models.Index(fields=("state", "updated_at"), name="timport_obj_state_time_idx"),
+            models.Index(fields=("bucket_kind", "target_key"), name="timport_obj_target_idx"),
         ]

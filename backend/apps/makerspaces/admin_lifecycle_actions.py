@@ -18,8 +18,9 @@ from django.utils.translation import gettext_lazy
 
 def visible_archive_impacts(makerspaces):
     from apps.makerspaces import lifecycle
+    from apps.tenant_migration.aborted_import_purge import notice_lines
 
-    return [{"object": space, **lifecycle.archive_impact(space)}
+    return [{"object": space, "import_lines": notice_lines(space), **lifecycle.archive_impact(space)}
             for space in makerspaces]
 
 
@@ -112,7 +113,7 @@ class MakerspaceLifecycleActionsMixin:
                     level=messages.SUCCESS,
                 )
 
-    @admin.action(description=gettext_lazy("Purge selected archived makerspaces"))
+    @admin.action(description=gettext_lazy("Purge selected archived makerspaces or aborted imports"))
     def purge_makerspaces(self, request, queryset):
         makerspaces = list(queryset.order_by("pk"))
         if "confirm_purge" not in request.POST:

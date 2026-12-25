@@ -78,6 +78,16 @@ class SpaceHealthProblemSerializer(serializers.Serializer):
     fix_url = serializers.CharField(allow_blank=True, allow_null=True)
 
 
+class SpaceUnsettledMoneySerializer(serializers.Serializer):
+    pending_payments = serializers.DictField(child=serializers.CharField())
+    open_event_payouts_minor = serializers.DictField(child=serializers.IntegerField())
+
+
+class SpaceImportPurgeSerializer(serializers.Serializer):
+    unsettled = SpaceUnsettledMoneySerializer()
+    people_recorded = serializers.BooleanField(help_text="False: the import has no record of its people, so they stay.")
+
+
 class HealthCardSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
@@ -98,6 +108,8 @@ class HealthCardSerializer(serializers.Serializer):
     open_issues = serializers.IntegerField()
     modules = serializers.ListField(child=serializers.CharField())
     managers = SpaceHealthManagerSerializer(many=True)
+    import_purge = SpaceImportPurgeSerializer(
+        allow_null=True, help_text="Only for an aborted import: what a purge of this copy takes with it.")
     hosting_type = serializers.ChoiceField(choices=["own", "hosted"], help_text="Decision 236: the stored type.")
     hosted = serializers.BooleanField(help_text="Limits, plans and hosting billing apply now (hosted and hosting on).")
     plan = SpaceHealthPlanSerializer(

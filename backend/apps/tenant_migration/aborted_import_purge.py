@@ -6,12 +6,13 @@ created go with it, unless anything else on this server still points at them.
 
 from django.core.exceptions import ValidationError
 from django.db import connection
+from django.db.models import Q
 from django.utils.translation import gettext
 
 from apps.accounts.models import User
+from apps.accounts.staff_identity import shell_q
 
 from .models_import_job import ImportIdentityDecision, TenantImportJob
-from .models_import_objects import TenantImportObject
 from .models_protocol import MigrationReceipt
 
 RUNNING = (TenantImportJob.Status.MATERIALIZING, TenantImportJob.Status.FINALIZING)
@@ -34,15 +35,30 @@ def require_signed_abort(space):
             "Stop the import for good first."), code="import_not_aborted")
 
 
-def import_object_keys(space):
-    """(private keys, public keys) of the import's files that its own rollback has not confirmed as deleted."""
-    private, public = set(), set()
-    rows = TenantImportObject.objects.filter(job__target_makerspace=space).exclude(
-        state=TenantImportObject.State.ROLLED_BACK)
-    for kind, staging, target in rows.values_list("bucket_kind", "staging_key", "target_key").iterator():
-        private.add(staging)
-        (public if kind == TenantImportObject.BucketKind.PUBLIC_IMAGE else private).add(target)
-    return private, public
+def purge_notice(space):
+    """What a superadmin is told before purging this space, or None when it is no aborted import. It never blocks."""
+    from apps.makerspaces.lifecycle_purge_money import unsettled_money
+    if space.lifecycle_state != space.LifecycleState.ABORTED:
+        return None
+    return {"unsettled": unsettled_money(space), "people_recorded": not ImportIdentityDecision.objects.filter(
+        job__target_makerspace=space, target_user__isnull=True,
+        identity_resolution=ImportIdentityDecision.IdentityResolution.CREATE_WALK_IN).exists()}
+
+
+def notice_lines(space):
+    """The same as sentences, for the Django admin."""
+    from apps.makerspaces.lifecycle_purge_money import amounts_text
+    notice = purge_notice(space)
+    if notice is None:
+        return []
+    lines = [gettext("People who came only with this import are deleted too.") if notice["people_recorded"] else
+             gettext("This import has no record of the people it created, so they stay.")]
+    if any(notice["unsettled"].values()):
+        lines.append(gettext("Unsettled money in this copy: %(amounts)s.") % {
+            "amounts": amounts_text(notice["unsettled"])})
+        lines.append(gettext("This money is settled on the old server. Make sure that server has the space back "
+                             "before you delete this copy."))
+    return lines
 
 
 def lock_imported_people(space):
@@ -55,7 +71,7 @@ def lock_imported_people(space):
 
 
 def delete_imported_people(ids, makerspace_id):
-    """Delete those of `ids` without any other tie. The space's own rows must be gone already."""
+    """Delete those of `ids` without any other tie -> the ids deleted. The space's own rows must be gone already."""
     going = _without_ties(set(ids))
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config(%s, %s, true)", [PEOPLE_PURGE_GUC, str(makerspace_id)])
@@ -64,12 +80,26 @@ def delete_imported_people(ids, makerspace_id):
     people.delete()
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config(%s, '', true)", [PEOPLE_PURGE_GUC])
-    return len(going)
+    return sorted(going)
+
+
+def _unchanged_here():
+    """Accounts nobody signed up, verified or restricted on this server.
+
+    No import writes the four identity facts, so one that is set was set here. A restriction must outlive the
+    copy, or the person could register again without it. Shells and stubs are always stored as suspended.
+    """
+    unrestricted = Q(access_status=User.AccessStatus.ACTIVE) | shell_q() | Q(is_tenant_dump_stub=True)
+    return unrestricted & Q(email_verified_at__isnull=True, phone_verified_at__isnull=True,
+                            self_registered_at__isnull=True, telegram_user_id="")
 
 
 def _without_ties(ids):
-    """Any row that still points at the account is a tie, and so are a sign-in and a platform role."""
-    accounts = User._base_manager.filter(pk__in=ids)
+    """Any row that still points at the account is a tie, and so is a platform role or a change made here.
+
+    A member's sign-in does not write `last_login`: its audit row is what points at them.
+    """
+    accounts = User._base_manager.filter(_unchanged_here(), pk__in=ids)
     ids = set(accounts.filter(
         last_login__isnull=True, is_staff=False, is_superuser=False, role=User.Role.REQUESTER,
     ).values_list("pk", flat=True))

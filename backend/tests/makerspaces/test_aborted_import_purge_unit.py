@@ -129,3 +129,38 @@ def test_a_merged_shell_is_deleted_only_inside_this_purge():
     forward = migration.Migration.operations[0].sql
     assert forward.count(aborted_import_purge.PEOPLE_PURGE_GUC) == 2 and "app.tenant_purge_makerspace_id" in forward
     assert "Inert shells are retained, never deleted" in forward
+
+
+OWED = {"pending_payments": {"usd": "12.50"}, "open_event_payouts_minor": {}}
+
+
+@pytest.mark.parametrize("state, unrecorded, amounts, texts", [
+    (State.ABORTED, False, OWED, ["deleted too", "12.50 USD", "settled on the old server"]),
+    (State.ABORTED, True, {"pending_payments": {}}, ["so they stay"]),
+    (State.ACTIVE, False, OWED, [])])
+def test_the_superadmin_is_told_what_goes_with_the_copy(monkeypatch, state, unrecorded, amounts, texts):
+    from apps.tenant_migration.models import ImportIdentityDecision
+    monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.unsettled_money", lambda _space: amounts)
+    monkeypatch.setattr(ImportIdentityDecision, "objects", SimpleNamespace(
+        filter=lambda **_kw: SimpleNamespace(exists=lambda: unrecorded)))
+    lines = aborted_import_purge.notice_lines(space(state))
+    assert len(lines) == len(texts) and all(text in line for text, line in zip(texts, lines))
+
+
+def test_the_confirmation_page_shows_those_lines():
+    from django.template.loader import render_to_string
+    page = render_to_string("admin/makerspaces/purge_confirmation.html", {
+        "impacts": [{"object": space(State.ABORTED), "import_lines": ["They stay."]}]})
+    assert "They stay." in page
+
+
+def test_a_restriction_or_a_fact_added_here_keeps_the_account():
+    where = str(User._base_manager.filter(aborted_import_purge._unchanged_here()).query)
+    for part in ('"access_status" = active', '"account_kind" = staff', '"is_tenant_dump_stub"', '"telegram_user_id" = ',
+                 '"email_verified_at" IS NULL', '"phone_verified_at" IS NULL', '"self_registered_at" IS NULL'):
+        assert part in where
+
+
+def test_the_deleted_accounts_are_declared_as_a_snapshot():
+    from apps.tenant_migration.audit_references_meta_snapshots import SNAPSHOT_AUDIT_EDGES
+    assert ("makerspace.purged", "deleted_user_ids") in SNAPSHOT_AUDIT_EDGES

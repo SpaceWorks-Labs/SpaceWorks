@@ -12,12 +12,14 @@ from apps.evidence import storage
 from apps.object_storage import delete_all_versions
 from apps.storage_capabilities.budget import raise_if_fenced
 from .models_purge_receipts import TenantPurgeObjectReceipt
+from .purge_object_references import held_objects
 from .models_storage_reservations import StorageQuotaReservation
 
 logger = logging.getLogger(__name__)
 
 
 def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
+    """Call it when the space's own rows are gone: a file that a row still names is somebody else's."""
     endpoint = settings.AWS_S3_ENDPOINT_URL or ""
     locators = {(endpoint, settings.AWS_STORAGE_BUCKET_NAME, key) for key in private_keys}
     for key in public_keys:
@@ -29,6 +31,8 @@ def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
             (row.storage_endpoint, row.final_bucket, row.object_key),
             (row.storage_endpoint, row.final_bucket, row.final_key),
         })
+    held = held_objects({(bucket, key) for _endpoint, bucket, key in locators})
+    locators = {row for row in locators if row[1:] not in held}
     now = timezone.now()
     TenantPurgeObjectReceipt.objects.bulk_create([
         TenantPurgeObjectReceipt(
@@ -57,6 +61,12 @@ def _reconcile_one(pk, now):
         pk=pk, next_reconcile_at__lte=now,
     ).first()
     if row is None:
+        return False
+    if held_objects({(row.bucket, row.object_key)}):
+        # A living row names this file, whatever the receipt says. Ask again later: that row may go.
+        logger.warning("tenant_purge_object_still_named", extra={"receipt_id": row.pk})
+        row.next_reconcile_at = now + timedelta(hours=6)
+        row.save(update_fields=["next_reconcile_at"])
         return False
     try:
         if row.storage_endpoint != (settings.AWS_S3_ENDPOINT_URL or ""):

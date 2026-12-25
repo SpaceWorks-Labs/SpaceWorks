@@ -10,6 +10,11 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
 
 
+def amounts_text(amounts):
+    return "; ".join(f"{label}: " + ", ".join(f"{value} {cur.upper()}" for cur, value in sorted(by.items()))
+                     for label, by in amounts.items() if by)
+
+
 class PurgeRefusedUnsettledMoney(ValidationError):
     """Typed 409 `purge_refused_unsettled_money`; ``amounts`` names what is outstanding per currency."""
 
@@ -18,10 +23,8 @@ class PurgeRefusedUnsettledMoney(ValidationError):
 
     def __init__(self, amounts):
         self.amounts = amounts
-        text = "; ".join(f"{label}: " + ", ".join(f"{value} {cur.upper()}" for cur, value in sorted(by.items()))
-                         for label, by in amounts.items() if by)
         super().__init__(gettext("Unsettled money blocks the purge (%(amounts)s). Settle or cancel it first.")
-                         % {"amounts": text}, code=self.code)
+                         % {"amounts": amounts_text(amounts)}, code=self.code)
 
 
 def unsettled_money(makerspace):

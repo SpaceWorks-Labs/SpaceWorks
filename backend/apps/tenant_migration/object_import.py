@@ -121,7 +121,8 @@ def rollback_import_objects(job):
             TenantImportObject.State.VERIFIED,
             TenantImportObject.State.FAILED,
         }:
-            object_storage.delete_object(row.bucket_kind, row.target_key)
+            if not _named_by_another_import(row):
+                object_storage.delete_object(row.bucket_kind, row.target_key)
         object_storage.delete_object("private", row.staging_key)
         if row.quota_charged_at is not None and job.target_makerspace_id:
             with transaction.atomic():
@@ -140,6 +141,12 @@ def rollback_import_objects(job):
     if rolled_back:
         _audit_rolled_back(job, rolled_back)
     return rolled_back
+
+
+def _named_by_another_import(row):
+    """A second import of the same source may have taken this key when the first try had deleted the file already."""
+    return TenantImportObject.objects.filter(bucket_kind=row.bucket_kind, target_key=row.target_key).exclude(
+        job_id=row.job_id).exclude(state=TenantImportObject.State.ROLLED_BACK).exists()
 
 
 def delete_staging_objects(job):

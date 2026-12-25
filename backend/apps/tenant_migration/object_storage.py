@@ -147,6 +147,10 @@ def _occupied(bucket_kind, key):
     reservations = every_row(apps.get_model("makerspaces.StorageQuotaReservation"))
     if reservations.filter(Q(object_key=key) | Q(final_key=key) | Q(staging_key=key)).exists():
         return True  # A source receipt may re-delete this key after tenant purge.
+    # The rows of another import's space name its key, also after its files were rolled back.
+    if every_row(apps.get_model("tenant_migration.TenantImportObject")).filter(
+            bucket_kind=bucket_kind, target_key=key).exists():
+        return True
     # A pending or repairing page cleanup will delete this exact key (private page
     # bytes, or a public event cover), so an import must never be handed it.
     if every_row(apps.get_model("makerspaces.PublicPageObjectCleanup")).filter(object_key=key).exists():
@@ -156,7 +160,9 @@ def _occupied(bucket_kind, key):
         # here so promotion and imported rows share one key. Removed domain apps
         # have no rows to reserve and must not be imported just to inspect storage.
         for label in ("makerspaces.MakerspacePublicPageAsset", "organizations.OrganizationPublicPageAsset",
-                      "events.EventCertificateArtwork", "events.EventPageAsset", "bookings.BookingResourcePageAsset"):
+                      "events.EventCertificateArtwork", "events.EventPageAsset", "bookings.BookingResourcePageAsset",
+                      # An expired file travels as a row without bytes, so no import journal names its key.
+                      "evidence.EvidencePhoto", "events.SubmissionAsset", "events.HackathonParticipantAsset"):
             try:
                 model = apps.get_model(label)
             except LookupError:

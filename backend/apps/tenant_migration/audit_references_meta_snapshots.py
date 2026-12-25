@@ -45,7 +45,8 @@ SNAPSHOT_AUDIT_EDGES.update(
 )
 SNAPSHOT_AUDIT_EDGES.update(
     _reference(
-        S, "accounts.User", ("encryption.write_fence_closed", "actor_id"),
+        S, "accounts.User", ("makerspace.purged", "deleted_user_ids"),
+        ("encryption.write_fence_closed", "actor_id"),
         ("encryption.write_fence_opened", "actor_id"),
     )
 )

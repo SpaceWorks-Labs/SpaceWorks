@@ -106,12 +106,11 @@ def _purge_admitted(locked, actor, clear_presentations):
     public_image_keys = _collect_public_image_keys(locked)
     imported_people = ()
     if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
-        from apps.tenant_migration.aborted_import_purge import import_object_keys, lock_imported_people
-        private, public = import_object_keys(locked)
-        storage_keys, public_image_keys = {*storage_keys, *private}, {*public_image_keys, *public}
+        from apps.tenant_migration.aborted_import_purge import lock_imported_people
+        from .lifecycle_purge_money import unsettled_money
+        meta["unsettled_money"] = unsettled_money(locked)
         imported_people = lock_imported_people(locked)
     source_id = locked.pk
-    meta["storage_object_receipts"] = record_purge_object_receipts(source_id, storage_keys, public_image_keys)
     audit.record(actor, "makerspace.purge_started", makerspace=None, target=None, meta=meta)
     # The graph removes document intents through payments and machine jobs. Lock
     # its registrations first, including other hosts' rows whose waiver FK is cleared.
@@ -132,7 +131,11 @@ def _purge_admitted(locked, actor, clear_presentations):
     if imported_people:
         from apps.tenant_migration.aborted_import_purge import delete_imported_people
         with purge_dependency_scope():
-            meta["people_deleted"] = delete_imported_people(imported_people, source_id)
+            meta["deleted_user_ids"] = delete_imported_people(imported_people, source_id)
+        meta["people_deleted"] = len(meta["deleted_user_ids"])
+        meta["people_kept"] = len(imported_people) - meta["people_deleted"]
+    # Only now, with the space and its people gone, does a row that names one of its files belong to somebody else.
+    meta["storage_object_receipts"] = record_purge_object_receipts(source_id, storage_keys, public_image_keys)
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.tenant_purge_makerspace_id', '', true)")
     audit.record(actor, "makerspace.purged", makerspace=None, target=None, meta=meta)

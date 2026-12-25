@@ -19,6 +19,7 @@
     <p>{% blocktranslate trimmed with name=row.object.name owned_pending=row.owned_pending routed_pending=row.routed_pending total_pending=row.total_pending %}Advisory unsettled charges for {{ name }}:
       {{ owned_pending }} owned pending, {{ routed_pending }} routed pending,
       {{ total_pending }} total pending. Counts may change before purge.{% endblocktranslate %}</p>
+    {% for line in row.import_lines %}<p><strong>{{ row.object.name }}:</strong> {{ line }}</p>{% endfor %}
   {% endfor %}
 
   <table>

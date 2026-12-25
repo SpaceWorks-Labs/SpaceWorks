@@ -124,7 +124,8 @@ def member_eligible(envelope):
     if envelope.stream == "account" and not account_notice(row, envelope.event):
         return False
     proof_id = envelope.context.get("verification_id")
-    expected = revision(row.pk, proof_id) if proof_id else member_revision(row, envelope.event)
+    reminder = envelope.context.get("reminder_id")  # a reminder is its own notice of the same version
+    expected = revision(row.pk, proof_id, *([reminder] if reminder else [])) if proof_id else member_revision(row, envelope.event)
     if envelope.revision != expected:
         return False
     if envelope.audience != "staff" and row.user_id != envelope.recipient_id:
@@ -149,7 +150,7 @@ def member_eligible(envelope):
             rbac.can(verifier, rbac.Action.MANAGE_MEMBERS, row.makerspace_id) or delegated))
     if envelope.event == "waiver_published":  # still the current text, and still unsigned
         from .models import MakerspaceWaiver
-        return row.accepted_waiver_id != proof_id and scoped(MakerspaceWaiver, row.makerspace_id).filter(
+        return proof_id not in (row.accepted_waiver_id, row.witnessed_waiver_id) and scoped(MakerspaceWaiver, row.makerspace_id).filter(
             pk=proof_id, is_active=True).exists()
     if envelope.event == "approved":
         return activation_authorized(row)
@@ -204,7 +205,7 @@ def render_request(envelope):
 
 
 @safe_notification
-def notify_member(row, event, *, owner=True, staff=True):
+def notify_member(row, event, *, owner=True, staff=True, reminder=None):
     if event == "cancelled" and not feature_enabled(row.makerspace, "membership.lifecycle_mail"):
         return
     proof_id = None
@@ -220,12 +221,12 @@ def notify_member(row, event, *, owner=True, staff=True):
         proof_id = scoped(MakerspaceWaiver, row.makerspace_id).filter(is_active=True).values_list("pk", flat=True).first()
         if proof_id is None:
             return
-    version = revision(row.pk, proof_id) if proof_id else member_revision(row, event)
+    version = revision(row.pk, proof_id, *([reminder] if reminder else [])) if proof_id else member_revision(row, event)
     feature, stream = routing(row, event)
     result = fanout(row=row, space=row.makerspace, feature=feature, stream=stream, event=event,
         source_kind=MEMBERSHIP, revision=version,
         owner=row.user if owner else None, owner_body=member_body(row, event, "requester"),
-        staff_body=member_body(row, event, "staff"), staff=staff, context={"verification_id": proof_id},
+        staff_body=member_body(row, event, "staff"), staff=staff, context={"verification_id": proof_id, **({"reminder_id": reminder} if reminder else {})},
         owner_context={"subject": bag(id=row.pk, status=row.status)},
         staff_feature="members", staff_stream="membership",
         staff_context=membership_context(row.makerspace, event, user=row.user) if event == "member_joined" else

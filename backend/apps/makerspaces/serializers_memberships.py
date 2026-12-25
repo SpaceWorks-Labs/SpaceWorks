@@ -94,8 +94,9 @@ class WaiverPublishSerializer(serializers.Serializer):
     body = serializers.CharField(required=False, allow_blank=True, max_length=50000)
     version = serializers.CharField(required=False, allow_blank=True, max_length=64)
     clear = serializers.BooleanField(required=False, default=False)
+    remind = serializers.BooleanField(required=False, default=False)  # tell those who have not accepted
 
     def validate(self, attrs):
-        if not attrs.get("clear") and (not attrs.get("body") or not attrs.get("version")):
+        if not attrs.get("clear") and not attrs.get("remind") and (not attrs.get("body") or not attrs.get("version")):
             raise serializers.ValidationError(gettext("Body and version are required unless clearing the waiver."))
         return attrs

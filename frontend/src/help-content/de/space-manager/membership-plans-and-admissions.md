@@ -48,3 +48,5 @@ Diese Bedingungen gelten für die automatische Verlängerung. Eine Laufzeit, die
 Wähle unter **Mitgliedsaufnahme** entweder **Bürgschaften ersetzen die Genehmigung durch das Team** oder behalte die Genehmigung durch das Team zusätzlich bei, und lege **Erforderliche Bürgschaften**, **Mindestdauer der Bürgschaft (Tage)**, **Ablauf der Bürgschaft (Tage)** und **Ausstehende Bewerbende pro Bürg:in** fest. Bürgende müssen aktive, nicht eingeschränkte Mitglieder sein; eine Bürgschaft hält Verantwortung fest und schränkt für sich genommen niemanden ein. Die bewerbende Person wartet unter **Mitgliedschaft wartet auf Bürgschaften**, bis genug eingegangen sind. Die Sicht der Mitglieder findest du unter [Für eine bewerbende Person bürgen](help:member/vouch-for-an-applicant).
 
 > **Wer das tun kann:** Wer die Mitglieder-Aktion hat, prüft Anträge; Tarife und Aufnahmeeinstellungen gehören zur Space-Leitung.
+
+Haben Mitglieder den aktuellen Haftungsverzicht noch nicht angenommen, öffne bei den Mitgliedern den Reiter für Haftungserklärungen und erinnere sie. Das geht einmal in 24 Stunden.

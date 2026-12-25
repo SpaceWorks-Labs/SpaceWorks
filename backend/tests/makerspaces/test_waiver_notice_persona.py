@@ -2,6 +2,9 @@
 from types import SimpleNamespace
 
 import pytest
+from contextlib import nullcontext
+
+from rest_framework.exceptions import APIException
 
 from apps.makerspaces import notifications_p2_members as notices, tasks_membership, waiver_services
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
@@ -42,3 +45,33 @@ def test_publishing_tells_each_active_member_once(monkeypatch):
                                             assigned_role=role, role="custom", status=status)
     waiver_services.publish_waiver(make_user("wn-boss", access_status="active"), space, "New text", "2")
     assert told == [("wn-here", "waiver_published")]
+
+
+def test_a_reminder_needs_no_text():
+    from apps.makerspaces.serializers_memberships import WaiverPublishSerializer
+
+    assert WaiverPublishSerializer(data={"remind": True}).is_valid()
+    assert not WaiverPublishSerializer(data={}).is_valid()
+
+
+@pytest.mark.parametrize("recently", [False, True])
+def test_the_space_is_reminded_at_most_once_a_day(monkeypatch, recently):
+    waiver = SimpleNamespace(pk=5, version="2")
+    query = lambda result: SimpleNamespace(filter=lambda **kwargs: SimpleNamespace(
+        first=lambda: result, exists=lambda: result))
+    sent = []
+    monkeypatch.setattr(waiver_services.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(waiver_services.transaction, "on_commit", lambda call: call())
+    monkeypatch.setattr(waiver_services, "lock_makerspace", lambda pk, **kwargs: SimpleNamespace(pk=pk))
+    monkeypatch.setattr(waiver_services, "MakerspaceWaiver", SimpleNamespace(objects=query(waiver)))
+    monkeypatch.setattr(waiver_services, "AuditLog", SimpleNamespace(objects=query(recently)))
+    monkeypatch.setattr(waiver_services.audit, "record", lambda *args, **kwargs: SimpleNamespace(pk=9))
+    monkeypatch.setattr(waiver_services, "_announce", lambda *args: sent.append(args))
+
+    if recently:
+        with pytest.raises(APIException) as refused:
+            waiver_services.remind_unsigned(None, SimpleNamespace(pk=3))
+        assert refused.value.status_code == 429 and sent == []
+    else:
+        assert waiver_services.remind_unsigned(None, SimpleNamespace(pk=3)) is waiver
+        assert sent == [(3, 9)]

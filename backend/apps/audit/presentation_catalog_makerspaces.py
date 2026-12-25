@@ -67,6 +67,7 @@ ENTRIES = (
     P("makerspace.updated", gettext_noop("Makerspace updated")),
     P("makerspace.waiver_deactivated", gettext_noop("Makerspace waiver deactivated")),
     P("makerspace.waiver_published", gettext_noop("Makerspace waiver published"), ("version",)),
+    P("makerspace.waiver_reminded", gettext_noop("Members reminded of the waiver"), ("version",)),
     P("makerspace.website_origins_updated", gettext_noop("Website embed origins updated"), ("count",)),
     P("membership.adopted_from_import", gettext_noop("Membership adopted from import")),
     P("membership.approved", gettext_noop("Membership approved")),

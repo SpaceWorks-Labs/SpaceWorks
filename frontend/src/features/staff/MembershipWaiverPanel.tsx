@@ -4,6 +4,7 @@ import { ActionControl, Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { Panel } from "./panels/shared";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useServerDraft } from "../../lib/useServerDraft";
 
 type Waiver = { has_waiver: boolean; version?: string; body?: string };
@@ -15,6 +16,18 @@ export function MembershipWaiverPanel({ makerspaceId }: { makerspaceId: number }
     {current.isError ? <p role="alert" className="text-sm text-danger">{current.error.message}</p> : null}
     {current.data ? <WaiverForm key={makerspaceId} makerspaceId={makerspaceId} current={current.data} /> : null}
   </Panel>;
+}
+
+/** Sends the current version's notice again, to those who have not accepted it (once in 24 hours). */
+function RemindUnsigned({ makerspaceId }: { makerspaceId: number }) {
+  const remind = useMutation({ mutationFn: () => staffRequest(`/admin/makerspaces/${makerspaceId}/waiver`, { method: "PUT", body: JSON.stringify({ remind: true }) }) });
+  return <>
+    <ActionControl action={{ label: t`Remind unsigned members`, pending: remind.isPending, pendingLabel: t`Sending…`, disabled: remind.isSuccess, disabledReason: t`Reminder sent.`,
+      confirm: { title: t`Remind unsigned members?`, message: t`Active members who have not accepted this version get a notice.`, confirmLabel: t`Send reminder` },
+      onClick: () => remind.mutate() }} />
+    {remind.isSuccess ? <LiveStatus className="w-full text-sm text-success-ink">{t`Reminder sent.`}</LiveStatus> : null}
+    {remind.isError ? <p role="alert" className="w-full text-sm text-danger">{remind.error.message}</p> : null}
+  </>;
 }
 
 function WaiverForm({ makerspaceId, current }: { makerspaceId: number; current: Waiver }) {
@@ -35,6 +48,7 @@ function WaiverForm({ makerspaceId, current }: { makerspaceId: number; current: 
         disabledReason: !version.trim() || !body.trim() ? t`Enter a version and the waiver text.` : t`Choose a new version label first.`,
         confirm: { title: t`Publish this waiver?`, message: current.has_waiver ? t`Everyone must accept the new version. Until they do, members show as needing to accept it.` : t`Members are asked to accept this waiver from now on.`, confirmLabel: t`Publish waiver` },
         onClick: () => save.mutate(false) }} />
+      {current.has_waiver ? <RemindUnsigned makerspaceId={makerspaceId} /> : null}
       {current.has_waiver ? <ActionControl action={{ label: t`Deactivate waiver`, tone: "danger", disabled: save.isPending,
         confirm: { title: t`Deactivate the waiver?`, message: t`New members join without accepting a waiver. Acceptances already given stay on record. Publish a waiver again to turn it back on.`, confirmLabel: t`Deactivate waiver` },
         onClick: () => save.mutate(true) }} /> : null}</div>

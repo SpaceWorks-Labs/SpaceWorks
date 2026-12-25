@@ -48,3 +48,5 @@ These conditions apply to the automatic renewal. A term you open yourself counts
 Under **Membership admission**, choose **Vouches replace staff approval** or keep staff approval as well, set **Vouches required**, **Minimum voucher tenure (days)**, **Vouch expiry (days)** and **Pending applicants per voucher**. Vouchers must be active, unrestricted members; a vouch records accountability and never restricts anyone by itself. The applicant waits at **Membership awaiting vouches** until enough are in. See [Vouch for an applicant](help:member/vouch-for-an-applicant) for the member's side.
 
 > **Who can do this:** anyone holding the members action reviews requests; plans and admission settings are the Space Manager's.
+
+If members have not accepted the current waiver, open the waivers tab of Members and send them a reminder. This works once in 24 hours.

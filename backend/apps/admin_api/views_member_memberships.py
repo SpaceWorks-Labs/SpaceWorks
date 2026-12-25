@@ -269,12 +269,15 @@ class AdminWaiverView(APIView):
             "has_waiver": True, "version": waiver.version, "body": waiver.body,
         })
 
-    @extend_schema(summary="Publish or clear the waiver", description="Requires manage_makerspace in this makerspace to publish or clear waiver text.", tags=["Admin memberships"], request=WaiverPublishSerializer, responses={200: MemberWaiverResponseSerializer, **ERRORS})
+    @extend_schema(summary="Publish or clear the waiver", description="Requires manage_makerspace in this makerspace to publish or clear waiver text, or (`remind`) to tell the members who have not accepted it, at most once in 24 hours.", tags=["Admin memberships"], request=WaiverPublishSerializer, responses={200: MemberWaiverResponseSerializer, **ERRORS})
     def put(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.member_unit_scope import require_space_wide
         require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2188
         serializer = WaiverPublishSerializer(data=request.data); serializer.is_valid(raise_exception=True)
+        if serializer.validated_data.get("remind"):
+            waiver = waiver_services.remind_unsigned(request.user, makerspace)
+            return Response({"has_waiver": True, "version": waiver.version})
         if serializer.validated_data.get("clear"):
             waiver_services.deactivate_waiver(request.user, makerspace)
             return Response({"has_waiver": False})

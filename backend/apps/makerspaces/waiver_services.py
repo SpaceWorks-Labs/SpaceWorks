@@ -1,6 +1,7 @@
 """Locked, audited waiver publishing and acceptance."""
 
 import logging
+from datetime import timedelta
 
 from django.utils.translation import gettext
 from apps.core.lock_order import lock_makerspace, lock_related_makerspaces
@@ -12,6 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
 
@@ -39,12 +41,39 @@ def publish_waiver(actor, makerspace, body, version):
         return waiver
 
 
-def _announce(makerspace_id):
+class ReminderTooSoon(APIException):
+    """429: one reminder per space in 24 hours."""
+
+    status_code = 429
+
+    def __init__(self):
+        self.detail = {"detail": gettext("Members were already reminded in the last 24 hours."),
+                       "code": "waiver_reminded_recently"}
+
+
+def remind_unsigned(actor, makerspace):
+    """Send the current waiver's notice again to the active members who have not accepted it."""
+    with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write")  # serialises two presses
+        waiver = MakerspaceWaiver.objects.filter(makerspace=makerspace, is_active=True).first()
+        if waiver is None:
+            raise NotFound({"detail": gettext("This space has no waiver to accept."), "code": "no_waiver_published"})
+        if AuditLog.objects.filter(makerspace=makerspace, action="makerspace.waiver_reminded",
+                                   created_at__gt=timezone.now() - timedelta(hours=24)).exists():
+            raise ReminderTooSoon()
+        entry = audit.record(actor, "makerspace.waiver_reminded", makerspace=makerspace, target=waiver,
+                             meta={"version": waiver.version})
+        transaction.on_commit(lambda: _announce(makerspace.pk, entry.pk))
+        return waiver
+
+
+def _announce(makerspace_id, reminder_id=None):
     """Queue the member notices; a broker that is down never undoes a published waiver."""
     from apps.makerspaces.tasks_membership import notify_waiver_published_task as task
     from apps.operations.durable_dispatch import resident_delivery
     try:
-        task.apply_async((makerspace_id,), retry=False) if resident_delivery() else task(makerspace_id)
+        args = (makerspace_id,) if reminder_id is None else (makerspace_id, reminder_id)
+        task.apply_async(args, retry=False) if resident_delivery() else task(*args)
     except Exception:
         logger.exception("waiver_notice_enqueue_failed", extra={"makerspace_id": makerspace_id})
 

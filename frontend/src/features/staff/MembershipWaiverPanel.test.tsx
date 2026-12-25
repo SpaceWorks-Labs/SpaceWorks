@@ -21,6 +21,14 @@ describe("MembershipWaiverPanel", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deactivate waiver" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ clear: true }) }));
   });
+  // persona-fx-membership F6: "Remind unsigned" asks first, then sends the space's own action.
+  it("reminds the members who have not accepted the waiver", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ has_waiver: true, version: "v1", body: "Be careful" }); show();
+    fireEvent.click(await screen.findByRole("button", { name: /^Remind unsigned members/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Remind unsigned members?" })).getByRole("button", { name: "Send reminder" }));
+    expect(await screen.findAllByText("Reminder sent.")).not.toHaveLength(0);
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ remind: true }) });
+  });
   it("explains when no waiver is active", async () => { vi.mocked(staffRequest).mockResolvedValue({ has_waiver: false }); show(); expect(await screen.findByText("No active waiver.")).toBeVisible(); });
   it("shows loading and errors", async () => { vi.mocked(staffRequest).mockRejectedValue(new Error("Waiver unavailable")); show(); expect(screen.getByText("Loading current waiver…")).toBeVisible(); expect(await screen.findByRole("alert")).toHaveTextContent("Waiver unavailable"); });
 });

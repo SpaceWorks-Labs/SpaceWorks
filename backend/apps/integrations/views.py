@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
-from .delivery_views import staff_space
+from .delivery_views import whole_space
 from apps.audit import services as audit
 from apps.accounts.models import User
 from apps.integrations import outbound_names
@@ -88,6 +88,8 @@ class TelegramTestAlertView(APIView):
     @extend_schema(
         tags=["Telegram"],
         summary="Send Telegram test alert",
+        description="The room is shared by the whole space, so a role limited to one unit gets 403 "
+                    "`unit_scope_forbids`.",
         request=TelegramTestAlertSerializer,
         responses={
             200: OpenApiResponse(
@@ -112,7 +114,7 @@ class TelegramTestAlertView(APIView):
         # A suspended or restricted staffer cannot send a test with a live JWT.
         if request.user.access_status != User.AccessStatus.ACTIVE:
             raise PermissionDenied()
-        makerspace = staff_space(request.user, serializer.validated_data["makerspace_id"])
+        makerspace = whole_space(request.user, serializer.validated_data["makerspace_id"])
         require_module(makerspace, "telegram")
         outbound_names.require_window(request.user, makerspace.pk)
         from apps.integrations.dispatch_channels import configuration_blocks, _channel_configured

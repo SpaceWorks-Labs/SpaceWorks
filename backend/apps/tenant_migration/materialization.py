@@ -7,6 +7,7 @@ from apps.audit.keys import advance_attestation_cutover
 from apps.encryption.write_fence import fence_operation
 
 from . import soft_references
+from .archive_row_counts import require_every_counted_row
 from .archive_stream import PortableArchive
 from .blind_indexes import rebuild_blind_indexes
 from .dependency_order import exported_models_in_dependency_order
@@ -58,6 +59,7 @@ def materialize_tenant(
     if batch_size < 1:
         raise ValueError("batch_size must be positive.")
     try:
+        require_every_counted_row(archive)
         object_plan = prepare_import_objects(archive, job)
         with transaction.atomic():
             locked_job = TenantImportJob.objects.select_for_update().get(pk=job.pk)

@@ -65,6 +65,17 @@ def test_a_record_the_archive_holds_and_the_import_lost_still_stops_the_move():
         remap_semantic_references(QR, {"id": "5", **row}, row, PkMap({}), _references([("boxes.Box", 70)]))
 
 
+def test_a_payment_for_a_missing_record_without_the_exporters_mark_stops_the_move():
+    """The exporter marks each payment whose subject was deleted, so this archive left a record out (B08-r3 F4)."""
+    source = {"id": "5", "subject_type": "booking", "subject_id": "70", "event_id_snapshot": ""}
+    row, references = {**source, "subject_id": 70, "event_id_snapshot": None}, _references()
+    with pytest.raises(PrimaryKeyMapUnavailable):
+        remap_semantic_references("payments.Payment", source, row, PkMap({}), references)
+    with pytest.raises(PrimaryKeyMapUnavailable):
+        _verify_semantic_row("payments.Payment", source, row, PkMap({}), references)
+    assert soft_references.report(references) == []
+
+
 def test_a_notification_link_to_a_deleted_job_is_left_out():
     source = {"id": "8", "url_path": "/admin/machine-service/requests/44"}
     row, references = dict(source), _references()

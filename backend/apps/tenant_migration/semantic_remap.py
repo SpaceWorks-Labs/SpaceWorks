@@ -47,7 +47,9 @@ def remap_semantic_references(label, source, row, pk_map, references):
         if is_purged(source, references):
             row["subject_id"] = inert_subject_id(source, pk_map, references)
         else:
-            row["subject_id"] = map_id(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]], row["subject_id"])
+            # The exporter marks every payment whose subject was deleted: without the mark the archive is faulty.
+            subject = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
+            row["subject_id"] = pk_map.lookup(subject, row["subject_id"])
     elif label == "machines.ConsumableCostRecord":
         from .tracking_references import COST_SOURCE_MODELS
         row["source_id"] = map_id(COST_SOURCE_MODELS[row["source_kind"]], row["source_id"])

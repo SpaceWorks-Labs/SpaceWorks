@@ -63,8 +63,8 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
         if is_purged(source, references):
             verify_inert(source, actual, pk_map, references)
         else:
-            target_label = PAYMENT_SUBJECT_REFERENCES[source["subject_type"]]
-            expected = map_id(target_label, source["subject_id"])
+            subject = apps.get_model(PAYMENT_SUBJECT_REFERENCES[source["subject_type"]])
+            expected = pk_map.lookup(subject, source["subject_id"])
             if actual["subject_id"] != expected:
                 raise ImportVerificationError("A payment subject reference is invalid.")
     elif label == "machines.ServiceRequestFile" and source["owner_user_id"]:

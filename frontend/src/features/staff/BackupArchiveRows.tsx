@@ -15,9 +15,9 @@ export function BackupReleaseNote({ archive }: { archive: BackupArchive }) {
     {release ? <span>{t({ id: "backup.release.only", message: `Restores only on release ${ph({ release })}, which made it.` })}</span> : null}
     {archive.restores_on_this_release === false ? <span className="text-warn-ink">{archive.release_command
       ? t({ id: "backup.release.otherCommand", message: "This server runs another release. Get the right one on the server first:" })
-      : t({ id: "backup.release.other", message: "This server runs another release, so this backup can't be restored here." })}</span> : null}
+      : t({ id: "backup.release.other", message: "This server runs another release, so this backup can't be restored here. Backups made before 1.0.0 don't name their release." })}</span> : null}
     {archive.release_command ? <code className="break-all">{archive.release_command}</code> : null}
-    {archive.release_command?.startsWith("curl") ? <span>{t({ id: "backup.release.emptyServer", message: "Use a new, empty server. An older release can't be put on this one." })}</span> : null}
+    {archive.release_command?.startsWith("curl") ? <span>{t({ id: "backup.release.emptyServer", message: "Use a new, empty server. An older release can't be put on this one. Installed from a fork? Add --repo and its owner/name." })}</span> : null}
   </span>;
 }
 export function BackupArchiveRows({ rows, onDownload, downloading }: { rows: BackupArchive[]; onDownload: (id: string) => void; downloading?: string }) {
